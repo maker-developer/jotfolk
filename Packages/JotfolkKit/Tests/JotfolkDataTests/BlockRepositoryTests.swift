@@ -34,6 +34,21 @@ struct BlockRepositoryTests {
         #expect(page.orderedBlocks.isEmpty)
     }
 
+    @Test func backlinksListPagesThatLinkHere() {
+        let target = repository.createPage(title: "Krebs")
+        let a = repository.createPage(title: "Tema 3")
+        let b = repository.createPage(title: "Repaso")
+        let trashed = repository.createPage(title: "Old")
+        repository.insertPageLink(in: a, after: nil, to: target)
+        repository.insertPageLink(in: a, after: nil, to: target)
+        repository.insertPageLink(in: b, after: nil, to: target)
+        repository.insertPageLink(in: trashed, after: nil, to: target)
+        repository.insertPageLink(in: target, after: nil, to: target)
+        repository.trash(trashed)
+        #expect(Set(repository.backlinks(to: target).map(\.title)) == ["Tema 3", "Repaso"])
+        #expect(repository.backlinks(to: a).isEmpty)
+    }
+
     @Test func tablesKeepTheirCellsAndAreSearchable() {
         let intro = repository.insertBlock(in: page, after: nil, text: "Timetable")
         let block = repository.insertTable(in: page, after: intro)

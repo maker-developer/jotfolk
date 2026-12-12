@@ -182,6 +182,19 @@ extension PageRepository {
         return block
     }
 
+    /// The pages that link to `page` (not in the trash, not itself), most recently edited first.
+    public func backlinks(to page: Page) -> [Page] {
+        let linkType = BlockType.pageLink.rawValue
+        let descriptor = FetchDescriptor<Block>(predicate: #Predicate { $0.typeRaw == linkType })
+        let links = (try? context.fetch(descriptor)) ?? []
+        var seen: Set<UUID> = []
+        return links
+            .filter { $0.linkedPageID == page.uuid }
+            .compactMap(\.page)
+            .filter { $0.trashedAt == nil && $0.uuid != page.uuid && seen.insert($0.uuid).inserted }
+            .sorted { $0.updatedAt > $1.updatedAt }
+    }
+
     /// Inserts a table after `previous` (`nil` = at the top of the page).
     @discardableResult
     public func insertTable(in page: Page, after previous: Block?, content: TableContent = .empty()) -> Block {

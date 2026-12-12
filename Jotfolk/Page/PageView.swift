@@ -14,6 +14,8 @@ struct PageView: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var isPickingIcon = false
     @State private var moving: Page?
+    /// Pages that link here, shown under the subpages.
+    @State private var backlinks: [Page] = []
     @FocusState private var isTitleFocused: Bool
 
     init(page: Page) {
@@ -40,6 +42,10 @@ struct PageView: View {
                     .padding(.top, Theme.Space.xl)
                 subpages
                     .padding(.top, Theme.Space.xxl)
+                if !backlinks.isEmpty {
+                    linkedFrom
+                        .padding(.top, Theme.Space.xl)
+                }
             }
             .frame(maxWidth: Theme.readingWidth, alignment: .leading)
             .padding(.horizontal, Theme.Space.xl)
@@ -74,6 +80,9 @@ struct PageView: View {
         .modifier(EditorSheets(editor: editor, photoItem: $photoItem))
         .onAppear {
             if page.title.isEmpty { isTitleFocused = true }
+        }
+        .task(id: page.uuid) {
+            backlinks = repository.backlinks(to: page)
         }
     }
 
@@ -215,6 +224,38 @@ struct PageView: View {
             }
             .buttonStyle(.plain)
             .padding(.top, Theme.Space.xs)
+        }
+    }
+
+    /// Every page that links to this one, to go back the way a link came.
+    private var linkedFrom: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Text("Linked from")
+                .font(.jfLabel)
+                .foregroundStyle(Theme.graphite)
+            ForEach(backlinks) { source in
+                Button {
+                    appModel.open(source)
+                } label: {
+                    HStack(spacing: Theme.Space.m) {
+                        GlyphIcon(.link, size: 15)
+                            .foregroundStyle(Theme.graphite)
+                        PageIconView(source.icon, size: 18)
+                            .foregroundStyle(Theme.graphite)
+                        Text(source.displayTitle)
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                        Spacer()
+                        GlyphIcon(.chevronRight, size: 14)
+                            .foregroundStyle(Theme.graphite)
+                    }
+                    .padding(.horizontal, Theme.Space.m)
+                    .padding(.vertical, 10)
+                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line))
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 

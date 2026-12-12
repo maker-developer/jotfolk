@@ -657,6 +657,16 @@
         }
       }
     },
+    "Linked from": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlazada desde"
+          }
+        }
+      }
+    },
     "List": {
       "localizations": {
         "es": {
