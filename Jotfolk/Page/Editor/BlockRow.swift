@@ -46,7 +46,14 @@ struct BlockRow: View {
                 HStack(alignment: .top, spacing: Theme.Space.xs) {
                     marker
                         .frame(width: markerWidth, height: BlockStyle.lineHeight(block.type))
-                    text
+                    // Always the same stack, so adding or removing a date (or turning a list
+                    // item into a to-do) keeps the text view, and with it the keyboard.
+                    VStack(alignment: .leading, spacing: 0) {
+                        text
+                        if block.type == .todo, let due = block.dueDay {
+                            DueChip(block: block, due: due, editor: editor)
+                        }
+                    }
                 }
             default:
                 text

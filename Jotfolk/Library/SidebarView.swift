@@ -56,7 +56,7 @@ struct SidebarView: View {
                 switch item {
                 case .page(let id): appModel.show(.page(id))
                 case .trash: appModel.show(.trash)
-                case .home, nil: break
+                case .home, .today, nil: break
                 }
             })
         }
@@ -92,6 +92,12 @@ struct SidebarView: View {
                             GlyphIcon(.home, size: 18).foregroundStyle(Theme.graphite)
                         }
                         .tag(SidebarItem.home)
+                        Label {
+                            Text("Today")
+                        } icon: {
+                            GlyphIcon(.calendarCheck, size: 18).foregroundStyle(Theme.graphite)
+                        }
+                        .tag(SidebarItem.today)
                     }
                 }
 

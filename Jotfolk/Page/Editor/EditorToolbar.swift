@@ -86,6 +86,14 @@ struct EditorToolbar: View {
         .accessibilityLabel(Text("Insert"))
 
         Menu {
+            if block.type == .todo {
+                Menu {
+                    DueDateMenuItems(block: block, editor: editor)
+                } label: {
+                    Label("Due Date", glyph: .calendarCheck)
+                }
+                Divider()
+            }
             Button { editor.redo() } label: { Label("Redo", glyph: .redo) }
                 .disabled(!editor.canRedo)
             Button { editor.isOrganizing = true } label: { Label("Organize Blocks", glyph: .gripVertical) }

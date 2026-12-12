@@ -88,4 +88,19 @@ struct BlockRepositoryTests {
         #expect(first.type == .pageLink && first.linkedPageID == target.uuid)
         #expect(second.linkedPageID == target.uuid)
     }
+
+    @Test func dueDatesLiveBesideOtherPayloadKeys() {
+        let target = repository.createPage(title: "Exam")
+        let block = repository.insertBlock(in: page, after: nil, type: .todo, text: "Revise")
+        let day = DueDay(year: 2026, month: 12, day: 15)
+        repository.setDue(block, day)
+        #expect(block.dueDay == day)
+
+        // Setting one payload key keeps the other.
+        block.linkedPageID = target.uuid
+        #expect(block.dueDay == day)
+        repository.setDue(block, nil)
+        #expect(block.dueDay == nil)
+        #expect(block.linkedPageID == target.uuid)
+    }
 }

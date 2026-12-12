@@ -56,6 +56,8 @@ private struct AppSplitView: View {
                 switch appModel.selection {
                 case .home, nil:
                     HomeView()
+                case .today:
+                    TodayView()
                 case .trash:
                     TrashView()
                 case .page(let id):
@@ -70,7 +72,7 @@ private struct AppSplitView: View {
 // MARK: - iPhone
 
 #if os(iOS)
-/// Home, Pages and Search, each with its own stack. A glass "jot" bar sits above the tab bar.
+/// Home, Today, Pages and Search, each with its own stack. A glass "jot" bar sits above the tab bar.
 private struct AppTabs: View {
     @Environment(AppModel.self) private var appModel
     @State private var isJotting = false
@@ -84,6 +86,14 @@ private struct AppTabs: View {
                 }
             } label: {
                 Label { Text("Home") } icon: { Glyph.home.image(size: 24) }
+            }
+
+            Tab(value: AppTab.today) {
+                NavigationStack(path: $appModel.todayPath) {
+                    TodayView().withRoutes()
+                }
+            } label: {
+                Label { Text("Today") } icon: { Glyph.calendarCheck.image(size: 24) }
             }
 
             Tab(value: AppTab.pages) {
@@ -127,6 +137,7 @@ private struct AppTabs: View {
     private var isAtTabRoot: Bool {
         switch appModel.tab {
         case .home: appModel.homePath.isEmpty
+        case .today: appModel.todayPath.isEmpty
         case .pages: appModel.pagesPath.isEmpty
         case .search: appModel.searchPath.isEmpty
         }

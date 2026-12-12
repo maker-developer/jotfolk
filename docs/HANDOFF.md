@@ -70,13 +70,17 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
    camera, reorder blocks.
 5. Sample content: "Empieza aquí" guide, "Medicina · 2.º curso" and "Trabajo" spaces
    (`SampleContent.swift`, chart drawn in `SampleArtwork.swift`).
+6. Jot bar hidden inside pages (`tabViewBottomAccessory(isEnabled:)`, iOS 26.2+). Tested on iPhone.
+7. Package B, part 1 (not yet built on the Mac when written): due dates on to-dos and a Today
+   tab. The day lives in the block's JSON payload as `"yyyy-MM-dd"` (`Block.dueDay`,
+   `DueDay` in `JotfolkCore`), so no schema migration. Set it from the editor's ⋯ menu or the
+   chip under a dated to-do; `TodayView` lists overdue, today, tomorrow, next 7 days, later,
+   with swipe to postpone.
 
 ## Next
 
-- Small fix: hide the jot bar ("Apunta algo…") inside pages — it shows there now.
-- Owner's feedback from trying the samples.
-- **Package B — tasks and agenda:** due dates on to-dos, "Hoy" tab, reminders, recurring
-  tasks, page progress, tasks per person.
+- Build and try package B part 1 on the iPhone; owner's feedback.
+- **Package B, rest:** reminders, recurring tasks, page progress, tasks per person.
 - Then C (databases: table/board, properties, row as page), D (weekly schedule + exam
   countdown), E (flashcards from toggles + spaced repetition), F (templates + share to Jotfolk).
 - Excluded by the owner: widget and Siri.

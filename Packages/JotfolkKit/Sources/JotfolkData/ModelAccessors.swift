@@ -74,16 +74,38 @@ extension Block {
         set {
             var value = payloadValue
             value.page = newValue?.uuidString
-            payload = (try? JSONEncoder().encode(value)) ?? Data()
+            payloadValue = value
         }
     }
 
+    /// The day a to-do is due, kept in the block's JSON payload as `"yyyy-MM-dd"`.
+    ///
+    /// Living in the payload (not a new column) means existing stores need no migration.
+    public var dueDay: DueDay? {
+        get { payloadValue.due.flatMap(DueDay.init(string:)) }
+        set {
+            var value = payloadValue
+            value.due = newValue?.string
+            payloadValue = value
+        }
+    }
+
+    /// Every key the payload can hold. Writers go through `payloadValue` so that setting one
+    /// key keeps the others.
     private struct Payload: Codable {
         var page: String?
+        var due: String?
     }
 
     private var payloadValue: Payload {
-        (try? JSONDecoder().decode(Payload.self, from: payload)) ?? Payload()
+        get { (try? JSONDecoder().decode(Payload.self, from: payload)) ?? Payload() }
+        set {
+            if newValue.page == nil && newValue.due == nil {
+                payload = Data()
+            } else {
+                payload = (try? JSONEncoder().encode(newValue)) ?? Data()
+            }
+        }
     }
 }
 

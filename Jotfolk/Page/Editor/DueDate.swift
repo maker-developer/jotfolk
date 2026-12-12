@@ -1,0 +1,125 @@
+import SwiftUI
+import JotfolkCore
+import JotfolkData
+import JotfolkDesign
+
+// Due dates on to-dos: how a date reads, the chip under a dated to-do, the quick choices
+// and the calendar sheet.
+
+/// How a due day reads in the app: "Today", "Tomorrow", a weekday for the coming days, or
+/// a short date.
+enum DueFormat {
+    static func label(for day: DueDay, today: DueDay = .today()) -> String {
+        switch today.days(to: day) {
+        case 0:
+            return String(localized: "Today")
+        case 1:
+            return String(localized: "Tomorrow")
+        case -1:
+            return String(localized: "Yesterday")
+        case 2...6:
+            return day.date().formatted(.dateTime.weekday(.wide)).localizedCapitalized
+        default:
+            if day.year == today.year {
+                return day.date().formatted(.dateTime.day().month(.abbreviated))
+            }
+            return day.date().formatted(.dateTime.day().month(.abbreviated).year())
+        }
+    }
+}
+
+/// The quick due-date choices, shared by the editor's More menu and the chip's menu.
+struct DueDateMenuItems: View {
+    let block: Block
+    let editor: PageEditor
+
+    var body: some View {
+        let today = DueDay.today()
+        Button { editor.setDue(today, for: block) } label: { Label("Today", glyph: .calendar) }
+        Button { editor.setDue(today.adding(days: 1), for: block) } label: { Label("Tomorrow", glyph: .calendar) }
+        Button { editor.setDue(today.adding(days: 7), for: block) } label: { Label("In a Week", glyph: .calendarDays) }
+        Button {
+            editor.dueDateRequest = PageEditor.DueDateRequest(blockID: block.uuid)
+        } label: {
+            Label("Pick a Date…", glyph: .calendarDays)
+        }
+        if block.dueDay != nil {
+            Divider()
+            Button(role: .destructive) { editor.setDue(nil, for: block) } label: { Label("Remove Date", glyph: .minus) }
+        }
+    }
+}
+
+/// The small date under a dated to-do. Blue when the task is due today or overdue; tapping
+/// it offers the quick choices again.
+struct DueChip: View {
+    let block: Block
+    let due: DueDay
+    let editor: PageEditor
+
+    var body: some View {
+        let today = DueDay.today()
+        let label = DueFormat.label(for: due, today: today)
+        let isUrgent = !block.isChecked && due <= today
+        Menu {
+            DueDateMenuItems(block: block, editor: editor)
+        } label: {
+            HStack(spacing: Theme.Space.xs) {
+                GlyphIcon(.calendar, size: 13)
+                Text(label)
+            }
+            .font(.jfLabel)
+            .foregroundStyle(isUrgent ? Theme.accent : Theme.graphite)
+            .padding(.vertical, Theme.Space.xxs)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Due Date"))
+        .accessibilityValue(Text(label))
+    }
+}
+
+/// A calendar to pick any day for a to-do.
+struct DueDatePicker: View {
+    let editor: PageEditor
+    let request: PageEditor.DueDateRequest
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var date: Date
+
+    init(editor: PageEditor, request: PageEditor.DueDateRequest) {
+        self.editor = editor
+        self.request = request
+        let current = editor.blocks.first { $0.uuid == request.blockID }?.dueDay
+        _date = State(initialValue: (current ?? DueDay.today()).date())
+    }
+
+    var body: some View {
+        NavigationStack {
+            DatePicker("Due Date", selection: $date, displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .tint(Theme.accent)
+                .padding(.horizontal, Theme.Space.l)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .navigationTitle("Due Date")
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { dismiss() } label: { Glyph.chevronDown.image(size: 22) }
+                            .accessibilityLabel(Text("Cancel"))
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") {
+                            if let block = editor.blocks.first(where: { $0.uuid == request.blockID }) {
+                                editor.setDue(DueDay(date), for: block)
+                            }
+                            dismiss()
+                        }
+                    }
+                }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}

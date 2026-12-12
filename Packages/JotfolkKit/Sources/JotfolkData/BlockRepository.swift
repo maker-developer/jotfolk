@@ -62,6 +62,13 @@ extension PageRepository {
         touch(block)
     }
 
+    /// Sets or clears the day a to-do is due.
+    public func setDue(_ block: Block, _ day: DueDay?) {
+        guard block.dueDay != day else { return }
+        block.dueDay = day
+        touch(block)
+    }
+
     public func setCollapsed(_ block: Block, _ isCollapsed: Bool) {
         block.isCollapsed = isCollapsed
         block.updatedAt = .now

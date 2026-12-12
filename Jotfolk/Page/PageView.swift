@@ -252,7 +252,7 @@ struct PageView: View {
     }
 }
 
-/// The sheets the editor asks for: link a page, pick or take a photo, organize blocks.
+/// The sheets the editor asks for: link a page, pick or take a photo, organize blocks, pick a due date.
 private struct EditorSheets: ViewModifier {
     @Bindable var editor: PageEditor
     @Binding var photoItem: PhotosPickerItem?
@@ -264,6 +264,9 @@ private struct EditorSheets: ViewModifier {
             }
             .sheet(isPresented: $editor.isOrganizing) {
                 BlockOrganizer(editor: editor)
+            }
+            .sheet(item: $editor.dueDateRequest) { request in
+                DueDatePicker(editor: editor, request: request)
             }
             .photosPicker(isPresented: $editor.isPickingPhoto, selection: $photoItem, matching: .images)
             .onChange(of: photoItem) {

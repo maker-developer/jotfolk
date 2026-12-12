@@ -37,6 +37,12 @@ final class PageEditor {
         var atLocation: Int?
     }
 
+    /// A request to pick a due day on the calendar for a to-do.
+    struct DueDateRequest: Identifiable {
+        let id = UUID()
+        var blockID: UUID
+    }
+
     let page: Page
 
     /// The block being edited, if any.
@@ -54,6 +60,7 @@ final class PageEditor {
     var isPickingPhoto = false
     var isTakingPhoto = false
     var isOrganizing = false
+    var dueDateRequest: DueDateRequest?
 
     @ObservationIgnored private var inputs: [UUID: WeakInput] = [:]
 
@@ -264,6 +271,7 @@ final class PageEditor {
         guard let repository, let block = focusedBlock else { return }
         let copy = repository.insertBlock(in: page, after: block, type: block.type, text: block.plainText, indent: block.indent)
         copy.isChecked = block.isChecked
+        copy.dueDay = block.dueDay
         focus(copy)
     }
 
@@ -354,6 +362,11 @@ final class PageEditor {
 
     func toggleChecked(_ block: Block) {
         repository?.setChecked(block, !block.isChecked)
+    }
+
+    /// Sets or clears the day a to-do is due.
+    func setDue(_ day: DueDay?, for block: Block) {
+        repository?.setDue(block, day)
     }
 
     func toggleCollapsed(_ block: Block) {

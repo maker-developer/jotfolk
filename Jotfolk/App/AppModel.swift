@@ -5,6 +5,7 @@ import JotfolkData
 /// What the sidebar has selected; drives the detail column on iPad and Mac.
 enum SidebarItem: Hashable {
     case home
+    case today
     case trash
     case page(UUID)
 }
@@ -12,6 +13,7 @@ enum SidebarItem: Hashable {
 /// The iPhone tabs.
 enum AppTab: Hashable {
     case home
+    case today
     case pages
     case search
 }
@@ -39,6 +41,7 @@ final class AppModel {
 
     var tab: AppTab = .home
     var homePath: [Route] = []
+    var todayPath: [Route] = []
     var pagesPath: [Route] = []
     var searchPath: [Route] = []
 
@@ -69,6 +72,7 @@ final class AppModel {
             if case .page(let id) = route { ids.contains(id) } else { false }
         }
         if let index = homePath.firstIndex(where: isGone) { homePath.removeSubrange(index...) }
+        if let index = todayPath.firstIndex(where: isGone) { todayPath.removeSubrange(index...) }
         if let index = pagesPath.firstIndex(where: isGone) { pagesPath.removeSubrange(index...) }
         if let index = searchPath.firstIndex(where: isGone) { searchPath.removeSubrange(index...) }
         if let selected = selectedPageID, ids.contains(selected) {
@@ -84,6 +88,7 @@ final class AppModel {
         get {
             switch tab {
             case .home: homePath
+            case .today: todayPath
             case .pages: pagesPath
             case .search: searchPath
             }
@@ -91,6 +96,7 @@ final class AppModel {
         set {
             switch tab {
             case .home: homePath = newValue
+            case .today: todayPath = newValue
             case .pages: pagesPath = newValue
             case .search: searchPath = newValue
             }
