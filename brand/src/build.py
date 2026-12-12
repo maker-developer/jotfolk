@@ -98,7 +98,7 @@ grid = [('file-text', 'Página'), ('pen-nib', 'Lienzo'), ('table', 'Tabla'), ('k
         ('grid', 'Galería'), ('flashcards', 'Tarjetas'), ('book', 'Asignatura'), ('notebook-pen', 'Apuntes'), ('users', 'Reunión'),
         ('graduation-cap', 'Examen'), ('highlighter', 'Marcador'), ('eraser', 'Borrador'), ('lasso', 'Lazo'),
         ('list-todo', 'Tareas'), ('heading-1', 'Título'), ('code', 'Código'), 
-        ('file', 'PDF'), ('tag', 'Etiqueta'), ('link', 'Relación'), ('search', 'Buscar'),
+        ('file', 'PDF'), ('tag', 'Etiqueta'), ('link', 'Relación'), ('search-soft', 'Buscar'),
         ('star', 'Favorito'), ('cloud', 'iCloud'), ('trash', 'Papelera')]
 ICONGRID = ''.join(f'<div{" class=\"on\"" if n == "pen-nib" else ""}>{icon(n)}{l}</div>' for n, l in grid)
 

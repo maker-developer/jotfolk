@@ -32,7 +32,7 @@ SWIFT = os.path.join(ROOT, 'Packages/JotfolkKit/Sources/JotfolkDesign/Glyph.swif
 PAGE_ICONS = [
     'file-text', 'notebook-pen', 'book', 'graduation-cap', 'flashcards', 'calendar', 'calendar-check',
     'kanban', 'table', 'clipboard-list', 'list-todo', 'target', 'briefcase', 'meeting', 'users',
-    'brain', 'sparkle', 'star', 'bookmark', 'folder', 'image', 'code', 'link', 'tag', 'bell-soft',
+    'brain', 'sparkle', 'star', 'bookmark', 'folder', 'image', 'code', 'link', 'tag', 'bell-classic',
     'settings', 'cloud', 'pen-nib', 'highlighter', 'quote',
 ]
 
