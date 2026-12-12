@@ -24,8 +24,9 @@ final class TemplateStore {
         }
     }
 
-    /// Built-in templates first, then the person's own, newest first.
-    var all: [PageTemplate] { BuiltInTemplates.all + own }
+    /// Built-in templates first, then those from the marketplace, then the person's own,
+    /// newest first.
+    var all: [PageTemplate] { BuiltInTemplates.all + MarketplaceStore.shared.ownedTemplates + own }
 
     func add(_ template: PageTemplate) {
         own.insert(template, at: 0)

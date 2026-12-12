@@ -6,6 +6,7 @@ import JotfolkData
 enum SidebarItem: Hashable {
     case home
     case today
+    case marketplace
     case trash
     case page(UUID)
 }
@@ -15,6 +16,7 @@ enum AppTab: Hashable {
     case home
     case today
     case pages
+    case marketplace
     case search
 }
 
@@ -62,6 +64,8 @@ final class AppModel {
 
     func show(_ route: Route) {
         if usesTabs {
+            // The marketplace keeps its own screens; pages open on Home.
+            if tab == .marketplace { tab = .home }
             var path = currentPath
             if path.last != route { path.append(route) }
             currentPath = path
@@ -107,6 +111,7 @@ final class AppModel {
             case .today: todayPath
             case .pages: pagesPath
             case .search: searchPath
+            case .marketplace: []
             }
         }
         set {
@@ -115,6 +120,7 @@ final class AppModel {
             case .today: todayPath = newValue
             case .pages: pagesPath = newValue
             case .search: searchPath = newValue
+            case .marketplace: homePath = newValue
             }
         }
     }

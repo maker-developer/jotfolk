@@ -1,0 +1,189 @@
+import SwiftUI
+import SwiftData
+import UserNotifications
+import JotfolkCore
+import JotfolkData
+import JotfolkDesign
+
+/// The bell: to-dos that are due or late, reminders coming up, and news such as new
+/// templates in the marketplace. Opening it marks the news as seen.
+struct NotificationsView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var appModel
+    @Environment(MarketplaceStore.self) private var store
+    @Query(filter: #Predicate<Block> { $0.typeRaw == "todo" && $0.isChecked == false })
+    private var openTodos: [Block]
+    @State private var news: [MarketplaceItem] = []
+    @State private var notificationsAllowed = true
+
+    /// Open to-dos due today or earlier, soonest first.
+    private var due: [(block: Block, page: Page, day: DueDay)] {
+        let today = DueDay(.now)
+        return openTodos.compactMap { block in
+            guard let day = block.dueDay, day <= today, let page = block.page, !page.isTrashed else { return nil }
+            return (block, page, day)
+        }
+        .sorted { $0.day < $1.day }
+    }
+
+    /// Reminders set for the next few days.
+    private var upcoming: [(block: Block, page: Page, day: DueDay, time: ReminderTime)] {
+        let today = DueDay(.now)
+        let soon = DueDay(Calendar.current.date(byAdding: .day, value: 7, to: .now) ?? .now)
+        return openTodos.compactMap { block in
+            guard let time = block.reminderTime, let day = block.dueDay, day > today, day <= soon,
+                  let page = block.page, !page.isTrashed else { return nil }
+            return (block, page, day, time)
+        }
+        .sorted { ($0.day, $0.time.hour, $0.time.minute) < ($1.day, $1.time.hour, $1.time.minute) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if due.isEmpty && upcoming.isEmpty && news.isEmpty {
+                    empty
+                } else {
+                    List {
+                        if !notificationsAllowed {
+                            Section {
+                                Button { openSettings() } label: {
+                                    Label("Turn on notifications to get reminders on time", glyph: .bellClassic)
+                                        .foregroundStyle(Theme.accent)
+                                }
+                            }
+                        }
+                        if !due.isEmpty {
+                            Section("Due Today and Late") {
+                                ForEach(due, id: \.block.uuid) { entry in
+                                    row(glyph: .calendarCheck, tint: entry.day < DueDay(.now) ? .red : Theme.accent,
+                                        title: entry.block.plainText.isEmpty ? String(localized: "To-do") : entry.block.plainText,
+                                        detail: entry.page.displayTitle + " · " + DueFormat.label(for: entry.day, today: DueDay(.now))) {
+                                        open(entry.page)
+                                    }
+                                }
+                            }
+                        }
+                        if !upcoming.isEmpty {
+                            Section("Coming Up") {
+                                ForEach(upcoming, id: \.block.uuid) { entry in
+                                    row(glyph: .bellClassic, tint: Theme.graphite,
+                                        title: entry.block.plainText.isEmpty ? String(localized: "To-do") : entry.block.plainText,
+                                        detail: DueFormat.label(for: entry.day, today: DueDay(.now)) + " · " + ReminderFormat.label(for: entry.time)) {
+                                        open(entry.page)
+                                    }
+                                }
+                            }
+                        }
+                        if !news.isEmpty {
+                            Section("What's New") {
+                                ForEach(news) { item in
+                                    row(glyph: .store, tint: MarketplacePalette.named(item.palette).deep,
+                                        title: String(localized: "New template: \(item.name.value())"),
+                                        detail: item.subtitle.value()) {
+                                        dismiss()
+                                        appModel.tab = .marketplace
+                                        appModel.selection = .marketplace
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .scrollContentBackground(.hidden)
+                }
+            }
+            .background(Theme.page)
+            .navigationTitle("Notifications")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: { Glyph.chevronDown.image(size: 22) }
+                        .accessibilityLabel(Text("Close"))
+                }
+            }
+        }
+        .onAppear {
+            // Keep what was new when the bell opened, then mark it seen.
+            news = store.unseenNews
+            store.markNewsSeen()
+        }
+        .task {
+            let settings = await UNUserNotificationCenter.current().notificationSettings()
+            notificationsAllowed = settings.authorizationStatus != .denied
+        }
+    }
+
+    private var empty: some View {
+        VStack(spacing: Theme.Space.m) {
+            ZStack {
+                Blob().fill(Theme.accent.opacity(0.12)).frame(width: 150, height: 130)
+                GlyphIcon(.bellClassic, size: 54)
+                    .foregroundStyle(Theme.ink)
+            }
+            Text("No New Notifications")
+                .font(.jfHeading3)
+                .foregroundStyle(Theme.ink)
+            Text("Reminders, to-dos that are due and new templates will show up here.")
+                .font(.jfBody)
+                .foregroundStyle(Theme.graphite)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, Theme.Space.xxl)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func row(glyph: Glyph, tint: Color, title: String, detail: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Space.m) {
+                GlyphIcon(glyph, size: 18)
+                    .foregroundStyle(tint)
+                    .frame(width: 36, height: 36)
+                    .background(tint.opacity(0.12), in: .circle)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.jfBody).foregroundStyle(Theme.ink).lineLimit(2)
+                    Text(detail).font(.jfSecondary).foregroundStyle(Theme.graphite).lineLimit(1)
+                }
+            }
+        }
+        .listRowBackground(Theme.card)
+    }
+
+    private func open(_ page: Page) {
+        dismiss()
+        appModel.open(page)
+    }
+
+    private func openSettings() {
+        #if os(iOS)
+        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
+        #endif
+    }
+}
+
+/// How many things the bell has for the person: due to-dos plus unseen news.
+struct NotificationBadge {
+    static func count(todos: [Block], store: MarketplaceStore) -> Int {
+        let today = DueDay(.now)
+        let due = todos.filter { block in
+            guard let day = block.dueDay, day <= today, let page = block.page else { return false }
+            return !page.isTrashed
+        }.count
+        return due + store.unseenNews.count
+    }
+}
+
+/// A soft, hand-drawn-looking blob behind an empty-state icon.
+struct Blob: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let w = rect.width, h = rect.height
+        path.move(to: CGPoint(x: w * 0.5, y: 0))
+        path.addCurve(to: CGPoint(x: w, y: h * 0.45), control1: CGPoint(x: w * 0.85, y: 0), control2: CGPoint(x: w, y: h * 0.15))
+        path.addCurve(to: CGPoint(x: w * 0.55, y: h), control1: CGPoint(x: w, y: h * 0.8), control2: CGPoint(x: w * 0.8, y: h))
+        path.addCurve(to: CGPoint(x: 0, y: h * 0.55), control1: CGPoint(x: w * 0.2, y: h), control2: CGPoint(x: 0, y: h * 0.85))
+        path.addCurve(to: CGPoint(x: w * 0.5, y: 0), control1: CGPoint(x: 0, y: h * 0.2), control2: CGPoint(x: w * 0.2, y: 0))
+        return path
+    }
+}

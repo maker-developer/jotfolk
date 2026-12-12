@@ -71,6 +71,8 @@ private struct AppSplitView: View {
                     HomeView()
                 case .today:
                     TodayView()
+                case .marketplace:
+                    MarketplaceView()
                 case .trash:
                     TrashView()
                 case .page(let id):
@@ -122,6 +124,14 @@ private struct AppTabs: View {
                 Label { Text("Pages") } icon: { Glyph.fileText.image(size: 24) }
             }
 
+            Tab(value: AppTab.marketplace) {
+                NavigationStack {
+                    MarketplaceView()
+                }
+            } label: {
+                Label { Text("Marketplace") } icon: { Glyph.store.image(size: 24) }
+            }
+
             Tab(value: AppTab.search, role: .search) {
                 NavigationStack(path: $appModel.searchPath) {
                     SearchView().withRoutes()
@@ -167,6 +177,7 @@ private struct AppTabs: View {
         case .today: appModel.todayPath.isEmpty
         case .pages: appModel.pagesPath.isEmpty
         case .search: appModel.searchPath.isEmpty
+        case .marketplace: false
         }
     }
 }

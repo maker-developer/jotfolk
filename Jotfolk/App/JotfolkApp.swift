@@ -28,6 +28,7 @@ struct JotfolkApp: App {
         WindowGroup {
             RootView()
                 .environment(appModel)
+                .environment(MarketplaceStore.shared)
         }
         .modelContainer(container)
         #if os(macOS)

@@ -15,6 +15,12 @@ struct HomeView: View {
 
     @State private var jotText = ""
     @FocusState private var isJotFocused: Bool
+    @State private var showsNotifications = false
+    @State private var showsAccount = false
+    @AppStorage("account.name") private var accountName = ""
+    @Environment(MarketplaceStore.self) private var store
+    @Query(filter: #Predicate<Block> { $0.typeRaw == "todo" && $0.isChecked == false })
+    private var openTodos: [Block]
 
     private var documents: [Page] {
         pages.filter { $0.kind != .row }
@@ -70,13 +76,48 @@ struct HomeView: View {
                     .tint(appModel.isAssistantPresented ? Theme.accent : Theme.graphite)
                 }
             }
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    showsNotifications = true
+                } label: {
+                    GlyphIcon(.bellClassic, size: 20)
+                            .overlay(alignment: .topTrailing) {
+                                if NotificationBadge.count(todos: openTodos, store: store) > 0 {
+                                    Circle().fill(Color(red: 0.86, green: 0.28, blue: 0.24))
+                                        .frame(width: 8, height: 8)
+                                        .offset(x: 2, y: -1)
+                                }
+                            }
+                }
+                .accessibilityLabel(Text("Notifications"))
+                .accessibilityValue(Text("\(NotificationBadge.count(todos: openTodos, store: store))"))
+                Button {
+                    showsAccount = true
+                } label: {
+                    AccountAvatar(name: accountName, size: 28)
+                }
+                .accessibilityLabel(Text("Account"))
                 Button {
                     appModel.newPageRequest += 1
                 } label: {
                     Label("New Page", glyph: .plus)
                 }
             }
+        }
+        .sheet(isPresented: $showsNotifications) {
+            NotificationsView().presentationBackground(Theme.page)
+        }
+        .sheet(isPresented: $showsAccount) {
+            AccountView().presentationBackground(Theme.page)
+        }
+        // Opening a page from a sheet closes it, so the page is in front.
+        .onChange(of: appModel.homePath) {
+            showsNotifications = false
+            showsAccount = false
+        }
+        .onChange(of: appModel.selection) {
+            showsNotifications = false
+            showsAccount = false
         }
     }
 
