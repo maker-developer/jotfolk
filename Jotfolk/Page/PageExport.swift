@@ -1,0 +1,199 @@
+import SwiftUI
+import PencilKit
+import UniformTypeIdentifiers
+import WebKit
+import JotfolkCore
+import JotfolkData
+import JotfolkDesign
+#if os(iOS)
+import UIKit
+#else
+import AppKit
+#endif
+
+/// Makes a PDF or a Markdown file of a page, in a temporary folder, ready to share or save.
+enum PageExport {
+    enum Format {
+        case pdf, markdown
+
+        var fileExtension: String { self == .pdf ? "pdf" : "md" }
+        var contentType: UTType { self == .pdf ? .pdf : UTType(filenameExtension: "md") ?? .plainText }
+    }
+
+    /// Writes the file and returns where it is.
+    @MainActor
+    static func file(for page: Page, format: Format, repository: PageRepository) async throws -> URL {
+        let exporter = exporter(for: page, repository: repository)
+        let data: Data = switch format {
+        case .pdf: await pdf(fromHTML: exporter.html)
+        case .markdown: Data(exporter.markdown.utf8)
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Export-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = exporter.filename.isEmpty ? String(localized: "Untitled") : exporter.filename
+        let url = folder.appendingPathComponent(name).appendingPathExtension(format.fileExtension)
+        try data.write(to: url, options: .atomic)
+        return url
+    }
+
+    @MainActor
+    static func exporter(for page: Page, repository: PageRepository) -> PageExporter {
+        PageExporter(
+            page: page,
+            labels: .init(
+                handwriting: String(localized: "Handwriting"),
+                photo: String(localized: "Photo"),
+                pdf: String(localized: "PDF"),
+                database: String(localized: "Database")
+            ),
+            image: picture(for:),
+            linkedTitle: { repository.page(with: $0)?.displayTitle }
+        )
+    }
+
+    /// A photo as it is stored, or a canvas's handwriting drawn on white.
+    private static func picture(for block: Block) -> (data: Data, mime: String)? {
+        switch block.type {
+        case .image:
+            guard let data = block.asset?.data, !data.isEmpty else { return nil }
+            return (data, "image/jpeg")
+        case .canvas:
+            guard let stored = block.canvas?.drawing, let drawing = try? PKDrawing(data: stored),
+                  !drawing.strokes.isEmpty else { return nil }
+            let bounds = drawing.bounds.insetBy(dx: -16, dy: -16)
+            #if os(iOS)
+            var image = UIImage()
+            UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+                image = drawing.image(from: bounds, scale: 2)
+            }
+            return image.pngData().map { ($0, "image/png") }
+            #else
+            let image = drawing.image(from: bounds, scale: 2)
+            guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+                  let png = rep.representation(using: .png, properties: [:]) else { return nil }
+            return (png, "image/png")
+            #endif
+        default:
+            return nil
+        }
+    }
+
+    /// A4 pages with comfortable margins.
+    private static let paper = CGRect(x: 0, y: 0, width: 595.2, height: 841.8)
+    private static let margins = CGSize(width: 54, height: 60)
+
+    #if os(iOS)
+    /// WebKit lays the page out (pictures included), and the print renderer cuts it into pages.
+    @MainActor
+    static func pdf(fromHTML html: String) async -> Data {
+        let webView = WKWebView(frame: CGRect(origin: .zero, size: paper.size))
+        let waiter = LoadWaiter()
+        webView.navigationDelegate = waiter
+        webView.loadHTMLString(html, baseURL: nil)
+        await waiter.wait()
+        let formatter = webView.viewPrintFormatter()
+        let renderer = UIPrintPageRenderer()
+        renderer.addPrintFormatter(formatter, startingAtPageAt: 0)
+        renderer.setValue(NSValue(cgRect: paper), forKey: "paperRect")
+        renderer.setValue(NSValue(cgRect: paper.insetBy(dx: margins.width, dy: margins.height)), forKey: "printableRect")
+        let data = NSMutableData()
+        UIGraphicsBeginPDFContextToData(data, paper, nil)
+        renderer.prepare(forDrawingPages: NSRange(location: 0, length: renderer.numberOfPages))
+        for index in 0..<renderer.numberOfPages {
+            UIGraphicsBeginPDFPage()
+            renderer.drawPage(at: index, in: UIGraphicsGetPDFContextBounds())
+        }
+        UIGraphicsEndPDFContext()
+        return data as Data
+    }
+    #else
+    @MainActor
+    static func pdf(fromHTML html: String) async -> Data {
+        guard let text = try? NSAttributedString(
+            data: Data(html.utf8),
+            options: [.documentType: NSAttributedString.DocumentType.html, .characterEncoding: String.Encoding.utf8.rawValue],
+            documentAttributes: nil
+        ) else { return Data() }
+        let width = paper.width - margins.width * 2
+        let view = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: paper.height))
+        view.textStorage?.setAttributedString(text)
+        view.sizeToFit()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).pdf")
+        let info = NSPrintInfo()
+        info.paperSize = paper.size
+        info.topMargin = margins.height
+        info.bottomMargin = margins.height
+        info.leftMargin = margins.width
+        info.rightMargin = margins.width
+        info.horizontalPagination = .fit
+        info.verticalPagination = .automatic
+        info.jobDisposition = .save
+        info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = url
+        let operation = NSPrintOperation(view: view, printInfo: info)
+        operation.showsPrintPanel = false
+        operation.showsProgressPanel = false
+        operation.run()
+        defer { try? FileManager.default.removeItem(at: url) }
+        return (try? Data(contentsOf: url)) ?? Data()
+    }
+    #endif
+}
+
+/// Waits for a web view to finish loading (or failing).
+@MainActor
+private final class LoadWaiter: NSObject, WKNavigationDelegate {
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var isDone = false
+
+    func wait() async {
+        if isDone { return }
+        await withCheckedContinuation { continuation = $0 }
+    }
+
+    private func finish() {
+        isDone = true
+        continuation?.resume()
+        continuation = nil
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finish() }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { finish() }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { finish() }
+}
+
+/// A file made for sharing, as a sheet item.
+struct ExportedFile: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+#if os(iOS)
+/// The system share sheet for a file: AirDrop, Messages, Mail, Files…
+struct ShareSheet: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+#endif
+
+/// A file to save with the Mac's save panel.
+struct ExportDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.pdf, .plainText] }
+    let url: URL
+
+    init(url: URL) {
+        self.url = url
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        try FileWrapper(url: url)
+    }
+}

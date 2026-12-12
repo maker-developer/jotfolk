@@ -171,6 +171,16 @@
         }
       }
     },
+    "Export": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exportar"
+          }
+        }
+      }
+    },
     "Favorites": {
       "localizations": {
         "es": {
@@ -643,6 +653,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Buscar páginas"
+          }
+        }
+      }
+    },
+    "Handwriting": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escritura a mano"
           }
         }
       }
@@ -1963,6 +1983,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se pudo guardar la clave en el llavero."
+          }
+        }
+      }
+    },
+    "Markdown": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown"
           }
         }
       }

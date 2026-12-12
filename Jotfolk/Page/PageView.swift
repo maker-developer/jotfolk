@@ -16,6 +16,11 @@ struct PageView: View {
     @State private var coverPhotoItem: PhotosPickerItem?
     @State private var isPickingIcon = false
     @State private var moving: Page?
+    /// A PDF or Markdown file of this page, ready to share.
+    @State private var exported: ExportedFile?
+    #if os(macOS)
+    @State private var isSavingExport = false
+    #endif
     /// Pages that link here, shown under the subpages.
     @State private var backlinks: [Page] = []
     @FocusState private var isTitleFocused: Bool
@@ -67,6 +72,20 @@ struct PageView: View {
             }
         }
         .photosPicker(isPresented: $isPickingCoverPhoto, selection: $coverPhotoItem, matching: .images)
+        #if os(iOS)
+        .sheet(item: $exported) { file in
+            ShareSheet(url: file.url)
+                .presentationDetents([.medium, .large])
+                .ignoresSafeArea()
+        }
+        #else
+        .fileExporter(
+            isPresented: $isSavingExport,
+            document: exported.map { ExportDocument(url: $0.url) },
+            contentType: exported?.url.pathExtension == "pdf" ? .pdf : .plainText,
+            defaultFilename: exported?.url.lastPathComponent
+        ) { _ in exported = nil }
+        #endif
         .onChange(of: coverPhotoItem) {
             guard let item = coverPhotoItem else { return }
             coverPhotoItem = nil
@@ -251,6 +270,17 @@ struct PageView: View {
         }
     }
 
+    private func export(_ format: PageExport.Format) {
+        editor.dismissKeyboard()
+        Task {
+            guard let url = try? await PageExport.file(for: page, format: format, repository: repository) else { return }
+            exported = ExportedFile(url: url)
+            #if os(macOS)
+            isSavingExport = true
+            #endif
+        }
+    }
+
     /// Every page that links to this one, to go back the way a link came.
     private var linkedFrom: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -318,6 +348,12 @@ struct PageView: View {
                     } label: {
                         Label("Add Cover", glyph: .image)
                     }
+                }
+                Menu {
+                    Button { export(.pdf) } label: { Label("PDF", glyph: .fileText) }
+                    Button { export(.markdown) } label: { Label("Markdown", glyph: .code) }
+                } label: {
+                    Label("Export", glyph: .share)
                 }
                 Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
                 Divider()

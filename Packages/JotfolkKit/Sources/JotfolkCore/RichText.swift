@@ -111,6 +111,22 @@ public struct RichText: Codable, Equatable, Sendable {
         RichText(perUnit: expanded(textLength: length) + other.expanded(textLength: otherLength))
     }
 
+    /// The text cut where its marks change: each piece with the marks it has.
+    public func segments(of text: String) -> [(text: String, marks: TextMarks)] {
+        let units = Array(text.utf16)
+        let perUnit = expanded(textLength: units.count)
+        var result: [(text: String, marks: TextMarks)] = []
+        var start = 0
+        while start < units.count {
+            var end = start + 1
+            while end < units.count, perUnit[end] == perUnit[start] { end += 1 }
+            let piece = String(utf16CodeUnits: Array(units[start..<end]), count: end - start)
+            result.append((piece, perUnit[start]))
+            start = end
+        }
+        return result
+    }
+
     // MARK: Helpers
 
     private func expanded(textLength: Int) -> [TextMarks] {

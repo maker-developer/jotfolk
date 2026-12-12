@@ -1,0 +1,208 @@
+import Foundation
+import JotfolkCore
+
+/// Writes a page as Markdown (to paste or keep anywhere) or as HTML (for the PDF).
+///
+/// Words the reader sees that aren't the person's own ("Handwriting", "Photo") come from the
+/// app, so they're in the person's language.
+public struct PageExporter {
+    public struct Labels: Sendable {
+        public var handwriting: String
+        public var photo: String
+        public var pdf: String
+        public var database: String
+
+        public init(handwriting: String, photo: String, pdf: String, database: String) {
+            self.handwriting = handwriting
+            self.photo = photo
+            self.pdf = pdf
+            self.database = database
+        }
+
+        public static let english = Labels(handwriting: "Handwriting", photo: "Photo", pdf: "PDF", database: "Database")
+    }
+
+    public let page: Page
+    public var labels: Labels
+    /// A picture for a block (a photo, or a canvas drawn as an image), with its MIME type.
+    public var image: (Block) -> (data: Data, mime: String)?
+    /// The title of a linked page.
+    public var linkedTitle: (UUID) -> String?
+
+    public init(
+        page: Page,
+        labels: Labels = .english,
+        image: @escaping (Block) -> (data: Data, mime: String)? = { _ in nil },
+        linkedTitle: @escaping (UUID) -> String? = { _ in nil }
+    ) {
+        self.page = page
+        self.labels = labels
+        self.image = image
+        self.linkedTitle = linkedTitle
+    }
+
+    private var title: String { page.title.isEmpty ? "Untitled" : page.title }
+
+    /// A name for the exported file: the title without characters files can't have.
+    public var filename: String {
+        let cleaned = title.components(separatedBy: CharacterSet(charactersIn: "/\\:?%*|\"<>")).joined(separator: "-")
+        return String(cleaned.prefix(80)).trimmingCharacters(in: .whitespaces)
+    }
+
+    // MARK: - Markdown
+
+    public var markdown: String {
+        let blocks = page.orderedBlocks
+        let numbers = BlockEditing.listNumbers(blocks.map { BlockEditing.Shape($0.type, indent: $0.indent) })
+        var lines = ["# \(title)", ""]
+        var previousWasList = false
+        for (index, block) in blocks.enumerated() {
+            let pad = String(repeating: "  ", count: block.indent)
+            let text = Self.markdownInline(block.plainText, rich: block.rich)
+            let line: String
+            var isList = false
+            switch block.type {
+            case .paragraph: line = pad + text
+            case .heading1: line = "## \(text)"
+            case .heading2: line = "### \(text)"
+            case .heading3: line = "#### \(text)"
+            case .bulleted, .toggle:
+                line = "\(pad)- \(text)"; isList = true
+            case .numbered:
+                line = "\(pad)\(numbers[index] ?? 1). \(text)"; isList = true
+            case .todo:
+                var item = "\(pad)- [\(block.isChecked ? "x" : " ")] \(text)"
+                if let due = block.dueDay { item += " (\(due.string))" }
+                line = item; isList = true
+            case .quote, .callout: line = "> " + text
+            case .code: line = "```\n\(block.plainText)\n```"
+            case .divider: line = "---"
+            case .table: line = block.table.markdown
+            case .canvas: line = "*[\(labels.handwriting)]*"
+            case .image: line = "*[\(labels.photo)]*"
+            case .pdf: line = "*[\(labels.pdf): \(block.asset?.filename ?? "")]*"
+            case .databaseEmbed: line = "*[\(labels.database)]*"
+            case .pageLink:
+                let name = block.linkedPageID.flatMap(linkedTitle) ?? "—"
+                line = "\(pad)→ \(name)"
+            }
+            // List items stay together; everything else gets a blank line around it.
+            if !(isList && previousWasList), lines.last != "" { lines.append("") }
+            lines.append(line)
+            previousWasList = isList
+        }
+        return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
+    }
+
+    static func markdownInline(_ text: String, rich: RichText) -> String {
+        rich.segments(of: text).map { piece in
+            var out = piece.text
+            // Marks around the words, not the spaces at their edges.
+            let leading = String(out.prefix { $0 == " " })
+            let trailing = String(out.reversed().prefix { $0 == " " })
+            let core = out.trimmingCharacters(in: .whitespaces)
+            guard !core.isEmpty, !piece.marks.isEmpty else { return out }
+            out = core
+            if piece.marks.contains(.highlight) { out = "==\(out)==" }
+            if piece.marks.contains(.strikethrough) { out = "~~\(out)~~" }
+            if piece.marks.contains(.italic) { out = "*\(out)*" }
+            if piece.marks.contains(.bold) { out = "**\(out)**" }
+            return leading + out + trailing
+        }.joined()
+    }
+
+    // MARK: - HTML
+
+    public var html: String {
+        let blocks = page.orderedBlocks
+        let numbers = BlockEditing.listNumbers(blocks.map { BlockEditing.Shape($0.type, indent: $0.indent) })
+        var body = "<h1 class=\"title\">\(Self.escape(title))</h1>\n"
+        for (index, block) in blocks.enumerated() {
+            let text = Self.htmlInline(block.plainText, rich: block.rich)
+            let indent = block.indent > 0 ? " style=\"margin-left:\(block.indent * 22)px\"" : ""
+            switch block.type {
+            case .paragraph:
+                body += text.isEmpty ? "" : "<p\(indent)>\(text)</p>\n"
+            case .heading1: body += "<h2>\(text)</h2>\n"
+            case .heading2: body += "<h3>\(text)</h3>\n"
+            case .heading3: body += "<h4>\(text)</h4>\n"
+            case .bulleted, .toggle:
+                body += "<p class=\"item\"\(indent)><span class=\"marker\">\(block.indent % 2 == 0 ? "•" : "◦")</span>\(text)</p>\n"
+            case .numbered:
+                body += "<p class=\"item\"\(indent)><span class=\"marker\">\(numbers[index] ?? 1).</span>\(text)</p>\n"
+            case .todo:
+                let box = block.isChecked ? "☑" : "☐"
+                let due = block.dueDay.map { " <span class=\"due\">\($0.string)</span>" } ?? ""
+                let words = block.isChecked ? "<s>\(text)</s>" : text
+                body += "<p class=\"item\"\(indent)><span class=\"marker\">\(box)</span>\(words)\(due)</p>\n"
+            case .quote: body += "<blockquote>\(text)</blockquote>\n"
+            case .callout: body += "<div class=\"callout\">\(text)</div>\n"
+            case .code: body += "<pre>\(Self.escape(block.plainText))</pre>\n"
+            case .divider: body += "<hr>\n"
+            case .table: body += Self.tableHTML(block.table)
+            case .image, .canvas:
+                if let picture = image(block) {
+                    body += "<p><img src=\"data:\(picture.mime);base64,\(picture.data.base64EncodedString())\"></p>\n"
+                } else {
+                    body += "<p class=\"note\">[\(Self.escape(block.type == .canvas ? labels.handwriting : labels.photo))]</p>\n"
+                }
+            case .pdf: body += "<p class=\"note\">[\(Self.escape(labels.pdf)): \(Self.escape(block.asset?.filename ?? ""))]</p>\n"
+            case .databaseEmbed: body += "<p class=\"note\">[\(Self.escape(labels.database))]</p>\n"
+            case .pageLink:
+                let name = block.linkedPageID.flatMap(linkedTitle) ?? "—"
+                body += "<p class=\"link\"\(indent)>→ \(Self.escape(name))</p>\n"
+            }
+        }
+        return """
+        <!DOCTYPE html>
+        <html><head><meta charset="utf-8"><style>
+        * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        body { font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: 12pt; line-height: 1.5; color: #0E0E0C; }
+        h1.title { font-size: 24pt; margin: 0 0 14pt; }
+        h2 { font-size: 17pt; margin: 16pt 0 6pt; } h3 { font-size: 14pt; margin: 14pt 0 4pt; } h4 { font-size: 12.5pt; margin: 12pt 0 4pt; }
+        p { margin: 0 0 7pt; } p.item { margin: 0 0 3pt; } .marker { color: #74716A; display: inline-block; min-width: 18px; }
+        .due { color: #74716A; font-size: 10pt; } .note, .link { color: #74716A; }
+        blockquote { border-left: 2px solid #3B3A36; margin: 6pt 0; padding-left: 10pt; }
+        .callout { background: #F3F1EC; border-radius: 8px; padding: 8pt 10pt; margin: 6pt 0; }
+        pre { background: #F3F1EC; border-radius: 8px; padding: 8pt 10pt; font-family: Menlo, monospace; font-size: 10pt; white-space: pre-wrap; }
+        hr { border: none; border-top: 1px solid #E4E1D9; margin: 12pt 0; }
+        table { border-collapse: collapse; margin: 6pt 0 10pt; } td, th { border: 1px solid #E4E1D9; padding: 4pt 8pt; text-align: left; vertical-align: top; }
+        th { background: #F3F1EC; } img { max-width: 100%; border-radius: 6px; }
+        mark { background: #F6E36B; }
+        </style></head><body>
+        \(body)</body></html>
+        """
+    }
+
+    static func htmlInline(_ text: String, rich: RichText) -> String {
+        rich.segments(of: text).map { piece in
+            var out = escape(piece.text).replacingOccurrences(of: "\n", with: "<br>")
+            if piece.marks.contains(.highlight) { out = "<mark>\(out)</mark>" }
+            if piece.marks.contains(.strikethrough) { out = "<s>\(out)</s>" }
+            if piece.marks.contains(.italic) { out = "<em>\(out)</em>" }
+            if piece.marks.contains(.bold) { out = "<strong>\(out)</strong>" }
+            return out
+        }.joined()
+    }
+
+    static func tableHTML(_ table: TableContent) -> String {
+        var html = "<table>\n"
+        for row in 0..<table.rowCount {
+            html += "<tr>"
+            for column in 0..<table.columnCount {
+                let isHeader = (table.hasHeaderRow && row == 0) || (table.hasHeaderColumn && column == 0)
+                let tag = isHeader ? "th" : "td"
+                html += "<\(tag)>\(escape(table[row, column]).replacingOccurrences(of: "\n", with: "<br>"))</\(tag)>"
+            }
+            html += "</tr>\n"
+        }
+        return html + "</table>\n"
+    }
+
+    static func escape(_ text: String) -> String {
+        text.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+    }
+}
