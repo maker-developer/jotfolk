@@ -543,7 +543,16 @@ final class PageEditor {
     // MARK: - Databases
 
     /// Adds a database after `anchor`. Filled in with the databases work.
-    func insertDatabase(after anchor: Block?) {}
+    /// Adds a database (a new page under this one) after `anchor`, shown in place, with a line
+    /// to keep writing after it.
+    func insertDatabase(after anchor: Block?) {
+        guard let repository else { return }
+        let (block, _) = repository.insertDatabase(in: page, after: anchor ?? focusedBlock ?? blocks.last, names: .localized)
+        if nextBlock(of: block) == nil {
+            repository.insertBlock(in: page, after: block, indent: block.indent)
+        }
+        focusedBlockID = nil
+    }
 
     // MARK: - Tables
 

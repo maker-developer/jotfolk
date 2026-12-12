@@ -47,7 +47,11 @@ enum PageExport {
                 database: String(localized: "Database")
             ),
             image: picture(for:),
-            linkedTitle: { repository.page(with: $0)?.displayTitle }
+            linkedTitle: { repository.page(with: $0)?.displayTitle },
+            databaseTable: { id in
+                guard let target = repository.page(with: id), target.trashedAt == nil, let database = target.database else { return nil }
+                return (target.displayTitle, repository.tableContent(of: database, titleColumn: String(localized: "Name")))
+            }
         )
     }
 

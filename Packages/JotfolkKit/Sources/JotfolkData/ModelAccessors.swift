@@ -28,13 +28,14 @@ extension Page {
         (blocks ?? []).sorted { ($0.sortKey, $0.uuid.uuidString) < ($1.sortKey, $1.uuid.uuidString) }
     }
 
-    /// Ancestors from the top-level page down to the direct parent.
+    /// Ancestors from the top-level page down to the direct parent. A database row's parent is
+    /// the page that hosts its database.
     public var ancestors: [Page] {
         var result: [Page] = []
-        var current = parent
-        while let page = current {
+        var current = parent ?? rowOf?.hostPage
+        while let page = current, !result.contains(where: { $0 === page }) {
             result.insert(page, at: 0)
-            current = page.parent
+            current = page.parent ?? page.rowOf?.hostPage
         }
         return result
     }

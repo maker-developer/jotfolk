@@ -31,7 +31,7 @@ enum SlashCommand: Hashable, Identifiable {
     /// Every command, in the order the menu shows them.
     static var all: [SlashCommand] {
         var commands = BlockTypeOption.all.map { SlashCommand.type($0.type) }
-        commands += [.table, .canvas, .photo]
+        commands += [.table, .database, .canvas, .photo]
         #if os(iOS)
         if CameraPicker.isAvailable { commands.append(.camera) }
         #endif

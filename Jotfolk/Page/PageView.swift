@@ -56,10 +56,21 @@ struct PageView: View {
                     .font(.jfSecondary)
                     .foregroundStyle(Theme.graphite)
                     .padding(.top, Theme.Space.xs)
-                content
-                    .padding(.top, Theme.Space.xl)
-                subpages
-                    .padding(.top, Theme.Space.xxl)
+                if page.kind == .row, let database = page.rowOf {
+                    RowProperties(row: page, database: database)
+                        .padding(.top, Theme.Space.l)
+                }
+                if page.kind == .database {
+                    DatabaseView(page: page)
+                        .padding(.top, Theme.Space.xl)
+                } else {
+                    content
+                        .padding(.top, Theme.Space.xl)
+                }
+                if page.kind == .document {
+                    subpages
+                        .padding(.top, Theme.Space.xxl)
+                }
                 if !backlinks.isEmpty {
                     linkedFrom
                         .padding(.top, Theme.Space.xl)
@@ -230,7 +241,9 @@ struct PageView: View {
 
     @ViewBuilder
     private var subpages: some View {
-        let children = page.visibleChildren
+        // Databases shown in the page already appear in place.
+        let embedded = Set(editor.blocks.filter { $0.type == .databaseEmbed }.compactMap(\.linkedPageID))
+        let children = page.visibleChildren.filter { !embedded.contains($0.uuid) }
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             if !children.isEmpty {
                 Text("Subpages")

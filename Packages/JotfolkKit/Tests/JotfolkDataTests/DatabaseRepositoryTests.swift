@@ -1,0 +1,112 @@
+import Foundation
+import SwiftData
+import Testing
+import JotfolkCore
+@testable import JotfolkData
+
+@MainActor
+struct DatabaseRepositoryTests {
+    let container: ModelContainer
+    let repository: PageRepository
+
+    init() throws {
+        container = try Persistence.makeContainer(inMemory: true)
+        repository = PageRepository(context: container.mainContext)
+    }
+
+    @Test func newDatabasesHaveStatusDateAndTwoViews() throws {
+        let parent = repository.createPage(title: "Curso")
+        let (block, page) = repository.insertDatabase(in: parent, after: nil)
+        let database = try #require(page.database)
+        #expect(page.kind == .database)
+        #expect(block.type == .databaseEmbed)
+        #expect(block.linkedPageID == page.uuid)
+        #expect(database.orderedProperties.map(\.type) == [.status, .date])
+        #expect(database.orderedProperties[0].settings.options.map(\.group) == [.toDo, .inProgress, .done])
+        #expect(database.orderedViews.map(\.type) == [.table, .board])
+        #expect(database.orderedViews[1].settings.groupBy == database.orderedProperties[0].uuid)
+        #expect(parent.visibleChildren.map(\.uuid) == [page.uuid])
+    }
+
+    @Test func rowsKeepValuesAndStayOutOfTheSidebar() throws {
+        let page = repository.createDatabase(title: "Tareas", parent: nil)
+        let database = try #require(page.database)
+        let status = database.orderedProperties[0]
+        let done = status.settings.options[2]
+        let row = repository.addRow(to: database, title: "Leer tema 1", values: [status.uuid: CellValue(optionIDs: [done.id, "x"])])
+        #expect(row.kind == .row)
+        #expect(repository.value(of: status.uuid, in: row).optionIDs == [done.id])
+        #expect(repository.value(of: DatabaseField.title, in: row).text == "Leer tema 1")
+        #expect(!repository.rootPages().contains { $0.uuid == row.uuid })
+        repository.deleteRow(row)
+        #expect(database.liveRows.isEmpty)
+    }
+
+    @Test func viewsFilterAndSort() throws {
+        let page = repository.createDatabase(title: "Exámenes", parent: nil)
+        let database = try #require(page.database)
+        let grade = repository.addProperty("Nota", type: .number, to: database)
+        let view = database.orderedViews[0]
+        repository.addRow(to: database, title: "Bio", values: [grade.uuid: CellValue(number: 7)])
+        repository.addRow(to: database, title: "Quím", values: [grade.uuid: CellValue(number: 9)])
+        repository.addRow(to: database, title: "Física")
+        var config = view.settings
+        config.sorts = [ViewSort(property: grade.uuid, ascending: false)]
+        repository.setSettings(config, of: view)
+        #expect(repository.rows(of: database, in: view).map(\.title) == ["Quím", "Bio", "Física"])
+        var filter = ViewFilter(property: grade.uuid, op: .greaterThan)
+        filter.number = 8
+        config.filters = [filter]
+        repository.setSettings(config, of: view)
+        #expect(repository.rows(of: database, in: view).map(\.title) == ["Quím"])
+        repository.deleteProperty(grade)
+        #expect(view.settings.filters.isEmpty && view.settings.sorts.isEmpty)
+        #expect(repository.rows(of: database, in: view).count == 3)
+    }
+
+    @Test func boardGroupsByStatus() throws {
+        let page = repository.createDatabase(title: "Proyecto", parent: nil)
+        let database = try #require(page.database)
+        let status = database.orderedProperties[0]
+        let options = status.settings.options
+        repository.addRow(to: database, title: "A", values: [status.uuid: CellValue(optionIDs: [options[1].id])])
+        repository.addRow(to: database, title: "B")
+        let groups = repository.groups(of: database.liveRows, by: status)
+        #expect(groups.map { $0.option?.id } == [nil, options[0].id, options[1].id, options[2].id])
+        #expect(groups.map(\.rows.count) == [1, 0, 1, 0])
+    }
+
+    @Test func rowsReorder() throws {
+        let page = repository.createDatabase(title: "Orden", parent: nil)
+        let database = try #require(page.database)
+        let a = repository.addRow(to: database, title: "A")
+        let b = repository.addRow(to: database, title: "B")
+        let c = repository.addRow(to: database, title: "C")
+        repository.moveRow(c, before: a)
+        #expect(database.liveRows.map(\.title) == ["C", "A", "B"])
+        repository.moveRow(c, before: nil)
+        #expect(database.liveRows.map(\.title) == ["A", "B", "C"])
+        _ = b
+    }
+}
+
+@MainActor
+struct DatabaseExportTests {
+    @Test func exportsIncludeEmbeddedDatabases() throws {
+        let container = try Persistence.makeContainer(inMemory: true)
+        let repository = PageRepository(context: container.mainContext)
+        let host = repository.createPage(title: "Curso")
+        let (_, page) = repository.insertDatabase(in: host, after: nil)
+        repository.rename(page, to: "Entregas")
+        let database = try #require(page.database)
+        repository.addRow(to: database, title: "Informe", values: [database.orderedProperties[0].uuid: CellValue(optionIDs: [database.orderedProperties[0].settings.options[2].id])])
+        let exporter = PageExporter(page: host, databaseTable: { id in
+            guard let target = repository.page(with: id), let database = target.database else { return nil }
+            return (target.title, repository.tableContent(of: database))
+        })
+        #expect(exporter.markdown.contains("**Entregas**"))
+        #expect(exporter.markdown.contains("| Informe | Done |"))
+        #expect(exporter.html.contains("<h3>Entregas</h3>"))
+        #expect(repository.outline(of: database) == "- Informe · Status: Done")
+    }
+}

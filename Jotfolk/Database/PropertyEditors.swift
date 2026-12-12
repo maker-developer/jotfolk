@@ -1,0 +1,441 @@
+import SwiftUI
+import JotfolkCore
+import JotfolkData
+import JotfolkDesign
+
+extension DatabaseNames {
+    /// The names a new database starts with, in the app's language.
+    static var localized: DatabaseNames {
+        DatabaseNames(
+            status: String(localized: "Status"),
+            notStarted: String(localized: "Not started"),
+            inProgress: String(localized: "In progress"),
+            done: String(localized: "Done"),
+            date: String(localized: "Date"),
+            table: String(localized: "Table"),
+            board: String(localized: "Board")
+        )
+    }
+}
+
+extension PropertyType {
+    /// The types offered when adding a property.
+    static let offered: [PropertyType] = [.text, .number, .status, .select, .multiSelect, .date, .checkbox, .url]
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .text: "Text"
+        case .number: "Number"
+        case .date: "Date"
+        case .status: "Status"
+        case .select: "Select"
+        case .multiSelect: "Multi-select"
+        case .checkbox: "Checkbox"
+        case .relation: "Relation"
+        case .url: "URL"
+        }
+    }
+
+    var defaultName: String {
+        switch self {
+        case .text: String(localized: "Text")
+        case .number: String(localized: "Number")
+        case .date: String(localized: "Date")
+        case .status: String(localized: "Status")
+        case .select: String(localized: "Select")
+        case .multiSelect: String(localized: "Tags")
+        case .checkbox: String(localized: "Checkbox")
+        case .relation: String(localized: "Relation")
+        case .url: String(localized: "URL")
+        }
+    }
+
+    var glyph: Glyph {
+        switch self {
+        case .text: .type
+        case .number: .listOrdered
+        case .date: .calendar
+        case .status: .target
+        case .select: .tag
+        case .multiSelect: .list
+        case .checkbox: .checkSquare
+        case .relation: .arrowRight
+        case .url: .link
+        }
+    }
+
+    /// Column width in table views.
+    var columnWidth: CGFloat {
+        switch self {
+        case .checkbox: 96
+        case .number: 110
+        case .text, .url, .multiSelect: 190
+        default: 150
+        }
+    }
+}
+
+extension OptionColor {
+    var fill: Color {
+        switch self {
+        case .gray: .dynamic(light: 0xECEAE6, dark: 0x34332F)
+        case .brown: .dynamic(light: 0xF0E5DC, dark: 0x40322A)
+        case .orange: .dynamic(light: 0xFBE3CF, dark: 0x4A3220)
+        case .yellow: .dynamic(light: 0xF8EDC3, dark: 0x463C1C)
+        case .green: .dynamic(light: 0xDCEEDF, dark: 0x203B28)
+        case .blue: .dynamic(light: 0xDCE7FA, dark: 0x1F2F4C)
+        case .purple: .dynamic(light: 0xEADFF7, dark: 0x352646)
+        case .pink: .dynamic(light: 0xF8DDEA, dark: 0x452438)
+        case .red: .dynamic(light: 0xF9DCD8, dark: 0x4B2522)
+        }
+    }
+
+    var text: Color {
+        switch self {
+        case .gray: .dynamic(light: 0x55524C, dark: 0xCFCBC2)
+        case .brown: .dynamic(light: 0x6E4E39, dark: 0xE2C7B3)
+        case .orange: .dynamic(light: 0x8A4A15, dark: 0xF4C29A)
+        case .yellow: .dynamic(light: 0x7A6010, dark: 0xEBD58A)
+        case .green: .dynamic(light: 0x2C6A3B, dark: 0xA9DDB4)
+        case .blue: .dynamic(light: 0x24519E, dark: 0xA9C3F2)
+        case .purple: .dynamic(light: 0x5F3A8E, dark: 0xD1B8F0)
+        case .pink: .dynamic(light: 0x8E2F5E, dark: 0xF0B5D2)
+        case .red: .dynamic(light: 0x9A302A, dark: 0xF2B1AA)
+        }
+    }
+
+    var name: LocalizedStringKey {
+        switch self {
+        case .gray: "Gray"
+        case .brown: "Brown"
+        case .orange: "Orange"
+        case .yellow: "Yellow"
+        case .green: "Green"
+        case .blue: "Blue"
+        case .purple: "Purple"
+        case .pink: "Pink"
+        case .red: "Red"
+        }
+    }
+}
+
+/// An option as a coloured chip; status options get a small dot.
+struct OptionChip: View {
+    let option: PropertyOption
+    var isStatus = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if isStatus {
+                Circle()
+                    .fill(option.color.text)
+                    .frame(width: 6, height: 6)
+            }
+            Text(option.name)
+                .lineLimit(1)
+        }
+        .font(.jfLabel)
+        .foregroundStyle(option.color.text)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(option.color.fill, in: .capsule)
+    }
+}
+
+/// Edits one property of one row. `compact` is for table cells and board cards.
+struct PropertyValueEditor: View {
+    let property: PropertyDefinition
+    let row: Page
+    var compact = false
+    @Environment(\.modelContext) private var modelContext
+    @State private var isPickingDate = false
+    @State private var isAddingOption = false
+    @State private var newOption = ""
+    @State private var draft = ""
+    @FocusState private var isFocused: Bool
+
+    private var repository: PageRepository { PageRepository(context: modelContext) }
+    private var value: CellValue { repository.value(of: property.uuid, in: row) }
+
+    private func set(_ change: (inout CellValue) -> Void) {
+        var next = value
+        change(&next)
+        repository.setValue(next, for: property, in: row)
+    }
+
+    var body: some View {
+        Group {
+            switch property.type {
+            case .text: textField
+            case .url: urlField
+            case .number: numberField
+            case .date: dateButton
+            case .checkbox: checkbox
+            case .status, .select: singleSelect
+            case .multiSelect: multiSelect
+            case .relation: empty
+            }
+        }
+        .alert("New Option", isPresented: $isAddingOption) {
+            TextField("Name", text: $newOption)
+            Button("Cancel", role: .cancel) {}
+            Button("Add") {
+                let name = newOption.trimmingCharacters(in: .whitespaces)
+                guard !name.isEmpty else { return }
+                let option = repository.addOption(name, to: property)
+                set { value in
+                    value.optionIDs = property.type == .multiSelect ? value.optionIDs + [option.id] : [option.id]
+                }
+            }
+        }
+    }
+
+    private var empty: some View {
+        Text("Empty")
+            .font(compact ? .jfSecondary : .jfBody)
+            .foregroundStyle(Theme.graphite.opacity(0.6))
+    }
+
+    // MARK: Text
+
+    private var textField: some View {
+        TextField("Empty", text: Binding(get: { value.text }, set: { text in set { $0.text = text } }), axis: compact ? .horizontal : .vertical)
+            .font(compact ? .jfSecondary : .jfBody)
+            .foregroundStyle(Theme.ink)
+            .textFieldStyle(.plain)
+    }
+
+    private var urlField: some View {
+        HStack(spacing: Theme.Space.xs) {
+            TextField("Empty", text: Binding(get: { value.url }, set: { url in set { $0.url = url } }))
+                .font(compact ? .jfSecondary : .jfBody)
+                .foregroundStyle(Theme.accent)
+                .textFieldStyle(.plain)
+                #if os(iOS)
+                .keyboardType(.URL)
+                .textInputAutocapitalization(.never)
+                #endif
+                .autocorrectionDisabled()
+            if let url = Self.link(value.url) {
+                Link(destination: url) { GlyphIcon(.arrowRight, size: 13) }
+                    .foregroundStyle(Theme.graphite)
+                    .accessibilityLabel(Text("Open Link"))
+            }
+        }
+    }
+
+    static func link(_ text: String) -> URL? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return nil }
+        let full = trimmed.contains("://") ? trimmed : "https://" + trimmed
+        return URL(string: full)
+    }
+
+    private var numberField: some View {
+        TextField("Empty", text: $draft)
+            .font(compact ? .jfSecondary : .jfBody)
+            .monospacedDigit()
+            .foregroundStyle(Theme.ink)
+            .textFieldStyle(.plain)
+            #if os(iOS)
+            .keyboardType(.decimalPad)
+            #endif
+            .focused($isFocused)
+            .onAppear { draft = Self.format(value.number) }
+            .onChange(of: value.number) { if !isFocused { draft = Self.format(value.number) } }
+            .onChange(of: draft) {
+                let cleaned = draft.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
+                let number = cleaned.isEmpty ? nil : Double(cleaned)
+                if cleaned.isEmpty || number != nil, number != value.number { set { $0.number = number } }
+            }
+    }
+
+    private static func format(_ number: Double?) -> String {
+        guard let number else { return "" }
+        return number.formatted(.number.grouping(.never))
+    }
+
+    // MARK: Date
+
+    private var dateButton: some View {
+        Button {
+            isPickingDate = true
+        } label: {
+            if let date = value.date {
+                Text(date, format: .dateTime.day().month(.abbreviated).year())
+                    .font(compact ? .jfSecondary : .jfBody)
+                    .foregroundStyle(Theme.ink)
+            } else {
+                empty
+            }
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $isPickingDate) {
+            VStack(spacing: Theme.Space.s) {
+                DatePicker("Date", selection: Binding(get: { value.date ?? .now }, set: { date in set { $0.date = date } }), displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .labelsHidden()
+                HStack {
+                    Button("Today") { set { $0.date = Calendar.current.startOfDay(for: .now) } }
+                    Spacer()
+                    if value.date != nil {
+                        Button("Clear", role: .destructive) {
+                            set { $0.date = nil }
+                            isPickingDate = false
+                        }
+                    }
+                }
+                .font(.jfSecondary)
+            }
+            .padding()
+            .frame(minWidth: 300)
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    // MARK: Checkbox
+
+    private var checkbox: some View {
+        Button {
+            set { $0.bool.toggle() }
+        } label: {
+            ZStack {
+                RoundedRectangle(cornerRadius: 5)
+                    .strokeBorder(value.bool ? Theme.accent : Theme.graphite.opacity(0.6), lineWidth: 1.5)
+                    .background(value.bool ? Theme.accent : .clear, in: .rect(cornerRadius: 5))
+                if value.bool {
+                    GlyphIcon(.check, size: 12).foregroundStyle(.white)
+                }
+            }
+            .frame(width: 20, height: 20)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: value.bool)
+        .accessibilityLabel(Text(property.name))
+        .accessibilityValue(Text(value.bool ? "Checked" : "Unchecked"))
+    }
+
+    // MARK: Options
+
+    private var options: [PropertyOption] { property.settings.options }
+
+    private var singleSelect: some View {
+        Menu {
+            if property.type == .status {
+                ForEach(StatusGroup.allCases, id: \.self) { group in
+                    Section(group.title) {
+                        ForEach(options.filter { ($0.group ?? .toDo) == group }) { option in
+                            optionButton(option)
+                        }
+                    }
+                }
+            } else {
+                ForEach(options) { option in optionButton(option) }
+            }
+            Section {
+                if !value.optionIDs.isEmpty {
+                    Button { set { $0.optionIDs = [] } } label: { Label("Clear", glyph: .eraser) }
+                }
+                Button { newOption = ""; isAddingOption = true } label: { Label("New Option…", glyph: .plus) }
+            }
+        } label: {
+            if let option = property.settings.option(value.optionIDs.first) {
+                OptionChip(option: option, isStatus: property.type == .status)
+            } else {
+                empty
+            }
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .fixedSize()
+    }
+
+    private func optionButton(_ option: PropertyOption) -> some View {
+        Button {
+            set { value in
+                if property.type == .multiSelect {
+                    if value.optionIDs.contains(option.id) {
+                        value.optionIDs.removeAll { $0 == option.id }
+                    } else {
+                        value.optionIDs.append(option.id)
+                    }
+                } else {
+                    value.optionIDs = [option.id]
+                }
+            }
+        } label: {
+            if value.optionIDs.contains(option.id) {
+                Label(verbatim: option.name, glyph: .check)
+            } else {
+                Text(option.name)
+            }
+        }
+    }
+
+    private var multiSelect: some View {
+        Menu {
+            ForEach(options) { option in optionButton(option) }
+            Section {
+                Button { newOption = ""; isAddingOption = true } label: { Label("New Option…", glyph: .plus) }
+            }
+        } label: {
+            let chosen = value.optionIDs.compactMap { property.settings.option($0) }
+            if chosen.isEmpty {
+                empty
+            } else {
+                HStack(spacing: 4) {
+                    ForEach(chosen) { OptionChip(option: $0) }
+                }
+            }
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .fixedSize()
+    }
+}
+
+extension StatusGroup {
+    var title: LocalizedStringKey {
+        switch self {
+        case .toDo: "To-do"
+        case .inProgress: "In progress"
+        case .done: "Complete"
+        }
+    }
+}
+
+/// The + menu that adds a property of any type.
+struct AddPropertyMenu<Label: View>: View {
+    let database: Database
+    var onAdd: ((PropertyDefinition) -> Void)?
+    @ViewBuilder let label: () -> Label
+    @Environment(\.modelContext) private var modelContext
+
+    var body: some View {
+        Menu {
+            ForEach(PropertyType.offered, id: \.self) { type in
+                Button {
+                    let repository = PageRepository(context: modelContext)
+                    let name = uniqueName(type.defaultName)
+                    let property = withAnimation(.snappy) {
+                        repository.addProperty(name, type: type, to: database, names: .localized)
+                    }
+                    onAdd?(property)
+                } label: {
+                    SwiftUI.Label(type.title, glyph: type.glyph)
+                }
+            }
+        } label: {
+            label()
+        }
+    }
+
+    private func uniqueName(_ base: String) -> String {
+        let taken = Set(database.orderedProperties.map(\.name))
+        guard taken.contains(base) else { return base }
+        var n = 2
+        while taken.contains("\(base) \(n)") { n += 1 }
+        return "\(base) \(n)"
+    }
+}

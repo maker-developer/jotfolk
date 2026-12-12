@@ -34,6 +34,15 @@ extension Label where Title == Text, Icon == Image {
             glyph.image
         }
     }
+
+    /// A label with a Glyphfolk icon and text that is shown as it is (a name, not a key).
+    init(verbatim title: String, glyph: Glyph) {
+        self.init {
+            Text(verbatim: title)
+        } icon: {
+            glyph.image
+        }
+    }
 }
 
 /// A page's icon and title, as shown in lists.

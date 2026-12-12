@@ -28,17 +28,21 @@ public struct PageExporter {
     public var image: (Block) -> (data: Data, mime: String)?
     /// The title of a linked page.
     public var linkedTitle: (UUID) -> String?
+    /// A database page's title and rows as a table, by page id.
+    public var databaseTable: (UUID) -> (title: String, table: TableContent)?
 
     public init(
         page: Page,
         labels: Labels = .english,
         image: @escaping (Block) -> (data: Data, mime: String)? = { _ in nil },
-        linkedTitle: @escaping (UUID) -> String? = { _ in nil }
+        linkedTitle: @escaping (UUID) -> String? = { _ in nil },
+        databaseTable: @escaping (UUID) -> (title: String, table: TableContent)? = { _ in nil }
     ) {
         self.page = page
         self.labels = labels
         self.image = image
         self.linkedTitle = linkedTitle
+        self.databaseTable = databaseTable
     }
 
     private var title: String { page.title.isEmpty ? "Untitled" : page.title }
@@ -81,7 +85,12 @@ public struct PageExporter {
             case .canvas: line = "*[\(labels.handwriting)]*"
             case .image: line = "*[\(labels.photo)]*"
             case .pdf: line = "*[\(labels.pdf): \(block.asset?.filename ?? "")]*"
-            case .databaseEmbed: line = "*[\(labels.database)]*"
+            case .databaseEmbed:
+                if let database = block.linkedPageID.flatMap(databaseTable) {
+                    line = "**\(database.title)**\n\n" + database.table.markdown
+                } else {
+                    line = "*[\(labels.database)]*"
+                }
             case .pageLink:
                 let name = block.linkedPageID.flatMap(linkedTitle) ?? "—"
                 line = "\(pad)→ \(name)"
@@ -90,6 +99,10 @@ public struct PageExporter {
             if !(isList && previousWasList), lines.last != "" { lines.append("") }
             lines.append(line)
             previousWasList = isList
+        }
+        // A database page's own rows.
+        if page.kind == .database, let database = databaseTable(page.uuid) {
+            lines += ["", database.table.markdown]
         }
         return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
     }
@@ -147,7 +160,12 @@ public struct PageExporter {
                     body += "<p class=\"note\">[\(Self.escape(block.type == .canvas ? labels.handwriting : labels.photo))]</p>\n"
                 }
             case .pdf: body += "<p class=\"note\">[\(Self.escape(labels.pdf)): \(Self.escape(block.asset?.filename ?? ""))]</p>\n"
-            case .databaseEmbed: body += "<p class=\"note\">[\(Self.escape(labels.database))]</p>\n"
+            case .databaseEmbed:
+                if let database = block.linkedPageID.flatMap(databaseTable) {
+                    body += "<h3>\(Self.escape(database.title))</h3>\n" + Self.tableHTML(database.table)
+                } else {
+                    body += "<p class=\"note\">[\(Self.escape(labels.database))]</p>\n"
+                }
             case .pageLink:
                 let name = block.linkedPageID.flatMap(linkedTitle) ?? "—"
                 body += "<p class=\"link\"\(indent)>→ \(Self.escape(name))</p>\n"
@@ -170,7 +188,7 @@ public struct PageExporter {
         th { background: #F3F1EC; } img { max-width: 100%; border-radius: 6px; }
         mark { background: #F6E36B; }
         </style></head><body>
-        \(body)</body></html>
+        \(body)\(page.kind == .database ? databaseTable(page.uuid).map { Self.tableHTML($0.table) } ?? "" : "")</body></html>
         """
     }
 

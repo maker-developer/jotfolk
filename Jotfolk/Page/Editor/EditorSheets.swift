@@ -114,6 +114,7 @@ struct BlockOrganizer: View {
         case .canvas: .pencil
         case .table: .table
         case .pdf: .fileText
+        case .databaseEmbed: .layoutList
         default: BlockTypeOption.all.first { $0.type == block.type }?.glyph ?? .pilcrow
         }
     }
@@ -124,6 +125,7 @@ struct BlockOrganizer: View {
         case .image: String(localized: "Photo")
         case .canvas: String(localized: "Canvas")
         case .pdf: block.asset?.filename ?? "PDF"
+        case .databaseEmbed: String(localized: "Database")
         case .table: block.plainText.isEmpty ? String(localized: "Table") : block.plainText.replacingOccurrences(of: "\n", with: " · ")
         case .pageLink: String(localized: "Link to Page")
         default: block.plainText.isEmpty ? String(localized: "Empty") : block.plainText

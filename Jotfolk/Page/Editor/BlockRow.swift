@@ -27,6 +27,8 @@ struct BlockRow: View {
                 TableBlockView(block: block, editor: editor)
             case .pdf:
                 PDFBlockView(block: block, editor: editor)
+            case .databaseEmbed:
+                DatabaseEmbedBlockView(block: block, editor: editor)
             case .quote:
                 HStack(spacing: Theme.Space.m) {
                     Capsule()

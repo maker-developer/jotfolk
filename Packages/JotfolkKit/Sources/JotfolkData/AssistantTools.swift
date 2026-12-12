@@ -457,7 +457,11 @@ public struct AssistantTools {
 
     /// The page's blocks as plain lines, the way a person would write them in a text file.
     private func outline(of page: Page) -> String {
-        page.orderedBlocks.compactMap { block -> String? in
+        if page.kind == .database, let database = page.database {
+            let rows = repository.outline(of: database)
+            return rows.isEmpty ? "[database with no rows]" : rows
+        }
+        return page.orderedBlocks.compactMap { block -> String? in
             let indent = String(repeating: "  ", count: block.indent)
             let text = block.plainText
             switch block.type {
@@ -485,7 +489,12 @@ public struct AssistantTools {
             case .pageLink:
                 let title = block.linkedPageID.flatMap { repository.page(with: $0) }?.title ?? "missing page"
                 return "\(indent)[link to page: \(title)]"
-            case .databaseEmbed: return "\(indent)[database]"
+            case .databaseEmbed:
+                guard let target = block.linkedPageID.flatMap({ repository.page(with: $0) }), let database = target.database else {
+                    return "\(indent)[database]"
+                }
+                let rows = repository.outline(of: database)
+                return "\(indent)[database: \(target.title)]" + (rows.isEmpty ? " (no rows)" : "\n" + rows)
             case .table: return block.table.markdown
             case .paragraph: return text.isEmpty ? nil : "\(indent)\(text)"
             }
