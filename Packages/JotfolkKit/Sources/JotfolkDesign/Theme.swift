@@ -26,8 +26,8 @@ public enum Theme {
     public static let ink2 = Color.dynamic(light: 0x3B3A36, dark: 0xCFCBC2)
     /// Muted text and resting icons.
     public static let graphite = Color.dynamic(light: 0x74716A, dark: 0x9C978C)
-    /// The shared Glyphfolk blue: actions, selection, pencil ink.
-    public static let accent = Color.dynamic(light: 0x2B3BFF, dark: 0x7C87FF)
+    /// Canela, the app accent: actions and selection.
+    public static let accent = Color.dynamic(light: 0xA0623A, dark: 0xD99B70)
     /// Text highlight.
     public static let marker = Color.dynamic(light: 0xF6E36B, dark: 0x6B5F1C)
 
