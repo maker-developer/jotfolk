@@ -15,6 +15,7 @@ struct AccountView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(MarketplaceStore.self) private var store
     @AppStorage("account.name") private var name = ""
+    @AppStorage(Sounds.enabledKey) private var soundsOn = true
     @Query(filter: #Predicate<Page> { $0.trashedAt == nil }) private var pages: [Page]
     @State private var showsJotSettings = false
     @State private var showsSignInInfo = false
@@ -90,6 +91,13 @@ struct AccountView: View {
                                 .foregroundStyle(Theme.graphite)
                         }
                     }
+                    Toggle(isOn: $soundsOn) {
+                        HStack(spacing: Theme.Space.m) {
+                            GlyphIcon(.sparkle, size: 18).foregroundStyle(Theme.graphite).frame(width: 22)
+                            Text("Sounds").foregroundStyle(Theme.ink)
+                        }
+                    }
+                    .tint(Theme.accent)
                     Button { openNotificationSettings() } label: {
                         row(.bellClassic, "Notifications", detail: notificationsAllowed.map { $0 ? String(localized: "On") : String(localized: "Off") })
                     }

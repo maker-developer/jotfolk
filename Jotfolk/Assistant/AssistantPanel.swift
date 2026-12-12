@@ -28,6 +28,14 @@ struct AssistantPanel: View {
     @State private var afterglowTask: Task<Void, Never>?
     @FocusState private var isFieldFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Jot dozes off when nothing happens for a while, and stretches awake when something does
+    /// (or when you open it after a long time away).
+    @State private var isNapping = false
+    @State private var isWaking = false
+    @State private var lastActivity = Date.now
+    @State private var wakeTask: Task<Void, Never>?
+    @AppStorage("jot.lastOpened") private var lastOpened: Double = 0
+    private static let napAfter: TimeInterval = 45
 
     @State private var scrollPosition = ScrollPosition()
     /// True while the conversation keeps its newest words in view. Scrolling up to read
@@ -53,7 +61,7 @@ struct AssistantPanel: View {
                 }
                 if assistant.messages.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                        JotGreeting(mood: catMood)
+                        JotGreeting(mood: catMood, hasKey: assistant.hasKey)
                         // The sample shows what Jot does until there are real conversations
                         // to come back to.
                         if assistant.conversations.isEmpty {
@@ -160,8 +168,59 @@ struct AssistantPanel: View {
                 showAfterglow(.sad)
             } else if !last.changes.isEmpty {
                 showAfterglow(.happy)
+            } else {
+                Sounds.play(.reply)
             }
         }
+        .onChange(of: assistant.changeCount) { old, new in
+            if new > old { Sounds.play(.create) }
+        }
+        // Anything the person does, or Jot starting to work, keeps it awake.
+        .onChange(of: draft) { noteActivity() }
+        .onChange(of: isFieldFocused) { noteActivity() }
+        .onChange(of: isPersonScrolling) { noteActivity() }
+        .onChange(of: assistant.isThinking) { noteActivity() }
+        .task {
+            // Opened after a long time away: Jot stretches and yawns.
+            let away = Date.now.timeIntervalSince1970 - lastOpened
+            if assistant.hasKey, lastOpened > 0, away > 3600 { wake() }
+            lastOpened = Date.now.timeIntervalSince1970
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                guard assistant.hasKey, !isNapping, !assistant.isThinking, !isFieldFocused,
+                      Date.now.timeIntervalSince(lastActivity) > Self.napAfter else { continue }
+                withAnimation(.smooth(duration: 0.6)) { isNapping = true }
+            }
+        }
+        .onDisappear { lastOpened = Date.now.timeIntervalSince1970 }
+    }
+
+    private func noteActivity() {
+        lastActivity = .now
+        if isNapping {
+            isNapping = false
+            wake()
+        }
+    }
+
+    /// Jot stretches, yawns and settles.
+    private func wake() {
+        wakeTask?.cancel()
+        isWaking = true
+        Sounds.play(.wake)
+        wakeTask = Task {
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            isWaking = false
+        }
+    }
+
+    /// While the person types, Jot's eyes follow the words along the field below it.
+    private var catLook: CGPoint? {
+        guard isFieldFocused else { return nil }
+        let line = draft.split(separator: "\n", omittingEmptySubsequences: false).last.map(String.init) ?? ""
+        let progress = min(1, CGFloat(line.count) / 34)
+        return CGPoint(x: -0.8 + 1.6 * progress, y: 1)
     }
 
     /// What Jot's face shows: the real step it is on while it works, otherwise resting.
@@ -174,6 +233,8 @@ struct AssistantPanel: View {
             }
         }
         if !assistant.hasKey { return .sleeping }
+        if isWaking { return .stretching }
+        if isNapping { return .sleeping }
         return afterglow ?? .idle
     }
 
@@ -239,7 +300,7 @@ struct AssistantPanel: View {
         let catHeight = catWidth * Self.catAspect
         return ZStack(alignment: .top) {
             VStack(spacing: 0) {
-                JotCat(mood: catMood, size: Self.catWidth, form: .lying, fill: Theme.page)
+                JotCat(mood: catMood, size: Self.catWidth, form: .lying, fill: Theme.page, look: catLook)
                     .foregroundStyle(Theme.ink2)
                     .scaleEffect(catScale)
                     .frame(width: catWidth, height: catHeight)
@@ -572,6 +633,7 @@ struct AssistantPanel: View {
         assistant.send(text, openPageID: pageID, context: modelContext)
         draft = ""
         sendCount += 1
+        Sounds.play(.send)
         followLatest()
     }
 
@@ -1176,6 +1238,12 @@ private struct SourceLinks: View {
 /// The empty page's hello, under Jot's face in the header: what it can do.
 private struct JotGreeting: View {
     let mood: JotCat.Mood
+    let hasKey: Bool
+
+    private var detail: LocalizedStringKey {
+        if mood != .sleeping { return "I find things in your notes, make pages and set to-dos." }
+        return hasKey ? "Write something to wake it up." : "Add a key to wake it up."
+    }
 
     var body: some View {
         VStack(spacing: Theme.Space.xxs) {
@@ -1183,7 +1251,7 @@ private struct JotGreeting: View {
                 .font(.jfHeading3)
                 .foregroundStyle(Theme.ink)
                 .contentTransition(.opacity)
-            Text(mood == .sleeping ? LocalizedStringKey("Add a key to wake it up.") : LocalizedStringKey("I find things in your notes, make pages and set to-dos."))
+            Text(detail)
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
                 .contentTransition(.opacity)
@@ -1252,6 +1320,8 @@ private struct JotMoodsSheet: View {
         case .happy: "Done"
         case .sleeping: "Napping"
         case .sad: "Stopped"
+        case .stretching: "Waking Up"
+        case .celebrating: "Celebrating"
         }
     }
 
@@ -1262,8 +1332,10 @@ private struct JotMoodsSheet: View {
         case .reading: "Scans your notes when it searches or opens a page."
         case .writing: "Looks down and nods while it writes or creates."
         case .happy: "For a moment after it made something for you."
-        case .sleeping: "Until you add a key in its settings."
+        case .sleeping: "Dozes off when nothing happens for a while, or until you add a key."
         case .sad: "When you stop it or something goes wrong."
+        case .stretching: "Stretches and yawns when you come back after a while."
+        case .celebrating: "When you finish every task for today."
         }
     }
 }

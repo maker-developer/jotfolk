@@ -10,6 +10,7 @@ struct RootView: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
+    @State private var celebration: UUID?
 
     private var usesTabs: Bool {
         #if os(iOS)
@@ -32,6 +33,21 @@ struct RootView: View {
             #endif
         }
         .tint(Theme.accent)
+        .overlay {
+            if let celebration {
+                DayDoneCelebration()
+                    .id(celebration)
+                    .transition(.opacity)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .jotDayDone)) { _ in
+            let id = UUID()
+            withAnimation(.smooth(duration: 0.3)) { celebration = id }
+            Task {
+                try? await Task.sleep(for: .seconds(3.4))
+                if celebration == id { withAnimation(.smooth(duration: 0.4)) { celebration = nil } }
+            }
+        }
         .onAppear {
             appModel.usesTabs = usesTabs
             openPendingPage()

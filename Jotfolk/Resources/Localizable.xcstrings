@@ -31,6 +31,16 @@
         }
       }
     },
+    "All Done for Today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo listo por hoy"
+          }
+        }
+      }
+    },
     "All pages in the trash will be deleted permanently.": {
       "localizations": {
         "es": {
@@ -47,6 +57,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancelar"
+          }
+        }
+      }
+    },
+    "Celebrating": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celebrando"
           }
         }
       }
@@ -931,6 +951,16 @@
         }
       }
     },
+    "Sounds": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonidos"
+          }
+        }
+      }
+    },
     "Start from a template": {
       "localizations": {
         "es": {
@@ -1413,6 +1443,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escribe o dibuja con el Apple Pencil"
+          }
+        }
+      }
+    },
+    "Write something to wake it up.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe algo para despertarlo."
           }
         }
       }
@@ -2023,6 +2063,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Subrayar"
+          }
+        }
+      }
+    },
+    "Stretches and yawns when you come back after a while.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se estira y bosteza cuando vuelves después de un rato."
           }
         }
       }
@@ -2747,6 +2797,16 @@
         }
       }
     },
+    "Dozes off when nothing happens for a while, or until you add a key.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se duerme si no pasa nada durante un rato, o hasta que añadas una clave."
+          }
+        }
+      }
+    },
     "Draw Full Screen": {
       "localizations": {
         "es": {
@@ -3133,6 +3193,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hazme preguntas de repaso"
+          }
+        }
+      }
+    },
+    "Waking Up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Despertando"
           }
         }
       }
@@ -3593,6 +3663,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "en «%@»"
+          }
+        }
+      }
+    },
+    "Every task is checked off. Well done!": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Has completado todas las tareas. ¡Bien hecho!"
           }
         }
       }
@@ -4483,6 +4563,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Un momento, después de crear algo para ti."
+          }
+        }
+      }
+    },
+    "When you finish every task for today.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando terminas todas las tareas de hoy."
           }
         }
       }

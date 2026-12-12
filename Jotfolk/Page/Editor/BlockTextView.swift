@@ -58,6 +58,9 @@ struct BlockTextView: UIViewRepresentable {
         weak var view: BlockUITextView?
         /// What the text was last styled with, to restyle only when it changes.
         private var styleKey: String?
+        /// While a to-do's line is being drawn through it, the text waits without its
+        /// strikethrough; the real one takes over when the line is done.
+        private var isHoldingStrike = false
 
         init(_ parent: BlockTextView) {
             self.parent = parent
@@ -76,7 +79,7 @@ struct BlockTextView: UIViewRepresentable {
                 .font: BlockStyle.platformFont(type),
                 .foregroundColor: UIColor(BlockStyle.textColor(type, isChecked: isChecked)),
             ]
-            if isChecked {
+            if isChecked && !isHoldingStrike {
                 attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
                 attributes[.strikethroughColor] = UIColor(Theme.graphite)
             }
@@ -144,6 +147,10 @@ struct BlockTextView: UIViewRepresentable {
             let type = block.type
             let font = BlockStyle.platformFont(type)
             let key = "\(type.rawValue)|\(block.isChecked)|\(font.pointSize)"
+            // Just checked off: draw a line through the words, like crossing out on paper.
+            let justChecked = type == .todo && block.isChecked && styleKey == "\(type.rawValue)|false|\(font.pointSize)"
+                && !block.plainText.isEmpty && !UIAccessibility.isReduceMotionEnabled
+            if justChecked { isHoldingStrike = true }
             let rich = block.rich
             let isComposing = view.markedTextRange != nil
             let outOfSync = view.text != block.plainText || currentRich(of: view) != rich
@@ -162,6 +169,54 @@ struct BlockTextView: UIViewRepresentable {
             view.placeholderLabel.font = font
             view.showsPlaceholderWhenIdle = type != .paragraph
             view.updatePlaceholder()
+            if justChecked { drawStrike(in: view, font: font) }
+        }
+
+        /// Draws a line through each line of text, left to right, then hands over to the real
+        /// strikethrough.
+        private func drawStrike(in view: UITextView, font: UIFont) {
+            view.layoutIfNeeded()
+            let path = UIBezierPath()
+            if let layout = view.textLayoutManager, let range = layout.textContentManager?.documentRange {
+                layout.enumerateTextLayoutFragments(from: range.location, options: [.ensuresLayout]) { fragment in
+                    let origin = fragment.layoutFragmentFrame.origin
+                    for line in fragment.textLineFragments {
+                        let bounds = line.typographicBounds
+                        guard bounds.width > 1 else { continue }
+                        let baseline = origin.y + bounds.minY + line.glyphOrigin.y
+                        let y = baseline - font.xHeight / 2
+                        path.move(to: CGPoint(x: origin.x + bounds.minX, y: y))
+                        path.addLine(to: CGPoint(x: origin.x + bounds.maxX, y: y))
+                    }
+                    return true
+                }
+            }
+            let finish = { [weak self, weak view] in
+                guard let self else { return }
+                self.isHoldingStrike = false
+                self.styleKey = nil
+                if view != nil { self.apply() }
+            }
+            guard !path.isEmpty else { finish(); return }
+            let layer = CAShapeLayer()
+            layer.path = path.cgPath
+            layer.strokeColor = UIColor(Theme.graphite).cgColor
+            layer.lineWidth = max(1, font.pointSize / 16)
+            layer.lineCap = .round
+            layer.fillColor = nil
+            view.layer.addSublayer(layer)
+            CATransaction.begin()
+            CATransaction.setCompletionBlock {
+                finish()
+                layer.removeFromSuperlayer()
+            }
+            let animation = CABasicAnimation(keyPath: "strokeEnd")
+            animation.fromValue = 0
+            animation.toValue = 1
+            animation.duration = 0.28
+            animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            layer.add(animation, forKey: "strike")
+            CATransaction.commit()
         }
 
         func toggle(_ mark: TextMarks) {

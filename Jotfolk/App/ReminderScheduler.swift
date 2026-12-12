@@ -82,7 +82,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             let title = block.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
             content.title = title.isEmpty ? String(localized: "Untitled task") : title
             content.body = page.displayTitle
-            content.sound = .default
+            content.sound = Sounds.isEnabled ? UNNotificationSound(named: UNNotificationSoundName("reminder.caf")) : .default
             content.threadIdentifier = page.uuid.uuidString
             content.userInfo = [Self.pageKey: page.uuid.uuidString]
             let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: alarm.date)

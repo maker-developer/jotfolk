@@ -755,7 +755,9 @@ final class PageEditor {
 
     /// Checks a to-do off or on; a repeating one moves to its next day instead.
     func toggleChecked(_ block: Block) {
+        let wasOpen = DayProgress.isOpenToday(block)
         repository?.toggleDone(block)
+        DayProgress.didToggle(block, wasOpenToday: wasOpen)
         if block.reminderTime != nil { ReminderScheduler.shared.refreshSoon() }
     }
 

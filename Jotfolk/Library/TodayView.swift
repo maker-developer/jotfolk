@@ -118,7 +118,9 @@ struct TodayView: View {
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
     private func toggle(_ item: Item) {
+        let wasOpen = DayProgress.isOpenToday(item.block, today: today)
         withAnimation { repository.toggleDone(item.block, today: today) }
+        DayProgress.didToggle(item.block, wasOpenToday: wasOpen, today: today)
         if item.block.reminderTime != nil { ReminderScheduler.shared.refreshSoon() }
     }
 
@@ -165,7 +167,7 @@ private struct TaskRow: View {
                 Text(taskText)
                     .font(.jfBody)
                     .foregroundStyle(isDone ? Theme.graphite : Theme.ink)
-                    .strikethrough(isDone, color: Theme.graphite)
+                    .animatedStrikethrough(isDone)
                     .lineLimit(3)
                 HStack(spacing: Theme.Space.xs) {
                     PageIconView(item.page.icon, size: 13)

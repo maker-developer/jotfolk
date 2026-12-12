@@ -21,6 +21,11 @@ public struct JotCat: View {
         case sleeping
         /// Stopped or something failed. Ears down.
         case sad
+        /// Waking up: stretches, yawns wide, then settles into waiting. Plays once, from the
+        /// moment the mood starts.
+        case stretching
+        /// Everything for today is done. Hops, cheers with its paws, and sparkles twinkle.
+        case celebrating
     }
 
     /// How much of the cat shows.
@@ -49,10 +54,21 @@ public struct JotCat: View {
     private let form: Form
     private let fill: Color?
     private let isAnimated: Bool
+    private let look: CGPoint?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var previous: Mood?
     @State private var changedAt = Date.distantPast
+    @State private var appearedAt = Date.now
+    @State private var lookFrom = LookBlend()
+    @State private var lookTo = LookBlend()
+    @State private var lookChangedAt = Date.distantPast
+
+    /// Where the eyes are drawn toward, and how much (0 is the mood's own gaze).
+    private struct LookBlend: Equatable {
+        var point = CGPoint.zero
+        var weight: CGFloat = 0
+    }
 
     /// - Parameters:
     ///   - mood: What Jot is doing.
@@ -63,12 +79,16 @@ public struct JotCat: View {
     ///     lies on doesn't show through it (and a thin border of it rings the cat, like a
     ///     sticker). `nil` leaves it see-through.
     ///   - isAnimated: Pass `false` for toolbars and menus, where the cat rests in its pose.
-    public init(mood: Mood = .idle, size: CGFloat = 24, form: Form = .face, fill: Color? = nil, isAnimated: Bool = true) {
+    ///   - look: Where to look, on a -1...1 square around the eyes (x to the right, y down),
+    ///     for following something such as what is being typed. `nil` lets the mood decide.
+    public init(mood: Mood = .idle, size: CGFloat = 24, form: Form = .face, fill: Color? = nil,
+                isAnimated: Bool = true, look: CGPoint? = nil) {
         self.mood = mood
         self.size = size
         self.form = form
         self.fill = fill
         self.isAnimated = isAnimated
+        self.look = look
     }
 
     public var body: some View {
@@ -78,13 +98,23 @@ public struct JotCat: View {
                     face(pose(at: timeline.date))
                 }
             } else {
-                face(JotCatPose(mood, time: JotCatPose.restingTime))
+                face(JotCatPose(mood, time: JotCatPose.restingTime, since: 99))
             }
         }
         .frame(width: size, height: size * form.grid.height / form.grid.width)
         .onChange(of: mood) { old, _ in
             previous = old
             changedAt = .now
+        }
+        .onChange(of: look) { _, new in
+            let now = Date.now
+            let current = lookBlend(at: now)
+            lookFrom = current
+            lookTo = LookBlend(point: new ?? current.point, weight: new == nil ? 0 : 1)
+            lookChangedAt = now
+        }
+        .onAppear {
+            if let look { lookTo = LookBlend(point: look, weight: 1); lookFrom = lookTo }
         }
         .accessibilityHidden(true)
     }
@@ -108,13 +138,34 @@ public struct JotCat: View {
 
     private func pose(at date: Date) -> JotCatPose {
         let time = date.timeIntervalSinceReferenceDate
-        let target = JotCatPose(mood, time: time)
-        guard let previous else { return target }
-        let progress = min(1, max(0, date.timeIntervalSince(changedAt) / 0.45))
-        guard progress < 1 else { return target }
-        // Ease in and out, so the new mood settles instead of snapping.
+        let since = date.timeIntervalSince(changedAt == .distantPast ? appearedAt : changedAt)
+        var result = JotCatPose(mood, time: time, since: since)
+        if let previous {
+            let progress = min(1, max(0, since / 0.45))
+            if progress < 1 {
+                // Ease in and out, so the new mood settles instead of snapping.
+                let eased = progress * progress * (3 - 2 * progress)
+                result = JotCatPose(previous, time: time, since: 99).mixed(with: result, amount: eased)
+            }
+        }
+        // Following something: the eyes go there, and the head leans a little with them.
+        let blend = lookBlend(at: date)
+        if blend.weight > 0.001, mood != .sleeping, mood != .stretching {
+            let w = blend.weight
+            result.gazeX += (blend.point.x * 0.75 - result.gazeX) * w
+            result.gazeY += (blend.point.y * 0.8 - result.gazeY) * w
+            result.tilt += blend.point.x * 3 * w
+        }
+        return result
+    }
+
+    private func lookBlend(at date: Date) -> LookBlend {
+        let progress = min(1, max(0, date.timeIntervalSince(lookChangedAt) / 0.22))
         let eased = progress * progress * (3 - 2 * progress)
-        return JotCatPose(previous, time: time).mixed(with: target, amount: eased)
+        return LookBlend(
+            point: CGPoint(x: lookFrom.point.x + (lookTo.point.x - lookFrom.point.x) * eased,
+                           y: lookFrom.point.y + (lookTo.point.y - lookFrom.point.y) * eased),
+            weight: lookFrom.weight + (lookTo.weight - lookFrom.weight) * eased)
     }
 
     private func face(_ pose: JotCatPose) -> some View {
@@ -158,11 +209,24 @@ struct JotCatPose: Sendable {
     /// How far each front paw is lifted, 0 to 1, for the lying cat.
     var pawLeft: CGFloat = 0
     var pawRight: CGFloat = 0
+    /// How wide the mouth is open, 0 (the small "w") to 1 (a full yawn).
+    var mouthOpen: CGFloat = 0
+    /// An open, happy smile, 0 to 1.
+    var smile: CGFloat = 0
+    /// How far the lying cat stretches: paws reach down, back and rump rise.
+    var reach: CGFloat = 0
+    /// Celebration sparkles around the head, 0 none to 1 all, and where they are in their
+    /// twinkle.
+    var cheer: CGFloat = 0
+    var twinkle: CGFloat = 0
 
     /// A moment where nothing is mid-blink or mid-twitch, for the still pose.
     static let restingTime: TimeInterval = 0.9
 
-    init(_ mood: JotCat.Mood, time seconds: TimeInterval) {
+    /// - Parameters:
+    ///   - time: The clock, for the moods that loop.
+    ///   - since: Seconds since the mood started, for the ones that play once.
+    init(_ mood: JotCat.Mood, time seconds: TimeInterval, since: TimeInterval = 99) {
         let t = CGFloat(seconds.truncatingRemainder(dividingBy: 10_000))
         breathe = 1 + 0.014 * sin(t * 2 * .pi / 4)
 
@@ -241,7 +305,49 @@ struct JotCatPose: Sendable {
             tilt = -4
             bob = 0.5
             tail = 26
+
+        case .stretching:
+            // Waiting underneath, so it settles straight into it when the stretch ends.
+            self = JotCatPose(.idle, time: seconds)
+            let p = CGFloat(since)
+            let stretch = Self.envelope(p, rise: (0, 0.45), fall: (1.5, 2.1))
+            let yawn = Self.envelope(p, rise: (0.25, 0.7), fall: (1.35, 1.75))
+            eyeOpen = max(0, eyeOpen * (1 - stretch)) * (1 - Self.envelope(p, rise: (2.25, 2.33), fall: (2.33, 2.42)))
+            eyeCurve = 0.35 * stretch
+            eyeWidth = 0.48 + 0.55 * stretch
+            earLeft = 12 * stretch
+            earRight = 12 * stretch
+            tilt = -7 * stretch
+            bob = -0.5 * stretch
+            breathe = breathe + 0.035 * stretch
+            gazeX *= 1 - stretch
+            tail = tail * (1 - stretch) - 30 * stretch
+            reach = stretch
+            mouthOpen = yawn
+
+        case .celebrating:
+            eyeOpen = 0
+            eyeCurve = 1
+            eyeWidth = 1.15
+            bob = -1.1 * abs(sin(t * .pi * 2.2))
+            earLeft = -8
+            earRight = -8
+            tilt = 5 * sin(t * 4.4)
+            tail = -20 + 14 * sin(t * 2 * .pi * 2.4)
+            // Paws up in turn, cheering.
+            pawLeft = max(0, sin(t * 2 * .pi * 2.2))
+            pawRight = max(0, sin(t * 2 * .pi * 2.2 + .pi))
+            smile = 1
+            cheer = 1
+            twinkle = t
         }
+    }
+
+    /// 0, easing up to 1 over `rise`, holding, and easing back to 0 over `fall` (in seconds).
+    private static func envelope(_ x: CGFloat, rise: (CGFloat, CGFloat), fall: (CGFloat, CGFloat)) -> CGFloat {
+        func ease(_ v: CGFloat) -> CGFloat { let c = max(0, min(1, v)); return c * c * (3 - 2 * c) }
+        if x <= rise.1 { return ease((x - rise.0) / max(0.001, rise.1 - rise.0)) }
+        return 1 - ease((x - fall.0) / max(0.001, fall.1 - fall.0))
     }
 
     /// A quick close and open of the eyes, once per period.
@@ -273,6 +379,11 @@ struct JotCatPose: Sendable {
         result.tail = mix(tail, other.tail)
         result.pawLeft = mix(pawLeft, other.pawLeft)
         result.pawRight = mix(pawRight, other.pawRight)
+        result.mouthOpen = mix(mouthOpen, other.mouthOpen)
+        result.smile = mix(smile, other.smile)
+        result.reach = mix(reach, other.reach)
+        result.cheer = mix(cheer, other.cheer)
+        result.twinkle = other.cheer > cheer ? other.twinkle : twinkle
         result.zeeRise = a < 0.5 ? zeeRise : other.zeeRise
         return result
     }
@@ -311,7 +422,8 @@ enum JotCatDrawing {
         let back = bodyOutline(pose)
         let tail = tailPath(pose)
         // The paws come from the chest, beside the head, not from under the chin.
-        let paws = [paw(centerX: 17.9, lift: pose.pawLeft), paw(centerX: 21.7, lift: pose.pawRight)]
+        let paws = [paw(centerX: 17.9, lift: pose.pawLeft, reach: pose.reach),
+                    paw(centerX: 21.7, lift: pose.pawRight, reach: pose.reach)]
 
         var headContext = context
         headContext.translateBy(x: lyingHead.x, y: lyingHead.y)
@@ -367,6 +479,18 @@ enum JotCatDrawing {
             fading.stroke(z, with: .foreground, style: detail)
         }
 
+        if pose.cheer > 0.01 {
+            // Three sparkles twinkling out of step around the head.
+            let spots: [(CGFloat, CGFloat, CGFloat)] = [(2.6, 4.2, 0), (21.6, 2.4, 2.1), (23.0, 9.6, 4.2)]
+            for (x, y, offset) in spots {
+                let pulse = 0.5 + 0.5 * sin(pose.twinkle * 5.2 + offset)
+                let scale = (0.12 + 0.12 * pulse) * pose.cheer
+                let star = Glyph.sparkle.outline.applying(
+                    CGAffineTransform(translationX: x, y: y).scaledBy(x: scale, y: scale).translatedBy(x: -12, y: -11))
+                context.fill(star, with: .color(accent.opacity(Double(0.4 + 0.6 * pulse) * Double(pose.cheer))))
+            }
+        }
+
         applyHeadMotion(pose, to: &context)
 
         if let fill { context.fill(head(pose), with: .color(fill)) }
@@ -378,7 +502,33 @@ enum JotCatDrawing {
 
         context.stroke(nose(), with: .foreground, style: detail)
         context.fill(nose(), with: .foreground)
-        context.stroke(mouth(), with: .foreground, style: detail)
+        if pose.smile > 0.04 {
+            // A wide open smile: flat on top, round below.
+            let w = 1.1 + 0.6 * pose.smile
+            var grin = Path()
+            grin.move(to: CGPoint(x: 12 - w, y: 16.75))
+            grin.addLine(to: CGPoint(x: 12 + w, y: 16.75))
+            grin.addCurve(to: CGPoint(x: 12 - w, y: 16.75),
+                          control1: CGPoint(x: 12 + w * 0.9, y: 16.75 + 1.9 * pose.smile),
+                          control2: CGPoint(x: 12 - w * 0.9, y: 16.75 + 1.9 * pose.smile))
+            grin.closeSubpath()
+            var inside = context
+            inside.opacity = 0.85
+            inside.fill(grin, with: .foreground)
+            context.stroke(grin, with: .foreground, style: detail)
+        } else if pose.mouthOpen > 0.04 {
+            // An open mouth: a smile when a little open, a yawn when wide.
+            let m = min(1, pose.mouthOpen)
+            let width = 1.3 + 0.9 * m
+            let height = 0.7 + 2.1 * m
+            let oval = Path(ellipseIn: CGRect(x: 12 - width / 2, y: 16.5, width: width, height: height))
+            var inside = context
+            inside.opacity = 0.85
+            inside.fill(oval, with: .foreground)
+            context.stroke(oval, with: .foreground, style: detail)
+        } else {
+            context.stroke(mouth(), with: .foreground, style: detail)
+        }
     }
 
     /// The head turns around the middle of the face.
@@ -396,7 +546,7 @@ enum JotCatDrawing {
     /// drawn; `closed` runs back along the surface, for the fill. It breathes upward from the
     /// surface.
     private static func bodyOutline(_ pose: JotCatPose) -> (line: Path, closed: Path) {
-        let rise = (pose.breathe - 1) * 9
+        let rise = (pose.breathe - 1) * 9 + pose.reach * 1.6
         var line = Path()
         line.move(to: CGPoint(x: 15.4, y: 10.2))
         line.addCurve(to: CGPoint(x: 27.4, y: 8.6 - rise),
@@ -437,10 +587,10 @@ enum JotCatDrawing {
 
     /// A front paw hanging over the edge from the chest: its outline (open at the top,
     /// where it goes into the body), its shape for the fill, and a small toe line.
-    private static func paw(centerX x: CGFloat, lift: CGFloat) -> (line: Path, shape: Path, toe: Path) {
+    private static func paw(centerX x: CGFloat, lift: CGFloat, reach: CGFloat = 0) -> (line: Path, shape: Path, toe: Path) {
         let r: CGFloat = 1.35
         let top: CGFloat = 18.1
-        let bottom = 23.0 - 0.9 * max(0, min(1, lift))
+        let bottom = 23.0 - 0.9 * max(0, min(1, lift)) + 1.3 * reach
         var line = Path()
         line.move(to: CGPoint(x: x - r, y: top))
         line.addLine(to: CGPoint(x: x - r, y: bottom - r))
