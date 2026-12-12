@@ -2,69 +2,383 @@ import Foundation
 import SwiftData
 import JotfolkCore
 
-/// The welcome pages created on first launch.
+/// The sample pages created on first launch: a short guide plus two complete spaces, one for
+/// studying medicine and one for work, that use everything the editor can do.
 ///
-/// Seeds use fixed UUIDs, so when iCloud sync arrives each device can recognize pages that
-/// another device already created and skip them instead of duplicating them.
+/// Seeds use fixed UUIDs for the top-level pages, so when iCloud sync arrives each device can
+/// recognize pages another device already created and skip them instead of duplicating them.
+/// The samples are written in Spanish for now; they get an English version before launch.
 public enum SampleContent {
-    static let seededKey = "jotfolk.didSeedWelcomeContent"
+    static let seededKey = "jotfolk.didSeedSamples.v2"
 
     enum IDs {
-        static let welcome = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000001")!
-        static let gettingStarted = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000002")!
-        static let biology = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000003")!
-        static let cell = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000004")!
-        static let exams = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000005")!
-        static let project = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000006")!
-        static let meetings = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000007")!
+        static let start = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000101")!
+        static let medicine = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000102")!
+        static let work = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000103")!
     }
 
-    /// Creates the welcome pages once per install.
+    /// Creates the sample pages once per install.
     @MainActor
     public static func seedIfNeeded(in context: ModelContext, defaults: UserDefaults = .standard) {
         guard !defaults.bool(forKey: seededKey) else { return }
         let repository = PageRepository(context: context)
         // Another device (or an earlier install) may already have created them.
-        if repository.page(with: IDs.welcome) == nil {
-            seed(using: repository, spanish: prefersSpanish)
+        if repository.page(with: IDs.start) == nil {
+            seed(using: repository)
         }
         defaults.set(true, forKey: seededKey)
         try? context.save()
     }
 
-    static var prefersSpanish: Bool {
-        (Locale.preferredLanguages.first ?? "en").hasPrefix("es")
+    @MainActor
+    static func seed(using repository: PageRepository) {
+        let start = repository.createPage(title: "Empieza aquí", icon: "sparkle", uuid: IDs.start)
+        let medicine = repository.createPage(title: "Medicina · 2.º curso", icon: "graduation-cap", uuid: IDs.medicine)
+        let work = repository.createPage(title: "Trabajo", icon: "briefcase", uuid: IDs.work)
+        for page in [start, medicine, work] { repository.setFavorite(page, true) }
+
+        let medicinePages = seedMedicine(medicine, repository)
+        let workPages = seedWork(work, repository)
+        seedGuide(start, links: (medicine, work), repository)
+
+        // Order the home screen: the richest pages show first in Recent.
+        let recent = [medicinePages.cardiac, start, workPages.launch, medicinePages.neuron, workPages.weekly, medicine, work]
+        let now = Date.now
+        for (index, page) in recent.enumerated() {
+            page.updatedAt = now.addingTimeInterval(Double(-index) * 60 * 7)
+        }
     }
 
+    // MARK: - Guide
+
     @MainActor
-    static func seed(using repository: PageRepository, spanish es: Bool) {
-        let welcome = repository.createPage(title: es ? "Te damos la bienvenida a Jotfolk" : "Welcome to Jotfolk", icon: "sparkle", uuid: IDs.welcome)
-        repository.appendBlock(to: welcome, type: .paragraph, text: es
-            ? "Jotfolk junta en cada página el texto en bloques y la escritura a mano con Apple Pencil."
-            : "Jotfolk brings typed blocks and Apple Pencil handwriting together on every page.")
-        repository.appendBlock(to: welcome, type: .heading2, text: es ? "Para empezar" : "To get started")
-        repository.appendBlock(to: welcome, type: .todo, text: es ? "Crea una página con el botón +" : "Create a page with the + button")
-        repository.appendBlock(to: welcome, type: .todo, text: es ? "Arrastra páginas en la barra lateral para ordenarlas" : "Drag pages in the sidebar to reorder them")
-        repository.appendBlock(to: welcome, type: .todo, text: es ? "Mantén pulsada una página para ver más opciones" : "Long-press or right-click a page for more options")
+    private static func seedGuide(_ page: Page, links: (medicine: Page, work: Page), _ repository: PageRepository) {
+        let w = Writer(page: page, repository: repository)
+        w.add(.paragraph, "Jotfolk es tu cuaderno para estudiar y trabajar: escribe rápido, organiza en páginas y repasa lo importante.", marks: [("escribe rápido", .bold), ("repasa lo importante", .bold)])
+        w.add(.callout, "Abre las dos muestras, toca cualquier texto y edítalo: son tuyas para probar y borrar.")
+        w.link(links.medicine)
+        w.link(links.work)
 
-        let gettingStarted = repository.createPage(title: es ? "Cómo organizar tus apuntes" : "How to organize your notes", icon: "graduation-cap", parent: welcome, uuid: IDs.gettingStarted)
-        repository.appendBlock(to: gettingStarted, type: .paragraph, text: es
-            ? "Usa una página por asignatura o proyecto, y subpáginas para cada tema, reunión o entrega."
-            : "Use one page per subject or project, and subpages for each topic, meeting or deliverable.")
+        w.add(.heading2, "Escribir")
+        w.add(.bulleted, "Toca debajo del texto para seguir escribiendo al final de la página.")
+        w.add(.bulleted, "Intro crea un bloque nuevo. En una lista vacía, Intro sale de la lista.")
+        w.add(.bulleted, "Borrar al principio de un bloque quita el formato; si ya es texto, lo une con el de arriba.")
+        w.add(.bulleted, "Pega varias líneas y cada una se convierte en un bloque.")
 
-        let biology = repository.createPage(title: es ? "Biología" : "Biology", icon: "book", uuid: IDs.biology)
-        let cell = repository.createPage(title: es ? "Tema 4 · La célula" : "Unit 4 · The cell", icon: "file-text", parent: biology, uuid: IDs.cell)
-        repository.appendBlock(to: cell, type: .paragraph, text: es
-            ? "La célula es la unidad básica de la vida. Las eucariotas tienen un núcleo definido."
-            : "The cell is the basic unit of life. Eukaryotic cells have a defined nucleus.")
-        repository.appendBlock(to: cell, type: .heading2, text: es ? "Orgánulos principales" : "Main organelles")
-        repository.appendBlock(to: cell, type: .bulleted, text: es ? "Núcleo: guarda el ADN." : "Nucleus: stores the DNA.")
-        repository.appendBlock(to: cell, type: .bulleted, text: es ? "Mitocondria: produce la energía (ATP)." : "Mitochondria: produce energy (ATP).")
-        repository.appendBlock(to: cell, type: .todo, text: es ? "Leer páginas 40–52" : "Read pages 40–52", isChecked: true)
-        repository.appendBlock(to: cell, type: .todo, text: es ? "Hacer el esquema de la membrana" : "Sketch the cell membrane")
-        repository.createPage(title: es ? "Exámenes" : "Exams", icon: "calendar-check", parent: biology, uuid: IDs.exams)
+        w.add(.heading2, "Atajos al escribir")
+        w.add(.paragraph, "Escríbelos al empezar una línea:")
+        w.add(.code, "#  Título      ##  Subtítulo   ###  Apartado\n-  Lista       1.  Numerada    []  Tarea\n>  Pregunta desplegable        \"  Cita\n!  Destacado   ---  Separador  ```  Código")
 
-        repository.createPage(title: es ? "Trabajo de fin de grado" : "Final project", icon: "notebook-pen", uuid: IDs.project)
-        repository.createPage(title: es ? "Reuniones" : "Meetings", icon: "users", uuid: IDs.meetings)
+        w.add(.heading2, "La barra de cristal")
+        w.add(.paragraph, "Aparece sobre el teclado mientras escribes:")
+        w.add(.numbered, "Tipo de bloque: convierte la línea en título, lista, tarea…")
+        w.add(.numbered, "Tarea, quitar sangría y sangrar.")
+        w.add(.numbered, "+ para añadir una foto, hacer una con la cámara o enlazar una página.")
+        w.add(.numbered, "… para rehacer, organizar bloques, mover, duplicar o eliminar.")
+        w.add(.numbered, "Deshacer y ocultar el teclado.")
+
+        w.add(.heading2, "Dar formato")
+        w.add(.paragraph, "Selecciona texto y la barra cambia a negrita, cursiva, subrayador y tachado.", marks: [("negrita", .bold), ("cursiva", .italic), ("subrayador", .highlight), ("tachado", .strikethrough)])
+
+        w.add(.heading2, "Conectar páginas")
+        w.add(.paragraph, "Escribe @ al empezar una palabra para enlazar otra página, o crea una nueva con ese nombre.", marks: [("@", .bold)])
+
+        w.add(.heading2, "Preguntas frecuentes")
+        w.toggle("¿Dónde se guardan mis páginas?", answer: ["En tu dispositivo, sin cuentas. La sincronización con iCloud llegará pronto."])
+        w.toggle("¿Cómo borro una página?", answer: ["En Páginas, desliza hacia la izquierda o mantén pulsada. Va a la papelera durante 30 días."])
+        w.toggle("¿Puedo escribir a mano?", answer: ["Muy pronto: lienzos con Apple Pencil dentro de cualquier página."])
+    }
+
+    // MARK: - Medicine
+
+    @MainActor
+    private static func seedMedicine(_ hub: Page, _ repository: PageRepository) -> (cardiac: Page, neuron: Page) {
+        let physiology = repository.createPage(title: "Fisiología", icon: "brain", parent: hub)
+        let anatomy = repository.createPage(title: "Anatomía", icon: "book", parent: hub)
+        let biochemistry = repository.createPage(title: "Bioquímica", icon: "flashcards", parent: hub)
+        let exams = repository.createPage(title: "Exámenes y entregas", icon: "calendar-check", parent: hub)
+        let questions = repository.createPage(title: "Banco de preguntas", icon: "highlighter", parent: hub)
+
+        let cardiac = repository.createPage(title: "Tema 3 · Ciclo cardíaco", icon: "file-text", parent: physiology)
+        let neuron = repository.createPage(title: "Tema 4 · Potencial de acción", icon: "file-text", parent: physiology)
+        let upperLimb = repository.createPage(title: "Miembro superior", icon: "file-text", parent: anatomy)
+        let krebs = repository.createPage(title: "Ciclo de Krebs", icon: "file-text", parent: biochemistry)
+
+        // Hub.
+        var w = Writer(page: hub, repository: repository)
+        w.add(.callout, "Semestre de primavera. Próximo examen: Fisiología, 20 de enero.", marks: [("Fisiología, 20 de enero", .bold)])
+        w.add(.heading2, "Asignaturas")
+        w.link(physiology)
+        w.link(anatomy)
+        w.link(biochemistry)
+        w.add(.heading2, "Esta semana")
+        w.add(.todo, "Pasar a limpio el Tema 3 de Fisiología", checked: true)
+        w.add(.todo, "Repasar el Banco de preguntas (15 min al día)", marks: [("15 min al día", .highlight)])
+        w.add(.todo, "Prácticas de Anatomía: miembro superior, jueves 10:00", marks: [("jueves 10:00", .bold)])
+        w.add(.todo, "Resumen del Ciclo de Krebs")
+        w.add(.heading2, "Organización")
+        w.link(exams)
+        w.link(questions)
+        w.add(.divider)
+        w.add(.heading3, "Cómo estudio")
+        w.add(.numbered, "Leer el tema una vez sin subrayar.")
+        w.add(.numbered, "Hacer apuntes con títulos y listas cortas.", marks: [("títulos y listas cortas", .bold)])
+        w.add(.numbered, "Convertir lo importante en preguntas desplegables.")
+        w.add(.numbered, "Repasar las preguntas a los 1, 3 y 7 días.", marks: [("1, 3 y 7 días", .highlight)])
+        w.add(.quote, "Recordar es la mejor forma de aprender: pregúntate antes de releer.")
+
+        // Physiology hub.
+        w = Writer(page: physiology, repository: repository)
+        w.add(.paragraph, "Profesora: Dra. Ruiz · Martes y jueves, 9:00 · Aula 2.4", marks: [("Dra. Ruiz", .bold)])
+        w.add(.heading2, "Temas")
+        w.link(cardiac)
+        w.link(neuron)
+        w.add(.heading2, "Pendiente")
+        w.add(.todo, "Entregar el informe de la práctica de ECG", checked: true)
+        w.add(.todo, "Ver el vídeo sobre el ciclo de Wiggers")
+        w.add(.todo, "Preguntar en tutoría por la ley de Frank-Starling")
+
+        // Topic 3: the full set of tools in a real class note.
+        w = Writer(page: cardiac, repository: repository)
+        w.add(.callout, "Clave para el examen: relacionar cada fase con la apertura y el cierre de las válvulas.", marks: [("apertura y el cierre de las válvulas", .bold)])
+        w.add(.heading2, "Idea general")
+        w.add(.paragraph, "El ciclo cardíaco es la secuencia de contracción (sístole) y relajación (diástole) del corazón en cada latido. Dura unos 0,8 s a 75 lpm.", marks: [("sístole", .bold), ("diástole", .bold), ("0,8 s", .highlight)])
+        w.add(.heading2, "Fases")
+        w.add(.numbered, "Contracción isovolumétrica")
+        w.add(.bulleted, "Se cierran las válvulas mitral y tricúspide (primer ruido, R1).", indent: 1, marks: [("primer ruido, R1", .bold)])
+        w.add(.bulleted, "La presión sube sin que cambie el volumen.", indent: 1)
+        w.add(.numbered, "Eyección")
+        w.add(.bulleted, "Se abren las válvulas aórtica y pulmonar.", indent: 1)
+        w.add(.bulleted, "Sale el volumen sistólico: unos 70 ml.", indent: 1, marks: [("70 ml", .highlight)])
+        w.add(.numbered, "Relajación isovolumétrica")
+        w.add(.bulleted, "Se cierran las válvulas semilunares (segundo ruido, R2).", indent: 1, marks: [("segundo ruido, R2", .bold)])
+        w.add(.numbered, "Llenado ventricular")
+        w.add(.bulleted, "Llenado rápido, diástasis y contracción auricular (el último 20 %).", indent: 1, marks: [("contracción auricular", .italic)])
+        w.add(.heading2, "Valores que hay que saber")
+        w.add(.code, "Gasto cardíaco = Frecuencia × Volumen sistólico\n5 l/min      ≈ 70 lpm    × 70 ml")
+        w.add(.bulleted, "Fracción de eyección normal: 55–70 %.", marks: [("55–70 %", .bold)])
+        w.add(.bulleted, "Presión aórtica: 120/80 mmHg.")
+        w.add(.quote, "«El corazón bombea lo que recibe» — ley de Frank-Starling.")
+        w.add(.divider)
+        w.add(.heading2, "Repaso rápido")
+        w.toggle("¿Qué produce el primer ruido cardíaco?", answer: ["El cierre de las válvulas auriculoventriculares (mitral y tricúspide) al inicio de la sístole."])
+        w.toggle("¿Qué es la fracción de eyección?", answer: ["El porcentaje del volumen telediastólico que se expulsa en cada latido. Normal: 55–70 %."])
+        w.toggle("¿En qué fase no cambia el volumen ventricular?", answer: ["En la contracción y en la relajación isovolumétricas: todas las válvulas están cerradas."])
+        w.add(.heading2, "Tareas del tema")
+        w.add(.todo, "Dibujar el diagrama de Wiggers", checked: true)
+        w.add(.todo, "Hacer las preguntas del final del capítulo")
+        w.add(.paragraph, "Sigue en el siguiente tema:", marks: [])
+        w.link(neuron)
+
+        // Topic 4: with the drawn chart as a photo.
+        w = Writer(page: neuron, repository: repository)
+        w.add(.paragraph, "Cambio rápido y breve del potencial de membrana que permite a la neurona transmitir información. Es de «todo o nada».", marks: [("«todo o nada»", .bold)])
+        if let chart = SampleArtwork.actionPotential() {
+            repository.insertImage(in: neuron, after: neuron.orderedBlocks.last, data: chart, filename: "potencial-de-accion.png")
+        }
+        w.add(.heading2, "Fases")
+        w.add(.numbered, "Despolarización: se abren los canales de Na⁺ dependientes de voltaje y entra sodio.", marks: [("Despolarización", .bold), ("entra sodio", .highlight)])
+        w.add(.numbered, "Repolarización: se cierran los de Na⁺ y se abren los de K⁺; sale potasio.", marks: [("Repolarización", .bold), ("sale potasio", .highlight)])
+        w.add(.numbered, "Hiperpolarización: el K⁺ sigue saliendo un momento y el potencial baja de −70 mV.", marks: [("Hiperpolarización", .bold)])
+        w.add(.heading2, "Ecuación de Nernst")
+        w.add(.code, "E(ion) = (61 / z) · log10( [ion]fuera / [ion]dentro )   (mV, a 37 °C)")
+        w.add(.paragraph, "El potencial de reposo es de unos −70 mV, más cerca del equilibrio del potasio que del sodio.", marks: [("−70 mV", .bold)])
+        w.add(.heading2, "Repaso rápido")
+        w.toggle("¿Qué es el periodo refractario absoluto?", answer: ["El tiempo en que no puede generarse otro potencial de acción, porque los canales de Na⁺ están inactivados."])
+        w.toggle("¿Por qué la conducción es más rápida en fibras mielinizadas?", answer: ["Por la conducción saltatoria: el impulso salta de un nódulo de Ranvier al siguiente."])
+
+        // Anatomy.
+        w = Writer(page: anatomy, repository: repository)
+        w.add(.paragraph, "Prácticas en sala de disección los jueves. Llevar bata y atlas.", marks: [("jueves", .bold)])
+        w.link(upperLimb)
+        w = Writer(page: upperLimb, repository: repository)
+        w.add(.heading2, "Plexo braquial")
+        w.add(.paragraph, "Raíces C5–T1. Regla para recordarlo: Raíces, Troncos, Divisiones, Fascículos y Ramas.", marks: [("C5–T1", .bold), ("Raíces, Troncos, Divisiones, Fascículos y Ramas", .italic)])
+        w.add(.bulleted, "Fascículo lateral")
+        w.add(.bulleted, "Nervio musculocutáneo", indent: 1)
+        w.add(.bulleted, "Fascículo posterior")
+        w.add(.bulleted, "Nervio radial: extensores del brazo y antebrazo", indent: 1)
+        w.add(.bulleted, "Nervio axilar: deltoides y redondo menor", indent: 1)
+        w.add(.bulleted, "Fascículo medial")
+        w.add(.bulleted, "Nervio cubital", indent: 1)
+        w.add(.heading2, "Nombres actualizados")
+        w.add(.bulleted, "Músculo supinador largo → braquiorradial", marks: [("supinador largo", .strikethrough), ("braquiorradial", .bold)])
+        w.add(.bulleted, "Nervio mediano: «el nervio del ojo de la mano»", marks: [("«el nervio del ojo de la mano»", .italic)])
+        w.add(.heading2, "Repaso rápido")
+        w.toggle("Lesión del nervio radial: ¿qué signo aparece?", answer: ["Mano caída: no se pueden extender la muñeca ni los dedos."])
+
+        // Biochemistry.
+        w = Writer(page: biochemistry, repository: repository)
+        w.link(krebs)
+        w = Writer(page: krebs, repository: repository)
+        w.add(.callout, "Ocurre en la matriz mitocondrial. Por cada acetil-CoA: 3 NADH, 1 FADH₂ y 1 GTP.", marks: [("3 NADH, 1 FADH₂ y 1 GTP", .bold)])
+        for step in ["Citrato sintasa", "Aconitasa", "Isocitrato deshidrogenasa (genera NADH y CO₂)", "α-cetoglutarato deshidrogenasa (genera NADH y CO₂)", "Succinil-CoA sintetasa (genera GTP)", "Succinato deshidrogenasa (genera FADH₂)", "Fumarasa", "Malato deshidrogenasa (genera NADH)"] {
+            w.add(.numbered, step)
+        }
+        w.toggle("Regla para memorizar los intermediarios", answer: ["«Cita a Isa con Alfa en el Súper Súper Fumando Mal»: citrato, isocitrato, α-cetoglutarato, succinil-CoA, succinato, fumarato, malato y oxalacetato."])
+
+        // Exams.
+        w = Writer(page: exams, repository: repository)
+        w.add(.paragraph, "Todas las fechas del semestre en un sitio. Marca cada una al terminarla.")
+        w.add(.heading3, "Enero")
+        w.add(.todo, "Bioquímica · parcial · 13 de enero", checked: true, marks: [("13 de enero", .bold)])
+        w.add(.todo, "Fisiología · final · 20 de enero", marks: [("20 de enero", .bold), ("final", .highlight)])
+        w.add(.todo, "Anatomía · práctico · 27 de enero", marks: [("27 de enero", .bold)])
+        w.add(.heading3, "Entregas")
+        w.add(.todo, "Informe de la práctica de ECG", checked: true)
+        w.add(.todo, "Trabajo en grupo de Bioquímica · 30 de enero")
+
+        // Question bank.
+        w = Writer(page: questions, repository: repository)
+        w.add(.paragraph, "Cada desplegable es una pregunta con su respuesta escondida. Pronto podrás repasarlas como tarjetas.", marks: [("Pronto", .italic)])
+        w.add(.heading3, "Fisiología")
+        w.toggle("¿Cuál es el marcapasos natural del corazón?", answer: ["El nódulo sinoauricular, en la aurícula derecha."])
+        w.toggle("¿Qué ion entra en la despolarización neuronal?", answer: ["El sodio (Na⁺)."])
+        w.heading3AndToggle("Anatomía", question: "¿Qué nervio inerva el deltoides?", answer: "El nervio axilar (C5–C6).")
+        w.heading3AndToggle("Bioquímica", question: "¿Dónde ocurre el ciclo de Krebs?", answer: "En la matriz mitocondrial.")
+
+        return (cardiac, neuron)
+    }
+
+    // MARK: - Work
+
+    @MainActor
+    private static func seedWork(_ hub: Page, _ repository: PageRepository) -> (launch: Page, weekly: Page) {
+        let launch = repository.createPage(title: "Proyecto · Lanzamiento de la app", icon: "target", parent: hub)
+        let meetings = repository.createPage(title: "Reuniones", icon: "meeting", parent: hub)
+        let goals = repository.createPage(title: "Objetivos del trimestre", icon: "star", parent: hub)
+        let ideas = repository.createPage(title: "Ideas", icon: "bulb-soft", parent: hub)
+        let weekly = repository.createPage(title: "Reunión semanal · 9 dic", icon: "users", parent: meetings)
+        let design = repository.createPage(title: "Revisión con diseño · 11 dic", icon: "users", parent: meetings)
+
+        // Hub.
+        var w = Writer(page: hub, repository: repository)
+        w.add(.callout, "Objetivo del trimestre: lanzar la versión 1.0 el 15 de febrero.", marks: [("15 de febrero", .bold)])
+        w.add(.heading2, "Hoy")
+        w.add(.todo, "Revisar el plan de lanzamiento con Ana", checked: true)
+        w.add(.todo, "Enviar el presupuesto de marketing", marks: [("presupuesto", .bold)])
+        w.add(.todo, "Preparar la demo del viernes", marks: [("viernes", .highlight)])
+        w.add(.heading2, "Proyectos")
+        w.link(launch)
+        w.link(goals)
+        w.add(.heading2, "Equipo")
+        w.link(meetings)
+        w.link(ideas)
+
+        // Project.
+        w = Writer(page: launch, repository: repository)
+        w.add(.paragraph, "Llevar la app a la App Store con una primera versión pequeña, estable y bonita.", marks: [("pequeña, estable y bonita", .bold)])
+        w.add(.callout, "Fecha de lanzamiento: 15 de febrero. Responsable: Marta.", marks: [("15 de febrero", .bold)])
+        w.add(.heading2, "Equipo")
+        w.add(.bulleted, "Marta · producto y coordinación", marks: [("Marta", .bold)])
+        w.add(.bulleted, "Ana · diseño", marks: [("Ana", .bold)])
+        w.add(.bulleted, "Luis · desarrollo", marks: [("Luis", .bold)])
+        w.add(.heading2, "Hitos")
+        w.add(.todo, "Diseño final aprobado", checked: true)
+        w.add(.todo, "Beta con 50 usuarios", checked: true)
+        w.add(.todo, "Corregir los errores de la beta")
+        w.add(.todo, "Fichas de la App Store", indent: 1)
+        w.add(.todo, "Capturas en español e inglés", indent: 2)
+        w.add(.todo, "Lanzamiento", marks: [("Lanzamiento", .bold)])
+        w.add(.heading2, "Riesgos")
+        w.toggle("La revisión de Apple tarda más de lo previsto", answer: ["Enviar la versión una semana antes y tener lista una nota de prensa sin fecha cerrada."])
+        w.toggle("Faltan capturas traducidas", answer: ["Ana prepara la plantilla esta semana; Luis genera las capturas automáticamente."])
+        w.add(.heading2, "Decisiones")
+        w.add(.quote, "Lanzamos sin modo oscuro y lo añadimos en la 1.1. — Reunión del 9 de diciembre")
+        w.add(.heading2, "Notas de reuniones")
+        w.link(weekly)
+        w.link(design)
+        w.add(.divider)
+        w.add(.paragraph, "Antes: lanzar en enero. Ahora: 15 de febrero, con la beta cerrada.", marks: [("lanzar en enero", .strikethrough), ("15 de febrero", .bold)])
+
+        // Meetings.
+        w = Writer(page: meetings, repository: repository)
+        w.add(.paragraph, "Una página por reunión: asistentes, agenda, decisiones y acciones.")
+        w.link(weekly)
+        w.link(design)
+
+        w = Writer(page: weekly, repository: repository)
+        w.add(.paragraph, "Asistentes: Marta, Ana, Luis · 30 min", marks: [("Asistentes:", .bold)])
+        w.add(.heading2, "Agenda")
+        w.add(.numbered, "Estado de la beta")
+        w.add(.numbered, "Fecha de lanzamiento")
+        w.add(.numbered, "Presupuesto de marketing")
+        w.add(.heading2, "Notas")
+        w.add(.bulleted, "La beta va bien: 4,6 de valoración media y 3 errores importantes.", marks: [("4,6", .bold)])
+        w.add(.bulleted, "El modo oscuro no llega a tiempo.")
+        w.add(.heading2, "Decisiones")
+        w.add(.callout, "Lanzamos el 15 de febrero, sin modo oscuro.", marks: [("15 de febrero", .bold)])
+        w.add(.heading2, "Acciones")
+        w.add(.todo, "Luis: corregir los 3 errores de la beta", marks: [("Luis:", .bold)])
+        w.add(.todo, "Ana: plantilla de capturas", checked: true, marks: [("Ana:", .bold)])
+        w.add(.todo, "Marta: presupuesto de marketing", marks: [("Marta:", .bold)])
+        w.add(.paragraph, "Proyecto:")
+        w.link(launch)
+
+        w = Writer(page: design, repository: repository)
+        w.add(.paragraph, "Asistentes: Ana, Marta", marks: [("Asistentes:", .bold)])
+        w.add(.bulleted, "Iconos más finos y uniformes en toda la app.", marks: [("más finos", .highlight)])
+        w.add(.bulleted, "Menos color: el azul solo para lo importante.")
+        w.add(.todo, "Ana: revisar la pantalla de inicio", marks: [("Ana:", .bold)])
+
+        // Goals.
+        w = Writer(page: goals, repository: repository)
+        w.add(.heading2, "1. Lanzar la versión 1.0")
+        w.add(.todo, "Publicada en la App Store antes del 15 de febrero")
+        w.add(.todo, "Valoración media de 4,5 o más")
+        w.add(.heading2, "2. Conseguir los primeros usuarios")
+        w.add(.todo, "1.000 descargas el primer mes")
+        w.add(.todo, "200 personas en la lista de espera", checked: true)
+        w.add(.quote, "Pocos objetivos, medibles y con fecha.")
+
+        // Ideas.
+        w = Writer(page: ideas, repository: repository)
+        w.add(.paragraph, "Apuntes rápidos con la barra «Apunta algo…». Luego los ordenas.")
+        w.add(.bulleted, "Widget con las tareas de hoy")
+        w.add(.bulleted, "Plantilla para notas de reunión")
+        w.add(.bulleted, "Modo concentración: ocultar todo menos el texto")
+
+        return (launch, weekly)
+    }
+}
+
+/// Appends blocks to a page, with inline marks given as substrings of the text.
+@MainActor
+private struct Writer {
+    let page: Page
+    let repository: PageRepository
+
+    @discardableResult
+    func add(_ type: BlockType, _ text: String = "", indent: Int = 0, checked: Bool = false, marks: [(String, TextMarks)] = []) -> Block {
+        let block = repository.appendBlock(to: page, type: type, text: text, indent: indent, isChecked: checked)
+        if !marks.isEmpty {
+            let ns = text as NSString
+            var rich = RichText.empty
+            for (substring, mark) in marks {
+                let range = ns.range(of: substring)
+                guard range.location != NSNotFound else { continue }
+                rich = rich.toggling(mark, in: range.location..<(range.location + range.length), textLength: ns.length)
+            }
+            repository.setText(block, text, rich: rich)
+        }
+        return block
+    }
+
+    /// A collapsed question with its answer inside.
+    func toggle(_ question: String, answer: [String]) {
+        let block = add(.toggle, question)
+        for line in answer {
+            add(.paragraph, line, indent: 1)
+        }
+        repository.setCollapsed(block, true)
+    }
+
+    func heading3AndToggle(_ heading: String, question: String, answer: String) {
+        add(.heading3, heading)
+        toggle(question, answer: [answer])
+    }
+
+    func link(_ target: Page) {
+        repository.insertPageLink(in: page, after: page.orderedBlocks.last, to: target)
     }
 }
