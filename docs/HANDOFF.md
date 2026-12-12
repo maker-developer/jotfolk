@@ -1,0 +1,82 @@
+# Jotfolk — handoff notes
+
+Notes for anyone (human or Claude) picking up work on Jotfolk. Read `docs/PLAN.md` for the
+full product plan and `brand/identity.html` for the visual identity.
+
+## The owner and how they work
+
+- Speak **Spanish** to the owner; write code, comments and commits in **English**.
+- They test on their **iPhone** (iPhone 17 Pro Max) right now. Everything must also work on
+  iPad and Mac; iPad + Apple Pencil gets its own optimization pass later.
+- Before each part: say what will be built and how much work it is, then wait for a yes.
+  Build in small parts they can try on the phone.
+- They want real usefulness, not features for their own sake: think "a medicine student"
+  and "someone running work projects".
+- Free Apple developer account: iCloud sync comes last; device builds expire after 7 days.
+
+## Design rules (agreed, do not drift)
+
+- Calm, minimal, typographic; the spirit of Claude/Notion without copying their look or assets.
+- **Icons: Glyphfolk only**, thin outline, drawn in code at stroke 1.3
+  (`Glyph`/`GlyphIcon` in `JotfolkDesign`). Pick the most minimal variant. If an icon is
+  missing, **ask the owner**: they add it to Glyphfolk within minutes.
+  - Chosen: bell = `bell-classic`, search = `search-soft`.
+  - No SF Symbols anywhere visible. The back button is `Glyph.chevronLeft` (see `BackButton.swift`).
+  - In toolbars use `Glyph.x.image(size:)`, not a custom view (toolbars then show the title text).
+- Liquid Glass for floating chrome (tab bar, jot bar, editor toolbar); content stays on paper.
+- Blue accent only for what is active or important. No colored card headers.
+
+## Architecture in one breath
+
+SwiftUI multiplatform app (iOS/macOS 26), single target `Jotfolk`, plus local package
+`Packages/JotfolkKit`: `JotfolkCore` (pure logic: fractional index, block editing rules,
+rich text runs), `JotfolkData` (SwiftData `SchemaV1`, CloudKit-safe; repositories),
+`JotfolkDesign` (theme, glyphs). Tests use Swift Testing. Icons are generated from
+`brand/glyphfolk/subset.json` by `scripts/generate_glyphs.py`.
+
+## Building on the owner's Mac
+
+Project: `~/Developer/jotfolk` on the Mac mini. Always set
+`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (Xcode 27.2), including for
+`xcrun devicectl`.
+
+```
+xcodebuild -project Jotfolk.xcodeproj -scheme Jotfolk -configuration Debug \
+  -destination 'generic/platform=iOS' -derivedDataPath build/DeviceDerivedData \
+  -allowProvisioningUpdates DEVELOPMENT_TEAM=KMBMKQQ2A2 CODE_SIGN_STYLE=Automatic \
+  PRODUCT_BUNDLE_IDENTIFIER=com.jotfolk.app.dev build
+xcrun devicectl device install app --device <iPhone UDID> build/DeviceDerivedData/Build/Products/Debug-iphoneos/Jotfolk.app
+xcrun devicectl device process launch --device <iPhone UDID> --terminate-existing com.jotfolk.app.dev
+xcrun devicectl device capture screenshot --device <iPhone UDID> --destination build/shot.png
+```
+
+Package tests: in `Packages/JotfolkKit`,
+`xcodebuild test -scheme JotfolkKit-Package -destination 'platform=macOS'`.
+
+Device builds use `com.jotfolk.app.dev` so the real id `com.jotfolk.app` is not tied to the
+free account. Uninstalling the app wipes its data; first launch seeds the samples.
+
+**State of the Mac copy (12 Dec):** detached at `fb9048b`, with uncommitted edits that equal
+commits `6afe72a`, `dd0de3f` and `9839cf9` (toolbar import, sample pages, chart fix), plus an
+untracked `Jotfolk/Jotfolk.xcodeproj/` (Xcode window state, harmless). To move it to a newer
+commit, discard those edits first. The iPad still has an old build (`684f6a1`).
+
+## Done so far
+
+1. Project base: page tree, trash, home, icons, bilingual strings.
+2. Design base: iPhone tab bar (Home · Pages · Search) with Liquid Glass, jot bar, minimal home.
+3. Block editor (2A): typing flow, Markdown-style shortcuts, glass toolbar over the keyboard.
+4. Package A: bold/italic/highlight/strikethrough, undo/redo, `@` page links, photos and
+   camera, reorder blocks.
+5. Sample content: "Empieza aquí" guide, "Medicina · 2.º curso" and "Trabajo" spaces
+   (`SampleContent.swift`, chart drawn in `SampleArtwork.swift`).
+
+## Next
+
+- Small fix: hide the jot bar ("Apunta algo…") inside pages — it shows there now.
+- Owner's feedback from trying the samples.
+- **Package B — tasks and agenda:** due dates on to-dos, "Hoy" tab, reminders, recurring
+  tasks, page progress, tasks per person.
+- Then C (databases: table/board, properties, row as page), D (weekly schedule + exam
+  countdown), E (flashcards from toggles + spaced repetition), F (templates + share to Jotfolk).
+- Excluded by the owner: widget and Siri.
