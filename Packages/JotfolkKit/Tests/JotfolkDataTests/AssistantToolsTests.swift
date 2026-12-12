@@ -240,5 +240,25 @@ struct AssistantToolsTests {
     @Test func declarationsIncludeTheQuestions() {
         let names = AssistantTools.declarations.arrayValue?.compactMap { $0["name"]?.stringValue } ?? []
         #expect(names.contains("ask_choice") && names.contains("ask_form") && names.contains("update_task") && names.contains("trash_page"))
+        #expect(names.contains("start_quiz"))
+    }
+
+    @Test func savesMissedQuestionsAsReviewCards() throws {
+        let topic = repository.createPage(title: "Ciclo cardíaco")
+        let questions = [
+            StudyQuiz.Question(id: 1, kind: .multipleChoice, prompt: "¿Qué produce R1?", options: ["Cierre mitral y tricúspide", "Cierre aórtico"], answer: "Cierre mitral y tricúspide", explanation: "Al inicio de la sístole.", sourcePageID: topic.uuid),
+            StudyQuiz.Question(id: 2, kind: .trueFalse, prompt: "La diástole es la contracción.", answer: "false"),
+        ]
+        let change = try #require(tools().saveReviewCards(questions, title: "Repaso · Ciclo cardíaco", intro: "Preguntas que fallaste."))
+        #expect(change.kind == .createdPage)
+        let page = try #require(repository.page(with: change.pageID))
+        #expect(page.parent?.uuid == topic.uuid)
+        #expect(page.orderedBlocks.map(\.plainText) == [
+            "Preguntas que fallaste.",
+            "¿Qué produce R1?", "Cierre mitral y tricúspide", "Al inicio de la sístole.",
+            "La diástole es la contracción.", "Falso.",
+        ])
+        #expect(page.orderedBlocks[1].type == .toggle)
+        #expect(tools().saveReviewCards([], title: "Nada", intro: "") == nil)
     }
 }

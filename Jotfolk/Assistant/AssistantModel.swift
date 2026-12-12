@@ -63,6 +63,10 @@ final class AssistantModel {
         var isAnswer = false
         /// Tokens this answer used, as the service reported them.
         var usage: TokenUsage?
+        /// How the quiz in this answer went, once the person finished or stopped it.
+        var studyResult: StudyResult?
+        /// True once its questions were saved as review cards.
+        var studySaved = false
     }
 
     enum RequestOutcome: String, Codable {
@@ -78,8 +82,10 @@ final class AssistantModel {
         case answer(AssistantAnswer)
         case allow(always: Bool)
         case decline
-        /// Words typed in the field instead of using the question or the permission.
+        /// Words typed in the field instead of using the question, the quiz or the permission.
         case typed(String)
+        /// The quiz is over: every question answered, or stopped with Finish.
+        case quizFinished(StudyResult)
     }
 
     /// A model turn whose calls get their results one by one. It waits while one of them needs
@@ -93,6 +99,9 @@ final class AssistantModel {
         var request: AssistantRequest?
         /// Things to tell the model with the results, like a card undone meanwhile.
         var notes: [String] = []
+        /// While a quiz runs: the questions answered so far, saved as they come, so closing Jot
+        /// or the app doesn't lose them.
+        var studyAnswers: [StudyAnswer]?
 
         init(calls: [JSONValue]) {
             self.calls = calls
@@ -133,6 +142,42 @@ final class AssistantModel {
     /// What Jot waits on right now: shown where the person types.
     var openRequest: AssistantRequest? {
         isThinking ? nil : pending?.request
+    }
+
+    // MARK: - Quiz
+
+    /// The quiz's answers so far.
+    var quizAnswers: [StudyAnswer] { pending?.studyAnswers ?? [] }
+
+    /// Keeps one answer of the running quiz.
+    func recordQuizAnswer(_ answer: StudyAnswer) {
+        guard case .quiz = pending?.request, !quizAnswers.contains(where: { $0.questionID == answer.questionID }) else { return }
+        pending?.studyAnswers = quizAnswers + [answer]
+        hasUnsavedChanges = true
+        save()
+    }
+
+    /// Saves a finished quiz's questions as review cards: the missed ones, or all of them when
+    /// none was missed. The page gets a card with Open and Undo on the quiz's answer.
+    func saveReviewCards(from messageID: UUID, context: ModelContext) {
+        guard let index = messages.firstIndex(where: { $0.id == messageID }),
+              case .quiz(let quiz) = messages[index].request,
+              let result = messages[index].studyResult,
+              !messages[index].studySaved
+        else { return }
+        let missed = result.missed(in: quiz)
+        let answeredIDs = Set(result.answers.map(\.questionID))
+        let questions = missed.isEmpty ? quiz.questions.filter { answeredIDs.contains($0.id) } : missed
+        let title = quiz.title.isEmpty ? String(localized: "Review Cards") : String(localized: "Review · \(quiz.title)")
+        let intro = missed.isEmpty
+            ? String(localized: "Questions from the quiz, with the answer folded inside. Open one to check yourself.")
+            : String(localized: "Questions you missed in the quiz, with the answer folded inside. Open one to check yourself.")
+        guard let change = AssistantTools(repository: PageRepository(context: context)).saveReviewCards(questions, title: title, intro: intro) else { return }
+        try? context.save()
+        messages[index].changes.append(change)
+        messages[index].studySaved = true
+        hasUnsavedChanges = true
+        save()
     }
 
     // MARK: - Usage
@@ -258,6 +303,7 @@ final class AssistantModel {
         guard !isThinking, let request = pending?.request else { return }
         let outcome: RequestOutcome
         var said: String?
+        var studyResult: StudyResult?
         switch (request, reply) {
         case (.question(let question), .answer(let answer)):
             outcome = answer == .dismissed ? .skipped : .answered
@@ -265,6 +311,13 @@ final class AssistantModel {
         case (.question, .typed(let text)):
             outcome = .answered
             said = text
+        case (.quiz, .quizFinished(let result)):
+            outcome = .answered
+            studyResult = result
+        case (.quiz(let quiz), .typed(let text)):
+            outcome = .answered
+            said = text
+            studyResult = StudyResult(answers: quizAnswers, total: quiz.questions.count, reply: text)
         case (.permission, .allow):
             outcome = .allowed
         case (.permission, .decline):
@@ -277,6 +330,7 @@ final class AssistantModel {
         }
         if let index = messages.lastIndex(where: { $0.outcome == .waiting }) {
             messages[index].outcome = outcome
+            if let studyResult { messages[index].studyResult = studyResult }
         }
         if let said {
             var answer = Message(role: .person, text: said)
@@ -507,6 +561,16 @@ final class AssistantModel {
                     turn.results[index] = Self.result(of: call, ["error": "A question needs its words, and options or fields."])
                     continue
                 }
+                if name == StudyQuiz.tool {
+                    if let quiz = StudyQuiz(args: args) {
+                        turn.waiting = index
+                        turn.request = .quiz(quiz)
+                        turn.studyAnswers = []
+                        return false
+                    }
+                    turn.results[index] = Self.result(of: call, ["error": "No question could be used: each needs its words and an answer; multiple choice needs 2 or more options with the answer among them; true_false needs true or false."])
+                    continue
+                }
                 if let permission = tools.permission(for: name, args, alwaysAllowed: alwaysAllowed) {
                     turn.waiting = index
                     turn.request = .permission(permission)
@@ -554,6 +618,11 @@ final class AssistantModel {
                     turn.results[index] = Self.result(of: call, question.response(for: given))
                 case (.question(let question), .typed(let text)):
                     turn.results[index] = Self.result(of: call, question.response(for: .typed(text)))
+                case (.quiz(let quiz), .quizFinished(let result)):
+                    turn.results[index] = Self.result(of: call, result.response(for: quiz))
+                case (.quiz(let quiz), .typed(let text)):
+                    let result = StudyResult(answers: turn.studyAnswers ?? [], total: quiz.questions.count, reply: text)
+                    turn.results[index] = Self.result(of: call, result.response(for: quiz))
                 case (.permission(let permission), .allow(let always)):
                     if always, permission.canAlwaysAllow { alwaysAllowed.insert(permission.tool) }
                     begin(label(for: call, tools: tools), stepActivity(for: call))
@@ -566,6 +635,7 @@ final class AssistantModel {
                 }
                 turn.waiting = nil
                 turn.request = nil
+                turn.studyAnswers = nil
                 pending = turn
                 guard resolve(&turn, tools: tools, steps: [:]) else {
                     holdForPerson(turn)
@@ -612,7 +682,7 @@ final class AssistantModel {
                             }
                         }
                     } else if let call = part["functionCall"] {
-                        if !AssistantQuestion.isQuestionTool(call["name"]?.stringValue ?? "") {
+                        if !AssistantRequest.isInteractiveTool(call["name"]?.stringValue ?? "") {
                             begin(label(for: call, tools: tools), stepActivity(for: call))
                             if let id = messages.first(where: { $0.id == replyID })?.steps.last?.id { callSteps[callCount] = id }
                         }
@@ -784,7 +854,13 @@ final class AssistantModel {
     ask to delete a page. The app asks the person before these and before adding to a page that \
     isn't open: just call the tool, never ask for permission in text. If a result says they \
     declined, change nothing and say so in one short line.
-    - For study questions, use toggle blocks with the answer inside.
+    - To help them study or quiz them ("hazme preguntas", "ayúdame a estudiar", "quiz me"), read \
+    the notes first, then call start_quiz with questions built only from those notes: 5 to 10 \
+    unless they say, mixing multiple choice, true/false, short answer and flashcards (or the kind \
+    they ask for), each with a one-sentence explanation. If the topic is unclear, ask first with \
+    ask_choice or ask_form (topic, kind of questions, how many). Never write the quiz's questions \
+    in your text. When the results come back, follow their note.
+    - For study questions written into pages, use toggle blocks with the answer inside.
     - For timetables, comparisons or anything in rows and columns, use a table: a table block in \
     pages, a short Markdown table in your reply.
     - You may use **bold** for the key fact. Refer to pages by their title, never by id.

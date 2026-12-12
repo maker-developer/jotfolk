@@ -186,8 +186,11 @@ public struct AssistantQuestion: Codable, Hashable, Sendable {
 
     // MARK: - Declarations
 
-    /// The tools' declarations, in the Gemini `functionDeclarations` form.
-    public static let declarations: [JSONValue] = [
+    /// The tools' declarations, in the Gemini `functionDeclarations` form: the two questions and
+    /// the quiz.
+    public static var declarations: [JSONValue] { questionDeclarations + [StudyQuiz.declaration] }
+
+    static let questionDeclarations: [JSONValue] = [
         [
             "name": .string(choiceTool),
             "description": "Asks the person to pick from a few short options, shown as buttons where they type. Use it when you need their choice to go on (which subject, which page, how many questions) instead of asking in text. The conversation waits for their answer, which comes back as this tool's result.",

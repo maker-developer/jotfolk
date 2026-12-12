@@ -589,6 +589,30 @@ public struct AssistantTools {
         return Outcome(response: ["trashed_page_id": .string(page.uuid.uuidString), "restorable_days": 30], change: change)
     }
 
+    /// Saves quiz questions as review cards: a new page of toggles, each question with its
+    /// answer folded inside, under the page the quiz came from (or at the top level). The
+    /// person asks for it from the quiz's results; it has a card with Open and Undo like
+    /// anything Jot creates.
+    public func saveReviewCards(_ questions: [StudyQuiz.Question], title: String, intro: String) -> AssistantChange? {
+        guard !questions.isEmpty else { return nil }
+        let parent = questions.lazy.compactMap(\.sourcePageID).compactMap { repository.page(with: $0) }.first { !$0.isTrashed && $0.kind != .row }
+        var blocks: [JSONValue] = [["type": "paragraph", "text": .string(intro)]]
+        for question in questions {
+            var answer = question.kind == .trueFalse
+                ? (question.answer == "true" ? Self.trueWord : Self.falseWord)
+                : question.answer
+            if !question.explanation.isEmpty { answer += "\n" + question.explanation }
+            blocks.append(["type": "toggle", "text": .string(question.prompt), "answer": .string(answer)])
+        }
+        var args: [String: JSONValue] = ["title": .string(title), "blocks": .array(blocks)]
+        if let parent { args["parent"] = .string(parent.uuid.uuidString) }
+        return createPage(.object(args)).change
+    }
+
+    /// How a true-or-false answer reads on a review card. Spanish, like the sample pages.
+    static let trueWord = "Verdadero."
+    static let falseWord = "Falso."
+
     /// The page new to-dos go to when nothing else fits.
     static let tasksPageTitle = "Tareas"
 

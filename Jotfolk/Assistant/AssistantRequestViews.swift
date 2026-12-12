@@ -8,6 +8,9 @@ import JotfolkDesign
 /// permission to give. The field stays below it, so the person can always write instead.
 struct RequestPanel: View {
     let request: AssistantRequest
+    /// While a quiz runs: its answers so far, and where each new one goes.
+    var quizAnswers: [StudyAnswer] = []
+    var onQuizAnswer: (StudyAnswer) -> Void = { _ in }
     let onReply: (AssistantModel.RequestReply) -> Void
 
     var body: some View {
@@ -20,6 +23,8 @@ struct RequestPanel: View {
                 }
             case .permission(let permission):
                 PermissionPanel(permission: permission, onReply: onReply)
+            case .quiz(let quiz):
+                QuizPanel(quiz: quiz, answers: quizAnswers, onAnswer: onQuizAnswer, onReply: onReply)
             }
         }
         .padding(Theme.Space.m)
@@ -339,9 +344,22 @@ private struct RemoveButton: View {
 struct RequestRecord: View {
     let request: AssistantRequest
     let outcome: AssistantModel.RequestOutcome?
+    var studyResult: StudyResult?
+    var studySaved = false
+    var onSaveCards: () -> Void = {}
+    var onOpen: (UUID) -> Void = { _ in }
 
     var body: some View {
         switch request {
+        case .quiz(let quiz):
+            if let studyResult {
+                StudyResultCard(quiz: quiz, result: studyResult, isSaved: studySaved, onSave: onSaveCards, onOpen: onOpen)
+            } else {
+                QuizHeader(quiz: quiz, status: outcome == .waiting ? String(localized: "In progress, answer below") : nil)
+                    .padding(Theme.Space.m)
+                    .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.control))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line))
+            }
         case .question(let question):
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 Text(JotTextInline.parse(question.prompt))
@@ -390,6 +408,469 @@ enum JotTextInline {
     static func parse(_ line: String) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         return (try? AttributedString(markdown: line, options: options)) ?? AttributedString(line)
+    }
+}
+
+// MARK: - Quiz
+
+/// The quiz, one question at a time where the person types. Multiple choice and true or false
+/// are checked at once; short answers and flashcards show the expected answer and the person
+/// says whether they had it. Each answer is kept as it is given, so the quiz picks up where it
+/// was if Jot is closed.
+private struct QuizPanel: View {
+    let quiz: StudyQuiz
+    let answers: [StudyAnswer]
+    let onAnswer: (StudyAnswer) -> Void
+    let onReply: (AssistantModel.RequestReply) -> Void
+
+    /// The question answered last, kept on screen with its result until Next.
+    @State private var shownID: Int?
+    /// A short answer or flashcard turned over, waiting for the person to say if they had it.
+    @State private var isTurned = false
+    @State private var typed = ""
+    @State private var contentHeight: CGFloat = 0
+    @FocusState private var isTyping: Bool
+    private static let maxHeight: CGFloat = 340
+
+    private var question: StudyQuiz.Question? {
+        if let shownID, let shown = quiz.questions.first(where: { $0.id == shownID }) { return shown }
+        let done = Set(answers.map(\.questionID))
+        return quiz.questions.first { !done.contains($0.id) }
+    }
+    private var answer: StudyAnswer? {
+        guard let question else { return nil }
+        return answers.first { $0.questionID == question.id }
+    }
+    private var result: StudyResult { StudyResult(answers: answers, total: quiz.questions.count) }
+    private var isLast: Bool { answers.count >= quiz.questions.count }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            progress
+            if let question {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.Space.m) {
+                        Text(JotTextInline.parse(question.prompt))
+                            .font(.jfBody.weight(.medium))
+                            .foregroundStyle(Theme.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        answerArea(for: question)
+                        if answer != nil || isTurned, !question.explanation.isEmpty {
+                            Text(JotTextInline.parse(question.explanation))
+                                .font(.jfSecondary)
+                                .foregroundStyle(Theme.graphite)
+                                .transition(.opacity)
+                        }
+                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                }
+                .frame(height: min(max(contentHeight, 1), Self.maxHeight))
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.hidden)
+                .id(question.id)
+            }
+            actions
+        }
+        .animation(.smooth(duration: 0.2), value: answers.count)
+        .animation(.smooth(duration: 0.2), value: isTurned)
+        .animation(.smooth(duration: 0.2), value: shownID)
+        .sensoryFeedback(trigger: answers.count) { _, _ in
+            guard let last = answers.last, quiz.questions.first(where: { $0.id == last.questionID })?.isChecked == true else { return nil }
+            return last.isCorrect ? .success : .error
+        }
+    }
+
+    /// The quiz's name, where the person is, the score so far and a thin bar.
+    private var progress: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack(spacing: Theme.Space.s) {
+                GlyphIcon(.graduationCap, size: 15)
+                    .foregroundStyle(Theme.graphite)
+                Text(quiz.title.isEmpty ? String(localized: "Quiz") : quiz.title)
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.ink2)
+                    .lineLimit(1)
+                Text(verbatim: "·")
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+                Text("\(min(answers.count + (answer == nil ? 1 : 0), quiz.questions.count)) of \(quiz.questions.count)")
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+                    .monospacedDigit()
+                Spacer(minLength: 0)
+                HStack(spacing: Theme.Space.xxs) {
+                    GlyphIcon(.check, size: 13, weight: 2)
+                    Text(result.correctCount, format: .number)
+                        .monospacedDigit()
+                }
+                .font(.jfLabel)
+                .foregroundStyle(result.correctCount > 0 ? Theme.accent : Theme.graphite)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("\(result.correctCount) right"))
+            }
+            GeometryReader { proxy in
+                Capsule()
+                    .fill(Theme.line)
+                    .overlay(alignment: .leading) {
+                        Capsule()
+                            .fill(Theme.accent)
+                            .frame(width: proxy.size.width * CGFloat(answers.count) / CGFloat(max(quiz.questions.count, 1)))
+                    }
+            }
+            .frame(height: 3)
+            .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private func answerArea(for question: StudyQuiz.Question) -> some View {
+        switch question.kind {
+        case .multipleChoice:
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                ForEach(question.options, id: \.self) { option in
+                    QuizOptionRow(title: option, state: state(of: option, in: question)) {
+                        record(question, given: option)
+                    }
+                    .allowsHitTesting(answer == nil)
+                }
+            }
+        case .trueFalse:
+            HStack(spacing: Theme.Space.s) {
+                ForEach(["true", "false"], id: \.self) { value in
+                    QuizOptionRow(title: StudyQuiz.displayTruth(value), state: state(of: value, in: question), isCentered: true) {
+                        record(question, given: value)
+                    }
+                    .allowsHitTesting(answer == nil)
+                }
+            }
+        case .shortAnswer:
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                TextField("Your answer", text: $typed, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .font(.jfBody)
+                    .lineLimit(1...4)
+                    .focused($isTyping)
+                    .disabled(isTurned)
+                    .padding(.horizontal, Theme.Space.m)
+                    .padding(.vertical, Theme.Space.s)
+                    .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.control))
+                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line))
+                    .onSubmit(turn)
+                if isTurned {
+                    ExpectedAnswer(text: question.answer)
+                        .transition(.opacity)
+                }
+            }
+        case .flashcard:
+            if isTurned {
+                ExpectedAnswer(text: question.answer)
+                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        HStack(spacing: Theme.Space.s) {
+            if !isLast {
+                Button("Finish") { finish() }
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+                    .buttonStyle(.plain)
+                    .accessibilityHint(Text("Ends the quiz now and shows how it went."))
+            }
+            Spacer()
+            if let question {
+                if answer != nil {
+                    if isLast {
+                        Button("See Results") { finish() }
+                            .buttonStyle(.glassProminent)
+                    } else {
+                        Button("Next") { next() }
+                            .buttonStyle(.glassProminent)
+                    }
+                } else if question.kind == .shortAnswer || question.kind == .flashcard {
+                    if isTurned {
+                        Button(LocalizedStringKey(question.kind == .flashcard ? "Didn't Know It" : "I Missed It")) {
+                            record(question, given: typed, isCorrect: false)
+                        }
+                        .buttonStyle(.glass)
+                        Button(LocalizedStringKey(question.kind == .flashcard ? "Knew It" : "I Had It")) {
+                            record(question, given: typed, isCorrect: true)
+                        }
+                        .buttonStyle(.glassProminent)
+                    } else if question.kind == .flashcard {
+                        Button("Show Answer", action: turn)
+                            .buttonStyle(.glassProminent)
+                    } else {
+                        Button("Check", action: turn)
+                            .buttonStyle(.glassProminent)
+                    }
+                }
+            } else {
+                Button("See Results") { finish() }
+                    .buttonStyle(.glassProminent)
+            }
+        }
+    }
+
+    private func state(of option: String, in question: StudyQuiz.Question) -> QuizOptionRow.Status {
+        guard let answer else { return .open }
+        if question.check(option) == true { return .right }
+        if StudyQuiz.fold(option) == StudyQuiz.fold(answer.given) { return .wrong }
+        return .faded
+    }
+
+    private func turn() {
+        isTyping = false
+        isTurned = true
+    }
+
+    /// Keeps the answer and leaves the question on screen with its result. A short answer or
+    /// flashcard already showed its answer, so the quiz moves on at once.
+    private func record(_ question: StudyQuiz.Question, given: String, isCorrect: Bool? = nil) {
+        let correct = isCorrect ?? question.check(given) ?? false
+        onAnswer(StudyAnswer(questionID: question.id, given: given, isCorrect: correct))
+        if question.isChecked || answers.count + 1 >= quiz.questions.count {
+            // Stays on screen: with its result, or as the last one before See Results.
+            shownID = question.id
+        } else {
+            typed = ""
+            isTurned = false
+            shownID = nil
+        }
+    }
+
+    private func next() {
+        typed = ""
+        isTurned = false
+        shownID = nil
+    }
+
+    private func finish() {
+        onReply(.quizFinished(result))
+    }
+}
+
+/// One option of a quiz question. Once answered, the right one is marked, the one picked by
+/// mistake says so, and the rest fade.
+private struct QuizOptionRow: View {
+    enum Status { case open, right, wrong, faded }
+
+    let title: String
+    let state: Status
+    var isCentered = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Space.s) {
+                if isCentered { Spacer(minLength: 0) }
+                Text(title)
+                    .font(.jfSecondary.weight(.medium))
+                    .foregroundStyle(state == .faded ? Theme.graphite : Theme.ink)
+                    .multilineTextAlignment(isCentered ? .center : .leading)
+                Spacer(minLength: 0)
+                switch state {
+                case .right:
+                    GlyphIcon(.check, size: 14, weight: 2)
+                        .foregroundStyle(Theme.accent)
+                case .wrong:
+                    Text("Your answer")
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                default:
+                    EmptyView()
+                }
+            }
+            .padding(.horizontal, Theme.Space.m)
+            .padding(.vertical, Theme.Space.s + 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.control))
+            .overlay {
+                RoundedRectangle(cornerRadius: Theme.Radius.control)
+                    .strokeBorder(state == .right ? Theme.accent : Theme.line, lineWidth: state == .right ? 1.5 : 1)
+            }
+            .opacity(state == .faded ? 0.6 : 1)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(accessibilityValue)
+        .animation(.smooth(duration: 0.2), value: state)
+    }
+
+    private var accessibilityValue: Text {
+        switch state {
+        case .right: Text("Right answer")
+        case .wrong: Text("Your answer, wrong")
+        default: Text(verbatim: "")
+        }
+    }
+}
+
+/// The expected answer of a short-answer question or the back of a flashcard.
+private struct ExpectedAnswer: View {
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+            Text("Answer")
+                .font(.jfLabel)
+                .foregroundStyle(Theme.graphite)
+            Text(JotTextInline.parse(text))
+                .font(.jfBody)
+                .foregroundStyle(Theme.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(Theme.Space.m)
+        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
+    }
+}
+
+/// The quiz's name and size, as it shows in the conversation.
+private struct QuizHeader: View {
+    let quiz: StudyQuiz
+    var status: String?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.Space.m) {
+            GlyphIcon(.graduationCap, size: 18)
+                .foregroundStyle(Theme.graphite)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(quiz.title.isEmpty ? String(localized: "Quiz") : quiz.title)
+                    .font(.jfSecondary.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                Text(status ?? String(localized: "\(quiz.questions.count) questions"))
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// How the quiz went: the score, the questions missed with their answers and where they come
+/// from, and a button to keep them as review cards.
+private struct StudyResultCard: View {
+    let quiz: StudyQuiz
+    let result: StudyResult
+    let isSaved: Bool
+    let onSave: () -> Void
+    let onOpen: (UUID) -> Void
+
+    var body: some View {
+        let missed = result.missed(in: quiz)
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            QuizHeader(quiz: quiz, status: result.isComplete
+                ? String(localized: "\(quiz.questions.count) questions")
+                : String(localized: "Stopped after \(result.answeredCount) of \(quiz.questions.count)"))
+
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                Text("\(result.correctCount) of \(result.answeredCount)")
+                    .font(.jfHeading2)
+                    .foregroundStyle(Theme.ink)
+                    .monospacedDigit()
+                Text(verdict)
+                    .font(.jfSecondary)
+                    .foregroundStyle(Theme.graphite)
+            }
+
+            if !missed.isEmpty {
+                VStack(alignment: .leading, spacing: Theme.Space.m) {
+                    Text("To review")
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                    ForEach(missed) { question in
+                        MissedQuestion(question: question, given: result.answers.first { $0.questionID == question.id }?.given, onOpen: onOpen)
+                    }
+                }
+            }
+
+            if isSaved {
+                HStack(spacing: Theme.Space.xs) {
+                    GlyphIcon(.check, size: 13, weight: 2)
+                    Text("Saved as review cards")
+                }
+                .font(.jfLabel)
+                .foregroundStyle(Theme.graphite)
+            } else if result.answeredCount > 0 {
+                Button(action: onSave) {
+                    HStack(spacing: Theme.Space.xs) {
+                        GlyphIcon(.flashcards, size: 14)
+                        Text(LocalizedStringKey(missed.isEmpty ? "Save as Review Cards" : "Save Missed as Review Cards"))
+                    }
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.accent)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(Theme.Space.m)
+        .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.control))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line))
+        .animation(.smooth(duration: 0.2), value: isSaved)
+    }
+
+    private var verdict: LocalizedStringKey {
+        guard result.answeredCount > 0 else { return "No answers yet" }
+        let share = Double(result.correctCount) / Double(result.answeredCount)
+        if share == 1 { return "All right" }
+        if share >= 0.7 { return "Well done" }
+        if share >= 0.4 { return "Getting there" }
+        return "Worth another look"
+    }
+}
+
+private struct MissedQuestion: View {
+    let question: StudyQuiz.Question
+    let given: String?
+    let onOpen: (UUID) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+            Text(JotTextInline.parse(question.prompt))
+                .font(.jfSecondary)
+                .foregroundStyle(Theme.ink2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("Answer: \(question.kind == .trueFalse ? StudyQuiz.displayTruth(question.answer) : question.answer)")
+                .font(.jfSecondary.weight(.medium))
+                .foregroundStyle(Theme.ink)
+            if question.isChecked, let given, !given.isEmpty {
+                Text("You said: \(question.kind == .trueFalse ? StudyQuiz.displayTruth(given) : given)")
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+            }
+            if let page = question.sourcePageID {
+                Button {
+                    onOpen(page)
+                } label: {
+                    HStack(spacing: Theme.Space.xs) {
+                        GlyphIcon(.fileText, size: 12)
+                        Text("Open the page")
+                    }
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, Theme.Space.xxs)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension StudyQuiz {
+    /// "True" or "False" in the person's language, for a true-or-false answer.
+    static func displayTruth(_ value: String) -> String {
+        switch truth(value) {
+        case true: String(localized: "True")
+        case false: String(localized: "False")
+        case nil: value
+        }
     }
 }
 

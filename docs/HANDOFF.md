@@ -196,6 +196,24 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
    permission (key `jotfolk.didSeedSamples.assistantQuestions.v1`). **First build to do:**
    compile on the Mac, run JotfolkKit tests, then try on the iPhone: ask "Ayúdame a preparar el
    examen de Fisiología" and "Marca como hecha la tarea de repasar Krebs".
+19. Study mode: quizzes in Jot's bar (same caveat as 18: JotfolkCore compiled and tested on
+   Linux, the app and JotfolkData not compiled yet). Jot reads the notes, may ask topic and
+   format with `ask_form`/`ask_choice`, then calls **`start_quiz`** with its questions.
+   `StudyQuiz` (JotfolkCore) cleans them: at most 30, multiple choice (2–6 options, answer
+   given as text, letter or number, shuffled in a fixed way so it isn't always "A"), true or
+   false, short answer and flashcards. The quiz runs **in the bar**, one question at a time
+   (`QuizPanel`): multiple choice and true/false are checked by the app at once, with the
+   explanation and Next; short answers show the expected answer after Check and the person
+   says "La tenía bien / No la tenía"; flashcards flip with "Ver respuesta". Score and a thin
+   progress bar on top; Finish stops early; typing in the field also ends it. Each answer is
+   saved in `PendingTurn.studyAnswers` as it is given, so closing Jot doesn't lose the quiz.
+   At the end the `StudyResult` goes back as the call's result and Jot comments (it is told
+   not to repeat the score). In the conversation a `StudyResultCard` shows "3 de 5", the
+   missed questions with their answers and source page, and **Guardar falladas como
+   tarjetas**: `AssistantTools.saveReviewCards` makes a page of toggles ("Repaso · …") under
+   the source page, with its card and Undo. Sample: a second saved conversation, a finished
+   quiz on "Tema 3 · Ciclo cardíaco" (key `jotfolk.didSeedSamples.assistantQuiz.v1`). To try:
+   open "Tema 3 · Ciclo cardíaco" and ask "Hazme 6 preguntas de este tema".
 
 ## Tables (simple, like Notion's)
 

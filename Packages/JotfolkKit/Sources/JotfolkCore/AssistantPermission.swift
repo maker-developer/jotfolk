@@ -1,9 +1,17 @@
 import Foundation
 
-/// What Jot is waiting on: an answer to its question, or a yes before it touches something.
+/// What Jot is waiting on: an answer to its question, the person working through a quiz, or a
+/// yes before it touches something.
 public enum AssistantRequest: Codable, Hashable, Sendable {
     case question(AssistantQuestion)
+    case quiz(StudyQuiz)
     case permission(AssistantPermissionRequest)
+
+    /// Tools whose call waits for the person by itself (a question or a quiz), as opposed to
+    /// tools that wait only when they need permission.
+    public static func isInteractiveTool(_ name: String) -> Bool {
+        AssistantQuestion.isQuestionTool(name) || name == StudyQuiz.tool
+    }
 }
 
 /// Something Jot wants to do that changes what the person already has. The app, not the model,
@@ -61,7 +69,7 @@ public enum AssistantPermission {
     public static func effect(ofTool name: String) -> Effect {
         switch name {
         case "search_notes", "read_page", "list_tasks": .read
-        case AssistantQuestion.choiceTool, AssistantQuestion.formTool: .ask
+        case AssistantQuestion.choiceTool, AssistantQuestion.formTool, StudyQuiz.tool: .ask
         case "create_page", "create_task": .create
         case "add_blocks": .add
         case "trash_page": .remove

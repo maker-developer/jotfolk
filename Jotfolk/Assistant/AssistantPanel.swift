@@ -81,6 +81,7 @@ struct AssistantPanel: View {
                             onUndo: undo,
                             onRetry: retry,
                             onEdit: edit,
+                            onSaveCards: { assistant.saveReviewCards(from: message.id, context: modelContext) },
                             isUndone: assistant.undone.contains
                         )
                         .id(message.id)
@@ -548,7 +549,7 @@ struct AssistantPanel: View {
     private var inputBar: some View {
         VStack(spacing: Theme.Space.s) {
             if let request = assistant.openRequest {
-                RequestPanel(request: request, onReply: reply)
+                RequestPanel(request: request, quizAnswers: assistant.quizAnswers, onQuizAnswer: assistant.recordQuizAnswer, onReply: reply)
                     // A new question starts with its own empty state.
                     .id(request)
                     .transition(.opacity.combined(with: .offset(y: 12)))
@@ -586,6 +587,7 @@ struct AssistantPanel: View {
         switch assistant.openRequest {
         case .question: "Or write your answer"
         case .permission: "Or tell Jot something else"
+        case .quiz: "Or write to end the quiz"
         case nil: "Ask Jot"
         }
     }
@@ -715,6 +717,7 @@ private struct MessageView: View {
     let onUndo: (AssistantChange) -> Void
     var onRetry: () -> Void = {}
     var onEdit: (String) -> Void = { _ in }
+    var onSaveCards: () -> Void = {}
     let isUndone: (UUID) -> Bool
 
     var body: some View {
@@ -730,7 +733,14 @@ private struct MessageView: View {
                     JotText(text: message.text, isError: message.isError)
                 }
                 if let request = message.request {
-                    RequestRecord(request: request, outcome: message.outcome)
+                    RequestRecord(
+                        request: request,
+                        outcome: message.outcome,
+                        studyResult: message.studyResult,
+                        studySaved: message.studySaved,
+                        onSaveCards: onSaveCards,
+                        onOpen: onOpen
+                    )
                         .transition(.opacity)
                 }
                 if message.wasStopped || canRetry {
