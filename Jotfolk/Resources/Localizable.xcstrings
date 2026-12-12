@@ -471,6 +471,16 @@
         }
       }
     },
+    "No Background": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin fondo"
+          }
+        }
+      }
+    },
     "No Date": {
       "localizations": {
         "es": {
@@ -2427,6 +2437,16 @@
         }
       }
     },
+    "Background": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fondo"
+          }
+        }
+      }
+    },
     "Big section title": {
       "localizations": {
         "es": {
@@ -2837,6 +2857,16 @@
         }
       }
     },
+    "Color": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color"
+          }
+        }
+      }
+    },
     "Colors": {
       "localizations": {
         "es": {
@@ -3083,6 +3113,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pega una clave nueva para cambiarla"
+          }
+        }
+      }
+    },
+    "Text Color": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color del texto"
           }
         }
       }

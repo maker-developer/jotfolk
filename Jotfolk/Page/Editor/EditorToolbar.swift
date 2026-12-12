@@ -6,7 +6,7 @@ import JotfolkDesign
 /// The glass bar above the keyboard while writing. Thumb-sized and always in the same place.
 ///
 /// With text selected it turns into the formatting bar (bold, italic, highlighter,
-/// strikethrough); otherwise it offers block type, to-do, indentation, insert, more, undo and
+/// strikethrough, colour); otherwise it offers block type, to-do, indentation, insert, more, undo and
 /// hide the keyboard.
 struct EditorToolbar: View {
     let editor: PageEditor
@@ -62,6 +62,78 @@ struct EditorToolbar: View {
         mark(.italic, glyph: .italic, "Italic")
         mark(.highlight, glyph: .highlighter, "Highlight")
         mark(.strikethrough, glyph: .strikethrough, "Strikethrough")
+        colorMenu
+    }
+
+    /// Text and background colours for the selection (or the whole block).
+    private var colorMenu: some View {
+        let current = editor.activeMarks
+        return Menu {
+            colorItems
+        } label: {
+            colorLabel(current)
+        }
+        .accessibilityLabel(Text("Color"))
+    }
+
+    @ViewBuilder
+    private var colorItems: some View {
+            Section("Text Color") {
+                Button { editor.applyColor(nil, background: false) } label: {
+                    Label { Text("Default") } icon: { swatch(Theme.ink, filled: false) }
+                }
+                ForEach(OptionColor.allCases, id: \.self) { color in
+                    Button { editor.applyColor(color, background: false) } label: {
+                        Label { Text(color.name) } icon: { swatch(color.ink, filled: false) }
+                    }
+                }
+            }
+            Section("Background") {
+                Button { editor.applyColor(nil, background: true) } label: {
+                    Label { Text("No Background") } icon: { swatch(Theme.paper, filled: true) }
+                }
+                ForEach(OptionColor.allCases, id: \.self) { color in
+                    Button { editor.applyColor(color, background: true) } label: {
+                        Label { Text(color.name) } icon: { swatch(color.fill, filled: true) }
+                    }
+                }
+            }
+    }
+
+    private func colorLabel(_ current: TextMarks) -> some View {
+            Text("A")
+                .font(.system(size: 17, weight: .semibold, design: .serif))
+                .foregroundStyle(current.color?.ink ?? Theme.ink)
+                .frame(width: 22, height: 22)
+                .background(current.background?.fill ?? .clear, in: .rect(cornerRadius: 5))
+                .overlay(alignment: .bottom) {
+                    Capsule().fill(current.color?.ink ?? Theme.accent).frame(width: 14, height: 2.5).offset(y: 2)
+                }
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+    }
+
+    /// A menu icon for a colour: a letter in that colour, or a filled square.
+    private func swatch(_ color: Color, filled: Bool) -> Image {
+        let size = CGSize(width: 20, height: 20)
+        let renderer = ImageRenderer(content:
+            ZStack {
+                if filled {
+                    RoundedRectangle(cornerRadius: 5).fill(color)
+                    RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.line)
+                } else {
+                    Text("A").font(.system(size: 15, weight: .semibold, design: .serif)).foregroundStyle(color)
+                }
+            }
+            .frame(width: size.width, height: size.height)
+        )
+        renderer.scale = 3
+        #if os(iOS)
+        if let image = renderer.uiImage { return Image(uiImage: image).renderingMode(.original) }
+        #else
+        if let image = renderer.nsImage { return Image(nsImage: image).renderingMode(.original) }
+        #endif
+        return Image(systemName: "circle")
     }
 
     @ViewBuilder
@@ -136,6 +208,9 @@ struct EditorToolbar: View {
             Button { editor.moveFocused(by: -1) } label: { Label("Move Up", glyph: .arrowUp) }
             Button { editor.moveFocused(by: 1) } label: { Label("Move Down", glyph: .arrowDown) }
             Button { editor.duplicateFocused() } label: { Label("Duplicate", glyph: .copy) }
+            if block.type.hasText {
+                Menu { colorItems } label: { Label("Color", glyph: .highlighter) }
+            }
             Divider()
             Button(role: .destructive) { editor.deleteFocused() } label: { Label("Delete", glyph: .trash) }
         } label: {

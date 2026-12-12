@@ -104,6 +104,16 @@ extension OptionColor {
         }
     }
 
+    /// The colour for text written in this colour on the page: the chip text, a step stronger
+    /// so it reads at body size.
+    var ink: Color {
+        switch self {
+        case .gray: .dynamic(light: 0x7A766E, dark: 0xA8A49B)
+        case .yellow: .dynamic(light: 0x9A7A0C, dark: 0xEBD58A)
+        default: text
+        }
+    }
+
     var name: LocalizedStringKey {
         switch self {
         case .gray: "Gray"

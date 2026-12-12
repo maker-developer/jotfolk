@@ -46,3 +46,24 @@ struct RichTextReplaceTests {
         #expect(segments.map(\.marks) == [[], .date, []])
     }
 }
+
+struct TextColorTests {
+    @Test func colorsLiveBesideTheStyles() {
+        let marks = TextMarks.bold.with(.blue, background: false).with(.yellow, background: true)
+        #expect(marks.contains(.bold))
+        #expect(marks.color == .blue)
+        #expect(marks.background == .yellow)
+        #expect(marks.styles == .bold)
+        #expect(marks.with(nil, background: false).color == nil)
+        #expect(marks.with(nil, background: false).background == .yellow)
+    }
+
+    @Test func coloringARangeKeepsOtherMarks() {
+        let rich = RichText().toggling(.bold, in: 0..<4, textLength: 8)
+            .coloring(.red, background: false, in: 2..<6, textLength: 8)
+        let pieces = rich.segments(of: "abcdefgh")
+        #expect(pieces.map(\.text) == ["ab", "cd", "ef", "gh"])
+        #expect(pieces[1].marks.contains(.bold) && pieces[1].marks.color == .red)
+        #expect(pieces[2].marks.styles.isEmpty && pieces[2].marks.color == .red)
+    }
+}

@@ -11,6 +11,8 @@ protocol BlockTextInput: AnyObject {
     func resign()
     /// Adds or removes a mark on the selection (or for the next typed text).
     func toggle(_ mark: TextMarks)
+    /// Colours the selection, or the whole block when nothing is selected.
+    func color(_ color: OptionColor?, background: Bool)
 }
 
 /// The editing session of one page: which block has the keyboard, and what each keystroke,
@@ -152,6 +154,11 @@ final class PageEditor {
     func toggleMark(_ mark: TextMarks) {
         guard let id = focusedBlockID else { return }
         inputs[id]?.value?.toggle(mark)
+    }
+
+    func applyColor(_ color: OptionColor?, background: Bool) {
+        guard let id = focusedBlockID else { return }
+        inputs[id]?.value?.color(color, background: background)
     }
 
     func dismissKeyboard() {

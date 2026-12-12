@@ -15,6 +15,28 @@ public struct TextMarks: OptionSet, Codable, Hashable, Sendable {
     public static let strikethrough = TextMarks(rawValue: 1 << 3)
     /// A date mentioned with @ ("@tomorrow"), shown in the accent colour.
     public static let date = TextMarks(rawValue: 1 << 4)
+
+    /// Bits 8–11 hold the text colour and 12–15 the background colour, each as the position
+    /// of an `OptionColor` plus one (0 = none), so a run keeps a single Int.
+    static let colorMask = 0xF << 8
+    static let backgroundMask = 0xF << 12
+
+    public var color: OptionColor? { Self.color(at: (rawValue >> 8) & 0xF) }
+    public var background: OptionColor? { Self.color(at: (rawValue >> 12) & 0xF) }
+
+    /// These marks with the text (or, with `background`, the background) colour replaced.
+    public func with(_ color: OptionColor?, background: Bool) -> TextMarks {
+        let shift = background ? 12 : 8
+        let index = color.flatMap { OptionColor.allCases.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+        return TextMarks(rawValue: (rawValue & ~(0xF << shift)) | (index << shift))
+    }
+
+    /// Bold, italic, highlight, strikethrough and date, without the colours.
+    public var styles: TextMarks { TextMarks(rawValue: rawValue & 0xFF) }
+
+    private static func color(at index: Int) -> OptionColor? {
+        index > 0 && index <= OptionColor.allCases.count ? OptionColor.allCases[index - 1] : nil
+    }
 }
 
 /// A block's inline formatting: marked runs over its plain text, measured in UTF-16 units so
@@ -106,6 +128,15 @@ public struct RichText: Codable, Equatable, Sendable {
     public func slice(_ range: Range<Int>) -> RichText {
         let perUnit = expanded(textLength: range.upperBound)
         return RichText(perUnit: Array(perUnit[range.clamped(to: 0..<perUnit.count)]))
+    }
+
+    /// Sets the text (or background) colour of `range`; `nil` removes it.
+    public func coloring(_ color: OptionColor?, background: Bool, in range: Range<Int>, textLength: Int) -> RichText {
+        let range = range.clamped(to: 0..<max(textLength, 0))
+        guard !range.isEmpty else { return self }
+        var perUnit = expanded(textLength: textLength)
+        for offset in range { perUnit[offset] = perUnit[offset].with(color, background: background) }
+        return RichText(perUnit: perUnit)
     }
 
     /// Replaces `range` of a text of `textLength` with `length` units that all have `marks`.

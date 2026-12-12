@@ -106,6 +106,12 @@ struct BlockTextView: UIViewRepresentable {
                 attributes[.foregroundColor] = UIColor(Theme.accent)
                 attributes[.font] = UIFont.systemFont(ofSize: font.pointSize, weight: .medium)
             }
+            if let color = marks.color {
+                attributes[.foregroundColor] = UIColor(color.ink)
+            }
+            if let background = marks.background {
+                attributes[.backgroundColor] = UIColor(background.fill)
+            }
             return attributes
         }
 
@@ -175,6 +181,26 @@ struct BlockTextView: UIViewRepresentable {
             view.selectedRange = range
             editor.textDidChange(block, to: text, rich: rich)
             editor.selectionDidChange(in: block, length: range.length, marks: rich.marks(at: range.location))
+        }
+
+        func color(_ color: OptionColor?, background: Bool) {
+            guard let view else { return }
+            let text = view.text ?? ""
+            let length = (text as NSString).length
+            var range = view.selectedRange
+            if range.length == 0 { range = NSRange(location: 0, length: length) }
+            guard range.length > 0 else {
+                // An empty block: the colour applies to what is typed next.
+                let marks = TextMarks(rawValue: (view.typingAttributes[.jotMarks] as? Int) ?? 0).with(color, background: background)
+                view.typingAttributes = attributes(marks, base: baseAttributes())
+                return
+            }
+            let selected = view.selectedRange
+            let rich = currentRich(of: view).coloring(color, background: background, in: range.location..<(range.location + range.length), textLength: length)
+            view.attributedText = attributedText(text, rich: rich)
+            view.selectedRange = selected
+            editor.textDidChange(block, to: text, rich: rich)
+            editor.selectionDidChange(in: block, length: selected.length, marks: rich.marks(at: range.location))
         }
 
         // MARK: BlockTextInput

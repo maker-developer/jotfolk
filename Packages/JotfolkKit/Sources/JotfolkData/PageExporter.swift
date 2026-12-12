@@ -199,9 +199,23 @@ public struct PageExporter {
             if piece.marks.contains(.strikethrough) { out = "<s>\(out)</s>" }
             if piece.marks.contains(.italic) { out = "<em>\(out)</em>" }
             if piece.marks.contains(.bold) { out = "<strong>\(out)</strong>" }
+            var style: [String] = []
+            if let color = piece.marks.color { style.append("color: #\(Self.inkHex[color] ?? "37352F")") }
+            if let background = piece.marks.background { style.append("background: #\(Self.fillHex[background] ?? "ECEAE6")") }
+            if !style.isEmpty { out = "<span style=\"\(style.joined(separator: "; "))\">\(out)</span>" }
             return out
         }.joined()
     }
+
+    /// The light-mode colours of text and backgrounds, as on the page.
+    static let inkHex: [OptionColor: String] = [
+        .gray: "7A766E", .brown: "6E4E39", .orange: "8A4A15", .yellow: "9A7A0C", .green: "2C6A3B",
+        .blue: "24519E", .purple: "5F3A8E", .pink: "8E2F5E", .red: "9A302A",
+    ]
+    static let fillHex: [OptionColor: String] = [
+        .gray: "ECEAE6", .brown: "F0E5DC", .orange: "FBE3CF", .yellow: "F8EDC3", .green: "DCEEDF",
+        .blue: "DCE7FA", .purple: "EADFF7", .pink: "F8DDEA", .red: "F9DCD8",
+    ]
 
     static func tableHTML(_ table: TableContent) -> String {
         var html = "<table>\n"
