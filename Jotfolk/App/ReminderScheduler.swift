@@ -110,8 +110,13 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         [.banner, .list, .sound]
     }
 
-    /// A tap on a reminder opens its page.
+    /// A tap on a reminder opens its page; a tap on Jot's answer opens Jot.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        // Jot's answer, ready while the person was away: open Jot.
+        if response.notification.request.content.userInfo[BackgroundAnswer.userInfoKey] != nil {
+            await MainActor.run { appModel?.isAssistantPresented = true }
+            return
+        }
         let pageID = (response.notification.request.content.userInfo[Self.pageKey] as? String).flatMap(UUID.init(uuidString:))
         guard let pageID else { return }
         await MainActor.run {

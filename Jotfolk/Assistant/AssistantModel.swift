@@ -46,6 +46,9 @@ final class AssistantModel {
         var steps: [Step] = []
         /// True while the answer is still streaming in.
         var isLive = false
+        /// When Jot started and finished answering, for "2 steps · 4 s".
+        var startedAt: Date?
+        var finishedAt: Date?
         var wasStopped = false
         var isError = false
     }
@@ -115,6 +118,7 @@ final class AssistantModel {
     /// results. Groq, OpenRouter and Cloudflare get them translated.
     private var history: [JSONValue] = []
     private var task: Task<Void, Never>?
+    private let background = BackgroundAnswer()
     /// Services whose model refused thinking summaries, for this session.
     private var noThoughts: Set<AssistantProvider> = []
 
@@ -158,9 +162,16 @@ final class AssistantModel {
         }
         isThinking = true
         let client = AssistantClient(provider: provider, apiKey: key, accountID: KeychainStore.accountID(for: provider), model: model(for: provider), includeThoughts: !noThoughts.contains(provider))
+        // Keeps answering if the person switches apps; if iOS's time runs out first, the
+        // answer stops cleanly and keeps what it has, with Try Again.
+        background.begin { [weak self] in self?.stop() }
         task = Task {
             await answer(text, openPageID: openPageID, context: context, client: client)
             isThinking = false
+            if let reply = messages.last, reply.role == .jot, !reply.wasStopped {
+                await background.announce(reply.text)
+            }
+            background.end()
         }
     }
 
@@ -193,6 +204,7 @@ final class AssistantModel {
         history.append(["role": "user", "parts": [["text": .string(text)]]])
         var client = client
         var reply = Message(role: .jot, text: "", isLive: true)
+        reply.startedAt = .now
         reply.steps = [Step(title: String(localized: "Thinking"))]
         // The reply shows at once, with its first real step, and fills in as the model answers.
         messages.append(reply)
@@ -213,6 +225,7 @@ final class AssistantModel {
             update { message in
                 for index in message.steps.indices { message.steps[index].isDone = true }
                 message.isLive = false
+                message.finishedAt = .now
                 change(&message)
             }
         }

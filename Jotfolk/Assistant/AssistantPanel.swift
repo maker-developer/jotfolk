@@ -3,6 +3,11 @@ import SwiftData
 import JotfolkCore
 import JotfolkData
 import JotfolkDesign
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
 /// Jot's panel: a quiet page of paper with the conversation, cards for what Jot created and
 /// a glass field at the bottom. A side panel on iPad and Mac, a sheet on iPhone.
@@ -55,6 +60,7 @@ struct AssistantPanel: View {
                             onOpen: open,
                             onUndo: undo,
                             onRetry: retry,
+                            onEdit: edit,
                             isUndone: assistant.undone.contains
                         )
                         .id(message.id)
@@ -192,57 +198,118 @@ struct AssistantPanel: View {
 
     // MARK: - Header
 
+    /// Jot's face in the middle with its name below in a glass capsule, like a contact at the
+    /// top of a conversation. The face is big on the empty page, where it says hello, and
+    /// settles smaller once the conversation starts: there is only ever one face.
     private var header: some View {
-        HStack(spacing: Theme.Space.s) {
-            // On the empty page the big greeting cat says hello; the small one joins the
-            // header once the conversation starts, so there is only ever one face.
-            if !assistant.messages.isEmpty {
-                JotCat(mood: catMood, size: 26)
+        let catSide = Self.catSize * catScale
+        return ZStack(alignment: .top) {
+            VStack(spacing: Theme.Space.xs) {
+                JotCat(mood: catMood, size: Self.catSize)
                     .foregroundStyle(Theme.ink2)
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    .scaleEffect(catScale)
+                    .frame(width: catSide, height: catSide)
+                    .accessibilityHidden(true)
+                nameCapsule
             }
-            Text(verbatim: "Jot")
-                .font(.jfHeading3)
-                .foregroundStyle(Theme.ink)
-            Spacer()
-            GlassEffectContainer(spacing: Theme.Space.s) {
-                HStack(spacing: Theme.Space.s) {
-                    Menu {
-                        Button {
-                            assistant.clear()
-                        } label: {
-                            Label("New Conversation", glyph: .plus)
-                        }
-                        .disabled(assistant.messages.isEmpty)
-                        Button {
-                            isEditingKey = true
-                        } label: {
-                            Label("Jot Settings", glyph: .settings)
-                        }
-                        Button {
-                            isShowingMoods = true
-                        } label: {
-                            Label { Text("Jot's Moods") } icon: { JotCat.image(size: 20) }
-                        }
-                    } label: {
-                        GlyphIcon(.moreHorizontal, size: 20)
-                            .foregroundStyle(Theme.ink2)
-                            .frame(width: 40, height: 40)
-                            .contentShape(.circle)
-                            .glassEffect(.regular.interactive(), in: .circle)
-                    }
-                    .menuStyle(.button)
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Jot Options"))
+            .frame(maxWidth: .infinity)
 
+            HStack {
+                if !assistant.messages.isEmpty {
+                    headerButton(glyph: .plus, label: "New Conversation") {
+                        withAnimation(.smooth(duration: 0.3)) { assistant.clear() }
+                        draft = ""
+                    }
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
+                Spacer()
+                optionsMenu
             }
+            // The side buttons line up with the middle of the face.
+            .frame(height: catSide)
         }
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.m)
         .padding(.bottom, Theme.Space.s)
-        .frame(minHeight: 40 + Theme.Space.m + Theme.Space.s)
-        .animation(.smooth(duration: 0.3), value: assistant.messages.isEmpty)
+        .animation(.smooth(duration: 0.35), value: assistant.messages.isEmpty)
+        .animation(.smooth(duration: 0.25), value: assistant.activity)
+    }
+
+    private static let catSize: CGFloat = 52
+    private var catScale: CGFloat { assistant.messages.isEmpty ? 1 : 0.7 }
+
+    /// "Jot", and what it is doing while it works: like "typing…" under a contact's name.
+    private var nameCapsule: some View {
+        HStack(spacing: Theme.Space.xs) {
+            Text(verbatim: "Jot")
+                .font(.jfSecondary.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+            if let status = activityTitle {
+                Text(verbatim: "·")
+                    .foregroundStyle(Theme.graphite)
+                Text(status)
+                    .foregroundStyle(Theme.graphite)
+                    .contentTransition(.opacity)
+                    .modifier(Shimmer(isActive: !reduceMotion))
+            }
+        }
+        .font(.jfLabel)
+        .lineLimit(1)
+        .padding(.horizontal, Theme.Space.m)
+        .padding(.vertical, Theme.Space.xs + Theme.Space.xxs)
+        .glassEffect(.regular, in: .capsule)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var activityTitle: LocalizedStringResource? {
+        switch assistant.activity {
+        case .thinking: "Thinking"
+        case .reading: "Reading"
+        case .creating, .writing: "Writing"
+        case nil: nil
+        }
+    }
+
+    private var optionsMenu: some View {
+        Menu {
+            Button {
+                withAnimation(.smooth(duration: 0.3)) { assistant.clear() }
+            } label: {
+                Label("New Conversation", glyph: .plus)
+            }
+            .disabled(assistant.messages.isEmpty)
+            Button {
+                isEditingKey = true
+            } label: {
+                Label("Jot Settings", glyph: .settings)
+            }
+            Button {
+                isShowingMoods = true
+            } label: {
+                Label { Text("Jot's Moods") } icon: { JotCat.image(size: 20) }
+            }
+        } label: {
+            GlyphIcon(.moreHorizontal, size: 20)
+                .foregroundStyle(Theme.ink2)
+                .frame(width: 40, height: 40)
+                .contentShape(.circle)
+                .glassEffect(.regular.interactive(), in: .circle)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Jot Options"))
+    }
+
+    private func headerButton(glyph: Glyph, label: LocalizedStringResource, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            GlyphIcon(glyph, size: 20)
+                .foregroundStyle(Theme.ink2)
+                .frame(width: 40, height: 40)
+                .contentShape(.circle)
+                .glassEffect(.regular.interactive(), in: .circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label))
     }
 
     // MARK: - Suggestions
@@ -391,6 +458,12 @@ struct AssistantPanel: View {
         followLatest()
     }
 
+    /// Puts a question back in the field, to change it and send it again.
+    private func edit(_ text: String) {
+        draft = text
+        isFieldFocused = true
+    }
+
     private func retry() {
         assistant.retry(openPageID: pageID, context: modelContext)
         followLatest()
@@ -418,16 +491,17 @@ private struct MessageView: View {
     let onOpen: (UUID) -> Void
     let onUndo: (AssistantChange) -> Void
     var onRetry: () -> Void = {}
+    var onEdit: (String) -> Void = { _ in }
     let isUndone: (UUID) -> Bool
 
     var body: some View {
         switch message.role {
         case .person:
-            PersonBubble(text: message.text)
+            PersonBubble(text: message.text, onEdit: { onEdit(message.text) })
         case .jot:
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 if !message.steps.isEmpty {
-                    StepsView(steps: message.steps, isLive: message.isLive)
+                    StepsView(steps: message.steps, isLive: message.isLive, duration: duration)
                 }
                 if !message.text.isEmpty {
                     JotText(text: message.text, isError: message.isError)
@@ -461,11 +535,65 @@ private struct MessageView: View {
                     SourceLinks(ids: message.sources, onOpen: onOpen)
                         .transition(.opacity)
                 }
+                if !message.isLive, !message.isError, !message.text.isEmpty {
+                    CopyButton(text: message.text)
+                        .transition(.opacity)
+                }
             }
             .animation(.smooth(duration: 0.3), value: message.changes.count)
             .animation(.smooth(duration: 0.3), value: message.isLive)
             .animation(.smooth(duration: 0.25), value: canRetry)
         }
+    }
+
+    /// How long Jot took, once it is done.
+    private var duration: Duration? {
+        guard let start = message.startedAt, let end = message.finishedAt else { return nil }
+        return .seconds(max(1, Int(end.timeIntervalSince(start).rounded())))
+    }
+}
+
+/// Copies an answer as plain text, and says so for a moment.
+private struct CopyButton: View {
+    let text: String
+    @State private var didCopy = false
+    @State private var resetTask: Task<Void, Never>?
+
+    var body: some View {
+        Button {
+            Clipboard.copy(BackgroundAnswer.plainText(of: text))
+            didCopy = true
+            resetTask?.cancel()
+            resetTask = Task {
+                try? await Task.sleep(for: .seconds(1.6))
+                guard !Task.isCancelled else { return }
+                didCopy = false
+            }
+        } label: {
+            HStack(spacing: Theme.Space.xs) {
+                GlyphIcon(didCopy ? .check : .copy, size: 13, weight: 2)
+                    .contentTransition(.opacity)
+                Text(didCopy ? "Copied" : "Copy")
+                    .contentTransition(.opacity)
+            }
+            .font(.jfLabel)
+            .foregroundStyle(Theme.graphite)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .animation(.smooth(duration: 0.2), value: didCopy)
+        .sensoryFeedback(.success, trigger: didCopy) { _, copied in copied }
+    }
+}
+
+enum Clipboard {
+    static func copy(_ text: String) {
+        #if os(iOS)
+        UIPasteboard.general.string = text
+        #elseif os(macOS)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        #endif
     }
 }
 
@@ -474,6 +602,7 @@ private struct MessageView: View {
 private struct StepsView: View {
     let steps: [AssistantModel.Step]
     let isLive: Bool
+    var duration: Duration?
     @State private var isExpanded = false
 
     var body: some View {
@@ -489,7 +618,7 @@ private struct StepsView: View {
                     isExpanded.toggle()
                 } label: {
                     HStack(spacing: Theme.Space.xs) {
-                        Text(steps.count == 1 ? String(localized: "1 step") : String(localized: "\(steps.count) steps"))
+                        Text(summary)
                         GlyphIcon(.chevronDown, size: 13)
                             .rotationEffect(.degrees(isExpanded ? 180 : 0))
                     }
@@ -504,6 +633,13 @@ private struct StepsView: View {
         .animation(.smooth(duration: 0.25), value: steps)
         .animation(.smooth(duration: 0.25), value: isLive)
         .animation(.smooth(duration: 0.25), value: isExpanded)
+    }
+
+    /// "2 steps · 4s": how much Jot did and how long it took.
+    private var summary: String {
+        let count = steps.count == 1 ? String(localized: "1 step") : String(localized: "\(steps.count) steps")
+        guard let duration else { return count }
+        return count + " · " + duration.formatted(.units(allowed: [.minutes, .seconds], width: .narrow))
     }
 }
 
@@ -587,6 +723,8 @@ private struct Shimmer: ViewModifier {
 /// The person's words: a soft gray block on the right.
 private struct PersonBubble: View {
     let text: String
+    /// Puts the words back in the field to change and send again. `nil` for the sample.
+    var onEdit: (() -> Void)?
 
     var body: some View {
         HStack {
@@ -594,31 +732,143 @@ private struct PersonBubble: View {
             Text(text)
                 .font(.jfBody)
                 .foregroundStyle(Theme.ink)
-                .textSelection(.enabled)
                 .padding(.horizontal, Theme.Space.m)
                 .padding(.vertical, Theme.Space.s + Theme.Space.xxs)
                 .background(Theme.well, in: .rect(cornerRadius: Theme.Radius.card))
+                #if os(iOS)
+                .contentShape(.contextMenuPreview, .rect(cornerRadius: Theme.Radius.card))
+                #endif
+                .contextMenu {
+                    if let onEdit {
+                        Button {
+                            Clipboard.copy(text)
+                        } label: {
+                            Label("Copy", glyph: .copy)
+                        }
+                        Button(action: onEdit) {
+                            Label("Edit", glyph: .pencil)
+                        }
+                    }
+                }
         }
     }
 }
 
-/// Jot's words: plain text on the paper, with light Markdown (bold, lists).
+/// Jot's words: plain text on the paper, with light Markdown. Bold and italics inline; lists
+/// with real bullets and hanging indents, numbers that line up, and short headings, so a list
+/// reads as a list instead of lines that start with a dash.
 private struct JotText: View {
     let text: String
     var isError = false
 
     var body: some View {
-        Text(attributed)
-            .font(.jfBody)
-            .foregroundStyle(isError ? Theme.graphite : Theme.ink)
-            .lineSpacing(3)
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        let blocks = AnswerBlock.parse(text)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                row(block)
+                    .padding(.top, index == 0 ? 0 : AnswerBlock.gap(between: blocks[index - 1], and: block))
+            }
+        }
+        .font(.jfBody)
+        .foregroundStyle(isError ? Theme.graphite : Theme.ink)
+        .lineSpacing(3)
+        .textSelection(.enabled)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var attributed: AttributedString {
+    @ViewBuilder
+    private func row(_ block: AnswerBlock) -> some View {
+        switch block {
+        case .paragraph(let line):
+            Text(Self.inline(line))
+        case .heading(let line):
+            Text(Self.inline(line)).fontWeight(.semibold)
+        case .bullet(let line, let level):
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                Text(verbatim: level == 0 ? "•" : "◦")
+                    .foregroundStyle(Theme.graphite)
+                Text(Self.inline(line))
+            }
+            .padding(.leading, CGFloat(level) * Theme.Space.l)
+        case .numbered(let number, let line):
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                Text(verbatim: "\(number).")
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.graphite)
+                    .frame(minWidth: 18, alignment: .trailing)
+                Text(Self.inline(line))
+            }
+        }
+    }
+
+    private static func inline(_ line: String) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+        return (try? AttributedString(markdown: line, options: options)) ?? AttributedString(line)
+    }
+}
+
+/// One block of an answer, read from its Markdown line by line (so it works while streaming).
+enum AnswerBlock: Equatable {
+    case paragraph(String)
+    case heading(String)
+    case bullet(String, level: Int)
+    case numbered(Int, String)
+
+    static func parse(_ text: String) -> [AnswerBlock] {
+        var blocks: [AnswerBlock] = []
+        var paragraph: [String] = []
+        func endParagraph() {
+            if !paragraph.isEmpty { blocks.append(.paragraph(paragraph.joined(separator: "\n"))) }
+            paragraph = []
+        }
+        for raw in text.components(separatedBy: "\n") {
+            let indent = raw.prefix { $0 == " " || $0 == "\t" }.count
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.allSatisfy({ $0 == "-" || $0 == "*" || $0 == "_" }) && line.count >= 3 {
+                endParagraph()
+            } else if let rest = line.dropPrefix(anyOf: ["- ", "* ", "• ", "+ "]) {
+                endParagraph()
+                blocks.append(.bullet(rest, level: min(indent / 2, 2)))
+            } else if let (number, rest) = numbered(line) {
+                endParagraph()
+                blocks.append(.numbered(number, rest))
+            } else if line.hasPrefix("#") {
+                let rest = line.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces)
+                endParagraph()
+                if !rest.isEmpty { blocks.append(.heading(rest)) }
+            } else {
+                paragraph.append(line)
+            }
+        }
+        endParagraph()
+        return blocks
+    }
+
+    /// Items of one list sit close together; everything else breathes.
+    static func gap(between previous: AnswerBlock, and next: AnswerBlock) -> CGFloat {
+        switch (previous, next) {
+        case (.bullet, .bullet), (.numbered, .numbered): Theme.Space.xs
+        case (.heading, _): Theme.Space.xs
+        default: Theme.Space.m
+        }
+    }
+
+    private static func numbered(_ line: String) -> (Int, String)? {
+        let digits = line.prefix { $0.isNumber }
+        guard !digits.isEmpty, digits.count <= 3, let number = Int(digits) else { return nil }
+        let rest = line.dropFirst(digits.count)
+        guard let marker = rest.first, marker == "." || marker == ")",
+              rest.dropFirst().first == " " else { return nil }
+        return (number, rest.dropFirst(2).trimmingCharacters(in: .whitespaces))
+    }
+}
+
+private extension String {
+    func dropPrefix(anyOf prefixes: [String]) -> String? {
+        for prefix in prefixes where hasPrefix(prefix) {
+            return String(dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
+        }
+        return nil
     }
 }
 
@@ -748,25 +998,23 @@ private struct SourceLinks: View {
 /// What a conversation with Jot looks like, shown until the first message. Written in Spanish,
 /// like the sample pages.
 /// The empty page's hello: Jot's face, big, with what it can do.
+/// The empty page's hello, under Jot's face in the header: what it can do.
 private struct JotGreeting: View {
     let mood: JotCat.Mood
 
     var body: some View {
-        HStack(alignment: .center, spacing: Theme.Space.m) {
-            JotCat(mood: mood, size: 56)
-                .foregroundStyle(Theme.ink2)
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(mood == .sleeping ? LocalizedStringKey("Jot is napping") : LocalizedStringKey("Hi, I'm Jot"))
-                    .font(.jfHeading3)
-                    .foregroundStyle(Theme.ink)
-                    .contentTransition(.opacity)
-                Text(mood == .sleeping ? LocalizedStringKey("Add a key to wake it up.") : LocalizedStringKey("I find things in your notes, make pages and set to-dos."))
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-                    .contentTransition(.opacity)
-            }
-            Spacer(minLength: 0)
+        VStack(spacing: Theme.Space.xxs) {
+            Text(mood == .sleeping ? LocalizedStringKey("Jot is napping") : LocalizedStringKey("Hi, I'm Jot"))
+                .font(.jfHeading3)
+                .foregroundStyle(Theme.ink)
+                .contentTransition(.opacity)
+            Text(mood == .sleeping ? LocalizedStringKey("Add a key to wake it up.") : LocalizedStringKey("I find things in your notes, make pages and set to-dos."))
+                .font(.jfSecondary)
+                .foregroundStyle(Theme.graphite)
+                .contentTransition(.opacity)
         }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
         .animation(.smooth(duration: 0.3), value: mood)
     }
 }
