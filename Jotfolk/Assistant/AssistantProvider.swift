@@ -164,6 +164,7 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
     var isAboutThinking: Bool {
         guard case .server(_, let message) = self else { return false }
         return message.localizedCaseInsensitiveContains("think") || message.localizedCaseInsensitiveContains("reasoning")
+            || message.localizedCaseInsensitiveContains("chat_template")
     }
 
     /// Reads an error response's body into a failure.

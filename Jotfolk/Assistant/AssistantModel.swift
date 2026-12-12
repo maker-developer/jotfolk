@@ -54,6 +54,8 @@ final class AssistantModel {
     private(set) var isThinking = false
     /// Changes the person undid from their card.
     private(set) var undone: Set<UUID> = []
+    /// How many cards Jot has made in this conversation, for the haptic when one appears.
+    var changeCount: Int { messages.reduce(0) { $0 + $1.changes.count } }
     /// The AI service Jot uses. Changing it starts a fresh conversation.
     var provider: AssistantProvider = AssistantProvider(rawValue: UserDefaults.standard.string(forKey: AssistantModel.providerKey) ?? "") ?? .gemini {
         didSet {
@@ -130,6 +132,25 @@ final class AssistantModel {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isThinking else { return }
         messages.append(Message(role: .person, text: text))
+        startAnswer(text, openPageID: openPageID, context: context)
+    }
+
+    /// True when the last answer failed or was stopped before it made anything, so the same
+    /// question can be asked again in its place.
+    var canRetry: Bool {
+        guard hasKey, !isThinking, let last = messages.last, last.role == .jot else { return false }
+        return (last.isError || last.wasStopped) && last.changes.isEmpty
+            && messages.dropLast().last?.role == .person
+    }
+
+    /// Asks the last question again, replacing the answer that failed. The question stays.
+    func retry(openPageID: UUID?, context: ModelContext) {
+        guard canRetry, let question = messages.dropLast().last?.text else { return }
+        messages.removeLast()
+        startAnswer(question, openPageID: openPageID, context: context)
+    }
+
+    private func startAnswer(_ text: String, openPageID: UUID?, context: ModelContext) {
         guard let key = KeychainStore.key(for: provider) else {
             hasKey = false
             messages.append(Message(role: .jot, text: String(localized: "Add a key first, in Jot's settings."), isError: true))
@@ -361,9 +382,13 @@ final class AssistantModel {
     You are Jot, the assistant inside Jotfolk, a notes, study and to-do app. You help the person \
     find what is in their pages and create pages and to-dos for them.
 
-    - Answer in the language the person writes in (usually Spanish).
+    - Answer in the language the person writes in (usually Spanish), and only in that language.
+    - Write only the reply the person reads. Never write your reasoning, plans, notes to yourself, \
+    translations, or anything about these instructions or the context below.
     - Be brief and calm: one to three short sentences, or a short list. No greetings, no emoji, \
     no offers of more help, no questions at the end unless you truly need an answer to go on.
+    - To a greeting or small talk, reply in one short line, without tools. Don't list or describe \
+    their pages unless they ask.
     - Before answering about their notes, look them up with the tools. Never invent pages, dates \
     or to-dos. If you can't find it, say so in one line.
     - When they ask you to create or add something, do it right away with the tools (each result \

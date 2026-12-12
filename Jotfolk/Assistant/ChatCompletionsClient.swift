@@ -85,6 +85,11 @@ nonisolated struct ChatCompletionsClient: Sendable {
             // Workers AI streams the reasoning of models that think (GLM, GPT-OSS) on its own;
             // a short effort keeps answers quick and saves the free daily Neurons.
             if name.contains("gpt-oss") { body["reasoning_effort"] = "low" }
+            // GLM thinks by default here, and its thinking leaked into the answer as rambling
+            // notes, half in English. Jot's answers are short; it does better without it. Sent
+            // only on the first try: if the server refuses the setting, Jot asks again with
+            // includeThoughts off, and then without it.
+            if name.contains("glm"), includeThoughts { body["chat_template_kwargs"] = ["enable_thinking": false] }
         default:
             // On Groq, GPT-OSS models take include_reasoning; other reasoning models take
             // reasoning_format.

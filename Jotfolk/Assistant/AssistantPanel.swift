@@ -21,53 +21,94 @@ struct AssistantPanel: View {
     @State private var afterglow: JotCat.Mood?
     @State private var afterglowTask: Task<Void, Never>?
     @FocusState private var isFieldFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var scrollPosition = ScrollPosition()
+    /// True while the conversation keeps its newest words in view. Scrolling up to read
+    /// stops it; scrolling back down, sending or the jump button starts it again.
+    @State private var isFollowing = true
+    @State private var isPersonScrolling = false
+    @State private var isAtBottom = true
+    @State private var sendCount = 0
 
     private var assistant: AssistantModel { appModel.assistant }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                        if !assistant.hasKey {
-                            KeyPrompt { isEditingKey = true }
-                                .transition(.opacity)
-                        }
-                        if assistant.messages.isEmpty {
-                            VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                                JotGreeting(mood: catMood)
-                                ExampleConversation()
-                                suggestions
-                            }
-                            .transition(.opacity)
-                        } else {
-                            ForEach(assistant.messages) { message in
-                                MessageView(message: message, onOpen: open, onUndo: undo, isUndone: assistant.undone.contains)
-                                    .id(message.id)
-                                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 12)), removal: .opacity))
-                            }
-                        }
-                    }
-                    .padding(.horizontal, Theme.Space.l)
-                    .padding(.top, Theme.Space.s)
-                    .padding(.bottom, Theme.Space.l)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .animation(.smooth(duration: 0.3), value: assistant.messages.count)
-                    .animation(.smooth(duration: 0.3), value: assistant.hasKey)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                if !assistant.hasKey {
+                    KeyPrompt { isEditingKey = true }
+                        .transition(.opacity)
                 }
-                .scrollIndicators(.hidden)
-                .scrollDismissesKeyboard(.interactively)
-                // Keeps the newest words in view while the answer streams in.
-                .defaultScrollAnchor(.bottom, for: .sizeChanges)
-                .safeAreaInset(edge: .bottom, spacing: 0) { inputBar }
-                .onChange(of: assistant.messages.count) {
-                    guard let last = assistant.messages.last?.id else { return }
-                    withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo(last, anchor: .bottom) }
+                if assistant.messages.isEmpty {
+                    VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                        JotGreeting(mood: catMood)
+                        ExampleConversation()
+                        suggestions
+                    }
+                    .transition(.opacity)
+                } else {
+                    ForEach(assistant.messages) { message in
+                        MessageView(
+                            message: message,
+                            canRetry: message.id == assistant.messages.last?.id && assistant.canRetry,
+                            onOpen: open,
+                            onUndo: undo,
+                            onRetry: retry,
+                            isUndone: assistant.undone.contains
+                        )
+                        .id(message.id)
+                        .transition(message.role == .person ? Self.personTransition : Self.jotTransition)
+                    }
                 }
             }
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.top, Theme.Space.s)
+            .padding(.bottom, Theme.Space.l)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .animation(.smooth(duration: 0.3), value: assistant.messages.count)
+            .animation(.smooth(duration: 0.3), value: assistant.hasKey)
+        }
+        .scrollPosition($scrollPosition)
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        // A conversation opens on its newest words; the empty page opens on its greeting.
+        .defaultScrollAnchor(assistant.messages.isEmpty ? .top : .bottom, for: .initialOffset)
+        // The header is a bar, so the system softens what scrolls under it. The field's bar has
+        // its own solid paper (see inputBar): nothing is ever seen behind the field.
+        .safeAreaBar(edge: .top, spacing: 0) { header }
+        .safeAreaBar(edge: .bottom, spacing: 0) { inputBar }
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        .scrollEdgeEffectHidden(true, for: .bottom)
+        .onScrollPhaseChange { oldPhase, newPhase in
+            isPersonScrolling = Self.isPersonScrolling(newPhase)
+            // Whether to follow is settled by where the person's own scrolling leaves the
+            // conversation, at every step of it, so a drag that starts a moment before its phase
+            // is reported still counts.
+            if Self.isPersonScrolling(oldPhase) || isPersonScrolling { isFollowing = isAtBottom }
+        }
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            Self.distanceFromBottom(geometry) <= 24
+        } action: { _, atBottom in
+            isAtBottom = atBottom
+            // Only the person's own scrolling stops following; new words arriving don't.
+            if atBottom || isPersonScrolling { isFollowing = atBottom }
+        }
+        .onScrollGeometryChange(for: BottomEdge.self) { geometry in
+            BottomEdge(
+                content: geometry.contentSize.height,
+                container: geometry.containerSize.height,
+                inset: geometry.contentInsets.bottom
+            )
+        } action: { _, _ in
+            // The answer grew, a card appeared, the keyboard rose or the field got taller:
+            // keep the last line just above the field instead of behind it.
+            guard isFollowing, !isPersonScrolling, !assistant.messages.isEmpty else { return }
+            scrollToLatest()
         }
         .background(Theme.page)
+        .sensoryFeedback(.impact(weight: .light), trigger: sendCount)
+        .sensoryFeedback(.success, trigger: assistant.changeCount) { old, new in new > old }
         .sheet(isPresented: $isEditingKey) {
             AssistantKeySheet()
         }
@@ -96,6 +137,48 @@ struct AssistantPanel: View {
         if !assistant.hasKey { return .sleeping }
         return afterglow ?? .idle
     }
+
+    // MARK: - Scrolling
+
+    /// What decides where the bottom of the conversation is.
+    private struct BottomEdge: Equatable {
+        var content: CGFloat
+        var container: CGFloat
+        var inset: CGFloat
+    }
+
+    /// How far the last line is from resting just above the field.
+    private static func distanceFromBottom(_ geometry: ScrollGeometry) -> CGFloat {
+        let bottom = geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height
+        return bottom - geometry.contentOffset.y
+    }
+
+    private static func isPersonScrolling(_ phase: ScrollPhase) -> Bool {
+        phase == .tracking || phase == .interacting || phase == .decelerating
+    }
+
+    private func scrollToLatest() {
+        if reduceMotion {
+            scrollPosition.scrollTo(edge: .bottom)
+        } else {
+            withAnimation(.smooth(duration: 0.25)) { scrollPosition.scrollTo(edge: .bottom) }
+        }
+    }
+
+    private func followLatest() {
+        isFollowing = true
+        scrollToLatest()
+    }
+
+    /// The person's words rise from where the field is; Jot's answer settles in below them.
+    private static let personTransition = AnyTransition.asymmetric(
+        insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)).combined(with: .offset(y: 8)),
+        removal: .opacity
+    )
+    private static let jotTransition = AnyTransition.asymmetric(
+        insertion: .opacity.combined(with: .offset(y: 6)),
+        removal: .opacity
+    )
 
     private func showAfterglow(_ mood: JotCat.Mood) {
         afterglowTask?.cancel()
@@ -254,9 +337,45 @@ struct AssistantPanel: View {
         .padding(.leading, Theme.Space.l)
         .padding(.trailing, Self.inset)
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Self.buttonSize / 2 + Self.inset, style: .continuous))
+        // Floats above the field without making the bar taller, so nothing moves when it shows.
+        .overlay(alignment: .top) {
+            if !isFollowing, !assistant.messages.isEmpty {
+                jumpToLatestButton
+                    .offset(y: -(Self.buttonSize + Theme.Space.s))
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth(duration: 0.2), value: isFollowing)
         .padding(.horizontal, Theme.Space.m)
-        .padding(.top, Theme.Space.xs)
+        .padding(.top, Self.fadeHeight)
         .padding(.bottom, Theme.Space.m)
+        // Solid paper behind the field down to the screen's edge, with a short fade on top:
+        // words scrolling down melt away before they reach the field and never show under it.
+        .background {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Self.fadeHeight)
+                Theme.page
+            }
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+        }
+    }
+
+    /// The fade above the field. It sits inside the bar, below the conversation's own bottom
+    /// margin, so the last line at rest is never faded.
+    private static let fadeHeight: CGFloat = Theme.Space.m
+
+    private var jumpToLatestButton: some View {
+        Button(action: followLatest) {
+            GlyphIcon(.arrowDown, size: 16, weight: 2)
+                .foregroundStyle(Theme.ink2)
+                .frame(width: Self.buttonSize, height: Self.buttonSize)
+                .contentShape(.circle)
+                .glassEffect(.regular.interactive(), in: .circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Jump to Latest"))
     }
 
     private static let buttonSize: CGFloat = 36
@@ -268,6 +387,13 @@ struct AssistantPanel: View {
         guard assistant.hasKey, !assistant.isThinking, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         assistant.send(text, openPageID: pageID, context: modelContext)
         draft = ""
+        sendCount += 1
+        followLatest()
+    }
+
+    private func retry() {
+        assistant.retry(openPageID: pageID, context: modelContext)
+        followLatest()
     }
 
     private func open(_ pageID: UUID) {
@@ -288,8 +414,10 @@ struct AssistantPanel: View {
 
 private struct MessageView: View {
     let message: AssistantModel.Message
+    var canRetry = false
     let onOpen: (UUID) -> Void
     let onUndo: (AssistantChange) -> Void
+    var onRetry: () -> Void = {}
     let isUndone: (UUID) -> Bool
 
     var body: some View {
@@ -304,10 +432,26 @@ private struct MessageView: View {
                 if !message.text.isEmpty {
                     JotText(text: message.text, isError: message.isError)
                 }
-                if message.wasStopped {
-                    Text("Stopped")
-                        .font(.jfLabel)
-                        .foregroundStyle(Theme.graphite)
+                if message.wasStopped || canRetry {
+                    HStack(spacing: Theme.Space.l) {
+                        if message.wasStopped {
+                            Text("Stopped")
+                                .foregroundStyle(Theme.graphite)
+                        }
+                        if canRetry {
+                            Button(action: onRetry) {
+                                HStack(spacing: Theme.Space.xs) {
+                                    GlyphIcon(.sync, size: 13, weight: 2)
+                                    Text("Try Again")
+                                }
+                                .foregroundStyle(Theme.accent)
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .transition(.opacity)
+                        }
+                    }
+                    .font(.jfLabel)
                 }
                 ForEach(message.changes) { change in
                     ChangeCard(change: change, isUndone: isUndone(change.id), onOpen: { onOpen(change.pageID) }, onUndo: { onUndo(change) })
@@ -320,6 +464,7 @@ private struct MessageView: View {
             }
             .animation(.smooth(duration: 0.3), value: message.changes.count)
             .animation(.smooth(duration: 0.3), value: message.isLive)
+            .animation(.smooth(duration: 0.25), value: canRetry)
         }
     }
 }
@@ -364,7 +509,7 @@ private struct StepsView: View {
 
 private struct StepRow: View {
     let step: AssistantModel.Step
-    @State private var isPulsing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.s) {
@@ -373,11 +518,15 @@ private struct StepRow: View {
                     GlyphIcon(.check, size: 14)
                         .transition(.scale.combined(with: .opacity))
                 } else {
+                    // A phase animator rather than a repeating animation started in onAppear:
+                    // that one also caught the row's layout changes and made it drift.
                     GlyphIcon(.sparkle, size: 14)
-                        .opacity(isPulsing ? 1 : 0.3)
-                        .onAppear {
-                            withAnimation(.easeInOut(duration: 0.8).repeatForever()) { isPulsing = true }
+                        .phaseAnimator(reduceMotion ? [1.0] : [0.35, 1.0]) { glyph, opacity in
+                            glyph.opacity(opacity)
+                        } animation: { _ in
+                            .easeInOut(duration: 0.8)
                         }
+                        .transition(.opacity)
                 }
             }
             .frame(width: 16, height: 18)
@@ -386,6 +535,7 @@ private struct StepRow: View {
                     .font(.jfSecondary)
                     .foregroundStyle(step.isDone ? Theme.graphite : Theme.ink2)
                     .lineLimit(1)
+                    .modifier(Shimmer(isActive: !step.isDone && !reduceMotion))
                 if let detail = step.detail, !detail.isEmpty, !step.isDone {
                     Text(detail)
                         .font(.jfLabel)
@@ -398,6 +548,39 @@ private struct StepRow: View {
         .foregroundStyle(Theme.graphite)
         .animation(.smooth(duration: 0.2), value: step.isDone)
         .animation(.smooth(duration: 0.2), value: step.detail)
+    }
+}
+
+/// A soft band of light that sweeps across the step Jot is on, so it reads as alive
+/// without anything moving.
+private struct Shimmer: ViewModifier {
+    let isActive: Bool
+
+    func body(content: Content) -> some View {
+        if isActive {
+            content.mask {
+                TimelineView(.animation) { context in
+                    let period = 1.8
+                    let time = context.date.timeIntervalSinceReferenceDate
+                    // From before the left edge to past the right one, so the band enters and leaves.
+                    let center = time.truncatingRemainder(dividingBy: period) / period * 1.6 - 0.3
+                    let dim = Color.black.opacity(0.45)
+                    LinearGradient(
+                        stops: [
+                            .init(color: dim, location: 0),
+                            .init(color: dim, location: min(max(center - 0.25, 0), 1)),
+                            .init(color: .black, location: min(max(center, 0), 1)),
+                            .init(color: dim, location: min(max(center + 0.25, 0), 1)),
+                            .init(color: dim, location: 1),
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                }
+            }
+        } else {
+            content
+        }
     }
 }
 
