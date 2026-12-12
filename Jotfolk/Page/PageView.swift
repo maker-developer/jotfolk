@@ -81,10 +81,10 @@ struct PageView: View {
         Button {
             isPickingIcon = true
         } label: {
-            PageIconView(page.icon, size: 28)
+            PageIconView(page.icon, size: 34)
                 .foregroundStyle(Theme.ink2)
-                .frame(width: 52, height: 52)
-                .background(page.cardColor.background, in: .rect(cornerRadius: 13))
+                .frame(width: 44, height: 44, alignment: .leading)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .help(Text("Change Icon"))
