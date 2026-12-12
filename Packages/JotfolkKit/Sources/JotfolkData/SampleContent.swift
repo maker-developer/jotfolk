@@ -11,23 +11,42 @@ import JotfolkCore
 public enum SampleContent {
     static let seededKey = "jotfolk.didSeedSamples.v2"
 
+    /// Samples added after the first release of the seed. Each new feature ships with its own
+    /// examples under its own key, so installs that already have the original samples get them
+    /// too, once.
+    static let dueDatesKey = "jotfolk.didSeedSamples.dueDates.v1"
+
     enum IDs {
         static let start = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000101")!
         static let medicine = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000102")!
         static let work = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000103")!
+        static let week = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000104")!
+        static let classTasks = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000105")!
+        static let launchTasks = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000106")!
     }
 
-    /// Creates the sample pages once per install.
+    /// Creates the sample pages once per install, then any add-on samples this install
+    /// hasn't received yet.
     @MainActor
     public static func seedIfNeeded(in context: ModelContext, defaults: UserDefaults = .standard) {
-        guard !defaults.bool(forKey: seededKey) else { return }
         let repository = PageRepository(context: context)
-        // Another device (or an earlier install) may already have created them.
-        if repository.page(with: IDs.start) == nil {
-            seed(using: repository)
+        var changed = false
+        if !defaults.bool(forKey: seededKey) {
+            // Another device (or an earlier install) may already have created them.
+            if repository.page(with: IDs.start) == nil {
+                seed(using: repository)
+            }
+            defaults.set(true, forKey: seededKey)
+            changed = true
         }
-        defaults.set(true, forKey: seededKey)
-        try? context.save()
+        if !defaults.bool(forKey: dueDatesKey) {
+            if repository.page(with: IDs.week) == nil {
+                seedDueDates(using: repository, today: .today())
+            }
+            defaults.set(true, forKey: dueDatesKey)
+            changed = true
+        }
+        if changed { try? context.save() }
     }
 
     @MainActor
@@ -80,6 +99,10 @@ public enum SampleContent {
         w.add(.heading2, "Dar formato")
         w.add(.paragraph, "Selecciona texto y la barra cambia a negrita, cursiva, subrayador y tachado.", marks: [("negrita", .bold), ("cursiva", .italic), ("subrayador", .highlight), ("tachado", .strikethrough)])
 
+        w.add(.heading2, "Fechas y Hoy")
+        w.add(.paragraph, "Ponle fecha a una tarea desde el menú … de la barra. La pestaña Hoy junta las tareas con fecha de todas tus páginas: vencidas, de hoy, de mañana y de los próximos días.", marks: [("Hoy", .bold)])
+        w.add(.paragraph, "En Hoy, desliza una tarea hacia la izquierda para pasarla al día siguiente. Mira Mi semana para ver ejemplos.")
+
         w.add(.heading2, "Conectar páginas")
         w.add(.paragraph, "Escribe @ al empezar una palabra para enlazar otra página, o crea una nueva con ese nombre.", marks: [("@", .bold)])
 
@@ -87,6 +110,60 @@ public enum SampleContent {
         w.toggle("¿Dónde se guardan mis páginas?", answer: ["En tu dispositivo, sin cuentas. La sincronización con iCloud llegará pronto."])
         w.toggle("¿Cómo borro una página?", answer: ["En Páginas, desliza hacia la izquierda o mantén pulsada. Va a la papelera durante 30 días."])
         w.toggle("¿Puedo escribir a mano?", answer: ["Muy pronto: lienzos con Apple Pencil dentro de cualquier página."])
+    }
+
+    // MARK: - Due dates
+
+    /// To-dos with dates spread around `today`, so every section of the Today tab has
+    /// something in it: a personal page, plus one page inside each sample space when that
+    /// space is still there.
+    @MainActor
+    static func seedDueDates(using repository: PageRepository, today: DueDay, calendar: Calendar = .current) {
+        func day(_ offset: Int) -> DueDay { today.adding(days: offset, calendar: calendar) }
+
+        let week = repository.createPage(title: "Mi semana", icon: "calendar-check", uuid: IDs.week)
+        repository.setFavorite(week, true)
+
+        var spaces: [Page] = []
+        if let medicine = repository.page(with: IDs.medicine), medicine.trashedAt == nil {
+            let page = repository.createPage(title: "Pendientes de clase", icon: "list-todo", parent: medicine, uuid: IDs.classTasks)
+            let w = Writer(page: page, repository: repository)
+            w.add(.paragraph, "Entregas y repasos con fecha. También salen en Hoy.")
+            w.task("Entregar el informe de prácticas de Fisiología", due: day(-2))
+            w.task("Repasar el Ciclo de Krebs", due: day(0))
+            w.task("Hacer 20 preguntas del Banco de preguntas", due: day(1))
+            w.task("Estudiar el Tema 4 · Potencial de acción", due: day(3))
+            w.task("Prácticas de Anatomía: dibujo del plexo braquial", due: day(6))
+            w.task("Preparar el seminario de Bioquímica", due: day(12))
+            spaces.append(page)
+        }
+        if let work = repository.page(with: IDs.work), work.trashedAt == nil {
+            let page = repository.createPage(title: "Tareas del lanzamiento", icon: "target", parent: work, uuid: IDs.launchTasks)
+            let w = Writer(page: page, repository: repository)
+            w.add(.paragraph, "Lo que queda antes de publicar la app.")
+            w.task("Enviar el resumen de la reunión semanal", due: day(-1))
+            w.task("Revisar las capturas para la App Store", due: day(0))
+            w.task("Preparar la demo para el equipo", due: day(2))
+            w.task("Cerrar los objetivos del trimestre", due: day(9))
+            spaces.append(page)
+        }
+
+        let w = Writer(page: week, repository: repository)
+        w.add(.callout, "Estas tareas tienen fecha, así que también salen en la pestaña Hoy. Ponle fecha a cualquier tarea desde el menú … mientras escribes.", marks: [("Hoy", .bold)])
+        w.add(.heading2, "Esta semana")
+        w.task("Pagar el alquiler", due: day(-1))
+        w.task("Hacer la compra de la semana", due: day(0), checked: true)
+        w.task("Llamar a la abuela", due: day(0))
+        w.task("Llevar la ropa a la lavandería", due: day(1))
+        w.task("Renovar el carnet de la biblioteca", due: day(4))
+        w.add(.heading2, "Más adelante")
+        w.task("Pedir cita con el dentista", due: day(16))
+        w.add(.todo, "Ordenar el armario")
+        w.add(.paragraph, "Una tarea sin fecha, como esta última, se queda solo en su página.")
+        if !spaces.isEmpty {
+            w.add(.heading2, "Más tareas con fecha")
+            for page in spaces { w.link(page) }
+        }
     }
 
     // MARK: - Medicine
@@ -380,5 +457,13 @@ private struct Writer {
 
     func link(_ target: Page) {
         repository.insertPageLink(in: page, after: page.orderedBlocks.last, to: target)
+    }
+
+    /// A to-do with a due date.
+    @discardableResult
+    func task(_ text: String, due: DueDay, checked: Bool = false) -> Block {
+        let block = add(.todo, text, checked: checked)
+        repository.setDue(block, due)
+        return block
     }
 }

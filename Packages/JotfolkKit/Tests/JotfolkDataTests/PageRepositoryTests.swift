@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+import JotfolkCore
 @testable import JotfolkData
 
 @MainActor
@@ -129,6 +130,29 @@ struct PageRepositoryTests {
         SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
         let count = try container.mainContext.fetchCount(FetchDescriptor<Page>())
         #expect(count > 0)
+        SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<Page>()) == count)
+    }
+
+    /// An install that got the original samples before due dates existed still gets the
+    /// dated examples, once, and they fill every section of the Today tab.
+    @Test func dueDateSamplesReachEarlierInstalls() throws {
+        let defaults = try #require(UserDefaults(suiteName: "jotfolk.tests.\(UUID().uuidString)"))
+        SampleContent.seed(using: repository)
+        defaults.set(true, forKey: SampleContent.seededKey)
+
+        SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
+        let week = try #require(repository.page(with: SampleContent.IDs.week))
+        #expect(week.isFavorite)
+        #expect(repository.page(with: SampleContent.IDs.classTasks)?.parent?.uuid == SampleContent.IDs.medicine)
+        #expect(repository.page(with: SampleContent.IDs.launchTasks)?.parent?.uuid == SampleContent.IDs.work)
+
+        let today = DueDay.today()
+        let dated = try container.mainContext.fetch(FetchDescriptor<Block>()).compactMap(\.dueDay)
+        let sections = Set(dated.map { DueSection(due: $0, today: today) })
+        #expect(sections == Set(DueSection.allCases))
+
+        let count = try container.mainContext.fetchCount(FetchDescriptor<Page>())
         SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
         #expect(try container.mainContext.fetchCount(FetchDescriptor<Page>()) == count)
     }

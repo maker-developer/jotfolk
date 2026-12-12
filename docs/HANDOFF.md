@@ -10,6 +10,10 @@ full product plan and `brand/identity.html` for the visual identity.
   iPad and Mac; iPad + Apple Pencil gets its own optimization pass later.
 - Before each part: say what will be built and how much work it is, then wait for a yes.
   Build in small parts they can try on the phone.
+- **Every new feature or improvement ships with sample content** so they can see how it looks
+  on the phone (their words: "cuando haya funciones nuevas o mejoras de algo hayan ejemplos").
+  Add it as an add-on seed in `SampleContent.swift` under its own `UserDefaults` key and fixed
+  UUIDs, so installs that already have the samples get it too, once (see `dueDatesKey`).
 - They want real usefulness, not features for their own sake: think "a medicine student"
   and "someone running work projects".
 - Free Apple developer account: iCloud sync comes last; device builds expire after 7 days.
@@ -71,15 +75,19 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
 5. Sample content: "Empieza aquí" guide, "Medicina · 2.º curso" and "Trabajo" spaces
    (`SampleContent.swift`, chart drawn in `SampleArtwork.swift`).
 6. Jot bar hidden inside pages (`tabViewBottomAccessory(isEnabled:)`, iOS 26.2+). Tested on iPhone.
-7. Package B, part 1 (not yet built on the Mac when written): due dates on to-dos and a Today
+7. Package B, part 1: due dates on to-dos and a Today
    tab. The day lives in the block's JSON payload as `"yyyy-MM-dd"` (`Block.dueDay`,
    `DueDay` in `JotfolkCore`), so no schema migration. Set it from the editor's ⋯ menu or the
    chip under a dated to-do; `TodayView` lists overdue, today, tomorrow, next 7 days, later,
-   with swipe to postpone.
+   with swipe to postpone. Built and installed on the iPhone without errors.
+8. Due-date samples (add-on seed `dueDatesKey`, runs once on existing installs too): a
+   "Mi semana" page plus "Pendientes de clase" (under Medicina) and "Tareas del lanzamiento"
+   (under Trabajo), with dates relative to the day they're created so every Today section
+   has tasks; a "Fechas y Hoy" section in the guide for fresh installs.
 
 ## Next
 
-- Build and try package B part 1 on the iPhone; owner's feedback.
+- Build and try the due-date samples on the iPhone; owner's feedback on Today.
 - **Package B, rest:** reminders, recurring tasks, page progress, tasks per person.
 - Then C (databases: table/board, properties, row as page), D (weekly schedule + exam
   countdown), E (flashcards from toggles + spaced repetition), F (templates + share to Jotfolk).
