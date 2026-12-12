@@ -1,7 +1,8 @@
 import Foundation
 import JotfolkCore
 
-/// Talks to an OpenAI-compatible Chat Completions API (Groq, OpenRouter) with tool calls,
+/// Talks to an OpenAI-compatible Chat Completions API (Groq, OpenRouter, Cloudflare Workers AI)
+/// with tool calls,
 /// streaming the answer as it is written.
 ///
 /// Jot's history stays in the Gemini format; `ChatCompletions` translates it on the way out and
@@ -11,6 +12,8 @@ nonisolated struct ChatCompletionsClient: Sendable {
 
     var provider: AssistantProvider
     var apiKey: String
+    /// Cloudflare's account ID, part of its address. Unused by the others.
+    var accountID: String? = nil
     var model: String
     /// Stream the model's reasoning, shown as Jot's "Thinking" step.
     var includeThoughts = true
@@ -38,8 +41,8 @@ nonisolated struct ChatCompletionsClient: Sendable {
                         let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
                         if payload == "[DONE]" { break }
                         guard !payload.isEmpty, let json = try? JSONValue(data: Data(payload.utf8)) else { continue }
-                        if let error = json["error"] {
-                            throw AssistantFailure.server(provider, error["message"]?.stringValue ?? "?")
+                        if (json["error"] ?? .null) != .null || json["errors"]?.arrayValue?.isEmpty == false {
+                            throw AssistantFailure.from(status: 500, data: Data(payload.utf8), provider: provider)
                         }
                         for part in reader.read(json) {
                             sawPart = true
@@ -78,6 +81,10 @@ nonisolated struct ChatCompletionsClient: Sendable {
         case .openRouter:
             // One setting for every model; models that can't reason ignore it.
             if includeThoughts { body["reasoning"] = ["effort": "low"] }
+        case .cloudflare:
+            // Workers AI streams the reasoning of models that think (GLM, GPT-OSS) on its own;
+            // a short effort keeps answers quick and saves the free daily Neurons.
+            if name.contains("gpt-oss") { body["reasoning_effort"] = "low" }
         default:
             // On Groq, GPT-OSS models take include_reasoning; other reasoning models take
             // reasoning_format.
@@ -88,7 +95,10 @@ nonisolated struct ChatCompletionsClient: Sendable {
                 body["reasoning_format"] = "parsed"
             }
         }
-        guard let endpoint = provider.chatEndpoint else { throw AssistantFailure.server(provider, "No endpoint.") }
+        guard let endpoint = provider.chatEndpoint(accountID: accountID) else {
+            if provider.needsAccountID { throw AssistantFailure.missingAccountID(provider) }
+            throw AssistantFailure.server(provider, "No endpoint.")
+        }
         var request = URLRequest(url: endpoint, timeoutInterval: 90)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

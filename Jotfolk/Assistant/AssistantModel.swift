@@ -60,11 +60,11 @@ final class AssistantModel {
             guard provider != oldValue else { return }
             UserDefaults.standard.set(provider.rawValue, forKey: Self.providerKey)
             clear()
-            hasKey = KeychainStore.key(for: provider) != nil
+            hasKey = isReady(provider)
         }
     }
 
-    /// True when the chosen service has a key.
+    /// True when the chosen service has a key (and, for Cloudflare, an account ID).
     private(set) var hasKey = false
 
     /// What Jot is doing right now, from the step it is on. `nil` while it waits.
@@ -77,7 +77,7 @@ final class AssistantModel {
     }
 
     init() {
-        hasKey = KeychainStore.key(for: provider) != nil
+        hasKey = isReady(provider)
     }
 
     func model(for provider: AssistantProvider) -> String {
@@ -93,9 +93,24 @@ final class AssistantModel {
         KeychainStore.key(for: provider) != nil
     }
 
+    func accountID(for provider: AssistantProvider) -> String {
+        KeychainStore.accountID(for: provider) ?? ""
+    }
+
+    /// Saves or clears the account ID, for the services that need one.
+    func saveAccountID(_ id: String, for provider: AssistantProvider) -> Bool {
+        let saved = KeychainStore.setAccountID(id, for: provider)
+        hasKey = isReady(self.provider)
+        return saved
+    }
+
+    private func isReady(_ provider: AssistantProvider) -> Bool {
+        KeychainStore.key(for: provider) != nil && (!provider.needsAccountID || KeychainStore.accountID(for: provider) != nil)
+    }
+
     private static let providerKey = "jotfolk.assistant.provider"
     /// The raw turns of the conversation, in the Gemini format, including tool calls and their
-    /// results. Groq and OpenRouter get them translated.
+    /// results. Groq, OpenRouter and Cloudflare get them translated.
     private var history: [JSONValue] = []
     private var task: Task<Void, Never>?
     /// Services whose model refused thinking summaries, for this session.
@@ -105,7 +120,7 @@ final class AssistantModel {
 
     func saveKey(_ key: String, for provider: AssistantProvider) -> Bool {
         let saved = KeychainStore.setKey(key, for: provider)
-        hasKey = KeychainStore.key(for: self.provider) != nil
+        hasKey = isReady(self.provider)
         return saved
     }
 
@@ -121,7 +136,7 @@ final class AssistantModel {
             return
         }
         isThinking = true
-        let client = AssistantClient(provider: provider, apiKey: key, model: model(for: provider), includeThoughts: !noThoughts.contains(provider))
+        let client = AssistantClient(provider: provider, apiKey: key, accountID: KeychainStore.accountID(for: provider), model: model(for: provider), includeThoughts: !noThoughts.contains(provider))
         task = Task {
             await answer(text, openPageID: openPageID, context: context, client: client)
             isThinking = false
@@ -281,7 +296,7 @@ final class AssistantModel {
         } catch {
             // Keep the history the model sees consistent; what was already created keeps its card.
             history = historyBefore
-            if (error as? AssistantFailure)?.isBadKey == true { hasKey = KeychainStore.key(for: provider) != nil }
+            if (error as? AssistantFailure)?.isBadKey == true { hasKey = isReady(provider) }
             let description = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             finish { message in
                 if message.text.isEmpty {

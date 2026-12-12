@@ -58,6 +58,26 @@ struct ChatCompletionsTests {
         #expect(reader.flush().isEmpty)
     }
 
+    @Test func readsWorkersAIStyleChunks() {
+        // Workers AI names the reasoning `reasoning_content`, and some servers send whole tool
+        // calls with no index and their arguments as an object.
+        var reader = ChatCompletions.Reader()
+        let thought = reader.read(["choices": [["delta": ["reasoning_content": "Two tasks."]]]])
+        #expect(thought == [["text": "Two tasks.", "thought": true]])
+
+        _ = reader.read(["choices": [["delta": ["tool_calls": [
+            ["id": "a", "function": ["name": "create_task", "arguments": ["title": "Leer"]]],
+        ]]]]])
+        _ = reader.read(["choices": [["delta": ["tool_calls": [
+            ["id": "b", "function": ["name": "create_task", "arguments": ["title": "Correr"]]],
+        ]]]]])
+        let calls = reader.read(["choices": [["delta": [:], "finish_reason": "tool_calls"]]])
+        #expect(calls == [
+            ["functionCall": ["id": "a", "name": "create_task", "args": ["title": "Leer"]]],
+            ["functionCall": ["id": "b", "name": "create_task", "args": ["title": "Correr"]]],
+        ])
+    }
+
     @Test func keepsReasoningBlocksForTheNextTurn() {
         var reader = ChatCompletions.Reader()
         _ = reader.read(["choices": [["delta": ["reasoning_details": [

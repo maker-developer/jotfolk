@@ -2027,12 +2027,72 @@
         }
       }
     },
-    "Use a Gemini, Groq or OpenRouter key. For testing, it stays in this device's Keychain and never goes into the app's files or its code.": {
+    "Use a Gemini, Groq, OpenRouter or Cloudflare key. For testing, it stays in this device's Keychain and never goes into the app's files or its code.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa una clave de Gemini, Groq u OpenRouter. Para pruebas, se queda en el Llavero de este dispositivo y nunca va a los archivos de la app ni a su código."
+            "value": "Usa una clave de Gemini, Groq, OpenRouter o Cloudflare. Para pruebas, se queda en el Llavero de este dispositivo y nunca va a los archivos de la app ni a su código."
+          }
+        }
+      }
+    },
+    "%@'s free allowance for today is used up. It starts again at %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se acabó la cuota gratis de hoy en %1$@. Vuelve a las %2$@."
+          }
+        }
+      }
+    },
+    "%@ needs your account ID too. Add it in Jot's settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ también necesita el ID de tu cuenta. Añádelo en los ajustes de Jot."
+          }
+        }
+      }
+    },
+    "In the Cloudflare dashboard, open Workers AI, choose Use REST API and create a Workers AI API token. For testing, the token stays in this device's Keychain. It never goes into the app's files, its code or the repository. For real users, Jot will talk to a Jotfolk server instead, and nobody will need a key.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En el panel de Cloudflare, abre Workers AI, elige Use REST API y crea un token de API de Workers AI. Para pruebas, el token se queda en el Llavero de este dispositivo. Nunca va a los archivos de la app, a su código ni al repositorio. Para usuarios reales, Jot hablará con un servidor de Jotfolk y nadie necesitará clave."
+          }
+        }
+      }
+    },
+    "Paste your account ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega el ID de tu cuenta"
+          }
+        }
+      }
+    },
+    "Account ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID de cuenta"
+          }
+        }
+      }
+    },
+    "It's on the same Use REST API page, under Get Account ID. The free plan includes 10,000 Neurons a day, renewed at midnight UTC.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está en la misma página Use REST API, en Get Account ID. El plan gratis incluye 10.000 Neurons al día, que se renuevan a medianoche UTC."
           }
         }
       }

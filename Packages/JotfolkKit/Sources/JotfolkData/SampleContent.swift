@@ -306,8 +306,10 @@ public enum SampleContent {
         w.add(.bulleted, "Ponme repasar Krebs el jueves a las 9")
         w.add(.bulleted, "Abre «Tema 3 · Ciclo cardíaco» y hazme preguntas de repaso")
         w.add(.bulleted, "Resume esta página (con una página abierta)")
-        w.add(.heading2, "La clave: Gemini, Groq u OpenRouter")
-        w.add(.paragraph, "Para probarlo, abre Jot › … › Ajustes de Jot, elige Gemini, Groq u OpenRouter y pega su clave. Se guarda en el llavero de este dispositivo, nunca en el código ni en el repositorio. En la versión para todos, Jot hablará con un servidor de Jotfolk y nadie necesitará clave.", marks: [("Ajustes de Jot", .bold)])
+        w.add(.heading2, "La clave: Gemini, Groq, OpenRouter o Cloudflare")
+        w.add(.paragraph, "Para probarlo, abre Jot › … › Ajustes de Jot, elige un servicio y pega su clave. Se guarda en el llavero de este dispositivo, nunca en el código ni en el repositorio. En la versión para todos, Jot hablará con un servidor de Jotfolk y nadie necesitará clave.", marks: [("Ajustes de Jot", .bold)])
+        w.add(.bulleted, "Cloudflare pide dos cosas: un token de Workers AI y el ID de tu cuenta. Los dos están en Workers AI › Use REST API.", marks: [("Cloudflare", .bold)])
+        w.add(.bulleted, "Su plan gratis da 10.000 Neurons al día. Con GLM 4.7 Flash, el modelo de Jot ahí, alcanzan para unas cien preguntas, según lo largas que sean. Se renuevan a medianoche UTC.")
         w.add(.paragraph, "Jot no escribe por su cuenta: solo responde a lo que le pides.")
     }
 

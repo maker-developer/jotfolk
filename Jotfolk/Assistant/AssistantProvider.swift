@@ -6,6 +6,7 @@ nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable
     case gemini
     case groq
     case openRouter
+    case cloudflare
 
     var id: String { rawValue }
 
@@ -14,16 +15,20 @@ nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable
         case .gemini: "Gemini"
         case .groq: "Groq"
         case .openRouter: "OpenRouter"
+        case .cloudflare: "Cloudflare"
         }
     }
 
     /// Chosen for solid tool use. Groq: GPT-OSS 120B calls tools reliably and streams its
     /// reasoning. OpenRouter: Claude Haiku 5.5 is fast, cheap and follows tools closely.
+    /// Cloudflare: GLM 4.7 Flash is built for multi-turn tool calls and is one of the cheapest
+    /// in Neurons, so the free daily allowance lasts longest.
     var defaultModel: String {
         switch self {
         case .gemini: "gemini-3.6-flash"
         case .groq: "openai/gpt-oss-120b"
         case .openRouter: "anthropic/claude-haiku-5.5"
+        case .cloudflare: "@cf/zai-org/glm-4.7-flash"
         }
     }
 
@@ -41,16 +46,35 @@ nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable
             "z-ai/glm-5.3-flash",
             "meta/muse-ember-1.1:free",
         ]
+        case .cloudflare: [
+            "@cf/zai-org/glm-4.7-flash",
+            "@cf/openai/gpt-oss-120b",
+            "@cf/meta/llama-4-scout-17b-16e-instruct",
+            "@cf/google/gemma-4-26b-a4b-it",
+        ]
         }
     }
 
-    /// The Chat Completions address, for the providers that speak it.
-    var chatEndpoint: URL? {
+    /// The Chat Completions address, for the providers that speak it. Cloudflare's includes
+    /// the account ID.
+    func chatEndpoint(accountID: String?) -> URL? {
         switch self {
-        case .gemini: nil
-        case .groq: URL(string: "https://api.groq.com/openai/v1/chat/completions")
-        case .openRouter: URL(string: "https://openrouter.ai/api/v1/chat/completions")
+        case .gemini: return nil
+        case .groq: return URL(string: "https://api.groq.com/openai/v1/chat/completions")
+        case .openRouter: return URL(string: "https://openrouter.ai/api/v1/chat/completions")
+        case .cloudflare:
+            let id = (accountID ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !id.isEmpty, id.allSatisfy(\.isHexDigit) else { return nil }
+            return URL(string: "https://api.cloudflare.com/client/v4/accounts/\(id)/ai/v1/chat/completions")
         }
+    }
+
+    /// True when the service needs an account ID beside its key.
+    var needsAccountID: Bool { self == .cloudflare }
+
+    /// Where its account ID is saved in the Keychain, for the services that need one.
+    var accountIDKeychainAccount: String? {
+        self == .cloudflare ? "cloudflare-account-id" : nil
     }
 
     /// Where its key is saved in the Keychain.
@@ -59,6 +83,7 @@ nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable
         case .gemini: "gemini-api-key"
         case .groq: "groq-api-key"
         case .openRouter: "openrouter-api-key"
+        case .cloudflare: "cloudflare-api-token"
         }
     }
 
@@ -68,6 +93,7 @@ nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable
         case .gemini: "jotfolk.assistant.model"
         case .groq: "jotfolk.assistant.model.groq"
         case .openRouter: "jotfolk.assistant.model.openrouter"
+        case .cloudflare: "jotfolk.assistant.model.cloudflare"
         }
     }
 
@@ -77,6 +103,7 @@ nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable
         case .gemini: "aistudio.google.com/apikey"
         case .groq: "console.groq.com/keys"
         case .openRouter: "openrouter.ai/keys"
+        case .cloudflare: "dash.cloudflare.com"
         }
     }
 }
@@ -88,6 +115,10 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
     case blocked(AssistantProvider)
     case empty(AssistantProvider)
     case noCredits(AssistantProvider, String)
+    /// Cloudflare's free daily Neurons are used up.
+    case dailyAllowanceUsed(AssistantProvider)
+    /// Cloudflare needs its account ID, and it is missing or not a valid one.
+    case missingAccountID(AssistantProvider)
     case offline
     case server(AssistantProvider, String)
 
@@ -103,6 +134,10 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
             String(localized: "\(provider.name) sent an empty answer.")
         case .noCredits(let provider, let detail):
             String(localized: "\(provider.name) says the account has no credits left for this model. Try a free model or add credits.") + (detail.isEmpty ? "" : "\n(\(detail))")
+        case .dailyAllowanceUsed(let provider):
+            String(localized: "\(provider.name)'s free allowance for today is used up. It starts again at \(Self.nextUTCMidnight).")
+        case .missingAccountID(let provider):
+            String(localized: "\(provider.name) needs your account ID too. Add it in Jot's settings.")
         case .offline:
             String(localized: "Jot needs an internet connection.")
         case .server(let provider, let message):
@@ -110,8 +145,19 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
         }
     }
 
+    /// The next 00:00 UTC, when Cloudflare's free allowance resets, in the person's own time.
+    private static var nextUTCMidnight: String {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        let next = utc.nextDate(after: .now, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime) ?? .now
+        return next.formatted(date: .omitted, time: .shortened)
+    }
+
     var isBadKey: Bool {
-        if case .badKey = self { true } else { false }
+        switch self {
+        case .badKey, .missingAccountID: true
+        default: false
+        }
     }
 
     /// True when the model refused the thinking settings (some models can't think).
@@ -123,9 +169,16 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
     /// Reads an error response's body into a failure.
     static func from(status: Int, data: Data, provider: AssistantProvider) -> AssistantFailure {
         let json = try? JSONValue(data: data)
-        // Error bodies sometimes come as a one-element array.
-        let error = json?["error"] ?? json?.arrayValue?.first?["error"]
-        let message = error?["message"]?.stringValue ?? "HTTP \(status)"
+        let message = Self.message(in: json) ?? "HTTP \(status)"
+        if provider == .cloudflare {
+            // Cloudflare answers a used-up daily allowance and a bad token in its own words.
+            if message.localizedCaseInsensitiveContains("neuron") || message.localizedCaseInsensitiveContains("daily free allocation") {
+                return .dailyAllowanceUsed(provider)
+            }
+            if message.localizedCaseInsensitiveContains("authentication error") || message.localizedCaseInsensitiveContains("invalid api token") {
+                return .badKey(provider)
+            }
+        }
         switch status {
         case 401, 403: return .badKey(provider)
         case 400 where message.localizedCaseInsensitiveContains("api key"): return .badKey(provider)
@@ -134,20 +187,28 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
         default: return .server(provider, message)
         }
     }
+
+    /// The error message in a body: `{"error": {"message"}}`, the same in a one-element array,
+    /// or Cloudflare's `{"errors": [{"message"}]}`.
+    static func message(in json: JSONValue?) -> String? {
+        let error = json?["error"] ?? json?.arrayValue?.first?["error"]
+        if let message = error?["message"]?.stringValue ?? error?.stringValue { return message }
+        return json?["errors"]?.arrayValue?.first?["message"]?.stringValue
+    }
 }
 
-/// The client for the chosen provider. Both stream Gemini-style parts, so Jot's loop is the
+/// The client for the chosen provider. Each streams Gemini-style parts, so Jot's loop is the
 /// same for either.
 nonisolated enum AssistantClient: Sendable {
     case gemini(GeminiClient)
     case chat(ChatCompletionsClient)
 
-    init(provider: AssistantProvider, apiKey: String, model: String, includeThoughts: Bool) {
+    init(provider: AssistantProvider, apiKey: String, accountID: String?, model: String, includeThoughts: Bool) {
         switch provider {
         case .gemini:
             self = .gemini(GeminiClient(apiKey: apiKey, model: model, includeThoughts: includeThoughts))
-        case .groq, .openRouter:
-            self = .chat(ChatCompletionsClient(provider: provider, apiKey: apiKey, model: model, includeThoughts: includeThoughts))
+        case .groq, .openRouter, .cloudflare:
+            self = .chat(ChatCompletionsClient(provider: provider, apiKey: apiKey, accountID: accountID, model: model, includeThoughts: includeThoughts))
         }
     }
 

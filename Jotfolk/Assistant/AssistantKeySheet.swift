@@ -10,6 +10,7 @@ struct AssistantKeySheet: View {
     @State private var provider: AssistantProvider = .gemini
     @State private var keys: [AssistantProvider: String] = [:]
     @State private var models: [AssistantProvider: String] = [:]
+    @State private var accountIDs: [AssistantProvider: String] = [:]
     @State private var removed: Set<AssistantProvider> = []
     @State private var didFail = false
 
@@ -49,7 +50,26 @@ struct AssistantKeySheet: View {
                 } header: {
                     Text("\(provider.name) Key")
                 } footer: {
-                    Text("Make one at \(provider.keysPage). For testing, the key stays in this device's Keychain. It never goes into the app's files, its code or the repository. For real users, Jot will talk to a Jotfolk server instead, and nobody will need a key.")
+                    if provider == .cloudflare {
+                        Text("In the Cloudflare dashboard, open Workers AI, choose Use REST API and create a Workers AI API token. For testing, the token stays in this device's Keychain. It never goes into the app's files, its code or the repository. For real users, Jot will talk to a Jotfolk server instead, and nobody will need a key.")
+                    } else {
+                        Text("Make one at \(provider.keysPage). For testing, the key stays in this device's Keychain. It never goes into the app's files, its code or the repository. For real users, Jot will talk to a Jotfolk server instead, and nobody will need a key.")
+                    }
+                }
+
+                if provider.needsAccountID {
+                    Section {
+                        TextField("Paste your account ID", text: accountIDBinding)
+                            .font(.jfBody.monospaced())
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            #endif
+                    } header: {
+                        Text("Account ID")
+                    } footer: {
+                        Text("It's on the same Use REST API page, under Get Account ID. The free plan includes 10,000 Neurons a day, renewed at midnight UTC.")
+                    }
                 }
 
                 Section {
@@ -122,6 +142,7 @@ struct AssistantKeySheet: View {
             for provider in AssistantProvider.allCases {
                 let current = assistant.model(for: provider)
                 models[provider] = current == provider.defaultModel ? "" : current
+                if provider.needsAccountID { accountIDs[provider] = assistant.accountID(for: provider) }
             }
         }
     }
@@ -135,6 +156,10 @@ struct AssistantKeySheet: View {
         Binding { keys[provider] ?? "" } set: { keys[provider] = $0 }
     }
 
+    private var accountIDBinding: Binding<String> {
+        Binding { accountIDs[provider] ?? "" } set: { accountIDs[provider] = $0 }
+    }
+
     private var modelBinding: Binding<String> {
         Binding { models[provider] ?? "" } set: { models[provider] = $0 }
     }
@@ -144,6 +169,12 @@ struct AssistantKeySheet: View {
             assistant.setModel(models[provider] ?? "", for: provider)
             if removed.contains(provider) {
                 _ = assistant.saveKey("", for: provider)
+            }
+            if provider.needsAccountID, let id = accountIDs[provider],
+               id.trimmingCharacters(in: .whitespacesAndNewlines) != assistant.accountID(for: provider),
+               !assistant.saveAccountID(id, for: provider) {
+                didFail = true
+                return
             }
             let trimmed = (keys[provider] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty, !assistant.saveKey(trimmed, for: provider) {

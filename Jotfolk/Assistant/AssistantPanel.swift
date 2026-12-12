@@ -705,7 +705,7 @@ private struct KeyPrompt: View {
             Text("Jot needs an API key")
                 .font(.jfSecondary.weight(.semibold))
                 .foregroundStyle(Theme.ink)
-            Text("Use a Gemini, Groq or OpenRouter key. For testing, it stays in this device's Keychain and never goes into the app's files or its code.")
+            Text("Use a Gemini, Groq, OpenRouter or Cloudflare key. For testing, it stays in this device's Keychain and never goes into the app's files or its code.")
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
             Button("Add Key", action: onAdd)

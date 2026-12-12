@@ -75,7 +75,8 @@ public enum ChatCompletions {
             var parts: [JSONValue] = []
             for choice in chunk["choices"]?.arrayValue ?? [] {
                 let delta = choice["delta"] ?? [:]
-                if let reasoning = delta["reasoning"]?.stringValue, !reasoning.isEmpty {
+                // `reasoning` on Groq and OpenRouter, `reasoning_content` on Workers AI and others.
+                if let reasoning = (delta["reasoning"] ?? delta["reasoning_content"])?.stringValue, !reasoning.isEmpty {
                     parts.append(["text": .string(reasoning), "thought": true])
                 }
                 if let text = delta["content"]?.stringValue, !text.isEmpty {
@@ -99,12 +100,20 @@ public enum ChatCompletions {
                     details[index] = current
                 }
                 for call in delta["tool_calls"]?.arrayValue ?? [] {
-                    let index = call["index"]?.intValue ?? 0
+                    let id = call["id"]?.stringValue ?? ""
+                    let index = call["index"]?.intValue ?? indexWithoutOne(for: id)
                     var current = calls[index] ?? (id: "", name: "", arguments: "")
                     if calls[index] == nil { order.append(index) }
-                    if let id = call["id"]?.stringValue, !id.isEmpty { current.id = id }
+                    if !id.isEmpty { current.id = id }
                     if let name = call["function"]?["name"]?.stringValue { current.name += name }
-                    if let arguments = call["function"]?["arguments"]?.stringValue { current.arguments += arguments }
+                    let arguments = call["function"]?["arguments"]
+                    if let text = arguments?.stringValue {
+                        current.arguments += text
+                    } else if let arguments, arguments.objectValue != nil,
+                              let data = try? arguments.data(), let text = String(data: data, encoding: .utf8) {
+                        // Some servers send the arguments whole, as an object.
+                        current.arguments += text
+                    }
                     calls[index] = current
                     sawContent = true
                 }
@@ -113,6 +122,14 @@ public enum ChatCompletions {
                 }
             }
             return parts
+        }
+
+        /// Where a tool call with no `index` goes: with the call before it, unless its id says it
+        /// is a new one.
+        private func indexWithoutOne(for id: String) -> Int {
+            guard let last = order.last else { return 0 }
+            let earlier = calls[last]?.id ?? ""
+            return !id.isEmpty && !earlier.isEmpty && id != earlier ? last + 1 : last
         }
 
         /// Reasoning blocks and tool calls still waiting for their end.

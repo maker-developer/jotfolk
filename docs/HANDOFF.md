@@ -155,6 +155,16 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
    tap, and any id can be typed. Reasoning uses `reasoning: {effort: low}`; streamed
    `reasoning_details` are joined and sent back on the next turn (Claude and Gemini through
    OpenRouter need them after a tool call). HTTP 402 (no credits) has its own message.
+17. Cloudflare Workers AI as a fourth provider (not yet built when written). Same
+   `ChatCompletionsClient`, at `api.cloudflare.com/client/v4/accounts/{id}/ai/v1/chat/completions`
+   with a Bearer token. It needs an account ID too: Jot Settings shows an Account ID field
+   for Cloudflare, saved in the Keychain beside the token (`cloudflare-account-id`), and
+   `hasKey` is only true with both. Default model `@cf/zai-org/glm-4.7-flash` (function
+   calling, streaming, reasoning, and one of the cheapest in Neurons). The free plan is
+   10,000 Neurons a day, reset at 00:00 UTC; that error gets its own message with the reset
+   time. The reader now also takes `reasoning_content`, tool calls without `index`, and
+   arguments sent as an object. Unverified: the exact streamed field names and error text
+   from Workers AI's compatibility endpoint.
 
 ## Next
 
