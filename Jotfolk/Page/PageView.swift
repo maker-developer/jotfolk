@@ -3,21 +3,26 @@ import SwiftData
 import JotfolkData
 import JotfolkDesign
 
-/// A page: icon, title, content and subpages.
-///
-/// Blocks are shown read-only for now; the block editor comes in the next part.
+/// A page: icon, title, the block editor and subpages.
 struct PageView: View {
     @Bindable var page: Page
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
 
+    @State private var editor: PageEditor
     @State private var isPickingIcon = false
     @State private var moving: Page?
     @FocusState private var isTitleFocused: Bool
 
+    init(page: Page) {
+        self.page = page
+        _editor = State(initialValue: PageEditor(page: page))
+    }
+
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 breadcrumb
@@ -39,7 +44,22 @@ struct PageView: View {
             .padding(.bottom, Theme.Space.xxxl)
             .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .onChange(of: editor.focusedBlockID) {
+            guard let id = editor.focusedBlockID else { return }
+            withAnimation(.easeOut(duration: 0.2)) {
+                proxy.scrollTo(id)
+            }
+        }
+        }
         .background(Theme.page)
+        .safeAreaInset(edge: .bottom) {
+            EditorToolbar(editor: editor)
+                .animation(.snappy(duration: 0.25), value: editor.isEditing)
+        }
+        #if os(iOS)
+        .toolbar(.hidden, for: .tabBar)
+        #endif
         .navigationTitle(page.displayTitle)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -104,7 +124,10 @@ struct PageView: View {
             .foregroundStyle(Theme.ink)
             .textFieldStyle(.plain)
             .focused($isTitleFocused)
-            .onSubmit { isTitleFocused = false }
+            .onSubmit {
+                isTitleFocused = false
+                editor.startWriting()
+            }
     }
 
     /// Titles are single-line: a typed return ends editing instead of adding a line.
@@ -115,6 +138,7 @@ struct PageView: View {
                 if newValue.contains("\n") {
                     repository.rename(page, to: newValue.replacingOccurrences(of: "\n", with: ""))
                     isTitleFocused = false
+                    editor.startWriting()
                 } else {
                     repository.rename(page, to: newValue)
                 }
@@ -126,17 +150,25 @@ struct PageView: View {
 
     @ViewBuilder
     private var content: some View {
-        let blocks = page.orderedBlocks
-        if blocks.isEmpty {
-            Text("Writing inside pages arrives in the next update.")
-                .font(.jfBody)
-                .foregroundStyle(Theme.graphite)
-        } else {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(blocks) { block in
-                    BlockPreview(block: block)
-                }
+        let rows = editor.visibleRows
+        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(rows) { row in
+                BlockRow(block: row.block, number: row.number, editor: editor)
             }
+        }
+        // Tapping below the text keeps writing at the end, like a sheet of paper.
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            if rows.isEmpty {
+                Text("Start writing, or type # for a heading")
+                    .font(.jfBody)
+                    .foregroundStyle(Theme.graphite.opacity(0.7))
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: rows.isEmpty ? 120 : 80)
+        .contentShape(.rect)
+        .onTapGesture { editor.continueAtEnd() }
         }
     }
 

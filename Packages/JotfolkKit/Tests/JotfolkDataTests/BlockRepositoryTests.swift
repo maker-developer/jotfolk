@@ -1,0 +1,63 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import JotfolkData
+
+@MainActor
+struct BlockRepositoryTests {
+    let container: ModelContainer
+    let repository: PageRepository
+    let page: Page
+
+    init() throws {
+        container = try Persistence.makeContainer(inMemory: true)
+        repository = PageRepository(context: container.mainContext)
+        page = repository.createPage(title: "Notes")
+    }
+
+    @Test func insertsBlocksWhereAsked() {
+        let a = repository.insertBlock(in: page, after: nil, text: "A")
+        let c = repository.insertBlock(in: page, after: a, text: "C")
+        repository.insertBlock(in: page, after: a, text: "B")
+        repository.insertBlock(in: page, after: nil, text: "Top")
+        repository.insertBlock(in: page, after: c, text: "End")
+        #expect(page.orderedBlocks.map(\.plainText) == ["Top", "A", "B", "C", "End"])
+    }
+
+    @Test func editingKeepsTheSearchTextCurrent() {
+        let block = repository.insertBlock(in: page, after: nil, text: "Mitochondria")
+        repository.setText(block, "Mitochondria make ATP")
+        #expect(page.plainTextCache == "Mitochondria make ATP")
+        repository.deleteBlock(block)
+        #expect(page.plainTextCache.isEmpty)
+        #expect(page.orderedBlocks.isEmpty)
+    }
+
+    @Test func changingTypeClearsStateThatNoLongerApplies() {
+        let block = repository.insertBlock(in: page, after: nil, type: .todo, text: "Read")
+        repository.setChecked(block, true)
+        repository.setType(block, .paragraph)
+        #expect(block.isChecked == false)
+    }
+
+    @Test func movesBlocksUpAndDown() {
+        let a = repository.insertBlock(in: page, after: nil, text: "A")
+        let b = repository.insertBlock(in: page, after: a, text: "B")
+        let c = repository.insertBlock(in: page, after: b, text: "C")
+        repository.moveBlock(c, by: -1)
+        #expect(page.orderedBlocks.map(\.plainText) == ["A", "C", "B"])
+        repository.moveBlock(a, by: 1)
+        #expect(page.orderedBlocks.map(\.plainText) == ["C", "A", "B"])
+        repository.moveBlock(c, by: -1)
+        #expect(page.orderedBlocks.map(\.plainText) == ["C", "A", "B"])
+    }
+
+    @Test func clampsIndentation() {
+        let block = repository.insertBlock(in: page, after: nil, indent: 3)
+        #expect(block.indent == 3)
+        repository.setIndent(block, -1)
+        #expect(block.indent == 0)
+        repository.setIndent(block, 99)
+        #expect(block.indent == 6)
+    }
+}
