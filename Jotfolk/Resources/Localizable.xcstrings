@@ -51,12 +51,42 @@
         }
       }
     },
+    "Delete Column": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar columna"
+          }
+        }
+      }
+    },
     "Delete Permanently": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Eliminar para siempre"
+          }
+        }
+      }
+    },
+    "Delete Row": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar fila"
+          }
+        }
+      }
+    },
+    "Delete Table": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar tabla"
           }
         }
       }
@@ -141,6 +171,46 @@
         }
       }
     },
+    "Insert Column Left": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insertar columna a la izquierda"
+          }
+        }
+      }
+    },
+    "Insert Column Right": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insertar columna a la derecha"
+          }
+        }
+      }
+    },
+    "Insert Row Above": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insertar fila arriba"
+          }
+        }
+      }
+    },
+    "Insert Row Below": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insertar fila debajo"
+          }
+        }
+      }
+    },
     "It may have been moved to the trash.": {
       "localizations": {
         "es": {
@@ -177,6 +247,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Más"
+          }
+        }
+      }
+    },
+    "Move Row Down": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bajar fila"
+          }
+        }
+      }
+    },
+    "Move Row Up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subir fila"
           }
         }
       }
@@ -477,6 +567,26 @@
         }
       }
     },
+    "Header Column": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Columna de encabezado"
+          }
+        }
+      }
+    },
+    "Header Row": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fila de encabezado"
+          }
+        }
+      }
+    },
     "Heading 1": {
       "localizations": {
         "es": {
@@ -697,6 +807,26 @@
         }
       }
     },
+    "Move Column Left": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover columna a la izquierda"
+          }
+        }
+      }
+    },
+    "Move Column Right": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover columna a la derecha"
+          }
+        }
+      }
+    },
     "Move Down": {
       "localizations": {
         "es": {
@@ -903,6 +1033,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fototeca"
+          }
+        }
+      }
+    },
+    "Table": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabla"
           }
         }
       }
@@ -1467,6 +1607,16 @@
         }
       }
     },
+    "Column": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Columna"
+          }
+        }
+      }
+    },
     "Conversations": {
       "localizations": {
         "es": {
@@ -1557,6 +1707,16 @@
         }
       }
     },
+    "Add Column": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir columna"
+          }
+        }
+      }
+    },
     "Add Key": {
       "localizations": {
         "es": {
@@ -1613,6 +1773,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quitar clave"
+          }
+        }
+      }
+    },
+    "Row": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fila"
+          }
+        }
+      }
+    },
+    "Row %lld, column %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fila %lld, columna %lld"
           }
         }
       }
@@ -1973,6 +2153,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ envió una respuesta vacía."
+          }
+        }
+      }
+    },
+    "Add Row": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir fila"
           }
         }
       }

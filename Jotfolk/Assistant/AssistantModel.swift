@@ -489,6 +489,8 @@ final class AssistantModel {
     - Work out relative dates ("el jueves", "mañana", "next week") from the current date below. \
     Tools take days as yyyy-MM-dd and times as 24-hour HH:mm.
     - For study questions, use toggle blocks with the answer inside.
+    - For timetables, comparisons or anything in rows and columns, use a table: a table block in \
+    pages, a short Markdown table in your reply.
     - You may use **bold** for the key fact. Refer to pages by their title, never by id.
     """
 }

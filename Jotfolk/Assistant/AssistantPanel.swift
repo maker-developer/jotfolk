@@ -863,12 +863,53 @@ private struct JotText: View {
                     .frame(minWidth: 18, alignment: .trailing)
                 Text(Self.inline(line))
             }
+        case .table(let table):
+            AnswerTable(table: table)
         }
     }
 
-    private static func inline(_ line: String) -> AttributedString {
+    fileprivate static func inline(_ line: String) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         return (try? AttributedString(markdown: line, options: options)) ?? AttributedString(line)
+    }
+}
+
+/// A table in Jot's answer: a header row on paper, thin lines between cells, and sideways
+/// scrolling when it's wider than the chat.
+private struct AnswerTable: View {
+    let table: TableContent
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+                ForEach(0..<table.rowCount, id: \.self) { row in
+                    GridRow {
+                        ForEach(0..<table.columnCount, id: \.self) { column in
+                            let isHeader = table.hasHeaderRow && row == 0
+                            Text(JotText.inline(table[row, column]))
+                                .font(isHeader ? .jfSecondary.weight(.semibold) : .jfSecondary)
+                                .frame(minWidth: 72, maxWidth: 220, alignment: .leading)
+                                .padding(.horizontal, Theme.Space.s)
+                                .padding(.vertical, Theme.Space.xs + 2)
+                                .frame(maxHeight: .infinity, alignment: .topLeading)
+                                .background(isHeader ? Theme.paper : Color.clear)
+                                .overlay(alignment: .trailing) {
+                                    if column < table.columnCount - 1 { Rectangle().fill(Theme.line).frame(width: 1) }
+                                }
+                                .overlay(alignment: .bottom) {
+                                    if row < table.rowCount - 1 { Rectangle().fill(Theme.line).frame(height: 1) }
+                                }
+                        }
+                    }
+                }
+            }
+            .clipShape(.rect(cornerRadius: Theme.Radius.control))
+            .overlay {
+                RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line, lineWidth: 1)
+            }
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
 }
 
@@ -878,17 +919,33 @@ enum AnswerBlock: Equatable {
     case heading(String)
     case bullet(String, level: Int)
     case numbered(Int, String)
+    case table(TableContent)
 
     static func parse(_ text: String) -> [AnswerBlock] {
         var blocks: [AnswerBlock] = []
         var paragraph: [String] = []
+        var tableLines: [String] = []
         func endParagraph() {
             if !paragraph.isEmpty { blocks.append(.paragraph(paragraph.joined(separator: "\n"))) }
             paragraph = []
         }
+        func endTable() {
+            guard !tableLines.isEmpty else { return }
+            if let table = TableContent(markdown: tableLines.joined(separator: "\n")) {
+                blocks.append(.table(table))
+            }
+            tableLines = []
+        }
         for raw in text.components(separatedBy: "\n") {
             let indent = raw.prefix { $0 == " " || $0 == "\t" }.count
             let line = raw.trimmingCharacters(in: .whitespaces)
+            // Consecutive `| a | b |` lines make one table.
+            if line.hasPrefix("|") {
+                endParagraph()
+                tableLines.append(line)
+                continue
+            }
+            endTable()
             if line.isEmpty || line.allSatisfy({ $0 == "-" || $0 == "*" || $0 == "_" }) && line.count >= 3 {
                 endParagraph()
             } else if let rest = line.dropPrefix(anyOf: ["- ", "* ", "• ", "+ "]) {
@@ -906,6 +963,7 @@ enum AnswerBlock: Equatable {
             }
         }
         endParagraph()
+        endTable()
         return blocks
     }
 

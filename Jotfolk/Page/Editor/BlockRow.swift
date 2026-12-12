@@ -23,6 +23,8 @@ struct BlockRow: View {
                 ImageBlockView(block: block, editor: editor)
             case .canvas:
                 CanvasBlockView(block: block, editor: editor)
+            case .table:
+                TableBlockView(block: block, editor: editor)
             case .quote:
                 HStack(spacing: Theme.Space.m) {
                     Capsule()

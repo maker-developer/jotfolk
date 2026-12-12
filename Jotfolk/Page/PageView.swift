@@ -58,6 +58,7 @@ struct PageView: View {
         .safeAreaInset(edge: .bottom) {
             EditorToolbar(editor: editor)
                 .animation(.snappy(duration: 0.25), value: editor.isEditing)
+                .animation(.snappy(duration: 0.25), value: editor.tableCell == nil)
         }
         #if os(iOS)
         .toolbar(.hidden, for: .tabBar)

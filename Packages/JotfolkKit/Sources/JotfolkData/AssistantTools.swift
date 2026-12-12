@@ -228,9 +228,9 @@ public struct AssistantTools {
             "properties": [
                 "type": [
                     "type": "string",
-                    "enum": ["paragraph", "heading2", "heading3", "bulleted", "numbered", "todo", "toggle", "quote", "callout"],
+                    "enum": ["paragraph", "heading2", "heading3", "bulleted", "numbered", "todo", "toggle", "quote", "callout", "table"],
                 ],
-                "text": ["type": "string"],
+                "text": ["type": "string", "description": "For table: the whole table in Markdown, one `| a | b |` line per row, the first row the header, then a `|---|---|` line."],
                 "answer": ["type": "string", "description": "For toggle: the text hidden inside (for example the answer to a study question)."],
                 "due": ["type": "string", "description": "For todo: due day, yyyy-MM-dd."],
             ],
@@ -486,6 +486,7 @@ public struct AssistantTools {
                 let title = block.linkedPageID.flatMap { repository.page(with: $0) }?.title ?? "missing page"
                 return "\(indent)[link to page: \(title)]"
             case .databaseEmbed: return "\(indent)[database]"
+            case .table: return block.table.markdown
             case .paragraph: return text.isEmpty ? nil : "\(indent)\(text)"
             }
         }
@@ -504,6 +505,12 @@ public struct AssistantTools {
         for spec in specs.prefix(200) {
             let text = spec["text"]?.stringValue ?? ""
             let typeName = spec["type"]?.stringValue ?? "paragraph"
+            // A table, asked for by name or written as Markdown in any block.
+            if typeName == "table" || text.hasPrefix("|"), let table = TableContent(markdown: text) {
+                let block = repository.insertTable(in: page, after: page.orderedBlocks.last, content: table)
+                created.append(block)
+                continue
+            }
             let allowed: Set<BlockType> = [.paragraph, .heading2, .heading3, .bulleted, .numbered, .todo, .toggle, .quote, .callout]
             let type = BlockType(rawValue: typeName).flatMap { allowed.contains($0) ? $0 : nil } ?? .paragraph
             let block = repository.appendBlock(to: page, type: type, text: text)

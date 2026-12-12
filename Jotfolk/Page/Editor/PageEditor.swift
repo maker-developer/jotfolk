@@ -154,6 +154,7 @@ final class PageEditor {
 
     func dismissKeyboard() {
         if let id = focusedBlockID { inputs[id]?.value?.resign() }
+        if tableCell != nil { tableKeyboardDismissals += 1 }
     }
 
     // MARK: - Typing
@@ -408,8 +409,120 @@ final class PageEditor {
     }
 
     func delete(_ block: Block) {
-        if focusedBlockID == block.uuid { dismissKeyboard() }
+        if focusedBlockID == block.uuid || tableCell?.blockID == block.uuid { dismissKeyboard() }
         repository?.deleteBlock(block)
+    }
+
+    // MARK: - Tables
+
+    /// A cell of a table block.
+    struct TableCell: Hashable {
+        var blockID: UUID
+        var row: Int
+        var column: Int
+    }
+
+    /// The table cell being written in, if any: the glass bar shows table tools for it.
+    private(set) var tableCell: TableCell?
+    /// A cell that should take the keyboard (a new table, row or column).
+    var tableCellToFocus: TableCell?
+    /// Bumped to ask the table being edited to let go of the keyboard.
+    private(set) var tableKeyboardDismissals = 0
+
+    /// The table block being written in.
+    var tableBeingEdited: Block? {
+        guard let tableCell else { return nil }
+        return blocks.first { $0.uuid == tableCell.blockID }
+    }
+
+    func didFocusTableCell(_ cell: TableCell?, in block: Block) {
+        if let cell {
+            tableCell = cell
+        } else if tableCell?.blockID == block.uuid {
+            tableCell = nil
+        }
+    }
+
+    /// Adds a 3 × 3 table after the focused block (or at the end), with a line to keep writing
+    /// after it, and starts writing in its first cell.
+    func insertTable() {
+        guard let repository else { return }
+        let anchor = focusedBlock ?? blocks.last
+        let block = repository.insertTable(in: page, after: anchor)
+        if nextBlock(of: block) == nil {
+            repository.insertBlock(in: page, after: block)
+        }
+        tableCellToFocus = TableCell(blockID: block.uuid, row: 0, column: 0)
+    }
+
+    /// Changes a table's cells in one step (one undo).
+    func editTable(_ block: Block, _ change: (inout TableContent) -> Void) {
+        var table = block.table
+        change(&table)
+        repository?.setTable(block, table)
+    }
+
+    func addTableRow(to block: Block) {
+        var row = 0
+        editTable(block) { row = $0.rowCount; $0.insertRow(at: row) }
+        tableCellToFocus = TableCell(blockID: block.uuid, row: row, column: 0)
+    }
+
+    func addTableColumn(to block: Block) {
+        var column = 0
+        editTable(block) { column = $0.columnCount; $0.insertColumn(at: column) }
+        tableCellToFocus = TableCell(blockID: block.uuid, row: 0, column: column)
+    }
+
+    func insertTableRow(near cell: TableCell, below: Bool) {
+        guard let block = table(of: cell) else { return }
+        let row = below ? cell.row + 1 : cell.row
+        editTable(block) { $0.insertRow(at: row) }
+        tableCellToFocus = TableCell(blockID: cell.blockID, row: row, column: cell.column)
+    }
+
+    func insertTableColumn(near cell: TableCell, right: Bool) {
+        guard let block = table(of: cell) else { return }
+        let column = right ? cell.column + 1 : cell.column
+        editTable(block) { $0.insertColumn(at: column) }
+        tableCellToFocus = TableCell(blockID: cell.blockID, row: cell.row, column: column)
+    }
+
+    func moveTableRow(_ cell: TableCell, by offset: Int) {
+        guard let block = table(of: cell) else { return }
+        let row = cell.row + offset
+        guard row >= 0, row < block.table.rowCount else { return }
+        editTable(block) { $0.moveRow(from: cell.row, to: row) }
+        tableCellToFocus = TableCell(blockID: cell.blockID, row: row, column: cell.column)
+    }
+
+    func moveTableColumn(_ cell: TableCell, by offset: Int) {
+        guard let block = table(of: cell) else { return }
+        let column = cell.column + offset
+        guard column >= 0, column < block.table.columnCount else { return }
+        editTable(block) { $0.moveColumn(from: cell.column, to: column) }
+        tableCellToFocus = TableCell(blockID: cell.blockID, row: cell.row, column: column)
+    }
+
+    func deleteTableRow(_ cell: TableCell) {
+        guard let block = table(of: cell), block.table.rowCount > 1 else { return }
+        editTable(block) { $0.removeRow(at: cell.row) }
+        tableCellToFocus = TableCell(blockID: cell.blockID, row: min(cell.row, block.table.rowCount - 1), column: cell.column)
+    }
+
+    func deleteTableColumn(_ cell: TableCell) {
+        guard let block = table(of: cell), block.table.columnCount > 1 else { return }
+        editTable(block) { $0.removeColumn(at: cell.column) }
+        tableCellToFocus = TableCell(blockID: cell.blockID, row: cell.row, column: min(cell.column, block.table.columnCount - 1))
+    }
+
+    func deleteTable(_ block: Block) {
+        delete(block)
+        if tableCell?.blockID == block.uuid { tableCell = nil }
+    }
+
+    private func table(of cell: TableCell) -> Block? {
+        blocks.first { $0.uuid == cell.blockID && $0.type == .table }
     }
 
     // MARK: - Taps

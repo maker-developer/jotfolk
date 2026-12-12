@@ -29,6 +29,18 @@ struct EditorToolbar: View {
             .padding(.bottom, Theme.Space.s)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .animation(.snappy(duration: 0.2), value: editor.selectionLength > 0)
+        } else if let table = editor.tableBeingEdited, let cell = editor.tableCell {
+            HStack(spacing: 0) {
+                TableToolbarItems(block: table, cell: cell, editor: editor)
+                Spacer(minLength: Theme.Space.xs)
+                button(.keyboard, "Hide Keyboard") { editor.dismissKeyboard() }
+            }
+            .padding(.horizontal, Theme.Space.xs)
+            .frame(height: 48)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .padding(.horizontal, Theme.Space.m)
+            .padding(.bottom, Theme.Space.s)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 
@@ -75,6 +87,7 @@ struct EditorToolbar: View {
             }
             #endif
             Button { editor.insertCanvas() } label: { Label("Canvas", glyph: .pencil) }
+            Button { editor.insertTable() } label: { Label("Table", glyph: .table) }
             Button {
                 editor.linkRequest = PageEditor.LinkRequest(blockID: block.uuid)
             } label: {

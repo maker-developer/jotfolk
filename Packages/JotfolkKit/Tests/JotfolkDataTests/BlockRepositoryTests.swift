@@ -34,6 +34,24 @@ struct BlockRepositoryTests {
         #expect(page.orderedBlocks.isEmpty)
     }
 
+    @Test func tablesKeepTheirCellsAndAreSearchable() {
+        let intro = repository.insertBlock(in: page, after: nil, text: "Timetable")
+        let block = repository.insertTable(in: page, after: intro)
+        #expect(block.type == .table)
+        #expect(block.table == .empty())
+        var table = block.table
+        table[0, 0] = "Mon"
+        table[1, 0] = "Anatomy"
+        repository.setTable(block, table)
+        #expect(block.table[1, 0] == "Anatomy")
+        #expect(page.plainTextCache == "Timetable\nMon\nAnatomy")
+        // The table lives beside other payload keys without losing them.
+        block.dueDay = DueDay(year: 2027, month: 1, day: 20)
+        #expect(block.table[0, 0] == "Mon")
+        block.dueDay = nil
+        #expect(block.table[0, 0] == "Mon")
+    }
+
     @Test func changingTypeClearsStateThatNoLongerApplies() {
         let block = repository.insertBlock(in: page, after: nil, type: .todo, text: "Read")
         repository.setChecked(block, true)

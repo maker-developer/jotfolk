@@ -110,6 +110,16 @@ extension Block {
         }
     }
 
+    /// The cells of a `.table` block, kept in the payload.
+    public var table: TableContent {
+        get { payloadValue.table ?? .empty() }
+        set {
+            var value = payloadValue
+            value.table = newValue
+            payloadValue = value
+        }
+    }
+
     /// Every key the payload can hold. Writers go through `payloadValue` so that setting one
     /// key keeps the others.
     private struct Payload: Codable {
@@ -117,9 +127,10 @@ extension Block {
         var due: String?
         var remind: String?
         var repeatRule: String?
+        var table: TableContent?
 
         enum CodingKeys: String, CodingKey {
-            case page, due, remind
+            case page, due, remind, table
             case repeatRule = "repeat"
         }
     }
@@ -127,7 +138,7 @@ extension Block {
     private var payloadValue: Payload {
         get { (try? JSONDecoder().decode(Payload.self, from: payload)) ?? Payload() }
         set {
-            if newValue.page == nil && newValue.due == nil && newValue.remind == nil && newValue.repeatRule == nil {
+            if newValue.page == nil && newValue.due == nil && newValue.remind == nil && newValue.repeatRule == nil && newValue.table == nil {
                 payload = Data()
             } else {
                 payload = (try? JSONEncoder().encode(newValue)) ?? Data()

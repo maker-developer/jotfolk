@@ -40,11 +40,13 @@ public enum BlockType: String, CaseIterable, Codable, Sendable {
     case pdf
     case pageLink
     case databaseEmbed
+    /// A grid of text cells, like Notion's simple table. Its cells live in the payload.
+    case table
 
     /// Whether the block holds editable text.
     public var hasText: Bool {
         switch self {
-        case .divider, .canvas, .image, .pdf, .pageLink, .databaseEmbed: false
+        case .divider, .canvas, .image, .pdf, .pageLink, .databaseEmbed, .table: false
         default: true
         }
     }

@@ -182,6 +182,23 @@ extension PageRepository {
         return block
     }
 
+    /// Inserts a table after `previous` (`nil` = at the top of the page).
+    @discardableResult
+    public func insertTable(in page: Page, after previous: Block?, content: TableContent = .empty()) -> Block {
+        let block = insertBlock(in: page, after: previous, type: .table, indent: previous?.indent ?? 0)
+        setTable(block, content)
+        return block
+    }
+
+    /// Stores a table's cells, and its words for search and Jot.
+    public func setTable(_ block: Block, _ content: TableContent) {
+        guard block.type == .table, block.table != content || block.payload.isEmpty else { return }
+        block.table = content
+        block.plainText = content.plainText
+        block.updatedAt = .now
+        if let page = block.page { refreshPlainText(of: page) }
+    }
+
     /// Inserts a link to another page after `previous`.
     @discardableResult
     public func insertPageLink(in page: Page, after previous: Block?, to target: Page) -> Block {

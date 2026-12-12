@@ -166,6 +166,16 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
    arguments sent as an object. Unverified: the exact streamed field names and error text
    from Workers AI's compatibility endpoint.
 
+## Tables (simple, like Notion's)
+
+A `table` block keeps its cells in the block's payload (`TableContent` in JotfolkCore: rows of
+plain text, header row and column flags, at most 200 × 20), so stores need no migration. Insert
+it from the editor bar's + menu. `TableBlockView` edits cells with SwiftUI text fields: Return
+moves down (adding a row only after a filled last row), and while a cell is focused the glass bar
+shows Row, Column and ⋯ (headers, delete) via `PageEditor.tableCell`. Search text and Jot read it
+as Markdown; Jot can write one with `add_blocks`/`create_page` (type `table`, Markdown text), and
+Markdown tables in Jot's chat answers render as tables. Databases (phase 3) are still to do.
+
 ## Next
 
 - Build Jot on the Mac, add the Gemini key in the app and try it on iPhone, iPad and Mac.

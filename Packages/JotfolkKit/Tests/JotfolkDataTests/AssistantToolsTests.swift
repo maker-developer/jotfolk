@@ -123,6 +123,19 @@ struct AssistantToolsTests {
         #expect(repository.page(with: page.uuid) != nil)
     }
 
+    @Test func jotWritesAndReadsTables() throws {
+        let page = repository.createPage(title: "Horario")
+        let markdown = "| Día | Clase |\n|---|---|\n| Lunes | Anatomía |"
+        let outcome = tools(open: page).run("add_blocks", ["blocks": [["type": "table", "text": .string(markdown)]]])
+        let block = try #require(page.orderedBlocks.first)
+        #expect(block.type == .table)
+        #expect(block.table.rows == [["Día", "Clase"], ["Lunes", "Anatomía"]])
+        #expect(outcome.change?.createdBlockIDs == [block.uuid])
+
+        let content = tools().run("read_page", ["page": "Horario"]).response["content"]?.stringValue
+        #expect(content?.contains("| Lunes | Anatomía |") == true)
+    }
+
     @Test func contextNamesTheOpenPage() {
         let parent = repository.createPage(title: "Medicina")
         let page = repository.createPage(title: "Fisiología", parent: parent)
