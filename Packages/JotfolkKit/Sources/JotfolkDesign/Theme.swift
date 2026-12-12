@@ -28,6 +28,9 @@ public enum Theme {
     public static let graphite = Color.dynamic(light: 0x74716A, dark: 0x9C978C)
     /// Canela, the app accent: actions and selection.
     public static let accent = Color.dynamic(light: 0xA0623A, dark: 0xD99B70)
+    /// Text and icons drawn on an accent fill: white in light mode, dark ink in dark mode
+    /// (white on the light Canela of dark mode does not read well).
+    public static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0x131312)
     /// Text highlight.
     public static let marker = Color.dynamic(light: 0xF6E36B, dark: 0x6B5F1C)
 

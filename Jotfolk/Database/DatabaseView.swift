@@ -110,7 +110,7 @@ struct DatabaseView: View {
             } label: {
                 Text("New")
                     .font(.jfLabel)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.onAccent)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
                     .background(Theme.accent, in: .capsule)

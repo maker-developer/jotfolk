@@ -304,7 +304,7 @@ struct PropertyValueEditor: View {
                     .strokeBorder(value.bool ? Theme.accent : Theme.graphite.opacity(0.6), lineWidth: 1.5)
                     .background(value.bool ? Theme.accent : .clear, in: .rect(cornerRadius: 5))
                 if value.bool {
-                    GlyphIcon(.check, size: 12).foregroundStyle(.white)
+                    GlyphIcon(.check, size: 12).foregroundStyle(Theme.onAccent)
                 }
             }
             .frame(width: 20, height: 20)

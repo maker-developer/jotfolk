@@ -451,7 +451,7 @@ struct AssistantPanel: View {
                         send(draft)
                     } label: {
                         GlyphIcon(.arrowUp, size: 18, weight: 2)
-                            .foregroundStyle(canSend ? Color.white : Theme.graphite)
+                            .foregroundStyle(canSend ? Theme.onAccent : Theme.graphite)
                             .frame(width: Self.buttonSize, height: Self.buttonSize)
                             .background(canSend ? Theme.accent : Theme.well, in: .circle)
                     }
