@@ -34,6 +34,20 @@ struct BlockRepositoryTests {
         #expect(page.orderedBlocks.isEmpty)
     }
 
+    @Test func pdfsKeepHandwritingPerPage() throws {
+        let block = repository.insertPDF(in: page, after: nil, data: Data([0x25]), filename: "Tema 4.pdf", pageCount: 3)
+        let asset = try #require(block.asset)
+        #expect(block.type == .pdf)
+        #expect(asset.pageCount == 3)
+        #expect(page.plainTextCache == "Tema 4.pdf")
+        repository.setAnnotation(of: asset, page: 1, drawing: Data([1]), isEmpty: false)
+        repository.setAnnotation(of: asset, page: 1, drawing: Data([2]), isEmpty: false)
+        #expect(repository.annotation(of: asset, page: 1)?.drawing == Data([2]))
+        #expect(repository.annotatedPageCount(of: asset) == 1)
+        repository.setAnnotation(of: asset, page: 1, drawing: Data(), isEmpty: true)
+        #expect(repository.annotation(of: asset, page: 1) == nil)
+    }
+
     @Test func coversReplaceEachOther() throws {
         repository.setCover(page, preset: "dawn")
         let preset = try #require(repository.cover(of: page))

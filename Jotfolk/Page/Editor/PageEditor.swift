@@ -517,6 +517,29 @@ final class PageEditor {
         }
     }
 
+    // MARK: - PDFs
+
+    /// Adds a PDF after the focused block (or at the end), with a line to keep writing after it.
+    func insertPDF(_ data: Data, filename: String) {
+        guard let repository else { return }
+        let anchor = focusedBlock ?? blocks.last
+        let block = repository.insertPDF(in: page, after: anchor, data: data, filename: filename, pageCount: PDFThumbnail.pageCount(data))
+        if nextBlock(of: block) == nil {
+            repository.insertBlock(in: page, after: block, indent: block.indent)
+        }
+    }
+
+    func pdfAnnotation(of asset: Asset, page index: Int) -> Data? {
+        repository?.annotation(of: asset, page: index)?.drawing
+    }
+
+    /// Handwriting on a PDF has PencilKit's own undo, so it stays out of the page's.
+    func savePDFAnnotation(of asset: Asset, page index: Int, drawing: Data, isEmpty: Bool) {
+        withoutUndo {
+            repository?.setAnnotation(of: asset, page: index, drawing: drawing, isEmpty: isEmpty)
+        }
+    }
+
     // MARK: - Databases
 
     /// Adds a database after `anchor`. Filled in with the databases work.

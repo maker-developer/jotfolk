@@ -25,6 +25,8 @@ struct BlockRow: View {
                 CanvasBlockView(block: block, editor: editor)
             case .table:
                 TableBlockView(block: block, editor: editor)
+            case .pdf:
+                PDFBlockView(block: block, editor: editor)
             case .quote:
                 HStack(spacing: Theme.Space.m) {
                     Capsule()

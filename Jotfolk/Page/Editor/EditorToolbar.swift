@@ -98,6 +98,7 @@ struct EditorToolbar: View {
             #endif
             Button { editor.insertCanvas() } label: { Label("Canvas", glyph: .pencil) }
             Button { editor.insertTable() } label: { Label("Table", glyph: .table) }
+            Button { editor.isPickingPDF = true } label: { Label("PDF", glyph: .fileText) }
             Button {
                 editor.linkRequest = PageEditor.LinkRequest(blockID: block.uuid)
             } label: {

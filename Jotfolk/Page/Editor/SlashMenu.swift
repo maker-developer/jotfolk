@@ -35,7 +35,7 @@ enum SlashCommand: Hashable, Identifiable {
         #if os(iOS)
         if CameraPicker.isAvailable { commands.append(.camera) }
         #endif
-        commands += [.subpage, .linkPage]
+        commands += [.pdf, .subpage, .linkPage]
         return commands
     }
 

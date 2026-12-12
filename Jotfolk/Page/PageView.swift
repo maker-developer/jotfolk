@@ -403,6 +403,13 @@ private struct EditorSheets: ViewModifier {
             } message: {
                 Text("Turn on notifications for Jotfolk in Settings to get reminders.")
             }
+            .fileImporter(isPresented: $editor.isPickingPDF, allowedContentTypes: [.pdf]) { result in
+                guard case .success(let url) = result else { return }
+                let isScoped = url.startAccessingSecurityScopedResource()
+                defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+                guard let data = try? Data(contentsOf: url) else { return }
+                editor.insertPDF(data, filename: url.lastPathComponent)
+            }
             .photosPicker(isPresented: $editor.isPickingPhoto, selection: $photoItem, matching: .images)
             .onChange(of: photoItem) {
                 guard let item = photoItem else { return }

@@ -807,6 +807,16 @@
         }
       }
     },
+    "Write": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribir"
+          }
+        }
+      }
+    },
     "Write or draw with Apple Pencil": {
       "localizations": {
         "es": {
@@ -2107,6 +2117,16 @@
         }
       }
     },
+    "Done Writing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminar"
+          }
+        }
+      }
+    },
     "Done.": {
       "localizations": {
         "es": {
@@ -2237,6 +2257,16 @@
         }
       }
     },
+    "With notes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con notas"
+          }
+        }
+      }
+    },
     "Words from someone else": {
       "localizations": {
         "es": {
@@ -2273,6 +2303,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 paso"
+          }
+        }
+      }
+    },
+    "%lld pages": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld page"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pages"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld página"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld páginas"
+                }
+              }
+            }
           }
         }
       }
