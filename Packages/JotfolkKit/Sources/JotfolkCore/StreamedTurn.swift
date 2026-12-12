@@ -27,7 +27,8 @@ public struct StreamedTurn: Sendable, Equatable {
 
     public mutating func add(_ part: JSONValue) {
         guard case .object(var incoming) = part else { return }
-        if incoming["functionCall"] != nil {
+        // Function calls and reasoning blocks (OpenRouter) stay whole parts of their own.
+        if incoming["functionCall"] != nil || incoming["reasoningDetails"] != nil {
             parts.append(part)
             return
         }

@@ -4,7 +4,7 @@ import SwiftData
 import JotfolkCore
 import JotfolkData
 
-/// Jot, the assistant: the conversation, the calls to the AI service (Gemini or Groq) and the
+/// Jot, the assistant: the conversation, the calls to the AI service (Gemini, Groq or OpenRouter) and the
 /// tools it may use.
 ///
 /// Jot stays quiet: it never writes on its own, only answers what is asked. Whatever it
@@ -95,7 +95,7 @@ final class AssistantModel {
 
     private static let providerKey = "jotfolk.assistant.provider"
     /// The raw turns of the conversation, in the Gemini format, including tool calls and their
-    /// results. Groq gets them translated.
+    /// results. Groq and OpenRouter get them translated.
     private var history: [JSONValue] = []
     private var task: Task<Void, Never>?
     /// Services whose model refused thinking summaries, for this session.

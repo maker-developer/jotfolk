@@ -57,4 +57,24 @@ struct ChatCompletionsTests {
         #expect(reader.sawContent)
         #expect(reader.flush().isEmpty)
     }
+
+    @Test func keepsReasoningBlocksForTheNextTurn() {
+        var reader = ChatCompletions.Reader()
+        _ = reader.read(["choices": [["delta": ["reasoning_details": [
+            ["type": "reasoning.text", "index": 0, "text": "Need the "],
+        ]]]]])
+        _ = reader.read(["choices": [["delta": ["reasoning_details": [
+            ["type": "reasoning.text", "index": 0, "text": "date.", "signature": "sig"],
+        ], "tool_calls": [["index": 0, "id": "c1", "function": ["name": "list_tasks", "arguments": "{}"]]]]]]])
+        let parts = reader.read(["choices": [["delta": [:], "finish_reason": "tool_calls"]]])
+        #expect(parts.count == 2)
+        #expect(parts[0] == ["reasoningDetails": [["type": "reasoning.text", "index": 0, "text": "Need the date.", "signature": "sig"]]])
+
+        var turn = StreamedTurn()
+        for part in parts { turn.add(part) }
+        let messages = ChatCompletions.messages(system: "s", contents: [turn.content])
+        #expect(messages[1]["reasoning_details"]?.arrayValue?.first?["signature"] == "sig")
+        #expect(messages[1]["tool_calls"]?.arrayValue?.count == 1)
+    }
 }
+

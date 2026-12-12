@@ -2007,12 +2007,32 @@
         }
       }
     },
-    "Use a Gemini or Groq key. For testing, it stays in this device's Keychain and never goes into the app's files or its code.": {
+    "%@ says the account has no credits left for this model. Try a free model or add credits.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Usa una clave de Gemini o de Groq. Para pruebas, se queda en el Llavero de este dispositivo y nunca va a los archivos de la app ni a su código."
+            "value": "%@ dice que la cuenta no tiene créditos para este modelo. Prueba un modelo gratis o añade créditos."
+          }
+        }
+      }
+    },
+    "Default": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por defecto"
+          }
+        }
+      }
+    },
+    "Use a Gemini, Groq or OpenRouter key. For testing, it stays in this device's Keychain and never goes into the app's files or its code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa una clave de Gemini, Groq u OpenRouter. Para pruebas, se queda en el Llavero de este dispositivo y nunca va a los archivos de la app ni a su código."
           }
         }
       }

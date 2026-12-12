@@ -1,15 +1,15 @@
 import Foundation
 import JotfolkCore
 
-/// Talks to Groq's OpenAI-compatible Chat Completions API with tool calls, streaming the answer
-/// as it is written.
+/// Talks to an OpenAI-compatible Chat Completions API (Groq, OpenRouter) with tool calls,
+/// streaming the answer as it is written.
 ///
 /// Jot's history stays in the Gemini format; `ChatCompletions` translates it on the way out and
 /// turns the streamed chunks back into Gemini parts, so the rest of Jot doesn't change.
-nonisolated struct GroqClient: Sendable {
-    private static let endpoint = URL(string: "https://api.groq.com/openai/v1/chat/completions")!
+nonisolated struct ChatCompletionsClient: Sendable {
     private static let offlineCodes: Set<URLError.Code> = [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost]
 
+    var provider: AssistantProvider
     var apiKey: String
     var model: String
     /// Stream the model's reasoning, shown as Jot's "Thinking" step.
@@ -28,7 +28,7 @@ nonisolated struct GroqClient: Sendable {
                             data.append(byte)
                             if data.count > 64_000 { break }
                         }
-                        throw AssistantFailure.from(status: status, data: data, provider: .groq)
+                        throw AssistantFailure.from(status: status, data: data, provider: provider)
                     }
 
                     var reader = ChatCompletions.Reader()
@@ -39,7 +39,7 @@ nonisolated struct GroqClient: Sendable {
                         if payload == "[DONE]" { break }
                         guard !payload.isEmpty, let json = try? JSONValue(data: Data(payload.utf8)) else { continue }
                         if let error = json["error"] {
-                            throw AssistantFailure.server(.groq, error["message"]?.stringValue ?? "?")
+                            throw AssistantFailure.server(provider, error["message"]?.stringValue ?? "?")
                         }
                         for part in reader.read(json) {
                             sawPart = true
@@ -50,7 +50,7 @@ nonisolated struct GroqClient: Sendable {
                         sawPart = true
                         continuation.yield(part)
                     }
-                    guard sawPart else { throw AssistantFailure.empty(.groq) }
+                    guard sawPart else { throw AssistantFailure.empty(provider) }
                     continuation.finish()
                 } catch let error as URLError where Self.offlineCodes.contains(error.code) {
                     continuation.finish(throwing: AssistantFailure.offline)
@@ -65,26 +65,39 @@ nonisolated struct GroqClient: Sendable {
     }
 
     private func makeRequest(system: String, contents: [JSONValue], tools: JSONValue) throws -> URLRequest {
-        let name = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        let typed = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = typed.isEmpty ? provider.defaultModel : typed
         var body: [String: JSONValue] = [
-            "model": .string(name.isEmpty ? AssistantProvider.groq.defaultModel : name),
+            "model": .string(name),
             "messages": .array(ChatCompletions.messages(system: system, contents: contents)),
             "tools": ChatCompletions.tools(tools),
             "tool_choice": "auto",
             "stream": true,
         ]
-        // GPT-OSS models take include_reasoning; other reasoning models take reasoning_format.
-        if name.hasPrefix("openai/gpt-oss") || name.isEmpty {
-            body["include_reasoning"] = .bool(includeThoughts)
-            body["reasoning_effort"] = "low"
-        } else if includeThoughts {
-            body["reasoning_format"] = "parsed"
+        switch provider {
+        case .openRouter:
+            // One setting for every model; models that can't reason ignore it.
+            if includeThoughts { body["reasoning"] = ["effort": "low"] }
+        default:
+            // On Groq, GPT-OSS models take include_reasoning; other reasoning models take
+            // reasoning_format.
+            if name.hasPrefix("openai/gpt-oss") {
+                body["include_reasoning"] = .bool(includeThoughts)
+                body["reasoning_effort"] = "low"
+            } else if includeThoughts {
+                body["reasoning_format"] = "parsed"
+            }
         }
-        var request = URLRequest(url: Self.endpoint, timeoutInterval: 90)
+        guard let endpoint = provider.chatEndpoint else { throw AssistantFailure.server(provider, "No endpoint.") }
+        var request = URLRequest(url: endpoint, timeoutInterval: 90)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        if provider == .openRouter {
+            // Names the app in OpenRouter's activity page.
+            request.setValue("Jotfolk", forHTTPHeaderField: "X-Title")
+        }
         request.httpBody = try JSONValue.object(body).data()
         return request
     }

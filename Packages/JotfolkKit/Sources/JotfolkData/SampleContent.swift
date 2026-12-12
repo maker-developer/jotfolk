@@ -306,8 +306,8 @@ public enum SampleContent {
         w.add(.bulleted, "Ponme repasar Krebs el jueves a las 9")
         w.add(.bulleted, "Abre «Tema 3 · Ciclo cardíaco» y hazme preguntas de repaso")
         w.add(.bulleted, "Resume esta página (con una página abierta)")
-        w.add(.heading2, "La clave: Gemini o Groq")
-        w.add(.paragraph, "Para probarlo, abre Jot › … › Ajustes de Jot, elige Gemini o Groq y pega su clave. Se guarda en el llavero de este dispositivo, nunca en el código ni en el repositorio. En la versión para todos, Jot hablará con un servidor de Jotfolk y nadie necesitará clave.", marks: [("Ajustes de Jot", .bold)])
+        w.add(.heading2, "La clave: Gemini, Groq u OpenRouter")
+        w.add(.paragraph, "Para probarlo, abre Jot › … › Ajustes de Jot, elige Gemini, Groq u OpenRouter y pega su clave. Se guarda en el llavero de este dispositivo, nunca en el código ni en el repositorio. En la versión para todos, Jot hablará con un servidor de Jotfolk y nadie necesitará clave.", marks: [("Ajustes de Jot", .bold)])
         w.add(.paragraph, "Jot no escribe por su cuenta: solo responde a lo que le pides.")
     }
 

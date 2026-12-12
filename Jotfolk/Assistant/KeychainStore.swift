@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// Jot's API keys (Gemini, Groq), kept in the Keychain on this device only.
+/// Jot's API keys (Gemini, Groq, OpenRouter), kept in the Keychain on this device only.
 ///
 /// This is for personal testing: the keys never go into the code, the repository or the app's
 /// files. An app for real users would keep the keys on a server and talk to it instead.

@@ -149,6 +149,12 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
    streamed chunks back into Gemini parts, so steps, tools and stop work the same.
    `AssistantFailure` names the provider and shows the server's message. Switching provider
    starts a new conversation. The panel's Done button is gone: the sheet closes with a swipe.
+16. OpenRouter as a third provider (not yet built when written). Groq and OpenRouter share
+   `ChatCompletionsClient` (endpoint and reasoning settings per provider). OpenRouter
+   defaults to `anthropic/claude-haiku-5.5`; Jot Settings lists a few tool-friendly models to
+   tap, and any id can be typed. Reasoning uses `reasoning: {effort: low}`; streamed
+   `reasoning_details` are joined and sent back on the next turn (Claude and Gemini through
+   OpenRouter need them after a tool call). HTTP 402 (no credits) has its own message.
 
 ## Next
 

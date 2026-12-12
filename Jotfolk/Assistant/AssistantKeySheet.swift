@@ -58,6 +58,32 @@ struct AssistantKeySheet: View {
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
                         #endif
+                    // A few models that handle Jot's tools well; any other id can be typed above.
+                    if provider.suggestedModels.count > 1 {
+                        ForEach(provider.suggestedModels, id: \.self) { id in
+                            Button {
+                                models[provider] = id == provider.defaultModel ? "" : id
+                            } label: {
+                                HStack {
+                                    Text(verbatim: id)
+                                        .font(.jfSecondary.monospaced())
+                                        .foregroundStyle(Theme.ink)
+                                    if id == provider.defaultModel {
+                                        Text("Default")
+                                            .font(.jfLabel)
+                                            .foregroundStyle(Theme.graphite)
+                                    }
+                                    Spacer()
+                                    if id == currentModel {
+                                        GlyphIcon(.check, size: 16)
+                                            .foregroundStyle(Theme.accent)
+                                    }
+                                }
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                 } header: {
                     Text("Model")
                 } footer: {
@@ -98,6 +124,11 @@ struct AssistantKeySheet: View {
                 models[provider] = current == provider.defaultModel ? "" : current
             }
         }
+    }
+
+    private var currentModel: String {
+        let typed = (models[provider] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return typed.isEmpty ? provider.defaultModel : typed
     }
 
     private var keyBinding: Binding<String> {

@@ -26,9 +26,13 @@ public enum ChatCompletions {
                         "function": ["name": .string(call["name"]?.stringValue ?? ""), "arguments": .string(arguments)],
                     ]
                 }
+                // Reasoning blocks go back as they came: some models (Claude and Gemini through
+                // OpenRouter) need them to carry on after a tool call.
+                let details = parts.compactMap { $0["reasoningDetails"]?.arrayValue }.flatMap { $0 }
                 var message: [String: JSONValue] = ["role": "assistant"]
                 if !text.isEmpty { message["content"] = .string(text) }
                 if !calls.isEmpty { message["tool_calls"] = .array(calls) }
+                if !details.isEmpty { message["reasoning_details"] = .array(details) }
                 if message.count > 1 { messages.append(.object(message)) }
             } else {
                 var text = ""
@@ -60,6 +64,8 @@ public enum ChatCompletions {
     public struct Reader: Sendable {
         private var calls: [Int: (id: String, name: String, arguments: String)] = [:]
         private var order: [Int] = []
+        private var details: [Int: [String: JSONValue]] = [:]
+        private var detailOrder: [Int] = []
         public private(set) var sawContent = false
 
         public init() {}
@@ -75,6 +81,22 @@ public enum ChatCompletions {
                 if let text = delta["content"]?.stringValue, !text.isEmpty {
                     sawContent = true
                     parts.append(["text": .string(text)])
+                }
+                for item in delta["reasoning_details"]?.arrayValue ?? [] {
+                    guard let fields = item.objectValue else { continue }
+                    let index = item["index"]?.intValue ?? detailOrder.count
+                    var current = details[index] ?? [:]
+                    if details[index] == nil { detailOrder.append(index) }
+                    for (key, value) in fields {
+                        // Streamed pieces of the same block: join the text, keep the rest.
+                        if ["text", "summary", "data"].contains(key),
+                           let piece = value.stringValue, let earlier = current[key]?.stringValue {
+                            current[key] = .string(earlier + piece)
+                        } else if value != .null {
+                            current[key] = value
+                        }
+                    }
+                    details[index] = current
                 }
                 for call in delta["tool_calls"]?.arrayValue ?? [] {
                     let index = call["index"]?.intValue ?? 0
@@ -93,13 +115,18 @@ public enum ChatCompletions {
             return parts
         }
 
-        /// Tool calls still waiting for their end, at the end of the stream.
+        /// Reasoning blocks and tool calls still waiting for their end.
         public mutating func flush() -> [JSONValue] {
             defer {
                 calls = [:]
                 order = []
+                details = [:]
+                detailOrder = []
             }
-            return order.compactMap { index in
+            var parts: [JSONValue] = []
+            let blocks = detailOrder.compactMap { details[$0] }.map { JSONValue.object($0) }
+            if !blocks.isEmpty { parts.append(["reasoningDetails": .array(blocks)]) }
+            return parts + order.compactMap { index -> JSONValue? in
                 guard let call = calls[index], !call.name.isEmpty else { return nil }
                 let args = (try? JSONValue(data: Data(call.arguments.utf8))) ?? [:]
                 let id = call.id.isEmpty ? "call_\(index)" : call.id
