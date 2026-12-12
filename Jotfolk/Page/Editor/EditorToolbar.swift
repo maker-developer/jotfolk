@@ -1,5 +1,6 @@
 import SwiftUI
 import JotfolkCore
+import JotfolkData
 import JotfolkDesign
 
 /// The glass bar above the keyboard while writing. Thumb-sized and always in the same place.
