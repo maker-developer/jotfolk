@@ -231,6 +231,16 @@
         }
       }
     },
+    "No conversations yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay conversaciones"
+          }
+        }
+      }
+    },
     "No results": {
       "localizations": {
         "es": {
@@ -1417,6 +1427,16 @@
         }
       }
     },
+    "See All": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver todas"
+          }
+        }
+      }
+    },
     "Send": {
       "localizations": {
         "es": {
@@ -1443,6 +1463,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir"
+          }
+        }
+      }
+    },
+    "Conversations": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversaciones"
           }
         }
       }
@@ -1493,6 +1523,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld bloques"
+          }
+        }
+      }
+    },
+    "Your conversations with Jot stay on this device.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus conversaciones con Jot se guardan solo en este dispositivo."
           }
         }
       }
@@ -2063,6 +2103,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ dice que la cuenta no tiene créditos para este modelo. Prueba un modelo gratis o añade créditos."
+          }
+        }
+      }
+    },
+    "Current conversation": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversación actual"
           }
         }
       }

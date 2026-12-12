@@ -57,6 +57,10 @@ final class AssistantModel {
     private(set) var isThinking = false
     /// Changes the person undid from their card.
     private(set) var undone: Set<UUID> = []
+    /// Which conversation this is, as saved on the device.
+    private(set) var conversationID = UUID()
+    /// The saved conversations, newest first, for the list and the empty page.
+    private(set) var conversations: [ConversationSummary] = []
     /// How many cards Jot has made in this conversation, for the haptic when one appears.
     var changeCount: Int { messages.reduce(0) { $0 + $1.changes.count } }
     /// The AI service Jot uses. Changing it starts a fresh conversation.
@@ -64,7 +68,7 @@ final class AssistantModel {
         didSet {
             guard provider != oldValue else { return }
             UserDefaults.standard.set(provider.rawValue, forKey: Self.providerKey)
-            clear()
+            startNewConversation()
             hasKey = isReady(provider)
         }
     }
@@ -83,6 +87,11 @@ final class AssistantModel {
 
     init() {
         hasKey = isReady(provider)
+        // Jot opens where the person left it: the last conversation comes back.
+        conversations = store.summaries()
+        if let last = conversations.first, let saved = store.load(last.id) {
+            restore(saved)
+        }
     }
 
     func model(for provider: AssistantProvider) -> String {
@@ -118,7 +127,13 @@ final class AssistantModel {
     /// results. Groq, OpenRouter and Cloudflare get them translated.
     private var history: [JSONValue] = []
     private var task: Task<Void, Never>?
+    /// The answer in progress, so one that was stopped and replaced can't touch the new one.
+    private var answerID = UUID()
     private let background = BackgroundAnswer()
+    private let store = ConversationStore()
+    /// True when the open conversation changed since it was last saved, so opening and closing
+    /// one without touching it doesn't move it to the top of the list.
+    private var hasUnsavedChanges = false
     /// Services whose model refused thinking summaries, for this session.
     private var noThoughts: Set<AssistantProvider> = []
 
@@ -136,6 +151,9 @@ final class AssistantModel {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isThinking else { return }
         messages.append(Message(role: .person, text: text))
+        // Saved at once, so the question is kept even if the app closes mid-answer.
+        hasUnsavedChanges = true
+        save()
         startAnswer(text, openPageID: openPageID, context: context)
     }
 
@@ -165,9 +183,15 @@ final class AssistantModel {
         // Keeps answering if the person switches apps; if iOS's time runs out first, the
         // answer stops cleanly and keeps what it has, with Try Again.
         background.begin { [weak self] in self?.stop() }
+        let id = UUID()
+        answerID = id
         task = Task {
             await answer(text, openPageID: openPageID, context: context, client: client)
+            // Another conversation took over while this one was being stopped: leave it be.
+            guard answerID == id else { return }
             isThinking = false
+            hasUnsavedChanges = true
+            save()
             if let reply = messages.last, reply.role == .jot, !reply.wasStopped {
                 await background.announce(reply.text)
             }
@@ -179,12 +203,64 @@ final class AssistantModel {
         task?.cancel()
     }
 
-    func clear() {
+    /// Starts an empty conversation. The current one stays saved, to open again later.
+    func startNewConversation() {
+        save()
+        reset()
+    }
+
+    /// Opens a saved conversation in place of the current one, which stays saved.
+    func openConversation(_ id: UUID) {
+        guard id != conversationID, let saved = store.load(id) else { return }
+        save()
+        reset()
+        restore(saved)
+    }
+
+    /// Removes a saved conversation for good. If it is the open one, Jot starts afresh.
+    func deleteConversation(_ id: UUID) {
+        store.delete(id)
+        if id == conversationID { reset() }
+        conversations = store.summaries()
+    }
+
+    private func reset() {
         task?.cancel()
+        answerID = UUID()
+        background.end()
         messages = []
         history = []
         undone = []
         isThinking = false
+        conversationID = UUID()
+        hasUnsavedChanges = false
+    }
+
+    /// Writes the open conversation to the device. An empty one isn't kept.
+    private func save() {
+        guard hasUnsavedChanges, !messages.isEmpty else { return }
+        hasUnsavedChanges = false
+        store.save(SavedConversation(
+            id: conversationID,
+            updatedAt: .now,
+            messages: messages.map(SavedMessage.init),
+            history: history,
+            undone: Array(undone)
+        ))
+        conversations = store.summaries()
+    }
+
+    private func restore(_ saved: SavedConversation) {
+        conversationID = saved.id
+        messages = saved.messages.map(\.message)
+        history = saved.history
+        undone = Set(saved.undone)
+        // The app closed before Jot answered: show it as stopped, so it can be asked again.
+        if messages.last?.role == .person {
+            var stopped = Message(role: .jot, text: "")
+            stopped.wasStopped = true
+            messages.append(stopped)
+        }
     }
 
     /// Removes what a card created. Returns the pages that went away, so they can be left.
@@ -196,6 +272,8 @@ final class AssistantModel {
         // Tell the model, so it doesn't speak of the page as if it were still there.
         history.append(["role": "user", "parts": [["text": .string("(I undid this: \(change.kind.rawValue) “\(change.pageTitle)”.)")]]])
         history.append(["role": "model", "parts": [["text": "Ok."]]])
+        hasUnsavedChanges = true
+        save()
         return removed
     }
 

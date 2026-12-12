@@ -22,6 +22,7 @@ struct AssistantPanel: View {
     @State private var draft = ""
     @State private var isEditingKey = false
     @State private var isShowingMoods = false
+    @State private var isShowingConversations = false
     /// A short mood after an answer: happy when Jot made something, sad when it stopped.
     @State private var afterglow: JotCat.Mood?
     @State private var afterglowTask: Task<Void, Never>?
@@ -48,7 +49,13 @@ struct AssistantPanel: View {
                 if assistant.messages.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.Space.xl) {
                         JotGreeting(mood: catMood)
-                        ExampleConversation()
+                        // The sample shows what Jot does until there are real conversations
+                        // to come back to.
+                        if assistant.conversations.isEmpty {
+                            ExampleConversation()
+                        } else {
+                            recentConversations
+                        }
                         suggestions
                     }
                     .transition(.opacity)
@@ -120,6 +127,10 @@ struct AssistantPanel: View {
         }
         .sheet(isPresented: $isShowingMoods) {
             JotMoodsSheet()
+        }
+        .sheet(isPresented: $isShowingConversations) {
+            ConversationsSheet()
+                .onDisappear { followLatest() }
         }
         .onChange(of: assistant.isThinking) { wasThinking, isThinking in
             guard wasThinking, !isThinking, let last = assistant.messages.last, last.role == .jot else { return }
@@ -222,7 +233,7 @@ struct AssistantPanel: View {
             HStack {
                 if !assistant.messages.isEmpty {
                     headerButton(glyph: .plus, label: "New Conversation") {
-                        withAnimation(.smooth(duration: 0.3)) { assistant.clear() }
+                        withAnimation(.smooth(duration: 0.3)) { assistant.startNewConversation() }
                         draft = ""
                     }
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
@@ -282,11 +293,16 @@ struct AssistantPanel: View {
     private var optionsMenu: some View {
         Menu {
             Button {
-                withAnimation(.smooth(duration: 0.3)) { assistant.clear() }
+                withAnimation(.smooth(duration: 0.3)) { assistant.startNewConversation() }
             } label: {
                 Label("New Conversation", glyph: .plus)
             }
             .disabled(assistant.messages.isEmpty)
+            Button {
+                isShowingConversations = true
+            } label: {
+                Label("Conversations", glyph: .clock)
+            }
             Button {
                 isEditingKey = true
             } label: {
@@ -319,6 +335,46 @@ struct AssistantPanel: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(label))
+    }
+
+    // MARK: - Recent conversations
+
+    /// The last few conversations, on the empty page, to pick one up again.
+    private var recentConversations: some View {
+        let recent = Array(assistant.conversations.prefix(3))
+        return VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack {
+                Text("Recent")
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+                    .textCase(.uppercase)
+                Spacer()
+                if assistant.conversations.count > recent.count {
+                    Button("See All") { isShowingConversations = true }
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.accent)
+                        .buttonStyle(.plain)
+                }
+            }
+            VStack(spacing: 0) {
+                ForEach(recent) { conversation in
+                    Button {
+                        withAnimation(.smooth(duration: 0.3)) { assistant.openConversation(conversation.id) }
+                        followLatest()
+                    } label: {
+                        ConversationRow(conversation: conversation)
+                            .padding(.horizontal, Theme.Space.m)
+                            .padding(.vertical, Theme.Space.s)
+                    }
+                    .buttonStyle(.plain)
+                    if conversation.id != recent.last?.id {
+                        Divider().overlay(Theme.line).padding(.leading, Theme.Space.m)
+                    }
+                }
+            }
+            .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line))
+        }
     }
 
     // MARK: - Suggestions

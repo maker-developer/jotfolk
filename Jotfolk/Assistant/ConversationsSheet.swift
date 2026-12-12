@@ -1,0 +1,105 @@
+import SwiftUI
+import JotfolkDesign
+
+/// Every conversation with Jot kept on this device, newest first. A tap opens one; a swipe
+/// deletes it.
+struct ConversationsSheet: View {
+    @Environment(AppModel.self) private var appModel
+    @Environment(\.dismiss) private var dismiss
+
+    private var assistant: AssistantModel { appModel.assistant }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if assistant.conversations.isEmpty {
+                    ContentUnavailableView {
+                        Label { Text("No conversations yet") } icon: { JotCat.image(size: 40) }
+                    } description: {
+                        Text("Your conversations with Jot stay on this device.")
+                    }
+                } else {
+                    List {
+                        ForEach(assistant.conversations) { conversation in
+                                Button {
+                                    assistant.openConversation(conversation.id)
+                                    dismiss()
+                                } label: {
+                                    ConversationRow(conversation: conversation, isCurrent: conversation.id == assistant.conversationID)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(assistant.isThinking)
+                                .listRowBackground(Color.clear)
+                                .swipeActions {
+                                    Button(role: .destructive) {
+                                        withAnimation { assistant.deleteConversation(conversation.id) }
+                                    } label: {
+                                        Label("Delete", glyph: .trash)
+                                    }
+                                }
+                        }
+                        Text("Your conversations with Jot stay on this device.")
+                            .font(.jfLabel)
+                            .foregroundStyle(Theme.graphite)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                }
+            }
+            .background(Theme.page)
+            .navigationTitle(Text("Conversations"))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            #if os(macOS)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            #endif
+        }
+        #if os(macOS)
+        .frame(width: 460, height: 560)
+        #endif
+    }
+}
+
+/// A conversation in a list: what was asked, the start of Jot's answer, and when.
+struct ConversationRow: View {
+    let conversation: ConversationSummary
+    var isCurrent = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.Space.m) {
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(conversation.title.isEmpty ? String(localized: "Untitled") : conversation.title)
+                    .font(.jfBody.weight(.medium))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                if !conversation.preview.isEmpty {
+                    Text(conversation.preview)
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.graphite)
+                        .lineLimit(2)
+                }
+            }
+            Spacer(minLength: Theme.Space.s)
+            VStack(alignment: .trailing, spacing: Theme.Space.xs) {
+                Text(conversation.updatedAt, format: .relative(presentation: .named, unitsStyle: .abbreviated))
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+                if isCurrent {
+                    Circle()
+                        .fill(Theme.accent)
+                        .frame(width: 7, height: 7)
+                        .accessibilityLabel(Text("Current conversation"))
+                }
+            }
+        }
+        .padding(.vertical, Theme.Space.xs)
+        .contentShape(.rect)
+    }
+}
