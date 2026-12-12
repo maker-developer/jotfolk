@@ -62,6 +62,7 @@ struct TrashView: View {
         }
         .confirmationDialog("Empty the trash?", isPresented: $isConfirmingEmpty, titleVisibility: .visible) {
             Button("Empty Trash", role: .destructive) {
+                Sounds.delete()
                 withAnimation { repository.emptyTrash() }
             }
             Button("Cancel", role: .cancel) {}
@@ -88,6 +89,7 @@ struct TrashView: View {
             .buttonStyle(.bordered)
             Menu {
                 Button("Delete Permanently", role: .destructive) {
+                    Sounds.delete()
                     withAnimation { repository.deletePermanently(page) }
                 }
             } label: {

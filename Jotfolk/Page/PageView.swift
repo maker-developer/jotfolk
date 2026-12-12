@@ -410,6 +410,7 @@ struct PageView: View {
                 Divider()
                 Button(role: .destructive) {
                     appModel.leave(pageIDs: page.subtreeIDs)
+                    Sounds.delete()
                     repository.trash(page)
                 } label: {
                     Label("Move to Trash", glyph: .trash)

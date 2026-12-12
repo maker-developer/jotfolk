@@ -32,7 +32,7 @@ struct ConversationsSheet: View {
                                 .listRowBackground(Color.clear)
                                 .swipeActions {
                                     Button(role: .destructive) {
-                                        withAnimation { assistant.deleteConversation(conversation.id) }
+                                        Sounds.delete(); withAnimation { assistant.deleteConversation(conversation.id) }
                                     } label: {
                                         Label("Delete", glyph: .trash)
                                     }

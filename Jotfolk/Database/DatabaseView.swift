@@ -149,6 +149,7 @@ struct DatabaseView: View {
             if canDelete {
                 Button(role: .destructive) {
                     if selectedViewID == view.uuid { selectedViewID = nil }
+                    Sounds.delete()
                     repository.deleteView(view)
                 } label: { Label("Delete View", glyph: .trash) }
             }
@@ -236,7 +237,7 @@ struct DatabaseTable: View {
             titleVisibility: .visible
         ) {
             Button("Delete Property", role: .destructive) {
-                if let confirmingDelete { withAnimation(.snappy) { repository.deleteProperty(confirmingDelete) } }
+                if let confirmingDelete { Sounds.delete(); withAnimation(.snappy) { repository.deleteProperty(confirmingDelete) } }
             }
         } message: {
             Text("Its values in every row are deleted too.")
@@ -338,6 +339,7 @@ struct DatabaseTable: View {
         .contextMenu {
             Button { onOpen(row) } label: { Label("Open", glyph: .fileText) }
             Button(role: .destructive) {
+                Sounds.delete()
                 withAnimation(.snappy) { repository.deleteRow(row) }
             } label: { Label("Delete", glyph: .trash) }
         }
@@ -491,6 +493,7 @@ struct DatabaseBoard: View {
         .contextMenu {
             Button { onOpen(row) } label: { Label("Open", glyph: .fileText) }
             Button(role: .destructive) {
+                Sounds.delete()
                 withAnimation(.snappy) { repository.deleteRow(row) }
             } label: { Label("Delete", glyph: .trash) }
         }

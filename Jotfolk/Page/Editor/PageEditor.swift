@@ -418,6 +418,7 @@ final class PageEditor {
 
     func delete(_ block: Block) {
         if focusedBlockID == block.uuid || tableCell?.blockID == block.uuid { dismissKeyboard() }
+        Sounds.delete()
         repository?.deleteBlock(block)
     }
 
@@ -646,12 +647,14 @@ final class PageEditor {
     }
 
     func deleteTableRow(_ cell: TableCell) {
+        Sounds.delete()
         guard let block = table(of: cell), block.table.rowCount > 1 else { return }
         editTable(block) { $0.removeRow(at: cell.row) }
         tableCellToFocus = TableCell(blockID: cell.blockID, row: min(cell.row, block.table.rowCount - 1), column: cell.column)
     }
 
     func deleteTableColumn(_ cell: TableCell) {
+        Sounds.delete()
         guard let block = table(of: cell), block.table.columnCount > 1 else { return }
         editTable(block) { $0.removeColumn(at: cell.column) }
         tableCellToFocus = TableCell(blockID: cell.blockID, row: cell.row, column: min(cell.column, block.table.columnCount - 1))

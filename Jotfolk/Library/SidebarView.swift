@@ -207,6 +207,7 @@ struct SidebarView: View {
     private func trash(_ page: Page) {
         // Leave the page if it (or an ancestor of it) is being trashed.
         appModel.leave(pageIDs: page.subtreeIDs)
+        Sounds.delete()
         withAnimation {
             repository.trash(page)
         }

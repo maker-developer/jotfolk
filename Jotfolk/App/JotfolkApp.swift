@@ -20,6 +20,7 @@ struct JotfolkApp: App {
         // pages can't be undone away).
         container.mainContext.undoManager = UndoManager()
         PageRepository(context: container.mainContext).purgeTrash(olderThan: 30)
+        Sounds.prepare()
         ReminderScheduler.shared.start(container: container, appModel: appModel)
     }
 

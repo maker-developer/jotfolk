@@ -212,7 +212,7 @@ struct TemplatesSheet: View {
                     }
                     ForEach(store.own) { row($0) }
                         .onDelete { offsets in
-                            for index in offsets { store.delete(store.own[index]) }
+                            Sounds.delete(); for index in offsets { store.delete(store.own[index]) }
                         }
                 } header: {
                     Text("My Templates")
