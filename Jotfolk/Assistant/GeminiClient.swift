@@ -6,7 +6,8 @@ import JotfolkCore
 ///
 /// Each streamed piece is a raw `JSONValue` part (text, thought summary, function call or
 /// thought signature). The caller joins them with `StreamedTurn` and sends the joined turn back
-/// unchanged, which keeps the model's thought signatures intact between tool calls.
+/// unchanged, which keeps the model's thought signatures intact between tool calls. The
+/// request's token count comes last, as a `TokenUsage` part.
 nonisolated struct GeminiClient: Sendable {
     static let defaultModel = AssistantProvider.gemini.defaultModel
     private static let offlineCodes: Set<URLError.Code> = [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost]
@@ -35,6 +36,8 @@ nonisolated struct GeminiClient: Sendable {
                     }
 
                     var sawPart = false
+                    // Every chunk repeats the running count; the last one is the request's.
+                    var usage: TokenUsage?
                     for try await line in bytes.lines {
                         guard line.hasPrefix("data:") else { continue }
                         let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
@@ -43,6 +46,7 @@ nonisolated struct GeminiClient: Sendable {
                             throw AssistantFailure.server(.gemini, error["message"]?.stringValue ?? "?")
                         }
                         if json["promptFeedback"]?["blockReason"] != nil { throw AssistantFailure.blocked(.gemini) }
+                        if let reported = TokenUsage(gemini: json["usageMetadata"]) { usage = reported }
                         let candidate = json["candidates"]?.arrayValue?.first
                         for part in candidate?["content"]?["parts"]?.arrayValue ?? [] {
                             sawPart = true
@@ -51,6 +55,7 @@ nonisolated struct GeminiClient: Sendable {
                         if !sawPart, candidate?["finishReason"]?.stringValue == "SAFETY" { throw AssistantFailure.blocked(.gemini) }
                     }
                     guard sawPart else { throw AssistantFailure.empty(.gemini) }
+                    if let usage { continuation.yield(usage.part) }
                     continuation.finish()
                 } catch let error as URLError where Self.offlineCodes.contains(error.code) {
                     continuation.finish(throwing: AssistantFailure.offline)

@@ -5086,6 +5086,516 @@
           }
         }
       }
+    },
+    "the to-do": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "la tarea"
+          }
+        }
+      }
+    },
+    "Checking off “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcando «%@»"
+          }
+        }
+      }
+    },
+    "Changing “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiando «%@»"
+          }
+        }
+      }
+    },
+    "Moving “%@” to the Trash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moviendo «%@» a la Papelera"
+          }
+        }
+      }
+    },
+    "Moving a page to the Trash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moviendo una página a la Papelera"
+          }
+        }
+      }
+    },
+    "Or write your answer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O escribe tu respuesta"
+          }
+        }
+      }
+    },
+    "Or tell Jot something else": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O dile otra cosa a Jot"
+          }
+        }
+      }
+    },
+    "Moved “%@” to the Trash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moví «%@» a la Papelera"
+          }
+        }
+      }
+    },
+    "You can restore it from the Trash for 30 days.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes recuperarla desde la Papelera durante 30 días."
+          }
+        }
+      }
+    },
+    "Changed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiada"
+          }
+        }
+      }
+    },
+    "%@ tokens": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tokens"
+          }
+        }
+      }
+    },
+    "Skip": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omitir"
+          }
+        }
+      }
+    },
+    "Needed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta"
+          }
+        }
+      }
+    },
+    "Check this": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa esto"
+          }
+        }
+      }
+    },
+    "Choose a Date": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir fecha"
+          }
+        }
+      }
+    },
+    "Choose a Time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir hora"
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar"
+          }
+        }
+      }
+    },
+    "Always Allow": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir siempre"
+          }
+        }
+      }
+    },
+    "Jot won't ask again for this kind of change in this conversation.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot no volverá a preguntar por este tipo de cambio en esta conversación."
+          }
+        }
+      }
+    },
+    "Don't Allow": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No permitir"
+          }
+        }
+      }
+    },
+    "Allow": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitir"
+          }
+        }
+      }
+    },
+    "Answer below, or write your own.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Responde abajo o escribe tu respuesta."
+          }
+        }
+      }
+    },
+    "Skipped": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Omitida"
+          }
+        }
+      }
+    },
+    "Allowed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitido"
+          }
+        }
+      }
+    },
+    "Not allowed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No permitido"
+          }
+        }
+      }
+    },
+    "Waiting for your OK": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando tu permiso"
+          }
+        }
+      }
+    },
+    "Sent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado"
+          }
+        }
+      }
+    },
+    "Add 1 block to “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir 1 bloque a «%@»"
+          }
+        }
+      }
+    },
+    "Add %lld blocks to “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir %lld bloques a «%@»"
+          }
+        }
+      }
+    },
+    "Check off “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcar como hecha «%@»"
+          }
+        }
+      }
+    },
+    "Reopen “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver a abrir «%@»"
+          }
+        }
+      }
+    },
+    "Change the to-do “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar la tarea «%@»"
+          }
+        }
+      }
+    },
+    "Move “%@” to the Trash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover «%@» a la Papelera"
+          }
+        }
+      }
+    },
+    "It's not the page you have open.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No es la página que tienes abierta."
+          }
+        }
+      }
+    },
+    "Mark as done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcar como hecha"
+          }
+        }
+      }
+    },
+    "Mark as not done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcar como pendiente"
+          }
+        }
+      }
+    },
+    "Rename to “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar el texto a «%@»"
+          }
+        }
+      }
+    },
+    "Due %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para el %@"
+          }
+        }
+      }
+    },
+    "Remove the due date": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar la fecha"
+          }
+        }
+      }
+    },
+    "Remind at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisar a las %@"
+          }
+        }
+      }
+    },
+    "Remove the reminder": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar el aviso"
+          }
+        }
+      }
+    },
+    "In “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En «%@»"
+          }
+        }
+      }
+    },
+    "With its subpage.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con su subpágina."
+          }
+        }
+      }
+    },
+    "With its %lld subpages.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con sus %lld subpáginas."
+          }
+        }
+      }
+    },
+    "Last 7 Days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Últimos 7 días"
+          }
+        }
+      }
+    },
+    "This Conversation": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta conversación"
+          }
+        }
+      }
+    },
+    "Reset Counter": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reiniciar contador"
+          }
+        }
+      }
+    },
+    "Reset the token counter?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Reiniciar el contador de tokens?"
+          }
+        }
+      }
+    },
+    "Usage": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uso"
+          }
+        }
+      }
+    },
+    "Tokens as each service reports them: what Jot reads (your notes and the conversation) and what it writes, thinking included. Counted on this device only.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tokens según los informa cada servicio: lo que Jot lee (tus notas y la conversación) y lo que escribe, razonamiento incluido. Se cuentan solo en este dispositivo."
+          }
+        }
+      }
+    },
+    "%@ in · %@ out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ de entrada · %@ de salida"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

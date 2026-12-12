@@ -1,4 +1,5 @@
 import SwiftUI
+import JotfolkCore
 import JotfolkDesign
 
 /// Jot's settings: which AI service it uses, and each one's key and model. Keys go to the
@@ -110,6 +111,8 @@ struct AssistantKeySheet: View {
                     Text("Leave it empty to use \(provider.defaultModel).")
                 }
 
+                UsageSection(assistant: assistant)
+
                 if isSaved {
                     Section {
                         Button("Remove Key", role: .destructive) {
@@ -184,5 +187,56 @@ struct AssistantKeySheet: View {
         }
         assistant.provider = provider
         dismiss()
+    }
+}
+
+/// How many tokens Jot used: today, this week and in the open conversation, as each service
+/// reports them. To learn what Jot costs before setting the limits of each plan.
+private struct UsageSection: View {
+    let assistant: AssistantModel
+    @State private var isConfirmingReset = false
+
+    var body: some View {
+        Section {
+            row("Today", assistant.usageToday)
+            row("Last 7 Days", assistant.usageThisWeek)
+            row("This Conversation", assistant.conversationUsage)
+            let services = assistant.usageLedger.services(on: .today())
+            if services.count > 1 {
+                ForEach(services.indices, id: \.self) { index in
+                    let entry = services[index]
+                    row(LocalizedStringKey(AssistantProvider(rawValue: entry.service)?.name ?? entry.service), entry.usage, isDetail: true)
+                }
+            }
+            Button("Reset Counter", role: .destructive) { isConfirmingReset = true }
+                .disabled(assistant.usageThisWeek.isEmpty && assistant.usageLedger.days.isEmpty)
+                .confirmationDialog("Reset the token counter?", isPresented: $isConfirmingReset) {
+                    Button("Reset Counter", role: .destructive) { assistant.resetUsage() }
+                }
+        } header: {
+            Text("Usage")
+        } footer: {
+            Text("Tokens as each service reports them: what Jot reads (your notes and the conversation) and what it writes, thinking included. Counted on this device only.")
+        }
+    }
+
+    private func row(_ title: LocalizedStringKey, _ usage: TokenUsage, isDetail: Bool = false) -> some View {
+        LabeledContent {
+            VStack(alignment: .trailing, spacing: Theme.Space.xxs) {
+                Text(usage.total.formatted())
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.ink)
+                if !usage.isEmpty {
+                    Text("\(usage.input.formatted()) in · \(usage.output.formatted()) out")
+                        .font(.jfLabel)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.graphite)
+                }
+            }
+        } label: {
+            Text(title)
+                .foregroundStyle(isDetail ? Theme.graphite : Theme.ink)
+                .padding(.leading, isDetail ? Theme.Space.l : 0)
+        }
     }
 }

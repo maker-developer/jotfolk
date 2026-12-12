@@ -12,6 +12,10 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
         case addedBlocks
         /// One to-do added to a page.
         case addedTask
+        /// An existing to-do checked off, reopened, renamed or moved to another day.
+        case updatedTask
+        /// A page moved to the Trash, with its subpages.
+        case trashedPage
     }
 
     public let id: UUID
@@ -25,6 +29,9 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
     public var reminder: ReminderTime?
     public var createdPageIDs: [UUID]
     public var createdBlockIDs: [UUID]
+    /// For `updatedTask`: the to-do and how it was before, to put it back.
+    public var blockID: UUID?
+    public var previous: TaskSnapshot?
 
     public init(
         id: UUID = UUID(),
@@ -35,7 +42,9 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
         due: DueDay? = nil,
         reminder: ReminderTime? = nil,
         createdPageIDs: [UUID] = [],
-        createdBlockIDs: [UUID] = []
+        createdBlockIDs: [UUID] = [],
+        blockID: UUID? = nil,
+        previous: TaskSnapshot? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -46,6 +55,25 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
         self.reminder = reminder
         self.createdPageIDs = createdPageIDs
         self.createdBlockIDs = createdBlockIDs
+        self.blockID = blockID
+        self.previous = previous
+    }
+}
+
+/// A to-do as it was before Jot changed it, stored in the forms the block keeps.
+public struct TaskSnapshot: Codable, Hashable, Sendable {
+    public var text: String
+    public var isChecked: Bool
+    public var due: String?
+    public var reminder: String?
+    public var repeatRule: String?
+
+    public init(text: String, isChecked: Bool, due: String? = nil, reminder: String? = nil, repeatRule: String? = nil) {
+        self.text = text
+        self.isChecked = isChecked
+        self.due = due
+        self.reminder = reminder
+        self.repeatRule = repeatRule
     }
 }
 
@@ -88,7 +116,51 @@ public struct AssistantTools {
         case "create_page": createPage(args)
         case "add_blocks": addBlocks(args)
         case "create_task": createTask(args)
+        case "update_task": updateTask(args)
+        case "trash_page": trashPage(args)
         default: Outcome(response: ["error": .string("Unknown tool \(name).")])
+        }
+    }
+
+    /// What the person is asked before a call runs, or `nil` when it can go ahead: reading,
+    /// creating and adding to the open page don't ask; changing a to-do, adding to another
+    /// page and moving a page to the Trash do. A call that would fail anyway doesn't ask: it
+    /// runs and returns its error.
+    public func permission(for name: String, _ args: JSONValue, alwaysAllowed: Set<String> = []) -> AssistantPermissionRequest? {
+        switch AssistantPermission.effect(ofTool: name) {
+        case .read, .ask, .create:
+            return nil
+        case .add:
+            guard let page = findPage(args["page"]?.stringValue) ?? openPage else { return nil }
+            let count = min(args["blocks"]?.arrayValue?.count ?? 0, 200)
+            guard count > 0,
+                  AssistantPermission.needsPermission(tool: name, targetsOpenPage: page.uuid == openPage?.uuid, alwaysAllowed: alwaysAllowed)
+            else { return nil }
+            return AssistantPermissionRequest(tool: name, action: .addToPage, target: page.title, count: count)
+        case .change:
+            guard name == "update_task",
+                  AssistantPermission.needsPermission(tool: name, targetsOpenPage: false, alwaysAllowed: alwaysAllowed),
+                  case .success(let block) = findTask(args["task"]?.stringValue, page: args["page"]?.stringValue),
+                  case .success(let changes) = taskChanges(block, args), !changes.isEmpty
+            else { return nil }
+            return AssistantPermissionRequest(
+                tool: name,
+                action: .updateTask,
+                target: block.plainText,
+                place: block.page?.title ?? "",
+                changes: changes
+            )
+        case .remove:
+            guard let page = findPage(args["page"]?.stringValue), page.kind != .row else { return nil }
+            var subpages = 0
+            func count(_ page: Page) {
+                for child in page.visibleChildren {
+                    subpages += 1
+                    count(child)
+                }
+            }
+            count(page)
+            return AssistantPermissionRequest(tool: name, action: .trashPage, target: page.title, count: subpages)
         }
     }
 
@@ -96,6 +168,20 @@ public struct AssistantTools {
     /// leave them if they are open.
     @discardableResult
     public func undo(_ change: AssistantChange) -> Set<UUID> {
+        switch change.kind {
+        case .updatedTask:
+            if let id = change.blockID, let block = block(with: id), let previous = change.previous {
+                restore(block, to: previous)
+            }
+            return []
+        case .trashedPage:
+            if let page = repository.page(with: change.pageID), page.isTrashed {
+                repository.restore(page)
+            }
+            return []
+        case .createdPage, .addedBlocks, .addedTask:
+            break
+        }
         var removedPages = Set<UUID>()
         for id in change.createdPageIDs {
             if let page = repository.page(with: id) {
@@ -146,8 +232,11 @@ public struct AssistantTools {
 
     // MARK: - Declarations
 
-    /// The function declarations sent to the model, in the Gemini `functionDeclarations` form.
-    nonisolated public static let declarations: JSONValue = [
+    /// The function declarations sent to the model, in the Gemini `functionDeclarations` form:
+    /// the note tools, then Jot's questions.
+    nonisolated public static let declarations: JSONValue = .array((noteDeclarations.arrayValue ?? []) + AssistantQuestion.declarations)
+
+    nonisolated private static let noteDeclarations: JSONValue = [
         [
             "name": "search_notes",
             "description": "Searches the person's pages by title and text. Returns up to 8 pages with id, path and a matching snippet.",
@@ -216,6 +305,31 @@ public struct AssistantTools {
                     "repeat": ["type": "string", "description": "daily, weekdays, weekly or monthly (weekly and monthly keep the due day's weekday or day of the month)."],
                 ],
                 "required": ["text"],
+            ],
+        ],
+        [
+            "name": "update_task",
+            "description": "Changes an existing to-do: checks it off or reopens it, renames it, or moves its due day or reminder. The app asks the person first. Checking off a repeating to-do moves it to its next day.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "task": ["type": "string", "description": "The to-do's id from list_tasks, or its exact text."],
+                    "page": ["type": "string", "description": "Optional page id, to tell apart to-dos with the same text."],
+                    "done": ["type": "boolean"],
+                    "text": ["type": "string", "description": "New text."],
+                    "due": ["type": "string", "description": "New due day, yyyy-MM-dd; an empty string removes it."],
+                    "reminder": ["type": "string", "description": "New reminder time, HH:mm; an empty string removes it."],
+                ],
+                "required": ["task"],
+            ],
+        ],
+        [
+            "name": "trash_page",
+            "description": "Moves a page and its subpages to the Trash, where they can be restored for 30 days. Only when the person asks to delete or remove a page. The app asks the person first.",
+            "parameters": [
+                "type": "object",
+                "properties": ["page": ["type": "string", "description": "The page id."]],
+                "required": ["page"],
             ],
         ],
     ]
@@ -299,6 +413,7 @@ public struct AssistantTools {
         }
         let tasks: [JSONValue] = sorted.prefix(60).map { block in
             var entry: [String: JSONValue] = [
+                "id": .string(block.uuid.uuidString),
                 "text": .string(block.plainText),
                 "due": .string(block.dueDay!.string),
                 "done": .bool(block.isChecked),
@@ -418,8 +533,177 @@ public struct AssistantTools {
         return Outcome(response: .object(response), change: change)
     }
 
+    func updateTask(_ args: JSONValue) -> Outcome {
+        let block: Block
+        switch findTask(args["task"]?.stringValue, page: args["page"]?.stringValue) {
+        case .success(let found): block = found
+        case .failure(let failure): return Outcome(response: failure.response)
+        }
+        let changes: [String: String]
+        switch taskChanges(block, args) {
+        case .success(let found): changes = found
+        case .failure(let failure): return Outcome(response: failure.response)
+        }
+        guard !changes.isEmpty else {
+            return Outcome(response: ["error": "Nothing to change: give done, text, due or reminder with a new value."])
+        }
+        let previous = snapshot(of: block)
+        if let text = changes["text"] { repository.setText(block, text) }
+        if let due = changes["due"] { repository.setDue(block, DueDay(string: due)) }
+        if let reminder = changes["reminder"] {
+            repository.setReminder(block, ReminderTime(string: reminder), now: now, calendar: calendar)
+        }
+        if let done = changes["done"], (done == "true") != block.isChecked {
+            repository.toggleDone(block, today: today, calendar: calendar)
+        }
+        let page = block.page
+        let change = AssistantChange(
+            kind: .updatedTask,
+            pageID: page?.uuid ?? UUID(),
+            pageTitle: page?.title ?? "",
+            detail: block.plainText,
+            due: block.dueDay,
+            reminder: block.reminderTime,
+            blockID: block.uuid,
+            previous: previous
+        )
+        var response: [String: JSONValue] = [
+            "id": .string(block.uuid.uuidString),
+            "text": .string(block.plainText),
+            "done": .bool(block.isChecked),
+        ]
+        if let day = block.dueDay { response["due"] = .string(day.string) }
+        if let time = block.reminderTime { response["reminder"] = .string(time.string) }
+        return Outcome(response: .object(response), change: change)
+    }
+
+    func trashPage(_ args: JSONValue) -> Outcome {
+        guard let page = findPage(args["page"]?.stringValue) else {
+            return Outcome(response: ["error": "No page matches that id or title."])
+        }
+        guard page.kind != .row else {
+            return Outcome(response: ["error": "That is a database row; it can't be trashed from here."])
+        }
+        repository.trash(page)
+        let change = AssistantChange(kind: .trashedPage, pageID: page.uuid, pageTitle: page.title)
+        return Outcome(response: ["trashed_page_id": .string(page.uuid.uuidString), "restorable_days": 30], change: change)
+    }
+
     /// The page new to-dos go to when nothing else fits.
     static let tasksPageTitle = "Tareas"
+
+    // MARK: - To-dos
+
+    struct ToolFailure: Error {
+        var response: JSONValue
+        init(_ message: String, candidates: [JSONValue] = []) {
+            var object: [String: JSONValue] = ["error": .string(message)]
+            if !candidates.isEmpty { object["candidates"] = .array(candidates) }
+            response = .object(object)
+        }
+    }
+
+    /// A to-do by id, else by its text: the exact text first, then text that contains the
+    /// words, preferring the given page and then the open one. Several equally good matches
+    /// are an error that lists them, so the model can pick one by id.
+    func findTask(_ reference: String?, page pageReference: String?) -> Result<Block, ToolFailure> {
+        let reference = (reference ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !reference.isEmpty else { return .failure(ToolFailure("Say which to-do: its id or text.")) }
+        if let id = UUID(uuidString: reference) {
+            guard let block = block(with: id), block.type == .todo, let page = block.page, !page.isTrashed else {
+                return .failure(ToolFailure("No to-do has that id."))
+            }
+            return .success(block)
+        }
+        var scope: Page?
+        if let pageReference, !pageReference.isEmpty {
+            guard let found = findPage(pageReference) else { return .failure(ToolFailure("No page matches that id or title.")) }
+            scope = found
+        }
+        let todo = BlockType.todo.rawValue
+        let blocks = ((try? repository.context.fetch(FetchDescriptor<Block>(predicate: #Predicate { $0.typeRaw == todo }))) ?? [])
+            .filter { block in
+                guard let page = block.page, !page.isTrashed else { return false }
+                return scope.map { page.uuid == $0.uuid } ?? true
+            }
+        let folded = Self.fold(reference)
+        var matches = blocks.filter { Self.fold($0.plainText) == folded }
+        if matches.isEmpty {
+            let terms = folded.split(separator: " ").map(String.init)
+            matches = blocks.filter { block in
+                let text = Self.fold(block.plainText)
+                return terms.allSatisfy { text.contains($0) }
+            }
+        }
+        if matches.count > 1, let open = openPage {
+            let onOpen = matches.filter { $0.page?.uuid == open.uuid }
+            if !onOpen.isEmpty { matches = onOpen }
+        }
+        if matches.count > 1 {
+            // The same text checked and unchecked: the open one is meant.
+            let open = matches.filter { !$0.isChecked }
+            if open.count == 1 { matches = open }
+        }
+        switch matches.count {
+        case 0:
+            return .failure(ToolFailure("No to-do matches that text. Use list_tasks or read_page to find it."))
+        case 1:
+            return .success(matches[0])
+        default:
+            let candidates: [JSONValue] = matches.prefix(8).map { block in
+                [
+                    "id": .string(block.uuid.uuidString),
+                    "text": .string(block.plainText),
+                    "page": .string(block.page?.title ?? ""),
+                    "done": .bool(block.isChecked),
+                ]
+            }
+            return .failure(ToolFailure("Several to-dos match; call again with one of these ids.", candidates: candidates))
+        }
+    }
+
+    /// What `update_task` would change, by name, with only the values that differ from now.
+    func taskChanges(_ block: Block, _ args: JSONValue) -> Result<[String: String], ToolFailure> {
+        var changes: [String: String] = [:]
+        if let done = args["done"]?.boolValue, done != block.isChecked {
+            changes["done"] = done ? "true" : "false"
+        }
+        if let text = args["text"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty, text != block.plainText {
+            changes["text"] = text
+        }
+        if let dueText = args["due"]?.stringValue?.trimmingCharacters(in: .whitespaces) {
+            if !dueText.isEmpty, DueDay(string: dueText) == nil { return .failure(ToolFailure("Due must be yyyy-MM-dd, or empty to remove it.")) }
+            if dueText != (block.dueDay?.string ?? "") { changes["due"] = dueText }
+        }
+        if let reminderText = args["reminder"]?.stringValue?.trimmingCharacters(in: .whitespaces) {
+            let time = ReminderTime(string: reminderText)
+            if !reminderText.isEmpty, time == nil { return .failure(ToolFailure("Reminder must be HH:mm, or empty to remove it.")) }
+            if (time?.string ?? "") != (block.reminderTime?.string ?? "") { changes["reminder"] = time?.string ?? "" }
+        }
+        return .success(changes)
+    }
+
+    private func snapshot(of block: Block) -> TaskSnapshot {
+        TaskSnapshot(
+            text: block.plainText,
+            isChecked: block.isChecked,
+            due: block.dueDay?.string,
+            reminder: block.reminderTime?.string,
+            repeatRule: block.repeatRule?.string
+        )
+    }
+
+    /// Puts a to-do back the way it was before Jot changed it.
+    private func restore(_ block: Block, to previous: TaskSnapshot) {
+        if block.plainText != previous.text { repository.setText(block, previous.text) }
+        if block.isChecked != previous.isChecked { repository.setChecked(block, previous.isChecked) }
+        // Straight onto the block: the setters would fill in a day for a reminder or a repeat.
+        block.dueDay = previous.due.flatMap(DueDay.init(string:))
+        block.reminderTime = previous.reminder.flatMap(ReminderTime.init(string:))
+        block.repeatRule = previous.repeatRule.flatMap(RepeatRule.init(string:))
+        block.updatedAt = .now
+        if let page = block.page { repository.refreshPlainText(of: page) }
+    }
 
     // MARK: - Helpers
 

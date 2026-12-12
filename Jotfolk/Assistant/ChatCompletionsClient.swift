@@ -6,7 +6,9 @@ import JotfolkCore
 /// streaming the answer as it is written.
 ///
 /// Jot's history stays in the Gemini format; `ChatCompletions` translates it on the way out and
-/// turns the streamed chunks back into Gemini parts, so the rest of Jot doesn't change.
+/// turns the streamed chunks back into Gemini parts, so the rest of Jot doesn't change. The
+/// request's token count, when the service reports it (Groq and OpenRouter do on their own),
+/// comes last as a `TokenUsage` part.
 nonisolated struct ChatCompletionsClient: Sendable {
     private static let offlineCodes: Set<URLError.Code> = [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost]
 
@@ -54,6 +56,7 @@ nonisolated struct ChatCompletionsClient: Sendable {
                         continuation.yield(part)
                     }
                     guard sawPart else { throw AssistantFailure.empty(provider) }
+                    if let usage = reader.usage { continuation.yield(usage.part) }
                     continuation.finish()
                 } catch let error as URLError where Self.offlineCodes.contains(error.code) {
                     continuation.finish(throwing: AssistantFailure.offline)
@@ -81,6 +84,8 @@ nonisolated struct ChatCompletionsClient: Sendable {
         case .openRouter:
             // One setting for every model; models that can't reason ignore it.
             if includeThoughts { body["reasoning"] = ["effort": "low"] }
+            // The token count in the last chunk, for Jot's usage counter.
+            body["usage"] = ["include": true]
         case .cloudflare:
             // Workers AI streams the reasoning of models that think (GLM, GPT-OSS) on its own;
             // a short effort keeps answers quick and saves the free daily Neurons.

@@ -175,6 +175,17 @@ struct AssistantPanel: View {
         .onChange(of: assistant.changeCount) { old, new in
             if new > old { Sounds.play(.create) }
         }
+        // A page Jot moved to the Trash can't stay open.
+        .onChange(of: assistant.trashedPages) { _, ids in
+            if !ids.isEmpty { appModel.leave(pageIDs: ids) }
+        }
+        // A question or permission appeared where the person types: keep it in view.
+        .onChange(of: assistant.openRequest != nil) { _, isOpen in
+            if isOpen {
+                isFieldFocused = false
+                followLatest()
+            }
+        }
         // Anything the person does, or Jot starting to work, keeps it awake.
         .onChange(of: draft) { noteActivity() }
         .onChange(of: isFieldFocused) { noteActivity() }
@@ -532,11 +543,58 @@ struct AssistantPanel: View {
         assistant.hasKey && !assistant.isThinking && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// What Jot waits on (options, a form or a permission), then the field. The field stays
+    /// usable, so the person can always answer in their own words instead.
+    private var inputBar: some View {
+        VStack(spacing: Theme.Space.s) {
+            if let request = assistant.openRequest {
+                RequestPanel(request: request, onReply: reply)
+                    // A new question starts with its own empty state.
+                    .id(request)
+                    .transition(.opacity.combined(with: .offset(y: 12)))
+            }
+            field
+        }
+        .animation(.smooth(duration: 0.3), value: assistant.openRequest)
+        // Floats above the bar without making it taller, so nothing moves when it shows.
+        .overlay(alignment: .top) {
+            if !isFollowing, !assistant.messages.isEmpty {
+                jumpToLatestButton
+                    .offset(y: -(Self.buttonSize + Theme.Space.s))
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth(duration: 0.2), value: isFollowing)
+        .padding(.horizontal, Theme.Space.m)
+        .padding(.top, Self.fadeHeight)
+        .padding(.bottom, Theme.Space.m)
+        // Solid paper behind the field down to the screen's edge, with a short fade on top:
+        // words scrolling down melt away before they reach the field and never show under it.
+        .background {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Self.fadeHeight)
+                Theme.page
+            }
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+        }
+    }
+
+    /// The field's words, which change while Jot waits on something.
+    private var fieldPrompt: LocalizedStringKey {
+        switch assistant.openRequest {
+        case .question: "Or write your answer"
+        case .permission: "Or tell Jot something else"
+        case nil: "Ask Jot"
+        }
+    }
+
     /// The field and its button. The button sits in a circle inset by the same 6 points on
     /// the top, right and bottom, so with one line of text the bar is a perfect capsule.
-    private var inputBar: some View {
+    private var field: some View {
         HStack(alignment: .bottom, spacing: Theme.Space.s) {
-            TextField("Ask Jot", text: $draft, axis: .vertical)
+            TextField(fieldPrompt, text: $draft, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.jfBody)
                 .lineLimit(1...5)
@@ -582,29 +640,6 @@ struct AssistantPanel: View {
         .padding(.leading, Theme.Space.l)
         .padding(.trailing, Self.inset)
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Self.buttonSize / 2 + Self.inset, style: .continuous))
-        // Floats above the field without making the bar taller, so nothing moves when it shows.
-        .overlay(alignment: .top) {
-            if !isFollowing, !assistant.messages.isEmpty {
-                jumpToLatestButton
-                    .offset(y: -(Self.buttonSize + Theme.Space.s))
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
-            }
-        }
-        .animation(.smooth(duration: 0.2), value: isFollowing)
-        .padding(.horizontal, Theme.Space.m)
-        .padding(.top, Self.fadeHeight)
-        .padding(.bottom, Theme.Space.m)
-        // Solid paper behind the field down to the screen's edge, with a short fade on top:
-        // words scrolling down melt away before they reach the field and never show under it.
-        .background {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom)
-                    .frame(height: Self.fadeHeight)
-                Theme.page
-            }
-            .ignoresSafeArea(edges: .bottom)
-            .allowsHitTesting(false)
-        }
     }
 
     /// The fade above the field. It sits inside the bar, below the conversation's own bottom
@@ -648,6 +683,15 @@ struct AssistantPanel: View {
         followLatest()
     }
 
+    /// Answers what Jot waits on: an option, the form, or the permission.
+    private func reply(_ reply: AssistantModel.RequestReply) {
+        guard assistant.hasKey else { return }
+        assistant.respond(reply, openPageID: pageID, context: modelContext)
+        sendCount += 1
+        Sounds.play(.send)
+        followLatest()
+    }
+
     private func open(_ pageID: UUID) {
         guard let page = PageRepository(context: modelContext).page(with: pageID), !page.isTrashed else { return }
         if appModel.usesTabs { dismiss() }
@@ -680,10 +724,14 @@ private struct MessageView: View {
         case .jot:
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 if !message.steps.isEmpty {
-                    StepsView(steps: message.steps, isLive: message.isLive, duration: duration)
+                    StepsView(steps: message.steps, isLive: message.isLive, duration: duration, usage: message.usage)
                 }
                 if !message.text.isEmpty {
                     JotText(text: message.text, isError: message.isError)
+                }
+                if let request = message.request {
+                    RequestRecord(request: request, outcome: message.outcome)
+                        .transition(.opacity)
                 }
                 if message.wasStopped || canRetry {
                     HStack(spacing: Theme.Space.l) {
@@ -782,6 +830,8 @@ private struct StepsView: View {
     let steps: [AssistantModel.Step]
     let isLive: Bool
     var duration: Duration?
+    /// Tokens the answer used, when the service said.
+    var usage: TokenUsage?
     @State private var isExpanded = false
 
     var body: some View {
@@ -814,11 +864,12 @@ private struct StepsView: View {
         .animation(.smooth(duration: 0.25), value: isExpanded)
     }
 
-    /// "2 steps · 4s": how much Jot did and how long it took.
+    /// "2 steps · 4s · 1.2K tokens": how much Jot did, how long it took and what it used.
     private var summary: String {
-        let count = steps.count == 1 ? String(localized: "1 step") : String(localized: "\(steps.count) steps")
-        guard let duration else { return count }
-        return count + " · " + duration.formatted(.units(allowed: [.minutes, .seconds], width: .narrow))
+        var parts = [steps.count == 1 ? String(localized: "1 step") : String(localized: "\(steps.count) steps")]
+        if let duration { parts.append(duration.formatted(.units(allowed: [.minutes, .seconds], width: .narrow))) }
+        if let usage, !usage.isEmpty { parts.append(usage.shortDescription) }
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -1141,8 +1192,10 @@ private struct ChangeCard: View {
                         .padding(.top, Theme.Space.xxs)
                 } else {
                     HStack(spacing: Theme.Space.l) {
-                        Button("Open", action: onOpen)
-                            .foregroundStyle(Theme.accent)
+                        if change.kind != .trashedPage {
+                            Button("Open", action: onOpen)
+                                .foregroundStyle(Theme.accent)
+                        }
                         Button("Undo", action: onUndo)
                             .foregroundStyle(Theme.graphite)
                     }
@@ -1163,7 +1216,8 @@ private struct ChangeCard: View {
         switch change.kind {
         case .createdPage: .fileText
         case .addedBlocks: .plus
-        case .addedTask: .checkSquare
+        case .addedTask, .updatedTask: .checkSquare
+        case .trashedPage: .trash
         }
     }
 
@@ -1171,7 +1225,8 @@ private struct ChangeCard: View {
         switch change.kind {
         case .createdPage: String(localized: "Created “\(change.pageTitle)”")
         case .addedBlocks: String(localized: "Added to “\(change.pageTitle)”")
-        case .addedTask: change.detail
+        case .addedTask, .updatedTask: change.detail
+        case .trashedPage: String(localized: "Moved “\(change.pageTitle)” to the Trash")
         }
     }
 
@@ -1183,8 +1238,11 @@ private struct ChangeCard: View {
         case .addedBlocks:
             let count = Int(change.detail) ?? 0
             return String(localized: "\(count) blocks")
-        case .addedTask:
+        case .trashedPage:
+            return String(localized: "You can restore it from the Trash for 30 days.")
+        case .addedTask, .updatedTask:
             var parts: [String] = []
+            if change.kind == .updatedTask { parts.append(String(localized: "Changed")) }
             if let due = change.due {
                 var text = due.date().formatted(.dateTime.weekday(.wide).day().month(.wide))
                 if let time = change.reminder {

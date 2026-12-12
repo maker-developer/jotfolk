@@ -145,4 +145,100 @@ struct AssistantToolsTests {
         #expect(context.contains("\(page.uuid.uuidString) | Medicina › Fisiología"))
         #expect(context.hasSuffix("## Corazón"))
     }
+
+    // MARK: - Changes that ask first
+
+    @Test func onlyChangesAndOtherPagesAskForPermission() {
+        let open = repository.createPage(title: "Abierta")
+        let other = repository.createPage(title: "Otra")
+        let task = repository.appendBlock(to: other, type: .todo, text: "Repasar Krebs")
+        let jot = tools(open: open)
+        let blocks: JSONValue = [["type": "paragraph", "text": "Hola"]]
+
+        #expect(jot.permission(for: "create_page", ["title": "Nueva", "blocks": blocks]) == nil)
+        #expect(jot.permission(for: "add_blocks", ["blocks": blocks]) == nil)
+        let add = jot.permission(for: "add_blocks", ["page": .string(other.uuid.uuidString), "blocks": blocks])
+        #expect(add?.action == .addToPage)
+        #expect(add?.target == "Otra")
+        #expect(add?.count == 1)
+
+        let update = jot.permission(for: "update_task", ["task": "repasar krebs", "done": true])
+        #expect(update?.action == .updateTask)
+        #expect(update?.changes == ["done": "true"])
+        #expect(update?.place == "Otra")
+        // Nothing would change, or the to-do doesn't exist: no question, the call explains.
+        #expect(jot.permission(for: "update_task", ["task": "Repasar Krebs", "done": false]) == nil)
+        #expect(jot.permission(for: "update_task", ["task": "Nada", "done": true]) == nil)
+        #expect(jot.permission(for: "update_task", ["task": "Repasar Krebs", "done": true], alwaysAllowed: ["update_task"]) == nil)
+
+        let trash = jot.permission(for: "trash_page", ["page": .string(other.uuid.uuidString)], alwaysAllowed: ["trash_page"])
+        #expect(trash?.action == .trashPage)
+        #expect(task.isChecked == false)
+    }
+
+    @Test func updatesATaskAndUndoPutsItBack() throws {
+        let page = repository.createPage(title: "Semana")
+        let task = repository.appendBlock(to: page, type: .todo, text: "Repasar Krebs")
+        repository.setDue(task, DueDay(year: 2026, month: 12, day: 11))
+        repository.setReminder(task, ReminderTime(hour: 9), now: now, calendar: calendar)
+
+        let outcome = tools().run("update_task", ["task": .string(task.uuid.uuidString), "done": true, "text": "Repasar Krebs y Calvin", "reminder": ""])
+        #expect(task.isChecked)
+        #expect(task.plainText == "Repasar Krebs y Calvin")
+        #expect(task.reminderTime == nil)
+        #expect(task.dueDay == DueDay(year: 2026, month: 12, day: 11))
+        let change = try #require(outcome.change)
+        #expect(change.kind == .updatedTask)
+
+        tools().undo(change)
+        #expect(!task.isChecked)
+        #expect(task.plainText == "Repasar Krebs")
+        #expect(task.reminderTime == ReminderTime(hour: 9))
+        #expect(task.dueDay == DueDay(year: 2026, month: 12, day: 11))
+    }
+
+    @Test func checkingOffARepeatingTaskMovesItOn() {
+        let page = repository.createPage(title: "Semana")
+        let task = repository.appendBlock(to: page, type: .todo, text: "Tomar vitamina")
+        repository.setDue(task, DueDay(year: 2026, month: 12, day: 10))
+        repository.setRepeat(task, .daily, today: DueDay(year: 2026, month: 12, day: 10), calendar: calendar)
+        _ = tools().run("update_task", ["task": "Tomar vitamina", "done": true])
+        #expect(!task.isChecked)
+        #expect(task.dueDay == DueDay(year: 2026, month: 12, day: 11))
+    }
+
+    @Test func tasksWithTheSameTextNeedAnID() {
+        let first = repository.createPage(title: "Uno")
+        let second = repository.createPage(title: "Dos")
+        repository.appendBlock(to: first, type: .todo, text: "Repasar")
+        let other = repository.appendBlock(to: second, type: .todo, text: "Repasar")
+        let response = tools().run("update_task", ["task": "Repasar", "done": true]).response
+        #expect(response["candidates"]?.arrayValue?.count == 2)
+        // The open page settles it.
+        _ = tools(open: second).run("update_task", ["task": "Repasar", "done": true])
+        #expect(other.isChecked)
+    }
+
+    @Test func trashesAPageAndUndoRestoresIt() throws {
+        let page = repository.createPage(title: "Borrador")
+        let child = repository.createPage(title: "Notas", parent: page)
+        let outcome = tools().run("trash_page", ["page": .string(page.uuid.uuidString)])
+        #expect(page.isTrashed && child.isTrashed)
+        let change = try #require(outcome.change)
+        #expect(tools().undo(change).isEmpty)
+        #expect(!page.isTrashed && !child.isTrashed)
+    }
+
+    @Test func listTasksGivesIDs() {
+        let page = repository.createPage(title: "Semana")
+        let task = repository.appendBlock(to: page, type: .todo, text: "Repasar")
+        repository.setDue(task, DueDay(year: 2026, month: 12, day: 11))
+        let tasks = tools().run("list_tasks", [:]).response["tasks"]?.arrayValue
+        #expect(tasks?.first?["id"]?.stringValue == task.uuid.uuidString)
+    }
+
+    @Test func declarationsIncludeTheQuestions() {
+        let names = AssistantTools.declarations.arrayValue?.compactMap { $0["name"]?.stringValue } ?? []
+        #expect(names.contains("ask_choice") && names.contains("ask_form") && names.contains("update_task") && names.contains("trash_page"))
+    }
 }

@@ -88,6 +88,11 @@ struct SavedConversation: Codable, Identifiable {
     var history: [JSONValue]
     /// Cards the person undid.
     var undone: [UUID]
+    /// The turn waiting for the person's answer or permission. Optional fields, so files
+    /// written before they existed still open.
+    var pending: AssistantModel.PendingTurn?
+    var alwaysAllowed: [String]?
+    var usage: TokenUsage?
 }
 
 struct SavedMessage: Codable {
@@ -100,6 +105,10 @@ struct SavedMessage: Codable {
     var finishedAt: Date?
     var wasStopped: Bool
     var isError: Bool
+    var request: AssistantRequest?
+    var outcome: AssistantModel.RequestOutcome?
+    var isAnswer: Bool?
+    var usage: TokenUsage?
 }
 
 struct SavedStep: Codable {
@@ -118,6 +127,8 @@ struct SavedChange: Codable {
     var reminder: String?
     var createdPageIDs: [UUID]
     var createdBlockIDs: [UUID]
+    var blockID: UUID?
+    var previous: TaskSnapshot?
 }
 
 /// A row in the list of conversations.
@@ -166,6 +177,10 @@ extension SavedMessage {
         // An answer cut off when the app closed comes back as stopped.
         wasStopped = message.wasStopped || message.isLive
         isError = message.isError
+        request = message.request
+        outcome = message.outcome
+        isAnswer = message.isAnswer ? true : nil
+        usage = message.usage
     }
 
     var message: AssistantModel.Message {
@@ -179,6 +194,10 @@ extension SavedMessage {
         message.finishedAt = finishedAt
         message.wasStopped = wasStopped
         message.isError = isError
+        message.request = request
+        message.outcome = outcome
+        message.isAnswer = isAnswer ?? false
+        message.usage = usage
         return message
     }
 }
@@ -194,6 +213,8 @@ extension SavedChange {
         reminder = change.reminder?.string
         createdPageIDs = change.createdPageIDs
         createdBlockIDs = change.createdBlockIDs
+        blockID = change.blockID
+        previous = change.previous
     }
 
     var change: AssistantChange? {
@@ -207,7 +228,9 @@ extension SavedChange {
             due: due.flatMap(DueDay.init(string:)),
             reminder: reminder.flatMap(ReminderTime.init(string:)),
             createdPageIDs: createdPageIDs,
-            createdBlockIDs: createdBlockIDs
+            createdBlockIDs: createdBlockIDs,
+            blockID: blockID,
+            previous: previous
         )
     }
 }

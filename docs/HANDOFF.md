@@ -165,6 +165,37 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
    time. The reader now also takes `reasoning_content`, tool calls without `index`, and
    arguments sent as an object. Unverified: the exact streamed field names and error text
    from Workers AI's compatibility endpoint.
+18. Jot asks, and asks first (not yet built when written: written in a Linux session; the
+   pure logic in JotfolkCore was compiled and tested there with Swift 6.2, the app and
+   JotfolkData were not). Three new kinds of reply, shown **above Jot's field**, which stays
+   usable (typing answers in your own words):
+   - **Options** (`ask_choice`): capsules to tap; with `multiple`, pick several and Send.
+   - **Forms** (`ask_form`): text, long text, number, date, time and choice fields, with
+     required ones checked before sending. `AssistantQuestion` (JotfolkCore) cleans whatever
+     the model sends (repeated or empty options, loose type names, starting values that
+     don't fit) and builds the result that goes back.
+   - **Permissions**: the app (not the model) decides, in `AssistantPermission` and
+     `AssistantTools.permission(for:)`. Reading, asking and creating go ahead; adding to a
+     page that isn't open, changing a to-do (`update_task`, new) and moving a page to the
+     Trash (`trash_page`, new) ask Allow / Don't Allow. "Always Allow" lets that tool through
+     for the rest of the conversation, never for the Trash. Both new tools have cards with
+     Undo (a to-do goes back to its saved `TaskSnapshot`; a page comes back from the Trash).
+   How the wait works: the model turn's calls get their results one by one
+   (`AssistantModel.PendingTurn`); when one needs the person the answer ends and the turn is
+   saved with the conversation (so it survives closing the app); their reply becomes that
+   call's result and Jot goes on in a new answer. Typing while something waits is the reply.
+   Two person turns in a row are merged into one (`appendUser`), so every service accepts the
+   history after a failure. `list_tasks` now gives each to-do's id.
+   **Token counter**: both clients send the request's `TokenUsage` as a last stream part
+   (Gemini `usageMetadata`; Chat Completions `usage`, Groq's `x_groq.usage`; OpenRouter gets
+   `usage: {include: true}`). Each answer shows it next to its steps ("3 steps · 4s · 1.2K
+   tokens"); Jot Settings › Usage shows today, the last 7 days, this conversation and each
+   service, kept in `UsageLedger` (UserDefaults, five weeks). The point: real numbers to set
+   the limits of the free and paid plans. Sample: `AssistantSamples` adds once a saved
+   conversation "Ayúdame a preparar el examen de Fisiología" with a form, options and a
+   permission (key `jotfolk.didSeedSamples.assistantQuestions.v1`). **First build to do:**
+   compile on the Mac, run JotfolkKit tests, then try on the iPhone: ask "Ayúdame a preparar el
+   examen de Fisiología" and "Marca como hecha la tarea de repasar Krebs".
 
 ## Tables (simple, like Notion's)
 

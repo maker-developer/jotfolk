@@ -67,12 +67,18 @@ public enum ChatCompletions {
         private var details: [Int: [String: JSONValue]] = [:]
         private var detailOrder: [Int] = []
         public private(set) var sawContent = false
+        /// The tokens the request used, from the last chunk that reports them (a final chunk
+        /// with `usage`, or Groq's `x_groq.usage`).
+        public private(set) var usage: TokenUsage?
 
         public init() {}
 
         /// The parts in one chunk (`data:` payload already parsed).
         public mutating func read(_ chunk: JSONValue) -> [JSONValue] {
             var parts: [JSONValue] = []
+            if let reported = TokenUsage(chatCompletions: chunk["usage"]) ?? TokenUsage(chatCompletions: chunk["x_groq"]?["usage"]) {
+                usage = reported
+            }
             for choice in chunk["choices"]?.arrayValue ?? [] {
                 let delta = choice["delta"] ?? [:]
                 // `reasoning` on Groq and OpenRouter, `reasoning_content` on Workers AI and others.

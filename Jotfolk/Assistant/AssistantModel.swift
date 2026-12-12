@@ -9,6 +9,11 @@ import JotfolkData
 ///
 /// Jot stays quiet: it never writes on its own, only answers what is asked. Whatever it
 /// creates shows as a card with Open and Undo.
+///
+/// An answer can wait for the person: when Jot asks something with options or a form
+/// (`ask_choice`, `ask_form`), or when a call would change what they already have (a to-do,
+/// another page, the Trash), the turn pauses with the question or the permission shown where
+/// they type, and goes on with their reply as that call's result.
 @Observable
 final class AssistantModel {
     enum Role {
@@ -51,6 +56,48 @@ final class AssistantModel {
         var finishedAt: Date?
         var wasStopped = false
         var isError = false
+        /// What Jot asked the person in this answer, and how it went.
+        var request: AssistantRequest?
+        var outcome: RequestOutcome?
+        /// The person's reply to one of Jot's questions, rather than a new question.
+        var isAnswer = false
+        /// Tokens this answer used, as the service reported them.
+        var usage: TokenUsage?
+    }
+
+    enum RequestOutcome: String, Codable {
+        case waiting
+        case answered
+        case skipped
+        case allowed
+        case declined
+    }
+
+    /// How the person replied to what Jot is waiting on.
+    enum RequestReply {
+        case answer(AssistantAnswer)
+        case allow(always: Bool)
+        case decline
+        /// Words typed in the field instead of using the question or the permission.
+        case typed(String)
+    }
+
+    /// A model turn whose calls get their results one by one. It waits while one of them needs
+    /// the person, and is saved with the conversation so the question survives closing the app.
+    struct PendingTurn: Codable {
+        var calls: [JSONValue]
+        /// Each call's `functionResponse` part, once it has one.
+        var results: [JSONValue?]
+        /// The call waiting for the person, and what they are asked.
+        var waiting: Int?
+        var request: AssistantRequest?
+        /// Things to tell the model with the results, like a card undone meanwhile.
+        var notes: [String] = []
+
+        init(calls: [JSONValue]) {
+            self.calls = calls
+            results = Array(repeating: nil, count: calls.count)
+        }
     }
 
     private(set) var messages: [Message] = []
@@ -76,6 +123,49 @@ final class AssistantModel {
     /// True when the chosen service has a key (and, for Cloudflare, an account ID).
     private(set) var hasKey = false
 
+    /// The turn waiting for the person, if any.
+    private(set) var pending: PendingTurn?
+    /// Tools the person let through for the rest of this conversation.
+    private(set) var alwaysAllowed: Set<String> = []
+    /// Pages Jot just moved to the Trash, so the app can leave them if they are open.
+    private(set) var trashedPages: Set<UUID> = []
+
+    /// What Jot waits on right now: shown where the person types.
+    var openRequest: AssistantRequest? {
+        isThinking ? nil : pending?.request
+    }
+
+    // MARK: - Usage
+
+    /// Tokens per day and per service, on this device.
+    private(set) var usageLedger = AssistantModel.loadLedger()
+    /// Tokens the open conversation used.
+    private(set) var conversationUsage = TokenUsage.zero
+
+    var usageToday: TokenUsage { usageLedger.total(on: .today()) }
+    var usageThisWeek: TokenUsage { usageLedger.total(days: 7, endingOn: .today()) }
+
+    func resetUsage() {
+        usageLedger = UsageLedger()
+        UserDefaults.standard.removeObject(forKey: Self.usageKey)
+    }
+
+    private func record(_ usage: TokenUsage, provider: AssistantProvider) {
+        conversationUsage += usage
+        usageLedger.add(usage, service: provider.rawValue, on: .today())
+        if let data = try? JSONEncoder().encode(usageLedger) {
+            UserDefaults.standard.set(data, forKey: Self.usageKey)
+        }
+    }
+
+    private static let usageKey = "jotfolk.assistant.usage"
+
+    private static func loadLedger() -> UsageLedger {
+        guard let data = UserDefaults.standard.data(forKey: usageKey),
+              let ledger = try? JSONDecoder().decode(UsageLedger.self, from: data) else { return UsageLedger() }
+        return ledger
+    }
+
     /// What Jot is doing right now, from the step it is on. `nil` while it waits.
     var activity: Step.Activity? {
         guard isThinking else { return nil }
@@ -87,6 +177,7 @@ final class AssistantModel {
 
     init() {
         hasKey = isReady(provider)
+        AssistantSamples.seedIfNeeded(in: store)
         // Jot opens where the person left it: the last conversation comes back.
         conversations = store.summaries()
         if let last = conversations.first, let saved = store.load(last.id) {
@@ -150,29 +241,78 @@ final class AssistantModel {
     func send(_ text: String, openPageID: UUID?, context: ModelContext) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isThinking else { return }
+        // Jot is waiting on a question or a permission: the words are the reply to it.
+        if pending?.request != nil {
+            respond(.typed(text), openPageID: openPageID, context: context)
+            return
+        }
         messages.append(Message(role: .person, text: text))
         // Saved at once, so the question is kept even if the app closes mid-answer.
         hasUnsavedChanges = true
         save()
-        startAnswer(text, openPageID: openPageID, context: context)
+        startAnswer(.question(text), openPageID: openPageID, context: context)
+    }
+
+    /// Answers what Jot is waiting on, and lets it go on.
+    func respond(_ reply: RequestReply, openPageID: UUID?, context: ModelContext) {
+        guard !isThinking, let request = pending?.request else { return }
+        let outcome: RequestOutcome
+        var said: String?
+        switch (request, reply) {
+        case (.question(let question), .answer(let answer)):
+            outcome = answer == .dismissed ? .skipped : .answered
+            if answer != .dismissed { said = question.summary(of: answer) }
+        case (.question, .typed(let text)):
+            outcome = .answered
+            said = text
+        case (.permission, .allow):
+            outcome = .allowed
+        case (.permission, .decline):
+            outcome = .declined
+        case (.permission, .typed(let text)):
+            outcome = .declined
+            said = text
+        default:
+            return
+        }
+        if let index = messages.lastIndex(where: { $0.outcome == .waiting }) {
+            messages[index].outcome = outcome
+        }
+        if let said {
+            var answer = Message(role: .person, text: said)
+            answer.isAnswer = true
+            messages.append(answer)
+        }
+        hasUnsavedChanges = true
+        save()
+        startAnswer(.resume(reply), openPageID: openPageID, context: context)
     }
 
     /// True when the last answer failed or was stopped before it made anything, so the same
     /// question can be asked again in its place.
     var canRetry: Bool {
-        guard hasKey, !isThinking, let last = messages.last, last.role == .jot else { return false }
+        guard hasKey, !isThinking, pending == nil, let last = messages.last, last.role == .jot else { return false }
         return (last.isError || last.wasStopped) && last.changes.isEmpty
             && messages.dropLast().last?.role == .person
     }
 
-    /// Asks the last question again, replacing the answer that failed. The question stays.
+    /// Asks the last question again, replacing the answer that failed. The question stays. After
+    /// a reply to one of Jot's questions, Jot just goes on from it.
     func retry(openPageID: UUID?, context: ModelContext) {
-        guard canRetry, let question = messages.dropLast().last?.text else { return }
+        guard canRetry, let question = messages.dropLast().last else { return }
         messages.removeLast()
-        startAnswer(question, openPageID: openPageID, context: context)
+        startAnswer(question.isAnswer ? .again : .question(question.text), openPageID: openPageID, context: context)
     }
 
-    private func startAnswer(_ text: String, openPageID: UUID?, context: ModelContext) {
+    /// How an answer starts: from a new question, from the person's reply to what Jot was
+    /// waiting on, or again from where the last one failed.
+    private enum Start {
+        case question(String)
+        case resume(RequestReply)
+        case again
+    }
+
+    private func startAnswer(_ start: Start, openPageID: UUID?, context: ModelContext) {
         guard let key = KeychainStore.key(for: provider) else {
             hasKey = false
             messages.append(Message(role: .jot, text: String(localized: "Add a key first, in Jot's settings."), isError: true))
@@ -186,7 +326,7 @@ final class AssistantModel {
         let id = UUID()
         answerID = id
         task = Task {
-            await answer(text, openPageID: openPageID, context: context, client: client)
+            await answer(start, openPageID: openPageID, context: context, client: client)
             // Another conversation took over while this one was being stopped: leave it be.
             guard answerID == id else { return }
             isThinking = false
@@ -231,6 +371,9 @@ final class AssistantModel {
         messages = []
         history = []
         undone = []
+        pending = nil
+        alwaysAllowed = []
+        conversationUsage = .zero
         isThinking = false
         conversationID = UUID()
         hasUnsavedChanges = false
@@ -245,7 +388,10 @@ final class AssistantModel {
             updatedAt: .now,
             messages: messages.map(SavedMessage.init),
             history: history,
-            undone: Array(undone)
+            undone: Array(undone),
+            pending: pending,
+            alwaysAllowed: alwaysAllowed.sorted(),
+            usage: conversationUsage
         ))
         conversations = store.summaries()
     }
@@ -255,11 +401,18 @@ final class AssistantModel {
         messages = saved.messages.map(\.message)
         history = saved.history
         undone = Set(saved.undone)
+        pending = saved.pending
+        alwaysAllowed = Set(saved.alwaysAllowed ?? [])
+        conversationUsage = saved.usage ?? .zero
         // The app closed before Jot answered: show it as stopped, so it can be asked again.
         if messages.last?.role == .person {
             var stopped = Message(role: .jot, text: "")
             stopped.wasStopped = true
             messages.append(stopped)
+        }
+        // Still waiting: the question shows again where the person types.
+        if pending?.request != nil, let index = messages.lastIndex(where: { $0.request != nil }) {
+            messages[index].outcome = .waiting
         }
     }
 
@@ -269,21 +422,28 @@ final class AssistantModel {
         let removed = AssistantTools(repository: PageRepository(context: context)).undo(change)
         try? context.save()
         undone.insert(change.id)
-        // Tell the model, so it doesn't speak of the page as if it were still there.
-        history.append(["role": "user", "parts": [["text": .string("(I undid this: \(change.kind.rawValue) “\(change.pageTitle)”.)")]]])
-        history.append(["role": "model", "parts": [["text": "Ok."]]])
+        // Tell the model, so it doesn't speak of the page as if it were still there. While a
+        // turn waits for its results, the note goes with them.
+        let note = "(I undid this: \(change.kind.rawValue) “\(change.pageTitle)”.)"
+        if pending != nil {
+            pending?.notes.append(note)
+        } else {
+            appendUser([["text": .string(note)]])
+            history.append(["role": "model", "parts": [["text": "Ok."]]])
+        }
         hasUnsavedChanges = true
         save()
         return removed
     }
 
-    private func answer(_ text: String, openPageID: UUID?, context: ModelContext, client: AssistantClient) async {
-        let historyBefore = history
-        history.append(["role": "user", "parts": [["text": .string(text)]]])
+    private func answer(_ start: Start, openPageID: UUID?, context: ModelContext, client: AssistantClient) async {
+        // Where the history goes back to if the answer fails or is stopped: always a point
+        // where every call has its result.
+        var historyBefore = history
         var client = client
         var reply = Message(role: .jot, text: "", isLive: true)
         reply.startedAt = .now
-        reply.steps = [Step(title: String(localized: "Thinking"))]
+        if case .question = start { reply.steps = [Step(title: String(localized: "Thinking"))] }
         // The reply shows at once, with its first real step, and fills in as the model answers.
         messages.append(reply)
         let replyID = reply.id
@@ -307,58 +467,175 @@ final class AssistantModel {
                 change(&message)
             }
         }
+        func makeTools() -> AssistantTools {
+            AssistantTools(repository: PageRepository(context: context), openPageID: openPageID)
+        }
+
+        /// Runs one call and shows what it did: its card, the page it read, its step done.
+        func perform(_ call: JSONValue, tools: AssistantTools, stepID: UUID?) -> JSONValue {
+            let name = call["name"]?.stringValue ?? ""
+            let outcome = tools.run(name, call["args"] ?? [:])
+            update { message in
+                if let change = outcome.change { message.changes.append(change) }
+                if name == "read_page", let id = outcome.response["id"]?.stringValue.flatMap(UUID.init(uuidString:)), !message.sources.contains(id) {
+                    message.sources.append(id)
+                }
+                if let stepID, let step = message.steps.firstIndex(where: { $0.id == stepID }) {
+                    message.steps[step].isDone = true
+                }
+            }
+            if let change = outcome.change {
+                try? context.save()
+                if change.kind == .trashedPage { trashedPages = [change.pageID] }
+            }
+            return Self.result(of: call, outcome.response)
+        }
+
+        /// Gives the turn's calls their results in order, until one needs the person. True when
+        /// every call has its result.
+        func resolve(_ turn: inout PendingTurn, tools: AssistantTools, steps: [Int: UUID]) -> Bool {
+            for index in turn.results.indices where turn.results[index] == nil {
+                let call = turn.calls[index]
+                let name = call["name"]?.stringValue ?? ""
+                let args = call["args"] ?? [:]
+                if AssistantQuestion.isQuestionTool(name) {
+                    if let question = AssistantQuestion(tool: name, args: args) {
+                        turn.waiting = index
+                        turn.request = .question(question)
+                        return false
+                    }
+                    turn.results[index] = Self.result(of: call, ["error": "A question needs its words, and options or fields."])
+                    continue
+                }
+                if let permission = tools.permission(for: name, args, alwaysAllowed: alwaysAllowed) {
+                    turn.waiting = index
+                    turn.request = .permission(permission)
+                    return false
+                }
+                turn.results[index] = perform(call, tools: tools, stepID: steps[index])
+            }
+            return true
+        }
+
+        /// Ends this answer to wait for the person, with the question or permission shown.
+        func holdForPerson(_ turn: PendingTurn) {
+            pending = turn
+            let request = turn.request
+            let text = spoken
+            finish { message in
+                message.text = text
+                message.request = request
+                message.outcome = .waiting
+            }
+        }
+
+        /// Sends the results back with the next request, in one turn.
+        func returnResults(_ turn: PendingTurn) {
+            let parts = turn.results.compactMap { $0 } + turn.notes.map { JSONValue.object(["text": .string($0)]) }
+            appendUser(parts)
+            pending = nil
+        }
 
         do {
+            var resumed = false
+            switch start {
+            case .question(let text):
+                appendUser([["text": .string(text)]])
+            case .resume(let answer):
+                guard var turn = pending, let index = turn.waiting, let request = turn.request else {
+                    finish()
+                    return
+                }
+                resumed = true
+                let tools = makeTools()
+                let call = turn.calls[index]
+                switch (request, answer) {
+                case (.question(let question), .answer(let given)):
+                    turn.results[index] = Self.result(of: call, question.response(for: given))
+                case (.question(let question), .typed(let text)):
+                    turn.results[index] = Self.result(of: call, question.response(for: .typed(text)))
+                case (.permission(let permission), .allow(let always)):
+                    if always, permission.canAlwaysAllow { alwaysAllowed.insert(permission.tool) }
+                    begin(label(for: call, tools: tools), stepActivity(for: call))
+                    let stepID = messages.first(where: { $0.id == replyID })?.steps.last?.id
+                    turn.results[index] = perform(call, tools: tools, stepID: stepID)
+                case (.permission, .typed(let text)):
+                    turn.results[index] = Self.result(of: call, AssistantPermission.declined(reply: text))
+                default:
+                    turn.results[index] = Self.result(of: call, AssistantPermission.declined())
+                }
+                turn.waiting = nil
+                turn.request = nil
+                pending = turn
+                guard resolve(&turn, tools: tools, steps: [:]) else {
+                    holdForPerson(turn)
+                    return
+                }
+                returnResults(turn)
+                historyBefore = history
+                hasUnsavedChanges = true
+                save()
+            case .again:
+                resumed = true
+            }
+
             for round in 0..<Self.maxRounds {
                 try Task.checkCancellation()
-                let tools = AssistantTools(repository: PageRepository(context: context), openPageID: openPageID)
+                let tools = makeTools()
                 let system = Self.instructions + "\n\n" + tools.context()
-                if round > 0 { begin(String(localized: "Putting it together")) }
+                if messages.first(where: { $0.id == replyID })?.steps.isEmpty ?? true {
+                    begin(String(localized: "Thinking"))
+                } else if round > 0 || resumed {
+                    begin(String(localized: "Putting it together"))
+                }
 
                 var turn = StreamedTurn()
                 var thoughts = ""
                 var isWriting = false
-                var callSteps: [UUID] = []
+                // The step of each call, by its place among the turn's calls. Questions have none.
+                var callSteps: [Int: UUID] = [:]
+                var callCount = 0
+                func handle(_ part: JSONValue, showThoughts: Bool) {
+                    if let usage = TokenUsage(part: part) {
+                        update { message in message.usage = (message.usage ?? .zero) + usage }
+                        record(usage, provider: client.provider)
+                        return
+                    }
+                    turn.add(part)
+                    if part["thought"]?.boolValue == true {
+                        guard showThoughts else { return }
+                        thoughts += part["text"]?.stringValue ?? ""
+                        let headline = StreamedTurn.latestThought(thoughts)
+                        update { message in
+                            if let last = message.steps.indices.last, !message.steps[last].isDone {
+                                message.steps[last].detail = headline
+                            }
+                        }
+                    } else if let call = part["functionCall"] {
+                        if !AssistantQuestion.isQuestionTool(call["name"]?.stringValue ?? "") {
+                            begin(label(for: call, tools: tools), stepActivity(for: call))
+                            if let id = messages.first(where: { $0.id == replyID })?.steps.last?.id { callSteps[callCount] = id }
+                        }
+                        callCount += 1
+                    } else if let piece = part["text"]?.stringValue, !piece.isEmpty {
+                        if !isWriting {
+                            isWriting = true
+                            begin(String(localized: "Writing"), .writing)
+                        }
+                        let live = spoken + turn.text
+                        update { message in message.text = live }
+                    }
+                }
                 do {
                     for try await part in client.stream(system: system, contents: history, tools: AssistantTools.declarations) {
-                        turn.add(part)
-                        if part["thought"]?.boolValue == true {
-                            thoughts += part["text"]?.stringValue ?? ""
-                            let headline = StreamedTurn.latestThought(thoughts)
-                            update { message in
-                                if let last = message.steps.indices.last, !message.steps[last].isDone {
-                                    message.steps[last].detail = headline
-                                }
-                            }
-                        } else if let call = part["functionCall"] {
-                            begin(label(for: call, tools: tools), stepActivity(for: call))
-                            if let id = messages.first(where: { $0.id == replyID })?.steps.last?.id { callSteps.append(id) }
-                        } else if let piece = part["text"]?.stringValue, !piece.isEmpty {
-                            if !isWriting {
-                                isWriting = true
-                                begin(String(localized: "Writing"), .writing)
-                            }
-                            let live = spoken + turn.text
-                            update { message in message.text = live }
-                        }
+                        handle(part, showThoughts: true)
                     }
                 } catch let failure as AssistantFailure where failure.isAboutThinking && client.includeThoughts && turn.parts.isEmpty {
                     // This model can't share its thinking: ask again without it.
                     noThoughts.insert(client.provider)
                     client.includeThoughts = false
                     for try await part in client.stream(system: system, contents: history, tools: AssistantTools.declarations) {
-                        turn.add(part)
-                        if let call = part["functionCall"] {
-                            begin(label(for: call, tools: tools), stepActivity(for: call))
-                            if let id = messages.first(where: { $0.id == replyID })?.steps.last?.id { callSteps.append(id) }
-                        } else if let piece = part["text"]?.stringValue, !piece.isEmpty {
-                            if !isWriting {
-                                isWriting = true
-                                begin(String(localized: "Writing"), .writing)
-                            }
-                            let live = spoken + turn.text
-                            update { message in message.text = live }
-                        }
+                        handle(part, showThoughts: false)
                     }
                 }
                 try Task.checkCancellation()
@@ -376,29 +653,12 @@ final class AssistantModel {
                     return
                 }
 
-                var results: [JSONValue] = []
-                var wrote = false
-                for (index, call) in calls.enumerated() {
-                    let name = call["name"]?.stringValue ?? ""
-                    let args = call["args"] ?? [:]
-                    let outcome = tools.run(name, args)
-                    let stepID = index < callSteps.count ? callSteps[index] : nil
-                    update { message in
-                        if let change = outcome.change { message.changes.append(change) }
-                        if name == "read_page", let id = outcome.response["id"]?.stringValue.flatMap(UUID.init(uuidString:)), !message.sources.contains(id) {
-                            message.sources.append(id)
-                        }
-                        if let stepID, let step = message.steps.firstIndex(where: { $0.id == stepID }) {
-                            message.steps[step].isDone = true
-                        }
-                    }
-                    if outcome.change != nil { wrote = true }
-                    var response: [String: JSONValue] = ["name": .string(name), "response": outcome.response]
-                    if let id = call["id"] { response["id"] = id }
-                    results.append(["functionResponse": .object(response)])
+                var waiting = PendingTurn(calls: calls)
+                guard resolve(&waiting, tools: tools, steps: callSteps) else {
+                    holdForPerson(waiting)
+                    return
                 }
-                if wrote { try? context.save() }
-                history.append(["role": "user", "parts": .array(results)])
+                returnResults(waiting)
             }
             let final = spoken.isEmpty ? String(localized: "Done.") : spoken
             finish { message in message.text = final }
@@ -421,6 +681,25 @@ final class AssistantModel {
         }
     }
 
+    /// A call's result, as the part that goes back to the model.
+    private static func result(of call: JSONValue, _ response: JSONValue) -> JSONValue {
+        var object: [String: JSONValue] = ["name": call["name"] ?? "", "response": response]
+        if let id = call["id"] { object["id"] = id }
+        return ["functionResponse": .object(object)]
+    }
+
+    /// Adds the person's side to the history. Two of their turns in a row become one, which
+    /// every service accepts (a reply after a failed answer, a note after a tool's results).
+    private func appendUser(_ parts: [JSONValue]) {
+        guard !parts.isEmpty else { return }
+        if let last = history.last, last["role"]?.stringValue == "user", case .object(var turn) = last {
+            turn["parts"] = .array((last["parts"]?.arrayValue ?? []) + parts)
+            history[history.count - 1] = .object(turn)
+        } else {
+            history.append(["role": "user", "parts": .array(parts)])
+        }
+    }
+
     private func changes(of id: UUID) -> [AssistantChange] {
         messages.first { $0.id == id }?.changes ?? []
     }
@@ -429,7 +708,7 @@ final class AssistantModel {
     private func stepActivity(for call: JSONValue) -> Step.Activity {
         switch call["name"]?.stringValue ?? "" {
         case "search_notes", "read_page", "list_tasks": .reading
-        case "create_page", "add_blocks", "create_task": .creating
+        case "create_page", "add_blocks", "create_task", "update_task", "trash_page": .creating
         default: .thinking
         }
     }
@@ -461,6 +740,14 @@ final class AssistantModel {
         case "create_task":
             let task = args["text"]?.stringValue ?? ""
             return String(localized: "Creating the to-do “\(task)”")
+        case "update_task":
+            let reference = args["task"]?.stringValue ?? ""
+            let task = UUID(uuidString: reference) == nil ? reference : String(localized: "the to-do")
+            if args["done"]?.boolValue == true { return String(localized: "Checking off “\(task)”") }
+            return String(localized: "Changing “\(task)”")
+        case "trash_page":
+            if let page = title(args["page"]) { return String(localized: "Moving “\(page)” to the Trash") }
+            return String(localized: "Moving a page to the Trash")
         default:
             return String(localized: "Working")
         }
@@ -488,6 +775,15 @@ final class AssistantModel {
     - "This page" means the open page described below.
     - Work out relative dates ("el jueves", "mañana", "next week") from the current date below. \
     Tools take days as yyyy-MM-dd and times as 24-hour HH:mm.
+    - When you need the person's choice or a few details to go on (which subject, which page, \
+    a date, how many questions), ask with ask_choice (a few short options) or ask_form (two or \
+    more details) instead of asking in text, and don't repeat the question in your text. Don't ask \
+    what you can find with the tools, and ask at most once per request. Their answer comes back \
+    as the tool's result; if they skip it, go on without it.
+    - Use update_task to check off, reopen, rename or move to-dos, and trash_page only when they \
+    ask to delete a page. The app asks the person before these and before adding to a page that \
+    isn't open: just call the tool, never ask for permission in text. If a result says they \
+    declined, change nothing and say so in one short line.
     - For study questions, use toggle blocks with the answer inside.
     - For timetables, comparisons or anything in rows and columns, use a table: a table block in \
     pages, a short Markdown table in your reply.
