@@ -1,0 +1,100 @@
+import SwiftUI
+import PhotosUI
+import JotfolkData
+import JotfolkDesign
+
+/// The app's own covers: soft gradients in the colors of paper, ink and the accent.
+enum CoverPreset: String, CaseIterable, Identifiable {
+    case paper, dawn, sky, marker, sage, dusk, ink
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .paper: "Paper"
+        case .dawn: "Dawn"
+        case .sky: "Sky"
+        case .marker: "Highlighter"
+        case .sage: "Sage"
+        case .dusk: "Dusk"
+        case .ink: "Ink"
+        }
+    }
+
+    var gradient: LinearGradient {
+        let colors: [Color] = switch self {
+        case .paper: [Theme.paper, Theme.well]
+        case .dawn: [Color(red: 0.98, green: 0.86, blue: 0.78), Color(red: 0.93, green: 0.78, blue: 0.86)]
+        case .sky: [Color(red: 0.80, green: 0.86, blue: 1.0), Color(red: 0.62, green: 0.68, blue: 1.0)]
+        case .marker: [Color(red: 0.99, green: 0.95, blue: 0.70), Color(red: 0.96, green: 0.86, blue: 0.48)]
+        case .sage: [Color(red: 0.84, green: 0.90, blue: 0.83), Color(red: 0.66, green: 0.77, blue: 0.68)]
+        case .dusk: [Color(red: 0.36, green: 0.38, blue: 0.62), Color(red: 0.70, green: 0.52, blue: 0.68)]
+        case .ink: [Color(red: 0.16, green: 0.16, blue: 0.15), Color(red: 0.30, green: 0.29, blue: 0.27)]
+        }
+        return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
+/// The picture across the top of a page. Tap it to change or remove it.
+struct PageCover: View {
+    let page: Page
+    let asset: Asset
+    @Binding var isPickingPhoto: Bool
+    let onPreset: (CoverPreset) -> Void
+    let onRemove: () -> Void
+
+    @State private var image: Image?
+
+    static let height: CGFloat = 190
+
+    var body: some View {
+        Menu {
+            CoverMenuItems(isPickingPhoto: $isPickingPhoto, onPreset: onPreset)
+            Divider()
+            Button(role: .destructive, action: onRemove) {
+                Label("Remove Cover", glyph: .trash)
+            }
+        } label: {
+            artwork
+                .frame(maxWidth: .infinity)
+                .frame(height: Self.height)
+                .clipped()
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Change Cover"))
+        .task(id: asset.uuid) {
+            image = PageRepository.coverPreset(of: asset) == nil ? await ImageData.decode(asset.data) : nil
+        }
+    }
+
+    @ViewBuilder
+    private var artwork: some View {
+        if let name = PageRepository.coverPreset(of: asset), let preset = CoverPreset(rawValue: name) {
+            Rectangle().fill(preset.gradient)
+        } else if let image {
+            image
+                .resizable()
+                .scaledToFill()
+        } else {
+            Rectangle().fill(Theme.paper)
+        }
+    }
+}
+
+/// The choices for a cover: a photo, or one of the app's own.
+struct CoverMenuItems: View {
+    @Binding var isPickingPhoto: Bool
+    let onPreset: (CoverPreset) -> Void
+
+    var body: some View {
+        Button { isPickingPhoto = true } label: { Label("Choose Photo…", glyph: .images) }
+        Menu {
+            ForEach(CoverPreset.allCases) { preset in
+                Button { onPreset(preset) } label: { Text(preset.title) }
+            }
+        } label: {
+            Label("Colors", glyph: .layout)
+        }
+    }
+}

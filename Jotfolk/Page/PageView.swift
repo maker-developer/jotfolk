@@ -12,6 +12,8 @@ struct PageView: View {
 
     @State private var editor: PageEditor
     @State private var photoItem: PhotosPickerItem?
+    @State private var isPickingCoverPhoto = false
+    @State private var coverPhotoItem: PhotosPickerItem?
     @State private var isPickingIcon = false
     @State private var moving: Page?
     /// Pages that link here, shown under the subpages.
@@ -28,10 +30,21 @@ struct PageView: View {
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView {
+            VStack(spacing: 0) {
+            if let cover = repository.cover(of: page) {
+                PageCover(
+                    page: page,
+                    asset: cover,
+                    isPickingPhoto: $isPickingCoverPhoto,
+                    onPreset: { repository.setCover(page, preset: $0.rawValue) },
+                    onRemove: { withAnimation(.snappy) { repository.removeCover(page) } }
+                )
+                .transition(.opacity)
+            }
             VStack(alignment: .leading, spacing: 0) {
                 breadcrumb
                 iconButton
-                    .padding(.top, Theme.Space.xl)
+                    .padding(.top, page.coverAssetUUID == nil ? Theme.Space.xl : Theme.Space.l)
                     .padding(.bottom, Theme.Space.m)
                 titleField
                 Text("Edited \(page.updatedAt, format: .relative(presentation: .named))")
@@ -51,6 +64,17 @@ struct PageView: View {
             .padding(.horizontal, Theme.Space.xl)
             .padding(.bottom, Theme.Space.xxxl)
             .frame(maxWidth: .infinity)
+            }
+        }
+        .photosPicker(isPresented: $isPickingCoverPhoto, selection: $coverPhotoItem, matching: .images)
+        .onChange(of: coverPhotoItem) {
+            guard let item = coverPhotoItem else { return }
+            coverPhotoItem = nil
+            Task {
+                guard let data = try? await item.loadTransferable(type: Data.self),
+                      let prepared = ImageData.prepared(data) else { return }
+                repository.setCover(page, imageData: prepared)
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: editor.focusedBlockID) {
@@ -285,6 +309,15 @@ struct PageView: View {
                     appModel.open(child)
                 } label: {
                     Label("New Subpage", glyph: .plus)
+                }
+                if page.coverAssetUUID == nil {
+                    Menu {
+                        CoverMenuItems(isPickingPhoto: $isPickingCoverPhoto) { preset in
+                            withAnimation(.snappy) { repository.setCover(page, preset: preset.rawValue) }
+                        }
+                    } label: {
+                        Label("Add Cover", glyph: .image)
+                    }
                 }
                 Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
                 Divider()

@@ -41,6 +41,16 @@
         }
       }
     },
+    "Change Cover": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar portada"
+          }
+        }
+      }
+    },
     "Change Icon": {
       "localizations": {
         "es": {
@@ -111,6 +121,16 @@
         }
       }
     },
+    "Dusk": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atardecer"
+          }
+        }
+      }
+    },
     "Edit": {
       "localizations": {
         "es": {
@@ -157,6 +177,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Favoritos"
+          }
+        }
+      }
+    },
+    "Highlighter": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subrayador"
           }
         }
       }
@@ -497,6 +527,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Buscar"
+          }
+        }
+      }
+    },
+    "Sky": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cielo"
           }
         }
       }
@@ -997,6 +1037,16 @@
         }
       }
     },
+    "Choose Photo…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir foto…"
+          }
+        }
+      }
+    },
     "Close": {
       "localizations": {
         "es": {
@@ -1137,6 +1187,16 @@
         }
       }
     },
+    "Ink": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tinta"
+          }
+        }
+      }
+    },
     "Insert": {
       "localizations": {
         "es": {
@@ -1213,6 +1273,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elegir fecha…"
+          }
+        }
+      }
+    },
+    "Remove Cover": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar portada"
           }
         }
       }
@@ -1727,6 +1797,16 @@
         }
       }
     },
+    "Colors": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colores"
+          }
+        }
+      }
+    },
     "Column": {
       "localizations": {
         "es": {
@@ -1837,6 +1917,16 @@
         }
       }
     },
+    "Add Cover": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir portada"
+          }
+        }
+      }
+    },
     "Add Key": {
       "localizations": {
         "es": {
@@ -1943,6 +2033,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Filas y columnas de texto"
+          }
+        }
+      }
+    },
+    "Sage": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvia"
           }
         }
       }
@@ -2483,6 +2583,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Base de datos"
+          }
+        }
+      }
+    },
+    "Dawn": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amanecer"
           }
         }
       }

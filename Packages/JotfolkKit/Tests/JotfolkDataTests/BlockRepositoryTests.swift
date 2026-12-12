@@ -34,6 +34,21 @@ struct BlockRepositoryTests {
         #expect(page.orderedBlocks.isEmpty)
     }
 
+    @Test func coversReplaceEachOther() throws {
+        repository.setCover(page, preset: "dawn")
+        let preset = try #require(repository.cover(of: page))
+        #expect(PageRepository.coverPreset(of: preset) == "dawn")
+        repository.setCover(page, imageData: Data([1, 2, 3]))
+        let photo = try #require(repository.cover(of: page))
+        #expect(PageRepository.coverPreset(of: photo) == nil)
+        #expect(photo.data == Data([1, 2, 3]))
+        let assets = try container.mainContext.fetch(FetchDescriptor<Asset>())
+        #expect(assets.count == 1)
+        repository.removeCover(page)
+        #expect(repository.cover(of: page) == nil)
+        #expect(page.coverAssetUUID == nil)
+    }
+
     @Test func backlinksListPagesThatLinkHere() {
         let target = repository.createPage(title: "Krebs")
         let a = repository.createPage(title: "Tema 3")

@@ -182,6 +182,48 @@ extension PageRepository {
         return block
     }
 
+    // MARK: - Cover
+
+    /// The picture across the top of a page, if it has one.
+    public func cover(of page: Page) -> Asset? {
+        guard let id = page.coverAssetUUID else { return nil }
+        var descriptor = FetchDescriptor<Asset>(predicate: #Predicate { $0.uuid == id })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    /// Gives a page a photo as its cover, replacing any other.
+    public func setCover(_ page: Page, imageData: Data) {
+        let asset = Asset(kind: .image, filename: "cover.jpg")
+        asset.data = imageData
+        replaceCover(of: page, with: asset)
+    }
+
+    /// Gives a page one of the app's own covers (a name the app knows how to draw).
+    public func setCover(_ page: Page, preset: String) {
+        replaceCover(of: page, with: Asset(kind: .image, filename: Self.presetPrefix + preset))
+    }
+
+    public func removeCover(_ page: Page) {
+        if let old = cover(of: page) { context.delete(old) }
+        page.coverAssetUUID = nil
+        page.updatedAt = .now
+    }
+
+    /// The name of the app's own cover an asset stands for, if it is one.
+    public static func coverPreset(of asset: Asset) -> String? {
+        asset.filename.hasPrefix(presetPrefix) ? String(asset.filename.dropFirst(presetPrefix.count)) : nil
+    }
+
+    private static let presetPrefix = "preset:"
+
+    private func replaceCover(of page: Page, with asset: Asset) {
+        if let old = cover(of: page) { context.delete(old) }
+        context.insert(asset)
+        page.coverAssetUUID = asset.uuid
+        page.updatedAt = .now
+    }
+
     /// The pages that link to `page` (not in the trash, not itself), most recently edited first.
     public func backlinks(to page: Page) -> [Page] {
         let linkType = BlockType.pageLink.rawValue
