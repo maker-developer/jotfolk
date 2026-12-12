@@ -13,6 +13,8 @@ public struct TextMarks: OptionSet, Codable, Hashable, Sendable {
     /// The study highlighter.
     public static let highlight = TextMarks(rawValue: 1 << 2)
     public static let strikethrough = TextMarks(rawValue: 1 << 3)
+    /// A date mentioned with @ ("@tomorrow"), shown in the accent colour.
+    public static let date = TextMarks(rawValue: 1 << 4)
 }
 
 /// A block's inline formatting: marked runs over its plain text, measured in UTF-16 units so
@@ -104,6 +106,14 @@ public struct RichText: Codable, Equatable, Sendable {
     public func slice(_ range: Range<Int>) -> RichText {
         let perUnit = expanded(textLength: range.upperBound)
         return RichText(perUnit: Array(perUnit[range.clamped(to: 0..<perUnit.count)]))
+    }
+
+    /// Replaces `range` of a text of `textLength` with `length` units that all have `marks`.
+    public func replacing(_ range: Range<Int>, textLength: Int, with length: Int, marks: TextMarks) -> RichText {
+        var perUnit = expanded(textLength: textLength)
+        let clamped = range.clamped(to: 0..<perUnit.count)
+        perUnit.replaceSubrange(clamped, with: Array(repeating: marks, count: length))
+        return RichText(perUnit: perUnit)
     }
 
     /// This formatting (over a text of `length`) followed by `other` (for merging blocks).

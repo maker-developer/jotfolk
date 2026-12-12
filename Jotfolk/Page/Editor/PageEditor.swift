@@ -355,6 +355,51 @@ final class PageEditor {
         }
     }
 
+    /// A date chosen after typing `@`. On a to-do it becomes the due day (and, with `remind`,
+    /// a 9:00 reminder that day); anywhere else the date is written in place, marked so it
+    /// stands out.
+    func insertDate(_ date: Date, remind: Bool, for request: LinkRequest) {
+        guard let repository,
+              let block = request.blockID.flatMap({ id in blocks.first { $0.uuid == id } }) else { return }
+        let text = block.plainText as NSString
+        var location = min(request.atLocation ?? text.length, text.length)
+        var length = 0
+        if location < text.length, text.substring(with: NSRange(location: location, length: 1)) == "@" {
+            length = 1
+        }
+        if block.type == .todo {
+            if length == 1 {
+                let rich = block.rich.replacing(location..<location + 1, textLength: text.length, with: 0, marks: [])
+                repository.setText(block, text.replacingCharacters(in: NSRange(location: location, length: 1), with: ""), rich: rich)
+            }
+            setDue(DueDay(date), for: block)
+            if remind { setReminder(ReminderTime(hour: 9), for: block) }
+            focus(block, caret: location)
+            return
+        }
+        let words = Self.mention(for: date)
+        let inserted = words as NSString
+        let rich = block.rich.replacing(location..<location + length, textLength: text.length, with: inserted.length, marks: .date)
+        // A space after the date, so what comes next isn't part of it.
+        let spaced = text.replacingCharacters(in: NSRange(location: location, length: length), with: words + " ")
+        let finalRich = rich.replacing(location + inserted.length..<location + inserted.length, textLength: text.length - length + inserted.length, with: 1, marks: [])
+        repository.setText(block, spaced, rich: finalRich)
+        location += inserted.length + 1
+        focus(block, caret: location)
+    }
+
+    /// "Today", "Tomorrow" or the date written out ("Mon 15 Dec").
+    static func mention(for date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        if calendar.isDate(date, inSameDayAs: now) { return String(localized: "Today") }
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) {
+            return String(localized: "Tomorrow")
+        }
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
+        return sameYear
+            ? date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+            : date.formatted(.dateTime.day().month(.abbreviated).year())
+    }
+
     /// Creates a subpage with `title` and links it.
     func insertNewPageLink(titled title: String, for request: LinkRequest) {
         guard let repository else { return }

@@ -36,3 +36,13 @@ struct DatabaseConfigTests {
         #expect(CellValue.compare(CellValue(optionIDs: ["1"]), CellValue(optionIDs: ["2"]), type: .select, options: options) == .orderedAscending)
     }
 }
+
+struct RichTextReplaceTests {
+    @Test func replacingMarksOnlyTheNewText() {
+        // "Exam @ x": replace the "@" (at 5) with "Tomorrow" marked as a date.
+        let rich = RichText().replacing(5..<6, textLength: 8, with: 8, marks: .date)
+        let segments = rich.segments(of: "Exam Tomorrow x")
+        #expect(segments.map(\.text) == ["Exam ", "Tomorrow", " x"])
+        #expect(segments.map(\.marks) == [[], .date, []])
+    }
+}

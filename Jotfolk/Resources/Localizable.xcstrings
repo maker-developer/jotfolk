@@ -431,6 +431,16 @@
         }
       }
     },
+    "Next Monday": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El próximo lunes"
+          }
+        }
+      }
+    },
     "Next Month": {
       "localizations": {
         "es": {
@@ -1917,6 +1927,16 @@
         }
       }
     },
+    "Type a date like “Friday” or “20 Dec” to find it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe una fecha como «viernes» o «20 dic» para encontrarla."
+          }
+        }
+      }
+    },
     "URL": {
       "localizations": {
         "es": {
@@ -2727,6 +2747,16 @@
         }
       }
     },
+    "Remind Me at 9:00": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recordármelo a las 9:00"
+          }
+        }
+      }
+    },
     "Remind me to review Krebs on Thursday at 9": {
       "localizations": {
         "es": {
@@ -3067,6 +3097,16 @@
         }
       }
     },
+    "The date becomes this to-do's due day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fecha pasa a ser el día de entrega de esta tarea."
+          }
+        }
+      }
+    },
     "The key couldn't be saved in the Keychain.": {
       "localizations": {
         "es": {
@@ -3113,6 +3153,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reunión {date}"
+          }
+        }
+      }
+    },
+    "Mention": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mencionar"
           }
         }
       }
@@ -3303,6 +3353,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escribiendo"
+          }
+        }
+      }
+    },
+    "Search pages or dates": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar páginas o fechas"
           }
         }
       }
@@ -4043,6 +4103,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Por defecto"
+          }
+        }
+      }
+    },
+    "Use This Date": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar esta fecha"
           }
         }
       }

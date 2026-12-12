@@ -102,6 +102,10 @@ struct BlockTextView: UIViewRepresentable {
             if marks.contains(.strikethrough) {
                 attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
             }
+            if marks.contains(.date), let font = attributes[.font] as? UIFont {
+                attributes[.foregroundColor] = UIColor(Theme.accent)
+                attributes[.font] = UIFont.systemFont(ofSize: font.pointSize, weight: .medium)
+            }
             return attributes
         }
 

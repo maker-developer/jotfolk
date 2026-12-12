@@ -15,6 +15,90 @@ struct PageLinkPicker: View {
     @Query(filter: #Predicate<Page> { $0.trashedAt == nil }, sort: \Page.updatedAt, order: .reverse)
     private var pages: [Page]
     @State private var query = ""
+    @State private var isPickingDate = false
+    @State private var pickedDate = Date.now
+    @State private var remind = false
+
+    /// A typed `@` can also mention a date (dates go on a block, so not from the toolbar).
+    private var offersDates: Bool { request.atLocation != nil && request.blockID != nil }
+
+    private var isTodo: Bool {
+        request.blockID.flatMap { id in editor.blocks.first { $0.uuid == id } }?.type == .todo
+    }
+
+    /// Quick dates: today, tomorrow and next Monday, or what the search reads as a date.
+    private var quickDates: [(title: String, date: Date)] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        if let typed = Self.detectDate(in: query) {
+            return [(PageEditor.mention(for: typed), typed)]
+        }
+        guard query.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        var dates: [(String, Date)] = [(String(localized: "Today"), today)]
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) {
+            dates.append((String(localized: "Tomorrow"), tomorrow))
+        }
+        if let monday = calendar.nextDate(after: today, matching: DateComponents(weekday: 2), matchingPolicy: .nextTime) {
+            dates.append((String(localized: "Next Monday"), monday))
+        }
+        return dates
+    }
+
+    private static func detectDate(in text: String) -> Date? {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard trimmed.count > 2,
+              let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue),
+              let match = detector.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
+              let date = match.date else { return nil }
+        return Calendar.current.startOfDay(for: date)
+    }
+
+    private func choose(_ date: Date) {
+        editor.insertDate(date, remind: remind && isTodo, for: request)
+        dismiss()
+    }
+
+    @ViewBuilder
+    private var dateSection: some View {
+        let dates = quickDates
+        if offersDates, !dates.isEmpty || query.trimmingCharacters(in: .whitespaces).isEmpty {
+            Section {
+                ForEach(dates, id: \.date) { item in
+                    Button { choose(item.date) } label: {
+                        HStack {
+                            Label { Text(item.title) } icon: { GlyphIcon(.calendar, size: 18) }
+                            Spacer()
+                            Text(item.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                                .font(.jfSecondary)
+                                .foregroundStyle(Theme.graphite)
+                        }
+                    }
+                    .foregroundStyle(Theme.ink)
+                }
+                if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                    DisclosureGroup(isExpanded: $isPickingDate) {
+                        DatePicker("Date", selection: $pickedDate, displayedComponents: .date)
+                            .datePickerStyle(.graphical)
+                            .labelsHidden()
+                        Button("Use This Date") { choose(Calendar.current.startOfDay(for: pickedDate)) }
+                            .foregroundStyle(Theme.accent)
+                    } label: {
+                        Label { Text("Pick a Date…") } icon: { GlyphIcon(.calendarDays, size: 18) }
+                            .foregroundStyle(Theme.ink)
+                    }
+                }
+                if isTodo {
+                    Toggle(isOn: $remind) {
+                        Label { Text("Remind Me at 9:00") } icon: { GlyphIcon(.bellClassic, size: 18) }
+                    }
+                }
+            } header: {
+                Text("Date")
+            } footer: {
+                Text(isTodo ? "The date becomes this to-do's due day." : "Type a date like “Friday” or “20 Dec” to find it.")
+            }
+        }
+    }
 
     private var matches: [Page] {
         let query = query.trimmingCharacters(in: .whitespaces)
@@ -26,7 +110,9 @@ struct PageLinkPicker: View {
     var body: some View {
         NavigationStack {
             List {
+                dateSection
                 let trimmed = query.trimmingCharacters(in: .whitespaces)
+                Section {
                 if !trimmed.isEmpty {
                     Button {
                         editor.insertNewPageLink(titled: trimmed, for: request)
@@ -49,10 +135,13 @@ struct PageLinkPicker: View {
                     }
                     .foregroundStyle(Theme.ink)
                 }
+                } header: {
+                    if offersDates { Text("Pages") }
+                }
             }
             .listStyle(.plain)
-            .searchable(text: $query, prompt: Text("Link to a page"))
-            .navigationTitle("Link to Page")
+            .searchable(text: $query, prompt: offersDates ? Text("Search pages or dates") : Text("Link to a page"))
+            .navigationTitle(offersDates ? "Mention" : "Link to Page")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
