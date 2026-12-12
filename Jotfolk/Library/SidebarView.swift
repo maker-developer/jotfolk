@@ -3,8 +3,18 @@ import SwiftData
 import JotfolkData
 import JotfolkDesign
 
-/// The sidebar: home, favorites, the page tree and the trash.
+/// The page library: favorites, the page tree and the trash.
+///
+/// As the iPad and Mac sidebar it also holds Home and search, and selecting a row changes the
+/// detail column. As the iPhone Pages tab, selecting a row pushes it.
 struct SidebarView: View {
+    enum Mode {
+        case sidebar
+        case tab
+    }
+
+    var mode: Mode = .sidebar
+
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
 
@@ -36,17 +46,53 @@ struct SidebarView: View {
             .sorted { $0.updatedAt > $1.updatedAt }
     }
 
+    /// The sidebar selects; the tab pushes and never keeps a selection.
+    private var selection: Binding<SidebarItem?> {
+        switch mode {
+        case .sidebar:
+            Binding(get: { appModel.selection }, set: { appModel.selection = $0 })
+        case .tab:
+            Binding(get: { nil }, set: { item in
+                switch item {
+                case .page(let id): appModel.show(.page(id))
+                case .trash: appModel.show(.trash)
+                case .home, nil: break
+                }
+            })
+        }
+    }
+
     var body: some View {
-        @Bindable var appModel = appModel
-        List(selection: $appModel.selection) {
+        switch mode {
+        case .sidebar:
+            list
+                .listStyle(.sidebar)
+                .searchable(text: $searchText, placement: .sidebar, prompt: Text("Search"))
+                .navigationTitle("Jotfolk")
+                .safeAreaInset(edge: .bottom) {
+                    StorageStatus()
+                }
+        case .tab:
+            list
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .background(Theme.page)
+                .navigationTitle("Pages")
+        }
+    }
+
+    private var list: some View {
+        List(selection: selection) {
             if searchText.isEmpty {
-                Section {
-                    Label {
-                        Text("Home")
-                    } icon: {
-                        GlyphIcon(.home, size: 18).foregroundStyle(Theme.graphite)
+                if mode == .sidebar {
+                    Section {
+                        Label {
+                            Text("Home")
+                        } icon: {
+                            GlyphIcon(.home, size: 18).foregroundStyle(Theme.graphite)
+                        }
+                        .tag(SidebarItem.home)
                     }
-                    .tag(SidebarItem.home)
                 }
 
                 if !favorites.isEmpty {
@@ -65,6 +111,7 @@ struct SidebarView: View {
                     HStack {
                         Text("Pages")
                         Spacer()
+                        if mode == .sidebar {
                         Button {
                             createPage(parent: nil)
                         } label: {
@@ -74,6 +121,7 @@ struct SidebarView: View {
                         .foregroundStyle(Theme.graphite)
                         .help(Text("New Page"))
                         .accessibilityLabel(Text("New Page"))
+                        }
                     }
                 }
 
@@ -84,6 +132,11 @@ struct SidebarView: View {
                         GlyphIcon(.trash, size: 18).foregroundStyle(Theme.graphite)
                     }
                     .tag(SidebarItem.trash)
+                } footer: {
+                    if mode == .tab {
+                        StorageStatus(mode: .tab)
+                            .padding(.top, Theme.Space.l)
+                    }
                 }
             } else {
                 Section("Results") {
@@ -98,9 +151,6 @@ struct SidebarView: View {
                 }
             }
         }
-        .listStyle(.sidebar)
-        .searchable(text: $searchText, placement: .sidebar, prompt: Text("Search"))
-        .navigationTitle("Jotfolk")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -109,9 +159,6 @@ struct SidebarView: View {
                     Label("New Page", glyph: .plus)
                 }
             }
-        }
-        .safeAreaInset(edge: .bottom) {
-            StorageStatus()
         }
         .alert("Rename Page", isPresented: isRenaming) {
             TextField("Untitled", text: $renameDraft)
@@ -153,9 +200,7 @@ struct SidebarView: View {
 
     private func trash(_ page: Page) {
         // Leave the page if it (or an ancestor of it) is being trashed.
-        if let selected = appModel.selectedPageID, let selectedPage = repository.page(with: selected), page.contains(selectedPage) {
-            appModel.selection = .home
-        }
+        appModel.leave(pageIDs: page.subtreeIDs)
         withAnimation {
             repository.trash(page)
         }
@@ -190,6 +235,8 @@ struct PageMenuItems: View {
 
 /// Where the data lives. Shows iCloud status once sync is turned on.
 private struct StorageStatus: View {
+    var mode: SidebarView.Mode = .sidebar
+
     var body: some View {
         HStack(spacing: Theme.Space.s) {
             Circle()
@@ -200,7 +247,7 @@ private struct StorageStatus: View {
                 .foregroundStyle(Theme.graphite)
             Spacer()
         }
-        .padding(.horizontal, Theme.Space.l)
+        .padding(.horizontal, mode == .sidebar ? Theme.Space.l : 0)
         .padding(.vertical, Theme.Space.s)
     }
 }

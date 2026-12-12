@@ -3,42 +3,144 @@ import SwiftData
 import JotfolkData
 import JotfolkDesign
 
-/// Sidebar plus detail. Collapses to a navigation stack on iPhone.
+/// Tabs on iPhone; sidebar plus detail on iPad and Mac.
 struct RootView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+
+    private var usesTabs: Bool {
+        #if os(iOS)
+        horizontalSizeClass == .compact
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
-        @Bindable var appModel = appModel
-        NavigationSplitView {
-            SidebarView()
-                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
-        } detail: {
-            detail
+        Group {
+            #if os(iOS)
+            if usesTabs {
+                AppTabs()
+            } else {
+                AppSplitView()
+            }
+            #else
+            AppSplitView()
+            #endif
         }
         .tint(Theme.accent)
+        .onAppear { appModel.usesTabs = usesTabs }
+        .onChange(of: usesTabs) { appModel.usesTabs = usesTabs }
         .onChange(of: appModel.newPageRequest) {
             let page = PageRepository(context: modelContext).createPage()
             appModel.open(page)
         }
     }
+}
 
-    @ViewBuilder
-    private var detail: some View {
-        switch appModel.selection {
-        case .home, nil:
-            HomeView()
-        case .trash:
-            TrashView()
-        case .page(let id):
-            PageDetail(id: id)
-                .id(id)
+// MARK: - iPad and Mac
+
+/// Sidebar with the page tree; the detail column follows the selection.
+private struct AppSplitView: View {
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        NavigationSplitView {
+            SidebarView(mode: .sidebar)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
+        } detail: {
+            NavigationStack {
+                switch appModel.selection {
+                case .home, nil:
+                    HomeView()
+                case .trash:
+                    TrashView()
+                case .page(let id):
+                    PageDetail(id: id)
+                        .id(id)
+                }
+            }
         }
     }
 }
 
-/// Looks up the selected page and shows it, or an empty state if it no longer exists.
-private struct PageDetail: View {
+// MARK: - iPhone
+
+#if os(iOS)
+/// Home, Pages and Search, each with its own stack. A glass "jot" bar sits above the tab bar.
+private struct AppTabs: View {
+    @Environment(AppModel.self) private var appModel
+    @State private var isJotting = false
+
+    var body: some View {
+        @Bindable var appModel = appModel
+        TabView(selection: $appModel.tab) {
+            Tab(value: AppTab.home) {
+                NavigationStack(path: $appModel.homePath) {
+                    HomeView().withRoutes()
+                }
+            } label: {
+                Label { Text("Home") } icon: { Glyph.home.image(size: 24) }
+            }
+
+            Tab(value: AppTab.pages) {
+                NavigationStack(path: $appModel.pagesPath) {
+                    SidebarView(mode: .tab).withRoutes()
+                }
+            } label: {
+                Label { Text("Pages") } icon: { Glyph.fileText.image(size: 24) }
+            }
+
+            Tab(value: AppTab.search, role: .search) {
+                NavigationStack(path: $appModel.searchPath) {
+                    SearchView().withRoutes()
+                }
+            } label: {
+                Label { Text("Search") } icon: { Glyph.searchSoft.image(size: 24) }
+            }
+        }
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .tabViewBottomAccessory {
+            Button {
+                isJotting = true
+            } label: {
+                HStack(spacing: Theme.Space.s) {
+                    GlyphIcon(.pencil, size: 18)
+                    Text("Jot something down…")
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(Theme.graphite)
+                .padding(.horizontal, Theme.Space.l)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+        .sheet(isPresented: $isJotting) {
+            JotSheet()
+        }
+    }
+}
+#endif
+
+extension View {
+    /// The screens a tab's navigation stack can push.
+    func withRoutes() -> some View {
+        navigationDestination(for: Route.self) { route in
+            switch route {
+            case .page(let id):
+                PageDetail(id: id)
+            case .trash:
+                TrashView()
+            }
+        }
+    }
+}
+
+/// Looks up a page and shows it, or an empty state if it no longer exists.
+struct PageDetail: View {
     @Query private var matches: [Page]
 
     init(id: UUID) {

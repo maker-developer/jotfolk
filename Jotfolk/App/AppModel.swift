@@ -2,31 +2,98 @@ import Foundation
 import Observation
 import JotfolkData
 
-/// What the sidebar has selected; drives the detail column.
+/// What the sidebar has selected; drives the detail column on iPad and Mac.
 enum SidebarItem: Hashable {
     case home
     case trash
     case page(UUID)
 }
 
-/// App-wide UI state shared by the sidebar, the detail column and the menu commands.
+/// The iPhone tabs.
+enum AppTab: Hashable {
+    case home
+    case pages
+    case search
+}
+
+/// A screen pushed onto a tab's navigation stack on iPhone.
+enum Route: Hashable {
+    case page(UUID)
+    case trash
+}
+
+/// App-wide UI state shared by the sidebar, the tabs, the detail column and the menu commands.
+///
+/// iPad and Mac use a split view driven by `selection`. iPhone uses tabs, each with its own
+/// navigation stack; `open(_:)` pushes onto the current tab so callers don't need to know which.
 @Observable
 final class AppModel {
+    /// Set by the root view: `true` when the tab layout is showing.
+    var usesTabs = false
+
     var selection: SidebarItem? = .home
-    /// Pages whose subpages are shown in the sidebar.
+    /// Pages whose subpages are shown in the page tree.
     var expandedPages: Set<UUID> = []
     /// Bumped by the New Page command; the root view creates the page.
     var newPageRequest = 0
 
-    /// Selects a page and expands its ancestors so it is visible in the sidebar.
+    var tab: AppTab = .home
+    var homePath: [Route] = []
+    var pagesPath: [Route] = []
+    var searchPath: [Route] = []
+
+    /// Shows a page: pushes it on iPhone, selects it in the sidebar elsewhere.
     func open(_ page: Page) {
         for ancestor in page.ancestors {
             expandedPages.insert(ancestor.uuid)
         }
-        selection = .page(page.uuid)
+        show(.page(page.uuid))
+    }
+
+    func show(_ route: Route) {
+        if usesTabs {
+            var path = currentPath
+            if path.last != route { path.append(route) }
+            currentPath = path
+        } else {
+            switch route {
+            case .page(let id): selection = .page(id)
+            case .trash: selection = .trash
+            }
+        }
+    }
+
+    /// Leaves a page that is going away (trashed): pops it on iPhone, returns home elsewhere.
+    func leave(pageIDs ids: Set<UUID>) {
+        let isGone: (Route) -> Bool = { route in
+            if case .page(let id) = route { ids.contains(id) } else { false }
+        }
+        if let index = homePath.firstIndex(where: isGone) { homePath.removeSubrange(index...) }
+        if let index = pagesPath.firstIndex(where: isGone) { pagesPath.removeSubrange(index...) }
+        if let index = searchPath.firstIndex(where: isGone) { searchPath.removeSubrange(index...) }
+        if let selected = selectedPageID, ids.contains(selected) {
+            selection = .home
+        }
     }
 
     var selectedPageID: UUID? {
         if case .page(let id) = selection { id } else { nil }
+    }
+
+    private var currentPath: [Route] {
+        get {
+            switch tab {
+            case .home: homePath
+            case .pages: pagesPath
+            case .search: searchPath
+            }
+        }
+        set {
+            switch tab {
+            case .home: homePath = newValue
+            case .pages: pagesPath = newValue
+            case .search: searchPath = newValue
+            }
+        }
     }
 }

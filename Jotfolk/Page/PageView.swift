@@ -205,7 +205,7 @@ struct PageView: View {
                 Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
                 Divider()
                 Button(role: .destructive) {
-                    appModel.selection = .home
+                    appModel.leave(pageIDs: page.subtreeIDs)
                     repository.trash(page)
                 } label: {
                     Label("Move to Trash", glyph: .trash)

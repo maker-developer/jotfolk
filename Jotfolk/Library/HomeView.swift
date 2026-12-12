@@ -3,7 +3,8 @@ import SwiftData
 import JotfolkData
 import JotfolkDesign
 
-/// Home: a quick "jot" field and the most recently edited pages.
+/// Home: today's date, recent pages and favorites. On iPad and Mac a glass jot field sits on
+/// top; on iPhone jotting lives in the bar above the tabs.
 struct HomeView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
@@ -14,85 +15,125 @@ struct HomeView: View {
     @State private var jotText = ""
     @FocusState private var isJotFocused: Bool
 
+    private var documents: [Page] {
+        pages.filter { $0.kind != .row }
+    }
+
     private var recents: [Page] {
-        Array(pages.filter { $0.kind != .row }.prefix(12))
+        Array(documents.prefix(10))
+    }
+
+    private var favorites: [Page] {
+        documents.filter(\.isFavorite).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xxl) {
-                jotField
-                if recents.isEmpty {
+                Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide))
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+                    .textCase(.uppercase)
+                    .padding(.bottom, -Theme.Space.l)
+
+                if !appModel.usesTabs {
+                    jotField
+                }
+
+                if documents.isEmpty {
                     emptyState
                 } else {
                     recentSection
+                    if !favorites.isEmpty {
+                        favoritesSection
+                    }
                 }
             }
             .frame(maxWidth: Theme.readingWidth, alignment: .leading)
             .padding(.horizontal, Theme.Space.xl)
-            .padding(.vertical, Theme.Space.xl)
+            .padding(.top, Theme.Space.s)
+            .padding(.bottom, Theme.Space.xxxl)
             .frame(maxWidth: .infinity)
         }
+        .scrollIndicators(.hidden)
         .background(Theme.page)
         .navigationTitle("Home")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    appModel.newPageRequest += 1
+                } label: {
+                    Label("New Page", glyph: .plus)
+                }
+            }
+        }
     }
 
     // MARK: - Jot
 
     private var jotField: some View {
         HStack(spacing: Theme.Space.m) {
-            GlyphIcon(.pencil, size: 20)
+            GlyphIcon(.pencil, size: 18)
                 .foregroundStyle(Theme.graphite)
             TextField("Jot something down…", text: $jotText)
                 .textFieldStyle(.plain)
                 .focused($isJotFocused)
                 .onSubmit(jot)
                 .submitLabel(.done)
-            Button(action: jot) {
-                GlyphIcon(.plus, size: 20)
+            if !jotText.isEmpty {
+                Button(action: jot) {
+                    GlyphIcon(.arrowRight, size: 18)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.accent)
+                .accessibilityLabel(Text("Jot"))
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(Theme.accent)
-            .disabled(jotText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .accessibilityLabel(Text("Jot"))
         }
         .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, 14)
-        .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.Radius.card)
-                .strokeBorder(isJotFocused ? Theme.accent : Theme.line, lineWidth: 1)
-        }
+        .frame(height: 48)
+        .glassEffect(.regular.interactive(), in: .capsule)
     }
 
-    /// Creates a top-level page: the first line is the title, the rest becomes its first paragraph.
     private func jot() {
-        let text = jotText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        let lines = text.split(separator: "\n", maxSplits: 1).map(String.init)
-        let repository = PageRepository(context: modelContext)
         withAnimation {
-            let page = repository.createPage(title: lines[0])
-            if lines.count > 1 {
-                repository.appendBlock(to: page, text: lines[1])
-            }
+            Jot.create(from: jotText, in: modelContext)
         }
         jotText = ""
     }
 
-    // MARK: - Recents
+    // MARK: - Sections
 
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Text("Recent")
-                .font(.jfLabel)
-                .foregroundStyle(Theme.graphite)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: Theme.Space.m)], spacing: Theme.Space.m) {
-                ForEach(recents) { page in
+            SectionLabel("Recent")
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: Theme.Space.m) {
+                    ForEach(recents) { page in
+                        Button {
+                            appModel.open(page)
+                        } label: {
+                            PageCard(page: page)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.viewAligned)
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+        }
+    }
+
+    private var favoritesSection: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            SectionLabel("Favorites")
+            VStack(spacing: 0) {
+                ForEach(favorites) { page in
                     Button {
                         appModel.open(page)
                     } label: {
-                        PageCard(page: page)
+                        PageLine(page: page)
                     }
                     .buttonStyle(.plain)
                 }
@@ -111,7 +152,7 @@ struct HomeView: View {
             Text("Start with a new page.")
         } actions: {
             Button("New Page") { appModel.newPageRequest += 1 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
         }
         .foregroundStyle(Theme.graphite)
         .frame(maxWidth: .infinity)
@@ -119,35 +160,69 @@ struct HomeView: View {
     }
 }
 
-/// A recent page: icon on a soft color, title, location and last edit.
+/// A small gray section title.
+struct SectionLabel: View {
+    private let title: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey) {
+        self.title = title
+    }
+
+    var body: some View {
+        Text(title)
+            .font(.jfLabel)
+            .foregroundStyle(Theme.graphite)
+    }
+}
+
+/// A recent page: thin icon, title and when it was edited. Paper on paper, no color.
 private struct PageCard: View {
     let page: Page
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageIconView(page.icon, size: 24)
+            PageIconView(page.icon, size: 22)
                 .foregroundStyle(Theme.ink2)
-                .frame(maxWidth: .infinity, minHeight: 64)
-                .background(page.cardColor.background)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(page.displayTitle)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(2, reservesSpace: true)
-                Text(page.pathDescription ?? String(localized: "Edited \(page.updatedAt, format: .relative(presentation: .named))"))
-                    .font(.caption)
-                    .foregroundStyle(Theme.graphite)
-                    .lineLimit(1)
-            }
-            .padding(Theme.Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: Theme.Space.m)
+            Text(page.displayTitle)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            Text(page.updatedAt, format: .relative(presentation: .named))
+                .font(.caption)
+                .foregroundStyle(Theme.graphite)
+                .lineLimit(1)
+                .padding(.top, 2)
         }
-        .background(Theme.card)
-        .clipShape(.rect(cornerRadius: Theme.Radius.card))
+        .padding(Theme.Space.l)
+        .frame(width: 148, height: 132, alignment: .topLeading)
+        .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card))
         .overlay {
             RoundedRectangle(cornerRadius: Theme.Radius.card)
-                .strokeBorder(Theme.line, lineWidth: 1)
+                .strokeBorder(Theme.line, lineWidth: 0.5)
         }
         .contentShape(.rect(cornerRadius: Theme.Radius.card))
+    }
+}
+
+/// A page as a quiet list line: icon, title, chevron.
+struct PageLine: View {
+    let page: Page
+
+    var body: some View {
+        HStack(spacing: Theme.Space.m) {
+            PageIconView(page.icon, size: 18)
+                .foregroundStyle(Theme.graphite)
+            Text(page.displayTitle)
+                .font(.jfBody)
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+            Spacer(minLength: Theme.Space.s)
+            GlyphIcon(.chevronRight, size: 14)
+                .foregroundStyle(Theme.line)
+        }
+        .padding(.vertical, Theme.Space.m)
+        .contentShape(.rect)
     }
 }

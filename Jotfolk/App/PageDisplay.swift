@@ -14,10 +14,15 @@ extension Page {
         return names.isEmpty ? nil : names.joined(separator: " › ")
     }
 
-    /// A stable soft color for cards, derived from the page's identity.
-    var cardColor: TagColor {
-        TagColor.allCases[Int(uuid.uuid.15) % TagColor.allCases.count]
+    /// The page and all of its descendants, trashed or not.
+    var subtreeIDs: Set<UUID> {
+        var ids: Set<UUID> = [uuid]
+        for child in children ?? [] {
+            ids.formUnion(child.subtreeIDs)
+        }
+        return ids
     }
+
 }
 
 extension Label where Title == Text, Icon == Image {
