@@ -2647,6 +2647,16 @@
         }
       }
     },
+    "Release to close": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suelta para cerrar"
+          }
+        }
+      }
+    },
     "Remind me to review Krebs on Thursday at 9": {
       "localizations": {
         "es": {

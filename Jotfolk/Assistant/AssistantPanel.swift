@@ -36,6 +36,11 @@ struct AssistantPanel: View {
     @State private var isPersonScrolling = false
     @State private var isAtBottom = true
     @State private var sendCount = 0
+    /// How far the conversation is pulled down past its top, in points. Far enough, and
+    /// letting go closes Jot (on iPhone, where Jot is a sheet).
+    @State private var pull: CGFloat = 0
+    @State private var isPullArmed = false
+    private static let pullToClose: CGFloat = 72
 
     private var assistant: AssistantModel { appModel.assistant }
 
@@ -93,7 +98,21 @@ struct AssistantPanel: View {
         .safeAreaBar(edge: .bottom, spacing: 0) { inputBar }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .scrollEdgeEffectHidden(true, for: .bottom)
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            max(0, -(geometry.contentOffset.y + geometry.contentInsets.top))
+        } action: { _, distance in
+            guard appModel.usesTabs else { return }
+            pull = distance
+            // Arming only happens under the finger, not while bouncing back.
+            if isPersonScrolling, distance >= Self.pullToClose { isPullArmed = true }
+            if distance < Self.pullToClose * 0.6 { isPullArmed = false }
+        }
         .onScrollPhaseChange { oldPhase, newPhase in
+            // Let go past the line: close, the way a sheet closes when pulled down.
+            if isPullArmed, oldPhase == .interacting, newPhase != .interacting {
+                isPullArmed = false
+                dismiss()
+            }
             isPersonScrolling = Self.isPersonScrolling(newPhase)
             // Whether to follow is settled by where the person's own scrolling leaves the
             // conversation, at every step of it, so a drag that starts a moment before its phase
@@ -121,6 +140,9 @@ struct AssistantPanel: View {
         }
         .background(Theme.page)
         .sensoryFeedback(.impact(weight: .light), trigger: sendCount)
+        .sensoryFeedback(.selection, trigger: isPullArmed) { _, armed in armed }
+        // Short conversations don't bounce, so a swipe down anywhere moves the sheet itself.
+        .scrollBounceBehavior(.basedOnSize, axes: .vertical)
         .sensoryFeedback(.success, trigger: assistant.changeCount) { old, new in new > old }
         .sheet(isPresented: $isEditingKey) {
             AssistantKeySheet()
@@ -247,8 +269,38 @@ struct AssistantPanel: View {
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.m)
         .padding(.bottom, Theme.Space.s)
+        // In the gap the pulled-down conversation leaves under the header.
+        .overlay(alignment: .bottom) {
+            pullHint.alignmentGuide(.bottom) { $0[.top] - Theme.Space.s }
+        }
         .animation(.smooth(duration: 0.35), value: assistant.messages.isEmpty)
         .animation(.smooth(duration: 0.25), value: assistant.activity)
+    }
+
+    /// While the conversation is pulled down: a chevron that fills in as the pull nears the
+    /// line, and turns into "Release to close" once letting go would close Jot.
+    @ViewBuilder
+    private var pullHint: some View {
+        if appModel.usesTabs, pull > 8 {
+            let progress = min(1, pull / Self.pullToClose)
+            HStack(spacing: Theme.Space.xs) {
+                GlyphIcon(.chevronDown, size: 13)
+                if isPullArmed {
+                    Text("Release to close")
+                        .font(.jfLabel)
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                }
+            }
+            .foregroundStyle(isPullArmed ? Theme.ink : Theme.graphite)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .glassEffect(.regular, in: .capsule)
+            .opacity(progress)
+            .scaleEffect(0.8 + 0.2 * progress)
+            .animation(.snappy(duration: 0.2), value: isPullArmed)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 
     private static let catWidth: CGFloat = 92
