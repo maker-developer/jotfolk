@@ -16,7 +16,7 @@ extension Page {
 
     /// A stable soft color for cards, derived from the page's identity.
     var cardColor: TagColor {
-        TagColor.allCases[Int(uuid.uuid.0) % TagColor.allCases.count]
+        TagColor.allCases[Int(uuid.uuid.15) % TagColor.allCases.count]
     }
 }
 

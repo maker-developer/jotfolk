@@ -23,7 +23,6 @@ public enum Glyph: String, CaseIterable, Sendable {
     case command = "command"
     case eraser = "eraser"
     case file = "file"
-    case fileImage = "file-image"
     case fileText = "file-text"
     case filter = "filter"
     case flashcards = "flashcards"
