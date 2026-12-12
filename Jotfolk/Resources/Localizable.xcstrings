@@ -1467,16 +1467,6 @@
         }
       }
     },
-    "Thinking…": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pensando…"
-          }
-        }
-      }
-    },
     "Example": {
       "localizations": {
         "es": {
@@ -1677,12 +1667,162 @@
         }
       }
     },
-    "Stopped.": {
+    "Thinking": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detenido."
+            "value": "Pensando"
+          }
+        }
+      }
+    },
+    "Putting it together": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Armando la respuesta"
+          }
+        }
+      }
+    },
+    "Writing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribiendo"
+          }
+        }
+      }
+    },
+    "Searching your notes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando en tus notas"
+          }
+        }
+      }
+    },
+    "Searching your notes for “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando «%@» en tus notas"
+          }
+        }
+      }
+    },
+    "Reading “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo «%@»"
+          }
+        }
+      }
+    },
+    "Reading a page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo una página"
+          }
+        }
+      }
+    },
+    "Checking your to-dos": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisando tus tareas"
+          }
+        }
+      }
+    },
+    "Creating “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creando «%@»"
+          }
+        }
+      }
+    },
+    "Adding to “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadiendo a «%@»"
+          }
+        }
+      }
+    },
+    "Adding to the page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadiendo a la página"
+          }
+        }
+      }
+    },
+    "Creating the to-do “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creando la tarea «%@»"
+          }
+        }
+      }
+    },
+    "Working": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabajando"
+          }
+        }
+      }
+    },
+    "Stopped": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detenido"
+          }
+        }
+      }
+    },
+    "1 step": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 paso"
+          }
+        }
+      }
+    },
+    "%lld steps": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld pasos"
           }
         }
       }

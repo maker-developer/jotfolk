@@ -15,6 +15,16 @@ final class AssistantModel {
         case jot
     }
 
+    /// One real step of Jot's work, shown while it happens: thinking, searching, creating,
+    /// writing. Each comes from what the model actually does, never from a script.
+    struct Step: Identifiable, Equatable {
+        let id = UUID()
+        var title: String
+        /// The latest headline of the model's thinking, for the Thinking step.
+        var detail: String?
+        var isDone = false
+    }
+
     struct Message: Identifiable {
         let id = UUID()
         var role: Role
@@ -23,6 +33,10 @@ final class AssistantModel {
         var changes: [AssistantChange] = []
         /// Pages Jot read to answer, shown as small links under the answer.
         var sources: [UUID] = []
+        var steps: [Step] = []
+        /// True while the answer is still streaming in.
+        var isLive = false
+        var wasStopped = false
         var isError = false
     }
 
@@ -44,6 +58,8 @@ final class AssistantModel {
     /// The raw turns sent to Gemini, including tool calls and their results.
     private var history: [JSONValue] = []
     private var task: Task<Void, Never>?
+    /// Turned off for the session if the model refuses thinking summaries.
+    private var includeThoughts = true
 
     // MARK: - Key
 
@@ -65,8 +81,9 @@ final class AssistantModel {
             return
         }
         isThinking = true
+        let client = GeminiClient(apiKey: key, model: model, includeThoughts: includeThoughts)
         task = Task {
-            await answer(text, openPageID: openPageID, context: context, client: GeminiClient(apiKey: key, model: model))
+            await answer(text, openPageID: openPageID, context: context, client: client)
             isThinking = false
         }
     }
@@ -98,59 +115,179 @@ final class AssistantModel {
     private func answer(_ text: String, openPageID: UUID?, context: ModelContext, client: GeminiClient) async {
         let historyBefore = history
         history.append(["role": "user", "parts": [["text": .string(text)]]])
-        var changes: [AssistantChange] = []
-        var sources: [UUID] = []
+        var client = client
+        var reply = Message(role: .jot, text: "", isLive: true)
+        reply.steps = [Step(title: String(localized: "Thinking"))]
+        // The reply shows at once, with its first real step, and fills in as Gemini answers.
+        messages.append(reply)
+        let replyID = reply.id
+        var spoken = ""
+
+        func update(_ change: (inout Message) -> Void) {
+            guard let index = messages.firstIndex(where: { $0.id == replyID }) else { return }
+            change(&messages[index])
+        }
+        func begin(_ title: String) {
+            update { message in
+                for index in message.steps.indices { message.steps[index].isDone = true }
+                message.steps.append(Step(title: title))
+            }
+        }
+        func finish(_ change: (inout Message) -> Void = { _ in }) {
+            update { message in
+                for index in message.steps.indices { message.steps[index].isDone = true }
+                message.isLive = false
+                change(&message)
+            }
+        }
 
         do {
-            for _ in 0..<Self.maxRounds {
+            for round in 0..<Self.maxRounds {
                 try Task.checkCancellation()
                 let tools = AssistantTools(repository: PageRepository(context: context), openPageID: openPageID)
                 let system = Self.instructions + "\n\n" + tools.context()
-                let reply = try await client.generate(system: system, contents: history, tools: AssistantTools.declarations)
-                try Task.checkCancellation()
-                history.append(reply)
+                if round > 0 { begin(String(localized: "Putting it together")) }
 
-                let parts = reply["parts"]?.arrayValue ?? []
-                let calls = parts.compactMap { $0["functionCall"] }
+                var turn = StreamedTurn()
+                var thoughts = ""
+                var isWriting = false
+                var callSteps: [UUID] = []
+                do {
+                    for try await part in client.stream(system: system, contents: history, tools: AssistantTools.declarations) {
+                        turn.add(part)
+                        if part["thought"]?.boolValue == true {
+                            thoughts += part["text"]?.stringValue ?? ""
+                            let headline = StreamedTurn.headline(ofThought: thoughts)
+                            update { message in
+                                if let last = message.steps.indices.last, !message.steps[last].isDone {
+                                    message.steps[last].detail = headline
+                                }
+                            }
+                        } else if let call = part["functionCall"] {
+                            begin(label(for: call, tools: tools))
+                            if let id = messages.first(where: { $0.id == replyID })?.steps.last?.id { callSteps.append(id) }
+                        } else if let piece = part["text"]?.stringValue, !piece.isEmpty {
+                            if !isWriting {
+                                isWriting = true
+                                begin(String(localized: "Writing"))
+                            }
+                            let live = spoken + turn.text
+                            update { message in message.text = live }
+                        }
+                    }
+                } catch let failure as GeminiClient.Failure where failure.isAboutThinking && client.includeThoughts && turn.parts.isEmpty {
+                    // This model can't share its thinking: ask again without it.
+                    includeThoughts = false
+                    client.includeThoughts = false
+                    for try await part in client.stream(system: system, contents: history, tools: AssistantTools.declarations) {
+                        turn.add(part)
+                        if let call = part["functionCall"] {
+                            begin(label(for: call, tools: tools))
+                            if let id = messages.first(where: { $0.id == replyID })?.steps.last?.id { callSteps.append(id) }
+                        } else if let piece = part["text"]?.stringValue, !piece.isEmpty {
+                            if !isWriting {
+                                isWriting = true
+                                begin(String(localized: "Writing"))
+                            }
+                            let live = spoken + turn.text
+                            update { message in message.text = live }
+                        }
+                    }
+                }
+                try Task.checkCancellation()
+                if !turn.parts.isEmpty { history.append(turn.content) }
+
+                let calls = turn.functionCalls
+                if !turn.text.isEmpty {
+                    spoken += (spoken.isEmpty ? "" : "\n\n") + turn.text
+                }
                 if calls.isEmpty {
-                    let answer = parts
-                        .filter { $0["thought"]?.boolValue != true }
-                        .compactMap { $0["text"]?.stringValue }
-                        .joined()
-                        .trimmingCharacters(in: .whitespacesAndNewlines)
-                    let fallback = changes.isEmpty ? String(localized: "I don't have an answer for that.") : String(localized: "Done.")
-                    messages.append(Message(role: .jot, text: answer.isEmpty ? fallback : answer, changes: changes, sources: sources))
+                    let fallback = changes(of: replyID).isEmpty
+                        ? String(localized: "I don't have an answer for that.") : String(localized: "Done.")
+                    let final = spoken.isEmpty ? fallback : spoken
+                    finish { message in message.text = final }
                     return
                 }
 
                 var results: [JSONValue] = []
-                for call in calls {
+                var wrote = false
+                for (index, call) in calls.enumerated() {
                     let name = call["name"]?.stringValue ?? ""
                     let args = call["args"] ?? [:]
                     let outcome = tools.run(name, args)
-                    if let change = outcome.change { changes.append(change) }
-                    if name == "read_page", let id = outcome.response["id"]?.stringValue.flatMap(UUID.init(uuidString:)), !sources.contains(id) {
-                        sources.append(id)
+                    let stepID = index < callSteps.count ? callSteps[index] : nil
+                    update { message in
+                        if let change = outcome.change { message.changes.append(change) }
+                        if name == "read_page", let id = outcome.response["id"]?.stringValue.flatMap(UUID.init(uuidString:)), !message.sources.contains(id) {
+                            message.sources.append(id)
+                        }
+                        if let stepID, let step = message.steps.firstIndex(where: { $0.id == stepID }) {
+                            message.steps[step].isDone = true
+                        }
                     }
+                    if outcome.change != nil { wrote = true }
                     var response: [String: JSONValue] = ["name": .string(name), "response": outcome.response]
                     if let id = call["id"] { response["id"] = id }
                     results.append(["functionResponse": .object(response)])
                 }
-                if !changes.isEmpty { try? context.save() }
+                if wrote { try? context.save() }
                 history.append(["role": "user", "parts": .array(results)])
             }
-            messages.append(Message(role: .jot, text: String(localized: "Done."), changes: changes, sources: sources))
+            let final = spoken.isEmpty ? String(localized: "Done.") : spoken
+            finish { message in message.text = final }
         } catch is CancellationError {
             history = historyBefore
-            if !changes.isEmpty {
-                messages.append(Message(role: .jot, text: String(localized: "Stopped."), changes: changes))
-            }
+            finish { message in message.wasStopped = true }
         } catch {
             // Keep the history the model sees consistent; what was already created keeps its card.
             history = historyBefore
             if (error as? GeminiClient.Failure) == .badKey { hasKey = KeychainStore.geminiKey != nil }
-            let text = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            messages.append(Message(role: .jot, text: text, changes: changes, isError: true))
+            let description = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            finish { message in
+                if message.text.isEmpty {
+                    message.text = description
+                    message.isError = true
+                } else {
+                    message.text += "\n\n" + description
+                }
+            }
+        }
+    }
+
+    private func changes(of id: UUID) -> [AssistantChange] {
+        messages.first { $0.id == id }?.changes ?? []
+    }
+
+    /// The step shown while a tool runs, named after what it really does.
+    private func label(for call: JSONValue, tools: AssistantTools) -> String {
+        let args = call["args"] ?? [:]
+        let name = call["name"]?.stringValue ?? ""
+        func title(_ reference: JSONValue?) -> String? {
+            guard let reference = reference?.stringValue else { return nil }
+            return tools.findPage(reference)?.title ?? (UUID(uuidString: reference) == nil ? reference : nil)
+        }
+        switch name {
+        case "search_notes":
+            let query = args["query"]?.stringValue ?? ""
+            return query.isEmpty ? String(localized: "Searching your notes") : String(localized: "Searching your notes for “\(query)”")
+        case "read_page":
+            if let page = title(args["page"]) { return String(localized: "Reading “\(page)”") }
+            return String(localized: "Reading a page")
+        case "list_tasks":
+            return String(localized: "Checking your to-dos")
+        case "create_page":
+            let page = args["title"]?.stringValue ?? ""
+            return String(localized: "Creating “\(page)”")
+        case "add_blocks":
+            if let page = title(args["page"]) ?? tools.openPageID.flatMap({ tools.findPage($0.uuidString)?.title }) {
+                return String(localized: "Adding to “\(page)”")
+            }
+            return String(localized: "Adding to the page")
+        case "create_task":
+            let task = args["text"]?.stringValue ?? ""
+            return String(localized: "Creating the to-do “\(task)”")
+        default:
+            return String(localized: "Working")
         }
     }
 

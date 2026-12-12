@@ -110,7 +110,7 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
    Backspace after a canvas no longer deletes it. Samples: add-on seed `canvasKey` adds
    "Tema 3 · Apuntes a mano" under Medicina › Fisiología, with an ECG and the heart sounds
    drawn as real strokes (`SampleSketch`, a tiny single-line stroke font).
-12. Jot, the AI assistant (not yet built on the Mac when written). The bar above the iPhone
+12. Jot, the AI assistant (built and installed on the iPhone). The bar above the iPhone
    tab bar is now "Ask Jot" (es: "Pregúntale a Jot"); quick jotting moved to the existing +
    (new page). ✦ in a page's toolbar and on Home opens Jot: a sheet on iPhone, an
    `.inspector` side panel on iPad and Mac (⌘J). Jot calls Gemini `generateContent` with
@@ -124,6 +124,16 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
    the key must live on a server and the app talk to that. The Mac sandbox got
    `ENABLE_OUTGOING_NETWORK_CONNECTIONS`. Samples: an example conversation in the empty panel
    and add-on seed `assistantKey` adds the "Conoce a Jot" guide page.
+13. Jot, polish (not yet built when written): answers stream for real
+   (`streamGenerateContent?alt=sse`); `StreamedTurn` joins the streamed parts into one turn
+   for the history. While Jot works it shows its real steps: Thinking (with the headline of
+   Gemini's thought summary, `thinkingConfig.includeThoughts`, turned off for the session if
+   a model refuses it), one step per tool call ("Buscando «examen» en tus notas", "Creando la
+   tarea «…»"), then Writing with the text appearing live; the stop button cancels the
+   request. Finished answers fold their steps into "N pasos". The send button sits in a
+   circle with equal 6-pt insets (one line = a capsule); the header's ⋯ and Done are Liquid
+   Glass; the field floats over the conversation (`safeAreaInset`) and new messages, steps
+   and cards animate in without jumping.
 
 ## Next
 

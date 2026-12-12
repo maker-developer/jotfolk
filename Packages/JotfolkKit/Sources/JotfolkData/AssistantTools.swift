@@ -439,7 +439,7 @@ public struct AssistantTools {
     }
 
     /// A page by id, else by exact title (ignoring case and accents).
-    func findPage(_ reference: String?) -> Page? {
+    public func findPage(_ reference: String?) -> Page? {
         guard let reference = reference?.trimmingCharacters(in: .whitespacesAndNewlines), !reference.isEmpty else { return nil }
         if let id = UUID(uuidString: reference) {
             if let page = repository.page(with: id), !page.isTrashed { return page }

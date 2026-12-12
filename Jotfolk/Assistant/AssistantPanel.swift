@@ -28,36 +28,39 @@ struct AssistantPanel: View {
                     VStack(alignment: .leading, spacing: Theme.Space.xl) {
                         if !assistant.hasKey {
                             KeyPrompt { isEditingKey = true }
+                                .transition(.opacity)
                         }
                         if assistant.messages.isEmpty {
-                            ExampleConversation()
-                            suggestions
+                            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                                ExampleConversation()
+                                suggestions
+                            }
+                            .transition(.opacity)
                         } else {
                             ForEach(assistant.messages) { message in
                                 MessageView(message: message, onOpen: open, onUndo: undo, isUndone: assistant.undone.contains)
                                     .id(message.id)
-                            }
-                            if assistant.isThinking {
-                                ThinkingRow()
-                                    .id("thinking")
+                                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 12)), removal: .opacity))
                             }
                         }
                     }
                     .padding(.horizontal, Theme.Space.l)
                     .padding(.top, Theme.Space.s)
-                    .padding(.bottom, Theme.Space.xl)
+                    .padding(.bottom, Theme.Space.l)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .animation(.smooth(duration: 0.3), value: assistant.messages.count)
+                    .animation(.smooth(duration: 0.3), value: assistant.hasKey)
                 }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
+                // Keeps the newest words in view while the answer streams in.
+                .defaultScrollAnchor(.bottom, for: .sizeChanges)
+                .safeAreaInset(edge: .bottom, spacing: 0) { inputBar }
                 .onChange(of: assistant.messages.count) {
-                    withAnimation { proxy.scrollTo(assistant.messages.last?.id, anchor: .bottom) }
-                }
-                .onChange(of: assistant.isThinking) {
-                    if assistant.isThinking { withAnimation { proxy.scrollTo("thinking", anchor: .bottom) } }
+                    guard let last = assistant.messages.last?.id else { return }
+                    withAnimation(.smooth(duration: 0.3)) { proxy.scrollTo(last, anchor: .bottom) }
                 }
             }
-            inputBar
         }
         .background(Theme.page)
         .sheet(isPresented: $isEditingKey) {
@@ -75,32 +78,46 @@ struct AssistantPanel: View {
                 .font(.jfHeading3)
                 .foregroundStyle(Theme.ink)
             Spacer()
-            Menu {
-                Button {
-                    assistant.clear()
-                } label: {
-                    Label("New Conversation", glyph: .plus)
-                }
-                .disabled(assistant.messages.isEmpty)
-                Button {
-                    isEditingKey = true
-                } label: {
-                    Label("Gemini Key", glyph: .settings)
-                }
-            } label: {
-                GlyphIcon(.moreHorizontal, size: 20)
-                    .foregroundStyle(Theme.graphite)
-                    .frame(width: 36, height: 36)
-                    .contentShape(.rect)
-            }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Jot Options"))
-            if appModel.usesTabs {
-                Button("Done") { dismiss() }
-                    .font(.jfSecondary.weight(.medium))
-                    .foregroundStyle(Theme.ink2)
+            GlassEffectContainer(spacing: Theme.Space.s) {
+                HStack(spacing: Theme.Space.s) {
+                    Menu {
+                        Button {
+                            assistant.clear()
+                        } label: {
+                            Label("New Conversation", glyph: .plus)
+                        }
+                        .disabled(assistant.messages.isEmpty)
+                        Button {
+                            isEditingKey = true
+                        } label: {
+                            Label("Gemini Key", glyph: .settings)
+                        }
+                    } label: {
+                        GlyphIcon(.moreHorizontal, size: 20)
+                            .foregroundStyle(Theme.ink2)
+                            .frame(width: 40, height: 40)
+                            .contentShape(.circle)
+                            .glassEffect(.regular.interactive(), in: .circle)
+                    }
+                    .menuStyle(.button)
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Jot Options"))
+
+                    if appModel.usesTabs {
+                        Button {
+                            dismiss()
+                        } label: {
+                            Text("Done")
+                                .font(.jfSecondary.weight(.semibold))
+                                .foregroundStyle(Theme.ink)
+                                .padding(.horizontal, Theme.Space.l)
+                                .frame(height: 40)
+                                .contentShape(.capsule)
+                                .glassEffect(.regular.interactive(), in: .capsule)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
             }
         }
         .padding(.horizontal, Theme.Space.l)
@@ -150,6 +167,8 @@ struct AssistantPanel: View {
         assistant.hasKey && !assistant.isThinking && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    /// The field and its button. The button sits in a circle inset by the same 6 points on
+    /// the top, right and bottom, so with one line of text the bar is a perfect capsule.
     private var inputBar: some View {
         HStack(alignment: .bottom, spacing: Theme.Space.s) {
             TextField("Ask Jot", text: $draft, axis: .vertical)
@@ -159,40 +178,52 @@ struct AssistantPanel: View {
                 .focused($isFieldFocused)
                 .disabled(!assistant.hasKey)
                 .onSubmit { send(draft) }
-                .padding(.vertical, Theme.Space.s + Theme.Space.xxs)
-            if assistant.isThinking {
-                Button {
-                    assistant.stop()
-                } label: {
-                    Circle()
-                        .strokeBorder(Theme.graphite, lineWidth: 1.5)
-                        .overlay(RoundedRectangle(cornerRadius: 2).fill(Theme.graphite).frame(width: 9, height: 9))
-                        .frame(width: 32, height: 32)
+                .frame(minHeight: Self.buttonSize)
+                .padding(.vertical, Self.inset)
+
+            ZStack {
+                if assistant.isThinking {
+                    Button {
+                        assistant.stop()
+                    } label: {
+                        RoundedRectangle(cornerRadius: 2.5)
+                            .fill(Theme.ink)
+                            .frame(width: 11, height: 11)
+                            .frame(width: Self.buttonSize, height: Self.buttonSize)
+                            .background(Theme.well, in: .circle)
+                    }
+                    .accessibilityLabel(Text("Stop"))
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+                } else {
+                    Button {
+                        send(draft)
+                    } label: {
+                        GlyphIcon(.arrowUp, size: 18, weight: 2)
+                            .foregroundStyle(canSend ? Color.white : Theme.graphite)
+                            .frame(width: Self.buttonSize, height: Self.buttonSize)
+                            .background(canSend ? Theme.accent : Theme.well, in: .circle)
+                    }
+                    .disabled(!canSend)
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .accessibilityLabel(Text("Send"))
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Stop"))
-            } else {
-                Button {
-                    send(draft)
-                } label: {
-                    GlyphIcon(.arrowUp, size: 18)
-                        .foregroundStyle(canSend ? Color.white : Theme.graphite)
-                        .frame(width: 32, height: 32)
-                        .background(canSend ? Theme.accent : Theme.well, in: .circle)
-                }
-                .buttonStyle(.plain)
-                .disabled(!canSend)
-                .keyboardShortcut(.return, modifiers: .command)
-                .accessibilityLabel(Text("Send"))
             }
+            .buttonStyle(.plain)
+            .padding(.vertical, Self.inset)
+            .animation(.smooth(duration: 0.2), value: assistant.isThinking)
+            .animation(.smooth(duration: 0.2), value: canSend)
         }
         .padding(.leading, Theme.Space.l)
-        .padding(.trailing, Theme.Space.xs + Theme.Space.xxs)
-        .padding(.vertical, Theme.Space.xs)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel))
+        .padding(.trailing, Self.inset)
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Self.buttonSize / 2 + Self.inset, style: .continuous))
         .padding(.horizontal, Theme.Space.m)
+        .padding(.top, Theme.Space.xs)
         .padding(.bottom, Theme.Space.m)
     }
+
+    private static let buttonSize: CGFloat = 36
+    private static let inset: CGFloat = 6
 
     // MARK: - Actions
 
@@ -230,15 +261,106 @@ private struct MessageView: View {
             PersonBubble(text: message.text)
         case .jot:
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                JotText(text: message.text, isError: message.isError)
+                if !message.steps.isEmpty {
+                    StepsView(steps: message.steps, isLive: message.isLive)
+                }
+                if !message.text.isEmpty {
+                    JotText(text: message.text, isError: message.isError)
+                }
+                if message.wasStopped {
+                    Text("Stopped")
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                }
                 ForEach(message.changes) { change in
                     ChangeCard(change: change, isUndone: isUndone(change.id), onOpen: { onOpen(change.pageID) }, onUndo: { onUndo(change) })
+                        .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
                 }
-                if !message.sources.isEmpty {
+                if !message.sources.isEmpty, !message.isLive {
                     SourceLinks(ids: message.sources, onOpen: onOpen)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.smooth(duration: 0.3), value: message.changes.count)
+            .animation(.smooth(duration: 0.3), value: message.isLive)
+        }
+    }
+}
+
+/// Jot's real steps while it works: thinking (with the headline of its thinking), the tools it
+/// calls, writing. Once the answer is done they fold into one quiet line that opens again.
+private struct StepsView: View {
+    let steps: [AssistantModel.Step]
+    let isLive: Bool
+    @State private var isExpanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            if isLive || isExpanded {
+                ForEach(steps) { step in
+                    StepRow(step: step)
+                        .transition(.opacity.combined(with: .offset(y: -4)))
+                }
+            }
+            if !isLive {
+                Button {
+                    isExpanded.toggle()
+                } label: {
+                    HStack(spacing: Theme.Space.xs) {
+                        Text(steps.count == 1 ? String(localized: "1 step") : String(localized: "\(steps.count) steps"))
+                        GlyphIcon(.chevronDown, size: 13)
+                            .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                    }
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .transition(.opacity)
+            }
+        }
+        .animation(.smooth(duration: 0.25), value: steps)
+        .animation(.smooth(duration: 0.25), value: isLive)
+        .animation(.smooth(duration: 0.25), value: isExpanded)
+    }
+}
+
+private struct StepRow: View {
+    let step: AssistantModel.Step
+    @State private var isPulsing = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.Space.s) {
+            ZStack {
+                if step.isDone {
+                    GlyphIcon(.check, size: 14)
+                        .transition(.scale.combined(with: .opacity))
+                } else {
+                    GlyphIcon(.sparkle, size: 14)
+                        .opacity(isPulsing ? 1 : 0.3)
+                        .onAppear {
+                            withAnimation(.easeInOut(duration: 0.8).repeatForever()) { isPulsing = true }
+                        }
+                }
+            }
+            .frame(width: 16, height: 18)
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(step.title)
+                    .font(.jfSecondary)
+                    .foregroundStyle(step.isDone ? Theme.graphite : Theme.ink2)
+                    .lineLimit(1)
+                if let detail = step.detail, !detail.isEmpty, !step.isDone {
+                    Text(detail)
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                        .lineLimit(1)
+                        .contentTransition(.opacity)
                 }
             }
         }
+        .foregroundStyle(Theme.graphite)
+        .animation(.smooth(duration: 0.2), value: step.isDone)
+        .animation(.smooth(duration: 0.2), value: step.detail)
     }
 }
 
@@ -397,23 +519,6 @@ private struct SourceLinks: View {
                     .buttonStyle(.plain)
                 }
             }
-        }
-    }
-}
-
-private struct ThinkingRow: View {
-    @State private var isPulsing = false
-
-    var body: some View {
-        HStack(spacing: Theme.Space.s) {
-            GlyphIcon(.sparkle, size: 16)
-                .opacity(isPulsing ? 1 : 0.35)
-            Text("Thinking…")
-                .font(.jfSecondary)
-        }
-        .foregroundStyle(Theme.graphite)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 0.9).repeatForever()) { isPulsing = true }
         }
     }
 }

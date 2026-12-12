@@ -1,16 +1,20 @@
 import Foundation
 import JotfolkCore
 
-/// Talks to the Gemini API (`generateContent`) with function calling.
+/// Talks to the Gemini API with function calling, streaming the answer as it is written
+/// (`streamGenerateContent` with server-sent events).
 ///
-/// Turns are kept as raw JSON (`JSONValue`) and sent back exactly as the API returned them,
-/// which keeps the model's thought signatures intact between tool calls.
+/// Each streamed piece is a raw `JSONValue` part (text, thought summary, function call or
+/// thought signature). The caller joins them with `StreamedTurn` and sends the joined turn back
+/// unchanged, which keeps the model's thought signatures intact between tool calls.
 nonisolated struct GeminiClient: Sendable {
     static let defaultModel = "gemini-3.6-flash"
     private static let offlineCodes: Set<URLError.Code> = [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost]
 
     var apiKey: String
     var model: String
+    /// Ask for short summaries of the model's thinking, shown as Jot's "Thinking" step.
+    var includeThoughts = true
 
     enum Failure: LocalizedError, Equatable {
         case badKey
@@ -28,51 +32,94 @@ nonisolated struct GeminiClient: Sendable {
             case .server(let message): message
             }
         }
+
+        /// True when the model refused the thinking settings (some models can't think).
+        var isAboutThinking: Bool {
+            if case .server(let message) = self { message.localizedCaseInsensitiveContains("think") } else { false }
+        }
     }
 
-    /// Sends the conversation and returns the model's reply turn (`candidates[0].content`).
-    func generate(system: String, contents: [JSONValue], tools: JSONValue) async throws -> JSONValue {
+    /// Streams the model's reply to the conversation, one part at a time. Cancelling the
+    /// consuming task stops the request.
+    func stream(system: String, contents: [JSONValue], tools: JSONValue) -> AsyncThrowingStream<JSONValue, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    let request = try makeRequest(system: system, contents: contents, tools: tools)
+                    let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    guard (200..<300).contains(status) else {
+                        var data = Data()
+                        for try await byte in bytes {
+                            data.append(byte)
+                            if data.count > 64_000 { break }
+                        }
+                        throw Self.failure(status: status, data: data)
+                    }
+
+                    var sawPart = false
+                    for try await line in bytes.lines {
+                        guard line.hasPrefix("data:") else { continue }
+                        let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+                        guard !payload.isEmpty, let json = try? JSONValue(data: Data(payload.utf8)) else { continue }
+                        if let error = json["error"] {
+                            throw Failure.server(error["message"]?.stringValue ?? String(localized: "Gemini sent an empty answer."))
+                        }
+                        if json["promptFeedback"]?["blockReason"] != nil { throw Failure.blocked }
+                        let candidate = json["candidates"]?.arrayValue?.first
+                        for part in candidate?["content"]?["parts"]?.arrayValue ?? [] {
+                            sawPart = true
+                            continuation.yield(part)
+                        }
+                        if !sawPart, candidate?["finishReason"]?.stringValue == "SAFETY" { throw Failure.blocked }
+                    }
+                    guard sawPart else { throw Failure.server(String(localized: "Gemini sent an empty answer.")) }
+                    continuation.finish()
+                } catch let error as URLError where Self.offlineCodes.contains(error.code) {
+                    continuation.finish(throwing: Failure.offline)
+                } catch let error as URLError where error.code == .cancelled {
+                    continuation.finish(throwing: CancellationError())
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private func makeRequest(system: String, contents: [JSONValue], tools: JSONValue) throws -> URLRequest {
         let name = model.trimmingCharacters(in: .whitespacesAndNewlines)
             .addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? Self.defaultModel
-        guard let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(name):generateContent") else {
+        guard let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(name):streamGenerateContent?alt=sse") else {
             throw Failure.server("Invalid model name.")
         }
-        let body: JSONValue = [
+        var body: [String: JSONValue] = [
             "systemInstruction": ["parts": [["text": .string(system)]]],
             "contents": .array(contents),
             "tools": [["functionDeclarations": tools]],
         ]
-        var request = URLRequest(url: url, timeoutInterval: 60)
+        if includeThoughts {
+            body["generationConfig"] = ["thinkingConfig": ["includeThoughts": true]]
+        }
+        var request = URLRequest(url: url, timeoutInterval: 90)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         request.setValue(apiKey, forHTTPHeaderField: "x-goog-api-key")
-        request.httpBody = try body.data()
+        request.httpBody = try JSONValue.object(body).data()
+        return request
+    }
 
-        let result: (Data, URLResponse)
-        do {
-            result = try await URLSession.shared.data(for: request)
-        } catch let error as URLError where Self.offlineCodes.contains(error.code) {
-            throw Failure.offline
-        }
-        let (data, response) = result
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+    private static func failure(status: Int, data: Data) -> Failure {
         let json = try? JSONValue(data: data)
-
-        guard (200..<300).contains(status) else {
-            let message = json?["error"]?["message"]?.stringValue ?? "HTTP \(status)"
-            switch status {
-            case 401, 403: throw Failure.badKey
-            case 400 where message.localizedCaseInsensitiveContains("api key"): throw Failure.badKey
-            case 429: throw Failure.rateLimited
-            default: throw Failure.server(message)
-            }
+        // Error bodies sometimes come as a one-element array.
+        let error = json?["error"] ?? json?.arrayValue?.first?["error"]
+        let message = error?["message"]?.stringValue ?? "HTTP \(status)"
+        switch status {
+        case 401, 403: return .badKey
+        case 400 where message.localizedCaseInsensitiveContains("api key"): return .badKey
+        case 429: return .rateLimited
+        default: return .server(message)
         }
-        guard let content = json?["candidates"]?.arrayValue?.first?["content"], content["parts"] != nil else {
-            if json?["promptFeedback"]?["blockReason"] != nil { throw Failure.blocked }
-            let reason = json?["candidates"]?.arrayValue?.first?["finishReason"]?.stringValue
-            if reason == "SAFETY" { throw Failure.blocked }
-            throw Failure.server(String(localized: "Gemini sent an empty answer."))
-        }
-        return content
     }
 }
