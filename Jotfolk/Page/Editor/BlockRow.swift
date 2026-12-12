@@ -17,6 +17,10 @@ struct BlockRow: View {
             switch block.type {
             case .divider:
                 divider
+            case .pageLink:
+                PageLinkRow(block: block, editor: editor)
+            case .image:
+                ImageBlockView(block: block, editor: editor)
             case .quote:
                 HStack(spacing: Theme.Space.m) {
                     Capsule()
@@ -113,7 +117,7 @@ struct BlockRow: View {
             .contentShape(.rect)
             .contextMenu {
                 Button(role: .destructive) {
-                    PageRepositoryAccess.delete(block)
+                    editor.delete(block)
                 } label: {
                     Label("Delete", glyph: .trash)
                 }
@@ -121,10 +125,122 @@ struct BlockRow: View {
     }
 }
 
-/// Deletes a block outside of the keyboard flow (context menus).
-enum PageRepositoryAccess {
-    static func delete(_ block: Block) {
-        guard let context = block.modelContext else { return }
-        PageRepository(context: context).deleteBlock(block)
+/// A link to another page: its icon and title. Tapping opens it.
+private struct PageLinkRow: View {
+    let block: Block
+    let editor: PageEditor
+    @Environment(AppModel.self) private var appModel
+
+    private var target: Page? {
+        guard let id = block.linkedPageID, let context = block.modelContext else { return nil }
+        return PageRepository(context: context).page(with: id)
+    }
+
+    var body: some View {
+        let target = target
+        Button {
+            if let target, target.trashedAt == nil { appModel.open(target) }
+        } label: {
+            HStack(spacing: Theme.Space.s) {
+                PageIconView(target?.icon, size: 18)
+                    .foregroundStyle(Theme.graphite)
+                if let target, target.trashedAt == nil {
+                    Text(target.displayTitle)
+                        .font(.jfBody.weight(.medium))
+                        .foregroundStyle(Theme.ink)
+                        .underline(color: Theme.line)
+                } else {
+                    Text("Deleted page")
+                        .font(.jfBody)
+                        .foregroundStyle(Theme.graphite)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 6)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button(role: .destructive) { editor.delete(block) } label: { Label("Delete", glyph: .trash) }
+        }
+    }
+}
+
+/// A picture in the page. Tapping shows it full screen.
+private struct ImageBlockView: View {
+    let block: Block
+    let editor: PageEditor
+    @State private var image: Image?
+    @State private var isViewing = false
+
+    var body: some View {
+        Group {
+            if let image {
+                image
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: 460)
+                    .clipShape(.rect(cornerRadius: Theme.Radius.control))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Theme.Radius.control)
+                            .strokeBorder(Theme.line, lineWidth: 0.5)
+                    }
+            } else {
+                RoundedRectangle(cornerRadius: Theme.Radius.control)
+                    .fill(Theme.paper)
+                    .frame(height: 180)
+                    .overlay { GlyphIcon(.image, size: 28).foregroundStyle(Theme.graphite) }
+            }
+        }
+        .padding(.vertical, Theme.Space.xs)
+        .contentShape(.rect)
+        .onTapGesture { if image != nil { isViewing = true } }
+        .contextMenu {
+            Button(role: .destructive) { editor.delete(block) } label: { Label("Delete", glyph: .trash) }
+        }
+        .task(id: block.asset?.uuid) {
+            image = await ImageData.decode(block.asset?.data)
+        }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $isViewing) {
+            ImageViewer(image: image)
+        }
+        #else
+        .sheet(isPresented: $isViewing) {
+            ImageViewer(image: image)
+        }
+        #endif
+    }
+}
+
+/// A picture on a dark background, pinch to zoom, tap the chevron to close.
+private struct ImageViewer: View {
+    let image: Image?
+    @Environment(\.dismiss) private var dismiss
+    @State private var scale: CGFloat = 1
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.black.ignoresSafeArea()
+            image?
+                .resizable()
+                .scaledToFit()
+                .scaleEffect(scale)
+                .gesture(MagnifyGesture().onChanged { scale = max(1, $0.magnification) }.onEnded { _ in
+                    withAnimation(.snappy) { scale = 1 }
+                })
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Button {
+                dismiss()
+            } label: {
+                Glyph.chevronDown.image(size: 22)
+                    .foregroundStyle(.white)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .circle)
+            .padding(Theme.Space.l)
+            .accessibilityLabel(Text("Close"))
+        }
     }
 }

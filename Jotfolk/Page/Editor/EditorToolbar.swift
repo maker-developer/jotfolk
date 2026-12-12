@@ -2,51 +2,23 @@ import SwiftUI
 import JotfolkCore
 import JotfolkDesign
 
-/// The glass bar above the keyboard while writing: block type, to-do, indentation, more, and
-/// hide the keyboard. Thumb-sized and always in the same place.
+/// The glass bar above the keyboard while writing. Thumb-sized and always in the same place.
+///
+/// With text selected it turns into the formatting bar (bold, italic, highlighter,
+/// strikethrough); otherwise it offers block type, to-do, indentation, insert, more, undo and
+/// hide the keyboard.
 struct EditorToolbar: View {
     let editor: PageEditor
 
     var body: some View {
         if let block = editor.focusedBlock {
             HStack(spacing: 0) {
-                Menu {
-                    ForEach(BlockTypeOption.all) { option in
-                        Button {
-                            editor.setType(option.type)
-                        } label: {
-                            Label {
-                                Text(option.title)
-                            } icon: {
-                                option.glyph.image
-                            }
-                        }
-                    }
-                } label: {
-                    toolbarIcon(BlockTypeOption.all.first { $0.type == block.type }?.glyph ?? .type)
-                        .foregroundStyle(Theme.ink)
+                if editor.selectionLength > 0 {
+                    formatting
+                } else {
+                    blockTools(for: block)
                 }
-                .accessibilityLabel(Text("Turn Into"))
-
-                button(.checkSquare, "To-do", isOn: block.type == .todo) { editor.toggleTodo() }
-                button(.outdent, "Outdent") { editor.outdent() }
-                    .disabled(block.indent == 0)
-                button(.indent, "Indent") { editor.indent() }
-
-                Menu {
-                    Button { editor.moveFocused(by: -1) } label: { Label("Move Up", glyph: .arrowUp) }
-                    Button { editor.moveFocused(by: 1) } label: { Label("Move Down", glyph: .arrowDown) }
-                    Button { editor.duplicateFocused() } label: { Label("Duplicate", glyph: .copy) }
-                    Divider()
-                    Button(role: .destructive) { editor.deleteFocused() } label: { Label("Delete", glyph: .trash) }
-                } label: {
-                    toolbarIcon(.moreHorizontal)
-                        .foregroundStyle(Theme.ink)
-                }
-                .accessibilityLabel(Text("More"))
-
-                Spacer(minLength: Theme.Space.s)
-
+                Spacer(minLength: Theme.Space.xs)
                 button(.keyboard, "Hide Keyboard") { editor.dismissKeyboard() }
             }
             .padding(.horizontal, Theme.Space.xs)
@@ -55,21 +27,115 @@ struct EditorToolbar: View {
             .padding(.horizontal, Theme.Space.m)
             .padding(.bottom, Theme.Space.s)
             .transition(.move(edge: .bottom).combined(with: .opacity))
+            .animation(.snappy(duration: 0.2), value: editor.selectionLength > 0)
         }
+    }
+
+    // MARK: - Modes
+
+    @ViewBuilder
+    private var formatting: some View {
+        mark(.bold, glyph: .bold, "Bold")
+        mark(.italic, glyph: .italic, "Italic")
+        mark(.highlight, glyph: .highlighter, "Highlight")
+        mark(.strikethrough, glyph: .strikethrough, "Strikethrough")
+    }
+
+    @ViewBuilder
+    private func blockTools(for block: Block) -> some View {
+        Menu {
+            ForEach(BlockTypeOption.all) { option in
+                Button {
+                    editor.setType(option.type)
+                } label: {
+                    Label {
+                        Text(option.title)
+                    } icon: {
+                        option.glyph.image
+                    }
+                }
+            }
+        } label: {
+            icon(BlockTypeOption.all.first { $0.type == block.type }?.glyph ?? .type)
+                .foregroundStyle(Theme.ink)
+        }
+        .accessibilityLabel(Text("Turn Into"))
+
+        button(.checkSquare, "To-do", isOn: block.type == .todo) { editor.toggleTodo() }
+        button(.outdent, "Outdent") { editor.outdent() }
+            .disabled(block.indent == 0)
+        button(.indent, "Indent") { editor.indent() }
+
+        Menu {
+            Button { editor.isPickingPhoto = true } label: { Label("Photo Library", glyph: .images) }
+            #if os(iOS)
+            if CameraPicker.isAvailable {
+                Button { editor.isTakingPhoto = true } label: { Label("Take Photo", glyph: .camera) }
+            }
+            #endif
+            Button {
+                editor.linkRequest = PageEditor.LinkRequest(blockID: block.uuid)
+            } label: {
+                Label("Link to Page", glyph: .link)
+            }
+        } label: {
+            icon(.plus)
+                .foregroundStyle(Theme.ink)
+        }
+        .accessibilityLabel(Text("Insert"))
+
+        Menu {
+            Button { editor.redo() } label: { Label("Redo", glyph: .redo) }
+                .disabled(!editor.canRedo)
+            Button { editor.isOrganizing = true } label: { Label("Organize Blocks", glyph: .gripVertical) }
+            Button { editor.moveFocused(by: -1) } label: { Label("Move Up", glyph: .arrowUp) }
+            Button { editor.moveFocused(by: 1) } label: { Label("Move Down", glyph: .arrowDown) }
+            Button { editor.duplicateFocused() } label: { Label("Duplicate", glyph: .copy) }
+            Divider()
+            Button(role: .destructive) { editor.deleteFocused() } label: { Label("Delete", glyph: .trash) }
+        } label: {
+            icon(.moreHorizontal)
+                .foregroundStyle(Theme.ink)
+        }
+        .accessibilityLabel(Text("More"))
+
+        button(.undo, "Undo") { editor.undo() }
+            .disabled(!editor.canUndo)
+    }
+
+    // MARK: - Pieces
+
+    private func mark(_ mark: TextMarks, glyph: Glyph, _ title: LocalizedStringKey) -> some View {
+        let isOn = editor.activeMarks.contains(mark)
+        return Button {
+            editor.toggleMark(mark)
+        } label: {
+            icon(glyph)
+                .foregroundStyle(isOn ? Theme.accent : Theme.ink)
+                .background {
+                    if isOn {
+                        RoundedRectangle(cornerRadius: 10).fill(Theme.accent.opacity(0.12)).padding(4)
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: isOn)
+        .accessibilityLabel(Text(title))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private func button(_ glyph: Glyph, _ title: LocalizedStringKey, isOn: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            toolbarIcon(glyph)
+            icon(glyph)
                 .foregroundStyle(isOn ? Theme.accent : Theme.ink)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(title))
     }
 
-    private func toolbarIcon(_ glyph: Glyph) -> some View {
-        GlyphIcon(glyph, size: 22)
-            .frame(width: 46, height: 44)
+    private func icon(_ glyph: Glyph) -> some View {
+        GlyphIcon(glyph, size: 21)
+            .frame(width: 42, height: 44)
             .contentShape(.rect)
     }
 }

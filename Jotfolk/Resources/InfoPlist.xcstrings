@@ -1,0 +1,24 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSCameraUsageDescription": {
+      "comment": "Camera permission prompt",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Jotfolk uses the camera to add photos of the board, slides or documents to your pages."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk usa la cámara para añadir a tus páginas fotos de la pizarra, diapositivas o documentos."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

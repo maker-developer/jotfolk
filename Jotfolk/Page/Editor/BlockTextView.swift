@@ -68,32 +68,109 @@ struct BlockTextView: UIViewRepresentable {
 
         // MARK: Styling
 
-        func apply() {
-            guard let view else { return }
+        /// The attributes for plain text in this block, before any inline marks.
+        private func baseAttributes() -> [NSAttributedString.Key: Any] {
             let type = block.type
             let isChecked = type == .todo && block.isChecked
-            let font = BlockStyle.platformFont(type)
-            let color = UIColor(BlockStyle.textColor(type, isChecked: isChecked))
-            var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+            var attributes: [NSAttributedString.Key: Any] = [
+                .font: BlockStyle.platformFont(type),
+                .foregroundColor: UIColor(BlockStyle.textColor(type, isChecked: isChecked)),
+            ]
             if isChecked {
                 attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
                 attributes[.strikethroughColor] = UIColor(Theme.graphite)
             }
-            let key = "\(type.rawValue)|\(isChecked)|\(font.pointSize)"
-            let textChanged = view.text != block.plainText && view.markedTextRange == nil
-            if textChanged || key != styleKey {
+            return attributes
+        }
+
+        /// Base attributes plus the look of `marks`. The marks themselves ride along in a custom
+        /// attribute so they can be read back after edits.
+        private func attributes(_ marks: TextMarks, base: [NSAttributedString.Key: Any]) -> [NSAttributedString.Key: Any] {
+            var attributes = base
+            attributes[.jotMarks] = marks.rawValue
+            if marks.contains(.bold) || marks.contains(.italic), let font = base[.font] as? UIFont {
+                var traits = font.fontDescriptor.symbolicTraits
+                if marks.contains(.bold) { traits.insert(.traitBold) }
+                if marks.contains(.italic) { traits.insert(.traitItalic) }
+                if let descriptor = font.fontDescriptor.withSymbolicTraits(traits) {
+                    attributes[.font] = UIFont(descriptor: descriptor, size: font.pointSize)
+                }
+            }
+            if marks.contains(.highlight) {
+                attributes[.backgroundColor] = UIColor(Theme.marker)
+            }
+            if marks.contains(.strikethrough) {
+                attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
+            }
+            return attributes
+        }
+
+        private func attributedText(_ text: String, rich: RichText) -> NSAttributedString {
+            let base = baseAttributes()
+            let result = NSMutableAttributedString(string: text, attributes: attributes([], base: base))
+            let length = result.length
+            for run in rich.runs where run.location < length {
+                let range = NSRange(location: run.location, length: min(run.length, length - run.location))
+                result.setAttributes(attributes(run.marks, base: base), range: range)
+            }
+            return result
+        }
+
+        /// The marks currently in the text view.
+        private func currentRich(of view: UITextView) -> RichText {
+            let text = view.attributedText ?? NSAttributedString()
+            var runs: [RichText.Run] = []
+            text.enumerateAttribute(.jotMarks, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+                let marks = TextMarks(rawValue: (value as? Int) ?? 0)
+                if !marks.isEmpty {
+                    runs.append(RichText.Run(location: range.location, length: range.length, marks: marks))
+                }
+            }
+            return RichText(runs: runs).normalized(textLength: text.length)
+        }
+
+        func apply() {
+            guard let view else { return }
+            let type = block.type
+            let font = BlockStyle.platformFont(type)
+            let key = "\(type.rawValue)|\(block.isChecked)|\(font.pointSize)"
+            let rich = block.rich
+            let isComposing = view.markedTextRange != nil
+            let outOfSync = view.text != block.plainText || currentRich(of: view) != rich
+            if (outOfSync && !isComposing) || key != styleKey {
                 let selection = view.selectedRange
-                view.attributedText = NSAttributedString(string: block.plainText, attributes: attributes)
+                view.attributedText = attributedText(block.plainText, rich: rich)
                 let length = (block.plainText as NSString).length
                 let location = min(selection.location, length)
                 view.selectedRange = NSRange(location: location, length: min(selection.length, length - location))
+                if key != styleKey || length == 0 {
+                    view.typingAttributes = attributes([], base: baseAttributes())
+                }
                 styleKey = key
             }
-            view.typingAttributes = attributes
             view.placeholderLabel.text = BlockStyle.placeholder(type)
             view.placeholderLabel.font = font
             view.showsPlaceholderWhenIdle = type != .paragraph
             view.updatePlaceholder()
+        }
+
+        func toggle(_ mark: TextMarks) {
+            guard let view else { return }
+            let range = view.selectedRange
+            if range.length == 0 {
+                // No selection: the mark applies to what is typed next.
+                var marks = TextMarks(rawValue: (view.typingAttributes[.jotMarks] as? Int) ?? 0)
+                marks.formSymmetricDifference(mark)
+                view.typingAttributes = attributes(marks, base: baseAttributes())
+                editor.selectionDidChange(in: block, length: 0, marks: marks)
+                return
+            }
+            let text = view.text ?? ""
+            let rich = currentRich(of: view).toggling(mark, in: range.location..<(range.location + range.length), textLength: (text as NSString).length)
+            view.attributedText = attributedText(text, rich: rich)
+            view.selectedRange = range
+            editor.textDidChange(block, to: text, rich: rich)
+            editor.selectionDidChange(in: block, length: range.length, marks: rich.marks(at: range.location))
         }
 
         // MARK: BlockTextInput
@@ -121,6 +198,20 @@ struct BlockTextView: UIViewRepresentable {
         // MARK: UITextViewDelegate
 
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+            if text == "@" {
+                // Only at the start of a word, so e-mail addresses don't trigger it.
+                let current = textView.text as NSString
+                let atWordStart = range.location == 0
+                    || current.substring(with: NSRange(location: range.location - 1, length: 1)).rangeOfCharacter(from: .whitespacesAndNewlines) != nil
+                if atWordStart {
+                    let location = range.location
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self else { return }
+                        self.editor.mentionTyped(in: self.block, at: location)
+                    }
+                }
+                return true
+            }
             guard text.contains("\n"), block.type != .code else { return true }
             let current = textView.text as NSString
             let before = current.substring(to: range.location)
@@ -134,8 +225,16 @@ struct BlockTextView: UIViewRepresentable {
         }
 
         func textViewDidChange(_ textView: UITextView) {
-            editor.textDidChange(block, to: textView.text)
+            editor.textDidChange(block, to: textView.text, rich: currentRich(of: textView))
             view?.updatePlaceholder()
+        }
+
+        func textViewDidChangeSelection(_ textView: UITextView) {
+            let range = textView.selectedRange
+            let marks = range.length > 0
+                ? currentRich(of: textView).marks(at: range.location)
+                : TextMarks(rawValue: (textView.typingAttributes[.jotMarks] as? Int) ?? 0)
+            editor.selectionDidChange(in: block, length: range.length, marks: marks)
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {
@@ -148,6 +247,11 @@ struct BlockTextView: UIViewRepresentable {
             view?.updatePlaceholder()
         }
     }
+}
+
+extension NSAttributedString.Key {
+    /// Jotfolk's inline marks (`TextMarks.rawValue`), stored alongside the visual attributes.
+    static let jotMarks = NSAttributedString.Key("com.jotfolk.marks")
 }
 
 /// A text view that reports Backspace at its very start and shows a placeholder when empty.

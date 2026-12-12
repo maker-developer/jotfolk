@@ -61,6 +61,30 @@ extension Block {
         get { BlockType(rawValue: typeRaw) ?? .paragraph }
         set { typeRaw = newValue.rawValue }
     }
+
+    /// Inline formatting over `plainText`.
+    public var rich: RichText {
+        get { RichText(data: richText) }
+        set { richText = newValue.data }
+    }
+
+    /// The page a `.pageLink` block points to, kept in the block's JSON payload.
+    public var linkedPageID: UUID? {
+        get { payloadValue.page.flatMap(UUID.init(uuidString:)) }
+        set {
+            var value = payloadValue
+            value.page = newValue?.uuidString
+            payload = (try? JSONEncoder().encode(value)) ?? Data()
+        }
+    }
+
+    private struct Payload: Codable {
+        var page: String?
+    }
+
+    private var payloadValue: Payload {
+        (try? JSONDecoder().decode(Payload.self, from: payload)) ?? Payload()
+    }
 }
 
 extension PageCanvas {

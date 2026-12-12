@@ -31,9 +31,14 @@ extension PageRepository {
         return block
     }
 
-    public func setText(_ block: Block, _ text: String) {
-        guard block.plainText != text else { return }
+    /// Sets a block's text and, when given, its inline formatting. Without `rich`, the
+    /// existing formatting is kept and trimmed to the new length.
+    public func setText(_ block: Block, _ text: String, rich: RichText? = nil) {
+        let length = (text as NSString).length
+        let newRich = (rich ?? block.rich).normalized(textLength: length)
+        guard block.plainText != text || block.rich != newRich else { return }
         block.plainText = text
+        block.rich = newRich
         touch(block)
     }
 
@@ -87,6 +92,51 @@ extension PageRepository {
             let keys = (try? FractionalIndex.keys(count: blocks.count)) ?? []
             for (block, key) in zip(blocks, keys) { block.sortKey = key }
         }
+        touch(block)
+    }
+
+    /// Moves blocks the way a reorderable list reports it.
+    public func reorderBlocks(in page: Page, fromOffsets source: IndexSet, toOffset destination: Int) {
+        var blocks = page.orderedBlocks
+        let moved = source.map { blocks[$0] }
+        let insertAt = destination - source.filter { $0 < destination }.count
+        for index in source.sorted(by: >) { blocks.remove(at: index) }
+        blocks.insert(contentsOf: moved, at: insertAt)
+        let lower = insertAt > 0 ? blocks[insertAt - 1].sortKey : nil
+        let upper = insertAt + moved.count < blocks.count ? blocks[insertAt + moved.count].sortKey : nil
+        if let keys = try? FractionalIndex.keys(count: moved.count, between: lower, and: upper) {
+            for (block, key) in zip(moved, keys) { block.sortKey = key }
+        } else if let keys = try? FractionalIndex.keys(count: blocks.count) {
+            for (block, key) in zip(blocks, keys) { block.sortKey = key }
+        }
+        refreshPlainText(of: page)
+    }
+
+    /// Inserts a picture after `previous`. The image data is stored outside the database.
+    @discardableResult
+    public func insertImage(in page: Page, after previous: Block?, data: Data, filename: String = "photo.jpg") -> Block {
+        let asset = Asset(kind: .image, filename: filename)
+        asset.data = data
+        context.insert(asset)
+        let block = insertBlock(in: page, after: previous, type: .image, indent: previous?.indent ?? 0)
+        block.asset = asset
+        return block
+    }
+
+    /// Inserts a link to another page after `previous`.
+    @discardableResult
+    public func insertPageLink(in page: Page, after previous: Block?, to target: Page) -> Block {
+        let block = insertBlock(in: page, after: previous, type: .pageLink, indent: previous?.indent ?? 0)
+        block.linkedPageID = target.uuid
+        return block
+    }
+
+    /// Turns an existing (empty) block into a link to another page.
+    public func makePageLink(_ block: Block, to target: Page) {
+        block.plainText = ""
+        block.rich = .empty
+        block.type = .pageLink
+        block.linkedPageID = target.uuid
         touch(block)
     }
 

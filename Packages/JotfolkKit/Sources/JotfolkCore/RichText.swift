@@ -1,0 +1,140 @@
+import Foundation
+
+/// Inline formatting a run of text can have.
+public struct TextMarks: OptionSet, Codable, Hashable, Sendable {
+    public let rawValue: Int
+
+    public init(rawValue: Int) {
+        self.rawValue = rawValue
+    }
+
+    public static let bold = TextMarks(rawValue: 1 << 0)
+    public static let italic = TextMarks(rawValue: 1 << 1)
+    /// The study highlighter.
+    public static let highlight = TextMarks(rawValue: 1 << 2)
+    public static let strikethrough = TextMarks(rawValue: 1 << 3)
+}
+
+/// A block's inline formatting: marked runs over its plain text, measured in UTF-16 units so
+/// they map directly onto the platform text views.
+///
+/// Stored as compact JSON in `Block.richText`. Plain text stays in `Block.plainText`, so a
+/// block without formatting has no runs at all.
+public struct RichText: Codable, Equatable, Sendable {
+    public struct Run: Codable, Equatable, Sendable {
+        public var location: Int
+        public var length: Int
+        public var marks: TextMarks
+
+        public init(location: Int, length: Int, marks: TextMarks) {
+            self.location = location
+            self.length = length
+            self.marks = marks
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case location = "l"
+            case length = "n"
+            case marks = "m"
+        }
+
+        var end: Int { location + length }
+    }
+
+    public private(set) var runs: [Run]
+
+    public init(runs: [Run] = []) {
+        self.runs = runs
+    }
+
+    public static let empty = RichText()
+
+    public var isEmpty: Bool { runs.isEmpty }
+
+    // MARK: Storage
+
+    public init(data: Data) {
+        guard !data.isEmpty, let decoded = try? JSONDecoder().decode(RichText.self, from: data) else {
+            self.runs = []
+            return
+        }
+        self = decoded
+    }
+
+    public var data: Data {
+        guard !runs.isEmpty else { return Data() }
+        return (try? JSONEncoder().encode(self)) ?? Data()
+    }
+
+    // MARK: Queries
+
+    /// The marks on every UTF-16 unit of a text of `length`, run by run.
+    public func marks(at offset: Int) -> TextMarks {
+        runs.first { offset >= $0.location && offset < $0.end }?.marks ?? []
+    }
+
+    /// Whether every unit in `range` carries `mark`.
+    public func allHave(_ mark: TextMarks, in range: Range<Int>) -> Bool {
+        guard !range.isEmpty else { return false }
+        return range.allSatisfy { marks(at: $0).contains(mark) }
+    }
+
+    // MARK: Changes
+
+    /// Adds `mark` to `range`, or removes it when the whole range already has it (the toolbar
+    /// buttons behave like any text editor's).
+    public func toggling(_ mark: TextMarks, in range: Range<Int>, textLength: Int) -> RichText {
+        let range = range.clamped(to: 0..<max(textLength, 0))
+        guard !range.isEmpty else { return self }
+        let adding = !allHave(mark, in: range)
+        var perUnit = expanded(textLength: textLength)
+        for offset in range {
+            if adding { perUnit[offset].insert(mark) } else { perUnit[offset].remove(mark) }
+        }
+        return RichText(perUnit: perUnit)
+    }
+
+    /// Drops runs past the end of the text, merges neighbors with equal marks and removes runs
+    /// without marks.
+    public func normalized(textLength: Int) -> RichText {
+        RichText(perUnit: expanded(textLength: textLength))
+    }
+
+    /// The formatting of a part of the text, starting at 0 (for splitting a block).
+    public func slice(_ range: Range<Int>) -> RichText {
+        let perUnit = expanded(textLength: range.upperBound)
+        return RichText(perUnit: Array(perUnit[range.clamped(to: 0..<perUnit.count)]))
+    }
+
+    /// This formatting (over a text of `length`) followed by `other` (for merging blocks).
+    public func appending(_ other: RichText, length: Int, otherLength: Int) -> RichText {
+        RichText(perUnit: expanded(textLength: length) + other.expanded(textLength: otherLength))
+    }
+
+    // MARK: Helpers
+
+    private func expanded(textLength: Int) -> [TextMarks] {
+        var perUnit = [TextMarks](repeating: [], count: max(textLength, 0))
+        for run in runs {
+            let lower = max(run.location, 0)
+            let upper = min(run.end, perUnit.count)
+            guard lower < upper else { continue }
+            for offset in lower..<upper { perUnit[offset].formUnion(run.marks) }
+        }
+        return perUnit
+    }
+
+    /// Builds runs from one set of marks per UTF-16 unit.
+    public init(perUnit: [TextMarks]) {
+        var runs: [Run] = []
+        for (offset, marks) in perUnit.enumerated() where !marks.isEmpty {
+            if var last = runs.last, last.end == offset, last.marks == marks {
+                last.length += 1
+                runs[runs.count - 1] = last
+            } else {
+                runs.append(Run(location: offset, length: 1, marks: marks))
+            }
+        }
+        self.runs = runs
+    }
+}

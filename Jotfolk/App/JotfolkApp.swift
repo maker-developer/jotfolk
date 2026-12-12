@@ -14,6 +14,9 @@ struct JotfolkApp: App {
             fatalError("Could not open the Jotfolk data store: \(error)")
         }
         SampleContent.seedIfNeeded(in: container.mainContext)
+        // Undo and redo for edits made in the app (registered after seeding, so the welcome
+        // pages can't be undone away).
+        container.mainContext.undoManager = UndoManager()
         PageRepository(context: container.mainContext).purgeTrash(olderThan: 30)
     }
 

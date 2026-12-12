@@ -9,6 +9,8 @@ protocol BlockTextInput: AnyObject {
     /// Makes this block the one being edited, with the caret at a UTF-16 offset (`nil` = end).
     func focus(caret: Int?)
     func resign()
+    /// Adds or removes a mark on the selection (or for the next typed text).
+    func toggle(_ mark: TextMarks)
 }
 
 /// The editing session of one page: which block has the keyboard, and what each keystroke,
@@ -27,12 +29,31 @@ final class PageEditor {
         var caret: Int?
     }
 
+    /// A request to link a page from a block: typed `@` (with its position) or the toolbar.
+    struct LinkRequest: Identifiable {
+        let id = UUID()
+        var blockID: UUID?
+        /// Where the typed `@` is, to remove it once a page is chosen.
+        var atLocation: Int?
+    }
+
     let page: Page
 
     /// The block being edited, if any.
     private(set) var focusedBlockID: UUID?
     /// A focus asked for a block whose text view is not on screen yet.
     var pendingFocus: FocusRequest?
+
+    /// Length of the selection in the focused block; the toolbar shows formatting when > 0.
+    private(set) var selectionLength = 0
+    /// Marks at the selection, to light up the formatting buttons.
+    private(set) var activeMarks: TextMarks = []
+
+    // Sheets the page presents for the editor.
+    var linkRequest: LinkRequest?
+    var isPickingPhoto = false
+    var isTakingPhoto = false
+    var isOrganizing = false
 
     @ObservationIgnored private var inputs: [UUID: WeakInput] = [:]
 
@@ -96,7 +117,21 @@ final class PageEditor {
     }
 
     func didEndEditing(_ block: Block) {
-        if focusedBlockID == block.uuid { focusedBlockID = nil }
+        if focusedBlockID == block.uuid {
+            focusedBlockID = nil
+            selectionLength = 0
+        }
+    }
+
+    func selectionDidChange(in block: Block, length: Int, marks: TextMarks) {
+        guard focusedBlockID == block.uuid else { return }
+        if selectionLength != length { selectionLength = length }
+        if activeMarks != marks { activeMarks = marks }
+    }
+
+    func toggleMark(_ mark: TextMarks) {
+        guard let id = focusedBlockID else { return }
+        inputs[id]?.value?.toggle(mark)
     }
 
     func dismissKeyboard() {
@@ -105,13 +140,18 @@ final class PageEditor {
 
     // MARK: - Typing
 
-    func textDidChange(_ block: Block, to text: String) {
+    func textDidChange(_ block: Block, to text: String, rich: RichText? = nil) {
         guard let repository else { return }
         if block.type == .paragraph, let shortcut = BlockEditing.shortcut(in: text) {
             apply(shortcut.type, to: block, text: shortcut.remainder)
             return
         }
-        repository.setText(block, text)
+        repository.setText(block, text, rich: rich)
+    }
+
+    /// `@` typed at a word start: offer to link a page.
+    func mentionTyped(in block: Block, at location: Int) {
+        linkRequest = LinkRequest(blockID: block.uuid, atLocation: location)
     }
 
     /// Return with the caret between `before` and `after`.
@@ -134,11 +174,15 @@ final class PageEditor {
                 focus(block, caret: 0)
                 return
             }
-            repository.setText(block, before)
+            let total = block.plainText.utf16.count
+            let head = block.rich.slice(0..<min(before.utf16.count, total))
+            let tail = block.rich.slice(max(total - after.utf16.count, 0)..<total)
+            repository.setText(block, before, rich: head)
             if block.type == .toggle, block.isCollapsed {
                 repository.setCollapsed(block, false)
             }
             let next = repository.insertBlock(in: page, after: block, type: newType, text: after, indent: newIndent)
+            repository.setText(next, after, rich: tail)
             focus(next, caret: 0)
         }
     }
@@ -155,7 +199,8 @@ final class PageEditor {
         case .mergeIntoPrevious:
             guard let previous else { return }
             let caret = previous.plainText.utf16.count
-            repository.setText(previous, previous.plainText + block.plainText)
+            let merged = previous.rich.appending(block.rich, length: caret, otherLength: block.plainText.utf16.count)
+            repository.setText(previous, previous.plainText + block.plainText, rich: merged)
             // Hand the keyboard over before the block disappears, so it doesn't flicker.
             focus(previous, caret: caret)
             repository.deleteBlock(block)
@@ -232,6 +277,77 @@ final class PageEditor {
             dismissKeyboard()
         }
         repository.deleteBlock(block)
+    }
+
+    // MARK: - Undo
+
+    private var undoManager: UndoManager? { page.modelContext?.undoManager }
+
+    var canUndo: Bool { undoManager?.canUndo ?? false }
+    var canRedo: Bool { undoManager?.canRedo ?? false }
+
+    func undo() {
+        undoManager?.undo()
+    }
+
+    func redo() {
+        undoManager?.redo()
+    }
+
+    // MARK: - Inserting
+
+    /// Links a page where the `@` was typed, or after the focused block.
+    func insertLink(to target: Page, for request: LinkRequest) {
+        guard let repository else { return }
+        let block = request.blockID.flatMap { id in blocks.first { $0.uuid == id } }
+        if let block, let location = request.atLocation {
+            let text = block.plainText as NSString
+            if location < text.length, text.substring(with: NSRange(location: location, length: 1)) == "@" {
+                let rich = block.rich
+                let length = text.length
+                let without = rich.slice(0..<location).appending(rich.slice(location + 1..<length), length: location, otherLength: length - location - 1)
+                repository.setText(block, text.replacingCharacters(in: NSRange(location: location, length: 1), with: ""), rich: without)
+            }
+        }
+        let link: Block
+        if let block, block.type == .paragraph, block.plainText.isEmpty {
+            repository.makePageLink(block, to: target)
+            link = block
+        } else {
+            link = repository.insertPageLink(in: page, after: block ?? blocks.last, to: target)
+        }
+        // Keep writing on the line after the link.
+        if let next = nextBlock(of: link), next.type == .paragraph, next.plainText.isEmpty {
+            focus(next)
+        } else {
+            focus(repository.insertBlock(in: page, after: link, indent: link.indent))
+        }
+    }
+
+    /// Creates a subpage with `title` and links it.
+    func insertNewPageLink(titled title: String, for request: LinkRequest) {
+        guard let repository else { return }
+        let child = repository.createPage(title: title, parent: page)
+        insertLink(to: child, for: request)
+    }
+
+    /// Adds a picture after the focused block (or at the end).
+    func insertImage(_ data: Data) {
+        guard let repository else { return }
+        let anchor = focusedBlock ?? blocks.last
+        let image = repository.insertImage(in: page, after: anchor, data: data)
+        if nextBlock(of: image) == nil {
+            focus(repository.insertBlock(in: page, after: image, indent: image.indent))
+        }
+    }
+
+    func reorder(fromOffsets source: IndexSet, toOffset destination: Int) {
+        repository?.reorderBlocks(in: page, fromOffsets: source, toOffset: destination)
+    }
+
+    func delete(_ block: Block) {
+        if focusedBlockID == block.uuid { dismissKeyboard() }
+        repository?.deleteBlock(block)
     }
 
     // MARK: - Taps

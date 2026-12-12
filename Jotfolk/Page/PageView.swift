@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import PhotosUI
 import JotfolkData
 import JotfolkDesign
 
@@ -10,6 +11,7 @@ struct PageView: View {
     @Environment(\.modelContext) private var modelContext
 
     @State private var editor: PageEditor
+    @State private var photoItem: PhotosPickerItem?
     @State private var isPickingIcon = false
     @State private var moving: Page?
     @FocusState private var isTitleFocused: Bool
@@ -68,6 +70,7 @@ struct PageView: View {
         .sheet(item: $moving) { page in
             MovePageSheet(page: page)
         }
+        .modifier(EditorSheets(editor: editor, photoItem: $photoItem))
         .onAppear {
             if page.title.isEmpty { isTitleFocused = true }
         }
@@ -246,5 +249,42 @@ struct PageView: View {
                 Label("More", glyph: .moreHorizontal)
             }
         }
+    }
+}
+
+/// The sheets the editor asks for: link a page, pick or take a photo, organize blocks.
+private struct EditorSheets: ViewModifier {
+    @Bindable var editor: PageEditor
+    @Binding var photoItem: PhotosPickerItem?
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $editor.linkRequest) { request in
+                PageLinkPicker(editor: editor, request: request)
+            }
+            .sheet(isPresented: $editor.isOrganizing) {
+                BlockOrganizer(editor: editor)
+            }
+            .photosPicker(isPresented: $editor.isPickingPhoto, selection: $photoItem, matching: .images)
+            .onChange(of: photoItem) {
+                guard let item = photoItem else { return }
+                photoItem = nil
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self),
+                       let prepared = ImageData.prepared(data) {
+                        editor.insertImage(prepared)
+                    }
+                }
+            }
+            #if os(iOS)
+            .fullScreenCover(isPresented: $editor.isTakingPhoto) {
+                CameraPicker { image in
+                    if let data = ImageData.prepared(image) {
+                        editor.insertImage(data)
+                    }
+                }
+                .ignoresSafeArea()
+            }
+            #endif
     }
 }
