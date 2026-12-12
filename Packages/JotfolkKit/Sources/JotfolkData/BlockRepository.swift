@@ -62,11 +62,29 @@ extension PageRepository {
         touch(block)
     }
 
-    /// Sets or clears the day a to-do is due.
+    /// Sets or clears the day a to-do is due. Clearing the day clears its reminder too, since
+    /// a reminder rings on the due day.
     public func setDue(_ block: Block, _ day: DueDay?) {
         guard block.dueDay != day else { return }
         block.dueDay = day
+        if day == nil { block.reminderTime = nil }
         touch(block)
+    }
+
+    /// Sets or clears the time a to-do reminds you. A to-do without a day gets the next day
+    /// that time comes round: today if it is still ahead, otherwise tomorrow.
+    public func setReminder(_ block: Block, _ time: ReminderTime?, now: Date = .now, calendar: Calendar = .current) {
+        var changed = false
+        if let time, block.dueDay == nil {
+            let today = DueDay(now, calendar: calendar)
+            block.dueDay = time.date(on: today, calendar: calendar) > now ? today : today.adding(days: 1, calendar: calendar)
+            changed = true
+        }
+        if block.reminderTime != time {
+            block.reminderTime = time
+            changed = true
+        }
+        if changed { touch(block) }
     }
 
     public func setCollapsed(_ block: Block, _ isCollapsed: Bool) {

@@ -3,8 +3,8 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-// Due dates on to-dos: how a date reads, the chip under a dated to-do, the quick choices
-// and the calendar sheet.
+// Due dates and reminders on to-dos: how a date or time reads, the chip under a dated to-do,
+// the quick choices, and the calendar and clock sheets.
 
 /// How a due day reads in the app: "Today", "Tomorrow", a weekday for the coming days, or
 /// a short date.
@@ -24,6 +24,36 @@ enum DueFormat {
                 return day.date().formatted(.dateTime.day().month(.abbreviated))
             }
             return day.date().formatted(.dateTime.day().month(.abbreviated).year())
+        }
+    }
+}
+
+/// How a reminder time reads: the short local time, "9:00 AM" or "9:00".
+enum ReminderFormat {
+    static func label(for time: ReminderTime) -> String {
+        time.date(on: .today()).formatted(date: .omitted, time: .shortened)
+    }
+}
+
+/// The quick reminder choices, shared by the editor's More menu and the chip's menu.
+struct ReminderMenuItems: View {
+    let block: Block
+    let editor: PageEditor
+
+    var body: some View {
+        ForEach([ReminderTime.morning, .afternoon, .evening], id: \.self) { time in
+            Button { editor.setReminder(time, for: block) } label: {
+                Label { Text(verbatim: ReminderFormat.label(for: time)) } icon: { Glyph.bellClassic.image }
+            }
+        }
+        Button {
+            editor.reminderRequest = PageEditor.ReminderRequest(blockID: block.uuid)
+        } label: {
+            Label("Pick a Time…", glyph: .clock)
+        }
+        if block.reminderTime != nil {
+            Divider()
+            Button(role: .destructive) { editor.setReminder(nil, for: block) } label: { Label("Remove Reminder", glyph: .minus) }
         }
     }
 }
@@ -50,8 +80,8 @@ struct DueDateMenuItems: View {
     }
 }
 
-/// The small date under a dated to-do. Blue when the task is due today or overdue; tapping
-/// it offers the quick choices again.
+/// The small date under a dated to-do, with its reminder time when it has one. Blue when the
+/// task is due today or overdue; tapping it offers the quick choices again.
 struct DueChip: View {
     let block: Block
     let due: DueDay
@@ -61,12 +91,24 @@ struct DueChip: View {
         let today = DueDay.today()
         let label = DueFormat.label(for: due, today: today)
         let isUrgent = !block.isChecked && due <= today
+        let reminder = block.reminderTime.map(ReminderFormat.label(for:))
         Menu {
             DueDateMenuItems(block: block, editor: editor)
+            Divider()
+            Menu {
+                ReminderMenuItems(block: block, editor: editor)
+            } label: {
+                Label("Reminder", glyph: .bellClassic)
+            }
         } label: {
             HStack(spacing: Theme.Space.xs) {
                 GlyphIcon(.calendar, size: 13)
                 Text(label)
+                if let reminder {
+                    GlyphIcon(.bellClassic, size: 13)
+                        .padding(.leading, Theme.Space.xs)
+                    Text(verbatim: reminder)
+                }
             }
             .font(.jfLabel)
             .foregroundStyle(isUrgent ? Theme.accent : Theme.graphite)
@@ -75,7 +117,7 @@ struct DueChip: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Due Date"))
-        .accessibilityValue(Text(label))
+        .accessibilityValue(Text(reminder.map { "\(label), \($0)" } ?? label))
     }
 }
 
@@ -121,5 +163,53 @@ struct DueDatePicker: View {
                 }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// A clock to pick any time for a to-do's reminder.
+struct ReminderPicker: View {
+    let editor: PageEditor
+    let request: PageEditor.ReminderRequest
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var date: Date
+
+    init(editor: PageEditor, request: PageEditor.ReminderRequest) {
+        self.editor = editor
+        self.request = request
+        let current = editor.blocks.first { $0.uuid == request.blockID }?.reminderTime
+        _date = State(initialValue: (current ?? .morning).date(on: .today()))
+    }
+
+    var body: some View {
+        NavigationStack {
+            DatePicker("Reminder", selection: $date, displayedComponents: .hourAndMinute)
+                #if os(iOS)
+                .datePickerStyle(.wheel)
+                #endif
+                .labelsHidden()
+                .tint(Theme.accent)
+                .padding(.horizontal, Theme.Space.l)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .navigationTitle("Reminder")
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button { dismiss() } label: { Glyph.chevronDown.image(size: 22) }
+                            .accessibilityLabel(Text("Cancel"))
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") {
+                            if let block = editor.blocks.first(where: { $0.uuid == request.blockID }) {
+                                editor.setReminder(ReminderTime(date), for: block)
+                            }
+                            dismiss()
+                        }
+                    }
+                }
+        }
+        .presentationDetents([.height(320), .medium])
     }
 }

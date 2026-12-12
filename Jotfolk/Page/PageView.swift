@@ -252,10 +252,12 @@ struct PageView: View {
     }
 }
 
-/// The sheets the editor asks for: link a page, pick or take a photo, organize blocks, pick a due date.
+/// The sheets the editor asks for: link a page, pick or take a photo, organize blocks, pick a due
+/// date or a reminder time; and the note shown when notifications are off.
 private struct EditorSheets: ViewModifier {
     @Bindable var editor: PageEditor
     @Binding var photoItem: PhotosPickerItem?
+    @Environment(\.openURL) private var openURL
 
     func body(content: Content) -> some View {
         content
@@ -267,6 +269,21 @@ private struct EditorSheets: ViewModifier {
             }
             .sheet(item: $editor.dueDateRequest) { request in
                 DueDatePicker(editor: editor, request: request)
+            }
+            .sheet(item: $editor.reminderRequest) { request in
+                ReminderPicker(editor: editor, request: request)
+            }
+            .alert("Notifications Are Off", isPresented: $editor.showsNotificationsOff) {
+                #if os(iOS)
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                        openURL(url)
+                    }
+                }
+                #endif
+                Button("Not Now", role: .cancel) {}
+            } message: {
+                Text("Turn on notifications for Jotfolk in Settings to get reminders.")
             }
             .photosPicker(isPresented: $editor.isPickingPhoto, selection: $photoItem, matching: .images)
             .onChange(of: photoItem) {

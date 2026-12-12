@@ -90,17 +90,28 @@ extension Block {
         }
     }
 
+    /// The time of day a dated to-do reminds you, kept in the payload as `"HH:mm"`.
+    public var reminderTime: ReminderTime? {
+        get { payloadValue.remind.flatMap(ReminderTime.init(string:)) }
+        set {
+            var value = payloadValue
+            value.remind = newValue?.string
+            payloadValue = value
+        }
+    }
+
     /// Every key the payload can hold. Writers go through `payloadValue` so that setting one
     /// key keeps the others.
     private struct Payload: Codable {
         var page: String?
         var due: String?
+        var remind: String?
     }
 
     private var payloadValue: Payload {
         get { (try? JSONDecoder().decode(Payload.self, from: payload)) ?? Payload() }
         set {
-            if newValue.page == nil && newValue.due == nil {
+            if newValue.page == nil && newValue.due == nil && newValue.remind == nil {
                 payload = Data()
             } else {
                 payload = (try? JSONEncoder().encode(newValue)) ?? Data()

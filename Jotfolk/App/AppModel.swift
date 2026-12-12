@@ -38,6 +38,8 @@ final class AppModel {
     var expandedPages: Set<UUID> = []
     /// Bumped by the New Page command; the root view creates the page.
     var newPageRequest = 0
+    /// A page to open as soon as the layout is ready (set when a reminder is tapped).
+    var pendingPageID: UUID?
 
     var tab: AppTab = .home
     var homePath: [Route] = []

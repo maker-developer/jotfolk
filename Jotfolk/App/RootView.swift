@@ -32,12 +32,24 @@ struct RootView: View {
             #endif
         }
         .tint(Theme.accent)
-        .onAppear { appModel.usesTabs = usesTabs }
+        .onAppear {
+            appModel.usesTabs = usesTabs
+            openPendingPage()
+        }
         .onChange(of: usesTabs) { appModel.usesTabs = usesTabs }
+        .onChange(of: appModel.pendingPageID) { openPendingPage() }
         .onChange(of: appModel.newPageRequest) {
             let page = PageRepository(context: modelContext).createPage()
             appModel.open(page)
         }
+    }
+
+    /// Opens the page of a tapped reminder, once the layout (tabs or sidebar) is known.
+    private func openPendingPage() {
+        guard let id = appModel.pendingPageID else { return }
+        appModel.pendingPageID = nil
+        guard let page = PageRepository(context: modelContext).page(with: id), !page.isTrashed else { return }
+        appModel.open(page)
     }
 }
 

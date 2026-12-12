@@ -119,6 +119,7 @@ struct TodayView: View {
 
     private func toggle(_ item: Item) {
         repository.setChecked(item.block, !item.block.isChecked)
+        if item.block.reminderTime != nil { ReminderScheduler.shared.refreshSoon() }
     }
 
     private func open(_ item: Item) {
@@ -129,11 +130,12 @@ struct TodayView: View {
     private func postpone(_ item: Item) {
         let from = max(item.due, today)
         repository.setDue(item.block, from.adding(days: 1))
+        if item.block.reminderTime != nil { ReminderScheduler.shared.refreshSoon() }
     }
 }
 
 /// One task: its checkbox, its text, and the page it lives in (with its day when that is
-/// not already the section's).
+/// not already the section's, and its reminder time).
 private struct TaskRow: View {
     let item: TodayView.Item
     let section: DueSection
@@ -173,6 +175,12 @@ private struct TaskRow: View {
                         Text(verbatim: "·")
                         Text(DueFormat.label(for: item.due, today: today))
                             .foregroundStyle(section == .overdue && !isDone ? Theme.accent : Theme.graphite)
+                            .lineLimit(1)
+                    }
+                    if let time = item.block.reminderTime {
+                        Text(verbatim: "·")
+                        GlyphIcon(.bellClassic, size: 13)
+                        Text(verbatim: ReminderFormat.label(for: time))
                             .lineLimit(1)
                     }
                 }

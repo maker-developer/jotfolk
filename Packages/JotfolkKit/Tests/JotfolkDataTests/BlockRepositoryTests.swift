@@ -103,4 +103,32 @@ struct BlockRepositoryTests {
         #expect(block.dueDay == nil)
         #expect(block.linkedPageID == target.uuid)
     }
+
+    @Test func remindersRideOnTheDueDay() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let morning = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 12, hour: 8)))
+        let today = DueDay(year: 2026, month: 12, day: 12)
+
+        // A reminder on an undated to-do picks the next day that time comes round.
+        let early = repository.insertBlock(in: page, after: nil, type: .todo, text: "Call")
+        repository.setReminder(early, .morning, now: morning, calendar: calendar)
+        #expect(early.dueDay == today)
+        #expect(early.reminderTime == .morning)
+
+        let late = repository.insertBlock(in: page, after: early, type: .todo, text: "Pay")
+        repository.setReminder(late, ReminderTime(hour: 7), now: morning, calendar: calendar)
+        #expect(late.dueDay == today.adding(days: 1, calendar: calendar))
+
+        // Moving the day keeps the time; removing the day removes the reminder.
+        repository.setDue(early, today.adding(days: 3, calendar: calendar))
+        #expect(early.reminderTime == .morning)
+        repository.setDue(early, nil)
+        #expect(early.reminderTime == nil)
+
+        // Removing the reminder keeps the day.
+        repository.setReminder(late, nil)
+        #expect(late.reminderTime == nil)
+        #expect(late.dueDay != nil)
+    }
 }

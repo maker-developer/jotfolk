@@ -5,9 +5,11 @@ import JotfolkData
 @main
 struct JotfolkApp: App {
     private let container: ModelContainer
-    @State private var appModel = AppModel()
+    @State private var appModel: AppModel
 
     init() {
+        let appModel = AppModel()
+        _appModel = State(initialValue: appModel)
         do {
             container = try Persistence.makeContainer()
         } catch {
@@ -18,6 +20,7 @@ struct JotfolkApp: App {
         // pages can't be undone away).
         container.mainContext.undoManager = UndoManager()
         PageRepository(context: container.mainContext).purgeTrash(olderThan: 30)
+        ReminderScheduler.shared.start(container: container, appModel: appModel)
     }
 
     var body: some Scene {

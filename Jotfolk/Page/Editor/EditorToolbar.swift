@@ -92,6 +92,11 @@ struct EditorToolbar: View {
                 } label: {
                     Label("Due Date", glyph: .calendarCheck)
                 }
+                Menu {
+                    ReminderMenuItems(block: block, editor: editor)
+                } label: {
+                    Label("Reminder", glyph: .bellClassic)
+                }
                 Divider()
             }
             Button { editor.redo() } label: { Label("Redo", glyph: .redo) }

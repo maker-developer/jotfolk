@@ -83,12 +83,22 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
 8. Due-date samples (add-on seed `dueDatesKey`, runs once on existing installs too): a
    "Mi semana" page plus "Pendientes de clase" (under Medicina) and "Tareas del lanzamiento"
    (under Trabajo), with dates relative to the day they're created so every Today section
-   has tasks; a "Fechas y Hoy" section in the guide for fresh installs.
+   has tasks; a "Fechas y Hoy" section in the guide for fresh installs. Built and tried.
+9. Package B, part 2 (not yet built on the Mac when written): reminders. A dated to-do can
+   carry a time (`"remind": "HH:mm"` in the payload, `Block.reminderTime` / `ReminderTime` in
+   `JotfolkCore`); clearing the date clears it. Set from the ⋯ menu or the date chip (9:00,
+   13:00, 18:00 or any time). `ReminderScheduler` (app target) rebuilds the pending local
+   notifications from the store at launch, after each save and after reminder edits (soonest
+   60, iOS caps at 64); a tap opens the page via `AppModel.pendingPageID`. Samples: add-on
+   seed `remindersKey` adds four reminder tasks to "Mi semana", the first a few minutes after
+   launch.
 
 ## Next
 
-- Build and try the due-date samples on the iPhone; owner's feedback on Today.
-- **Package B, rest:** reminders, recurring tasks, page progress, tasks per person.
+- Build and try reminders on the iPhone (allow notifications; the first sample rings a few
+  minutes after launch); owner's feedback.
+- Possible follow-ups for reminders: "Done" and "Snooze" buttons on the notification.
+- **Package B, rest:** recurring tasks, page progress, tasks per person.
 - Then C (databases: table/board, properties, row as page), D (weekly schedule + exam
   countdown), E (flashcards from toggles + spaced repetition), F (templates + share to Jotfolk).
 - Excluded by the owner: widget and Siri.

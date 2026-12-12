@@ -15,6 +15,7 @@ public enum SampleContent {
     /// examples under its own key, so installs that already have the original samples get them
     /// too, once.
     static let dueDatesKey = "jotfolk.didSeedSamples.dueDates.v1"
+    static let remindersKey = "jotfolk.didSeedSamples.reminders.v1"
 
     enum IDs {
         static let start = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000101")!
@@ -23,6 +24,7 @@ public enum SampleContent {
         static let week = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000104")!
         static let classTasks = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000105")!
         static let launchTasks = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000106")!
+        static let reminders = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000107")!
     }
 
     /// Creates the sample pages once per install, then any add-on samples this install
@@ -44,6 +46,13 @@ public enum SampleContent {
                 seedDueDates(using: repository, today: .today())
             }
             defaults.set(true, forKey: dueDatesKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: remindersKey) {
+            if repository.page(with: IDs.reminders) == nil {
+                seedReminders(using: repository, now: .now)
+            }
+            defaults.set(true, forKey: remindersKey)
             changed = true
         }
         if changed { try? context.save() }
@@ -101,6 +110,7 @@ public enum SampleContent {
 
         w.add(.heading2, "Fechas y Hoy")
         w.add(.paragraph, "Ponle fecha a una tarea desde el menú … de la barra. La pestaña Hoy junta las tareas con fecha de todas tus páginas: vencidas, de hoy, de mañana y de los próximos días.", marks: [("Hoy", .bold)])
+        w.add(.paragraph, "Desde el mismo menú puedes añadir un recordatorio, y el iPhone te avisa a esa hora el día de la tarea.")
         w.add(.paragraph, "En Hoy, desliza una tarea hacia la izquierda para pasarla al día siguiente. Mira Mi semana para ver ejemplos.")
 
         w.add(.heading2, "Conectar páginas")
@@ -164,6 +174,34 @@ public enum SampleContent {
             w.add(.heading2, "Más tareas con fecha")
             for page in spaces { w.link(page) }
         }
+    }
+
+    // MARK: - Reminders
+
+    /// Dated to-dos that remind you, added to "Mi semana" (or a page of their own if that one
+    /// is gone). The first rings a few minutes after the app opens, so you can see one arrive.
+    @MainActor
+    static func seedReminders(using repository: PageRepository, now: Date, calendar: Calendar = .current) {
+        let today = DueDay(now, calendar: calendar)
+        func day(_ offset: Int) -> DueDay { today.adding(days: offset, calendar: calendar) }
+
+        let page: Page
+        if let week = repository.page(with: IDs.week), week.trashedAt == nil {
+            page = week
+        } else {
+            page = repository.createPage(title: "Recordatorios", icon: "bell-classic", uuid: IDs.reminders)
+            repository.setFavorite(page, true)
+        }
+
+        let w = Writer(page: page, repository: repository)
+        w.add(.heading2, "Con recordatorio")
+        w.add(.paragraph, "Estas tareas te avisan en el iPhone a su hora. La primera suena en unos minutos para que veas cómo llega.")
+        let soon = ReminderTime.soon(after: now, calendar: calendar)
+        w.task("Levantarte, tomar agua y estirar", due: soon.day, remind: soon.time)
+        w.task("Repasar las tarjetas de Bioquímica", due: day(1), remind: .morning)
+        w.task("Llamar al médico para pedir la cita", due: day(2), remind: .afternoon)
+        w.task("Sacar la basura", due: day(3), remind: ReminderTime(hour: 20))
+        w.add(.paragraph, "Para ponerle un recordatorio a otra tarea, elige Recordatorio en el menú … o toca su fecha.", marks: [("Recordatorio", .bold)])
     }
 
     // MARK: - Medicine
@@ -459,11 +497,12 @@ private struct Writer {
         repository.insertPageLink(in: page, after: page.orderedBlocks.last, to: target)
     }
 
-    /// A to-do with a due date.
+    /// A to-do with a due date and, optionally, a reminder.
     @discardableResult
-    func task(_ text: String, due: DueDay, checked: Bool = false) -> Block {
+    func task(_ text: String, due: DueDay, remind: ReminderTime? = nil, checked: Bool = false) -> Block {
         let block = add(.todo, text, checked: checked)
         repository.setDue(block, due)
+        if let remind { repository.setReminder(block, remind) }
         return block
     }
 }

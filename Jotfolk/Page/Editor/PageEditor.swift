@@ -43,6 +43,12 @@ final class PageEditor {
         var blockID: UUID
     }
 
+    /// A request to pick the time a to-do reminds you.
+    struct ReminderRequest: Identifiable {
+        let id = UUID()
+        var blockID: UUID
+    }
+
     let page: Page
 
     /// The block being edited, if any.
@@ -61,6 +67,9 @@ final class PageEditor {
     var isTakingPhoto = false
     var isOrganizing = false
     var dueDateRequest: DueDateRequest?
+    var reminderRequest: ReminderRequest?
+    /// Set when a reminder was added but notifications are turned off for the app.
+    var showsNotificationsOff = false
 
     @ObservationIgnored private var inputs: [UUID: WeakInput] = [:]
 
@@ -272,6 +281,8 @@ final class PageEditor {
         let copy = repository.insertBlock(in: page, after: block, type: block.type, text: block.plainText, indent: block.indent)
         copy.isChecked = block.isChecked
         copy.dueDay = block.dueDay
+        copy.reminderTime = block.reminderTime
+        ReminderScheduler.shared.refreshSoon()
         focus(copy)
     }
 
@@ -362,11 +373,25 @@ final class PageEditor {
 
     func toggleChecked(_ block: Block) {
         repository?.setChecked(block, !block.isChecked)
+        if block.reminderTime != nil { ReminderScheduler.shared.refreshSoon() }
     }
 
     /// Sets or clears the day a to-do is due.
     func setDue(_ day: DueDay?, for block: Block) {
         repository?.setDue(block, day)
+        ReminderScheduler.shared.refreshSoon()
+    }
+
+    /// Sets or clears the time a to-do reminds you; undated to-dos get the next day that
+    /// time comes round. The first reminder asks for permission to send notifications.
+    func setReminder(_ time: ReminderTime?, for block: Block) {
+        repository?.setReminder(block, time)
+        ReminderScheduler.shared.refreshSoon()
+        guard time != nil else { return }
+        Task {
+            let allowed = await ReminderScheduler.shared.ensureAuthorization()
+            if !allowed { showsNotificationsOff = true }
+        }
     }
 
     func toggleCollapsed(_ block: Block) {

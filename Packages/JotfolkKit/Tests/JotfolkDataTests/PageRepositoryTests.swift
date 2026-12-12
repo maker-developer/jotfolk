@@ -156,4 +156,30 @@ struct PageRepositoryTests {
         SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
         #expect(try container.mainContext.fetchCount(FetchDescriptor<Page>()) == count)
     }
+
+    /// Reminder samples join "Mi semana" on installs that already have it, all still ahead.
+    @Test func reminderSamplesReachEarlierInstalls() throws {
+        let defaults = try #require(UserDefaults(suiteName: "jotfolk.tests.\(UUID().uuidString)"))
+        SampleContent.seed(using: repository)
+        SampleContent.seedDueDates(using: repository, today: .today())
+        defaults.set(true, forKey: SampleContent.seededKey)
+        defaults.set(true, forKey: SampleContent.dueDatesKey)
+        let pages = try container.mainContext.fetchCount(FetchDescriptor<Page>())
+
+        let now = Date.now
+        SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<Page>()) == pages)
+
+        let week = try #require(repository.page(with: SampleContent.IDs.week))
+        let reminders = week.orderedBlocks.filter { $0.reminderTime != nil }
+        #expect(reminders.count == 4)
+        for block in reminders {
+            let due = try #require(block.dueDay)
+            let time = try #require(block.reminderTime)
+            #expect(time.date(on: due) > now)
+        }
+
+        SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
+        #expect(week.orderedBlocks.filter { $0.reminderTime != nil }.count == 4)
+    }
 }
