@@ -103,7 +103,7 @@ private struct AppTabs: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory {
+        .jotBarAccessory(isEnabled: isAtTabRoot) {
             Button {
                 isJotting = true
             } label: {
@@ -120,6 +120,33 @@ private struct AppTabs: View {
         }
         .sheet(isPresented: $isJotting) {
             JotSheet()
+        }
+    }
+
+    /// True when the selected tab shows its root screen, not a page pushed on top of it.
+    private var isAtTabRoot: Bool {
+        switch appModel.tab {
+        case .home: appModel.homePath.isEmpty
+        case .pages: appModel.pagesPath.isEmpty
+        case .search: appModel.searchPath.isEmpty
+        }
+    }
+}
+
+private extension View {
+    /// The jot bar above the tab bar, shown only while `isEnabled` is true.
+    ///
+    /// Since iOS 26.1 the plain accessory stays visible even when its content is empty, so
+    /// hiding it needs the `isEnabled:` variant. On older systems the bar is always shown.
+    @ViewBuilder
+    func jotBarAccessory<Content: View>(
+        isEnabled: Bool,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        if #available(iOS 26.2, *) {
+            tabViewBottomAccessory(isEnabled: isEnabled, content: content)
+        } else {
+            tabViewBottomAccessory(content: content)
         }
     }
 }
