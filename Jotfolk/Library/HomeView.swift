@@ -65,7 +65,7 @@ struct HomeView: View {
                     Button {
                         appModel.isAssistantPresented.toggle()
                     } label: {
-                        Label("Ask Jot", glyph: .sparkle)
+                        Label { Text("Ask Jot") } icon: { JotCat.image() }
                     }
                     .tint(appModel.isAssistantPresented ? Theme.accent : Theme.graphite)
                 }

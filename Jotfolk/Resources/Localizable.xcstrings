@@ -1826,6 +1826,156 @@
           }
         }
       }
+    },
+    "Jot's Moods": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caras de Jot"
+          }
+        }
+      }
+    },
+    "Jot is napping": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot está durmiendo"
+          }
+        }
+      }
+    },
+    "Hi, I'm Jot": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hola, soy Jot"
+          }
+        }
+      }
+    },
+    "Add a Gemini key to wake it up.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade una clave de Gemini para despertarlo."
+          }
+        }
+      }
+    },
+    "I find things in your notes, make pages and set to-dos.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Busco en tus notas, creo páginas y apunto tareas."
+          }
+        }
+      }
+    },
+    "Waiting": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando"
+          }
+        }
+      }
+    },
+    "Reading": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo"
+          }
+        }
+      }
+    },
+    "Napping": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durmiendo"
+          }
+        }
+      }
+    },
+    "Blinks and flicks an ear while it waits for you.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parpadea y mueve una oreja mientras te espera."
+          }
+        }
+      }
+    },
+    "Looks around, with its spark, while Gemini thinks.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mira a su alrededor, con su chispa, mientras Gemini piensa."
+          }
+        }
+      }
+    },
+    "Scans your notes when it searches or opens a page.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recorre tus notas cuando busca o abre una página."
+          }
+        }
+      }
+    },
+    "Looks down and nods while it writes or creates.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mira hacia abajo y asiente mientras escribe o crea."
+          }
+        }
+      }
+    },
+    "For a moment after it made something for you.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un momento, después de crear algo para ti."
+          }
+        }
+      }
+    },
+    "Until you add your Gemini key.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta que añadas tu clave de Gemini."
+          }
+        }
+      }
+    },
+    "When you stop it or something goes wrong.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando lo detienes o algo sale mal."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

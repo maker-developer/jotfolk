@@ -136,7 +136,7 @@ private struct AppTabs: View {
                 appModel.isAssistantPresented = true
             } label: {
                 HStack(spacing: Theme.Space.s) {
-                    GlyphIcon(.sparkle, size: 18)
+                    JotCat(mood: jotMood, size: 22)
                     Text("Ask Jot")
                     Spacer(minLength: 0)
                 }
@@ -152,6 +152,12 @@ private struct AppTabs: View {
                 .presentationBackground(Theme.page)
                 .presentationDragIndicator(.visible)
         }
+    }
+
+    /// The cat in the bar naps until there is a key and looks busy while Jot works.
+    private var jotMood: JotCat.Mood {
+        if appModel.assistant.isThinking { return .thinking }
+        return appModel.assistant.hasKey ? .idle : .sleeping
     }
 
     /// True when the selected tab shows its root screen, not a page pushed on top of it.

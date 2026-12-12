@@ -16,6 +16,10 @@ struct AssistantPanel: View {
 
     @State private var draft = ""
     @State private var isEditingKey = false
+    @State private var isShowingMoods = false
+    /// A short mood after an answer: happy when Jot made something, sad when it stopped.
+    @State private var afterglow: JotCat.Mood?
+    @State private var afterglowTask: Task<Void, Never>?
     @FocusState private var isFieldFocused: Bool
 
     private var assistant: AssistantModel { appModel.assistant }
@@ -32,6 +36,7 @@ struct AssistantPanel: View {
                         }
                         if assistant.messages.isEmpty {
                             VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                                JotGreeting(mood: catMood)
                                 ExampleConversation()
                                 suggestions
                             }
@@ -66,14 +71,53 @@ struct AssistantPanel: View {
         .sheet(isPresented: $isEditingKey) {
             AssistantKeySheet()
         }
+        .sheet(isPresented: $isShowingMoods) {
+            JotMoodsSheet()
+        }
+        .onChange(of: assistant.isThinking) { wasThinking, isThinking in
+            guard wasThinking, !isThinking, let last = assistant.messages.last, last.role == .jot else { return }
+            if last.isError || last.wasStopped {
+                showAfterglow(.sad)
+            } else if !last.changes.isEmpty {
+                showAfterglow(.happy)
+            }
+        }
+    }
+
+    /// What Jot's face shows: the real step it is on while it works, otherwise resting.
+    private var catMood: JotCat.Mood {
+        if let activity = assistant.activity {
+            switch activity {
+            case .thinking: return .thinking
+            case .reading: return .reading
+            case .creating, .writing: return .writing
+            }
+        }
+        if !assistant.hasKey { return .sleeping }
+        return afterglow ?? .idle
+    }
+
+    private func showAfterglow(_ mood: JotCat.Mood) {
+        afterglowTask?.cancel()
+        afterglow = mood
+        afterglowTask = Task {
+            try? await Task.sleep(for: .seconds(2.6))
+            guard !Task.isCancelled else { return }
+            afterglow = nil
+        }
     }
 
     // MARK: - Header
 
     private var header: some View {
         HStack(spacing: Theme.Space.s) {
-            GlyphIcon(.sparkle, size: 18)
-                .foregroundStyle(Theme.ink2)
+            // On the empty page the big greeting cat says hello; the small one joins the
+            // header once the conversation starts, so there is only ever one face.
+            if !assistant.messages.isEmpty {
+                JotCat(mood: catMood, size: 26)
+                    .foregroundStyle(Theme.ink2)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
             Text(verbatim: "Jot")
                 .font(.jfHeading3)
                 .foregroundStyle(Theme.ink)
@@ -91,6 +135,11 @@ struct AssistantPanel: View {
                             isEditingKey = true
                         } label: {
                             Label("Gemini Key", glyph: .settings)
+                        }
+                        Button {
+                            isShowingMoods = true
+                        } label: {
+                            Label { Text("Jot's Moods") } icon: { JotCat.image(size: 20) }
                         }
                     } label: {
                         GlyphIcon(.moreHorizontal, size: 20)
@@ -123,6 +172,8 @@ struct AssistantPanel: View {
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.m)
         .padding(.bottom, Theme.Space.s)
+        .frame(minHeight: 40 + Theme.Space.m + Theme.Space.s)
+        .animation(.smooth(duration: 0.3), value: assistant.messages.isEmpty)
     }
 
     // MARK: - Suggestions
@@ -527,6 +578,101 @@ private struct SourceLinks: View {
 
 /// What a conversation with Jot looks like, shown until the first message. Written in Spanish,
 /// like the sample pages.
+/// The empty page's hello: Jot's face, big, with what it can do.
+private struct JotGreeting: View {
+    let mood: JotCat.Mood
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Theme.Space.m) {
+            JotCat(mood: mood, size: 56)
+                .foregroundStyle(Theme.ink2)
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(mood == .sleeping ? LocalizedStringKey("Jot is napping") : LocalizedStringKey("Hi, I'm Jot"))
+                    .font(.jfHeading3)
+                    .foregroundStyle(Theme.ink)
+                    .contentTransition(.opacity)
+                Text(mood == .sleeping ? LocalizedStringKey("Add a Gemini key to wake it up.") : LocalizedStringKey("I find things in your notes, make pages and set to-dos."))
+                    .font(.jfSecondary)
+                    .foregroundStyle(Theme.graphite)
+                    .contentTransition(.opacity)
+            }
+            Spacer(minLength: 0)
+        }
+        .animation(.smooth(duration: 0.3), value: mood)
+    }
+}
+
+/// Every face Jot makes, alive, with when it shows. A sample of the identity.
+private struct JotMoodsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Theme.Space.m)], spacing: Theme.Space.m) {
+                    ForEach(JotCat.Mood.allCases, id: \.self) { mood in
+                        VStack(spacing: Theme.Space.s) {
+                            JotCat(mood: mood, size: 64)
+                                .foregroundStyle(Theme.ink2)
+                                .padding(.top, Theme.Space.s)
+                            Text(Self.title(mood))
+                                .font(.jfSecondary.weight(.medium))
+                                .foregroundStyle(Theme.ink)
+                            Text(Self.when(mood))
+                                .font(.jfLabel)
+                                .foregroundStyle(Theme.graphite)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(Theme.Space.m)
+                        .frame(maxWidth: .infinity, minHeight: 170, alignment: .top)
+                        .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card))
+                        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line))
+                    }
+                }
+                .padding(Theme.Space.l)
+            }
+            .background(Theme.page)
+            .navigationTitle(Text("Jot's Moods"))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(width: 520, height: 560)
+        #endif
+    }
+
+    private static func title(_ mood: JotCat.Mood) -> LocalizedStringResource {
+        switch mood {
+        case .idle: "Waiting"
+        case .thinking: "Thinking"
+        case .reading: "Reading"
+        case .writing: "Writing"
+        case .happy: "Done"
+        case .sleeping: "Napping"
+        case .sad: "Stopped"
+        }
+    }
+
+    private static func when(_ mood: JotCat.Mood) -> LocalizedStringResource {
+        switch mood {
+        case .idle: "Blinks and flicks an ear while it waits for you."
+        case .thinking: "Looks around, with its spark, while Gemini thinks."
+        case .reading: "Scans your notes when it searches or opens a page."
+        case .writing: "Looks down and nods while it writes or creates."
+        case .happy: "For a moment after it made something for you."
+        case .sleeping: "Until you add your Gemini key."
+        case .sad: "When you stop it or something goes wrong."
+        }
+    }
+}
+
 private struct ExampleConversation: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {

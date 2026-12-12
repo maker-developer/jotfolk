@@ -134,6 +134,13 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
    circle with equal 6-pt insets (one line = a capsule); the header's ⋯ and Done are Liquid
    Glass; the field floats over the conversation (`safeAreaInset`) and new messages, steps
    and cards animate in without jumping.
+14. Jot's face (not yet built when written): `JotCat` in JotfolkDesign, an original cat drawn
+   in one outline at Glyphfolk weight, animated with `TimelineView` and blended between
+   moods (idle, thinking, reading, writing, happy, sleeping, sad). Moods come from the real
+   step (`Step.activity`); happy or sad shows for a moment after an answer. It is in the
+   iPhone bar (napping without a key), the panel header once a conversation starts, a big
+   greeting on the empty panel, and the toolbars as a still template image
+   (`JotCat.image()`). Sample: ⋯ › Jot's Moods shows every face alive. Reduce Motion stills it.
 
 ## Next
 

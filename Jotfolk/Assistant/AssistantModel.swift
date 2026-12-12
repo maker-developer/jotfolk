@@ -18,8 +18,17 @@ final class AssistantModel {
     /// One real step of Jot's work, shown while it happens: thinking, searching, creating,
     /// writing. Each comes from what the model actually does, never from a script.
     struct Step: Identifiable, Equatable {
+        /// What kind of work the step is, so Jot's face can match it.
+        enum Activity {
+            case thinking
+            case reading
+            case creating
+            case writing
+        }
+
         let id = UUID()
         var title: String
+        var activity: Activity = .thinking
         /// The latest headline of the model's thinking, for the Thinking step.
         var detail: String?
         var isDone = false
@@ -45,6 +54,15 @@ final class AssistantModel {
     /// Changes the person undid from their card.
     private(set) var undone: Set<UUID> = []
     private(set) var hasKey = KeychainStore.geminiKey != nil
+
+    /// What Jot is doing right now, from the step it is on. `nil` while it waits.
+    var activity: Step.Activity? {
+        guard isThinking else { return nil }
+        guard let live = messages.last(where: { $0.isLive }),
+              let step = live.steps.last(where: { !$0.isDone }) ?? live.steps.last
+        else { return .thinking }
+        return step.activity
+    }
 
     var model: String {
         get { UserDefaults.standard.string(forKey: Self.modelKey) ?? GeminiClient.defaultModel }
@@ -127,10 +145,10 @@ final class AssistantModel {
             guard let index = messages.firstIndex(where: { $0.id == replyID }) else { return }
             change(&messages[index])
         }
-        func begin(_ title: String) {
+        func begin(_ title: String, _ activity: Step.Activity = .thinking) {
             update { message in
                 for index in message.steps.indices { message.steps[index].isDone = true }
-                message.steps.append(Step(title: title))
+                message.steps.append(Step(title: title, activity: activity))
             }
         }
         func finish(_ change: (inout Message) -> Void = { _ in }) {
@@ -164,12 +182,12 @@ final class AssistantModel {
                                 }
                             }
                         } else if let call = part["functionCall"] {
-                            begin(label(for: call, tools: tools))
+                            begin(label(for: call, tools: tools), stepActivity(for: call))
                             if let id = messages.first(where: { $0.id == replyID })?.steps.last?.id { callSteps.append(id) }
                         } else if let piece = part["text"]?.stringValue, !piece.isEmpty {
                             if !isWriting {
                                 isWriting = true
-                                begin(String(localized: "Writing"))
+                                begin(String(localized: "Writing"), .writing)
                             }
                             let live = spoken + turn.text
                             update { message in message.text = live }
@@ -182,12 +200,12 @@ final class AssistantModel {
                     for try await part in client.stream(system: system, contents: history, tools: AssistantTools.declarations) {
                         turn.add(part)
                         if let call = part["functionCall"] {
-                            begin(label(for: call, tools: tools))
+                            begin(label(for: call, tools: tools), stepActivity(for: call))
                             if let id = messages.first(where: { $0.id == replyID })?.steps.last?.id { callSteps.append(id) }
                         } else if let piece = part["text"]?.stringValue, !piece.isEmpty {
                             if !isWriting {
                                 isWriting = true
-                                begin(String(localized: "Writing"))
+                                begin(String(localized: "Writing"), .writing)
                             }
                             let live = spoken + turn.text
                             update { message in message.text = live }
@@ -259,6 +277,14 @@ final class AssistantModel {
     }
 
     /// The step shown while a tool runs, named after what it really does.
+    private func stepActivity(for call: JSONValue) -> Step.Activity {
+        switch call["name"]?.stringValue ?? "" {
+        case "search_notes", "read_page", "list_tasks": .reading
+        case "create_page", "add_blocks", "create_task": .creating
+        default: .thinking
+        }
+    }
+
     private func label(for call: JSONValue, tools: AssistantTools) -> String {
         let args = call["args"] ?? [:]
         let name = call["name"]?.stringValue ?? ""
