@@ -361,6 +361,16 @@
         }
       }
     },
+    "PDF": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF"
+          }
+        }
+      }
+    },
     "Page not found": {
       "localizations": {
         "es": {
@@ -491,12 +501,42 @@
         }
       }
     },
+    "Small section title": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Título de sección pequeño"
+          }
+        }
+      }
+    },
+    "Something to do, with a date if you like": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo por hacer, con fecha si quieres"
+          }
+        }
+      }
+    },
     "Start with a new page.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Empieza con una página nueva."
+          }
+        }
+      }
+    },
+    "Subpage": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subpágina"
           }
         }
       }
@@ -637,6 +677,16 @@
         }
       }
     },
+    "Question and hidden answer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta y respuesta oculta"
+          }
+        }
+      }
+    },
     "Question or title": {
       "localizations": {
         "es": {
@@ -683,6 +733,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Código"
+          }
+        }
+      }
+    },
+    "Write or draw with Apple Pencil": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe o dibuja con el Apple Pencil"
           }
         }
       }
@@ -873,6 +933,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Desplegar"
+          }
+        }
+      }
+    },
+    "Code or formulas, in monospace": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Código o fórmulas, en monoespaciado"
           }
         }
       }
@@ -1157,6 +1227,26 @@
         }
       }
     },
+    "Plain writing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto normal"
+          }
+        }
+      }
+    },
+    "Point to another page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlaza otra página"
+          }
+        }
+      }
+    },
     "Postpone": {
       "localizations": {
         "es": {
@@ -1377,6 +1467,16 @@
         }
       }
     },
+    "Pages with properties, as a table or board": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Páginas con propiedades, en tabla o tablero"
+          }
+        }
+      }
+    },
     "Paper": {
       "localizations": {
         "es": {
@@ -1413,6 +1513,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Altura del lienzo"
+          }
+        }
+      }
+    },
+    "Big section title": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Título de sección grande"
           }
         }
       }
@@ -1737,12 +1847,32 @@
         }
       }
     },
+    "The board or a slide": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La pizarra o una diapositiva"
+          }
+        }
+      }
+    },
     "The key couldn't be saved in the Keychain.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "No se pudo guardar la clave en el llavero."
+          }
+        }
+      }
+    },
+    "Medium section title": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Título de sección mediano"
           }
         }
       }
@@ -1793,6 +1923,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fila %lld, columna %lld"
+          }
+        }
+      }
+    },
+    "Rows and columns of text": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filas y columnas de texto"
           }
         }
       }
@@ -1957,6 +2097,16 @@
         }
       }
     },
+    "Words from someone else": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Palabras de otra persona"
+          }
+        }
+      }
+    },
     "Working": {
       "localizations": {
         "es": {
@@ -2043,6 +2193,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Esperando"
+          }
+        }
+      }
+    },
+    "Read and write on a PDF": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lee y escribe sobre un PDF"
           }
         }
       }
@@ -2307,6 +2467,16 @@
         }
       }
     },
+    "Database": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Base de datos"
+          }
+        }
+      }
+    },
     "Default": {
       "localizations": {
         "es": {
@@ -2363,6 +2533,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pega el ID de tu cuenta"
+          }
+        }
+      }
+    },
+    "A line between sections": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una línea entre secciones"
+          }
+        }
+      }
+    },
+    "A list with numbers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una lista con números"
+          }
+        }
+      }
+    },
+    "A new page inside this one": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una página nueva dentro de esta"
+          }
+        }
+      }
+    },
+    "A note that stands out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una nota que destaca"
+          }
+        }
+      }
+    },
+    "A picture from your library": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una imagen de tu fototeca"
+          }
+        }
+      }
+    },
+    "A simple list": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una lista sencilla"
           }
         }
       }

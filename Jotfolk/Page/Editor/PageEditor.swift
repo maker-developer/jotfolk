@@ -65,6 +65,7 @@ final class PageEditor {
     var linkRequest: LinkRequest?
     var isPickingPhoto = false
     var isTakingPhoto = false
+    var isPickingPDF = false
     var isOrganizing = false
     var dueDateRequest: DueDateRequest?
     var reminderRequest: ReminderRequest?
@@ -135,6 +136,7 @@ final class PageEditor {
     }
 
     func didEndEditing(_ block: Block) {
+        if slash?.blockID == block.uuid { slash = nil }
         if focusedBlockID == block.uuid {
             focusedBlockID = nil
             selectionLength = 0
@@ -161,6 +163,7 @@ final class PageEditor {
 
     func textDidChange(_ block: Block, to text: String, rich: RichText? = nil) {
         guard let repository else { return }
+        trackSlash(in: block, old: block.plainText, new: text)
         if block.type == .paragraph, let shortcut = BlockEditing.shortcut(in: text) {
             apply(shortcut.type, to: block, text: shortcut.remainder)
             return
@@ -176,6 +179,11 @@ final class PageEditor {
     /// Return with the caret between `before` and `after`.
     func returnPressed(in block: Block, before: String, after: String) {
         guard let repository else { return }
+        // Return while `/` is open picks the first command.
+        if let slash, slash.blockID == block.uuid, let first = SlashCommand.matching(slash.query).first {
+            runSlash(first)
+            return
+        }
         switch BlockEditing.returnAction(for: block.shape, text: before + after) {
         case .lineBreak:
             repository.setText(block, before + "\n" + after)
@@ -412,6 +420,107 @@ final class PageEditor {
         if focusedBlockID == block.uuid || tableCell?.blockID == block.uuid { dismissKeyboard() }
         repository?.deleteBlock(block)
     }
+
+    // MARK: - Slash menu
+
+    /// `/` typed at the start of a word, and what has been typed after it.
+    struct SlashRequest: Equatable {
+        var blockID: UUID
+        /// Where the `/` is, in UTF-16 units.
+        var location: Int
+        var query: String = ""
+    }
+
+    private(set) var slash: SlashRequest?
+
+    /// Opens the menu when one `/` is typed at a word start, follows the words after it, and
+    /// closes it when the `/` goes away or the words find nothing and end in a space.
+    private func trackSlash(in block: Block, old: String, new: String) {
+        let newUnits = Array(new.utf16)
+        if var request = slash, request.blockID == block.uuid {
+            guard request.location < newUnits.count, newUnits[request.location] == UInt16(UInt8(ascii: "/")) else {
+                slash = nil
+                return
+            }
+            let after = String(utf16CodeUnits: Array(newUnits[(request.location + 1)...]), count: newUnits.count - request.location - 1)
+            let query = String(after.prefix { !$0.isNewline })
+            let word = query.prefix { $0 != " " }
+            if query.count > 24 || (query.contains(" ") && SlashCommand.matching(query).isEmpty && SlashCommand.matching(String(word)).isEmpty) {
+                slash = nil
+                return
+            }
+            request.query = query.contains(" ") && !SlashCommand.matching(query).isEmpty ? query : String(word)
+            slash = request
+            return
+        }
+        let oldUnits = Array(old.utf16)
+        guard newUnits.count == oldUnits.count + 1 else { return }
+        var index = 0
+        while index < oldUnits.count, oldUnits[index] == newUnits[index] { index += 1 }
+        guard newUnits[index] == UInt16(UInt8(ascii: "/")) else { return }
+        let atWordStart = index == 0 || [0x20, 0x0A, 0x09].contains(newUnits[index - 1])
+        guard atWordStart, block.type != .code else { return }
+        slash = SlashRequest(blockID: block.uuid, location: index)
+    }
+
+    func cancelSlash() {
+        slash = nil
+    }
+
+    /// Takes out the `/` and what was typed after it, then inserts or turns the line into the
+    /// command: an empty line becomes it; a line with words keeps them and gets it below.
+    func runSlash(_ command: SlashCommand) {
+        guard let repository, let request = slash,
+              let block = blocks.first(where: { $0.uuid == request.blockID }) else { return }
+        slash = nil
+        let text = block.plainText as NSString
+        let length = min(1 + request.query.utf16.count, text.length - request.location)
+        if length > 0, request.location + length <= text.length {
+            let rich = block.rich
+            let total = text.length
+            let without = rich.slice(0..<request.location)
+                .appending(rich.slice(request.location + length..<total), length: request.location, otherLength: total - request.location - length)
+            repository.setText(block, text.replacingCharacters(in: NSRange(location: request.location, length: length), with: ""), rich: without)
+        }
+        let isEmptyLine = block.type.hasText && block.plainText.isEmpty
+
+        switch command {
+        case .type(let type):
+            if isEmptyLine {
+                apply(type, to: block, text: "")
+            } else if type == .divider {
+                let divider = repository.insertBlock(in: page, after: block, type: .divider, indent: block.indent)
+                focus(repository.insertBlock(in: page, after: divider, indent: block.indent))
+            } else {
+                focus(repository.insertBlock(in: page, after: block, type: type, indent: block.indent))
+            }
+        case .table:
+            insertTable()
+            if isEmptyLine, block.type == .paragraph { repository.deleteBlock(block) }
+        case .database:
+            insertDatabase(after: block)
+            if isEmptyLine, block.type == .paragraph { repository.deleteBlock(block) }
+        case .canvas:
+            insertCanvas()
+            if isEmptyLine, block.type == .paragraph { repository.deleteBlock(block) }
+        case .photo:
+            isPickingPhoto = true
+        case .camera:
+            isTakingPhoto = true
+        case .pdf:
+            isPickingPDF = true
+        case .linkPage:
+            linkRequest = LinkRequest(blockID: block.uuid)
+        case .subpage:
+            let child = repository.createPage(title: "", parent: page)
+            insertLink(to: child, for: LinkRequest(blockID: block.uuid))
+        }
+    }
+
+    // MARK: - Databases
+
+    /// Adds a database after `anchor`. Filled in with the databases work.
+    func insertDatabase(after anchor: Block?) {}
 
     // MARK: - Tables
 

@@ -13,6 +13,29 @@ struct EditorToolbar: View {
 
     var body: some View {
         if let block = editor.focusedBlock {
+            VStack(spacing: Theme.Space.s) {
+                if let slash = editor.slash, slash.blockID == block.uuid {
+                    SlashMenu(editor: editor, request: slash)
+                }
+                bar(for: block)
+            }
+            .animation(.snappy(duration: 0.2), value: editor.slash == nil)
+        } else if let table = editor.tableBeingEdited, let cell = editor.tableCell {
+            HStack(spacing: 0) {
+                TableToolbarItems(block: table, cell: cell, editor: editor)
+                Spacer(minLength: Theme.Space.xs)
+                button(.keyboard, "Hide Keyboard") { editor.dismissKeyboard() }
+            }
+            .padding(.horizontal, Theme.Space.xs)
+            .frame(height: 48)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .padding(.horizontal, Theme.Space.m)
+            .padding(.bottom, Theme.Space.s)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+
+    private func bar(for block: Block) -> some View {
             HStack(spacing: 0) {
                 if editor.selectionLength > 0 {
                     formatting
@@ -29,19 +52,6 @@ struct EditorToolbar: View {
             .padding(.bottom, Theme.Space.s)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .animation(.snappy(duration: 0.2), value: editor.selectionLength > 0)
-        } else if let table = editor.tableBeingEdited, let cell = editor.tableCell {
-            HStack(spacing: 0) {
-                TableToolbarItems(block: table, cell: cell, editor: editor)
-                Spacer(minLength: Theme.Space.xs)
-                button(.keyboard, "Hide Keyboard") { editor.dismissKeyboard() }
-            }
-            .padding(.horizontal, Theme.Space.xs)
-            .frame(height: 48)
-            .glassEffect(.regular.interactive(), in: .capsule)
-            .padding(.horizontal, Theme.Space.m)
-            .padding(.bottom, Theme.Space.s)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
-        }
     }
 
     // MARK: - Modes
