@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Standalone mark (no tile), for use on paper backgrounds. -->
+  <path d="M36 25 V45 C36 53.5 30 57 23 55.4 C20.8 54.9 19.2 53.7 18.2 52.2" fill="none" stroke="#1D1F24" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="36" cy="13" r="5.2" fill="#2F45D8"/>
+</svg>

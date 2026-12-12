@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Identidad de Jotfolk</title>
+<meta name="claude:search" content="Propuesta de identidad visual para Jotfolk, una app de apuntes y productividad para iPhone, iPad y Mac. Muestra el logo, la paleta de colores papel, tinta, bolígrafo azul y marcador amarillo, la tipografía y maquetas de una página híbrida con texto y escritura a mano y de un tablero de tareas. Es una guía de marca o brand board.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600;700&family=Caveat:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--paper:light-dark(#FCFCFA,#141519);--surf:light-dark(#F4F4F0,#1C1D22);--line:light-dark(#E6E5E0,#2A2B31);
+--ink:light-dark(#1D1F24,#ECECEA);--gray:light-dark(#6B6E76,#9A9CA3);--pen:light-dark(#2F45D8,#8B98FF);
+--mark:light-dark(#F4E85C,#5C5520);
+--sand:light-dark(#ECE5D3,#3A3528);--sage:light-dark(#DCEBD6,#25362A);--sky:light-dark(#D9E6F7,#1F2D44);--mist:light-dark(#E9E9E6,#2C2D31);--rose:light-dark(#F6DEE5,#45262F)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,5vw,72px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.wm{font-family:"Instrument Sans",-apple-system,sans-serif}
+h2{font-size:clamp(26px,3.4vw,38px);line-height:1.1;margin:0 0 8px;font-weight:600;letter-spacing:-.01em}
+p.lead{color:var(--gray);max-width:62ch;margin:0 0 28px}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
+.brand{display:flex;align-items:center;gap:18px;margin-bottom:22px}
+.brand svg{width:clamp(72px,9vw,104px);height:auto;flex:none;border-radius:24%;box-shadow:0 1px 0 var(--line)}
+.wm{font-size:clamp(44px,6vw,68px);font-weight:600;letter-spacing:-.035em;line-height:1}
+.wm i{font-style:normal;position:relative}
+.wm i::after{content:"";position:absolute;left:104%;top:.39em;width:.19em;height:.19em;margin-left:-.1em;border-radius:50%;background:#F4E85C;box-shadow:0 0 0 .02em color-mix(in srgb,var(--ink) 25%,transparent)}
+.wm i b{font-weight:600}
+.by{color:var(--gray);margin:0 0 20px}
+.hero h1{font-size:clamp(28px,3.6vw,44px);line-height:1.08;font-weight:600;margin:0 0 14px;letter-spacing:-.015em}
+.hero p{max-width:46ch;margin:0}
+/* device */
+.ipad{background:light-dark(#1D1F24,#000);border-radius:28px;padding:12px;box-shadow:0 30px 60px -30px rgba(0,0,0,.35)}
+.scr{background:var(--paper);border-radius:18px;display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);overflow:hidden;min-height:420px}
+.side{background:var(--surf);border-right:1px solid var(--line);padding:16px 12px;font-size:13px}
+.side .q{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 9px;color:var(--gray);margin-bottom:14px}
+.side div.it{padding:5px 8px;border-radius:7px;display:flex;gap:8px;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side .on{background:color-mix(in srgb,var(--pen) 13%,transparent);color:var(--pen);font-weight:600}
+.side .gl{width:11px;height:14px;flex:none;border:1.5px solid currentColor;border-radius:2px 5px 2px 2px;opacity:.55}
+.side .lab{color:var(--gray);font-size:13px;margin:14px 8px 4px}
+.side .ind{padding-left:24px}
+.pg{padding:22px clamp(16px,4vw,44px) 26px;font-size:14px}
+.crumb{color:var(--gray);font-size:13px;margin-bottom:18px}
+.pg h3{font-family:-apple-system,"SF Pro Display",sans-serif;font-size:clamp(22px,2.4vw,28px);margin:0 0 10px;line-height:1.15}
+.pg p{margin:0 0 8px}
+.pg ul{margin:0 0 10px;padding-left:20px}
+.hl{background:var(--mark);padding:0 2px;border-radius:3px}
+.cv{border:1px solid var(--line);border-radius:12px;margin:10px 0;background-color:var(--paper);background-image:radial-gradient(color-mix(in srgb,var(--gray) 35%,transparent) 1px,transparent 1.2px);background-size:16px 16px;position:relative}
+.cv svg{display:block;width:100%;height:auto}
+.cv .tag{position:absolute;right:10px;top:8px;font-size:13px;color:var(--gray);background:var(--paper);padding:0 6px;border-radius:6px}
+.todo{display:flex;gap:8px;align-items:center}
+.todo s{color:var(--gray)}
+.box{width:15px;height:15px;border:1.5px solid var(--gray);border-radius:4px;flex:none}
+.box.ok{background:var(--pen);border-color:var(--pen)}
+/* palette */
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.s{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--paper)}
+.s div{height:92px}
+.s p{margin:0;padding:10px 12px;font-size:14px}
+.s p span{display:block;color:var(--gray);font-size:13px;font-family:ui-monospace,"SF Mono",monospace}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{border-radius:6px;padding:3px 10px;font-size:14px;color:var(--ink)}
+/* type */
+.type{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.tc{border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--surf)}
+.tc .big{font-size:40px;line-height:1.05;margin:4px 0 10px}
+.tc small{color:var(--gray);font-size:13px}
+/* board */
+.dark{background:var(--surf);border-block:1px solid var(--line)}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.col h4{margin:0 0 10px;font-size:14px;font-weight:600;display:flex;gap:8px;align-items:center}
+.col h4 em{font-style:normal;color:var(--gray);font-weight:400}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:10px;font-size:15px}
+.card .m{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:13px;color:var(--gray);align-items:center}
+.card .m .chip{font-size:13px;padding:1px 8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px;font-size:14px}
+.tabs span{padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--paper)}
+.tabs .on{border-color:var(--pen);color:var(--pen);font-weight:600}
+.notes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:8px}
+.notes h4{margin:0 0 4px;font-size:17px}
+.notes p{margin:0;color:var(--gray)}
+footer{color:var(--gray);font-size:14px}
+@media(max-width:860px){.hero,.type,.notes{grid-template-columns:minmax(0,1fr)}.board{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.scr{grid-template-columns:minmax(0,1fr)}.side{display:none}.ipad{border-radius:22px;padding:8px}}
+</style>
+</head>
+<body>
+
+<section class="band"><div class="wrap hero">
+  <div>
+    <div class="brand">
+      <svg viewBox="0 0 128 128" aria-label="Icono de Jotfolk"><rect width="128" height="128" rx="29" fill="#2F45D8"/><path d="M72 54 V86 C72 99 63 105 52 102.5 C48.5 101.7 46 99.8 44.5 97.5" fill="none" stroke="#FCFCFA" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><circle cx="72" cy="35" r="8.5" fill="#F4E85C"/></svg>
+      <span class="wm"><i><b>ȷ</b></i>otfolk</span>
+    </div>
+    <p class="by">De los creadores de Glyphfolk</p>
+    <h1>Lo tecleado y lo escrito a mano, en un solo trazo</h1>
+    <p>La <b>j</b> del símbolo tiene un tallo recto, como el texto en bloques, y un gancho a mano alzada, como el lápiz sobre el lienzo. El punto amarillo es el <i>jot</i>: la nota rápida. Papel, tinta, bolígrafo azul y marcador: los colores del escritorio de estudio.</p>
+  </div>
+
+  <div class="ipad" role="img" aria-label="Maqueta de Jotfolk en iPad con una página de apuntes que mezcla texto y un dibujo a mano">
+    <div class="scr">
+      <aside class="side">
+        <div class="q">Buscar ⌘K</div>
+        <div class="it"><span class="gl"></span>Inicio</div>
+        <div class="it"><span class="gl"></span>Favoritos</div>
+        <div class="lab">Páginas</div>
+        <div class="it"><span class="gl"></span>Biología</div>
+        <div class="it ind on"><span class="gl"></span>Tema 4: La célula</div>
+        <div class="it ind"><span class="gl"></span>Exámenes</div>
+        <div class="it ind"><span class="gl"></span>Tarjetas</div>
+        <div class="it"><span class="gl"></span>Proyecto de fin de grado</div>
+        <div class="it"><span class="gl"></span>Reuniones</div>
+        <div class="lab">Más</div>
+        <div class="it"><span class="gl"></span>Plantillas</div>
+        <div class="it"><span class="gl"></span>Papelera</div>
+      </aside>
+      <div class="pg">
+        <div class="crumb">Biología › Tema 4</div>
+        <h3>Tema 4: La célula</h3>
+        <p>La célula es la <span class="hl">unidad básica de la vida</span>. Las eucariotas tienen núcleo definido.</p>
+        <ul><li>Membrana plasmática</li><li>Citoplasma y orgánulos</li></ul>
+        <div class="cv">
+          <span class="tag">Lienzo</span>
+          <svg viewBox="0 0 460 170" fill="none" stroke="var(--pen)" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M70 88c4-38 52-62 104-58s96 26 98 62-40 60-100 60S66 130 70 88z" stroke-width="2.4"/>
+            <path d="M138 84c2-16 22-26 40-22s26 18 22 32-22 22-38 18-26-14-24-28z" stroke-width="2.2"/>
+            <circle cx="166" cy="88" r="7" stroke-width="2"/>
+            <path d="M222 66c10-6 22-4 26 4s-4 16-14 16-16-12-12-20zM230 70c4 2 8 6 8 10" stroke-width="2"/>
+            <path d="M210 118c8 4 16 4 22-2" stroke-width="2"/>
+            <path d="M282 72c30-10 54-10 76-8" stroke-width="1.8"/>
+            <path d="M206 92c40 14 90 22 152 30" stroke-width="1.8"/>
+            <text x="364" y="70" font-family="Caveat,cursive" font-size="22" fill="var(--pen)" stroke="none">mitocondria</text>
+            <text x="364" y="128" font-family="Caveat,cursive" font-size="22" fill="var(--pen)" stroke="none">núcleo</text>
+          </svg>
+        </div>
+        <div class="todo"><span class="box ok"></span><s>Leer páginas 40–52</s></div>
+        <div class="todo"><span class="box"></span>Repasar la mitocondria</div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Color</h2>
+  <p class="lead">Mucho papel y el acento solo donde hay acción. El azul bolígrafo es también la tinta por defecto del lápiz; el amarillo marcador resalta.</p>
+  <div class="sw" id="sw"></div>
+  <div class="chips" id="chips"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Tipografía</h2>
+  <p class="lead">Las fuentes del sistema para leer y escribir (nativas, accesibles, con Dynamic Type). Una fuente propia solo para el logotipo y la web.</p>
+  <div class="type">
+    <div class="tc"><small>Interfaz y texto · SF Pro</small><div class="big" style="font-family:-apple-system,'SF Pro Display',sans-serif;font-weight:700">Apuntes</div><small>Título 34 · H1 28 · H2 22 · Texto 17</small></div>
+    <div class="tc"><small>Estilo de página Serif · New York</small><div class="big" style="font-family:'New York',ui-serif,Georgia,serif">Lectura</div><small>Para apuntes largos y ensayos</small></div>
+    <div class="tc"><small>Logotipo y web · Instrument Sans</small><div class="big" style="font-family:'Instrument Sans',sans-serif;font-weight:600;letter-spacing:-.03em">jotfolk</div><small>Minúsculas, como glyphfolk</small></div>
+  </div>
+</div></section>
+
+<section class="band dark"><div class="wrap">
+  <h2>Bases de datos con calma</h2>
+  <p class="lead">Tablero de la plantilla Tareas: tarjetas sobre papel, bordes finos en lugar de sombras y etiquetas en tonos suaves.</p>
+  <div class="tabs"><span>Tabla</span><span class="on">Tablero</span><span>Calendario</span><span>Galería</span></div>
+  <div class="board" id="board"></div>
+  <p class="lead" style="margin:14px 0 0;font-size:13px">Contenido de ejemplo.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Principios</h2>
+  <div class="notes">
+    <div><h4>Aire</h4><p>Ancho de lectura de unos 720 pt, márgenes amplios, retícula de 4 pt. La página respira; la interfaz se aparta.</p></div>
+    <div><h4>Papel antes que pantalla</h4><p>Lienzos con papel rayado, cuadrícula o puntos. El lápiz escribe; el dedo desplaza.</p></div>
+    <div><h4>Familia Glyphfolk</h4><p>Los iconos de la app son de Glyphfolk y el símbolo sigue sus reglas de trazo, con color y gesto propios.</p></div>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">Jotfolk · propuesta de identidad 0.1 · diciembre de 2026</div></footer>
+
+<script>
+{
+const sw=[["Papel","#FCFCFA · #141519","--paper"],["Superficie","#F4F4F0 · #1C1D22","--surf"],["Tinta","#1D1F24 · #ECECEA","--ink"],["Grafito","#6B6E76 · #9A9CA3","--gray"],["Bolígrafo","#2F45D8 · #8B98FF","--pen"],["Marcador","#F4E85C","--mark"]];
+document.getElementById('sw').innerHTML=sw.map(([n,h,v])=>`<div class="s"><div style="background:var(${v})"></div><p>${n}<span>${h}</span></p></div>`).join('');
+const tags=[["Arena","--sand"],["Salvia","--sage"],["Cielo","--sky"],["Rosa","--rose"],["Niebla","--mist"]];
+document.getElementById('chips').innerHTML=tags.map(([n,v])=>`<span class="chip" style="background:var(${v})">${n}</span>`).join('');
+const cols=[["Por hacer","--mist",[["Resumen del tema 5","Biología","--sky","15 dic"],["Preparar reunión con tutora","Proyecto","--sand","16 dic"]]],["En curso","--sky",[["Esquema del capítulo 2","Proyecto","--sand","18 dic"],["Tarjetas: orgánulos","Biología","--sky","Hoy"]]],["Hecho","--sage",[["Leer páginas 40–52","Biología","--sky","10 dic"]]]];
+document.getElementById('board').innerHTML=cols.map(([t,c,cs])=>`<div class="col"><h4><span class="chip" style="background:var(${c})">${t}</span><em>${cs.length}</em></h4>${cs.map(([a,b,v,d])=>`<div class="card">${a}<div class="m"><span class="chip" style="background:var(${v})">${b}</span>${d}</div></div>`).join('')}</div>`).join('');
+}
+</script>
+</body>
+</html>
