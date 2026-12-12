@@ -57,6 +57,7 @@ struct BlockEditingTests {
         #expect(BlockEditing.backspaceAction(for: Shape(.paragraph, indent: 1), previous: Shape(.bulleted)) == .outdent)
         #expect(BlockEditing.backspaceAction(for: Shape(.paragraph), previous: Shape(.heading1)) == .mergeIntoPrevious)
         #expect(BlockEditing.backspaceAction(for: Shape(.paragraph), previous: Shape(.divider)) == .deletePrevious)
+        #expect(BlockEditing.backspaceAction(for: Shape(.paragraph), previous: Shape(.canvas)) == .nothing)
         #expect(BlockEditing.backspaceAction(for: Shape(.paragraph), previous: nil) == .nothing)
     }
 

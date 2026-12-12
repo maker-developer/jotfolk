@@ -116,6 +116,8 @@ public enum BlockEditing {
             return .outdent
         }
         guard let previous else { return .nothing }
+        // A canvas holds handwriting: never lose it to a stray backspace.
+        if previous.type == .canvas { return .nothing }
         return previous.type.hasText ? .mergeIntoPrevious : .deletePrevious
     }
 

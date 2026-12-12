@@ -70,6 +70,8 @@ final class PageEditor {
     var reminderRequest: ReminderRequest?
     /// Set when a reminder was added but notifications are turned off for the app.
     var showsNotificationsOff = false
+    /// A canvas just inserted, to open full screen where there is no Apple Pencil.
+    var canvasToOpen: UUID?
 
     @ObservationIgnored private var inputs: [UUID: WeakInput] = [:]
 
@@ -359,6 +361,46 @@ final class PageEditor {
         if nextBlock(of: image) == nil {
             focus(repository.insertBlock(in: page, after: image, indent: image.indent))
         }
+    }
+
+    /// Adds a handwriting canvas after the focused block (or at the end), with a line to keep
+    /// writing after it. The keyboard goes away so the Apple Pencil can start at once.
+    func insertCanvas() {
+        guard let repository else { return }
+        let anchor = focusedBlock ?? blocks.last
+        let block = repository.insertCanvas(in: page, after: anchor)
+        if nextBlock(of: block) == nil {
+            repository.insertBlock(in: page, after: block)
+        }
+        dismissKeyboard()
+        canvasToOpen = block.uuid
+    }
+
+    /// Stores what was drawn and makes the canvas taller when the writing reaches its bottom.
+    /// PencilKit keeps its own undo for strokes, so these saves stay out of the page's undo.
+    func saveDrawing(_ data: Data, contentBottom: Double, in canvas: PageCanvas) {
+        guard let repository else { return }
+        withoutUndo {
+            repository.setDrawing(canvas, data)
+            let grown = CanvasMetrics.grownHeight(current: canvas.height, contentBottom: contentBottom)
+            if grown != canvas.height { repository.setHeight(canvas, grown) }
+        }
+    }
+
+    func setHeight(_ height: Double, of canvas: PageCanvas) {
+        guard let repository else { return }
+        withoutUndo { repository.setHeight(canvas, height) }
+    }
+
+    func setPaper(_ paper: PaperStyle, of canvas: PageCanvas) {
+        repository?.setPaper(canvas, paper)
+    }
+
+    private func withoutUndo(_ change: () -> Void) {
+        let undoManager = page.modelContext?.undoManager
+        undoManager?.disableUndoRegistration()
+        change()
+        undoManager?.enableUndoRegistration()
     }
 
     func reorder(fromOffsets source: IndexSet, toOffset destination: Int) {

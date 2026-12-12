@@ -74,6 +74,7 @@ struct EditorToolbar: View {
                 Button { editor.isTakingPhoto = true } label: { Label("Take Photo", glyph: .camera) }
             }
             #endif
+            Button { editor.insertCanvas() } label: { Label("Canvas", glyph: .pencil) }
             Button {
                 editor.linkRequest = PageEditor.LinkRequest(blockID: block.uuid)
             } label: {

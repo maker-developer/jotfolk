@@ -21,6 +21,8 @@ struct BlockRow: View {
                 PageLinkRow(block: block, editor: editor)
             case .image:
                 ImageBlockView(block: block, editor: editor)
+            case .canvas:
+                CanvasBlockView(block: block, editor: editor)
             case .quote:
                 HStack(spacing: Theme.Space.m) {
                     Capsule()

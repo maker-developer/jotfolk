@@ -17,6 +17,7 @@ public enum SampleContent {
     static let dueDatesKey = "jotfolk.didSeedSamples.dueDates.v1"
     static let remindersKey = "jotfolk.didSeedSamples.reminders.v1"
     static let repeatsKey = "jotfolk.didSeedSamples.repeats.v1"
+    static let canvasKey = "jotfolk.didSeedSamples.canvas.v1"
 
     enum IDs {
         static let start = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000101")!
@@ -27,6 +28,7 @@ public enum SampleContent {
         static let launchTasks = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000106")!
         static let reminders = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000107")!
         static let repeats = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000108")!
+        static let handNotes = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000109")!
     }
 
     /// Creates the sample pages once per install, then any add-on samples this install
@@ -62,6 +64,13 @@ public enum SampleContent {
                 seedRepeats(using: repository, today: .today())
             }
             defaults.set(true, forKey: repeatsKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: canvasKey) {
+            if repository.page(with: IDs.handNotes) == nil {
+                seedCanvases(using: repository)
+            }
+            defaults.set(true, forKey: canvasKey)
             changed = true
         }
         if changed { try? context.save() }
@@ -237,6 +246,36 @@ public enum SampleContent {
         w.task("Planear la semana", due: sunday, remind: ReminderTime(hour: 19), repeats: .weekly(weekday: 1))
         w.task("Pagar la factura del teléfono", due: today.adding(days: 10, calendar: calendar), repeats: .monthly(day: 1))
         w.add(.paragraph, "Para que otra tarea se repita, elige Repetir en el menú … o toca su fecha.", marks: [("Repetir", .bold)])
+    }
+
+    // MARK: - Canvases
+
+    /// A page of handwritten class notes: an ECG and the heart sounds, drawn as real strokes.
+    /// It goes under Medicina › Fisiología (or wherever is left of it).
+    @MainActor
+    static func seedCanvases(using repository: PageRepository) {
+        let medicine = repository.page(with: IDs.medicine).flatMap { $0.trashedAt == nil ? $0 : nil }
+        let physiology = medicine?.visibleChildren.first { $0.title == "Fisiología" }
+        let parent = physiology ?? medicine
+        let page = repository.createPage(title: "Tema 3 · Apuntes a mano", icon: "pen-nib", parent: parent, uuid: IDs.handNotes)
+        if parent == nil { repository.setFavorite(page, true) }
+
+        #if canImport(PencilKit)
+        let ecg: Data? = SampleSketch.electrocardiogram()
+        let sounds: Data? = SampleSketch.heartSounds()
+        #else
+        let ecg: Data? = nil
+        let sounds: Data? = nil
+        #endif
+
+        let w = Writer(page: page, repository: repository)
+        w.add(.callout, "Apuntes hechos a mano en lienzos. En el iPad escribe con el Apple Pencil; con el dedo se desplaza la página. En el iPhone toca un lienzo para dibujar a pantalla completa.", marks: [("Apple Pencil", .bold)])
+        w.add(.heading2, "Electrocardiograma")
+        w.canvas(paper: .grid, height: 440, drawing: ecg)
+        w.add(.paragraph, "Si escribes cerca del borde de abajo, el lienzo crece solo. También puedes arrastrar la barrita que tiene debajo.")
+        w.add(.heading2, "Ruidos del corazón")
+        w.canvas(paper: .dots, height: 340, drawing: sounds)
+        w.add(.paragraph, "Para añadir un lienzo a cualquier página, toca + en la barra de edición y elige Lienzo.", marks: [("Lienzo", .bold)])
     }
 
     // MARK: - Medicine
@@ -530,6 +569,16 @@ private struct Writer {
 
     func link(_ target: Page) {
         repository.insertPageLink(in: page, after: page.orderedBlocks.last, to: target)
+    }
+
+    /// A handwriting canvas with an optional drawing (`PKDrawing.dataRepresentation()`).
+    @discardableResult
+    func canvas(paper: PaperStyle, height: Double, drawing: Data?) -> Block {
+        let block = repository.insertCanvas(in: page, after: page.orderedBlocks.last, paper: paper, height: height)
+        if let drawing, let canvas = block.canvas {
+            repository.setDrawing(canvas, drawing)
+        }
+        return block
     }
 
     /// A to-do with a due date and, optionally, a reminder and a repeat (weekly and monthly

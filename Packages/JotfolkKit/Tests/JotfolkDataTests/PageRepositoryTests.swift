@@ -183,6 +183,27 @@ struct PageRepositoryTests {
         #expect(week.orderedBlocks.filter { $0.reminderTime != nil }.count == 4)
     }
 
+    /// The handwriting sample lands under Medicina › Fisiología with two drawn canvases, once.
+    @Test func canvasSampleReachesEarlierInstalls() throws {
+        let defaults = try #require(UserDefaults(suiteName: "jotfolk.tests.\(UUID().uuidString)"))
+        SampleContent.seed(using: repository)
+        for key in [SampleContent.seededKey, SampleContent.dueDatesKey, SampleContent.remindersKey, SampleContent.repeatsKey] {
+            defaults.set(true, forKey: key)
+        }
+
+        SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
+        let notes = try #require(repository.page(with: SampleContent.IDs.handNotes))
+        #expect(notes.parent?.title == "Fisiología")
+        let canvases = notes.orderedBlocks.compactMap(\.canvas)
+        #expect(canvases.count == 2)
+        #if canImport(PencilKit)
+        #expect(canvases.allSatisfy { !$0.drawing.isEmpty })
+        #endif
+
+        SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<PageCanvas>()) == 2)
+    }
+
     /// Repeat samples join "Mi semana": one of each kind, each on a day its rule allows.
     @Test func repeatSamplesCoverEachKind() throws {
         let defaults = try #require(UserDefaults(suiteName: "jotfolk.tests.\(UUID().uuidString)"))

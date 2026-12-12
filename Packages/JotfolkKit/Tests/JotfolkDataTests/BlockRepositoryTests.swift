@@ -104,6 +104,32 @@ struct BlockRepositoryTests {
         #expect(block.linkedPageID == target.uuid)
     }
 
+    @Test func canvasesKeepTheirDrawingHeightAndPaper() throws {
+        let intro = repository.insertBlock(in: page, after: nil, text: "Intro")
+        let block = repository.insertCanvas(in: page, after: intro, paper: .lined, height: 20)
+        let canvas = try #require(block.canvas)
+        #expect(block.type == .canvas)
+        #expect(page.orderedBlocks.map(\.type) == [.paragraph, .canvas])
+        #expect(canvas.height == CanvasMetrics.minHeight)
+        #expect(canvas.paper == .lined)
+
+        let stamp = canvas.updatedAt
+        repository.setHeight(canvas, 900)
+        repository.setPaper(canvas, .grid)
+        #expect(canvas.height == 900)
+        #expect(canvas.paper == .grid)
+        // Only a new drawing changes the canvas's own stamp.
+        #expect(canvas.updatedAt == stamp)
+
+        repository.setDrawing(canvas, Data([1, 2, 3]))
+        #expect(canvas.drawing == Data([1, 2, 3]))
+        #expect(canvas.updatedAt > stamp)
+
+        repository.deleteBlock(block)
+        try container.mainContext.save()
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<PageCanvas>()) == 0)
+    }
+
     @Test func remindersRideOnTheDueDay() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))

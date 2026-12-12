@@ -111,6 +111,7 @@ struct BlockOrganizer: View {
         switch block.type {
         case .pageLink: .link
         case .image: .image
+        case .canvas: .pencil
         default: BlockTypeOption.all.first { $0.type == block.type }?.glyph ?? .pilcrow
         }
     }
@@ -119,6 +120,7 @@ struct BlockOrganizer: View {
         switch block.type {
         case .divider: String(localized: "Divider")
         case .image: String(localized: "Photo")
+        case .canvas: String(localized: "Canvas")
         case .pageLink: String(localized: "Link to Page")
         default: block.plainText.isEmpty ? String(localized: "Empty") : block.plainText
         }

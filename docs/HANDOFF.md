@@ -92,18 +92,32 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
    60, iOS caps at 64); a tap opens the page via `AppModel.pendingPageID`. Samples: add-on
    seed `remindersKey` adds four reminder tasks to "Mi semana", the first a few minutes after
    launch. Built and tried.
-10. Package B, part 3 (not yet built on the Mac when written): repeating to-dos. Rules every
+10. Package B, part 3 (built and installed on the iPhone): repeating to-dos. Rules every
    day, every weekday, every week, every month (`RepeatRule` in `JotfolkCore`, payload
    `"repeat"`: `daily` · `weekdays` · `weekly-<weekday>` · `monthly-<day>`; weekly and monthly
    keep their anchor so a postponed task doesn't drift, and the 31st clamps to short months).
    Checking one off (`toggleDone`) moves it to its next day, skipping days already over, and
    leaves it open with its reminder. Set from the ⋯ menu or the date chip; picking a new date
    re-anchors it. Samples: add-on seed `repeatsKey` adds one of each kind to "Mi semana".
+11. iPad, part 1 (not yet built on the Mac when written): handwriting canvases (PLAN part 4).
+   A `.canvas` block (insert from + › Canvas) holds a `PageCanvas` with a PencilKit drawing.
+   Every canvas is 768 canvas points wide (`CanvasMetrics`) and shown scaled to fit, so notes
+   look the same on any device. Inline the drawing policy is Pencil-only (a finger scrolls
+   the page); writing brings up `PKToolPicker`. On iPhone a tap opens it full screen, where a
+   finger draws and two fingers scroll. Writing near the bottom grows it; a handle under it
+   resizes it; ⋯ has paper (blank/lined/grid/dots), make taller, delete. The Mac shows the
+   drawing as a picture. Stroke saves are kept out of the page's undo (PencilKit has its own).
+   Backspace after a canvas no longer deletes it. Samples: add-on seed `canvasKey` adds
+   "Tema 3 · Apuntes a mano" under Medicina › Fisiología, with an ECG and the heart sounds
+   drawn as real strokes (`SampleSketch`, a tiny single-line stroke font).
 
 ## Next
 
-- Build and try repeating to-dos on the iPhone (check off "Tomar la vitamina" in Hoy); owner's
-  feedback.
+- Build canvases on the Mac and try them on an iPad with the Pencil (and full screen on the
+  iPhone). An "expand" icon is missing from the Glyphfolk subset: ask the owner if wanted.
+- **iPad, rest (owner picks the order):** keyboard shortcuts and ⌘ menu, several windows /
+  Split View / Stage Manager, drag and drop, trackpad hover and reading width, PDF notes.
+- Canvas follow-ups: handwriting search (`recognizedText`), thumbnails for the Mac.
 - Possible follow-ups for reminders: "Done" and "Snooze" buttons on the notification.
 - **Package B, rest:** page progress, tasks per person.
 - Then C (databases: table/board, properties, row as page), D (weekly schedule + exam
