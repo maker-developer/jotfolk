@@ -85,7 +85,7 @@ enum SampleArtwork {
         func text(_ string: String, at point: CGPoint, size: CGFloat, color: CGColor, bold: Bool = false, alignRight: Bool = false) {
             let font = CTFontCreateUIFontForLanguage(bold ? .emphasizedSystem : .system, size, nil)
                 ?? CTFontCreateWithName("Helvetica" as CFString, size, nil)
-            let attributes = [
+            let attributes: [NSAttributedString.Key: Any] = [
                 kCTFontAttributeName as NSAttributedString.Key: font,
                 kCTForegroundColorAttributeName as NSAttributedString.Key: color,
             ]
