@@ -431,6 +431,16 @@
         }
       }
     },
+    "Next Month": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mes siguiente"
+          }
+        }
+      }
+    },
     "Next Steps": {
       "localizations": {
         "es": {
@@ -451,12 +461,32 @@
         }
       }
     },
+    "No Date": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin fecha"
+          }
+        }
+      }
+    },
     "No conversations yet": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Aún no hay conversaciones"
+          }
+        }
+      }
+    },
+    "No date (%lld)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin fecha (%lld)"
           }
         }
       }
@@ -687,6 +717,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Buscar"
+          }
+        }
+      }
+    },
+    "Show By": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar por"
           }
         }
       }
@@ -1333,6 +1373,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Desplegable"
+          }
+        }
+      }
+    },
+    "Calendar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calendario"
           }
         }
       }
@@ -2107,6 +2157,16 @@
         }
       }
     },
+    "Gallery": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Galería"
+          }
+        }
+      }
+    },
     "Give a to-do a date from the ⋯ menu while you write, and it shows up here.": {
       "localizations": {
         "es": {
@@ -2537,6 +2597,16 @@
         }
       }
     },
+    "Previous Month": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mes anterior"
+          }
+        }
+      }
+    },
     "Project": {
       "localizations": {
         "es": {
@@ -2843,6 +2913,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Añadí a «%@»"
+          }
+        }
+      }
+    },
+    "%@, %lld rows": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %lld filas"
           }
         }
       }
@@ -3717,6 +3797,16 @@
         }
       }
     },
+    "Add a Date Property": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir una propiedad de fecha"
+          }
+        }
+      }
+    },
     "Add a Filter": {
       "localizations": {
         "es": {
@@ -3803,6 +3893,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Un tablero agrupa las filas por una propiedad de estado o de selección."
+          }
+        }
+      }
+    },
+    "A calendar places rows on days by a date property.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un calendario coloca las filas en los días según una propiedad de fecha."
           }
         }
       }

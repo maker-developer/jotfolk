@@ -27,6 +27,12 @@ struct DatabaseView: View {
                 header(database: database, views: views, current: view)
                 if let view, view.type == .board {
                     DatabaseBoard(database: database, view: view, rows: rows, onOpen: open)
+                } else if let view, view.type == .calendar {
+                    DatabaseCalendar(database: database, view: view, rows: rows, onOpen: open)
+                } else if let view, view.type == .gallery {
+                    DatabaseGallery(database: database, view: view, rows: compact ? Array(rows.prefix(Self.compactLimit)) : rows, onOpen: open)
+                } else if let view, view.type == .list {
+                    DatabaseList(database: database, view: view, rows: compact ? Array(rows.prefix(Self.compactLimit)) : rows, onOpen: open)
                 } else {
                     DatabaseTable(
                         database: database,
@@ -75,8 +81,9 @@ struct DatabaseView: View {
                         viewTab(view, isSelected: view.uuid == current?.uuid, canDelete: views.count > 1)
                     }
                     Menu {
-                        Button { addView(.table, to: database) } label: { Label("Table", glyph: .table) }
-                        Button { addView(.board, to: database) } label: { Label("Board", glyph: .kanban) }
+                        ForEach(DatabaseViewType.allCases, id: \.self) { type in
+                            Button { addView(type, to: database) } label: { Label(type.title, glyph: type.glyph) }
+                        }
                     } label: {
                         GlyphIcon(.plus, size: 15)
                             .foregroundStyle(Theme.graphite)
@@ -128,7 +135,7 @@ struct DatabaseView: View {
             withAnimation(.snappy(duration: 0.2)) { selectedViewID = view.uuid }
         } label: {
             HStack(spacing: 6) {
-                GlyphIcon(view.type == .board ? .kanban : .table, size: 14)
+                GlyphIcon(view.type.glyph, size: 14)
                 Text(view.name.isEmpty ? String(localized: "Untitled") : view.name)
                     .font(.jfSecondary.weight(isSelected ? .semibold : .regular))
                     .lineLimit(1)
@@ -157,7 +164,7 @@ struct DatabaseView: View {
     }
 
     private func addView(_ type: DatabaseViewType, to database: Database) {
-        let name = type == .board ? String(localized: "Board") : String(localized: "Table")
+        let name = type.defaultName
         let view = repository.addView(name, type: type, to: database)
         withAnimation(.snappy(duration: 0.2)) { selectedViewID = view.uuid }
     }
@@ -501,7 +508,7 @@ struct DatabaseBoard: View {
 }
 
 /// A property's value on a board card, read-only.
-private struct CardValue: View {
+struct CardValue: View {
     let property: PropertyDefinition
     let value: CellValue
 

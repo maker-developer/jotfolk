@@ -135,6 +135,8 @@ public struct ViewConfig: Codable, Equatable, Sendable {
     public var groupBy: UUID?
     /// Properties not shown in this view.
     public var hidden: [UUID] = []
+    /// Calendar views: the date property that places rows on days (the first one when unset).
+    public var dateProperty: UUID?
 
     public init() {}
 
@@ -152,6 +154,7 @@ public struct ViewConfig: Codable, Equatable, Sendable {
         sorts.removeAll { $0.property == property }
         hidden.removeAll { $0 == property }
         if groupBy == property { groupBy = nil }
+        if dateProperty == property { dateProperty = nil }
     }
 }
 

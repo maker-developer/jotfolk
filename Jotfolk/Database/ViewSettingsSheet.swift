@@ -35,6 +35,7 @@ struct ViewSettingsSheet: View {
                 filtersSection
                 sortsSection
                 if view.type == .board { groupSection }
+                if view.type == .calendar { dateSection }
                 propertiesSection
             }
             .navigationTitle(Text(view.name.isEmpty ? String(localized: "View") : view.name))
@@ -135,6 +136,22 @@ struct ViewSettingsSheet: View {
             Picker("Columns", selection: Binding(get: { config.groupBy }, set: { id in update { $0.groupBy = id } })) {
                 Text("None").tag(UUID?.none)
                 ForEach(candidates) { property in
+                    Text(property.name).tag(UUID?.some(property.uuid))
+                }
+            }
+        }
+    }
+
+    // MARK: Date
+
+    private var dateSection: some View {
+        Section("Show By") {
+            let dates = database.orderedProperties.filter { $0.type == .date }
+            Picker("Date", selection: Binding(
+                get: { config.dateProperty ?? dates.first?.uuid },
+                set: { id in update { $0.dateProperty = id } }
+            )) {
+                ForEach(dates) { property in
                     Text(property.name).tag(UUID?.some(property.uuid))
                 }
             }
