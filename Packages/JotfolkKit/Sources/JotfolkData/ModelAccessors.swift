@@ -1,0 +1,92 @@
+import Foundation
+import JotfolkCore
+
+// Typed accessors over the raw stored fields, plus small read-only helpers.
+
+extension Page {
+    public var kind: PageKind {
+        get { PageKind(rawValue: kindRaw) ?? .document }
+        set { kindRaw = newValue.rawValue }
+    }
+
+    public var pageStyle: PageStyle {
+        get { PageStyle(rawValue: pageStyleRaw) ?? .sans }
+        set { pageStyleRaw = newValue.rawValue }
+    }
+
+    public var isTrashed: Bool { trashedAt != nil }
+
+    /// Children that are not in the trash, in sidebar order.
+    public var visibleChildren: [Page] {
+        (children ?? [])
+            .filter { $0.trashedAt == nil }
+            .sorted(by: Page.siblingOrder)
+    }
+
+    /// Blocks in page order.
+    public var orderedBlocks: [Block] {
+        (blocks ?? []).sorted { ($0.sortKey, $0.uuid.uuidString) < ($1.sortKey, $1.uuid.uuidString) }
+    }
+
+    /// Ancestors from the top-level page down to the direct parent.
+    public var ancestors: [Page] {
+        var result: [Page] = []
+        var current = parent
+        while let page = current {
+            result.insert(page, at: 0)
+            current = page.parent
+        }
+        return result
+    }
+
+    /// Whether `other` is this page or one of its descendants.
+    public func contains(_ other: Page) -> Bool {
+        var current: Page? = other
+        while let page = current {
+            if page.uuid == uuid { return true }
+            current = page.parent
+        }
+        return false
+    }
+
+    /// Order for siblings: by sort key, then by uuid so that equal keys created on two devices
+    /// at the same time still sort the same everywhere.
+    public static func siblingOrder(_ a: Page, _ b: Page) -> Bool {
+        (a.sortKey, a.uuid.uuidString) < (b.sortKey, b.uuid.uuidString)
+    }
+}
+
+extension Block {
+    public var type: BlockType {
+        get { BlockType(rawValue: typeRaw) ?? .paragraph }
+        set { typeRaw = newValue.rawValue }
+    }
+}
+
+extension PageCanvas {
+    public var paper: PaperStyle {
+        get { PaperStyle(rawValue: paperRaw) ?? .dots }
+        set { paperRaw = newValue.rawValue }
+    }
+}
+
+extension PropertyDefinition {
+    public var type: PropertyType {
+        get { PropertyType(rawValue: typeRaw) ?? .text }
+        set { typeRaw = newValue.rawValue }
+    }
+}
+
+extension ViewDefinition {
+    public var type: DatabaseViewType {
+        get { DatabaseViewType(rawValue: typeRaw) ?? .table }
+        set { typeRaw = newValue.rawValue }
+    }
+}
+
+extension Asset {
+    public var kind: AssetKind {
+        get { AssetKind(rawValue: kindRaw) ?? .image }
+        set { kindRaw = newValue.rawValue }
+    }
+}

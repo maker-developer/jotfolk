@@ -1,0 +1,135 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import JotfolkData
+
+@MainActor
+struct PageRepositoryTests {
+    let container: ModelContainer
+    let repository: PageRepository
+
+    init() throws {
+        container = try Persistence.makeContainer(inMemory: true)
+        repository = PageRepository(context: container.mainContext)
+    }
+
+    @Test func createdPagesKeepCreationOrder() {
+        let a = repository.createPage(title: "A")
+        let b = repository.createPage(title: "B")
+        let c = repository.createPage(title: "C")
+        #expect(repository.rootPages().map(\.title) == ["A", "B", "C"])
+        #expect(a.sortKey < b.sortKey && b.sortKey < c.sortKey)
+    }
+
+    @Test func subpagesBelongToTheirParent() {
+        let parent = repository.createPage(title: "Parent")
+        repository.createPage(title: "One", parent: parent)
+        repository.createPage(title: "Two", parent: parent)
+        #expect(parent.visibleChildren.map(\.title) == ["One", "Two"])
+        #expect(repository.rootPages().map(\.title) == ["Parent"])
+    }
+
+    @Test func reorderMovesOnlyTheMovedPage() {
+        let pages = ["A", "B", "C", "D"].map { repository.createPage(title: $0) }
+        let keysBefore = pages.map(\.sortKey)
+        // Move "D" to the front.
+        repository.reorder(pages, fromOffsets: IndexSet(integer: 3), toOffset: 0)
+        #expect(repository.rootPages().map(\.title) == ["D", "A", "B", "C"])
+        #expect(Array(pages.prefix(3)).map(\.sortKey) == Array(keysBefore.prefix(3)))
+        // Move "D" between "B" and "C".
+        repository.reorder(repository.rootPages(), fromOffsets: IndexSet(integer: 0), toOffset: 3)
+        #expect(repository.rootPages().map(\.title) == ["A", "B", "D", "C"])
+    }
+
+    @Test func reorderRenumbersWhenKeysCollide() {
+        let pages = ["A", "B", "C"].map { repository.createPage(title: $0) }
+        pages.forEach { $0.sortKey = "V" }
+        let ordered = repository.rootPages()
+        // Insert the last page between two pages that share the same key.
+        repository.reorder(ordered, fromOffsets: IndexSet(integer: 2), toOffset: 1)
+        #expect(repository.rootPages().map(\.title) == [ordered[0], ordered[2], ordered[1]].map(\.title))
+        #expect(Set(repository.rootPages().map(\.sortKey)).count == 3)
+    }
+
+    @Test func moveIntoAnotherPage() throws {
+        let a = repository.createPage(title: "A")
+        let b = repository.createPage(title: "B")
+        let child = repository.createPage(title: "Child", parent: b)
+        try repository.move(a, to: b, at: 0)
+        #expect(b.visibleChildren.map(\.title) == ["A", "Child"])
+        #expect(repository.rootPages().map(\.title) == ["B"])
+        try repository.move(child, to: nil)
+        #expect(repository.rootPages().map(\.title) == ["B", "Child"])
+    }
+
+    @Test func moveRejectsCycles() {
+        let parent = repository.createPage(title: "Parent")
+        let child = repository.createPage(title: "Child", parent: parent)
+        let grandchild = repository.createPage(title: "Grandchild", parent: child)
+        #expect(throws: RepositoryError.cycle) { try repository.move(parent, to: grandchild) }
+        #expect(throws: RepositoryError.cycle) { try repository.move(parent, to: parent) }
+    }
+
+    @Test func trashHidesSubtreeAndRestoreBringsItBack() {
+        let parent = repository.createPage(title: "Parent")
+        let child = repository.createPage(title: "Child", parent: parent)
+        repository.trash(parent)
+        #expect(repository.rootPages().isEmpty)
+        #expect(child.trashedAt != nil)
+        #expect(repository.trashedRoots().map(\.title) == ["Parent"])
+        repository.restore(parent)
+        #expect(repository.rootPages().map(\.title) == ["Parent"])
+        #expect(child.trashedAt == nil)
+        #expect(repository.trashedRoots().isEmpty)
+    }
+
+    @Test func restoringAChildOfATrashedPageMovesItToTheTop() {
+        let parent = repository.createPage(title: "Parent")
+        let child = repository.createPage(title: "Child", parent: parent)
+        repository.trash(child)
+        repository.trash(parent)
+        repository.restore(child)
+        #expect(child.parent == nil)
+        #expect(repository.rootPages().map(\.title) == ["Child"])
+    }
+
+    @Test func purgeDeletesOnlyOldTrash() throws {
+        let old = repository.createPage(title: "Old")
+        let recent = repository.createPage(title: "Recent")
+        repository.trash(old)
+        repository.trash(recent)
+        old.trashedAt = Date.now.addingTimeInterval(-31 * 24 * 60 * 60)
+        repository.purgeTrash(olderThan: 30)
+        try container.mainContext.save()
+        #expect(repository.trashedRoots().map(\.title) == ["Recent"])
+    }
+
+    @Test func emptyTrashDeletesSubpagesToo() throws {
+        let parent = repository.createPage(title: "Parent")
+        repository.createPage(title: "Child", parent: parent)
+        repository.appendBlock(to: parent, text: "Hello")
+        repository.trash(parent)
+        repository.emptyTrash()
+        try container.mainContext.save()
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<Page>()) == 0)
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<Block>()) == 0)
+    }
+
+    @Test func blocksKeepOrderAndFeedSearchText() {
+        let page = repository.createPage(title: "Notes")
+        repository.appendBlock(to: page, type: .heading2, text: "Title")
+        repository.appendBlock(to: page, text: "First")
+        repository.appendBlock(to: page, type: .todo, text: "Second", isChecked: true)
+        #expect(page.orderedBlocks.map(\.plainText) == ["Title", "First", "Second"])
+        #expect(page.plainTextCache == "Title\nFirst\nSecond")
+    }
+
+    @Test func seedingRunsOnce() throws {
+        let defaults = try #require(UserDefaults(suiteName: "jotfolk.tests.\(UUID().uuidString)"))
+        SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
+        let count = try container.mainContext.fetchCount(FetchDescriptor<Page>())
+        #expect(count > 0)
+        SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
+        #expect(try container.mainContext.fetchCount(FetchDescriptor<Page>()) == count)
+    }
+}

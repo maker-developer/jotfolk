@@ -1,0 +1,48 @@
+import SwiftUI
+import SwiftData
+import JotfolkData
+
+@main
+struct JotfolkApp: App {
+    private let container: ModelContainer
+    @State private var appModel = AppModel()
+
+    init() {
+        do {
+            container = try Persistence.makeContainer()
+        } catch {
+            fatalError("Could not open the Jotfolk data store: \(error)")
+        }
+        SampleContent.seedIfNeeded(in: container.mainContext)
+        PageRepository(context: container.mainContext).purgeTrash(olderThan: 30)
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(appModel)
+        }
+        .modelContainer(container)
+        #if os(macOS)
+        .defaultSize(width: 1180, height: 760)
+        #endif
+        .commands {
+            AppCommands(appModel: appModel)
+        }
+    }
+}
+
+/// Menu-bar and keyboard commands (Mac and iPad with a keyboard).
+struct AppCommands: Commands {
+    let appModel: AppModel
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("New Page") {
+                appModel.newPageRequest += 1
+            }
+            .keyboardShortcut("n", modifiers: .command)
+        }
+        SidebarCommands()
+    }
+}

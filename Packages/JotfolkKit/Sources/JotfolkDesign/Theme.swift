@@ -1,0 +1,128 @@
+import SwiftUI
+
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
+
+/// Jotfolk design tokens. See `docs/BRAND.md`.
+public enum Theme {
+    // MARK: Color
+
+    /// Page background.
+    public static let page = Color.dynamic(light: 0xFBFAF7, dark: 0x131312)
+    /// Sidebar, panels and highlighted blocks.
+    public static let paper = Color.dynamic(light: 0xF3F1EC, dark: 0x1A1A18)
+    /// Hover and neutral selection.
+    public static let well = Color.dynamic(light: 0xECE9E2, dark: 0x252522)
+    /// Cards and fields that sit on paper.
+    public static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x1C1C1A)
+    /// Hairline separators and borders.
+    public static let line = Color.dynamic(light: 0xE4E1D9, dark: 0x2E2D2A)
+    /// Primary text.
+    public static let ink = Color.dynamic(light: 0x0E0E0C, dark: 0xEEECE7)
+    /// Secondary body text.
+    public static let ink2 = Color.dynamic(light: 0x3B3A36, dark: 0xCFCBC2)
+    /// Muted text and resting icons.
+    public static let graphite = Color.dynamic(light: 0x74716A, dark: 0x9C978C)
+    /// The shared Glyphfolk blue: actions, selection, pencil ink.
+    public static let accent = Color.dynamic(light: 0x2B3BFF, dark: 0x7C87FF)
+    /// Text highlight.
+    public static let marker = Color.dynamic(light: 0xF6E36B, dark: 0x6B5F1C)
+
+    // MARK: Spacing (4-point grid)
+
+    public enum Space {
+        public static let xxs: CGFloat = 2
+        public static let xs: CGFloat = 4
+        public static let s: CGFloat = 8
+        public static let m: CGFloat = 12
+        public static let l: CGFloat = 16
+        public static let xl: CGFloat = 24
+        public static let xxl: CGFloat = 32
+        public static let xxxl: CGFloat = 48
+    }
+
+    // MARK: Radius
+
+    public enum Radius {
+        public static let tag: CGFloat = 6
+        public static let control: CGFloat = 10
+        public static let card: CGFloat = 14
+        public static let panel: CGFloat = 22
+    }
+
+    // MARK: Layout
+
+    /// Maximum width of the reading column.
+    public static let readingWidth: CGFloat = 720
+}
+
+/// Soft background colors for tags and status options.
+public enum TagColor: String, CaseIterable, Codable, Sendable {
+    case sand, sage, sky, lavender, rose, peach, mint, mist
+
+    public var background: Color {
+        switch self {
+        case .sand: Color.dynamic(light: 0xEDE6D6, dark: 0x3A3427)
+        case .sage: Color.dynamic(light: 0xDDEAD8, dark: 0x24342A)
+        case .sky: Color.dynamic(light: 0xDCE5F8, dark: 0x1F2B45)
+        case .lavender: Color.dynamic(light: 0xE6E1F7, dark: 0x2E2944)
+        case .rose: Color.dynamic(light: 0xF6E0E5, dark: 0x432A31)
+        case .peach: Color.dynamic(light: 0xF8E4D2, dark: 0x45321F)
+        case .mint: Color.dynamic(light: 0xD7EFE8, dark: 0x1E3A33)
+        case .mist: Color.dynamic(light: 0xE8E6E1, dark: 0x2C2B28)
+        }
+    }
+}
+
+// MARK: - Typography
+
+extension Font {
+    /// Page title (34 pt on iPhone and iPad), scales with Dynamic Type.
+    public static let jfPageTitle = Font.system(.largeTitle, design: .default, weight: .bold)
+    public static let jfHeading1 = Font.system(.title, design: .default, weight: .bold)
+    public static let jfHeading2 = Font.system(.title2, design: .default, weight: .semibold)
+    public static let jfHeading3 = Font.system(.title3, design: .default, weight: .semibold)
+    public static let jfBody = Font.system(.body)
+    public static let jfSecondary = Font.system(.subheadline)
+    public static let jfLabel = Font.system(.footnote, design: .default, weight: .medium)
+}
+
+// MARK: - Dynamic colors
+
+extension Color {
+    /// A color that adapts to light and dark appearance.
+    public static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        #if canImport(UIKit)
+        Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark ? platformColor(dark) : platformColor(light)
+        })
+        #elseif canImport(AppKit)
+        Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? platformColor(dark) : platformColor(light)
+        })
+        #endif
+    }
+
+    #if canImport(UIKit)
+    private static func platformColor(_ hex: UInt32) -> UIColor {
+        UIColor(
+            red: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: 1
+        )
+    }
+    #elseif canImport(AppKit)
+    private static func platformColor(_ hex: UInt32) -> NSColor {
+        NSColor(
+            srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: 1
+        )
+    }
+    #endif
+}

@@ -1,0 +1,93 @@
+/// String-backed kinds stored in the data model.
+///
+/// SwiftData with CloudKit stores enums most safely as raw strings, so every model keeps a
+/// `...Raw: String` field and exposes a typed accessor. Unknown values (for example, written
+/// by a newer app version on another device) fall back to a safe default instead of failing.
+
+/// What a page represents.
+public enum PageKind: String, CaseIterable, Codable, Sendable {
+    /// A regular document page with blocks.
+    case document
+    /// A page that hosts a database (its rows, properties and views).
+    case database
+    /// A row of a database: a page with property values and its own body.
+    case row
+}
+
+/// The typography of a page.
+public enum PageStyle: String, CaseIterable, Codable, Sendable {
+    case sans
+    case serif
+    case mono
+}
+
+/// The type of a content block.
+public enum BlockType: String, CaseIterable, Codable, Sendable {
+    case paragraph
+    case heading1
+    case heading2
+    case heading3
+    case bulleted
+    case numbered
+    case todo
+    case toggle
+    case quote
+    case callout
+    case code
+    case divider
+    case canvas
+    case image
+    case pdf
+    case pageLink
+    case databaseEmbed
+
+    /// Whether the block holds editable text.
+    public var hasText: Bool {
+        switch self {
+        case .divider, .canvas, .image, .pdf, .pageLink, .databaseEmbed: false
+        default: true
+        }
+    }
+}
+
+/// The type of a database property.
+public enum PropertyType: String, CaseIterable, Codable, Sendable {
+    case text
+    case number
+    case date
+    case status
+    case select
+    case multiSelect
+    case checkbox
+    case relation
+    case url
+}
+
+/// The fixed groups every status option belongs to, so boards and widgets know what is done.
+public enum StatusGroup: String, CaseIterable, Codable, Sendable {
+    case toDo
+    case inProgress
+    case done
+}
+
+/// The layout of a database view.
+public enum DatabaseViewType: String, CaseIterable, Codable, Sendable {
+    case table
+    case board
+    case calendar
+    case gallery
+}
+
+/// The paper drawn behind a handwriting canvas.
+public enum PaperStyle: String, CaseIterable, Codable, Sendable {
+    case blank
+    case lined
+    case grid
+    case dots
+}
+
+/// The kind of a stored file.
+public enum AssetKind: String, CaseIterable, Codable, Sendable {
+    case image
+    case pdf
+}
