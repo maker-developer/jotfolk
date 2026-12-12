@@ -52,4 +52,13 @@ struct StreamedTurnTests {
         #expect(StreamedTurn.headline(ofThought: "Plain first line\nmore") == "Plain first line")
         #expect(StreamedTurn.headline(ofThought: "") == nil)
     }
+
+    @Test func latestThoughtFollowsTheReasoning() {
+        #expect(StreamedTurn.latestThought("**Finding the exam**\n\nI'm looking…") == "Finding the exam")
+        #expect(StreamedTurn.latestThought("We need the exam date. Let me search the notes for exa") == "We need the exam date")
+        #expect(StreamedTurn.latestThought("One. Two.") == "Two")
+        #expect(StreamedTurn.latestThought("Just started") == "Just started")
+        #expect(StreamedTurn.latestThought("") == nil)
+    }
 }
+

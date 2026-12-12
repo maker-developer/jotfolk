@@ -134,7 +134,7 @@ struct AssistantPanel: View {
                         Button {
                             isEditingKey = true
                         } label: {
-                            Label("Gemini Key", glyph: .settings)
+                            Label("Jot Settings", glyph: .settings)
                         }
                         Button {
                             isShowingMoods = true
@@ -152,20 +152,6 @@ struct AssistantPanel: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Jot Options"))
 
-                    if appModel.usesTabs {
-                        Button {
-                            dismiss()
-                        } label: {
-                            Text("Done")
-                                .font(.jfSecondary.weight(.semibold))
-                                .foregroundStyle(Theme.ink)
-                                .padding(.horizontal, Theme.Space.l)
-                                .frame(height: 40)
-                                .contentShape(.capsule)
-                                .glassEffect(.regular.interactive(), in: .capsule)
-                        }
-                        .buttonStyle(.plain)
-                    }
                 }
             }
         }
@@ -591,7 +577,7 @@ private struct JotGreeting: View {
                     .font(.jfHeading3)
                     .foregroundStyle(Theme.ink)
                     .contentTransition(.opacity)
-                Text(mood == .sleeping ? LocalizedStringKey("Add a Gemini key to wake it up.") : LocalizedStringKey("I find things in your notes, make pages and set to-dos."))
+                Text(mood == .sleeping ? LocalizedStringKey("Add a key to wake it up.") : LocalizedStringKey("I find things in your notes, make pages and set to-dos."))
                     .font(.jfSecondary)
                     .foregroundStyle(Theme.graphite)
                     .contentTransition(.opacity)
@@ -637,11 +623,14 @@ private struct JotMoodsSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            #if os(macOS)
+            // A Mac sheet can't be swiped away; on iPhone and iPad it closes with a swipe down.
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
             }
+            #endif
         }
         #if os(macOS)
         .frame(width: 520, height: 560)
@@ -663,11 +652,11 @@ private struct JotMoodsSheet: View {
     private static func when(_ mood: JotCat.Mood) -> LocalizedStringResource {
         switch mood {
         case .idle: "Blinks and flicks an ear while it waits for you."
-        case .thinking: "Looks around, with its spark, while Gemini thinks."
+        case .thinking: "Looks around, with its spark, while it thinks."
         case .reading: "Scans your notes when it searches or opens a page."
         case .writing: "Looks down and nods while it writes or creates."
         case .happy: "For a moment after it made something for you."
-        case .sleeping: "Until you add your Gemini key."
+        case .sleeping: "Until you add a key in its settings."
         case .sad: "When you stop it or something goes wrong."
         }
     }
@@ -713,10 +702,10 @@ private struct KeyPrompt: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text("Jot needs a Gemini key")
+            Text("Jot needs an API key")
                 .font(.jfSecondary.weight(.semibold))
                 .foregroundStyle(Theme.ink)
-            Text("For testing, the key stays in this device's Keychain. It never goes into the app's files or its code.")
+            Text("Use a Gemini or Groq key. For testing, it stays in this device's Keychain and never goes into the app's files or its code.")
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
             Button("Add Key", action: onAdd)

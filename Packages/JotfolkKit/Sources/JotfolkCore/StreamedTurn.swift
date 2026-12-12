@@ -62,4 +62,24 @@ public struct StreamedTurn: Sendable, Equatable {
         }
         return first.trimmingCharacters(in: CharacterSet(charactersIn: "*")).trimmingCharacters(in: .whitespaces)
     }
+
+    /// What the model is thinking about right now, for the Thinking step while thoughts stream
+    /// in. A bold headline when there is one (Gemini's summaries); otherwise the latest complete
+    /// sentence of the raw reasoning (Groq), so the line moves along with the thinking.
+    public static func latestThought(_ text: String) -> String? {
+        let lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        if let bold = lines.last(where: { $0.hasPrefix("**") && $0.hasSuffix("**") && $0.count > 4 }) {
+            return bold.trimmingCharacters(in: CharacterSet(charactersIn: "*")).trimmingCharacters(in: .whitespaces)
+        }
+        let terminators = CharacterSet(charactersIn: ".!?\n")
+        let sentences = text.components(separatedBy: terminators)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        guard let last = sentences.last else { return nil }
+        let endsComplete = text.trimmingCharacters(in: .whitespaces).last.map { "!?.\n".contains($0) } ?? false
+        var sentence = endsComplete || sentences.count == 1 ? last : sentences[sentences.count - 2]
+        sentence = sentence.trimmingCharacters(in: CharacterSet(charactersIn: "*#-•").union(.whitespaces))
+        if sentence.count > 90 { sentence = String(sentence.prefix(89)) + "…" }
+        return sentence.isEmpty ? nil : sentence
+    }
 }

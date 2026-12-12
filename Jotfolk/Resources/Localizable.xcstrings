@@ -1297,16 +1297,6 @@
         }
       }
     },
-    "Gemini Key": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clave de Gemini"
-          }
-        }
-      }
-    },
     "Jot Options": {
       "localizations": {
         "es": {
@@ -1477,26 +1467,6 @@
         }
       }
     },
-    "Jot needs a Gemini key": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot necesita una clave de Gemini"
-          }
-        }
-      }
-    },
-    "For testing, the key stays in this device's Keychain. It never goes into the app's files or its code.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para probar, la clave se queda en el llavero de este dispositivo. Nunca va a los archivos de la app ni a su código."
-          }
-        }
-      }
-    },
     "Add Key": {
       "localizations": {
         "es": {
@@ -1517,32 +1487,12 @@
         }
       }
     },
-    "Paste your Gemini API key": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pega tu clave de la API de Gemini"
-          }
-        }
-      }
-    },
     "The key couldn't be saved in the Keychain.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "No se pudo guardar la clave en el llavero."
-          }
-        }
-      }
-    },
-    "For testing, the key stays in this device's Keychain. It never goes into the app's files, its code or the repository. For real users, Jot will talk to a Jotfolk server instead, and nobody will need a key.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para probar, la clave se queda en el llavero de este dispositivo. Nunca va a los archivos de la app, a su código ni al repositorio. Para los usuarios de verdad, Jot hablará con un servidor de Jotfolk y nadie necesitará clave."
           }
         }
       }
@@ -1587,62 +1537,12 @@
         }
       }
     },
-    "Gemini didn't accept the key. Check it in Jot's settings.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gemini no aceptó la clave. Revísala en los ajustes de Jot."
-          }
-        }
-      }
-    },
-    "Gemini is busy or the key reached its limit. Try again in a minute.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gemini está ocupado o la clave llegó a su límite. Prueba de nuevo en un minuto."
-          }
-        }
-      }
-    },
-    "Gemini declined to answer that.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gemini no quiso responder a eso."
-          }
-        }
-      }
-    },
     "Jot needs an internet connection.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Jot necesita conexión a internet."
-          }
-        }
-      }
-    },
-    "Gemini sent an empty answer.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gemini mandó una respuesta vacía."
-          }
-        }
-      }
-    },
-    "Add your Gemini key first, in Jot's settings.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Primero añade tu clave de Gemini en los ajustes de Jot."
           }
         }
       }
@@ -1857,16 +1757,6 @@
         }
       }
     },
-    "Add a Gemini key to wake it up.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añade una clave de Gemini para despertarlo."
-          }
-        }
-      }
-    },
     "I find things in your notes, make pages and set to-dos.": {
       "localizations": {
         "es": {
@@ -1917,16 +1807,6 @@
         }
       }
     },
-    "Looks around, with its spark, while Gemini thinks.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mira a su alrededor, con su chispa, mientras Gemini piensa."
-          }
-        }
-      }
-    },
     "Scans your notes when it searches or opens a page.": {
       "localizations": {
         "es": {
@@ -1957,22 +1837,182 @@
         }
       }
     },
-    "Until you add your Gemini key.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hasta que añadas tu clave de Gemini."
-          }
-        }
-      }
-    },
     "When you stop it or something goes wrong.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Cuando lo detienes o algo sale mal."
+          }
+        }
+      }
+    },
+    "%@ didn't accept the key. Check it in Jot's settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no aceptó la clave. Revísala en los ajustes de Jot."
+          }
+        }
+      }
+    },
+    "%@ is busy or the key reached its limit. Try again in a minute.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está ocupado o la clave llegó a su límite. Prueba de nuevo en un minuto."
+          }
+        }
+      }
+    },
+    "%@ declined to answer that.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ prefirió no responder eso."
+          }
+        }
+      }
+    },
+    "%@ sent an empty answer.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ envió una respuesta vacía."
+          }
+        }
+      }
+    },
+    "Add a key first, in Jot's settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero añade una clave en los ajustes de Jot."
+          }
+        }
+      }
+    },
+    "Service": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Servicio"
+          }
+        }
+      }
+    },
+    "Jot uses the service you pick here. Switching starts a new conversation.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot usa el servicio que elijas aquí. Al cambiarlo empieza una conversación nueva."
+          }
+        }
+      }
+    },
+    "Paste your API key": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega tu clave de API"
+          }
+        }
+      }
+    },
+    "A key is saved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay una clave guardada."
+          }
+        }
+      }
+    },
+    "%@ Key": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clave de %@"
+          }
+        }
+      }
+    },
+    "Make one at %@. For testing, the key stays in this device's Keychain. It never goes into the app's files, its code or the repository. For real users, Jot will talk to a Jotfolk server instead, and nobody will need a key.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Créala en %@. Para pruebas, la clave se queda en el Llavero de este dispositivo. Nunca va a los archivos de la app, a su código ni al repositorio. Para usuarios reales, Jot hablará con un servidor de Jotfolk y nadie necesitará clave."
+          }
+        }
+      }
+    },
+    "Jot Settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes de Jot"
+          }
+        }
+      }
+    },
+    "Add a key to wake it up.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade una clave para despertarlo."
+          }
+        }
+      }
+    },
+    "Looks around, with its spark, while it thinks.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mira a su alrededor, con su chispa, mientras piensa."
+          }
+        }
+      }
+    },
+    "Until you add a key in its settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hasta que añadas una clave en sus ajustes."
+          }
+        }
+      }
+    },
+    "Jot needs an API key": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot necesita una clave de API"
+          }
+        }
+      }
+    },
+    "Use a Gemini or Groq key. For testing, it stays in this device's Keychain and never goes into the app's files or its code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa una clave de Gemini o de Groq. Para pruebas, se queda en el Llavero de este dispositivo y nunca va a los archivos de la app ni a su código."
           }
         }
       }

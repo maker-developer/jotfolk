@@ -141,6 +141,14 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
    iPhone bar (napping without a key), the panel header once a conversation starts, a big
    greeting on the empty panel, and the toolbars as a still template image
    (`JotCat.image()`). Sample: ⋯ › Jot's Moods shows every face alive. Reduce Motion stills it.
+15. Groq as a second provider (not yet built when written): ⋯ › Jot Settings picks Gemini or
+   Groq, each with its own Keychain key (`KeychainStore.key(for:)`) and model. Groq defaults
+   to `openai/gpt-oss-120b` (reliable tool calls, streams its reasoning with
+   `include_reasoning`, `reasoning_effort: low`). History stays in Gemini's format;
+   `ChatCompletions` (JotfolkCore, tested) translates it to Chat Completions and turns the
+   streamed chunks back into Gemini parts, so steps, tools and stop work the same.
+   `AssistantFailure` names the provider and shows the server's message. Switching provider
+   starts a new conversation. The panel's Done button is gone: the sheet closes with a swipe.
 
 ## Next
 

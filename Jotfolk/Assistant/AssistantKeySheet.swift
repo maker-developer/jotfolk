@@ -1,36 +1,59 @@
 import SwiftUI
 import JotfolkDesign
 
-/// Where the Gemini key and model are set. The key goes to the Keychain on this device only.
+/// Jot's settings: which AI service it uses, and each one's key and model. Keys go to the
+/// Keychain on this device only.
 struct AssistantKeySheet: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.dismiss) private var dismiss
 
-    @State private var key = ""
-    @State private var model = ""
+    @State private var provider: AssistantProvider = .gemini
+    @State private var keys: [AssistantProvider: String] = [:]
+    @State private var models: [AssistantProvider: String] = [:]
+    @State private var removed: Set<AssistantProvider> = []
     @State private var didFail = false
 
     private var assistant: AssistantModel { appModel.assistant }
+
+    private var isSaved: Bool {
+        assistant.keyIsSaved(for: provider) && !removed.contains(provider)
+    }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    SecureField(assistant.hasKey ? LocalizedStringKey("Paste a new key to replace it") : LocalizedStringKey("Paste your Gemini API key"), text: $key)
+                    Picker("Service", selection: $provider) {
+                        ForEach(AssistantProvider.allCases) { provider in
+                            Text(verbatim: provider.name).tag(provider)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                } footer: {
+                    Text("Jot uses the service you pick here. Switching starts a new conversation.")
+                }
+
+                Section {
+                    SecureField(isSaved ? LocalizedStringKey("Paste a new key to replace it") : LocalizedStringKey("Paste your API key"), text: keyBinding)
                         .textContentType(.password)
                         .autocorrectionDisabled()
+                    if isSaved {
+                        Text("A key is saved.")
+                            .foregroundStyle(Theme.graphite)
+                    }
                     if didFail {
                         Text("The key couldn't be saved in the Keychain.")
                             .foregroundStyle(Theme.graphite)
                     }
                 } header: {
-                    Text("Gemini Key")
+                    Text("\(provider.name) Key")
                 } footer: {
-                    Text("For testing, the key stays in this device's Keychain. It never goes into the app's files, its code or the repository. For real users, Jot will talk to a Jotfolk server instead, and nobody will need a key.")
+                    Text("Make one at \(provider.keysPage). For testing, the key stays in this device's Keychain. It never goes into the app's files, its code or the repository. For real users, Jot will talk to a Jotfolk server instead, and nobody will need a key.")
                 }
 
                 Section {
-                    TextField(GeminiClient.defaultModel, text: $model)
+                    TextField(provider.defaultModel, text: modelBinding)
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
@@ -38,20 +61,20 @@ struct AssistantKeySheet: View {
                 } header: {
                     Text("Model")
                 } footer: {
-                    Text("Leave it empty to use \(GeminiClient.defaultModel).")
+                    Text("Leave it empty to use \(provider.defaultModel).")
                 }
 
-                if assistant.hasKey {
+                if isSaved {
                     Section {
                         Button("Remove Key", role: .destructive) {
-                            _ = assistant.saveKey("")
-                            dismiss()
+                            removed.insert(provider)
+                            keys[provider] = ""
                         }
                     }
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(Text(verbatim: "Jot"))
+            .navigationTitle(Text("Jot Settings"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -61,26 +84,43 @@ struct AssistantKeySheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
-                        .disabled(!assistant.hasKey && key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
+            .animation(.smooth(duration: 0.2), value: provider)
         }
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 380)
+        .frame(minWidth: 440, minHeight: 460)
         #endif
         .onAppear {
-            let current = assistant.model
-            model = current == GeminiClient.defaultModel ? "" : current
+            provider = assistant.provider
+            for provider in AssistantProvider.allCases {
+                let current = assistant.model(for: provider)
+                models[provider] = current == provider.defaultModel ? "" : current
+            }
         }
     }
 
+    private var keyBinding: Binding<String> {
+        Binding { keys[provider] ?? "" } set: { keys[provider] = $0 }
+    }
+
+    private var modelBinding: Binding<String> {
+        Binding { models[provider] ?? "" } set: { models[provider] = $0 }
+    }
+
     private func save() {
-        assistant.model = model
-        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty, !assistant.saveKey(trimmed) {
-            didFail = true
-            return
+        for provider in AssistantProvider.allCases {
+            assistant.setModel(models[provider] ?? "", for: provider)
+            if removed.contains(provider) {
+                _ = assistant.saveKey("", for: provider)
+            }
+            let trimmed = (keys[provider] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty, !assistant.saveKey(trimmed, for: provider) {
+                didFail = true
+                return
+            }
         }
+        assistant.provider = provider
         dismiss()
     }
 }

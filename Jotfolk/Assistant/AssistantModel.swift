@@ -4,7 +4,8 @@ import SwiftData
 import JotfolkCore
 import JotfolkData
 
-/// Jot, the assistant: the conversation, the calls to Gemini and the tools it may use.
+/// Jot, the assistant: the conversation, the calls to the AI service (Gemini or Groq) and the
+/// tools it may use.
 ///
 /// Jot stays quiet: it never writes on its own, only answers what is asked. Whatever it
 /// creates shows as a card with Open and Undo.
@@ -53,7 +54,18 @@ final class AssistantModel {
     private(set) var isThinking = false
     /// Changes the person undid from their card.
     private(set) var undone: Set<UUID> = []
-    private(set) var hasKey = KeychainStore.geminiKey != nil
+    /// The AI service Jot uses. Changing it starts a fresh conversation.
+    var provider: AssistantProvider = AssistantProvider(rawValue: UserDefaults.standard.string(forKey: AssistantModel.providerKey) ?? "") ?? .gemini {
+        didSet {
+            guard provider != oldValue else { return }
+            UserDefaults.standard.set(provider.rawValue, forKey: Self.providerKey)
+            clear()
+            hasKey = KeychainStore.key(for: provider) != nil
+        }
+    }
+
+    /// True when the chosen service has a key.
+    private(set) var hasKey = false
 
     /// What Jot is doing right now, from the step it is on. `nil` while it waits.
     var activity: Step.Activity? {
@@ -64,26 +76,36 @@ final class AssistantModel {
         return step.activity
     }
 
-    var model: String {
-        get { UserDefaults.standard.string(forKey: Self.modelKey) ?? GeminiClient.defaultModel }
-        set {
-            let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            UserDefaults.standard.set(trimmed.isEmpty ? nil : trimmed, forKey: Self.modelKey)
-        }
+    init() {
+        hasKey = KeychainStore.key(for: provider) != nil
     }
 
-    private static let modelKey = "jotfolk.assistant.model"
-    /// The raw turns sent to Gemini, including tool calls and their results.
+    func model(for provider: AssistantProvider) -> String {
+        UserDefaults.standard.string(forKey: provider.modelDefaultsKey) ?? provider.defaultModel
+    }
+
+    func setModel(_ model: String, for provider: AssistantProvider) {
+        let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        UserDefaults.standard.set(trimmed.isEmpty ? nil : trimmed, forKey: provider.modelDefaultsKey)
+    }
+
+    func keyIsSaved(for provider: AssistantProvider) -> Bool {
+        KeychainStore.key(for: provider) != nil
+    }
+
+    private static let providerKey = "jotfolk.assistant.provider"
+    /// The raw turns of the conversation, in the Gemini format, including tool calls and their
+    /// results. Groq gets them translated.
     private var history: [JSONValue] = []
     private var task: Task<Void, Never>?
-    /// Turned off for the session if the model refuses thinking summaries.
-    private var includeThoughts = true
+    /// Services whose model refused thinking summaries, for this session.
+    private var noThoughts: Set<AssistantProvider> = []
 
     // MARK: - Key
 
-    func saveKey(_ key: String) -> Bool {
-        let saved = KeychainStore.setGeminiKey(key)
-        hasKey = KeychainStore.geminiKey != nil
+    func saveKey(_ key: String, for provider: AssistantProvider) -> Bool {
+        let saved = KeychainStore.setKey(key, for: provider)
+        hasKey = KeychainStore.key(for: self.provider) != nil
         return saved
     }
 
@@ -93,13 +115,13 @@ final class AssistantModel {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isThinking else { return }
         messages.append(Message(role: .person, text: text))
-        guard let key = KeychainStore.geminiKey else {
+        guard let key = KeychainStore.key(for: provider) else {
             hasKey = false
-            messages.append(Message(role: .jot, text: String(localized: "Add your Gemini key first, in Jot's settings."), isError: true))
+            messages.append(Message(role: .jot, text: String(localized: "Add a key first, in Jot's settings."), isError: true))
             return
         }
         isThinking = true
-        let client = GeminiClient(apiKey: key, model: model, includeThoughts: includeThoughts)
+        let client = AssistantClient(provider: provider, apiKey: key, model: model(for: provider), includeThoughts: !noThoughts.contains(provider))
         task = Task {
             await answer(text, openPageID: openPageID, context: context, client: client)
             isThinking = false
@@ -130,13 +152,13 @@ final class AssistantModel {
         return removed
     }
 
-    private func answer(_ text: String, openPageID: UUID?, context: ModelContext, client: GeminiClient) async {
+    private func answer(_ text: String, openPageID: UUID?, context: ModelContext, client: AssistantClient) async {
         let historyBefore = history
         history.append(["role": "user", "parts": [["text": .string(text)]]])
         var client = client
         var reply = Message(role: .jot, text: "", isLive: true)
         reply.steps = [Step(title: String(localized: "Thinking"))]
-        // The reply shows at once, with its first real step, and fills in as Gemini answers.
+        // The reply shows at once, with its first real step, and fills in as the model answers.
         messages.append(reply)
         let replyID = reply.id
         var spoken = ""
@@ -175,7 +197,7 @@ final class AssistantModel {
                         turn.add(part)
                         if part["thought"]?.boolValue == true {
                             thoughts += part["text"]?.stringValue ?? ""
-                            let headline = StreamedTurn.headline(ofThought: thoughts)
+                            let headline = StreamedTurn.latestThought(thoughts)
                             update { message in
                                 if let last = message.steps.indices.last, !message.steps[last].isDone {
                                     message.steps[last].detail = headline
@@ -193,9 +215,9 @@ final class AssistantModel {
                             update { message in message.text = live }
                         }
                     }
-                } catch let failure as GeminiClient.Failure where failure.isAboutThinking && client.includeThoughts && turn.parts.isEmpty {
+                } catch let failure as AssistantFailure where failure.isAboutThinking && client.includeThoughts && turn.parts.isEmpty {
                     // This model can't share its thinking: ask again without it.
-                    includeThoughts = false
+                    noThoughts.insert(client.provider)
                     client.includeThoughts = false
                     for try await part in client.stream(system: system, contents: history, tools: AssistantTools.declarations) {
                         turn.add(part)
@@ -259,7 +281,7 @@ final class AssistantModel {
         } catch {
             // Keep the history the model sees consistent; what was already created keeps its card.
             history = historyBefore
-            if (error as? GeminiClient.Failure) == .badKey { hasKey = KeychainStore.geminiKey != nil }
+            if (error as? AssistantFailure)?.isBadKey == true { hasKey = KeychainStore.key(for: provider) != nil }
             let description = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             finish { message in
                 if message.text.isEmpty {

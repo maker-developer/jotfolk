@@ -1,0 +1,91 @@
+import Foundation
+import JotfolkCore
+
+/// Talks to Groq's OpenAI-compatible Chat Completions API with tool calls, streaming the answer
+/// as it is written.
+///
+/// Jot's history stays in the Gemini format; `ChatCompletions` translates it on the way out and
+/// turns the streamed chunks back into Gemini parts, so the rest of Jot doesn't change.
+nonisolated struct GroqClient: Sendable {
+    private static let endpoint = URL(string: "https://api.groq.com/openai/v1/chat/completions")!
+    private static let offlineCodes: Set<URLError.Code> = [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost]
+
+    var apiKey: String
+    var model: String
+    /// Stream the model's reasoning, shown as Jot's "Thinking" step.
+    var includeThoughts = true
+
+    func stream(system: String, contents: [JSONValue], tools: JSONValue) -> AsyncThrowingStream<JSONValue, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    let request = try makeRequest(system: system, contents: contents, tools: tools)
+                    let (bytes, response) = try await URLSession.shared.bytes(for: request)
+                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    guard (200..<300).contains(status) else {
+                        var data = Data()
+                        for try await byte in bytes {
+                            data.append(byte)
+                            if data.count > 64_000 { break }
+                        }
+                        throw AssistantFailure.from(status: status, data: data, provider: .groq)
+                    }
+
+                    var reader = ChatCompletions.Reader()
+                    var sawPart = false
+                    for try await line in bytes.lines {
+                        guard line.hasPrefix("data:") else { continue }
+                        let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+                        if payload == "[DONE]" { break }
+                        guard !payload.isEmpty, let json = try? JSONValue(data: Data(payload.utf8)) else { continue }
+                        if let error = json["error"] {
+                            throw AssistantFailure.server(.groq, error["message"]?.stringValue ?? "?")
+                        }
+                        for part in reader.read(json) {
+                            sawPart = true
+                            continuation.yield(part)
+                        }
+                    }
+                    for part in reader.flush() {
+                        sawPart = true
+                        continuation.yield(part)
+                    }
+                    guard sawPart else { throw AssistantFailure.empty(.groq) }
+                    continuation.finish()
+                } catch let error as URLError where Self.offlineCodes.contains(error.code) {
+                    continuation.finish(throwing: AssistantFailure.offline)
+                } catch let error as URLError where error.code == .cancelled {
+                    continuation.finish(throwing: CancellationError())
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private func makeRequest(system: String, contents: [JSONValue], tools: JSONValue) throws -> URLRequest {
+        let name = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        var body: [String: JSONValue] = [
+            "model": .string(name.isEmpty ? AssistantProvider.groq.defaultModel : name),
+            "messages": .array(ChatCompletions.messages(system: system, contents: contents)),
+            "tools": ChatCompletions.tools(tools),
+            "tool_choice": "auto",
+            "stream": true,
+        ]
+        // GPT-OSS models take include_reasoning; other reasoning models take reasoning_format.
+        if name.hasPrefix("openai/gpt-oss") || name.isEmpty {
+            body["include_reasoning"] = .bool(includeThoughts)
+            body["reasoning_effort"] = "low"
+        } else if includeThoughts {
+            body["reasoning_format"] = "parsed"
+        }
+        var request = URLRequest(url: Self.endpoint, timeoutInterval: 90)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        request.httpBody = try JSONValue.object(body).data()
+        return request
+    }
+}
