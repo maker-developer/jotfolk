@@ -18,6 +18,7 @@ public enum SampleContent {
     static let remindersKey = "jotfolk.didSeedSamples.reminders.v1"
     static let repeatsKey = "jotfolk.didSeedSamples.repeats.v1"
     static let canvasKey = "jotfolk.didSeedSamples.canvas.v1"
+    static let assistantKey = "jotfolk.didSeedSamples.assistant.v1"
 
     enum IDs {
         static let start = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000101")!
@@ -29,6 +30,7 @@ public enum SampleContent {
         static let reminders = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000107")!
         static let repeats = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000108")!
         static let handNotes = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000109")!
+        static let assistant = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010A")!
     }
 
     /// Creates the sample pages once per install, then any add-on samples this install
@@ -71,6 +73,13 @@ public enum SampleContent {
                 seedCanvases(using: repository)
             }
             defaults.set(true, forKey: canvasKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: assistantKey) {
+            if repository.page(with: IDs.assistant) == nil {
+                seedAssistant(using: repository)
+            }
+            defaults.set(true, forKey: assistantKey)
             changed = true
         }
         if changed { try? context.save() }
@@ -276,6 +285,30 @@ public enum SampleContent {
         w.add(.heading2, "Ruidos del corazón")
         w.canvas(paper: .dots, height: 340, drawing: sounds)
         w.add(.paragraph, "Para añadir un lienzo a cualquier página, toca + en la barra de edición y elige Lienzo.", marks: [("Lienzo", .bold)])
+    }
+
+    // MARK: - Assistant
+
+    /// A short guide to Jot, the assistant: where it is and what to ask it.
+    @MainActor
+    static func seedAssistant(using repository: PageRepository) {
+        let page = repository.createPage(title: "Conoce a Jot", icon: "sparkle", uuid: IDs.assistant)
+        repository.setFavorite(page, true)
+
+        let w = Writer(page: page, repository: repository)
+        w.add(.callout, "Jot es el asistente de Jotfolk. Busca en tus páginas, crea tareas con fecha y aviso, y prepara resúmenes o preguntas de repaso. Todo lo que crea sale en una tarjeta con Deshacer.", marks: [("Deshacer", .bold)])
+        w.add(.heading2, "Dónde está")
+        w.add(.bulleted, "En el iPhone: la barra Pregúntale a Jot, encima de las pestañas.", marks: [("Pregúntale a Jot", .bold)])
+        w.add(.bulleted, "Dentro de una página: el botón ✦ de arriba. Jot sabe qué página tienes abierta.")
+        w.add(.bulleted, "En el iPad y el Mac: ✦ abre Jot en un panel al lado. En el Mac, también con ⌘J.")
+        w.add(.heading2, "Pruébalo con estas frases")
+        w.add(.bulleted, "¿Qué tengo para hoy?")
+        w.add(.bulleted, "Ponme repasar Krebs el jueves a las 9")
+        w.add(.bulleted, "Abre «Tema 3 · Ciclo cardíaco» y hazme preguntas de repaso")
+        w.add(.bulleted, "Resume esta página (con una página abierta)")
+        w.add(.heading2, "La clave de Gemini")
+        w.add(.paragraph, "Para probarlo, pega tu clave en Jot › … › Clave de Gemini. Se guarda en el llavero de este dispositivo, nunca en el código ni en el repositorio. En la versión para todos, Jot hablará con un servidor de Jotfolk y nadie necesitará clave.", marks: [("Clave de Gemini", .bold)])
+        w.add(.paragraph, "Jot no escribe por su cuenta: solo responde a lo que le pides.")
     }
 
     // MARK: - Medicine

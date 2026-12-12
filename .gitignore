@@ -9,3 +9,8 @@ build/
 
 # macOS
 .DS_Store
+
+# Local secrets: API keys never go in the repository (Jot keeps its key in the Keychain).
+.env
+*.env
+Secrets.xcconfig

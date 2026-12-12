@@ -60,6 +60,7 @@ private struct AppSplitView: View {
     @Environment(AppModel.self) private var appModel
 
     var body: some View {
+        @Bindable var appModel = appModel
         NavigationSplitView {
             SidebarView(mode: .sidebar)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
@@ -77,6 +78,10 @@ private struct AppSplitView: View {
                         .id(id)
                 }
             }
+            .inspector(isPresented: $appModel.isAssistantPresented) {
+                AssistantPanel(pageID: appModel.visiblePageID)
+                    .inspectorColumnWidth(min: 300, ideal: 360, max: 480)
+            }
         }
     }
 }
@@ -84,10 +89,11 @@ private struct AppSplitView: View {
 // MARK: - iPhone
 
 #if os(iOS)
-/// Home, Today, Pages and Search, each with its own stack. A glass "jot" bar sits above the tab bar.
+/// Home, Today, Pages and Search, each with its own stack. Above the tab bar sits "Ask Jot",
+/// the way into the assistant; new pages start from + at the top.
 private struct AppTabs: View {
     @Environment(AppModel.self) private var appModel
-    @State private var isJotting = false
+    @State private var assistantDetent = PresentationDetent.large
 
     var body: some View {
         @Bindable var appModel = appModel
@@ -125,13 +131,13 @@ private struct AppTabs: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .jotBarAccessory(isEnabled: isAtTabRoot) {
+        .askJotAccessory(isEnabled: isAtTabRoot) {
             Button {
-                isJotting = true
+                appModel.isAssistantPresented = true
             } label: {
                 HStack(spacing: Theme.Space.s) {
-                    GlyphIcon(.pencil, size: 18)
-                    Text("Jot something down…")
+                    GlyphIcon(.sparkle, size: 18)
+                    Text("Ask Jot")
                     Spacer(minLength: 0)
                 }
                 .foregroundStyle(Theme.graphite)
@@ -140,8 +146,11 @@ private struct AppTabs: View {
             }
             .buttonStyle(.plain)
         }
-        .sheet(isPresented: $isJotting) {
-            JotSheet()
+        .sheet(isPresented: $appModel.isAssistantPresented) {
+            AssistantPanel(pageID: appModel.visiblePageID)
+                .presentationDetents([.medium, .large], selection: $assistantDetent)
+                .presentationBackground(Theme.page)
+                .presentationDragIndicator(.visible)
         }
     }
 
@@ -157,12 +166,12 @@ private struct AppTabs: View {
 }
 
 private extension View {
-    /// The jot bar above the tab bar, shown only while `isEnabled` is true.
+    /// The Ask Jot bar above the tab bar, shown only while `isEnabled` is true.
     ///
     /// Since iOS 26.1 the plain accessory stays visible even when its content is empty, so
     /// hiding it needs the `isEnabled:` variant. On older systems the bar is always shown.
     @ViewBuilder
-    func jotBarAccessory<Content: View>(
+    func askJotAccessory<Content: View>(
         isEnabled: Bool,
         @ViewBuilder content: () -> Content
     ) -> some View {

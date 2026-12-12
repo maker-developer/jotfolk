@@ -1276,6 +1276,416 @@
           }
         }
       }
+    },
+    "Ask Jot": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregúntale a Jot"
+          }
+        }
+      }
+    },
+    "New Conversation": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nueva conversación"
+          }
+        }
+      }
+    },
+    "Gemini Key": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clave de Gemini"
+          }
+        }
+      }
+    },
+    "Jot Options": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opciones de Jot"
+          }
+        }
+      }
+    },
+    "Try": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prueba"
+          }
+        }
+      }
+    },
+    "Summarize this page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume esta página"
+          }
+        }
+      }
+    },
+    "Pull the to-dos out of this page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saca las tareas de esta página"
+          }
+        }
+      }
+    },
+    "Quiz me on this page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hazme preguntas de repaso"
+          }
+        }
+      }
+    },
+    "What do I have today?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Qué tengo para hoy?"
+          }
+        }
+      }
+    },
+    "When is my next exam?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cuándo es mi próximo examen?"
+          }
+        }
+      }
+    },
+    "Remind me to review Krebs on Thursday at 9": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponme repasar Krebs el jueves a las 9"
+          }
+        }
+      }
+    },
+    "Stop": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detener"
+          }
+        }
+      }
+    },
+    "Send": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar"
+          }
+        }
+      }
+    },
+    "Undone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deshecho"
+          }
+        }
+      }
+    },
+    "Open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir"
+          }
+        }
+      }
+    },
+    "Created “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creé «%@»"
+          }
+        }
+      }
+    },
+    "Added to “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadí a «%@»"
+          }
+        }
+      }
+    },
+    "%lld blocks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld bloques"
+          }
+        }
+      }
+    },
+    "in “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "en «%@»"
+          }
+        }
+      }
+    },
+    "Thinking…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pensando…"
+          }
+        }
+      }
+    },
+    "Example": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejemplo"
+          }
+        }
+      }
+    },
+    "Jot needs a Gemini key": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot necesita una clave de Gemini"
+          }
+        }
+      }
+    },
+    "For testing, the key stays in this device's Keychain. It never goes into the app's files or its code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para probar, la clave se queda en el llavero de este dispositivo. Nunca va a los archivos de la app ni a su código."
+          }
+        }
+      }
+    },
+    "Add Key": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir clave"
+          }
+        }
+      }
+    },
+    "Paste a new key to replace it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega una clave nueva para cambiarla"
+          }
+        }
+      }
+    },
+    "Paste your Gemini API key": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega tu clave de la API de Gemini"
+          }
+        }
+      }
+    },
+    "The key couldn't be saved in the Keychain.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo guardar la clave en el llavero."
+          }
+        }
+      }
+    },
+    "For testing, the key stays in this device's Keychain. It never goes into the app's files, its code or the repository. For real users, Jot will talk to a Jotfolk server instead, and nobody will need a key.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para probar, la clave se queda en el llavero de este dispositivo. Nunca va a los archivos de la app, a su código ni al repositorio. Para los usuarios de verdad, Jot hablará con un servidor de Jotfolk y nadie necesitará clave."
+          }
+        }
+      }
+    },
+    "Model": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelo"
+          }
+        }
+      }
+    },
+    "Leave it empty to use %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déjalo vacío para usar %@."
+          }
+        }
+      }
+    },
+    "Remove Key": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar clave"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar"
+          }
+        }
+      }
+    },
+    "Gemini didn't accept the key. Check it in Jot's settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemini no aceptó la clave. Revísala en los ajustes de Jot."
+          }
+        }
+      }
+    },
+    "Gemini is busy or the key reached its limit. Try again in a minute.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemini está ocupado o la clave llegó a su límite. Prueba de nuevo en un minuto."
+          }
+        }
+      }
+    },
+    "Gemini declined to answer that.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemini no quiso responder a eso."
+          }
+        }
+      }
+    },
+    "Jot needs an internet connection.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot necesita conexión a internet."
+          }
+        }
+      }
+    },
+    "Gemini sent an empty answer.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemini mandó una respuesta vacía."
+          }
+        }
+      }
+    },
+    "Add your Gemini key first, in Jot's settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primero añade tu clave de Gemini en los ajustes de Jot."
+          }
+        }
+      }
+    },
+    "I don't have an answer for that.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tengo respuesta para eso."
+          }
+        }
+      }
+    },
+    "Done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hecho."
+          }
+        }
+      }
+    },
+    "Stopped.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detenido."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -223,6 +223,13 @@ struct PageView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             Button {
+                appModel.isAssistantPresented.toggle()
+            } label: {
+                Label("Ask Jot", glyph: .sparkle)
+            }
+            .tint(appModel.isAssistantPresented && !appModel.usesTabs ? Theme.accent : Theme.graphite)
+
+            Button {
                 repository.setFavorite(page, !page.isFavorite)
             } label: {
                 Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)

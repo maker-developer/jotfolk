@@ -164,6 +164,9 @@ struct PageRepositoryTests {
         SampleContent.seedDueDates(using: repository, today: .today())
         defaults.set(true, forKey: SampleContent.seededKey)
         defaults.set(true, forKey: SampleContent.dueDatesKey)
+        // Later samples that add pages of their own are tested on their own.
+        defaults.set(true, forKey: SampleContent.canvasKey)
+        defaults.set(true, forKey: SampleContent.assistantKey)
         let pages = try container.mainContext.fetchCount(FetchDescriptor<Page>())
 
         let now = Date.now
@@ -202,6 +205,23 @@ struct PageRepositoryTests {
 
         SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
         #expect(try container.mainContext.fetchCount(FetchDescriptor<PageCanvas>()) == 2)
+    }
+
+    @Test func assistantGuideReachesEarlierInstallsOnce() throws {
+        let defaults = try #require(UserDefaults(suiteName: "jotfolk.tests.\(UUID().uuidString)"))
+        SampleContent.seed(using: repository)
+        for key in [SampleContent.seededKey, SampleContent.dueDatesKey, SampleContent.remindersKey, SampleContent.repeatsKey, SampleContent.canvasKey] {
+            defaults.set(true, forKey: key)
+        }
+
+        SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
+        let guide = try #require(repository.page(with: SampleContent.IDs.assistant))
+        #expect(guide.title == "Conoce a Jot")
+        #expect(guide.isFavorite)
+        #expect(guide.plainTextCache.contains("Ponme repasar Krebs el jueves a las 9"))
+
+        SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
+        #expect(repository.rootPages().filter { $0.title == "Conoce a Jot" }.count == 1)
     }
 
     /// Repeat samples join "Mi semana": one of each kind, each on a day its rule allows.

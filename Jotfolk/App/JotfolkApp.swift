@@ -48,6 +48,10 @@ struct AppCommands: Commands {
                 appModel.newPageRequest += 1
             }
             .keyboardShortcut("n", modifiers: .command)
+            Button("Ask Jot") {
+                appModel.isAssistantPresented.toggle()
+            }
+            .keyboardShortcut("j", modifiers: .command)
         }
         SidebarCommands()
     }

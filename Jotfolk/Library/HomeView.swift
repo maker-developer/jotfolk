@@ -4,7 +4,8 @@ import JotfolkData
 import JotfolkDesign
 
 /// Home: today's date, recent pages and favorites. On iPad and Mac a glass jot field sits on
-/// top; on iPhone jotting lives in the bar above the tabs.
+/// top and ✦ opens Jot beside it; on iPhone Jot lives in the bar above the tabs and new pages
+/// start from +.
 struct HomeView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
@@ -59,6 +60,16 @@ struct HomeView: View {
         .background(Theme.page)
         .navigationTitle("Home")
         .toolbar {
+            if !appModel.usesTabs {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        appModel.isAssistantPresented.toggle()
+                    } label: {
+                        Label("Ask Jot", glyph: .sparkle)
+                    }
+                    .tint(appModel.isAssistantPresented ? Theme.accent : Theme.graphite)
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     appModel.newPageRequest += 1

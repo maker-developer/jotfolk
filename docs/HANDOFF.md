@@ -99,7 +99,7 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
    Checking one off (`toggleDone`) moves it to its next day, skipping days already over, and
    leaves it open with its reminder. Set from the ⋯ menu or the date chip; picking a new date
    re-anchors it. Samples: add-on seed `repeatsKey` adds one of each kind to "Mi semana".
-11. iPad, part 1 (not yet built on the Mac when written): handwriting canvases (PLAN part 4).
+11. iPad, part 1 (built and installed on the iPad): handwriting canvases (PLAN part 4).
    A `.canvas` block (insert from + › Canvas) holds a `PageCanvas` with a PencilKit drawing.
    Every canvas is 768 canvas points wide (`CanvasMetrics`) and shown scaled to fit, so notes
    look the same on any device. Inline the drawing policy is Pencil-only (a finger scrolls
@@ -110,11 +110,27 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
    Backspace after a canvas no longer deletes it. Samples: add-on seed `canvasKey` adds
    "Tema 3 · Apuntes a mano" under Medicina › Fisiología, with an ECG and the heart sounds
    drawn as real strokes (`SampleSketch`, a tiny single-line stroke font).
+12. Jot, the AI assistant (not yet built on the Mac when written). The bar above the iPhone
+   tab bar is now "Ask Jot" (es: "Pregúntale a Jot"); quick jotting moved to the existing +
+   (new page). ✦ in a page's toolbar and on Home opens Jot: a sheet on iPhone, an
+   `.inspector` side panel on iPad and Mac (⌘J). Jot calls Gemini `generateContent` with
+   function calling (`GeminiClient`, default model `gemini-3.6-flash`, editable). Turns are
+   kept as raw `JSONValue` and sent back verbatim (thought signatures). Tools live in
+   `JotfolkData/AssistantTools` (search_notes, read_page, list_tasks, create_page,
+   add_blocks, create_task) and every write returns an `AssistantChange` shown as a card with
+   Open and Undo (undo removes only what Jot created). Quiet: no messages on its own, only
+   suggestions in the empty state. **Key:** for personal testing only, pasted in Jot › ⋯ ›
+   Gemini Key and kept in the Keychain (`KeychainStore`), never in code or git. For real users
+   the key must live on a server and the app talk to that. The Mac sandbox got
+   `ENABLE_OUTGOING_NETWORK_CONNECTIONS`. Samples: an example conversation in the empty panel
+   and add-on seed `assistantKey` adds the "Conoce a Jot" guide page.
 
 ## Next
 
-- Build canvases on the Mac and try them on an iPad with the Pencil (and full screen on the
-  iPhone). An "expand" icon is missing from the Glyphfolk subset: ask the owner if wanted.
+- Build Jot on the Mac, add the Gemini key in the app and try it on iPhone, iPad and Mac.
+  The generateContent field names follow the docs as read; if Gemini answers 400, check the
+  error text Jot shows. Then: a server for the key before anyone else uses the app.
+- An "expand" icon is missing from the Glyphfolk subset: ask the owner if wanted.
 - **iPad, rest (owner picks the order):** keyboard shortcuts and ⌘ menu, several windows /
   Split View / Stage Manager, drag and drop, trackpad hover and reading width, PDF notes.
 - Canvas follow-ups: handwriting search (`recognizedText`), thumbnails for the Mac.

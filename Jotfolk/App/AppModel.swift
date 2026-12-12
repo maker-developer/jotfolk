@@ -41,6 +41,11 @@ final class AppModel {
     /// A page to open as soon as the layout is ready (set when a reminder is tapped).
     var pendingPageID: UUID?
 
+    /// Whether Jot, the assistant, is showing: a side panel on iPad and Mac, a sheet on iPhone.
+    var isAssistantPresented = false
+    /// The conversation with Jot. Kept here so it survives closing and reopening the panel.
+    let assistant = AssistantModel()
+
     var tab: AppTab = .home
     var homePath: [Route] = []
     var todayPath: [Route] = []
@@ -80,6 +85,15 @@ final class AppModel {
         if let selected = selectedPageID, ids.contains(selected) {
             selection = .home
         }
+    }
+
+    /// The page in front of the person, which Jot treats as "this page".
+    var visiblePageID: UUID? {
+        if usesTabs {
+            if case .page(let id) = currentPath.last { return id }
+            return nil
+        }
+        return selectedPageID
     }
 
     var selectedPageID: UUID? {

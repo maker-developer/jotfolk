@@ -1,0 +1,537 @@
+import Foundation
+import SwiftData
+import JotfolkCore
+
+/// What one action of the assistant created, so its card can open the result and undo it.
+/// Undo only removes what the assistant itself created; it never touches other content.
+public struct AssistantChange: Hashable, Sendable, Identifiable {
+    public enum Kind: String, Hashable, Sendable {
+        /// A new page (with its blocks).
+        case createdPage
+        /// Blocks added at the end of an existing page.
+        case addedBlocks
+        /// One to-do added to a page.
+        case addedTask
+    }
+
+    public let id: UUID
+    public var kind: Kind
+    /// The page to open from the card.
+    public var pageID: UUID
+    public var pageTitle: String
+    /// The to-do's text, or the number of blocks added, for the card's second line.
+    public var detail: String
+    public var due: DueDay?
+    public var reminder: ReminderTime?
+    public var createdPageIDs: [UUID]
+    public var createdBlockIDs: [UUID]
+
+    public init(
+        id: UUID = UUID(),
+        kind: Kind,
+        pageID: UUID,
+        pageTitle: String,
+        detail: String = "",
+        due: DueDay? = nil,
+        reminder: ReminderTime? = nil,
+        createdPageIDs: [UUID] = [],
+        createdBlockIDs: [UUID] = []
+    ) {
+        self.id = id
+        self.kind = kind
+        self.pageID = pageID
+        self.pageTitle = pageTitle
+        self.detail = detail
+        self.due = due
+        self.reminder = reminder
+        self.createdPageIDs = createdPageIDs
+        self.createdBlockIDs = createdBlockIDs
+    }
+}
+
+/// The tools the assistant can call: search and read notes, list to-dos, and create pages,
+/// blocks and to-dos. Every write goes through `PageRepository`, so the usual rules (ordering,
+/// search text, due days) apply, and returns an `AssistantChange` for its card.
+///
+/// Pages are named by id in what the model sees; the tools also accept a page title, since
+/// models sometimes use the title they read.
+@MainActor
+public struct AssistantTools {
+    public let repository: PageRepository
+    /// The page the person has open, if any: the default target for new blocks and to-dos.
+    public var openPageID: UUID?
+    public var now: Date
+    public var calendar: Calendar
+
+    public init(repository: PageRepository, openPageID: UUID? = nil, now: Date = .now, calendar: Calendar = .current) {
+        self.repository = repository
+        self.openPageID = openPageID
+        self.now = now
+        self.calendar = calendar
+    }
+
+    public struct Outcome {
+        /// What goes back to the model as the function's result.
+        public var response: JSONValue
+        public var change: AssistantChange?
+    }
+
+    private var today: DueDay { DueDay(now, calendar: calendar) }
+
+    // MARK: - Running
+
+    public func run(_ name: String, _ args: JSONValue) -> Outcome {
+        switch name {
+        case "search_notes": Outcome(response: searchNotes(args["query"]?.stringValue ?? ""))
+        case "read_page": readPage(args["page"]?.stringValue)
+        case "list_tasks": Outcome(response: listTasks(args))
+        case "create_page": createPage(args)
+        case "add_blocks": addBlocks(args)
+        case "create_task": createTask(args)
+        default: Outcome(response: ["error": .string("Unknown tool \(name).")])
+        }
+    }
+
+    /// Removes what a change created. Returns the ids of pages that went away, so the app can
+    /// leave them if they are open.
+    @discardableResult
+    public func undo(_ change: AssistantChange) -> Set<UUID> {
+        var removedPages = Set<UUID>()
+        for id in change.createdPageIDs {
+            if let page = repository.page(with: id) {
+                repository.deletePermanently(page)
+                removedPages.insert(id)
+            }
+        }
+        for id in change.createdBlockIDs {
+            if let block = block(with: id) {
+                repository.deleteBlock(block)
+            }
+        }
+        return removedPages
+    }
+
+    // MARK: - Context
+
+    /// The background the model gets with every message: today's date, the page tree (most
+    /// recently edited first) and the open page.
+    public func context(maxPages: Int = 120, maxPageCharacters: Int = 6000) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "EEEE yyyy-MM-dd HH:mm"
+        var lines = [
+            "Now: \(formatter.string(from: now)) (time zone \(calendar.timeZone.identifier)).",
+            "",
+            "Pages (id | path), most recently edited first:",
+        ]
+        let pages = documentPages().sorted { $0.updatedAt > $1.updatedAt }
+        for page in pages.prefix(maxPages) {
+            lines.append("\(page.uuid.uuidString) | \(path(of: page))")
+        }
+        if pages.count > maxPages {
+            lines.append("… and \(pages.count - maxPages) more; use search_notes to find them.")
+        }
+        if let id = openPageID, let page = repository.page(with: id), !page.isTrashed {
+            lines.append("")
+            lines.append("The person has this page open (\(page.uuid.uuidString) | \(path(of: page))):")
+            lines.append(String(outline(of: page).prefix(maxPageCharacters)))
+        } else {
+            lines.append("")
+            lines.append("No page is open.")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    // MARK: - Declarations
+
+    /// The function declarations sent to the model, in the Gemini `functionDeclarations` form.
+    nonisolated public static let declarations: JSONValue = [
+        [
+            "name": "search_notes",
+            "description": "Searches the person's pages by title and text. Returns up to 8 pages with id, path and a matching snippet.",
+            "parameters": [
+                "type": "object",
+                "properties": ["query": ["type": "string", "description": "Words to look for."]],
+                "required": ["query"],
+            ],
+        ],
+        [
+            "name": "read_page",
+            "description": "Reads a page: its path, subpages and every block, with to-dos, due dates, reminders and repeats.",
+            "parameters": [
+                "type": "object",
+                "properties": ["page": ["type": "string", "description": "The page id (or exact title)."]],
+                "required": ["page"],
+            ],
+        ],
+        [
+            "name": "list_tasks",
+            "description": "Lists to-dos with a due date between two days (inclusive), plus overdue open ones. Defaults: from today to 7 days ahead.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "from": ["type": "string", "description": "First day, yyyy-MM-dd."],
+                    "to": ["type": "string", "description": "Last day, yyyy-MM-dd."],
+                    "include_done": ["type": "boolean", "description": "Also list checked to-dos."],
+                ],
+            ],
+        ],
+        [
+            "name": "create_page",
+            "description": "Creates a new page with blocks. Use for summaries, study questions, plans or notes the person asks for.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "title": ["type": "string"],
+                    "parent": ["type": "string", "description": "Optional parent page id; omit for a top-level page."],
+                    "blocks": blocksSchema,
+                ],
+                "required": ["title", "blocks"],
+            ],
+        ],
+        [
+            "name": "add_blocks",
+            "description": "Adds blocks at the end of a page. Defaults to the open page.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "page": ["type": "string", "description": "Page id; omit for the open page."],
+                    "blocks": blocksSchema,
+                ],
+                "required": ["blocks"],
+            ],
+        ],
+        [
+            "name": "create_task",
+            "description": "Adds one to-do, optionally with a due day, a reminder time and a repeat. Without a page it goes to the open page, or to the person's weekly page.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "text": ["type": "string"],
+                    "page": ["type": "string", "description": "Optional page id."],
+                    "due": ["type": "string", "description": "Due day, yyyy-MM-dd."],
+                    "reminder": ["type": "string", "description": "Reminder time on the due day, HH:mm (24-hour)."],
+                    "repeat": ["type": "string", "description": "daily, weekdays, weekly or monthly (weekly and monthly keep the due day's weekday or day of the month)."],
+                ],
+                "required": ["text"],
+            ],
+        ],
+    ]
+
+    nonisolated private static let blocksSchema: JSONValue = [
+        "type": "array",
+        "description": "Blocks in order.",
+        "items": [
+            "type": "object",
+            "properties": [
+                "type": [
+                    "type": "string",
+                    "enum": ["paragraph", "heading2", "heading3", "bulleted", "numbered", "todo", "toggle", "quote", "callout"],
+                ],
+                "text": ["type": "string"],
+                "answer": ["type": "string", "description": "For toggle: the text hidden inside (for example the answer to a study question)."],
+                "due": ["type": "string", "description": "For todo: due day, yyyy-MM-dd."],
+            ],
+            "required": ["type", "text"],
+        ],
+    ]
+
+    // MARK: - Reading tools
+
+    func searchNotes(_ query: String) -> JSONValue {
+        let terms = Self.fold(query).split(separator: " ").map(String.init).filter { !$0.isEmpty }
+        let pages = documentPages()
+        let scored: [(page: Page, score: Int)] = pages.compactMap { page in
+            guard !terms.isEmpty else { return (page, 0) }
+            let title = Self.fold(page.title)
+            let body = Self.fold(page.plainTextCache)
+            var score = 0
+            for term in terms {
+                if title.contains(term) { score += 3 } else if body.contains(term) { score += 1 } else { return nil }
+            }
+            return (page, score)
+        }
+        let best = scored
+            .sorted { ($0.score, $0.page.updatedAt) > ($1.score, $1.page.updatedAt) }
+            .prefix(8)
+        let results: [JSONValue] = best.map { entry in
+            [
+                "id": .string(entry.page.uuid.uuidString),
+                "path": .string(path(of: entry.page)),
+                "snippet": .string(snippet(of: entry.page, terms: terms)),
+            ]
+        }
+        return ["results": .array(results)]
+    }
+
+    func readPage(_ reference: String?) -> Outcome {
+        guard let page = findPage(reference) else {
+            return Outcome(response: ["error": "No page matches that id or title."])
+        }
+        let subpages: [JSONValue] = page.visibleChildren.map { child in
+            ["id": .string(child.uuid.uuidString), "title": .string(child.title)]
+        }
+        return Outcome(response: [
+            "id": .string(page.uuid.uuidString),
+            "path": .string(path(of: page)),
+            "subpages": .array(subpages),
+            "content": .string(String(outline(of: page).prefix(12000))),
+        ])
+    }
+
+    func listTasks(_ args: JSONValue) -> JSONValue {
+        let from = args["from"]?.stringValue.flatMap(DueDay.init(string:)) ?? today
+        let to = args["to"]?.stringValue.flatMap(DueDay.init(string:)) ?? today.adding(days: 7, calendar: calendar)
+        let includeDone = args["include_done"]?.boolValue ?? false
+        let todo = BlockType.todo.rawValue
+        let blocks = (try? repository.context.fetch(FetchDescriptor<Block>(predicate: #Predicate { $0.typeRaw == todo }))) ?? []
+        let matching = blocks.filter { block in
+            guard let page = block.page, !page.isTrashed, let due = block.dueDay else { return false }
+            if block.isChecked && !includeDone { return false }
+            let isOverdue = !block.isChecked && due < today
+            return (from <= due && due <= to) || isOverdue
+        }
+        let sorted = matching.sorted {
+            ($0.dueDay!, $0.reminderTime ?? ReminderTime(hour: 23, minute: 59), $0.plainText)
+                < ($1.dueDay!, $1.reminderTime ?? ReminderTime(hour: 23, minute: 59), $1.plainText)
+        }
+        let tasks: [JSONValue] = sorted.prefix(60).map { block in
+            var entry: [String: JSONValue] = [
+                "text": .string(block.plainText),
+                "due": .string(block.dueDay!.string),
+                "done": .bool(block.isChecked),
+                "page_id": .string(block.page!.uuid.uuidString),
+                "page": .string(block.page!.title),
+            ]
+            if let time = block.reminderTime { entry["reminder"] = .string(time.string) }
+            if let rule = block.repeatRule { entry["repeat"] = .string(rule.string) }
+            return .object(entry)
+        }
+        return ["today": .string(today.string), "tasks": .array(tasks)]
+    }
+
+    // MARK: - Writing tools
+
+    func createPage(_ args: JSONValue) -> Outcome {
+        let title = (args["title"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return Outcome(response: ["error": "A title is needed."]) }
+        var parent: Page?
+        if let reference = args["parent"]?.stringValue, !reference.isEmpty {
+            guard let found = findPage(reference) else {
+                return Outcome(response: ["error": "No parent page matches that id or title."])
+            }
+            parent = found
+        }
+        let page = repository.createPage(title: title, icon: "file-text", parent: parent)
+        let blocks = write(args["blocks"]?.arrayValue ?? [], to: page)
+        let change = AssistantChange(
+            kind: .createdPage,
+            pageID: page.uuid,
+            pageTitle: title,
+            detail: String(blocks.count),
+            createdPageIDs: [page.uuid]
+        )
+        return Outcome(response: ["created_page_id": .string(page.uuid.uuidString), "blocks": .number(Double(blocks.count))], change: change)
+    }
+
+    func addBlocks(_ args: JSONValue) -> Outcome {
+        guard let page = findPage(args["page"]?.stringValue) ?? openPage else {
+            return Outcome(response: ["error": "No page is open; pass a page id."])
+        }
+        let specs = args["blocks"]?.arrayValue ?? []
+        guard !specs.isEmpty else { return Outcome(response: ["error": "No blocks to add."]) }
+        let blocks = write(specs, to: page)
+        let change = AssistantChange(
+            kind: .addedBlocks,
+            pageID: page.uuid,
+            pageTitle: page.title,
+            detail: String(blocks.count),
+            createdBlockIDs: blocks.map(\.uuid)
+        )
+        return Outcome(response: ["page_id": .string(page.uuid.uuidString), "added": .number(Double(blocks.count))], change: change)
+    }
+
+    func createTask(_ args: JSONValue) -> Outcome {
+        let text = (args["text"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return Outcome(response: ["error": "The to-do needs text."]) }
+        let dueText = args["due"]?.stringValue ?? ""
+        let due = DueDay(string: dueText)
+        if !dueText.isEmpty && due == nil {
+            return Outcome(response: ["error": "Due must be yyyy-MM-dd."])
+        }
+        let reminderText = args["reminder"]?.stringValue ?? ""
+        let reminder = ReminderTime(string: reminderText)
+        if !reminderText.isEmpty && reminder == nil {
+            return Outcome(response: ["error": "Reminder must be HH:mm."])
+        }
+        let repeatText = args["repeat"]?.stringValue ?? ""
+        let rule = Self.repeatRule(repeatText)
+        if !repeatText.isEmpty && rule == nil {
+            return Outcome(response: ["error": "Repeat must be daily, weekdays, weekly or monthly."])
+        }
+
+        var createdPages: [UUID] = []
+        let page: Page
+        if let reference = args["page"]?.stringValue, !reference.isEmpty {
+            guard let found = findPage(reference) else {
+                return Outcome(response: ["error": "No page matches that id or title."])
+            }
+            page = found
+        } else if let open = openPage {
+            page = open
+        } else if let week = repository.page(with: SampleContent.IDs.week), !week.isTrashed {
+            page = week
+        } else if let tasks = documentPages().first(where: { $0.parent == nil && $0.title == Self.tasksPageTitle }) {
+            page = tasks
+        } else {
+            page = repository.createPage(title: Self.tasksPageTitle, icon: "list-todo")
+            createdPages.append(page.uuid)
+        }
+
+        let block = repository.appendBlock(to: page, type: .todo, text: text)
+        if let due { repository.setDue(block, due) }
+        if let reminder { repository.setReminder(block, reminder, now: now, calendar: calendar) }
+        if let rule {
+            // "weekly" or "monthly" with no day starts today, keeping today's weekday or date.
+            if block.dueDay == nil, ["weekly", "monthly"].contains(repeatText.lowercased()) {
+                repository.setDue(block, today)
+            }
+            repository.setRepeat(block, rule, today: today, calendar: calendar)
+        }
+
+        let change = AssistantChange(
+            kind: .addedTask,
+            pageID: page.uuid,
+            pageTitle: page.title,
+            detail: text,
+            due: block.dueDay,
+            reminder: block.reminderTime,
+            createdPageIDs: createdPages,
+            createdBlockIDs: createdPages.isEmpty ? [block.uuid] : []
+        )
+        var response: [String: JSONValue] = ["page_id": .string(page.uuid.uuidString), "page": .string(page.title)]
+        if let day = block.dueDay { response["due"] = .string(day.string) }
+        if let time = block.reminderTime { response["reminder"] = .string(time.string) }
+        if let rule = block.repeatRule { response["repeat"] = .string(rule.string) }
+        return Outcome(response: .object(response), change: change)
+    }
+
+    /// The page new to-dos go to when nothing else fits.
+    static let tasksPageTitle = "Tareas"
+
+    // MARK: - Helpers
+
+    private var openPage: Page? {
+        guard let id = openPageID, let page = repository.page(with: id), !page.isTrashed, page.kind != .database else { return nil }
+        return page
+    }
+
+    private func documentPages() -> [Page] {
+        repository.livePages().filter { $0.kind != .row && !$0.isTrashed }
+    }
+
+    private func block(with uuid: UUID) -> Block? {
+        var descriptor = FetchDescriptor<Block>(predicate: #Predicate { $0.uuid == uuid })
+        descriptor.fetchLimit = 1
+        return try? repository.context.fetch(descriptor).first
+    }
+
+    /// A page by id, else by exact title (ignoring case and accents).
+    func findPage(_ reference: String?) -> Page? {
+        guard let reference = reference?.trimmingCharacters(in: .whitespacesAndNewlines), !reference.isEmpty else { return nil }
+        if let id = UUID(uuidString: reference) {
+            if let page = repository.page(with: id), !page.isTrashed { return page }
+            return nil
+        }
+        let folded = Self.fold(reference)
+        return documentPages()
+            .filter { Self.fold($0.title) == folded }
+            .max { $0.updatedAt < $1.updatedAt }
+    }
+
+    private func path(of page: Page) -> String {
+        (page.ancestors + [page]).map { $0.title.isEmpty ? "Untitled" : $0.title }.joined(separator: " › ")
+    }
+
+    /// The page's blocks as plain lines, the way a person would write them in a text file.
+    private func outline(of page: Page) -> String {
+        page.orderedBlocks.compactMap { block -> String? in
+            let indent = String(repeating: "  ", count: block.indent)
+            let text = block.plainText
+            switch block.type {
+            case .heading1: return "\(indent)# \(text)"
+            case .heading2: return "\(indent)## \(text)"
+            case .heading3: return "\(indent)### \(text)"
+            case .bulleted: return "\(indent)- \(text)"
+            case .numbered: return "\(indent)1. \(text)"
+            case .todo:
+                var line = "\(indent)- [\(block.isChecked ? "x" : " ")] \(text)"
+                var extras: [String] = []
+                if let due = block.dueDay { extras.append("due \(due.string)") }
+                if let time = block.reminderTime { extras.append("reminder \(time.string)") }
+                if let rule = block.repeatRule { extras.append("repeats \(rule.string)") }
+                if !extras.isEmpty { line += " (\(extras.joined(separator: ", ")))" }
+                return line
+            case .toggle: return "\(indent)▸ \(text)"
+            case .quote: return "\(indent)> \(text)"
+            case .callout: return "\(indent)[note] \(text)"
+            case .code: return "\(indent)```\n\(text)\n```"
+            case .divider: return "\(indent)---"
+            case .canvas: return "\(indent)[handwriting canvas]"
+            case .image: return "\(indent)[image]"
+            case .pdf: return "\(indent)[PDF]"
+            case .pageLink:
+                let title = block.linkedPageID.flatMap { repository.page(with: $0) }?.title ?? "missing page"
+                return "\(indent)[link to page: \(title)]"
+            case .databaseEmbed: return "\(indent)[database]"
+            case .paragraph: return text.isEmpty ? nil : "\(indent)\(text)"
+            }
+        }
+        .joined(separator: "\n")
+    }
+
+    private func snippet(of page: Page, terms: [String]) -> String {
+        let lines = page.plainTextCache.split(separator: "\n").map(String.init)
+        let line = lines.first { line in terms.contains { Self.fold(line).contains($0) } } ?? lines.first ?? ""
+        return String(line.prefix(160))
+    }
+
+    /// Writes block specs from the model at the end of a page. Unknown types become paragraphs.
+    private func write(_ specs: [JSONValue], to page: Page) -> [Block] {
+        var created: [Block] = []
+        for spec in specs.prefix(200) {
+            let text = spec["text"]?.stringValue ?? ""
+            let typeName = spec["type"]?.stringValue ?? "paragraph"
+            let allowed: Set<BlockType> = [.paragraph, .heading2, .heading3, .bulleted, .numbered, .todo, .toggle, .quote, .callout]
+            let type = BlockType(rawValue: typeName).flatMap { allowed.contains($0) ? $0 : nil } ?? .paragraph
+            let block = repository.appendBlock(to: page, type: type, text: text)
+            created.append(block)
+            if type == .todo, let due = spec["due"]?.stringValue.flatMap(DueDay.init(string:)) {
+                repository.setDue(block, due)
+            }
+            if type == .toggle, let answer = spec["answer"]?.stringValue, !answer.isEmpty {
+                for line in answer.split(separator: "\n") {
+                    created.append(repository.appendBlock(to: page, type: .paragraph, text: String(line), indent: 1))
+                }
+                repository.setCollapsed(block, true)
+            }
+        }
+        return created
+    }
+
+    /// Accepts the stored forms (`weekly-2`) and the plain words the model is told to use.
+    static func repeatRule(_ text: String) -> RepeatRule? {
+        switch text.lowercased() {
+        case "weekly": .weekly(weekday: 1)
+        case "monthly": .monthly(day: 1)
+        default: RepeatRule(string: text.lowercased())
+        }
+    }
+
+    /// Lowercased without accents, for matching "Krebs" with "krebs" and "examen" with "exámen".
+    static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
+    }
+}
