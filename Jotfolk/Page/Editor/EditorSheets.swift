@@ -204,6 +204,7 @@ struct BlockOrganizer: View {
         case .table: .table
         case .pdf: .fileText
         case .databaseEmbed: .layoutList
+        case .equation: .sparkle
         default: BlockTypeOption.all.first { $0.type == block.type }?.glyph ?? .pilcrow
         }
     }
@@ -217,6 +218,7 @@ struct BlockOrganizer: View {
         case .databaseEmbed: String(localized: "Database")
         case .table: block.plainText.isEmpty ? String(localized: "Table") : block.plainText.replacingOccurrences(of: "\n", with: " · ")
         case .pageLink: String(localized: "Link to Page")
+        case .equation: block.plainText.isEmpty ? String(localized: "Formula") : block.plainText
         default: block.plainText.isEmpty ? String(localized: "Empty") : block.plainText
         }
     }

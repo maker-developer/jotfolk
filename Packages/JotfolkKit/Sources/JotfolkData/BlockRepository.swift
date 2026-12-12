@@ -46,7 +46,15 @@ extension PageRepository {
         guard block.type != type else { return }
         block.type = type
         if type != .todo { block.isChecked = false }
-        if type != .toggle { block.isCollapsed = false }
+        if !block.folds { block.isCollapsed = false }
+        touch(block)
+    }
+
+    /// Makes a heading fold the blocks indented under it (or a plain heading again).
+    public func setToggleHeading(_ block: Block, _ isToggle: Bool) {
+        guard block.isToggleHeading != isToggle else { return }
+        block.isToggleHeading = isToggle
+        if !isToggle { block.isCollapsed = false }
         touch(block)
     }
 

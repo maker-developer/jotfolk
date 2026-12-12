@@ -170,6 +170,7 @@ struct EditorToolbar: View {
             #endif
             Button { editor.insertCanvas() } label: { Label("Canvas", glyph: .pencil) }
             Button { editor.insertTable() } label: { Label("Table", glyph: .table) }
+            Button { editor.insertEquation() } label: { Label("Formula", glyph: .sparkle) }
             Button { editor.insertDatabase(after: nil) } label: { Label("Database", glyph: .layoutList) }
             Button { editor.isPickingPDF = true } label: { Label("PDF", glyph: .fileText) }
             Button {
@@ -210,6 +211,11 @@ struct EditorToolbar: View {
             Button { editor.duplicateFocused() } label: { Label("Duplicate", glyph: .copy) }
             if block.type.hasText {
                 Menu { colorItems } label: { Label("Color", glyph: .highlighter) }
+            }
+            if [.heading1, .heading2, .heading3].contains(block.type) {
+                Button { editor.setToggleHeading(block, !block.isToggleHeading) } label: {
+                    Label(block.isToggleHeading ? "Plain Heading" : "Toggle Heading", glyph: .toggle)
+                }
             }
             Divider()
             Button(role: .destructive) { editor.deleteFocused() } label: { Label("Delete", glyph: .trash) }

@@ -77,6 +77,17 @@ enum PageExport {
                   let png = rep.representation(using: .png, properties: [:]) else { return nil }
             return (png, "image/png")
             #endif
+        case .equation:
+            guard !block.plainText.isEmpty else { return nil }
+            let renderer = ImageRenderer(content: MathView(block.plainText, size: 18, color: .black).padding(4).environment(\.colorScheme, .light))
+            renderer.scale = 3
+            #if os(iOS)
+            return renderer.uiImage?.pngData().map { ($0, "image/png") }
+            #else
+            guard let image = renderer.nsImage, let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff),
+                  let png = rep.representation(using: .png, properties: [:]) else { return nil }
+            return (png, "image/png")
+            #endif
         default:
             return nil
         }

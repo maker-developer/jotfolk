@@ -13,6 +13,7 @@ enum SlashCommand: Hashable, Identifiable {
     case pdf
     case linkPage
     case subpage
+    case equation
 
     var id: String {
         switch self {
@@ -25,13 +26,14 @@ enum SlashCommand: Hashable, Identifiable {
         case .pdf: "pdf"
         case .linkPage: "link"
         case .subpage: "subpage"
+        case .equation: "equation"
         }
     }
 
     /// Every command, in the order the menu shows them.
     static var all: [SlashCommand] {
         var commands = BlockTypeOption.all.map { SlashCommand.type($0.type) }
-        commands += [.table, .database, .canvas, .photo]
+        commands += [.table, .database, .canvas, .equation, .photo]
         #if os(iOS)
         if CameraPicker.isAvailable { commands.append(.camera) }
         #endif
@@ -65,6 +67,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .pdf: String(localized: "PDF")
         case .linkPage: String(localized: "Link to Page")
         case .subpage: String(localized: "Subpage")
+        case .equation: String(localized: "Formula")
         }
     }
 
@@ -94,6 +97,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .pdf: String(localized: "Read and write on a PDF")
         case .linkPage: String(localized: "Point to another page")
         case .subpage: String(localized: "A new page inside this one")
+        case .equation: String(localized: "Math with fractions, roots and symbols")
         }
     }
 
@@ -108,6 +112,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .pdf: .fileText
         case .linkPage: .link
         case .subpage: .file
+        case .equation: .sparkle
         }
     }
 
@@ -138,6 +143,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .pdf: ["pdf", "document", "documento"]
         case .linkPage: ["link", "page", "mention", "enlace", "pagina"]
         case .subpage: ["page", "subpage", "pagina", "subpagina"]
+        case .equation: ["equation", "math", "latex", "formula", "ecuacion", "matematicas", "tex"]
         }
     }
 

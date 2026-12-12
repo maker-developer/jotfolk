@@ -29,6 +29,10 @@ struct BlockRow: View {
                 PDFBlockView(block: block, editor: editor)
             case .databaseEmbed:
                 DatabaseEmbedBlockView(block: block, editor: editor)
+            case .equation:
+                EquationBlockView(block: block, editor: editor)
+            case .columnBreak:
+                EmptyView()
             case .quote:
                 HStack(spacing: Theme.Space.m) {
                     Capsule()
@@ -62,6 +66,12 @@ struct BlockRow: View {
                             DueChip(block: block, due: due, editor: editor)
                         }
                     }
+                }
+            case .heading1 where block.isToggleHeading, .heading2 where block.isToggleHeading, .heading3 where block.isToggleHeading:
+                HStack(alignment: .top, spacing: Theme.Space.xs) {
+                    foldButton
+                        .frame(width: markerWidth, height: BlockStyle.lineHeight(block.type))
+                    text
                 }
             default:
                 text
@@ -105,22 +115,27 @@ struct BlockRow: View {
             .buttonStyle(.plain)
             .sensoryFeedback(.selection, trigger: block.isChecked)
         case .toggle:
-            Button {
-                withAnimation(.snappy(duration: 0.2)) {
-                    editor.toggleCollapsed(block)
-                }
-            } label: {
-                GlyphIcon(.chevronRight, size: 15)
-                    .foregroundStyle(Theme.graphite)
-                    .rotationEffect(.degrees(block.isCollapsed ? 0 : 90))
-                    .frame(width: 32, height: 32)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(block.isCollapsed ? Text("Expand") : Text("Collapse"))
+            foldButton
         default:
             EmptyView()
         }
+    }
+
+    /// The chevron of a toggle or toggle heading.
+    private var foldButton: some View {
+        Button {
+            withAnimation(.snappy(duration: 0.2)) {
+                editor.toggleCollapsed(block)
+            }
+        } label: {
+            GlyphIcon(.chevronRight, size: 15)
+                .foregroundStyle(Theme.graphite)
+                .rotationEffect(.degrees(block.isCollapsed ? 0 : 90))
+                .frame(width: 32, height: 32)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(block.isCollapsed ? Text("Expand") : Text("Collapse"))
     }
 
     private var divider: some View {

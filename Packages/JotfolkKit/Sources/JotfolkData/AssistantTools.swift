@@ -486,6 +486,14 @@ public struct AssistantTools {
             case .canvas: return "\(indent)[handwriting canvas]"
             case .image: return "\(indent)[image]"
             case .pdf: return "\(indent)[PDF]"
+            case .equation: return "\(indent)$$ \(text) $$"
+            case .bookmark:
+                let bookmark = block.bookmark
+                return "\(indent)[link: \(bookmark?.title ?? bookmark?.host ?? "") — \(bookmark?.url ?? "")]"
+            case .file: return "\(indent)[file: \(block.asset?.filename ?? "")]"
+            case .audio: return "\(indent)[voice recording: \(block.asset?.filename ?? "")]"
+            case .tableOfContents: return "\(indent)[table of contents]"
+            case .columns, .columnBreak: return nil
             case .pageLink:
                 let title = block.linkedPageID.flatMap { repository.page(with: $0) }?.title ?? "missing page"
                 return "\(indent)[link to page: \(title)]"

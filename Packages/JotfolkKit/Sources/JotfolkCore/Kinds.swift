@@ -42,11 +42,27 @@ public enum BlockType: String, CaseIterable, Codable, Sendable {
     case databaseEmbed
     /// A grid of text cells, like Notion's simple table. Its cells live in the payload.
     case table
+    /// A math formula; its LaTeX source is the block's plain text.
+    case equation
+    /// A web link shown as a card with the page's title and image (YouTube plays inline).
+    /// The URL and what was read from the page live in the payload.
+    case bookmark
+    /// Any attached file, kept as an asset.
+    case file
+    /// A voice recording, kept as an asset.
+    case audio
+    /// A list of the page's headings that jumps to each.
+    case tableOfContents
+    /// Puts the blocks indented under it side by side; `columnBreak` children start each
+    /// new column. On narrow screens the columns stack.
+    case columns
+    case columnBreak
 
     /// Whether the block holds editable text.
     public var hasText: Bool {
         switch self {
-        case .divider, .canvas, .image, .pdf, .pageLink, .databaseEmbed, .table: false
+        case .divider, .canvas, .image, .pdf, .pageLink, .databaseEmbed, .table,
+             .equation, .bookmark, .file, .audio, .tableOfContents, .columns, .columnBreak: false
         default: true
         }
     }
@@ -93,4 +109,6 @@ public enum PaperStyle: String, CaseIterable, Codable, Sendable {
 public enum AssetKind: String, CaseIterable, Codable, Sendable {
     case image
     case pdf
+    case file
+    case audio
 }

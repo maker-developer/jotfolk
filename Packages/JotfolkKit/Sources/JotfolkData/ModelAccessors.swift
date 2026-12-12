@@ -121,17 +121,55 @@ extension Block {
         }
     }
 
+    /// The link of a `.bookmark` block and what was read from its page.
+    public var bookmark: Bookmark? {
+        get { payloadValue.bookmark }
+        set {
+            var value = payloadValue
+            value.bookmark = newValue
+            payloadValue = value
+        }
+    }
+
+    /// Whether a heading folds the blocks under it, like a toggle.
+    public var isToggleHeading: Bool {
+        get { payloadValue.toggle ?? false }
+        set {
+            var value = payloadValue
+            value.toggle = newValue ? true : nil
+            payloadValue = value
+        }
+    }
+
+    /// A `.databaseEmbed` block's own view of the database (a linked view), if it has one.
+    public var embedViewID: UUID? {
+        get { payloadValue.view.flatMap(UUID.init(uuidString:)) }
+        set {
+            var value = payloadValue
+            value.view = newValue?.uuidString
+            payloadValue = value
+        }
+    }
+
+    /// Whether the block folds what is indented under it: toggles, and headings made toggles.
+    public var folds: Bool {
+        type == .toggle || (isToggleHeading && [.heading1, .heading2, .heading3].contains(type))
+    }
+
     /// Every key the payload can hold. Writers go through `payloadValue` so that setting one
     /// key keeps the others.
-    private struct Payload: Codable {
+    private struct Payload: Codable, Equatable {
         var page: String?
         var due: String?
         var remind: String?
         var repeatRule: String?
         var table: TableContent?
+        var bookmark: Bookmark?
+        var toggle: Bool?
+        var view: String?
 
         enum CodingKeys: String, CodingKey {
-            case page, due, remind, table
+            case page, due, remind, table, bookmark, toggle, view
             case repeatRule = "repeat"
         }
     }
@@ -139,7 +177,7 @@ extension Block {
     private var payloadValue: Payload {
         get { (try? JSONDecoder().decode(Payload.self, from: payload)) ?? Payload() }
         set {
-            if newValue.page == nil && newValue.due == nil && newValue.remind == nil && newValue.repeatRule == nil && newValue.table == nil {
+            if newValue == Payload() {
                 payload = Data()
             } else {
                 payload = (try? JSONEncoder().encode(newValue)) ?? Data()

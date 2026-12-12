@@ -181,6 +181,16 @@
         }
       }
     },
+    "Edit Formula": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar fórmula"
+          }
+        }
+      }
+    },
     "Edited %@": {
       "localizations": {
         "es": {
@@ -1297,6 +1307,16 @@
         }
       }
     },
+    "Tap to write a formula": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca para escribir una fórmula"
+          }
+        }
+      }
+    },
     "Tasks": {
       "localizations": {
         "es": {
@@ -1987,6 +2007,16 @@
         }
       }
     },
+    "Toggle Heading": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Título desplegable"
+          }
+        }
+      }
+    },
     "Tomorrow": {
       "localizations": {
         "es": {
@@ -2073,6 +2103,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rosa"
+          }
+        }
+      }
+    },
+    "Plain Heading": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Título normal"
           }
         }
       }
@@ -2167,6 +2207,16 @@
         }
       }
     },
+    "LaTeX, like \\frac{a}{b} or x^2": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LaTeX, como \\frac{a}{b} o x^2"
+          }
+        }
+      }
+    },
     "Later": {
       "localizations": {
         "es": {
@@ -2183,6 +2233,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tarea sin título"
+          }
+        }
+      }
+    },
+    "Formula": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fórmula"
           }
         }
       }
@@ -2633,6 +2693,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Resume esta página"
+          }
+        }
+      }
+    },
+    "Preview": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista previa"
           }
         }
       }
@@ -3163,6 +3233,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Markdown"
+          }
+        }
+      }
+    },
+    "Math with fractions, roots and symbols": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matemáticas con fracciones, raíces y símbolos"
           }
         }
       }

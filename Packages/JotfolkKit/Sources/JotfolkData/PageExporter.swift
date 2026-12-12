@@ -94,6 +94,15 @@ public struct PageExporter {
             case .pageLink:
                 let name = block.linkedPageID.flatMap(linkedTitle) ?? "—"
                 line = "\(pad)→ \(name)"
+            case .equation: line = "$$\n\(block.plainText)\n$$"
+            case .bookmark:
+                let bookmark = block.bookmark
+                line = "\(pad)[\(bookmark?.title ?? bookmark?.host ?? "")](\(bookmark?.url ?? ""))"
+            case .file, .audio: line = "\(pad)📎 \(block.asset?.filename ?? "")"
+            case .tableOfContents:
+                line = Self.headings(of: page).map { String(repeating: "  ", count: $0.level - 1) + "- " + $0.text }.joined(separator: "\n")
+                isList = true
+            case .columns, .columnBreak: continue
             }
             // List items stay together; everything else gets a blank line around it.
             if !(isList && previousWasList), lines.last != "" { lines.append("") }
@@ -169,6 +178,24 @@ public struct PageExporter {
             case .pageLink:
                 let name = block.linkedPageID.flatMap(linkedTitle) ?? "—"
                 body += "<p class=\"link\"\(indent)>→ \(Self.escape(name))</p>\n"
+            case .equation:
+                if let picture = image(block) {
+                    body += "<p class=\"equation\"><img src=\"data:\(picture.mime);base64,\(picture.data.base64EncodedString())\" style=\"max-height:\(Self.equationHeight(picture.data))px\"></p>\n"
+                } else {
+                    body += "<pre>\(Self.escape(block.plainText))</pre>\n"
+                }
+            case .bookmark:
+                let bookmark = block.bookmark
+                let title = Self.escape(bookmark?.title ?? bookmark?.host ?? "")
+                let url = Self.escape(bookmark?.url ?? "")
+                body += "<div class=\"bookmark\"><a href=\"\(url)\">\(title)</a><br><span class=\"note\">\(url)</span></div>\n"
+            case .file, .audio:
+                body += "<p class=\"note\"\(indent)>📎 \(Self.escape(block.asset?.filename ?? ""))</p>\n"
+            case .tableOfContents:
+                for heading in Self.headings(of: page) {
+                    body += "<p class=\"toc\" style=\"margin-left:\((heading.level - 1) * 18)px\">\(Self.escape(heading.text))</p>\n"
+                }
+            case .columns, .columnBreak: break
             }
         }
         return """
@@ -187,9 +214,37 @@ public struct PageExporter {
         table { border-collapse: collapse; margin: 6pt 0 10pt; } td, th { border: 1px solid #E4E1D9; padding: 4pt 8pt; text-align: left; vertical-align: top; }
         th { background: #F3F1EC; } img { max-width: 100%; border-radius: 6px; }
         mark { background: #F6E36B; }
+        .equation { text-align: center; } .equation img { border-radius: 0; }
+        .bookmark { border: 1px solid #E4E1DA; border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+        .bookmark a { color: #37352F; font-weight: 600; text-decoration: none; }
+        .toc { color: #6B6862; margin: 3px 0; }
         </style></head><body>
         \(body)\(page.kind == .database ? databaseTable(page.uuid).map { Self.tableHTML($0.table) } ?? "" : "")</body></html>
         """
+    }
+
+    /// The page's headings with their level (1–3), for a table of contents.
+    public static func headings(of page: Page) -> [(id: UUID, level: Int, text: String)] {
+        page.orderedBlocks.compactMap { block in
+            let level: Int
+            switch block.type {
+            case .heading1: level = 1
+            case .heading2: level = 2
+            case .heading3: level = 3
+            default: return nil
+            }
+            let text = block.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text.isEmpty ? nil : (block.uuid, level, text)
+        }
+    }
+
+    /// Equation images are drawn at 3×; show them at their natural size.
+    static func equationHeight(_ png: Data) -> Int {
+        // PNG height lives in bytes 20–23 of the IHDR chunk.
+        guard png.count > 24 else { return 60 }
+        let bytes = [UInt8](png[20..<24])
+        let height = bytes.reduce(0) { $0 << 8 | Int($1) }
+        return max(16, height / 3)
     }
 
     static func htmlInline(_ text: String, rich: RichText) -> String {

@@ -154,7 +154,9 @@ public enum BlockEditing {
 
     /// Which blocks are hidden inside collapsed toggles: everything after a collapsed toggle
     /// that is indented deeper than it, until the indentation comes back.
-    public static func hiddenBlocks(_ shapes: [Shape], collapsed: [Bool]) -> [Bool] {
+    /// `folds` says which blocks fold what is indented under them (toggles by default; also
+    /// toggle headings and column groups, which the app knows from the payload).
+    public static func hiddenBlocks(_ shapes: [Shape], collapsed: [Bool], folds: [Bool]? = nil) -> [Bool] {
         var result: [Bool] = []
         var hideDeeperThan: Int?
         for (index, shape) in shapes.enumerated() {
@@ -164,7 +166,8 @@ public enum BlockEditing {
             }
             hideDeeperThan = nil
             result.append(false)
-            if shape.type == .toggle, index < collapsed.count, collapsed[index] {
+            let canFold = folds.map { index < $0.count && $0[index] } ?? (shape.type == .toggle)
+            if canFold, index < collapsed.count, collapsed[index] {
                 hideDeeperThan = shape.indent
             }
         }

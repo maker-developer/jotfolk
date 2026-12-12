@@ -75,6 +75,8 @@ final class PageEditor {
     var showsNotificationsOff = false
     /// A canvas just inserted, to open full screen where there is no Apple Pencil.
     var canvasToOpen: UUID?
+    /// An equation just inserted, to open its editor.
+    var equationToEdit: UUID?
 
     @ObservationIgnored private var inputs: [UUID: WeakInput] = [:]
 
@@ -95,7 +97,12 @@ final class PageEditor {
         let blocks = blocks
         let shapes = blocks.map(\.shape)
         let numbers = BlockEditing.listNumbers(shapes)
-        let hidden = BlockEditing.hiddenBlocks(shapes, collapsed: blocks.map(\.isCollapsed))
+        // Column groups draw their own blocks, so the page list skips them.
+        let hidden = BlockEditing.hiddenBlocks(
+            shapes,
+            collapsed: blocks.map { $0.isCollapsed || $0.type == .columns },
+            folds: blocks.map { $0.folds || $0.type == .columns }
+        )
         return blocks.indices
             .filter { !hidden[$0] }
             .map { Row(block: blocks[$0], number: numbers[$0]) }
@@ -191,7 +198,12 @@ final class PageEditor {
             runSlash(first)
             return
         }
-        switch BlockEditing.returnAction(for: block.shape, text: before + after) {
+        var action = BlockEditing.returnAction(for: block.shape, text: before + after)
+        // A toggle heading puts what comes next inside it, like a toggle.
+        if block.folds, block.type != .toggle, !(before + after).isEmpty, !before.isEmpty {
+            action = .split(newType: .paragraph, newIndent: min(block.indent + 1, BlockEditing.maxIndent))
+        }
+        switch action {
         case .lineBreak:
             repository.setText(block, before + "\n" + after)
             focus(block, caret: (before + "\n").utf16.count)
@@ -212,7 +224,7 @@ final class PageEditor {
             let head = block.rich.slice(0..<min(before.utf16.count, total))
             let tail = block.rich.slice(max(total - after.utf16.count, 0)..<total)
             repository.setText(block, before, rich: head)
-            if block.type == .toggle, block.isCollapsed {
+            if block.folds, block.isCollapsed {
                 repository.setCollapsed(block, false)
             }
             let next = repository.insertBlock(in: page, after: block, type: newType, text: after, indent: newIndent)
@@ -567,6 +579,8 @@ final class PageEditor {
         case .subpage:
             let child = repository.createPage(title: "", parent: page)
             insertLink(to: child, for: LinkRequest(blockID: block.uuid))
+        case .equation:
+            insertEquation()
         }
     }
 
@@ -605,6 +619,22 @@ final class PageEditor {
             repository.insertBlock(in: page, after: block, indent: block.indent)
         }
         focusedBlockID = nil
+    }
+
+    // MARK: - Equations
+
+    func insertEquation() {
+        guard let repository else { return }
+        let anchor = focusedBlock ?? blocks.last
+        let block: Block
+        if let anchor, anchor.type == .paragraph, anchor.plainText.isEmpty {
+            repository.setType(anchor, .equation)
+            block = anchor
+        } else {
+            block = repository.insertBlock(in: page, after: anchor, type: .equation, indent: anchor?.indent ?? 0)
+        }
+        dismissKeyboard()
+        equationToEdit = block.uuid
     }
 
     // MARK: - Tables
@@ -755,6 +785,10 @@ final class PageEditor {
             let allowed = await ReminderScheduler.shared.ensureAuthorization()
             if !allowed { showsNotificationsOff = true }
         }
+    }
+
+    func setToggleHeading(_ block: Block, _ isToggle: Bool) {
+        repository?.setToggleHeading(block, isToggle)
     }
 
     func toggleCollapsed(_ block: Block) {
