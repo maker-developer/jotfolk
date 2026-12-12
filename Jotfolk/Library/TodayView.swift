@@ -118,7 +118,7 @@ struct TodayView: View {
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
     private func toggle(_ item: Item) {
-        repository.setChecked(item.block, !item.block.isChecked)
+        withAnimation { repository.toggleDone(item.block, today: today) }
         if item.block.reminderTime != nil { ReminderScheduler.shared.refreshSoon() }
     }
 
@@ -135,7 +135,7 @@ struct TodayView: View {
 }
 
 /// One task: its checkbox, its text, and the page it lives in (with its day when that is
-/// not already the section's, and its reminder time).
+/// not already the section's, its reminder time and a repeat mark).
 private struct TaskRow: View {
     let item: TodayView.Item
     let section: DueSection
@@ -182,6 +182,10 @@ private struct TaskRow: View {
                         GlyphIcon(.bellClassic, size: 13)
                         Text(verbatim: ReminderFormat.label(for: time))
                             .lineLimit(1)
+                    }
+                    if let rule = item.block.repeatRule {
+                        GlyphIcon(.sync, size: 13)
+                            .accessibilityLabel(Text(verbatim: RepeatFormat.label(for: rule)))
                     }
                 }
                 .font(.jfLabel)

@@ -131,4 +131,39 @@ struct BlockRepositoryTests {
         #expect(late.reminderTime == nil)
         #expect(late.dueDay != nil)
     }
+
+    @Test func repeatingTasksMoveOnInsteadOfStayingDone() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let saturday = DueDay(year: 2026, month: 12, day: 12)
+
+        // An undated task set to repeat on weekdays starts on Monday.
+        let review = repository.insertBlock(in: page, after: nil, type: .todo, text: "Review")
+        repository.setRepeat(review, .weekdays, today: saturday, calendar: calendar)
+        #expect(review.dueDay == DueDay(year: 2026, month: 12, day: 14))
+
+        // A weekly task takes the weekday of its due day.
+        let plan = repository.insertBlock(in: page, after: review, type: .todo, text: "Plan")
+        repository.setDue(plan, DueDay(year: 2026, month: 12, day: 13))
+        repository.setReminder(plan, .morning)
+        repository.setRepeat(plan, .weekly(weekday: 2), today: saturday, calendar: calendar)
+        #expect(plan.repeatRule == .weekly(weekday: 1))
+
+        // Checking it off moves it a week on, open, with its reminder.
+        repository.toggleDone(plan, today: saturday, calendar: calendar)
+        #expect(plan.isChecked == false)
+        #expect(plan.dueDay == DueDay(year: 2026, month: 12, day: 20))
+        #expect(plan.reminderTime == .morning)
+
+        // A plain task just checks off.
+        let once = repository.insertBlock(in: page, after: plan, type: .todo, text: "Once")
+        repository.setDue(once, saturday)
+        repository.toggleDone(once, today: saturday, calendar: calendar)
+        #expect(once.isChecked)
+        #expect(once.dueDay == saturday)
+
+        // Removing the day removes the repeat.
+        repository.setDue(plan, nil)
+        #expect(plan.repeatRule == nil)
+    }
 }

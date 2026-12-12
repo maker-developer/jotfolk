@@ -282,6 +282,7 @@ final class PageEditor {
         copy.isChecked = block.isChecked
         copy.dueDay = block.dueDay
         copy.reminderTime = block.reminderTime
+        copy.repeatRule = block.repeatRule
         ReminderScheduler.shared.refreshSoon()
         focus(copy)
     }
@@ -371,14 +372,25 @@ final class PageEditor {
 
     // MARK: - Taps
 
+    /// Checks a to-do off or on; a repeating one moves to its next day instead.
     func toggleChecked(_ block: Block) {
-        repository?.setChecked(block, !block.isChecked)
+        repository?.toggleDone(block)
         if block.reminderTime != nil { ReminderScheduler.shared.refreshSoon() }
     }
 
-    /// Sets or clears the day a to-do is due.
+    /// Sets or clears the day a to-do is due. A weekly or monthly repeat follows the new day.
     func setDue(_ day: DueDay?, for block: Block) {
         repository?.setDue(block, day)
+        if let rule = block.repeatRule {
+            repository?.setRepeat(block, rule)
+        }
+        ReminderScheduler.shared.refreshSoon()
+    }
+
+    /// Sets or clears how often a to-do comes back; undated to-dos start on the first day the
+    /// rule allows.
+    func setRepeat(_ rule: RepeatRule?, for block: Block) {
+        repository?.setRepeat(block, rule)
         ReminderScheduler.shared.refreshSoon()
     }
 

@@ -84,21 +84,28 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
    "Mi semana" page plus "Pendientes de clase" (under Medicina) and "Tareas del lanzamiento"
    (under Trabajo), with dates relative to the day they're created so every Today section
    has tasks; a "Fechas y Hoy" section in the guide for fresh installs. Built and tried.
-9. Package B, part 2 (not yet built on the Mac when written): reminders. A dated to-do can
+9. Package B, part 2: reminders. A dated to-do can
    carry a time (`"remind": "HH:mm"` in the payload, `Block.reminderTime` / `ReminderTime` in
    `JotfolkCore`); clearing the date clears it. Set from the ⋯ menu or the date chip (9:00,
    13:00, 18:00 or any time). `ReminderScheduler` (app target) rebuilds the pending local
    notifications from the store at launch, after each save and after reminder edits (soonest
    60, iOS caps at 64); a tap opens the page via `AppModel.pendingPageID`. Samples: add-on
    seed `remindersKey` adds four reminder tasks to "Mi semana", the first a few minutes after
-   launch.
+   launch. Built and tried.
+10. Package B, part 3 (not yet built on the Mac when written): repeating to-dos. Rules every
+   day, every weekday, every week, every month (`RepeatRule` in `JotfolkCore`, payload
+   `"repeat"`: `daily` · `weekdays` · `weekly-<weekday>` · `monthly-<day>`; weekly and monthly
+   keep their anchor so a postponed task doesn't drift, and the 31st clamps to short months).
+   Checking one off (`toggleDone`) moves it to its next day, skipping days already over, and
+   leaves it open with its reminder. Set from the ⋯ menu or the date chip; picking a new date
+   re-anchors it. Samples: add-on seed `repeatsKey` adds one of each kind to "Mi semana".
 
 ## Next
 
-- Build and try reminders on the iPhone (allow notifications; the first sample rings a few
-  minutes after launch); owner's feedback.
+- Build and try repeating to-dos on the iPhone (check off "Tomar la vitamina" in Hoy); owner's
+  feedback.
 - Possible follow-ups for reminders: "Done" and "Snooze" buttons on the notification.
-- **Package B, rest:** recurring tasks, page progress, tasks per person.
+- **Package B, rest:** page progress, tasks per person.
 - Then C (databases: table/board, properties, row as page), D (weekly schedule + exam
   countdown), E (flashcards from toggles + spaced repetition), F (templates + share to Jotfolk).
 - Excluded by the owner: widget and Siri.

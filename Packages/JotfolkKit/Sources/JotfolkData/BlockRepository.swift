@@ -62,13 +62,47 @@ extension PageRepository {
         touch(block)
     }
 
-    /// Sets or clears the day a to-do is due. Clearing the day clears its reminder too, since
-    /// a reminder rings on the due day.
+    /// Sets or clears the day a to-do is due. Clearing the day clears its reminder and repeat
+    /// too, since both hang on the due day.
     public func setDue(_ block: Block, _ day: DueDay?) {
         guard block.dueDay != day else { return }
         block.dueDay = day
-        if day == nil { block.reminderTime = nil }
+        if day == nil {
+            block.reminderTime = nil
+            block.repeatRule = nil
+        }
         touch(block)
+    }
+
+    /// Sets or clears how often a to-do comes back. A to-do without a day starts on the first
+    /// day the rule allows from today; weekly and monthly rules take the weekday or day of the
+    /// month of the due day.
+    public func setRepeat(_ block: Block, _ rule: RepeatRule?, today: DueDay = .today(), calendar: Calendar = .current) {
+        var changed = false
+        var anchored = rule
+        if let rule {
+            if block.dueDay == nil {
+                block.dueDay = rule.first(onOrAfter: today, calendar: calendar)
+                changed = true
+            }
+            if let due = block.dueDay { anchored = rule.anchored(to: due, calendar: calendar) }
+        }
+        if block.repeatRule != anchored {
+            block.repeatRule = anchored
+            changed = true
+        }
+        if changed { touch(block) }
+    }
+
+    /// Checks a to-do off, or unchecks it. A repeating to-do with a day isn't left checked: it
+    /// moves to its next day (keeping its reminder time) and stays open.
+    public func toggleDone(_ block: Block, today: DueDay = .today(), calendar: Calendar = .current) {
+        if !block.isChecked, let rule = block.repeatRule, let due = block.dueDay {
+            block.dueDay = rule.dueAfterCompleting(due, today: today, calendar: calendar)
+            touch(block)
+        } else {
+            setChecked(block, !block.isChecked)
+        }
     }
 
     /// Sets or clears the time a to-do reminds you. A to-do without a day gets the next day

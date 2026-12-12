@@ -182,4 +182,25 @@ struct PageRepositoryTests {
         SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
         #expect(week.orderedBlocks.filter { $0.reminderTime != nil }.count == 4)
     }
+
+    /// Repeat samples join "Mi semana": one of each kind, each on a day its rule allows.
+    @Test func repeatSamplesCoverEachKind() throws {
+        let defaults = try #require(UserDefaults(suiteName: "jotfolk.tests.\(UUID().uuidString)"))
+        SampleContent.seed(using: repository)
+        SampleContent.seedDueDates(using: repository, today: .today())
+        for key in [SampleContent.seededKey, SampleContent.dueDatesKey, SampleContent.remindersKey] {
+            defaults.set(true, forKey: key)
+        }
+
+        SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
+        let week = try #require(repository.page(with: SampleContent.IDs.week))
+        let repeating = week.orderedBlocks.filter { $0.repeatRule != nil }
+        #expect(repeating.count == 4)
+        for block in repeating {
+            let rule = try #require(block.repeatRule)
+            let due = try #require(block.dueDay)
+            #expect(rule.matches(due))
+            #expect(due >= DueDay.today())
+        }
+    }
 }

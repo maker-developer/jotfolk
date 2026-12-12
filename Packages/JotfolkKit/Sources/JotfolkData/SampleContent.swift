@@ -16,6 +16,7 @@ public enum SampleContent {
     /// too, once.
     static let dueDatesKey = "jotfolk.didSeedSamples.dueDates.v1"
     static let remindersKey = "jotfolk.didSeedSamples.reminders.v1"
+    static let repeatsKey = "jotfolk.didSeedSamples.repeats.v1"
 
     enum IDs {
         static let start = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000101")!
@@ -25,6 +26,7 @@ public enum SampleContent {
         static let classTasks = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000105")!
         static let launchTasks = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000106")!
         static let reminders = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000107")!
+        static let repeats = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000108")!
     }
 
     /// Creates the sample pages once per install, then any add-on samples this install
@@ -53,6 +55,13 @@ public enum SampleContent {
                 seedReminders(using: repository, now: .now)
             }
             defaults.set(true, forKey: remindersKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: repeatsKey) {
+            if repository.page(with: IDs.repeats) == nil {
+                seedRepeats(using: repository, today: .today())
+            }
+            defaults.set(true, forKey: repeatsKey)
             changed = true
         }
         if changed { try? context.save() }
@@ -111,6 +120,7 @@ public enum SampleContent {
         w.add(.heading2, "Fechas y Hoy")
         w.add(.paragraph, "Ponle fecha a una tarea desde el menú … de la barra. La pestaña Hoy junta las tareas con fecha de todas tus páginas: vencidas, de hoy, de mañana y de los próximos días.", marks: [("Hoy", .bold)])
         w.add(.paragraph, "Desde el mismo menú puedes añadir un recordatorio, y el iPhone te avisa a esa hora el día de la tarea.")
+        w.add(.paragraph, "También puedes hacer que una tarea se repita cada día, entre semana, cada semana o cada mes. Al marcarla, pasa sola a su siguiente fecha.")
         w.add(.paragraph, "En Hoy, desliza una tarea hacia la izquierda para pasarla al día siguiente. Mira Mi semana para ver ejemplos.")
 
         w.add(.heading2, "Conectar páginas")
@@ -202,6 +212,31 @@ public enum SampleContent {
         w.task("Llamar al médico para pedir la cita", due: day(2), remind: .afternoon)
         w.task("Sacar la basura", due: day(3), remind: ReminderTime(hour: 20))
         w.add(.paragraph, "Para ponerle un recordatorio a otra tarea, elige Recordatorio en el menú … o toca su fecha.", marks: [("Recordatorio", .bold)])
+    }
+
+    // MARK: - Repeats
+
+    /// Repeating to-dos, added to "Mi semana" (or a page of their own if that one is gone):
+    /// one of each kind, so checking one off shows it moving to its next day.
+    @MainActor
+    static func seedRepeats(using repository: PageRepository, today: DueDay, calendar: Calendar = .current) {
+        let page: Page
+        if let week = repository.page(with: IDs.week), week.trashedAt == nil {
+            page = week
+        } else {
+            page = repository.createPage(title: "Rutinas", icon: "sync", uuid: IDs.repeats)
+            repository.setFavorite(page, true)
+        }
+
+        let w = Writer(page: page, repository: repository)
+        w.add(.heading2, "Se repiten")
+        w.add(.paragraph, "Al marcar una de estas tareas no se queda hecha: pasa sola a su siguiente fecha. Pruébalo con la primera.")
+        w.task("Tomar la vitamina", due: today, remind: .morning, repeats: .daily)
+        w.task("Repasar el Banco de preguntas 15 minutos", due: RepeatRule.weekdays.first(onOrAfter: today, calendar: calendar), repeats: .weekdays)
+        let sunday = RepeatRule.weekly(weekday: 1).first(onOrAfter: today, calendar: calendar)
+        w.task("Planear la semana", due: sunday, remind: ReminderTime(hour: 19), repeats: .weekly(weekday: 1))
+        w.task("Pagar la factura del teléfono", due: today.adding(days: 10, calendar: calendar), repeats: .monthly(day: 1))
+        w.add(.paragraph, "Para que otra tarea se repita, elige Repetir en el menú … o toca su fecha.", marks: [("Repetir", .bold)])
     }
 
     // MARK: - Medicine
@@ -497,12 +532,14 @@ private struct Writer {
         repository.insertPageLink(in: page, after: page.orderedBlocks.last, to: target)
     }
 
-    /// A to-do with a due date and, optionally, a reminder.
+    /// A to-do with a due date and, optionally, a reminder and a repeat (weekly and monthly
+    /// repeats take the due day's weekday or day of the month).
     @discardableResult
-    func task(_ text: String, due: DueDay, remind: ReminderTime? = nil, checked: Bool = false) -> Block {
+    func task(_ text: String, due: DueDay, remind: ReminderTime? = nil, repeats: RepeatRule? = nil, checked: Bool = false) -> Block {
         let block = add(.todo, text, checked: checked)
         repository.setDue(block, due)
         if let remind { repository.setReminder(block, remind) }
+        if let repeats { repository.setRepeat(block, repeats) }
         return block
     }
 }

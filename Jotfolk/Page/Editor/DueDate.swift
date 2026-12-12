@@ -3,7 +3,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-// Due dates and reminders on to-dos: how a date or time reads, the chip under a dated to-do,
+// Due dates, reminders and repeats on to-dos: how each reads, the chip under a dated to-do,
 // the quick choices, and the calendar and clock sheets.
 
 /// How a due day reads in the app: "Today", "Tomorrow", a weekday for the coming days, or
@@ -58,6 +58,70 @@ struct ReminderMenuItems: View {
     }
 }
 
+/// How a repeat reads: "Every Day", "Every Weekday", "Every Week", "Every Month".
+enum RepeatFormat {
+    enum Kind: CaseIterable {
+        case daily, weekdays, weekly, monthly
+
+        init(_ rule: RepeatRule) {
+            switch rule {
+            case .daily: self = .daily
+            case .weekdays: self = .weekdays
+            case .weekly: self = .weekly
+            case .monthly: self = .monthly
+            }
+        }
+
+        /// The rule for a to-do; weekly and monthly ones are set to its due day by the editor.
+        var rule: RepeatRule {
+            switch self {
+            case .daily: .daily
+            case .weekdays: .weekdays
+            case .weekly: .weekly(weekday: 1)
+            case .monthly: .monthly(day: 1)
+            }
+        }
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .daily: "Every Day"
+            case .weekdays: "Every Weekday"
+            case .weekly: "Every Week"
+            case .monthly: "Every Month"
+            }
+        }
+    }
+
+    static func label(for rule: RepeatRule) -> String {
+        switch Kind(rule) {
+        case .daily: String(localized: "Every Day")
+        case .weekdays: String(localized: "Every Weekday")
+        case .weekly: String(localized: "Every Week")
+        case .monthly: String(localized: "Every Month")
+        }
+    }
+}
+
+/// The repeat choices, shared by the editor's More menu and the chip's menu. The current one
+/// shows a check.
+struct RepeatMenuItems: View {
+    let block: Block
+    let editor: PageEditor
+
+    var body: some View {
+        let current = block.repeatRule.map(RepeatFormat.Kind.init)
+        ForEach(RepeatFormat.Kind.allCases, id: \.self) { kind in
+            Button { editor.setRepeat(kind.rule, for: block) } label: {
+                Label(kind.title, glyph: kind == current ? .check : .sync)
+            }
+        }
+        if block.repeatRule != nil {
+            Divider()
+            Button(role: .destructive) { editor.setRepeat(nil, for: block) } label: { Label("Don't Repeat", glyph: .minus) }
+        }
+    }
+}
+
 /// The quick due-date choices, shared by the editor's More menu and the chip's menu.
 struct DueDateMenuItems: View {
     let block: Block
@@ -80,8 +144,8 @@ struct DueDateMenuItems: View {
     }
 }
 
-/// The small date under a dated to-do, with its reminder time when it has one. Blue when the
-/// task is due today or overdue; tapping it offers the quick choices again.
+/// The small date under a dated to-do, with its reminder time and a repeat mark when it has
+/// them. Blue when the task is due today or overdue; tapping it offers the quick choices again.
 struct DueChip: View {
     let block: Block
     let due: DueDay
@@ -92,6 +156,7 @@ struct DueChip: View {
         let label = DueFormat.label(for: due, today: today)
         let isUrgent = !block.isChecked && due <= today
         let reminder = block.reminderTime.map(ReminderFormat.label(for:))
+        let repeats = block.repeatRule.map(RepeatFormat.label(for:))
         Menu {
             DueDateMenuItems(block: block, editor: editor)
             Divider()
@@ -99,6 +164,11 @@ struct DueChip: View {
                 ReminderMenuItems(block: block, editor: editor)
             } label: {
                 Label("Reminder", glyph: .bellClassic)
+            }
+            Menu {
+                RepeatMenuItems(block: block, editor: editor)
+            } label: {
+                Label("Repeat", glyph: .sync)
             }
         } label: {
             HStack(spacing: Theme.Space.xs) {
@@ -109,6 +179,10 @@ struct DueChip: View {
                         .padding(.leading, Theme.Space.xs)
                     Text(verbatim: reminder)
                 }
+                if repeats != nil {
+                    GlyphIcon(.sync, size: 13)
+                        .padding(.leading, Theme.Space.xs)
+                }
             }
             .font(.jfLabel)
             .foregroundStyle(isUrgent ? Theme.accent : Theme.graphite)
@@ -117,7 +191,7 @@ struct DueChip: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text("Due Date"))
-        .accessibilityValue(Text(reminder.map { "\(label), \($0)" } ?? label))
+        .accessibilityValue(Text([label, reminder, repeats].compactMap { $0 }.joined(separator: ", ")))
     }
 }
 

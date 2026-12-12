@@ -100,18 +100,34 @@ extension Block {
         }
     }
 
+    /// How often a dated to-do comes back, kept in the payload (`daily`, `weekly-2`, …).
+    public var repeatRule: RepeatRule? {
+        get { payloadValue.repeatRule.flatMap(RepeatRule.init(string:)) }
+        set {
+            var value = payloadValue
+            value.repeatRule = newValue?.string
+            payloadValue = value
+        }
+    }
+
     /// Every key the payload can hold. Writers go through `payloadValue` so that setting one
     /// key keeps the others.
     private struct Payload: Codable {
         var page: String?
         var due: String?
         var remind: String?
+        var repeatRule: String?
+
+        enum CodingKeys: String, CodingKey {
+            case page, due, remind
+            case repeatRule = "repeat"
+        }
     }
 
     private var payloadValue: Payload {
         get { (try? JSONDecoder().decode(Payload.self, from: payload)) ?? Payload() }
         set {
-            if newValue.page == nil && newValue.due == nil && newValue.remind == nil {
+            if newValue.page == nil && newValue.due == nil && newValue.remind == nil && newValue.repeatRule == nil {
                 payload = Data()
             } else {
                 payload = (try? JSONEncoder().encode(newValue)) ?? Data()

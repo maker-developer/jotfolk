@@ -97,6 +97,11 @@ struct EditorToolbar: View {
                 } label: {
                     Label("Reminder", glyph: .bellClassic)
                 }
+                Menu {
+                    RepeatMenuItems(block: block, editor: editor)
+                } label: {
+                    Label("Repeat", glyph: .sync)
+                }
                 Divider()
             }
             Button { editor.redo() } label: { Label("Redo", glyph: .redo) }
