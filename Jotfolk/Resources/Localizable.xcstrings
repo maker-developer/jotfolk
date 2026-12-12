@@ -726,6 +726,16 @@
           }
         }
       }
+    },
+    "Back": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atrás"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

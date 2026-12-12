@@ -132,8 +132,10 @@ extension View {
             switch route {
             case .page(let id):
                 PageDetail(id: id)
+                    .glyphBackButton()
             case .trash:
                 TrashView()
+                    .glyphBackButton()
             }
         }
     }
