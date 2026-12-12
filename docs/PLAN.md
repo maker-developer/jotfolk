@@ -1,6 +1,6 @@
 # Jotfolk: plan de producto y técnico
 
-> Versión 0.1 · 12 de diciembre de 2026 · Borrador para aprobar antes de escribir código.
+> Versión 0.2 · 12 de diciembre de 2026 · Decisiones tomadas en la sección 9.
 > Idioma: documento en español; el código, los identificadores y los comentarios irán en inglés.
 
 ---
@@ -14,8 +14,7 @@
   PencilKit, PDFKit y TextKit 2. Sin servidor propio y sin cuentas.
 - **MVP (5 partes):** proyecto base → editor de bloques → bases de datos (tabla + tablero) →
   lienzo dentro de la página → sincronización con iCloud.
-- **Qué necesito de ti antes de empezar:** las respuestas de la sección 9. Hay tres que bloquean:
-  Mac con Xcode, cuenta de Apple Developer y versión mínima de sistema.
+- **Estado:** decisiones principales tomadas (sección 9). Siguiente paso: parte 1 en cuanto el Mac esté conectado a la sesión.
 
 ---
 
@@ -284,7 +283,7 @@ Cada parte termina con algo que puedes **abrir en el simulador y probar** con un
 | **2. Editor de bloques** | Párrafo, títulos 1-3, listas con viñetas y numeradas, tareas, cita, separador, código, toggle. Intro parte bloque, Borrar une, Tab sangra. Menú `/`, atajos Markdown, negrita/cursiva/tachado/código/enlace, arrastrar bloques, deshacer/rehacer. | **L** (la parte más delicada) | Escribir unos apuntes completos solo con teclado; deshacer; reordenar; reabrir. |
 | **3. Bases de datos** | Crear base de datos (página completa o insertada en otra), propiedades: texto, número, fecha, estado, selección, etiquetas, casilla, URL (relación al final de esta parte o en la 7). Vista **tabla** (editar celdas, añadir columnas) y **tablero** (agrupar por estado o selección, arrastrar tarjetas). Filtros y orden simples. Abrir fila como página. | **L** | Montar una base de datos "Tareas" con estado y fecha, pasar tarjetas de columna, filtrar por etiqueta. |
 | **4. Lienzo** | Bloque lienzo en la página, `PKToolPicker`, alto ajustable, cuatro papeles, pantalla completa, miniatura, dibujo con dedo en iPhone, solo lectura en Mac. | **M** | Dibujar en una página entre dos párrafos, alargar el lienzo, reabrir. En simulador se dibuja con el ratón; la presión real requiere un iPad. |
-| **5. iCloud** | Contenedor CloudKit, activar sincronización, inicializar esquema de desarrollo, indicador de estado, primera ejecución sin duplicar datos de ejemplo, prueba con dos dispositivos/simuladores, guía para pasar el esquema a producción. | **M** | Misma cuenta de iCloud en dos simuladores (o simulador + tu iPhone): crear en uno, ver en el otro; editar sin conexión y reconectar. |
+| **5. iCloud** (requiere cuenta de pago; al final) | Contenedor CloudKit, activar sincronización, inicializar esquema de desarrollo, indicador de estado, primera ejecución sin duplicar datos de ejemplo, prueba con dos dispositivos/simuladores, guía para pasar el esquema a producción. | **M** | Misma cuenta de iCloud en dos simuladores (o simulador + tu iPhone): crear en uno, ver en el otro; editar sin conexión y reconectar. |
 
 ### Después del MVP
 
@@ -326,22 +325,15 @@ Ver [`BRAND.md`](BRAND.md) y la carpeta [`../brand`](../brand).
 
 ---
 
-## 9. Lo que necesito que me digas ahora
+## 9. Decisiones
 
-**Bloquean el inicio:**
-
-1. **¿Tienes un Mac con Xcode 26 (o posterior)?** ¿Puedes conectarlo a esta sesión (Remote Control en la app de Claude
-   para escritorio) para que yo compile y pruebe en el simulador? Ahorra mucho saldo en idas y vueltas.
-2. **¿Tienes cuenta de Apple Developer de pago (99 €/año)?** Hace falta para iCloud/CloudKit (parte 5), incluso en el simulador.
-   Las partes 1 a 4 funcionan sin ella.
-3. **Versión mínima:** ¿aceptas **iOS/iPadOS/macOS 26** (mi recomendación) o mantenemos iOS 18 / macOS 15?
-
-**Definen detalles:**
-
-4. **Glyphfolk:** ¿me pasas su web o sus recursos? Necesito el color principal, la tipografía, la retícula de los iconos
-   (p. ej. 24 px, trazo 1,5 px) y el formato (SVG, símbolos personalizados de SF Symbols…). Con eso ajusto la identidad
-   para que haga familia de verdad.
-5. **Compartir y colaborar:** ¿lo quieres en el primer año? Si sí, conviene usar **Core Data** en lugar de SwiftData desde el principio.
-6. **Idiomas de la app:** propongo **español e inglés** desde la parte 1 (los textos en un catálogo de cadenas; cuesta casi nada hacerlo al principio).
-7. **Identificador:** propongo `com.jotfolk.app` y el contenedor `iCloud.com.jotfolk.app`. ¿Tienes ya un nombre de equipo/empresa en Apple?
-8. **Modelo de negocio** (no bloquea, pero orienta): gratis, pago único o suscripción con prueba. Afecta a qué funciones van en una versión gratuita.
+| # | Tema | Decisión |
+|---|---|---|
+| 1 | Mac y Xcode | Hay Mac con Xcode 26 y 27. Se conecta a la sesión con Remote Control para compilar y probar en el simulador. |
+| 2 | Cuenta de Apple | Cuenta gratuita por ahora. Las partes 1 a 4 funcionan en el simulador (y en un dispositivo propio, con perfiles de 7 días). **La sincronización con iCloud necesita la cuenta de pago**, así que la parte 5 se deja para el final y se activa cuando el producto lo merezca. El código se escribe desde el principio preparado para ella. |
+| 3 | Versión mínima | iOS / iPadOS / macOS 26. |
+| 4 | Glyphfolk | Recursos revisados. Iconos de línea fina (24 × 24, trazo 1,5), azul `#2B3BFF`, Geist. Ver `BRAND.md`. |
+| 5 | Compartir y colaborar | Sin decidir; no entra en el MVP. Se mantiene SwiftData detrás de repositorios para poder pasar a Core Data si hace falta. |
+| 6 | Idiomas | Español e inglés desde la parte 1 (catálogo de cadenas). |
+| 7 | Identificadores | `com.jotfolk.app` · contenedor `iCloud.com.jotfolk.app` (este último cuando haya cuenta de pago). |
+| 8 | Modelo de negocio | Se decide más adelante; primero se construye el producto. |

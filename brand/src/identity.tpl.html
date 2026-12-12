@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Identidad de Jotfolk</title>
+<meta name="claude:search" content="Guía de identidad visual de Jotfolk, app de apuntes y productividad para iPhone, iPad y Mac de los creadores de Glyphfolk. Muestra el símbolo y el icono de app, la familia con Glyphfolk, colores papel, tinta y azul, tipografía Geist y SF Pro, iconos de línea fina y maquetas de pantallas con texto, escritura a mano, tablas y tableros. Es un brand book o manual de marca.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Caveat:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--page:light-dark(#FBFAF7,#131312);--side:light-dark(#F3F1EC,#1A1A18);--well:light-dark(#ECE9E2,#252522);
+--line:light-dark(#E4E1D9,#2E2D2A);--ink:light-dark(#0E0E0C,#EEECE7);--ink2:light-dark(#3B3A36,#CFCBC2);
+--mut:light-dark(#74716A,#9C978C);--acc:light-dark(#2B3BFF,#7C87FF);--accs:light-dark(#2B3BFF14,#7C87FF22);
+--mark:light-dark(#F6E36B,#6B5F1C);--card:light-dark(#FFFFFF,#1C1C1A);
+--sand:light-dark(#EDE6D6,#3A3427);--sage:light-dark(#DDEAD8,#24342A);--sky:light-dark(#DCE5F8,#1F2B45);
+--lav:light-dark(#E6E1F7,#2E2944);--rose:light-dark(#F6E0E5,#432A31);--peach:light-dark(#F8E4D2,#45321F);
+--mint:light-dark(#D7EFE8,#1E3A33);--mist:light-dark(#E8E6E1,#2C2B28);
+--ui:-apple-system,BlinkMacSystemFont,"SF Pro Text","Geist",system-ui,sans-serif;
+--br:"Geist",-apple-system,system-ui,sans-serif;--mono:"Geist Mono",ui-monospace,"SF Mono",monospace;
+--hand:"Caveat","Bradley Hand",cursive}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+.lt{color-scheme:light}.dk{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--page);color:var(--ink);font:16px/1.55 var(--br);overflow-x:clip;-webkit-font-smoothing:antialiased}
+html{scroll-padding-top:72px}
+svg.i{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em}
+.band{padding-block:clamp(40px,6vw,96px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:var(--br);letter-spacing:-.02em;margin:0}
+h2{font-size:clamp(30px,4vw,48px);line-height:1.05;font-weight:600;margin-bottom:12px}
+.lead{color:var(--mut);font-size:17px;max-width:60ch;margin:0 0 36px}
+.mut{color:var(--mut)}
+.scroll{overflow-x:auto}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--page) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:20px;height:60px;padding-inline:max(5vw,16px);max-width:none}
+.top nav{display:flex;gap:4px;overflow-x:auto;margin-left:auto;font-size:14px}
+.top nav a{color:var(--ink2);text-decoration:none;padding:7px 12px;border-radius:999px;white-space:nowrap}
+.top nav a:hover{background:var(--well)}
+.lock{display:inline-flex;align-items:center;gap:.42em;font:700 22px/1 var(--br);letter-spacing:-.01em;color:var(--ink);text-decoration:none}
+.lock svg{width:1.1em;height:1.1em}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(28px,4vw,64px);align-items:center}
+.hero h1{font-size:clamp(38px,5vw,60px);line-height:1.02;font-weight:600;margin:18px 0 18px}
+.hero p{font-size:17px;color:var(--ink2);max-width:40ch;margin:0 0 24px}
+.by{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:6px 12px 6px 8px;background:var(--card)}
+.by svg{width:18px;height:18px}
+.facts{display:flex;flex-wrap:wrap;gap:8px}
+.facts span{font-size:14px;padding:6px 12px;border-radius:999px;background:var(--side);color:var(--ink2)}
+
+/* devices */
+.ipad{background:#0E0E0C;border-radius:38px;padding:13px;box-shadow:0 40px 80px -40px rgba(14,14,12,.45),0 0 0 1px #2a2a28 inset}
+.ipad .scr{border-radius:26px;overflow:hidden;background:var(--page);display:grid;grid-template-columns:minmax(0,218px) minmax(0,1fr);height:clamp(500px,48vw,620px);font-family:var(--ui);color:var(--ink);position:relative}
+.sb{background:var(--side);border-right:1px solid var(--line);padding:10px 10px 12px;display:flex;flex-direction:column;font-size:13.5px;overflow:hidden}
+.stat{display:flex;justify-content:space-between;align-items:center;font:600 12px var(--ui);padding:6px 10px 8px;color:var(--ink)}
+.stat .r{display:flex;gap:5px;align-items:center}
+.ws{display:flex;align-items:center;gap:8px;font-weight:600;padding:6px 8px 10px;font-size:14px}
+.ws .tile{width:22px;height:22px;border-radius:6px;background:var(--card);box-shadow:0 0 0 1px var(--line);display:grid;place-items:center}
+.ws .tile svg{width:15px;height:15px}
+.ws svg.i:last-child{margin-left:auto;color:var(--mut)}
+.srch{display:flex;align-items:center;gap:7px;background:var(--card);box-shadow:0 0 0 1px var(--line);border-radius:9px;padding:6px 8px;color:var(--mut);margin-bottom:10px}
+.srch kbd{margin-left:auto;font:500 11px var(--mono);color:var(--mut)}
+.nv{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nv svg.i{color:var(--mut)}
+.nv.on{background:var(--well);color:var(--ink);font-weight:600}
+.nv.on svg.i{color:var(--acc)}
+.nv.in{padding-left:26px}
+.nv .chev{width:12px;height:12px;margin-right:-4px;margin-left:-14px}
+.sec{font-size:12px;color:var(--mut);padding:14px 8px 4px;font-weight:500}
+.sbf{margin-top:auto;display:flex;align-items:center;gap:7px;font-size:12px;color:var(--mut);padding:10px 8px 0;border-top:1px solid var(--line)}
+.sbf .dot{width:7px;height:7px;border-radius:50%;background:#30A46C}
+.main{display:flex;flex-direction:column;overflow:hidden;position:relative}
+.tb{display:flex;align-items:center;gap:12px;padding:10px 18px;color:var(--mut);font-size:13px;border-bottom:1px solid transparent}
+.tb .crumb{display:flex;align-items:center;gap:4px;color:var(--mut)}
+.tb .crumb b{color:var(--ink);font-weight:500}
+.tb .r{margin-left:auto;display:flex;gap:14px;align-items:center}
+.doc{padding:18px clamp(18px,5vw,64px) 90px;max-width:640px;margin:0 auto;width:100%;overflow:hidden;font-size:15px;line-height:1.6}
+.pico{width:46px;height:46px;border-radius:12px;background:var(--sage);display:grid;place-items:center;margin-bottom:12px;color:#2E5A3A}
+.dk .pico{color:#BFE3C8}
+.pico svg.i{width:26px;height:26px}
+.doc h3{font:700 clamp(24px,2.6vw,30px)/1.15 var(--ui);letter-spacing:-.02em;margin-bottom:10px}
+.props{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-bottom:16px}
+.props span{display:inline-flex;align-items:center;gap:6px}
+.doc p{margin:0 0 10px}
+.doc h4{font:650 18px/1.3 var(--ui);margin:18px 0 6px;letter-spacing:-.01em}
+.doc ul{margin:0 0 10px;padding-left:22px}
+.doc li::marker{color:var(--mut)}
+.hl{background:var(--mark);border-radius:3px;padding:0 3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.canvas{position:relative;margin:14px -10px 14px;border-radius:14px;background-color:var(--card);box-shadow:0 0 0 1px var(--line);background-image:radial-gradient(color-mix(in srgb,var(--mut) 45%,transparent) 1px,transparent 1.3px);background-size:18px 18px;background-position:9px 9px}
+.canvas svg.d{display:block;width:100%;height:auto}
+.canvas .grab{position:absolute;left:50%;bottom:5px;width:36px;height:4px;margin-left:-18px;border-radius:9px;background:var(--line)}
+.canvas .lbl{position:absolute;top:8px;left:10px;display:flex;align-items:center;gap:5px;font-size:12px;color:var(--mut);background:var(--card);padding:2px 8px 2px 6px;border-radius:7px;box-shadow:0 0 0 1px var(--line)}
+.callout{display:flex;gap:10px;background:var(--side);border-radius:12px;padding:12px 14px;margin:12px 0;font-size:14.5px}
+.callout svg.i{color:var(--acc);margin-top:3px}
+.todo{display:flex;align-items:center;gap:9px;margin:5px 0}
+.cb{width:17px;height:17px;border-radius:5px;box-shadow:inset 0 0 0 1.5px var(--mut);flex:none;display:grid;place-items:center}
+.cb.on{background:var(--acc);box-shadow:none;color:#fff}
+.cb.on svg.i{width:12px;height:12px;stroke-width:2.4}
+.todo s{color:var(--mut)}
+.pal{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:7px 10px;border-radius:999px;background:color-mix(in srgb,var(--card) 82%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 12px 30px -12px rgba(14,14,12,.35),0 0 0 1px var(--line);color:var(--ink2);white-space:nowrap}
+.pal .t{width:34px;height:34px;border-radius:50%;display:grid;place-items:center}
+.pal .t.on{background:var(--accs);color:var(--acc)}
+.pal .t svg.i{width:19px;height:19px}
+.pal .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.pal .c{width:18px;height:18px;border-radius:50%;margin:0 3px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.pal .c.on{box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--acc)}
+
+/* family */
+.fam{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.fcard{border-radius:24px;padding:clamp(24px,4vw,48px);display:flex;flex-direction:column;gap:28px;min-height:340px}
+.fcard.g{background:#0E0E0C;color:#F3F1EC}
+.fcard.j{background:#F3F1EC;color:#0E0E0C;box-shadow:0 0 0 1px #E4E1D9}
+.fcard .big{width:clamp(96px,12vw,140px);height:auto}
+.fcard .wm{font:700 clamp(30px,3.6vw,44px)/1 var(--br);letter-spacing:-.01em;display:flex;align-items:center;gap:.4em}
+.fcard .wm svg{width:1.05em;height:1.05em}
+.fcard p{margin:0;opacity:.72;max-width:36ch}
+.fcard .tag{margin-top:auto;font:500 13px var(--mono);opacity:.6}
+.rules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:28px}
+.rules div{border-top:1px solid var(--line);padding-top:14px}
+.rules b{display:block;font-size:22px;font-weight:600;letter-spacing:-.01em}
+.rules span{color:var(--mut);font-size:14px}
+
+/* symbol */
+.sym{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px}
+.cons{background:var(--card);border-radius:24px;box-shadow:0 0 0 1px var(--line);padding:24px;display:grid;place-items:center}
+.cons svg{width:100%;max-width:380px;height:auto}
+.icons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.ai{display:flex;flex-direction:column;align-items:center;gap:10px;background:var(--side);border-radius:20px;padding:22px 12px 16px;font-size:14px;color:var(--mut)}
+.ai svg{width:min(120px,80%);height:auto;filter:drop-shadow(0 10px 18px rgba(14,14,12,.18))}
+.sizes{grid-column:1/-1;display:flex;align-items:flex-end;justify-content:center;flex-wrap:wrap;gap:22px;background:var(--side);border-radius:20px;padding:22px;font-size:13px;color:var(--mut)}
+.sizes figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.alt{grid-column:1/-1;display:flex;align-items:center;gap:20px;border:1px dashed var(--line);border-radius:20px;padding:18px 22px}
+.alt svg{width:64px;height:64px;flex:none}
+.alt p{margin:0;font-size:15px;color:var(--ink2)}
+
+/* color */
+.sw{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.s{border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px var(--line);background:var(--card)}
+.s .pair{display:grid;grid-template-columns:1fr 1fr;height:110px}
+.s .pair i{display:block}
+.s p{margin:0;padding:12px 14px;font-size:15px;font-weight:500}
+.s p span{display:block;font:400 12.5px/1.5 var(--mono);color:var(--mut)}
+.s.wide{grid-column:span 2}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:2px 9px;font:500 13.5px/1.6 var(--ui);color:var(--ink)}
+.chip .dt{width:7px;height:7px;border-radius:50%}
+.chips .lbl{font-size:13px;color:var(--mut);margin-right:6px}
+
+/* type */
+.type{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.tc{border-radius:20px;padding:24px 26px;background:var(--side);display:flex;flex-direction:column;gap:6px}
+.tc small{color:var(--mut);font-size:13px}
+.tc .big{font-size:clamp(38px,5vw,56px);line-height:1.02;letter-spacing:-.02em;margin:10px 0 8px}
+.tc .abc{font-size:15px;color:var(--ink2);overflow-wrap:anywhere}
+.scale{margin-top:20px;border-top:1px solid var(--line)}
+.scale>div{display:grid;grid-template-columns:110px minmax(0,1fr) 70px;gap:16px;align-items:baseline;padding:12px 0;border-bottom:1px solid var(--line);font-family:var(--ui)}
+.scale>div>span:first-child,.scale>div>span:last-child{font:400 13px var(--mono);color:var(--mut)}
+.scale>div>span:last-child{text-align:right}
+
+/* icon grid */
+.ig{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}
+.ig div{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 6px 12px;border-radius:14px;background:var(--side);font:400 12px var(--mono);color:var(--mut);text-align:center}
+.ig svg.i{width:28px;height:28px;color:var(--ink)}
+.ig div.on svg.i{color:var(--acc)}
+.isz{display:flex;flex-wrap:wrap;gap:28px;align-items:center;margin-top:22px;color:var(--mut);font-size:14px}
+.isz span{display:inline-flex;align-items:center;gap:10px}
+
+/* screens */
+.screens{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+.mac{border-radius:14px;overflow:hidden;background:var(--page);box-shadow:0 40px 80px -40px rgba(14,14,12,.45),0 0 0 1px var(--line);font-family:var(--ui);display:grid;grid-template-columns:minmax(0,210px) minmax(0,1fr);min-height:520px;color:var(--ink)}
+.mac .sb{padding-top:12px}
+.lights{display:flex;gap:8px;padding:2px 8px 16px}
+.lights i{width:12px;height:12px;border-radius:50%;display:block}
+.db{padding:22px clamp(16px,3vw,40px);overflow:hidden}
+.db .hd{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.db .hd h3{font:700 26px/1.2 var(--ui);letter-spacing:-.02em}
+.db .hd .pico{margin:0;width:36px;height:36px;border-radius:10px;background:var(--sky);color:#24407A}
+.dk .db .hd .pico,.db .hd .pico{color:var(--ink)}
+.db .hd .pico svg.i{width:20px;height:20px}
+.db .desc{color:var(--mut);font-size:14px;margin:0 0 16px}
+.vbar{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);margin-bottom:0;flex-wrap:wrap}
+.vt{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;font-size:13.5px;color:var(--mut);border-bottom:2px solid transparent;margin-bottom:-1px}
+.vt.on{color:var(--ink);border-color:var(--ink);font-weight:500}
+.vbar .r{margin-left:auto;display:flex;gap:6px;align-items:center;padding-bottom:6px}
+.btn{display:inline-flex;align-items:center;gap:6px;font:500 13.5px var(--ui);padding:6px 11px;border-radius:8px;color:var(--ink2);background:transparent;border:0}
+.btn.p{background:var(--acc);color:#fff}
+.btn.o{box-shadow:inset 0 0 0 1px var(--line);background:var(--card)}
+table.t{width:100%;border-collapse:collapse;font-size:14px;min-width:620px}
+table.t th{font-weight:500;color:var(--mut);text-align:left;font-size:13px;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.t th svg.i{margin-right:6px}
+table.t td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.t td:first-child{font-weight:500}
+table.t td:first-child svg.i{color:var(--mut);margin-right:8px}
+table.t tr.sel td{background:var(--accs)}
+.tfoot{display:flex;justify-content:space-between;color:var(--mut);font-size:13px;padding:10px}
+.phones{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;align-items:flex-start}
+.phone{width:300px;max-width:100%;background:#0E0E0C;border-radius:50px;padding:11px;box-shadow:0 40px 80px -40px rgba(14,14,12,.5),0 0 0 1px #2a2a28 inset}
+.phone .scr{border-radius:40px;overflow:hidden;background:var(--page);height:620px;font-family:var(--ui);color:var(--ink);position:relative;display:flex;flex-direction:column}
+.isl{position:absolute;top:10px;left:50%;width:96px;height:28px;margin-left:-48px;background:#000;border-radius:20px}
+.phone .stat{padding:15px 26px 0;font-size:14px}
+.pbody{padding:16px 18px 100px;overflow:hidden;flex:1}
+.lt-title{font:700 30px/1.1 var(--ui);letter-spacing:-.02em;margin:14px 0 14px}
+.jot{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;box-shadow:0 0 0 1px var(--line);padding:12px 14px;color:var(--mut);font-size:15px}
+.jot svg.i:last-child{margin-left:auto;color:var(--acc)}
+.ph-h{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--mut);margin:20px 0 8px;font-weight:500}
+.rec{display:flex;gap:10px;overflow:hidden}
+.rc{flex:none;width:118px;border-radius:14px;background:var(--card);box-shadow:0 0 0 1px var(--line);overflow:hidden;font-size:13px;font-weight:500}
+.rc .th{height:52px;display:grid;place-items:center;background:var(--side)}
+.rc .th svg.i{width:24px;height:24px;color:var(--mut)}
+.rc p{margin:0;padding:8px 10px;line-height:1.3}
+.rc p span{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.tk{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.tk .chip{margin-left:auto;font-size:12px}
+.rev{display:flex;align-items:center;gap:12px;margin-top:16px;padding:14px;border-radius:16px;background:var(--accs);font-size:14px}
+.rev svg.i{width:26px;height:26px;color:var(--acc)}
+.rev b{display:block;font-size:15px}
+.rev .btn{margin-left:auto}
+.tabbar{position:absolute;left:14px;right:14px;bottom:22px;display:flex;align-items:center;gap:8px}
+.tabbar .pill{flex:1;display:flex;justify-content:space-around;padding:9px 6px;border-radius:999px;background:color-mix(in srgb,var(--card) 80%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 10px 24px -10px rgba(0,0,0,.3),0 0 0 1px var(--line);color:var(--mut);font-size:10.5px}
+.tabbar .pill span{display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabbar .pill span.on{color:var(--acc)}
+.tabbar .pill svg.i{width:22px;height:22px}
+.fab{width:52px;height:52px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;box-shadow:0 10px 24px -8px rgba(43,59,255,.6)}
+.fab svg.i{width:24px;height:24px;stroke-width:2}
+.homebar{position:absolute;bottom:8px;left:50%;width:120px;height:5px;margin-left:-60px;border-radius:9px;background:var(--ink);opacity:.85}
+.nb{display:flex;align-items:center;justify-content:space-between;color:var(--acc);font-size:15px;margin-top:8px}
+.nb span{display:flex;align-items:center;gap:2px}
+.seg{display:flex;gap:4px;background:var(--well);border-radius:10px;padding:3px;margin:12px 0 14px;font-size:13px}
+.seg span{flex:1;text-align:center;padding:5px 0;border-radius:8px;color:var(--mut);display:flex;align-items:center;justify-content:center;gap:5px}
+.seg span.on{background:var(--card);color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.cols{display:flex;gap:10px;overflow:hidden}
+.col{flex:none;width:200px}
+.col h5{display:flex;align-items:center;gap:6px;font-size:13px;margin:0 0 8px;font-weight:500}
+.col h5 em{font-style:normal;color:var(--mut);font-weight:400}
+.kc{background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line);padding:11px 12px;margin-bottom:8px;font-size:14px;font-weight:500;line-height:1.35}
+.kc .m{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:var(--mut);font-weight:400}
+.kc .m .chip{font-size:12px;padding:0 7px}
+.kc .bar{height:4px;border-radius:4px;background:var(--well);margin-top:10px;overflow:hidden}
+.kc .bar i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.kc.drag{transform:rotate(-2deg);box-shadow:0 14px 28px -10px rgba(0,0,0,.5),0 0 0 1px var(--acc)}
+.cap{text-align:center;font-size:14px;color:var(--mut);margin-top:12px}
+
+/* components */
+.comp{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px}
+.panel{background:var(--side);border-radius:22px;padding:22px;display:flex;flex-direction:column}.panel .menu{margin:auto 0}
+.panel h3{font-size:15px;font-weight:500;color:var(--mut);margin-bottom:14px;letter-spacing:0}
+.menu{background:var(--card);border-radius:14px;box-shadow:0 18px 40px -16px rgba(14,14,12,.3),0 0 0 1px var(--line);padding:6px;font-family:var(--ui);max-width:330px}
+.menu .q{padding:8px 10px;font-size:14px;color:var(--ink);border-bottom:1px solid var(--line);margin-bottom:4px}
+.menu .q b{color:var(--acc);font-weight:500}
+.menu .g{font-size:12px;color:var(--mut);padding:8px 10px 4px}
+.menu .o{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:9px;font-size:14px}
+.menu .o .ic{width:30px;height:30px;border-radius:8px;background:var(--side);display:grid;place-items:center;color:var(--ink2)}
+.menu .o small{display:block;color:var(--mut);font-size:12px;line-height:1.3}
+.menu .o kbd{margin-left:auto;font:400 11.5px var(--mono);color:var(--mut)}
+.menu .o.on{background:var(--accs)}
+.menu .o.on .ic{background:var(--acc);color:#fff}
+.blocks{font-family:var(--ui);font-size:15px;background:var(--page);border-radius:16px;box-shadow:0 0 0 1px var(--line);padding:20px 22px;margin-bottom:16px}
+.blocks blockquote{margin:10px 0;padding:2px 0 2px 14px;border-left:2px solid var(--ink);color:var(--ink2)}
+.blocks pre{margin:10px 0;background:var(--side);border-radius:10px;padding:12px 14px;font:13px/1.6 var(--mono);color:var(--ink2)}
+.blocks .tg{display:flex;align-items:center;gap:6px;font-weight:500;margin:6px 0}
+.blocks .tg svg.i{color:var(--mut)}
+.blocks .handle{display:flex;align-items:center;gap:8px;margin-left:-26px}
+.blocks .handle i{width:18px;color:var(--mut);font-style:normal;letter-spacing:-2px;font-size:13px;opacity:.7}
+.prow{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px;align-items:center;font-family:var(--ui);font-size:14px;padding:6px 0}
+.prow>span:first-child{display:flex;align-items:center;gap:8px;color:var(--mut)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btns .btn{padding:9px 14px;font-size:14px;border-radius:10px}
+.btns .btn.g{box-shadow:none;color:var(--ink2)}
+
+/* principles */
+.pr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.pr div{border-top:2px solid var(--ink);padding-top:16px}
+.pr h3{font-size:22px;font-weight:600;margin-bottom:8px}
+.pr p{margin:0;color:var(--ink2)}
+.voice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:36px}
+.voice div{background:var(--side);border-radius:16px;padding:16px 18px;font-size:15px}
+.voice small{display:block;color:var(--mut);font-size:13px;margin-bottom:4px}
+.voice q{quotes:"«" "»"}
+footer.band{border-top:1px solid var(--line);color:var(--mut);font-size:14px;padding-block:32px}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center}
+
+@media(max-width:980px){.hero,.sym,.comp{grid-template-columns:minmax(0,1fr)}.rules{grid-template-columns:repeat(2,minmax(0,1fr))}.sw{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:980px){.ig{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:760px){.ig{grid-template-columns:repeat(4,minmax(0,1fr))}.fam,.type,.pr,.voice{grid-template-columns:minmax(0,1fr)}.ipad .scr{grid-template-columns:minmax(0,1fr)}.ipad .sb{display:none}.mac{grid-template-columns:minmax(0,1fr)}.mac .sb{display:none}.icons{grid-template-columns:repeat(3,minmax(0,1fr))}.top nav{display:none}.scale>div{grid-template-columns:80px minmax(0,1fr)}.scale>div>span:last-child{display:none}.s.wide{grid-column:auto}}
+@media(max-width:480px){.ipad{padding:8px;border-radius:26px}.ipad .scr{border-radius:19px;height:560px}.pal .c,.pal .sep,.pal .t:nth-last-child(-n+2){display:none}.rules{grid-template-columns:minmax(0,1fr)}.sw{grid-template-columns:minmax(0,1fr)}.icons{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <a class="lock" href="#top">{{JOT}}Jotfolk</a>
+  <nav class="scroll" aria-label="Secciones">
+    <a href="#familia">Familia</a><a href="#simbolo">Símbolo</a><a href="#color">Color</a><a href="#tipografia">Tipografía</a><a href="#iconos">Iconos</a><a href="#pantallas">Pantallas</a><a href="#componentes">Componentes</a><a href="#principios">Principios</a>
+  </nav>
+</div></header>
+
+<section class="band" id="top"><div class="wrap hero">
+  <div>
+    <span class="by">{{GLY}}De los creadores de Glyphfolk</span>
+    <h1>Glyphfolk es la tinta. Jotfolk, el papel.</h1>
+    <p>Jotfolk es una app de apuntes y trabajo para iPhone, iPad y Mac. En una misma página conviven el texto en bloques y la escritura a mano con Apple Pencil. Su identidad es calmada y tipográfica, con mucho aire y los iconos de línea fina de Glyphfolk.</p>
+    <div class="facts"><span>Sin conexión primero</span><span>iCloud, sin cuentas</span><span>Apple Pencil</span><span>Bases de datos</span></div>
+  </div>
+
+  <div class="ipad" role="img" aria-label="Maqueta de Jotfolk en iPad: barra lateral con páginas y una página de apuntes de biología con texto, un dibujo a mano de una célula y la paleta del lápiz">
+    <div class="scr">
+      <aside class="sb">
+        <div class="stat"><span>9:41</span><span class="r">{{WIFI}}{{BATT}}</span></div>
+        <div class="ws"><span class="tile">{{JOTS}}</span>Mis apuntes{{sidebar}}</div>
+        <div class="srch">{{search}}Buscar<kbd>⌘K</kbd></div>
+        <div class="nv">{{home}}Inicio</div>
+        <div class="nv">{{clock}}Recientes</div>
+        <div class="nv">{{star}}Favoritos</div>
+        <div class="sec">Páginas</div>
+        <div class="nv">{{chevron-down:chev}}{{book}}Biología</div>
+        <div class="nv in on">{{file-text}}Tema 4 · La célula</div>
+        <div class="nv in">{{calendar-check}}Exámenes</div>
+        <div class="nv in">{{flashcards}}Tarjetas</div>
+        <div class="nv">{{chevron-right:chev}}{{notebook-pen}}Trabajo de fin de grado</div>
+        <div class="nv">{{chevron-right:chev}}{{kanban}}Tareas</div>
+        <div class="nv">{{chevron-right:chev}}{{users}}Reuniones</div>
+        <div class="sec">Más</div>
+        <div class="nv">{{layout}}Plantillas</div>
+        <div class="nv">{{trash}}Papelera</div>
+        <div class="sbf"><span class="dot"></span>Sincronizado con iCloud</div>
+      </aside>
+      <div class="main">
+        <div class="tb"><span class="crumb">Biología {{chevron-right}} <b>Tema 4 · La célula</b></span><span class="r">{{star}}{{share}}{{more-horizontal}}</span></div>
+        <div class="doc">
+          <div class="pico">{{book}}</div>
+          <h3>Tema 4 · La célula</h3>
+          <div class="props"><span>{{tag}}<span class="chip" style="background:var(--sage)">Biología</span></span><span>{{calendar}}Examen el 19 dic</span><span>{{clock}}Editado hace 5 min</span></div>
+          <p>La célula es la <span class="hl">unidad básica de la vida</span>. Las eucariotas tienen un núcleo definido y orgánulos rodeados de membrana.</p>
+          <div class="canvas">
+            <span class="lbl">{{pen-nib}}Lienzo</span>
+            <svg class="d" viewBox="0 0 520 210" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M300 54c42 0 58 6 74 4" stroke="#F6E36B" stroke-width="16" opacity=".7"/>
+              <g stroke="var(--acc)">
+                <path d="M84 108c-4-44 46-74 112-72 70 2 118 30 116 76-2 44-50 70-118 68-66-2-106-28-110-72z" stroke-width="2.6"/>
+                <path d="M88 104c2-34 40-58 100-60" stroke-width="1.2" opacity=".5"/>
+                <path d="M150 104c0-20 18-32 38-30 22 2 34 16 32 34-2 20-18 30-38 28-20-1-32-14-32-32z" stroke-width="2.3"/>
+                <circle cx="186" cy="104" r="8" stroke-width="2"/>
+                <path d="M246 66c14-8 34-6 40 6 6 13-6 24-22 24-18 0-28-16-18-30z" stroke-width="2.2"/>
+                <path d="M254 74c4 6 8-6 12 0s8-6 12 0" stroke-width="1.6"/>
+                <path d="M230 132c10 6 22 6 32-2M236 146c10 4 18 2 26-4" stroke-width="1.8"/>
+                <path d="M120 140c4 2 6 6 4 10M112 80c6-4 10-2 12 2" stroke-width="1.6"/>
+                <path d="M290 76c26-14 46-18 80-18" stroke-width="1.7"/>
+                <path d="M212 112c46 14 90 20 158 22" stroke-width="1.7"/>
+                <path d="M364 54l8 4-8 4M364 130l8 4-8 4" stroke-width="1.7"/>
+              </g>
+              <g fill="var(--acc)" font-family="Caveat, 'Bradley Hand', cursive" font-weight="600">
+                <text x="382" y="64" font-size="27">mitocondria</text>
+                <text x="382" y="141" font-size="27">núcleo</text>
+                <text x="384" y="176" font-size="21" opacity=".8">ATP = energía</text>
+              </g>
+            </svg>
+            <span class="grab"></span>
+          </div>
+          <div class="callout">{{brain}}<span><b>Pregunta de examen.</b> ¿Por qué la mitocondria tiene ADN propio?</span></div>
+          <div class="todo"><span class="cb on">{{check}}</span><s>Leer páginas 40–52</s></div>
+          <div class="todo"><span class="cb"></span>Hacer el esquema de la membrana</div>
+        </div>
+        <div class="pal" aria-hidden="true">
+          <span class="t on">{{pen-nib}}</span><span class="t">{{pencil}}</span><span class="t">{{highlighter}}</span><span class="t">{{eraser}}</span><span class="t">{{lasso}}</span>
+          <span class="sep"></span>
+          <span class="c" style="background:#0E0E0C"></span><span class="c on" style="background:#2B3BFF"></span><span class="c" style="background:#E5484D"></span><span class="c" style="background:#30A46C"></span>
+          <span class="sep"></span>
+          <span class="t">{{undo}}</span><span class="t">{{redo}}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="familia" style="background:var(--side)"><div class="wrap">
+  <h2>Una familia, dos caracteres</h2>
+  <p class="lead">Glyphfolk es oscuro y geométrico: una colección de formas. Jotfolk es claro y manual: una página donde se apunta. Comparten la retícula, el trazo, el punto azul y la forma de escribir su nombre.</p>
+  <div class="fam">
+    <div class="fcard g">
+      {{GLYBIG}}
+      <div class="wm">{{GLYW}}Glyphfolk</div>
+      <p>Iconos e ilustraciones. Formas en una retícula y un punto azul que completa el cuadrado.</p>
+      <span class="tag">Tinta #0E0E0C · trazo 2,1 · punto #2B3BFF</span>
+    </div>
+    <div class="fcard j">
+      {{JOTBIG}}
+      <div class="wm">{{JOTW}}Jotfolk</div>
+      <p>Apuntes y trabajo. Una «j» con el tallo recto, como el texto tecleado, y el gancho a mano alzada, como el lápiz. El punto es el <i>jot</i>, la nota rápida.</p>
+      <span class="tag">Papel #F3F1EC · trazo 2,1 · punto #2B3BFF</span>
+    </div>
+  </div>
+  <div class="rules">
+    <div><b>24 × 24</b><span>Misma retícula para símbolos e iconos</span></div>
+    <div><b>2,1 / 1,5</b><span>Trazo del símbolo / trazo de los iconos</span></div>
+    <div><b>#2B3BFF</b><span>El azul compartido, siempre como punto o acción</span></div>
+    <div><b>Geist 700</b><span>El nombre con mayúscula inicial, como Glyphfolk</span></div>
+  </div>
+</div></section>
+
+<section class="band" id="simbolo"><div class="wrap">
+  <h2>El símbolo y el icono de la app</h2>
+  <p class="lead">Se construye con las reglas de Glyphfolk: retícula de 24, trazo de 2,1 con extremos redondeados y un punto lleno. El tallo es recto y el gancho cae con una curva ligeramente irregular, como un trazo de lápiz.</p>
+  <div class="sym">
+    <div class="cons">{{CONS}}</div>
+    <div class="icons">
+      <div class="ai">{{APP_L}}Claro</div>
+      <div class="ai">{{APP_D}}Oscuro</div>
+      <div class="ai">{{APP_T}}Tintado</div>
+      <div class="sizes">
+        <figure>{{APP_L:64}}<figcaption>64</figcaption></figure>
+        <figure>{{APP_L:44}}<figcaption>44</figcaption></figure>
+        <figure>{{APP_L:29}}<figcaption>29</figcaption></figure>
+        <figure>{{JOT:20}}<figcaption>20, barra de menús</figcaption></figure>
+        <figure>{{JOT:16}}<figcaption>16, favicon</figcaption></figure>
+      </div>
+      <div class="alt">{{ALT}}<p><b>Alternativa: página y punto.</b> Una hoja con dos líneas de texto y una línea a mano, y el punto azul en la misma esquina que Glyphfolk. Se parece más a Glyphfolk; la «j» tiene más carácter propio.</p></div>
+    </div>
+  </div>
+  <p class="mut" style="margin:18px 0 0;font-size:14px">En iOS 26 el icono se monta en Icon Composer con tres capas (fondo, trazo y punto) para que el sistema genere el efecto de cristal y las variantes clara, oscura y tintada.</p>
+</div></section>
+
+<section class="band" id="color" style="background:var(--side)"><div class="wrap">
+  <h2>Color: papel, tinta y un azul</h2>
+  <p class="lead">Neutros cálidos que no cansan en jornadas largas. El azul aparece solo donde hay acción o selección y es también la tinta por defecto del lápiz. El amarillo es el marcador.</p>
+  <div class="sw">
+    <div class="s"><div class="pair"><i style="background:#FBFAF7"></i><i style="background:#131312"></i></div><p>Página<span>#FBFAF7 · #131312</span></p></div>
+    <div class="s"><div class="pair"><i style="background:#F3F1EC"></i><i style="background:#1A1A18"></i></div><p>Papel<span>#F3F1EC · #1A1A18</span></p></div>
+    <div class="s"><div class="pair"><i style="background:#E4E1D9"></i><i style="background:#2E2D2A"></i></div><p>Línea<span>#E4E1D9 · #2E2D2A</span></p></div>
+    <div class="s"><div class="pair"><i style="background:#74716A"></i><i style="background:#9C978C"></i></div><p>Grafito<span>#74716A · #9C978C</span></p></div>
+    <div class="s wide"><div class="pair"><i style="background:#0E0E0C"></i><i style="background:#EEECE7"></i></div><p>Tinta<span>#0E0E0C · #EEECE7 · texto principal</span></p></div>
+    <div class="s"><div class="pair"><i style="background:#2B3BFF"></i><i style="background:#7C87FF"></i></div><p>Azul folk<span>#2B3BFF · #7C87FF</span></p></div>
+    <div class="s"><div class="pair"><i style="background:#F6E36B"></i><i style="background:#6B5F1C"></i></div><p>Marcador<span>#F6E36B · #6B5F1C</span></p></div>
+  </div>
+  <div class="chips">
+    <span class="lbl">Etiquetas</span>
+    <span class="chip" style="background:var(--sand)">Arena</span><span class="chip" style="background:var(--sage)">Salvia</span><span class="chip" style="background:var(--sky)">Cielo</span><span class="chip" style="background:var(--lav)">Lavanda</span><span class="chip" style="background:var(--rose)">Rosa</span><span class="chip" style="background:var(--peach)">Melocotón</span><span class="chip" style="background:var(--mint)">Menta</span><span class="chip" style="background:var(--mist)">Niebla</span>
+  </div>
+  <div class="chips">
+    <span class="lbl">Estados</span>
+    <span class="chip" style="background:var(--mist)"><i class="dt" style="background:#8D8A82"></i>Por hacer</span><span class="chip" style="background:var(--sky)"><i class="dt" style="background:#2B3BFF"></i>En curso</span><span class="chip" style="background:var(--sage)"><i class="dt" style="background:#30A46C"></i>Hecho</span>
+  </div>
+</div></section>
+
+<section class="band" id="tipografia"><div class="wrap">
+  <h2>Tipografía</h2>
+  <p class="lead">Las fuentes del sistema para leer y escribir: son nativas, se adaptan al tamaño de texto del usuario y no pesan. Geist, la tipografía de Glyphfolk, solo para la marca.</p>
+  <div class="type">
+    <div class="tc"><small>Marca · Geist 700</small><div class="big" style="font-family:var(--br);font-weight:700;letter-spacing:-.01em">Jotfolk</div><div class="abc" style="font-family:var(--br)">Logotipo, web, App Store e ilustraciones de marketing.</div></div>
+    <div class="tc"><small>Interfaz y texto · SF Pro</small><div class="big" style="font-family:var(--ui);font-weight:700">Apuntes</div><div class="abc" style="font-family:var(--ui)">Aa Bb Cc Ññ 0123456789 · Todo el texto de la app.</div></div>
+    <div class="tc"><small>Estilo de página serif · New York</small><div class="big" style="font-family:'New York',ui-serif,Georgia,serif">Lectura larga</div><div class="abc" style="font-family:'New York',ui-serif,Georgia,serif">Para ensayos, diarios y apuntes extensos.</div></div>
+    <div class="tc"><small>Código y estilo mono · SF Mono / Geist Mono</small><div class="big" style="font-family:var(--mono);font-size:clamp(30px,4vw,44px)">fn jot()</div><div class="abc" style="font-family:var(--mono)">Bloques de código, fórmulas y datos.</div></div>
+  </div>
+  <div class="scale">
+    <div><span>Título</span><span style="font:700 34px/1.15 var(--ui);letter-spacing:-.02em">Tema 4 · La célula</span><span>34 pt</span></div>
+    <div><span>Título 1</span><span style="font:700 28px/1.2 var(--ui);letter-spacing:-.015em">Orgánulos principales</span><span>28 pt</span></div>
+    <div><span>Título 2</span><span style="font:600 22px/1.25 var(--ui)">La mitocondria</span><span>22 pt</span></div>
+    <div><span>Texto</span><span style="font:400 17px/1.55 var(--ui)">Produce la energía que la célula necesita.</span><span>17 pt</span></div>
+    <div><span>Secundario</span><span style="font:400 15px/1.5 var(--ui);color:var(--mut)">Editado hace 5 minutos</span><span>15 pt</span></div>
+    <div><span>Etiqueta</span><span style="font:500 13px/1.4 var(--ui)"><span class="chip" style="background:var(--sage)">Biología</span></span><span>13 pt</span></div>
+  </div>
+</div></section>
+
+<section class="band" id="iconos" style="background:var(--side)"><div class="wrap">
+  <h2>Iconos de línea fina, de Glyphfolk</h2>
+  <p class="lead">Toda la iconografía sale de Glyphfolk en su estilo de línea: 24 × 24, trazo de 1,5 y extremos redondeados. En reposo van en grafito; el icono activo pasa a azul. Estos son algunos de los que usará la app.</p>
+  <div class="ig">{{ICONGRID}}</div>
+  <div class="isz">
+    <span>{{file-text:16}}16 · listas densas</span><span>{{file-text:20}}20 · barra lateral</span><span>{{file-text:24}}24 · barras de herramientas</span><span>{{file-text:32}}32 · estados vacíos</span>
+  </div>
+</div></section>
+
+<section class="band" id="pantallas"><div class="wrap">
+  <h2>Así se verá</h2>
+  <p class="lead">El mismo sistema en Mac, iPhone e iPad. Las pantallas siguen el tema claro u oscuro del sistema; aquí se muestran las dos.</p>
+  <div class="screens">
+    <div class="mac" role="img" aria-label="Maqueta de Jotfolk en Mac: base de datos de tareas en vista de tabla">
+      <aside class="sb">
+        <div class="lights"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i></div>
+        <div class="srch">{{search}}Buscar<kbd>⌘K</kbd></div>
+        <div class="nv">{{home}}Inicio</div>
+        <div class="nv">{{star}}Favoritos</div>
+        <div class="sec">Páginas</div>
+        <div class="nv">{{chevron-right:chev}}{{book}}Biología</div>
+        <div class="nv">{{chevron-right:chev}}{{notebook-pen}}Trabajo de fin de grado</div>
+        <div class="nv on">{{chevron-down:chev}}{{kanban}}Tareas</div>
+        <div class="nv in">{{file-text}}Esquema del capítulo 2</div>
+        <div class="nv">{{chevron-right:chev}}{{users}}Reuniones</div>
+        <div class="nv">{{chevron-right:chev}}{{target}}Objetivos</div>
+        <div class="sec">Más</div>
+        <div class="nv">{{layout}}Plantillas</div>
+        <div class="nv">{{trash}}Papelera</div>
+        <div class="sbf"><span class="dot"></span>Sincronizado con iCloud</div>
+      </aside>
+      <div class="db">
+        <div class="hd"><span class="pico">{{kanban}}</span><h3>Tareas del cuatrimestre</h3></div>
+        <p class="desc">Entregas y trabajos de todas las asignaturas.</p>
+        <div class="vbar">
+          <span class="vt on">{{table}}Tabla</span><span class="vt">{{kanban}}Tablero</span><span class="vt">{{calendar}}Calendario</span><span class="vt">{{grid}}Galería</span>
+          <span class="r"><span class="btn">{{filter}}Filtrar</span><span class="btn">{{sort-desc}}Ordenar</span><span class="btn p">{{plus}}Nueva</span></span>
+        </div>
+        <div class="scroll">
+          <table class="t">
+            <thead><tr><th>{{type}}Nombre</th><th>{{target}}Estado</th><th>{{tag}}Asignatura</th><th>{{calendar}}Entrega</th><th>{{list}}Prioridad</th></tr></thead>
+            <tbody>
+              <tr><td>{{file-text}}Esquema del capítulo 2</td><td><span class="chip" style="background:var(--sky)"><i class="dt" style="background:#2B3BFF"></i>En curso</span></td><td><span class="chip" style="background:var(--sand)">TFG</span></td><td>18 dic</td><td>Alta</td></tr>
+              <tr class="sel"><td>{{file-text}}Tarjetas: orgánulos</td><td><span class="chip" style="background:var(--sky)"><i class="dt" style="background:#2B3BFF"></i>En curso</span></td><td><span class="chip" style="background:var(--sage)">Biología</span></td><td>Hoy</td><td>Media</td></tr>
+              <tr><td>{{file-text}}Resumen del tema 5</td><td><span class="chip" style="background:var(--mist)"><i class="dt" style="background:#8D8A82"></i>Por hacer</span></td><td><span class="chip" style="background:var(--sage)">Biología</span></td><td>15 dic</td><td>Media</td></tr>
+              <tr><td>{{file-text}}Ejercicios de derivadas</td><td><span class="chip" style="background:var(--mist)"><i class="dt" style="background:#8D8A82"></i>Por hacer</span></td><td><span class="chip" style="background:var(--lav)">Cálculo</span></td><td>16 dic</td><td>Alta</td></tr>
+              <tr><td>{{file-text}}Preparar reunión con la tutora</td><td><span class="chip" style="background:var(--mist)"><i class="dt" style="background:#8D8A82"></i>Por hacer</span></td><td><span class="chip" style="background:var(--sand)">TFG</span></td><td>17 dic</td><td>Baja</td></tr>
+              <tr><td>{{file-text}}Leer páginas 40–52</td><td><span class="chip" style="background:var(--sage)"><i class="dt" style="background:#30A46C"></i>Hecho</span></td><td><span class="chip" style="background:var(--sage)">Biología</span></td><td>10 dic</td><td>Media</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="tfoot"><span>{{plus}} Nueva tarea</span><span>6 tareas</span></div>
+      </div>
+    </div>
+
+    <div class="phones">
+      <div>
+        <div class="phone lt" role="img" aria-label="Maqueta de Jotfolk en iPhone, tema claro: pantalla de inicio">
+          <div class="scr">
+            <span class="isl"></span>
+            <div class="stat"><span>9:41</span><span class="r">{{WIFI}}{{BATT}}</span></div>
+            <div class="pbody">
+              <div class="lt-title">Inicio</div>
+              <div class="jot">{{pencil}}Apunta algo…{{plus}}</div>
+              <div class="rev" style="margin-top:12px">{{flashcards}}<span><b>12 tarjetas</b>para hoy</span><span class="btn p">Repasar</span></div>
+              <div class="ph-h"><span>Recientes</span><span>Ver todo</span></div>
+              <div class="rec">
+                <div class="rc"><div class="th" style="background:var(--sage)">{{book}}</div><p>Tema 4 · La célula<span>Biología</span></p></div>
+                <div class="rc"><div class="th" style="background:var(--sky)">{{kanban}}</div><p>Tareas<span>12 abiertas</span></p></div>
+                <div class="rc"><div class="th" style="background:var(--sand)">{{users}}</div><p>Reunión con la tutora<span>Mañana</span></p></div>
+              </div>
+              <div class="ph-h"><span>Hoy</span><span>2 tareas</span></div>
+              <div class="tk"><span class="cb"></span>Tarjetas: orgánulos<span class="chip" style="background:var(--sage)">Biología</span></div>
+              <div class="tk"><span class="cb on">{{check}}</span><s class="mut">Leer páginas 40–52</s></div>
+            </div>
+            <div class="tabbar"><div class="pill"><span class="on">{{home}}Inicio</span><span>{{search}}Buscar</span><span>{{folder}}Páginas</span></div><span class="fab">{{plus}}</span></div>
+            <span class="homebar"></span>
+          </div>
+        </div>
+        <p class="cap">iPhone · Inicio, tema claro</p>
+      </div>
+      <div>
+        <div class="phone dk" role="img" aria-label="Maqueta de Jotfolk en iPhone, tema oscuro: tablero de tareas con una tarjeta arrastrándose">
+          <div class="scr">
+            <span class="isl"></span>
+            <div class="stat"><span>9:41</span><span class="r">{{WIFI}}{{BATT}}</span></div>
+            <div class="pbody">
+              <div class="nb"><span>{{chevron-left}}Inicio</span><span>{{more-horizontal}}</span></div>
+              <div class="lt-title" style="margin-top:10px">Tareas</div>
+              <div class="seg"><span>{{table}}Tabla</span><span class="on">{{kanban}}Tablero</span><span>{{calendar}}</span></div>
+              <div class="cols">
+                <div class="col">
+                  <h5><span class="chip" style="background:var(--sky)"><i class="dt" style="background:#7C87FF"></i>En curso</span><em>2</em></h5>
+                  <div class="kc">Esquema del capítulo 2<div class="m"><span class="chip" style="background:var(--sand)">TFG</span>18 dic</div><div class="bar"><i style="width:60%"></i></div></div>
+                  <div class="kc drag">Tarjetas: orgánulos<div class="m"><span class="chip" style="background:var(--sage)">Biología</span>Hoy</div></div>
+                  <div class="kc" style="opacity:.5;border:1px dashed var(--line);box-shadow:none;background:transparent;color:var(--mut);font-weight:400">Suelta aquí</div>
+                </div>
+                <div class="col">
+                  <h5><span class="chip" style="background:var(--sage)"><i class="dt" style="background:#30A46C"></i>Hecho</span><em>4</em></h5>
+                  <div class="kc">Leer páginas 40–52<div class="m"><span class="chip" style="background:var(--sage)">Biología</span>10 dic</div></div>
+                  <div class="kc">Elegir tema del TFG<div class="m"><span class="chip" style="background:var(--sand)">TFG</span>2 dic</div></div>
+                </div>
+              </div>
+            </div>
+            <div class="tabbar"><div class="pill"><span>{{home}}Inicio</span><span>{{search}}Buscar</span><span class="on">{{folder}}Páginas</span></div><span class="fab">{{plus}}</span></div>
+            <span class="homebar"></span>
+          </div>
+        </div>
+        <p class="cap">iPhone · Tablero, tema oscuro</p>
+      </div>
+    </div>
+  </div>
+  <p class="mut" style="margin:22px 0 0;font-size:13px">Contenido de ejemplo.</p>
+</div></section>
+
+<section class="band" id="componentes" style="background:var(--side)"><div class="wrap">
+  <h2>Componentes</h2>
+  <p class="lead">Piezas pequeñas y discretas: bordes de un píxel en lugar de sombras, radios suaves y el azul solo en lo que se puede pulsar o está seleccionado.</p>
+  <div class="comp">
+    <div class="panel" style="background:var(--page)">
+      <h3>Menú «/» para insertar bloques</h3>
+      <div class="menu">
+        <div class="q">/<b>li</b></div>
+        <div class="g">Bloques básicos</div>
+        <div class="o">{{ICB:list}}<span>Lista<small>Con viñetas</small></span><kbd>-</kbd></div>
+        <div class="o">{{ICB:list-ordered}}<span>Lista numerada<small>1, 2, 3…</small></span><kbd>1.</kbd></div>
+        <div class="o">{{ICB:list-todo}}<span>Tareas<small>Con casillas</small></span><kbd>[]</kbd></div>
+        <div class="g">Jotfolk</div>
+        <div class="o on">{{ICB:pen-nib}}<span>Lienzo<small>Escribe y dibuja con el lápiz</small></span><kbd>⌘⇧L</kbd></div>
+        <div class="o">{{ICB:table}}<span>Base de datos<small>Tabla, tablero, calendario…</small></span></div>
+      </div>
+    </div>
+    <div>
+      <div class="blocks">
+        <b style="font:700 20px var(--ui);display:block;margin-bottom:4px">Bloques</b>
+        <blockquote>«La célula es la unidad estructural y funcional de los seres vivos.»</blockquote>
+        <div class="tg">{{chevron-down}}Ver la respuesta</div>
+        <pre>ATP → ADP + Pi + energía</pre>
+        <div class="todo"><span class="cb on">{{check}}</span><s>Repasar la membrana</s></div>
+        <div class="todo"><span class="cb"></span>Hacer el test del tema 4</div>
+      </div>
+      <div class="blocks">
+        <div class="prow"><span>{{target}}Estado</span><span><span class="chip" style="background:var(--sky)"><i class="dt" style="background:var(--acc)"></i>En curso</span></span></div>
+        <div class="prow"><span>{{calendar}}Entrega</span><span>18 de diciembre de 2026</span></div>
+        <div class="prow"><span>{{tag}}Etiquetas</span><span><span class="chip" style="background:var(--sand)">TFG</span> <span class="chip" style="background:var(--rose)">Urgente</span></span></div>
+        <div class="prow"><span>{{link}}Relación</span><span style="display:inline-flex;align-items:center;gap:6px">{{file-text}}<u style="text-decoration-color:var(--line);text-underline-offset:3px">Reunión con la tutora</u></span></div>
+      </div>
+      <div class="btns"><span class="btn p">{{plus}}Nueva página</span><span class="btn o">{{layout}}Usar plantilla</span><span class="btn g">Cancelar</span></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="principios"><div class="wrap">
+  <h2>Principios</h2>
+  <p class="lead">Tres ideas para decidir cualquier detalle de diseño.</p>
+  <div class="pr">
+    <div><h3>La página respira</h3><p>Columna de lectura de unos 720 puntos, márgenes amplios y retícula de 4. La interfaz se aparta y deja el protagonismo al contenido.</p></div>
+    <div><h3>Papel antes que pantalla</h3><p>Lienzos con papel liso, rayado, cuadriculado o de puntos. El lápiz escribe y el dedo desplaza, como en un cuaderno.</p></div>
+    <div><h3>Un solo acento</h3><p>Todo es papel y tinta. El azul folk marca la acción, la selección y la tinta del lápiz; nada más compite con él.</p></div>
+  </div>
+  <div class="voice">
+    <div><small>Campo rápido</small><q>Apunta algo…</q></div>
+    <div><small>Página vacía</small><q>Escribe o pulsa / para insertar</q></div>
+    <div><small>Sin contenido</small><q>Aquí aún no hay nada. Empieza con una plantilla o con una página en blanco.</q></div>
+    <div><small>Sin conexión</small><q>Todo se guarda en este dispositivo. Se sincronizará al volver la conexión.</q></div>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap"><span class="lock" style="font-size:18px">{{JOT}}Jotfolk</span><span>Identidad 0.2 · diciembre de 2026 · De los creadores de Glyphfolk</span></div></footer>
+
+</body>
+</html>

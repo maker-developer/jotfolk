@@ -1,74 +1,105 @@
-# Jotfolk: identidad visual (propuesta 0.1)
+# Jotfolk: identidad visual (versión 0.2)
 
-> Pendiente de ajustar con los recursos de Glyphfolk (ver pregunta 4 de `PLAN.md`).
+> Ajustada a los recursos reales de Glyphfolk. Página visual completa: `brand/identity.html`
+> (se regenera con `python3 brand/src/build.py`).
 
 ## Idea
 
-**Lo tecleado y lo escrito a mano, en un solo trazo.** El símbolo es una **j** minúscula:
+**Glyphfolk es la tinta. Jotfolk, el papel.** Glyphfolk es oscuro y geométrico (una colección de formas);
+Jotfolk es claro y manual (una página donde se apunta). Son dos caracteres de la misma familia.
+
+El símbolo es una **j**:
 
 - el **tallo recto** representa el texto tecleado (los bloques);
-- el **gancho a mano alzada** representa la escritura con lápiz (el lienzo);
-- el **punto** es el *jot*: la nota rápida. Va en amarillo marcador sobre el icono azul.
+- el **gancho a mano alzada**, con una curva ligeramente irregular, representa el lápiz (el lienzo);
+- el **punto azul** es el *jot*, la nota rápida, y es el mismo punto azul del logo de Glyphfolk.
 
-Archivos: [`brand/jotfolk-icon.svg`](../brand/jotfolk-icon.svg) (icono de app) y
-[`brand/jotfolk-mark.svg`](../brand/jotfolk-mark.svg) (símbolo suelto sobre papel).
+Archivos en `brand/`: `jotfolk-mark.svg` (símbolo) y `jotfolk-app-icon-{light,dark,tinted}.svg` (icono de app).
+Alternativa descartada por ahora: «página y punto» (una hoja con líneas y el punto en la esquina, más parecida a Glyphfolk).
 
-## Familia con Glyphfolk (sin parecerse demasiado)
+## Reglas compartidas con Glyphfolk
 
-- Mismo patrón de nombre en minúsculas: **jotfolk** / **glyphfolk**.
-- El símbolo se dibuja con las **mismas reglas de trazo que los iconos de Glyphfolk** (extremos redondeados,
-  grosor proporcional a su retícula), de modo que el logo de Jotfolk podría ser "un icono más" de la biblioteca.
-- Jotfolk usa los iconos de Glyphfolk dentro de la app (barra lateral, menú `/`, iconos de página).
-- Firma: *"De los creadores de Glyphfolk"* en Ajustes › Acerca de, en la web y en la ficha de App Store.
-- Se diferencia por el color (azul bolígrafo + amarillo marcador) y por el gesto a mano del gancho.
+Tomadas de su web:
+
+| Regla | Valor |
+|---|---|
+| Retícula | 24 × 24 |
+| Trazo del símbolo | 2,1, extremos redondeados |
+| Trazo de los iconos | 1,5, extremos y uniones redondeados (estilo de línea) |
+| Radio de las formas | 2,6 |
+| Azul compartido | `#2B3BFF` (Glyphfolk lo usa como `--accent`) |
+| Tinta | `#0E0E0C` |
+| Logotipo | Símbolo + nombre con mayúscula inicial en **Geist 700**, espaciado −0,01 em (igual que «Glyphfolk») |
+
+Firma: *«De los creadores de Glyphfolk»* en Ajustes › Acerca de, en la web y en la ficha de App Store.
+
+## Icono de la app
+
+- **Claro:** fondo de papel (degradado blanco → `#ECE9E2`), «j» en tinta y punto `#2B3BFF`.
+- **Oscuro:** fondo de tinta (`#232321` → `#0E0E0C`), «j» en papel y punto `#4D5BFF`.
+- **Tintado:** versión en grises para el modo tintado de iOS.
+- En iOS 26 se monta en **Icon Composer** con tres capas (fondo, trazo y punto) para el efecto de cristal.
+- El trazo del icono sube a 2,3 para que aguante en tamaños pequeños.
+
+## Iconografía
+
+Toda la app usa **iconos de Glyphfolk en estilo de línea** (fino y limpio): 24 × 24, trazo de 1,5.
+
+- Tamaños: 16 (listas densas), 20 (barra lateral), 24 (barras de herramientas), 32 (estados vacíos).
+- Color: grafito en reposo; azul cuando el elemento está activo o seleccionado.
+- Implementación: subconjunto de unos 60 iconos como SVG de plantilla en el catálogo de recursos de Xcode
+  («Preserve Vector Data», «Render as Template»). Los que necesitamos están en `brand/glyphfolk/`.
+- Nombres usados, entre otros: `file-text` (página), `pen-nib` (lienzo), `table`, `kanban`, `calendar`, `grid` (galería),
+  `flashcards`, `book`, `notebook-pen`, `highlighter`, `eraser`, `lasso`, `list-todo`, `heading-1`, `tag`, `link`, `search`, `star`, `cloud`, `trash`.
 
 ## Color
 
-Colores tomados del escritorio de estudio: papel, tinta, bolígrafo azul y marcador.
-
 | Nombre | Uso | Claro | Oscuro |
 |---|---|---|---|
-| Papel | Fondo de página | `#FCFCFA` | `#141519` |
-| Superficie | Barra lateral, tarjetas | `#F4F4F0` | `#1C1D22` |
-| Línea | Separadores, bordes finos | `#E6E5E0` | `#2A2B31` |
-| Tinta | Texto principal | `#1D1F24` | `#ECECEA` |
-| Grafito | Texto secundario | `#6B6E76` | `#9A9CA3` |
-| **Bolígrafo** | Acento: selección, enlaces, botón principal, tinta por defecto del lápiz | `#2F45D8` | `#8B98FF` |
-| **Marcador** | Resaltado de texto, punto del logo, "nuevo" | `#F4E85C` | `#5C5520` (fondo) |
+| Página | Fondo de las páginas | `#FBFAF7` | `#131312` |
+| Papel | Barra lateral, paneles, bloques destacados | `#F3F1EC` | `#1A1A18` |
+| Pozo | Hover y fila seleccionada neutra | `#ECE9E2` | `#252522` |
+| Línea | Separadores y bordes de 1 px | `#E4E1D9` | `#2E2D2A` |
+| Tinta | Texto principal | `#0E0E0C` | `#EEECE7` |
+| Tinta 2 | Texto de cuerpo secundario | `#3B3A36` | `#CFCBC2` |
+| Grafito | Texto apagado, iconos en reposo | `#74716A` | `#9C978C` |
+| **Azul folk** | Acción, selección, tinta del lápiz | `#2B3BFF` | `#7C87FF` |
+| **Marcador** | Resaltado de texto | `#F6E36B` | `#6B5F1C` |
 
-Colores de etiquetas y estados en bases de datos (fondos suaves, texto en Tinta):
+Etiquetas (fondo claro / oscuro; el texto siempre en Tinta):
 
-| Arena | Salvia | Cielo | Lavanda | Rosa | Melocotón | Menta | Limón | Niebla |
-|---|---|---|---|---|---|---|---|---|
-| `#ECE5D3` | `#DCEBD6` | `#D9E6F7` | `#E5E0F6` | `#F6DEE5` | `#F9E3CF` | `#D5F0E9` | `#F3EFC6` | `#E9E9E6` |
+| Arena | Salvia | Cielo | Lavanda | Rosa | Melocotón | Menta | Niebla |
+|---|---|---|---|---|---|---|---|
+| `#EDE6D6` / `#3A3427` | `#DDEAD8` / `#24342A` | `#DCE5F8` / `#1F2B45` | `#E6E1F7` / `#2E2944` | `#F6E0E5` / `#432A31` | `#F8E4D2` / `#45321F` | `#D7EFE8` / `#1E3A33` | `#E8E6E1` / `#2C2B28` |
 
-Estados: *Por hacer* = Niebla · *En curso* = Cielo · *Hecho* = Salvia.
+Estados (etiqueta con punto de color): *Por hacer* = Niebla + punto `#8D8A82` · *En curso* = Cielo + punto azul · *Hecho* = Salvia + punto `#30A46C`.
 
-Reglas: mucho Papel, el acento solo donde hay acción; nada de degradados ni sombras marcadas; contraste AA en todo el texto.
+Colores de tinta del lápiz por defecto: tinta `#0E0E0C`, azul `#2B3BFF`, rojo `#E5484D`, verde `#30A46C`, y marcador amarillo.
 
 ## Tipografía
 
-| Rol | Fuente | Por qué |
-|---|---|---|
-| Interfaz y texto por defecto | **SF Pro** (sistema) | Nativa, Dynamic Type, accesible, sin licencias. |
-| Estilo de página "Serif" | **New York** (sistema) | Lectura larga y apuntes con aire editorial. |
-| Estilo de página "Mono" y bloques de código | **SF Mono** (sistema) | |
-| Logotipo y web | **Instrument Sans** semibold, minúsculas, con ajuste óptico de espaciado | Libre (OFL), humanista y tranquila; distinta de la de Notion y de la de Claude. Se cambiaría por la de Glyphfolk si conviene. |
+| Rol | Fuente |
+|---|---|
+| Marca (logotipo, web, App Store) | **Geist** 700 (la de Glyphfolk; licencia libre OFL) |
+| Interfaz y texto | **SF Pro** (sistema, con Dynamic Type) |
+| Estilo de página «Serif» | **New York** (sistema) |
+| Código y estilo «Mono» | **SF Mono** (sistema) |
 
-Escala en la página (puntos): título 34 · H1 28 · H2 22 · H3 18 · texto 17 · secundario 15 · etiquetas 13.
-Interlineado de texto 1,5. Ancho de lectura máximo ~720 pt, márgenes laterales amplios.
+Escala en la página (pt): título 34 · H1 28 · H2 22 · texto 17 · secundario 15 · etiqueta 13. Interlineado del texto 1,55.
 
 ## Forma y espacio
 
-- Retícula de 4 pt; separación entre bloques 6 pt, entre secciones 24-32 pt.
-- Radios: 6 (etiquetas), 10 (campos, tarjetas), 14 (paneles), icono de app según la máscara del sistema.
-- Bordes de 1 px en Línea en lugar de sombras. Iconos a 1,5 px de trazo (o el de Glyphfolk).
-- Papel de los lienzos: rayado y cuadrícula en Línea; puntos en Grafito al 25 %.
+- Retícula de 4 pt. Columna de lectura de ~720 pt.
+- Radios: 6 (etiquetas), 8–10 (botones y campos), 12–14 (tarjetas y lienzos), 22 (paneles grandes).
+- Bordes de 1 px en Línea en lugar de sombras. Solo los elementos flotantes llevan sombra suave:
+  menús, paleta del lápiz y tarjeta que se arrastra.
+- Papeles del lienzo: liso, rayado, cuadrícula y puntos (puntos en Grafito al 45 %).
+- Barras flotantes con material translúcido, como el sistema en iOS 26.
 
 ## Voz
 
-Calmada, breve y útil. Tuteo en español. Ejemplos:
+Calmada, breve y útil. Tuteo.
 
-- Marcador de posición: *"Apunta algo…"* · *"Escribe o pulsa / para insertar"*
-- Vacío: *"Aquí aún no hay nada. Empieza con una plantilla o con una página en blanco."*
-- iCloud: *"Sincronizado"* · *"Se sincronizará cuando vuelvas a tener conexión"*
+- «Apunta algo…» · «Escribe o pulsa / para insertar»
+- «Aquí aún no hay nada. Empieza con una plantilla o con una página en blanco.»
+- «Todo se guarda en este dispositivo. Se sincronizará al volver la conexión.»
