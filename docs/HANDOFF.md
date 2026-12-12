@@ -174,7 +174,35 @@ it from the editor bar's + menu. `TableBlockView` edits cells with SwiftUI text 
 moves down (adding a row only after a filled last row), and while a cell is focused the glass bar
 shows Row, Column and ⋯ (headers, delete) via `PageEditor.tableCell`. Search text and Jot read it
 as Markdown; Jot can write one with `add_blocks`/`create_page` (type `table`, Markdown text), and
-Markdown tables in Jot's chat answers render as tables. Databases (phase 3) are still to do.
+Markdown tables in Jot's chat answers render as tables.
+
+## The Notion gap, closed (December 2026)
+
+- **"/" menu** (`SlashMenu.swift`): typing `/` at a word start opens a glass list above the
+  keyboard bar; it filters by word prefix (es/en keywords) and Return runs the first match.
+- **Backlinks**: `BlockRepository.backlinks(to:)`, shown as "Linked from" under subpages.
+- **Covers** (`PageCover.swift`): a photo or a preset gradient, stored as an Asset
+  (presets as filename `preset:<name>`). ⋯ → Add Cover.
+- **Export** (`PageExporter` in JotfolkData, `PageExport.swift`): ⋯ → Export → PDF or Markdown.
+  The PDF is A4, laid out by WebKit so photos and canvas handwriting are included; embedded
+  databases export as tables. Share sheet on iOS, save panel on the Mac.
+- **PDFs** (`PDFBlock.swift`, `PDFRepository.swift`): + or /pdf imports from Files. Full-screen
+  PDFKit; Write puts PencilKit over every page. Handwriting is kept per page in
+  `PDFPageAnnotation`, so the file itself never changes. The Mac only reads them.
+- **Databases** (`Jotfolk/Database/`, `DatabaseConfig` in JotfolkCore, `DatabaseRepository`):
+  /database creates a `.database` page under the current one and embeds it (`databaseEmbed`
+  block, shows 8 rows). Rows are `.row` pages (no parent; `ancestors` goes through the host).
+  Properties: text, number, status, select, multi-select, date, checkbox, URL (relation is in
+  the model but not offered). Views: table and board (drag cards between columns), each with
+  filters, sorts, grouping and hidden properties in `ViewDefinition.config`. Jot reads rows.
+- **Templates** (`Templates.swift`, `PageTemplate`, `TemplateRepository`): six built in (class
+  notes, exam prep, meeting, weekly plan, journal, project), offered on blank pages and in
+  ⋯ → Templates. "Save as Template" keeps the page's text shape in `Templates.json` on the
+  device, not as pages, so templates never reach the sidebar, search, Today or reminders
+  (`Page.isTemplate` stays unused).
+- Known: in JotfolkDataTests, `seedingRunsOnce` traps and stops the run (also on commits from
+  before this work), and `reminderSamplesReachEarlierInstalls` and the core test
+  `growsOnlyNearTheBottom` fail. Run suites one by one with `--filter` meanwhile.
 
 ## Next
 
@@ -187,6 +215,7 @@ Markdown tables in Jot's chat answers render as tables. Databases (phase 3) are 
 - Canvas follow-ups: handwriting search (`recognizedText`), thumbnails for the Mac.
 - Possible follow-ups for reminders: "Done" and "Snooze" buttons on the notification.
 - **Package B, rest:** page progress, tasks per person.
-- Then C (databases: table/board, properties, row as page), D (weekly schedule + exam
-  countdown), E (flashcards from toggles + spaced repetition), F (templates + share to Jotfolk).
+- Then D (weekly schedule + exam countdown), E (flashcards from toggles + spaced repetition),
+  F (share to Jotfolk). C (databases) and templates are done; iCloud sync waits for the paid
+  developer account.
 - Excluded by the owner: widget and Siri.

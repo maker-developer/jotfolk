@@ -21,6 +21,16 @@
         }
       }
     },
+    "Agenda": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orden del día"
+          }
+        }
+      }
+    },
     "All pages in the trash will be deleted permanently.": {
       "localizations": {
         "es": {
@@ -421,6 +431,16 @@
         }
       }
     },
+    "Next Steps": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próximos pasos"
+          }
+        }
+      }
+    },
     "No %@": {
       "localizations": {
         "es": {
@@ -601,6 +621,16 @@
         }
       }
     },
+    "Resources": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recursos"
+          }
+        }
+      }
+    },
     "Restore": {
       "localizations": {
         "es": {
@@ -617,6 +647,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Resultados"
+          }
+        }
+      }
+    },
+    "Save any page as a template from its ⋯ menu.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda cualquier página como plantilla desde su menú ⋯."
+          }
+        }
+      }
+    },
+    "Save as Template": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar como plantilla"
           }
         }
       }
@@ -711,12 +761,42 @@
         }
       }
     },
+    "Start from a template": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empezar con una plantilla"
+          }
+        }
+      }
+    },
     "Start with a new page.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Empieza con una página nueva."
+          }
+        }
+      }
+    },
+    "Study Plan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan de estudio"
+          }
+        }
+      }
+    },
+    "Subject · Topic · Date": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asignatura · Tema · Fecha"
           }
         }
       }
@@ -757,6 +837,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nivel superior"
+          }
+        }
+      }
+    },
+    "Topic": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tema"
+          }
+        }
+      }
+    },
+    "Topics": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temas"
           }
         }
       }
@@ -1057,12 +1157,32 @@
         }
       }
     },
+    "Journal": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diario"
+          }
+        }
+      }
+    },
     "Jump to Latest": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Ir al final"
+          }
+        }
+      }
+    },
+    "Key Concepts": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conceptos clave"
           }
         }
       }
@@ -1117,6 +1237,26 @@
         }
       }
     },
+    "Tasks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tareas"
+          }
+        }
+      }
+    },
+    "Templates": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plantillas"
+          }
+        }
+      }
+    },
     "Text": {
       "localizations": {
         "es": {
@@ -1133,6 +1273,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Marrón"
+          }
+        }
+      }
+    },
+    "Built In": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incluidas"
           }
         }
       }
@@ -1163,6 +1313,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lista numerada"
+          }
+        }
+      }
+    },
+    "Today I'm Grateful For": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoy agradezco"
           }
         }
       }
@@ -1253,6 +1413,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Subir"
+          }
+        }
+      }
+    },
+    "Most Important Today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo más importante de hoy"
           }
         }
       }
@@ -1367,6 +1537,16 @@
         }
       }
     },
+    "Attendees: ": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asistentes: "
+          }
+        }
+      }
+    },
     "Back": {
       "localizations": {
         "es": {
@@ -1403,6 +1583,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Elegir…"
+          }
+        }
+      }
+    },
+    "Class Notes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apuntes de clase"
           }
         }
       }
@@ -1593,6 +1783,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fototeca"
+          }
+        }
+      }
+    },
+    "Summary": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resumen"
           }
         }
       }
@@ -1837,6 +2037,16 @@
         }
       }
     },
+    "Notes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas"
+          }
+        }
+      }
+    },
     "Nothing due": {
       "localizations": {
         "es": {
@@ -1853,6 +2063,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vencidas"
+          }
+        }
+      }
+    },
+    "New pages can start from it. Drawings, photos, PDFs and dates aren't included.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las páginas nuevas podrán empezar con ella. No incluye dibujos, fotos, PDF ni fechas."
           }
         }
       }
@@ -2037,6 +2257,16 @@
         }
       }
     },
+    "Do past exams": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolver exámenes anteriores"
+          }
+        }
+      }
+    },
     "Don't Repeat": {
       "localizations": {
         "es": {
@@ -2147,6 +2377,36 @@
         }
       }
     },
+    "Go over my mistakes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repasar mis errores"
+          }
+        }
+      }
+    },
+    "Goal: ": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objetivo: "
+          }
+        }
+      }
+    },
+    "Goals for the Week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objetivos de la semana"
+          }
+        }
+      }
+    },
     "Gray": {
       "localizations": {
         "es": {
@@ -2183,6 +2443,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Puntos"
+          }
+        }
+      }
+    },
+    "All…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todas…"
           }
         }
       }
@@ -2247,12 +2517,32 @@
         }
       }
     },
+    "Summarize each topic": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacer un resumen de cada tema"
+          }
+        }
+      }
+    },
     "Summarize this page": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Resume esta página"
+          }
+        }
+      }
+    },
+    "Project": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proyecto"
           }
         }
       }
@@ -2277,12 +2567,52 @@
         }
       }
     },
+    "Questions": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dudas"
+          }
+        }
+      }
+    },
+    "Questions to Ask": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dudas para preguntar"
+          }
+        }
+      }
+    },
     "Quiz me on this page": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Hazme preguntas de repaso"
+          }
+        }
+      }
+    },
+    "Week of {date}": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semana del {date}"
+          }
+        }
+      }
+    },
+    "Weekly Plan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan semanal"
           }
         }
       }
@@ -2447,6 +2777,16 @@
         }
       }
     },
+    "Confidence": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confianza"
+          }
+        }
+      }
+    },
     "Conversations": {
       "localizations": {
         "es": {
@@ -2543,6 +2883,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "en «%@»"
+          }
+        }
+      }
+    },
+    "Exam Prep": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparar examen"
+          }
+        }
+      }
+    },
+    "Exam date: ": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha del examen: "
           }
         }
       }
@@ -2647,6 +3007,26 @@
         }
       }
     },
+    "Meeting": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reunión"
+          }
+        }
+      }
+    },
+    "Meeting {date}": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reunión {date}"
+          }
+        }
+      }
+    },
     "Model": {
       "localizations": {
         "es": {
@@ -2673,6 +3053,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quitar clave"
+          }
+        }
+      }
+    },
+    "Review": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repasar"
+          }
+        }
+      }
+    },
+    "Review these notes within 24 hours": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repasar estos apuntes antes de 24 horas"
           }
         }
       }
@@ -3067,6 +3467,16 @@
         }
       }
     },
+    "Use a Template…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar una plantilla…"
+          }
+        }
+      }
+    },
     "Value": {
       "localizations": {
         "es": {
@@ -3123,6 +3533,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Selección múltiple"
+          }
+        }
+      }
+    },
+    "My Templates": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mis plantillas"
           }
         }
       }

@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import PhotosUI
+import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
@@ -16,6 +17,9 @@ struct PageView: View {
     @State private var coverPhotoItem: PhotosPickerItem?
     @State private var isPickingIcon = false
     @State private var moving: Page?
+    @State private var isShowingTemplates = false
+    @State private var isSavingTemplate = false
+    @State private var templateName = ""
     /// A PDF or Markdown file of this page, ready to share.
     @State private var exported: ExportedFile?
     #if os(macOS)
@@ -131,6 +135,19 @@ struct PageView: View {
         .sheet(item: $moving) { page in
             MovePageSheet(page: page)
         }
+        .sheet(isPresented: $isShowingTemplates) {
+            TemplatesSheet(page: page)
+        }
+        .alert("Save as Template", isPresented: $isSavingTemplate) {
+            TextField("Name", text: $templateName)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
+                let name = templateName.trimmingCharacters(in: .whitespaces)
+                TemplateStore.shared.add(PageTemplate(from: page, name: name.isEmpty ? page.displayTitle : name))
+            }
+        } message: {
+            Text("New pages can start from it. Drawings, photos, PDFs and dates aren't included.")
+        }
         .modifier(EditorSheets(editor: editor, photoItem: $photoItem))
         .onAppear {
             if page.title.isEmpty { isTitleFocused = true }
@@ -236,7 +253,17 @@ struct PageView: View {
         .frame(maxWidth: .infinity, minHeight: rows.isEmpty ? 120 : 80)
         .contentShape(.rect)
         .onTapGesture { editor.continueAtEnd() }
+        if isBlank, page.kind == .document {
+            TemplateSuggestions(page: page) { isShowingTemplates = true }
+                .transition(.opacity)
         }
+        }
+    }
+
+    /// No content yet (at most one empty line), so templates are worth offering.
+    private var isBlank: Bool {
+        let blocks = editor.blocks
+        return blocks.count <= 1 && blocks.allSatisfy { $0.type == .paragraph && $0.plainText.isEmpty }
     }
 
     @ViewBuilder
@@ -367,6 +394,17 @@ struct PageView: View {
                     Button { export(.markdown) } label: { Label("Markdown", glyph: .code) }
                 } label: {
                     Label("Export", glyph: .share)
+                }
+                if page.kind == .document {
+                    Menu {
+                        Button { isShowingTemplates = true } label: { Label("Use a Template…", glyph: .layout) }
+                        Button {
+                            templateName = page.title
+                            isSavingTemplate = true
+                        } label: { Label("Save as Template", glyph: .bookmark) }
+                    } label: {
+                        Label("Templates", glyph: .layout)
+                    }
                 }
                 Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
                 Divider()
