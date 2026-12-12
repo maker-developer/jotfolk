@@ -305,12 +305,13 @@ enum JotCatDrawing {
     }
 
     /// The lying cat, back to front: a thin border of the fill around everything, the body and
-    /// tail, the face, then the paws in front of the chin.
+    /// tail, the paws hanging from the chest, then the face in front.
     private static func drawLying(_ pose: JotCatPose, in context: GraphicsContext, line: StrokeStyle,
                                   detail: StrokeStyle, accent: Color, fill: Color?) {
         let back = bodyOutline(pose)
         let tail = tailPath(pose)
-        let paws = [paw(centerX: 7.9, lift: pose.pawLeft), paw(centerX: 12.7, lift: pose.pawRight)]
+        // The paws come from the chest, beside the head, not from under the chin.
+        let paws = [paw(centerX: 17.9, lift: pose.pawLeft), paw(centerX: 21.7, lift: pose.pawRight)]
 
         var headContext = context
         headContext.translateBy(x: lyingHead.x, y: lyingHead.y)
@@ -332,13 +333,14 @@ enum JotCatDrawing {
         context.stroke(haunch(), with: .foreground, style: detail)
         context.stroke(tail, with: .foreground, style: line)
 
-        drawFace(pose, in: &headContext, line: line, detail: detail, accent: accent, fill: fill)
-
+        // Paws before the head, so where they meet the cheek the head is in front.
         for paw in paws {
             if let fill { context.fill(paw.shape, with: .color(fill)) }
             context.stroke(paw.line, with: .foreground, style: line)
             context.stroke(paw.toe, with: .foreground, style: detail)
         }
+
+        drawFace(pose, in: &headContext, line: line, detail: detail, accent: accent, fill: fill)
     }
 
     private static func drawFace(_ pose: JotCatPose, in context: inout GraphicsContext, line: StrokeStyle,
@@ -433,8 +435,8 @@ enum JotCatDrawing {
         return path.applying(swing)
     }
 
-    /// A front paw hanging over the edge from under the chin: its outline (open at the top,
-    /// where it goes under the chin), its shape for the fill, and a small toe line.
+    /// A front paw hanging over the edge from the chest: its outline (open at the top,
+    /// where it goes into the body), its shape for the fill, and a small toe line.
     private static func paw(centerX x: CGFloat, lift: CGFloat) -> (line: Path, shape: Path, toe: Path) {
         let r: CGFloat = 1.35
         let top: CGFloat = 18.1
