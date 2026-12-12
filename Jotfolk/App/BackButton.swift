@@ -14,14 +14,12 @@ struct GlyphBackButton: ViewModifier {
                     Button {
                         dismiss()
                     } label: {
-                        Label {
-                            Text("Back")
-                        } icon: {
-                            GlyphIcon(.chevronLeft, size: 22)
-                        }
-                        .labelStyle(.iconOnly)
+                        // A plain image: toolbars show a Label's title when its icon is a
+                        // custom view, so the glyph is rendered to an Image.
+                        Glyph.chevronLeft.image(size: 22)
                     }
                     .tint(Theme.ink)
+                    .accessibilityLabel(Text("Back"))
                 }
             }
     }
