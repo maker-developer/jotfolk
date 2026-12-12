@@ -26,7 +26,7 @@ extension Label where Title == Text, Icon == Image {
         self.init {
             Text(titleKey)
         } icon: {
-            glyph.image.renderingMode(.template)
+            glyph.image
         }
     }
 }
