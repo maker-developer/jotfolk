@@ -23,8 +23,31 @@ public struct JotCat: View {
         case sad
     }
 
+    /// How much of the cat shows.
+    public enum Form: Sendable {
+        /// Just the face, on a square. For bars, menus and icons.
+        case face
+        /// The whole cat lying down, its front paws and tail hanging over the edge it lies on
+        /// (the bottom of the drawing marks that edge). Wider than tall.
+        case lying
+
+        /// The drawing's grid, in the units the face is drawn in.
+        var grid: CGSize {
+            switch self {
+            case .face: CGSize(width: 24, height: 24)
+            case .lying: CGSize(width: 40, height: 26)
+            }
+        }
+    }
+
+    /// Where the surface the lying cat rests on sits, as a fraction of its height from the top:
+    /// what lies below it (paws, the tail) hangs over the edge.
+    public static let lyingSurface: CGFloat = 20 / 26
+
     private let mood: Mood
     private let size: CGFloat
+    private let form: Form
+    private let fill: Color?
     private let isAnimated: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -34,11 +57,17 @@ public struct JotCat: View {
     /// - Parameters:
     ///   - mood: What Jot is doing.
     ///   - size: The side of the square, in points. 20 for bars, 22 for headers, 56 and up for
-    ///     greetings.
+    ///     greetings. For the lying cat, its width.
+    ///   - form: Just the face, or the whole cat lying down.
+    ///   - fill: The color inside the lines, usually the color behind the cat, so whatever it
+    ///     lies on doesn't show through it (and a thin border of it rings the cat, like a
+    ///     sticker). `nil` leaves it see-through.
     ///   - isAnimated: Pass `false` for toolbars and menus, where the cat rests in its pose.
-    public init(mood: Mood = .idle, size: CGFloat = 24, isAnimated: Bool = true) {
+    public init(mood: Mood = .idle, size: CGFloat = 24, form: Form = .face, fill: Color? = nil, isAnimated: Bool = true) {
         self.mood = mood
         self.size = size
+        self.form = form
+        self.fill = fill
         self.isAnimated = isAnimated
     }
 
@@ -52,7 +81,7 @@ public struct JotCat: View {
                 face(JotCatPose(mood, time: JotCatPose.restingTime))
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: size, height: size * form.grid.height / form.grid.width)
         .onChange(of: mood) { old, _ in
             previous = old
             changedAt = .now
@@ -90,8 +119,10 @@ public struct JotCat: View {
 
     private func face(_ pose: JotCatPose) -> some View {
         let accent = Theme.accent
+        let form = form
+        let fill = fill
         return Canvas { context, canvasSize in
-            JotCatDrawing.draw(pose, in: &context, size: canvasSize, accent: accent)
+            JotCatDrawing.draw(pose, in: &context, size: canvasSize, accent: accent, form: form, fill: fill)
         }
     }
 }
@@ -122,6 +153,11 @@ struct JotCatPose: Sendable {
     /// The sleeping "z", 0 to 1 along its rise; `zee` is its opacity.
     var zeeRise: CGFloat = 0
     var zee: CGFloat = 0
+    /// The lying cat's tail, in degrees from rest: positive hangs lower, negative lifts it.
+    var tail: CGFloat = 0
+    /// How far each front paw is lifted, 0 to 1, for the lying cat.
+    var pawLeft: CGFloat = 0
+    var pawRight: CGFloat = 0
 
     /// A moment where nothing is mid-blink or mid-twitch, for the still pose.
     static let restingTime: TimeInterval = 0.9
@@ -135,6 +171,7 @@ struct JotCatPose: Sendable {
             eyeOpen = 1 - Self.blink(t, every: 4.2)
             gazeX = 0.22 * sin(t * 0.45)
             earRight = Self.pulse(t, every: 7.3, length: 0.28) * 9
+            tail = 7 * sin(t * 0.9)
 
         case .thinking:
             eyeOpen = 1 - Self.blink(t, every: 3.1)
@@ -145,6 +182,8 @@ struct JotCatPose: Sendable {
             earLeft = -3 + 3.5 * sin(t * 2.6)
             earRight = -3 + 3.5 * sin(t * 2.6 + .pi)
             spark = 0.55 + 0.45 * sin(t * 2 * .pi / 1.2)
+            // The tip flicks while it thinks.
+            tail = 9 * sin(t * 1.8) + 4 * Self.pulse(t, every: 2.3, length: 0.3)
 
         case .reading:
             eyeOpen = 0.9 - 0.9 * Self.blink(t, every: 3.7)
@@ -155,6 +194,7 @@ struct JotCatPose: Sendable {
             earLeft = -2
             earRight = -2
             tilt = -3
+            tail = 4 * sin(t * 0.7)
 
         case .writing:
             eyeOpen = 0.8 - 0.8 * Self.blink(t, every: 3.9)
@@ -164,6 +204,10 @@ struct JotCatPose: Sendable {
             earLeft = -2
             earRight = -2
             tilt = 2
+            tail = 6 * sin(t * 2.4)
+            // The paws take turns tapping, as if typing.
+            pawLeft = max(0, sin(t * 2 * .pi * 1.4))
+            pawRight = max(0, sin(t * 2 * .pi * 1.4 + .pi))
 
         case .happy:
             eyeOpen = 0
@@ -173,6 +217,8 @@ struct JotCatPose: Sendable {
             earLeft = -5
             earRight = -5
             tilt = 3 * sin(t * 2.2)
+            // Tail up and wagging.
+            tail = -14 + 12 * sin(t * 2 * .pi * 1.6)
 
         case .sleeping:
             eyeOpen = 0
@@ -185,6 +231,7 @@ struct JotCatPose: Sendable {
             bob = 0.3
             zeeRise = (t / 2.6).truncatingRemainder(dividingBy: 1)
             zee = sin(zeeRise * .pi)
+            tail = 16 + 2 * sin(t * 2 * .pi / 3.6)
 
         case .sad:
             eyeOpen = 0.7 - 0.7 * Self.blink(t, every: 5)
@@ -193,6 +240,7 @@ struct JotCatPose: Sendable {
             earRight = 20
             tilt = -4
             bob = 0.5
+            tail = 26
         }
     }
 
@@ -222,6 +270,9 @@ struct JotCatPose: Sendable {
         result.breathe = mix(breathe, other.breathe)
         result.spark = mix(spark, other.spark)
         result.zee = mix(zee, other.zee)
+        result.tail = mix(tail, other.tail)
+        result.pawLeft = mix(pawLeft, other.pawLeft)
+        result.pawRight = mix(pawRight, other.pawRight)
         result.zeeRise = a < 0.5 ? zeeRise : other.zeeRise
         return result
     }
@@ -230,18 +281,68 @@ struct JotCatPose: Sendable {
 // MARK: - Drawing
 
 enum JotCatDrawing {
-    static func draw(_ pose: JotCatPose, in context: inout GraphicsContext, size: CGSize, accent: Color) {
-        let side = min(size.width, size.height)
-        let unit = side / 24
+    /// Where the face sits in the lying cat's grid, relative to the face's own grid.
+    private static let lyingHead = CGPoint(x: -1, y: -0.8)
+
+    static func draw(_ pose: JotCatPose, in context: inout GraphicsContext, size: CGSize, accent: Color,
+                     form: JotCat.Form = .face, fill: Color? = nil) {
+        let grid = form.grid
+        let unit = min(size.width / grid.width, size.height / grid.height)
         guard unit > 0 else { return }
         // Glyphfolk weight at icon sizes; lighter at greeting sizes so the cat stays delicate.
         let weight = min(1.4, 2.2 / unit)
         let line = StrokeStyle(lineWidth: weight, lineCap: .round, lineJoin: .round)
         let detail = StrokeStyle(lineWidth: weight * 0.85, lineCap: .round, lineJoin: .round)
 
-        context.translateBy(x: (size.width - side) / 2, y: (size.height - side) / 2)
+        context.translateBy(x: (size.width - grid.width * unit) / 2, y: (size.height - grid.height * unit) / 2)
         context.scaleBy(x: unit, y: unit)
 
+        if form == .lying {
+            drawLying(pose, in: context, line: line, detail: detail, accent: accent, fill: fill)
+            return
+        }
+        drawFace(pose, in: &context, line: line, detail: detail, accent: accent, fill: fill)
+    }
+
+    /// The lying cat, back to front: a thin border of the fill around everything, the body and
+    /// tail, the face, then the paws in front of the chin.
+    private static func drawLying(_ pose: JotCatPose, in context: GraphicsContext, line: StrokeStyle,
+                                  detail: StrokeStyle, accent: Color, fill: Color?) {
+        let back = bodyOutline(pose)
+        let tail = tailPath(pose)
+        let paws = [paw(centerX: 7.9, lift: pose.pawLeft), paw(centerX: 12.7, lift: pose.pawRight)]
+
+        var headContext = context
+        headContext.translateBy(x: lyingHead.x, y: lyingHead.y)
+
+        if let fill {
+            // The sticker's border: wide strokes of the fill under every part.
+            var halo = line
+            halo.lineWidth = line.lineWidth * 3.4
+            context.stroke(back.closed, with: .color(fill), style: halo)
+            context.stroke(tail, with: .color(fill), style: halo)
+            for paw in paws { context.stroke(paw.shape, with: .color(fill), style: halo) }
+            var haloHead = headContext
+            applyHeadMotion(pose, to: &haloHead)
+            haloHead.stroke(head(pose), with: .color(fill), style: halo)
+
+            context.fill(back.closed, with: .color(fill))
+        }
+        context.stroke(back.line, with: .foreground, style: line)
+        context.stroke(haunch(), with: .foreground, style: detail)
+        context.stroke(tail, with: .foreground, style: line)
+
+        drawFace(pose, in: &headContext, line: line, detail: detail, accent: accent, fill: fill)
+
+        for paw in paws {
+            if let fill { context.fill(paw.shape, with: .color(fill)) }
+            context.stroke(paw.line, with: .foreground, style: line)
+            context.stroke(paw.toe, with: .foreground, style: detail)
+        }
+    }
+
+    private static func drawFace(_ pose: JotCatPose, in context: inout GraphicsContext, line: StrokeStyle,
+                                 detail: StrokeStyle, accent: Color, fill: Color?) {
         // Extras that float beside the head stay level while the head moves.
         if pose.spark > 0.01 {
             let star = Glyph.sparkle.outline.applying(
@@ -264,13 +365,9 @@ enum JotCatDrawing {
             fading.stroke(z, with: .foreground, style: detail)
         }
 
-        // The head turns around the middle of the face.
-        let pivot = CGPoint(x: 12, y: 13.5)
-        context.translateBy(x: pivot.x, y: pivot.y + pose.bob)
-        context.rotate(by: .degrees(Double(pose.tilt)))
-        context.scaleBy(x: pose.breathe, y: pose.breathe)
-        context.translateBy(x: -pivot.x, y: -pivot.y)
+        applyHeadMotion(pose, to: &context)
 
+        if let fill { context.fill(head(pose), with: .color(fill)) }
         context.stroke(head(pose), with: .foreground, style: line)
 
         let eyes = eyePath(pose)
@@ -280,6 +377,80 @@ enum JotCatDrawing {
         context.stroke(nose(), with: .foreground, style: detail)
         context.fill(nose(), with: .foreground)
         context.stroke(mouth(), with: .foreground, style: detail)
+    }
+
+    /// The head turns around the middle of the face.
+    private static func applyHeadMotion(_ pose: JotCatPose, to context: inout GraphicsContext) {
+        let pivot = CGPoint(x: 12, y: 13.5)
+        context.translateBy(x: pivot.x, y: pivot.y + pose.bob)
+        context.rotate(by: .degrees(Double(pose.tilt)))
+        context.scaleBy(x: pose.breathe, y: pose.breathe)
+        context.translateBy(x: -pivot.x, y: -pivot.y)
+    }
+
+    // MARK: Lying cat (on the 40 x 26 grid; the surface is at y = 20)
+
+    /// The back, from behind the head to the rump and down to the surface. `line` is what is
+    /// drawn; `closed` runs back along the surface, for the fill. It breathes upward from the
+    /// surface.
+    private static func bodyOutline(_ pose: JotCatPose) -> (line: Path, closed: Path) {
+        let rise = (pose.breathe - 1) * 9
+        var line = Path()
+        line.move(to: CGPoint(x: 15.4, y: 10.2))
+        line.addCurve(to: CGPoint(x: 27.4, y: 8.6 - rise),
+                      control1: CGPoint(x: 19.4, y: 8.3 - rise), control2: CGPoint(x: 23.4, y: 8.0 - rise))
+        line.addCurve(to: CGPoint(x: 35.5, y: 15.2),
+                      control1: CGPoint(x: 31.7, y: 9.2 - rise), control2: CGPoint(x: 35.0, y: 11.6))
+        line.addCurve(to: CGPoint(x: 33.4, y: 20),
+                      control1: CGPoint(x: 35.9, y: 17.5), control2: CGPoint(x: 35.2, y: 19.4))
+        var closed = line
+        closed.addLine(to: CGPoint(x: 15.4, y: 20))
+        closed.closeSubpath()
+        return (line, closed)
+    }
+
+    /// A soft curve for the folded back leg.
+    private static func haunch() -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 27.8, y: 19.9))
+        path.addCurve(to: CGPoint(x: 32.3, y: 15.6),
+                      control1: CGPoint(x: 27.9, y: 17.2), control2: CGPoint(x: 30.1, y: 15.4))
+        return path
+    }
+
+    /// The tail, out from the rump and curling down over the edge, swinging from its root.
+    private static func tailPath(_ pose: JotCatPose) -> Path {
+        let root = CGPoint(x: 35.3, y: 16.6)
+        var path = Path()
+        path.move(to: root)
+        path.addCurve(to: CGPoint(x: 38.5, y: 20.6),
+                      control1: CGPoint(x: 37.5, y: 16.6), control2: CGPoint(x: 38.7, y: 18.4))
+        path.addCurve(to: CGPoint(x: 36.3, y: 24.1),
+                      control1: CGPoint(x: 38.3, y: 22.6), control2: CGPoint(x: 37.5, y: 23.9))
+        let swing = CGAffineTransform(translationX: root.x, y: root.y)
+            .rotated(by: pose.tail * .pi / 180)
+            .translatedBy(x: -root.x, y: -root.y)
+        return path.applying(swing)
+    }
+
+    /// A front paw hanging over the edge from under the chin: its outline (open at the top,
+    /// where it goes under the chin), its shape for the fill, and a small toe line.
+    private static func paw(centerX x: CGFloat, lift: CGFloat) -> (line: Path, shape: Path, toe: Path) {
+        let r: CGFloat = 1.35
+        let top: CGFloat = 18.1
+        let bottom = 23.0 - 0.9 * max(0, min(1, lift))
+        var line = Path()
+        line.move(to: CGPoint(x: x - r, y: top))
+        line.addLine(to: CGPoint(x: x - r, y: bottom - r))
+        line.addArc(center: CGPoint(x: x, y: bottom - r), radius: r,
+                    startAngle: .degrees(180), endAngle: .degrees(0), clockwise: true)
+        line.addLine(to: CGPoint(x: x + r, y: top))
+        var shape = line
+        shape.closeSubpath()
+        var toe = Path()
+        toe.move(to: CGPoint(x: x, y: bottom - 0.95))
+        toe.addLine(to: CGPoint(x: x, y: bottom - 0.3))
+        return (line, shape, toe)
     }
 
     /// One closed line: chin, cheeks, ears and the top of the head.
@@ -377,6 +548,18 @@ enum JotCatDrawing {
     }
     .foregroundStyle(Theme.ink2)
     .padding()
+}
+
+#Preview("Lying") {
+    VStack(spacing: 0) {
+        JotCat(mood: .idle, size: 96, form: .lying, fill: Theme.page)
+            .zIndex(1)
+        Capsule().fill(Theme.well).frame(width: 110, height: 36)
+            .padding(.top, -96 * 26 / 40 * (1 - JotCat.lyingSurface))
+    }
+    .foregroundStyle(Theme.ink2)
+    .padding()
+    .background(Theme.page)
 }
 
 #Preview("Sizes") {

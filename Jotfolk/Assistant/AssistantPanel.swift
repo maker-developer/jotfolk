@@ -198,19 +198,24 @@ struct AssistantPanel: View {
 
     // MARK: - Header
 
-    /// Jot's face in the middle with its name below in a glass capsule, like a contact at the
-    /// top of a conversation. The face is big on the empty page, where it says hello, and
-    /// settles smaller once the conversation starts: there is only ever one face.
+    /// Jot in the middle, lying on a glass capsule with its name, paws and tail hanging over
+    /// the edge, like a contact at the top of a conversation. Big on the empty page, where it
+    /// says hello, and smaller once the conversation starts: there is only ever one cat.
     private var header: some View {
-        let catSide = Self.catSize * catScale
+        let catWidth = Self.catWidth * catScale
+        let catHeight = catWidth * Self.catAspect
         return ZStack(alignment: .top) {
-            VStack(spacing: Theme.Space.xs) {
-                JotCat(mood: catMood, size: Self.catSize)
+            VStack(spacing: 0) {
+                JotCat(mood: catMood, size: Self.catWidth, form: .lying, fill: Theme.page)
                     .foregroundStyle(Theme.ink2)
                     .scaleEffect(catScale)
-                    .frame(width: catSide, height: catSide)
+                    .frame(width: catWidth, height: catHeight)
                     .accessibilityHidden(true)
-                nameCapsule
+                    .zIndex(1)
+                // As wide as the cat, so it lies on it whole and only paws and tail hang.
+                nameCapsule(minWidth: catWidth * 0.94)
+                    // The capsule's top is the edge the cat lies on.
+                    .padding(.top, -catHeight * (1 - JotCat.lyingSurface))
             }
             .frame(maxWidth: .infinity)
 
@@ -225,8 +230,8 @@ struct AssistantPanel: View {
                 Spacer()
                 optionsMenu
             }
-            // The side buttons line up with the middle of the face.
-            .frame(height: catSide)
+            // The side buttons line up with the middle of the cat.
+            .frame(height: catHeight)
         }
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.m)
@@ -235,29 +240,33 @@ struct AssistantPanel: View {
         .animation(.smooth(duration: 0.25), value: assistant.activity)
     }
 
-    private static let catSize: CGFloat = 52
+    private static let catWidth: CGFloat = 92
+    private static let catAspect: CGFloat = 26 / 40
     private var catScale: CGFloat { assistant.messages.isEmpty ? 1 : 0.7 }
 
-    /// "Jot", and what it is doing while it works: like "typing…" under a contact's name.
-    private var nameCapsule: some View {
-        HStack(spacing: Theme.Space.xs) {
+    /// "Jot", and below it what it is doing while it works, like "typing…" under a contact's
+    /// name. The capsule grows to make room and shrinks back when Jot is done.
+    private func nameCapsule(minWidth: CGFloat) -> some View {
+        VStack(spacing: Theme.Space.xxs) {
             Text(verbatim: "Jot")
                 .font(.jfSecondary.weight(.semibold))
                 .foregroundStyle(Theme.ink)
             if let status = activityTitle {
-                Text(verbatim: "·")
-                    .foregroundStyle(Theme.graphite)
                 Text(status)
+                    .font(.jfLabel)
                     .foregroundStyle(Theme.graphite)
                     .contentTransition(.opacity)
                     .modifier(Shimmer(isActive: !reduceMotion))
+                    .transition(.opacity.combined(with: .offset(y: -4)))
             }
         }
-        .font(.jfLabel)
         .lineLimit(1)
-        .padding(.horizontal, Theme.Space.m)
-        .padding(.vertical, Theme.Space.xs + Theme.Space.xxs)
-        .glassEffect(.regular, in: .capsule)
+        .padding(.horizontal, Theme.Space.l)
+        .frame(minWidth: minWidth)
+        // Room at the top for the paws that hang over the edge.
+        .padding(.top, Theme.Space.s + Theme.Space.xxs)
+        .padding(.bottom, Theme.Space.xs + Theme.Space.xxs)
+        .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
@@ -1029,7 +1038,7 @@ private struct JotMoodsSheet: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Theme.Space.m)], spacing: Theme.Space.m) {
                     ForEach(JotCat.Mood.allCases, id: \.self) { mood in
                         VStack(spacing: Theme.Space.s) {
-                            JotCat(mood: mood, size: 64)
+                            JotCat(mood: mood, size: 96, form: .lying, fill: Theme.card)
                                 .foregroundStyle(Theme.ink2)
                                 .padding(.top, Theme.Space.s)
                             Text(Self.title(mood))
