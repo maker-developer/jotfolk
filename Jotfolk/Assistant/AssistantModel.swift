@@ -122,7 +122,7 @@ final class AssistantModel {
     /// How many cards Jot has made in this conversation, for the haptic when one appears.
     var changeCount: Int { messages.reduce(0) { $0 + $1.changes.count } }
     /// The AI service Jot uses. Changing it starts a fresh conversation.
-    var provider: AssistantProvider = AssistantProvider(rawValue: UserDefaults.standard.string(forKey: AssistantModel.providerKey) ?? "") ?? .gemini {
+    var provider: AssistantProvider = AssistantProvider(rawValue: UserDefaults.standard.string(forKey: AssistantModel.providerKey) ?? "") ?? .jotfolk {
         didSet {
             guard provider != oldValue else { return }
             UserDefaults.standard.set(provider.rawValue, forKey: Self.providerKey)
@@ -131,7 +131,8 @@ final class AssistantModel {
         }
     }
 
-    /// True when the chosen service has a key (and, for Cloudflare, an account ID).
+    /// True when Jot can answer: always with Jotfolk's server; with another service, once it
+    /// has a key (and, for Cloudflare, an account ID).
     private(set) var hasKey = false
 
     /// The turn waiting for the person, if any.
@@ -272,7 +273,8 @@ final class AssistantModel {
     }
 
     private func isReady(_ provider: AssistantProvider) -> Bool {
-        KeychainStore.key(for: provider) != nil && (!provider.needsAccountID || KeychainStore.accountID(for: provider) != nil)
+        guard provider.needsKey else { return true }
+        return KeychainStore.key(for: provider) != nil && (!provider.needsAccountID || KeychainStore.accountID(for: provider) != nil)
     }
 
     private static let providerKey = "jotfolk.assistant.provider"
@@ -384,7 +386,8 @@ final class AssistantModel {
     }
 
     private func startAnswer(_ start: Start, openPageID: UUID?, context: ModelContext) {
-        guard let key = KeychainStore.key(for: provider) else {
+        let key = KeychainStore.key(for: provider) ?? ""
+        guard !provider.needsKey || !key.isEmpty else {
             hasKey = false
             messages.append(Message(role: .jot, text: String(localized: "Add a key first, in Jot's settings."), isError: true))
             return

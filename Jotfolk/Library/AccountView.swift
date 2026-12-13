@@ -5,11 +5,11 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// The person's profile and everything that belongs to them: name, sign-in (once there is a
-/// server), templates they own, Jot, notifications and what is stored on this device.
+/// The person's profile and everything that belongs to them: name, sign-in, templates they
+/// own, Jot, notifications and what is stored on this device.
 ///
-/// Today the profile lives on the device. Sign-in is a single place to plug in later, whether
-/// that ends up being iCloud or our own server.
+/// Signing in is optional and quiet: the app works fully without it. It gives Jot a larger
+/// daily allowance today and will carry sync later.
 struct AccountView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var appModel
@@ -18,12 +18,14 @@ struct AccountView: View {
     @AppStorage(Sounds.enabledKey) private var soundsOn = true
     @Query(filter: #Predicate<Page> { $0.trashedAt == nil }) private var pages: [Page]
     @State private var showsJotSettings = false
-    @State private var showsSignInInfo = false
+    @State private var showsSignIn = false
+    @State private var isConfirmingSignOut = false
     @State private var showsImport = false
     @State private var isRestoring = false
     @State private var notificationsAllowed: Bool?
 
     private var owned: [MarketplaceItem] { store.items.filter(store.owns) }
+    private var cloud: CloudAccount { CloudAccount.shared }
 
     var body: some View {
         NavigationStack {
@@ -48,11 +50,28 @@ struct AccountView: View {
                 }
 
                 Section {
-                    Button { showsSignInInfo = true } label: {
-                        row(.cloud, "Sign In and Sync", detail: String(localized: "Coming Soon"))
+                    if let email = cloud.email, cloud.isSignedIn {
+                        HStack(spacing: Theme.Space.m) {
+                            GlyphIcon(.user, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: email).foregroundStyle(Theme.ink).lineLimit(1)
+                                Text("Signed in").font(.jfLabel).foregroundStyle(Theme.graphite)
+                            }
+                        }
+                        Button(role: .destructive) { isConfirmingSignOut = true } label: {
+                            Text("Sign Out")
+                        }
+                    } else {
+                        Button { showsSignIn = true } label: {
+                            row(.user, "Sign In", detail: String(localized: "Optional"))
+                        }
                     }
                 } footer: {
-                    Text("Your pages stay on this device. Signing in will keep them in sync across iPhone, iPad and Mac.")
+                    if cloud.isSignedIn {
+                        Text("Your pages stay on this device. Sync across iPhone, iPad and Mac is on its way.")
+                    } else {
+                        Text("Everything works without an account. Signing in gives Jot a larger daily allowance, and later keeps your pages in sync.")
+                    }
                 }
 
                 Section("Templates") {
@@ -132,10 +151,13 @@ struct AccountView: View {
             }
             .sheet(isPresented: $showsJotSettings) { AssistantKeySheet() }
             .sheet(isPresented: $showsImport) { ImportPagesSheet() }
-            .alert("Sign In Is Coming", isPresented: $showsSignInInfo) {
-                Button("OK", role: .cancel) {}
+            .sheet(isPresented: $showsSignIn) { SignInSheet() }
+            .confirmationDialog("Sign out of Jotfolk?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
+                Button("Sign Out", role: .destructive) {
+                    Task { await cloud.signOut() }
+                }
             } message: {
-                Text("Accounts arrive together with sync. Until then everything stays private on this device, and templates you buy are tied to your Apple ID.")
+                Text("Your pages stay on this device. Jot keeps working, with a guest's daily allowance.")
             }
             .task {
                 let settings = await UNUserNotificationCenter.current().notificationSettings()

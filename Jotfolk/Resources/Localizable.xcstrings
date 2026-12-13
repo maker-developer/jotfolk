@@ -871,26 +871,6 @@
         }
       }
     },
-    "Sign In Is Coming": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El inicio de sesión llegará pronto"
-          }
-        }
-      }
-    },
-    "Sign In and Sync": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Iniciar sesión y sincronizar"
-          }
-        }
-      }
-    },
     "Sky": {
       "localizations": {
         "es": {
@@ -3627,16 +3607,6 @@
         }
       }
     },
-    "Your pages stay on this device. Signing in will keep them in sync across iPhone, iPad and Mac.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus páginas se quedan en este dispositivo. Al iniciar sesión se sincronizarán entre iPhone, iPad y Mac."
-          }
-        }
-      }
-    },
     "contains": {
       "localizations": {
         "es": {
@@ -3703,16 +3673,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ejemplo"
-          }
-        }
-      }
-    },
-    "Accounts arrive together with sync. Until then everything stays private on this device, and templates you buy are tied to your Apple ID.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Las cuentas llegarán junto con la sincronización. Hasta entonces todo se queda privado en este dispositivo, y las plantillas que compres van ligadas a tu Apple ID."
           }
         }
       }
@@ -6295,6 +6255,366 @@
           "stringUnit": {
             "state": "translated",
             "value": "El ZIP parece dañado. Descárgalo de nuevo e inténtalo otra vez."
+          }
+        }
+      }
+    },
+    "That code isn't right, or it's too old. Check the latest email, or ask for a new code.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese código no es correcto o ya caducó. Mira el último correo o pide uno nuevo."
+          }
+        }
+      }
+    },
+    "Too many tries for now. Wait a minute and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demasiados intentos por ahora. Espera un minuto y vuelve a probar."
+          }
+        }
+      }
+    },
+    "That doesn't look like an email address.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eso no parece un correo electrónico."
+          }
+        }
+      }
+    },
+    "We can't send codes to this address yet. Try again soon.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no podemos enviar códigos a esta dirección. Vuelve a probar pronto."
+          }
+        }
+      }
+    },
+    "Your session ended. Sign in again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu sesión terminó. Vuelve a iniciar sesión."
+          }
+        }
+      }
+    },
+    "Jot isn't available right now. Try again in a minute.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot no está disponible ahora mismo. Vuelve a probar en un minuto."
+          }
+        }
+      }
+    },
+    "You've used today's Jot allowance. It renews at %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya usaste el margen de Jot de hoy. Se renueva a las %@."
+          }
+        }
+      }
+    },
+    "This conversation is too long for Jot. Start a new one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta conversación es demasiado larga para Jot. Empieza una nueva."
+          }
+        }
+      }
+    },
+    "Jotfolk is included and needs no key. Pick another service to use your own key with it. Switching starts a new conversation.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk viene incluido y no necesita clave. Elige otro servicio para usar tu propia clave. Al cambiar empieza una conversación nueva."
+          }
+        }
+      }
+    },
+    "Make one at %@. The key stays in this device's Keychain. It never goes into the app's files, its code or the repository.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Créala en %@. La clave se queda en el Llavero de este dispositivo. Nunca va a los archivos de la app, a su código ni al repositorio."
+          }
+        }
+      }
+    },
+    "In the Cloudflare dashboard, open Workers AI, choose Use REST API and create a Workers AI API token. The token stays in this device's Keychain. It never goes into the app's files, its code or the repository.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En el panel de Cloudflare, abre Workers AI, elige Use REST API y crea un token de API de Workers AI. El token se queda en el Llavero de este dispositivo. Nunca va a los archivos de la app, a su código ni al repositorio."
+          }
+        }
+      }
+    },
+    "Left Today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Queda hoy"
+          }
+        }
+      }
+    },
+    "Renews at %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se renueva a las %@."
+          }
+        }
+      }
+    },
+    "Daily Allowance": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Margen diario"
+          }
+        }
+      }
+    },
+    "Included": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incluido"
+          }
+        }
+      }
+    },
+    "Included with your account. Tokens are what Jot reads and writes; the allowance renews every day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incluido con tu cuenta. Los tokens son lo que Jot lee y escribe; el margen se renueva cada día."
+          }
+        }
+      }
+    },
+    "As a guest, Jot has a smaller daily allowance. Sign in from Account to get more.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como invitado, Jot tiene un margen diario más pequeño. Inicia sesión desde Cuenta para tener más."
+          }
+        }
+      }
+    },
+    "Sign in with your email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión con tu correo"
+          }
+        }
+      }
+    },
+    "Check your email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa tu correo"
+          }
+        }
+      }
+    },
+    "We'll send you a 6-digit code. No password needed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te enviaremos un código de 6 dígitos. Sin contraseña."
+          }
+        }
+      }
+    },
+    "We sent a 6-digit code to %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviamos un código de 6 dígitos a %@."
+          }
+        }
+      }
+    },
+    "you@example.com": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tu@ejemplo.com"
+          }
+        }
+      }
+    },
+    "Send Code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar código"
+          }
+        }
+      }
+    },
+    "Signing in gives Jot a larger daily allowance, and later keeps your pages in sync. Your pages stay on this device either way.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al iniciar sesión, Jot tiene un margen diario mayor y, más adelante, tus páginas se sincronizarán. Tus páginas se quedan en este dispositivo igualmente."
+          }
+        }
+      }
+    },
+    "Sign In": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar sesión"
+          }
+        }
+      }
+    },
+    "Use Another Email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar otro correo"
+          }
+        }
+      }
+    },
+    "Send Again in %lld s": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reenviar en %lld s"
+          }
+        }
+      }
+    },
+    "Send Again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reenviar"
+          }
+        }
+      }
+    },
+    "You're offline. Connect to the internet and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tienes conexión. Conéctate a internet y vuelve a probar."
+          }
+        }
+      }
+    },
+    "Signed in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sesión iniciada"
+          }
+        }
+      }
+    },
+    "Sign Out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar sesión"
+          }
+        }
+      }
+    },
+    "Optional": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opcional"
+          }
+        }
+      }
+    },
+    "Your pages stay on this device. Sync across iPhone, iPad and Mac is on its way.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus páginas se quedan en este dispositivo. La sincronización entre iPhone, iPad y Mac está en camino."
+          }
+        }
+      }
+    },
+    "Everything works without an account. Signing in gives Jot a larger daily allowance, and later keeps your pages in sync.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo funciona sin cuenta. Al iniciar sesión, Jot tiene un margen diario mayor y, más adelante, tus páginas se sincronizarán."
+          }
+        }
+      }
+    },
+    "Sign out of Jotfolk?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cerrar sesión en Jotfolk?"
+          }
+        }
+      }
+    },
+    "Your pages stay on this device. Jot keeps working, with a guest's daily allowance.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus páginas se quedan en este dispositivo. Jot sigue funcionando, con el margen diario de invitado."
           }
         }
       }

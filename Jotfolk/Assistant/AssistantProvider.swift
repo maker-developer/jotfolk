@@ -1,8 +1,10 @@
 import Foundation
 import JotfolkCore
 
-/// The AI service behind Jot. Each has its own key in the Keychain and its own model.
+/// The AI service behind Jot. Jotfolk (the default) is our own server and needs nothing from
+/// the person; the others use the person's own key, kept in the Keychain, and their own model.
 nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable {
+    case jotfolk
     case gemini
     case groq
     case openRouter
@@ -12,6 +14,7 @@ nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable
 
     var name: String {
         switch self {
+        case .jotfolk: "Jotfolk"
         case .gemini: "Gemini"
         case .groq: "Groq"
         case .openRouter: "OpenRouter"
@@ -25,7 +28,7 @@ nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable
     /// in Neurons, so the free daily allowance lasts longest.
     var defaultModel: String {
         switch self {
-        case .gemini: "gemini-3.6-flash"
+        case .jotfolk, .gemini: "gemini-3.6-flash"
         case .groq: "openai/gpt-oss-120b"
         case .openRouter: "anthropic/claude-haiku-5.5"
         case .cloudflare: "@cf/zai-org/glm-4.7-flash"
@@ -36,6 +39,7 @@ nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable
     /// be typed.
     var suggestedModels: [String] {
         switch self {
+        case .jotfolk: []
         case .gemini: ["gemini-3.6-flash"]
         case .groq: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "llama-3.3-70b-versatile"]
         case .openRouter: [
@@ -59,7 +63,7 @@ nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable
     /// the account ID.
     func chatEndpoint(accountID: String?) -> URL? {
         switch self {
-        case .gemini: return nil
+        case .jotfolk, .gemini: return nil
         case .groq: return URL(string: "https://api.groq.com/openai/v1/chat/completions")
         case .openRouter: return URL(string: "https://openrouter.ai/api/v1/chat/completions")
         case .cloudflare:
@@ -68,6 +72,9 @@ nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable
             return URL(string: "https://api.cloudflare.com/client/v4/accounts/\(id)/ai/v1/chat/completions")
         }
     }
+
+    /// True when the person brings their own key. Jotfolk's server needs none.
+    var needsKey: Bool { self != .jotfolk }
 
     /// True when the service needs an account ID beside its key.
     var needsAccountID: Bool { self == .cloudflare }
@@ -80,6 +87,7 @@ nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable
     /// Where its key is saved in the Keychain.
     var keychainAccount: String {
         switch self {
+        case .jotfolk: ""
         case .gemini: "gemini-api-key"
         case .groq: "groq-api-key"
         case .openRouter: "openrouter-api-key"
@@ -90,6 +98,7 @@ nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable
     /// Where a custom model id is saved. Gemini keeps the key used before Groq existed.
     var modelDefaultsKey: String {
         switch self {
+        case .jotfolk: "jotfolk.assistant.model.jotfolk"
         case .gemini: "jotfolk.assistant.model"
         case .groq: "jotfolk.assistant.model.groq"
         case .openRouter: "jotfolk.assistant.model.openrouter"
@@ -100,6 +109,7 @@ nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable
     /// Where its keys are made, shown in Jot's settings.
     var keysPage: String {
         switch self {
+        case .jotfolk: ""
         case .gemini: "aistudio.google.com/apikey"
         case .groq: "console.groq.com/keys"
         case .openRouter: "openrouter.ai/keys"
@@ -122,6 +132,10 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
     /// The model answered twice in a script the person doesn't use.
     case wrongLanguage(AssistantProvider)
     case offline
+    /// Jotfolk's server: today's allowance is used up.
+    case jotAllowanceUsed
+    /// Jotfolk's server is busy or down.
+    case jotUnavailable
     case server(AssistantProvider, String)
 
     var errorDescription: String? {
@@ -144,6 +158,10 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
             String(localized: "The \(provider.name) model answered in another language. Try again, or pick another model in Jot's settings.")
         case .offline:
             String(localized: "Jot needs an internet connection.")
+        case .jotAllowanceUsed:
+            String(localized: "You've used today's Jot allowance. It renews at \(Self.nextUTCMidnight).")
+        case .jotUnavailable:
+            String(localized: "Jot isn't available right now. Try again in a minute.")
         case .server(let provider, let message):
             "\(provider.name): \(message)"
         }
@@ -175,6 +193,19 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
     static func from(status: Int, data: Data, provider: AssistantProvider) -> AssistantFailure {
         let json = try? JSONValue(data: data)
         let message = Self.message(in: json) ?? "HTTP \(status)"
+        if provider == .jotfolk {
+            // Jotfolk's server names its own cases; the rest are Gemini's, passed through.
+            switch json?["error"]?["status"]?.stringValue {
+            case "JOT_DAILY_LIMIT": return .jotAllowanceUsed
+            case "JOT_NOT_CONFIGURED", "JOT_UNAVAILABLE", "RESOURCE_EXHAUSTED", "UNAUTHENTICATED": return .jotUnavailable
+            default: break
+            }
+            switch status {
+            case 413: return .server(provider, String(localized: "This conversation is too long for Jot. Start a new one."))
+            case 401, 403, 429, 500...: return .jotUnavailable
+            default: return .server(provider, message)
+            }
+        }
         if provider == .cloudflare {
             // Cloudflare answers a used-up daily allowance and a bad token in its own words.
             if message.localizedCaseInsensitiveContains("neuron") || message.localizedCaseInsensitiveContains("daily free allocation") {
@@ -210,8 +241,18 @@ nonisolated enum AssistantClient: Sendable {
 
     init(provider: AssistantProvider, apiKey: String, accountID: String?, model: String, includeThoughts: Bool) {
         switch provider {
+        case .jotfolk:
+            self = .gemini(GeminiClient(
+                endpoint: .jotfolk(
+                    config: .jotfolk,
+                    token: { renew in try await CloudAccount.shared.accessToken(force: renew) },
+                    onAllowance: { allowance in Task { @MainActor in CloudAccount.shared.allowance = allowance } }
+                ),
+                model: model,
+                includeThoughts: includeThoughts
+            ))
         case .gemini:
-            self = .gemini(GeminiClient(apiKey: apiKey, model: model, includeThoughts: includeThoughts))
+            self = .gemini(GeminiClient(endpoint: .google(apiKey: apiKey), model: model, includeThoughts: includeThoughts))
         case .groq, .openRouter, .cloudflare:
             self = .chat(ChatCompletionsClient(provider: provider, apiKey: apiKey, accountID: accountID, model: model, includeThoughts: includeThoughts))
         }
@@ -219,7 +260,7 @@ nonisolated enum AssistantClient: Sendable {
 
     var provider: AssistantProvider {
         switch self {
-        case .gemini: .gemini
+        case .gemini(let client): client.provider
         case .chat(let client): client.provider
         }
     }
