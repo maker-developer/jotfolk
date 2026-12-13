@@ -25,7 +25,9 @@ final class MarketplaceStore {
     var purchaseError: String?
     private(set) var buying: String?
 
-    private let defaults = UserDefaults.standard
+    /// The open account's settings, where what it saved and got is kept (see `AccountSpace`).
+    /// Purchases aren't: they follow the Apple ID.
+    private var defaults = UserDefaults.standard
     private var updates: Task<Void, Never>?
 
     private init() {
@@ -45,6 +47,14 @@ final class MarketplaceStore {
             }
         }
         Task { await refresh() }
+    }
+
+    /// Switches to the signed-in account's saved and free templates.
+    func use(defaults: UserDefaults) {
+        self.defaults = defaults
+        saved = Set(defaults.stringArray(forKey: "marketplace.saved") ?? [])
+        gotFree = Set(defaults.stringArray(forKey: "marketplace.free") ?? [])
+        seenNews = Set(defaults.stringArray(forKey: "marketplace.seenNews") ?? [])
     }
 
     func load(from data: Data) {

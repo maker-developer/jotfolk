@@ -3,7 +3,7 @@ import JotfolkCore
 import JotfolkData
 
 /// Jot's conversations, kept on this device so they survive closing the app: one small JSON
-/// file each, in Application Support. They never go to iCloud or anywhere else.
+/// file each, in the account's folder. They never go to iCloud or anywhere else.
 ///
 /// Each file holds what the person sees (messages, cards, steps) and what the model needs to
 /// go on (the raw history), so an old conversation can be opened and continued.
@@ -13,12 +13,10 @@ final class ConversationStore {
 
     private let folder: URL?
 
-    init(folderName: String = "Jot Conversations") {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        folder = base?.appendingPathComponent(folderName, isDirectory: true)
-        if let folder {
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        }
+    /// - Parameter folder: The account's conversations folder (see `AccountSpace`).
+    init(folder: URL) {
+        self.folder = folder
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 
     /// Every saved conversation, newest first, as list rows.

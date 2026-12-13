@@ -67,7 +67,6 @@ struct CloudTests {
         #expect(out.value(forHTTPHeaderField: "Authorization") == "Bearer tok")
         #expect(out.url?.query == "scope=local")
 
-        #expect(CloudAuth.signUpGuest(config).url?.path == "/auth/v1/signup")
         #expect(config.jotEndpoint.absoluteString == "https://xpwcibtudsdzpactqxzl.supabase.co/functions/v1/jot")
     }
 
@@ -78,6 +77,65 @@ struct CloudTests {
         let verify = CloudAuth.verifyCode(config, email: "ana@example.com", code: "1234 5678")
         let body = try JSONValue(data: try #require(verify.httpBody))
         #expect(body["token"]?.stringValue == "12345678")
+    }
+
+    @Test func readsAGitHubSession() throws {
+        let body = """
+        {"access_token":"t","expires_in":3600,"refresh_token":"r","user":{"id":"u-3","email":"dev@example.com",
+         "app_metadata":{"provider":"github","providers":["github"]},
+         "user_metadata":{"user_name":"devcat","full_name":"  "}}}
+        """
+        let session = try #require(CloudSession(authResponse: Data(body.utf8)))
+        #expect(session.provider == "github")
+        #expect(session.displayName == "devcat")
+        #expect(!session.isGuest)
+    }
+
+    @Test func keepsWhatARefreshLeavesOut() {
+        let old = CloudSession(accessToken: "a", refreshToken: "r", expiresAt: .distantPast, userID: "u", email: "ana@example.com",
+                               isGuest: false, provider: "google", displayName: "Ana")
+        let fresh = CloudSession(accessToken: "b", refreshToken: "s", expiresAt: .distantFuture, userID: "u", email: nil, isGuest: false)
+        let next = old.renewed(by: fresh)
+        #expect(next.accessToken == "b" && next.refreshToken == "s")
+        #expect(next.provider == "google" && next.displayName == "Ana" && next.email == "ana@example.com")
+    }
+
+    @Test func readsSessionsSavedByOlderVersions() throws {
+        let saved = #"{"accessToken":"a","refreshToken":"r","expiresAt":0,"userID":"u","email":"ana@example.com","isGuest":false}"#
+        let session = try JSONDecoder().decode(CloudSession.self, from: Data(saved.utf8))
+        #expect(session.provider == nil && session.displayName == nil)
+    }
+
+    @Test func buildsTheOAuthRequests() throws {
+        let url = CloudAuth.authorizeURL(config, provider: .google, codeChallenge: "abc_-")
+        let items = Dictionary(uniqueKeysWithValues: (URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []).map { ($0.name, $0.value ?? "") })
+        #expect(url.path == "/auth/v1/authorize")
+        #expect(items["provider"] == "google")
+        #expect(items["redirect_to"] == "jotfolk://auth-callback")
+        #expect(items["code_challenge"] == "abc_-")
+        #expect(items["code_challenge_method"] == "s256")
+        #expect(items["prompt"] == "select_account")
+        let github = CloudAuth.authorizeURL(config, provider: .github, codeChallenge: "x")
+        #expect(github.query?.contains("prompt") == false)
+
+        let exchange = CloudAuth.exchangeCode(config, code: "c1", verifier: "v1")
+        #expect(exchange.url?.absoluteString == "https://xpwcibtudsdzpactqxzl.supabase.co/auth/v1/token?grant_type=pkce")
+        let body = try JSONValue(data: try #require(exchange.httpBody))
+        #expect(body["auth_code"]?.stringValue == "c1")
+        #expect(body["code_verifier"]?.stringValue == "v1")
+    }
+
+    @Test func readsTheSignInCallback() {
+        #expect(CloudAuth.callbackCode(URL(string: "jotfolk://auth-callback?code=abc")!) == .success("abc"))
+        #expect(CloudAuth.callbackCode(URL(string: "jotfolk://auth-callback#error=access_denied&error_description=The+user+denied")!)
+                == .failure(.providerRefused("The user denied")))
+        #expect(CloudAuth.callbackCode(URL(string: "jotfolk://auth-callback?error=server_error")!) == .failure(.providerRefused("server_error")))
+        #expect(CloudAuth.callbackCode(URL(string: "https://evil.example/?code=abc")!) == .failure(.providerRefused("Unexpected address.")))
+    }
+
+    @Test func encodesBase64URL() {
+        #expect(CloudAuth.base64URL(Data([0xfb, 0xff, 0xfe])) == "-__-")
+        #expect(CloudAuth.base64URL(Data("a".utf8)) == "YQ")
     }
 
     @Test func checksEmailsLightly() {
@@ -101,7 +159,6 @@ struct CloudTests {
         #expect(failure(400, #"{"error_code":"email_address_not_authorized","msg":"Email address not authorized"}"#) == .emailNotAllowed)
         #expect(failure(400, #"{"error_code":"refresh_token_not_found","msg":"Invalid Refresh Token"}"#) == .sessionEnded)
         #expect(failure(400, #"{"error":"invalid_grant","error_description":"Invalid Refresh Token: Already Used"}"#) == .sessionEnded)
-        #expect(failure(422, #"{"error_code":"anonymous_provider_disabled","msg":"Anonymous sign-ins are disabled"}"#) == .guestsOff)
         #expect(failure(429, "") == .tooManyTries)
         #expect(failure(500, #"{"msg":"Database error"}"#) == .server("Database error"))
     }

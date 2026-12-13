@@ -5,22 +5,7 @@ import JotfolkDesign
 
 @main
 struct JotfolkApp: App {
-    private let container: ModelContainer
-    @State private var appModel: AppModel
-
     init() {
-        let appModel = AppModel()
-        _appModel = State(initialValue: appModel)
-        do {
-            container = try Persistence.makeContainer()
-        } catch {
-            fatalError("Could not open the Jotfolk data store: \(error)")
-        }
-        SampleContent.seedIfNeeded(in: container.mainContext)
-        // Undo and redo for edits made in the app (registered after seeding, so the welcome
-        // pages can't be undone away).
-        container.mainContext.undoManager = UndoManager()
-        PageRepository(context: container.mainContext).purgeTrash(olderThan: 30)
         Sounds.prepare()
         #if os(iOS)
         // Large titles sit a little tighter, like display type. Only the text is touched, so the
@@ -28,60 +13,100 @@ struct JotfolkApp: App {
         UINavigationBar.appearance().largeTitleTextAttributes = [.kern: -0.6]
         UINavigationBar.appearance().titleTextAttributes = [.kern: -0.2]
         #endif
-        ReminderScheduler.shared.start(container: container, appModel: appModel)
+        // Before launch finishes, so a tap on a reminder that started the app gets through,
+        // and the signed-in account's space is open for it.
+        ReminderScheduler.shared.prepare()
+        AccountSpaces.shared.follow(CloudAccount.shared)
     }
 
     var body: some Scene {
         WindowGroup {
-            SignInGate {
-                RootView()
-                    .environment(appModel)
-                    .environment(MarketplaceStore.shared)
-            }
+            SignInGate()
         }
-        .modelContainer(container)
         #if os(macOS)
         .defaultSize(width: 1180, height: 760)
         #endif
         .commands {
-            AppCommands(appModel: appModel)
+            AppCommands(spaces: AccountSpaces.shared)
         }
     }
 }
 
 /// An account is required: until someone signs in on this device, the sign-in screen is all
-/// the app shows.
-struct SignInGate<Content: View>: View {
-    @ViewBuilder var content: Content
+/// the app shows. Once they do, their own space opens (see `AccountSpace`); when they sign
+/// out, or another account signs in, the space closes and the right one opens.
+struct SignInGate: View {
+    @Environment(\.scenePhase) private var scenePhase
     private var account: CloudAccount { CloudAccount.shared }
+    private var spaces: AccountSpaces { AccountSpaces.shared }
 
     var body: some View {
         ZStack {
-            if account.isSignedIn {
-                content.transition(.opacity)
-            } else {
+            if let space = spaces.current {
+                RootView()
+                    .environment(space.appModel)
+                    .environment(MarketplaceStore.shared)
+                    .modelContainer(space.container)
+                    .defaultAppStorage(space.defaults)
+                    // A new account gets fresh screens, not the last one's navigation.
+                    .id(space.userID)
+                    .transition(.opacity)
+            } else if account.isSignedIn, let failure = spaces.failure {
+                SpaceFailure(message: failure)
+            } else if !account.isSignedIn {
                 SignInScreen().transition(.opacity)
             }
         }
-        .animation(Theme.Motion.gentle, value: account.isSignedIn)
+        .background(Theme.page)
+        .animation(Theme.Motion.gentle, value: spaces.current?.userID)
+        .onChange(of: account.isSignedIn ? account.session?.userID : nil) {
+            spaces.follow(account)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await account.renewIfNeeded() } }
+        }
         .sensoryFeedback(trigger: account.isSignedIn) { _, signedIn in signedIn ? .success : nil }
     }
 }
 
-/// Menu-bar and keyboard commands (Mac and iPad with a keyboard).
+/// The account's data couldn't open (a full disk, a damaged file). Nothing is deleted: the
+/// person can sign out and in again, or try another account.
+private struct SpaceFailure: View {
+    let message: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            Text("Your pages couldn't open")
+                .jfText(.heading2)
+                .foregroundStyle(Theme.ink)
+            Text(message)
+                .font(.jfSecondary)
+                .foregroundStyle(Theme.graphite)
+            Button("Sign Out") { CloudAccount.shared.signOut() }
+                .buttonStyle(.glassProminent)
+        }
+        .padding(Theme.Space.xl)
+        .frame(maxWidth: 440, alignment: .leading)
+    }
+}
+
+/// Menu-bar and keyboard commands (Mac and iPad with a keyboard), for the open account.
 struct AppCommands: Commands {
-    let appModel: AppModel
+    let spaces: AccountSpaces
 
     var body: some Commands {
+        let appModel = spaces.current?.appModel
         CommandGroup(replacing: .newItem) {
             Button("New Page") {
-                appModel.newPageRequest += 1
+                appModel?.newPageRequest += 1
             }
             .keyboardShortcut("n", modifiers: .command)
+            .disabled(appModel == nil)
             Button("Ask Jot") {
-                appModel.isAssistantPresented.toggle()
+                appModel?.isAssistantPresented.toggle()
             }
             .keyboardShortcut("j", modifiers: .command)
+            .disabled(appModel == nil)
         }
         SidebarCommands()
     }

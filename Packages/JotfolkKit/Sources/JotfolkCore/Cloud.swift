@@ -34,6 +34,12 @@ public struct CloudConfig: Sendable, Equatable {
     /// be sent, so a change of length on the server never locks anyone out.
     public static let emailCodeDigits = 6...10
 
+    /// Where Google and GitHub send the person back to the app after they sign in. It must be
+    /// in the project's Redirect URLs (Authentication › URL Configuration).
+    public static let signInRedirect = URL(string: "jotfolk://auth-callback")!
+    /// The scheme of `signInRedirect`, for the system's sign-in sheet.
+    public static let signInScheme = "jotfolk"
+
     /// Jot's endpoint: a Chat Completions request in, the service's streamed answer out.
     public var jotEndpoint: URL { url.appendingPathComponent("functions/v1/jot") }
 
@@ -54,14 +60,22 @@ public struct CloudSession: Codable, Sendable, Equatable {
     public var email: String?
     /// A guest (anonymous) session, with no email. Kept to tell old guest sessions apart.
     public var isGuest: Bool
+    /// How the person signed in: "email", "google" or "github". (Missing in sessions saved by
+    /// older versions, which were all by email.)
+    public var provider: String?
+    /// The name the provider gave (Google and GitHub do; email doesn't).
+    public var displayName: String?
 
-    public init(accessToken: String, refreshToken: String, expiresAt: Date, userID: String, email: String?, isGuest: Bool) {
+    public init(accessToken: String, refreshToken: String, expiresAt: Date, userID: String, email: String?, isGuest: Bool,
+                provider: String? = nil, displayName: String? = nil) {
         self.accessToken = accessToken
         self.refreshToken = refreshToken
         self.expiresAt = expiresAt
         self.userID = userID
         self.email = email
         self.isGuest = isGuest
+        self.provider = provider
+        self.displayName = displayName
     }
 
     /// Reads Supabase Auth's session answer (sign-up, refresh or code check).
@@ -78,19 +92,36 @@ public struct CloudSession: Codable, Sendable, Equatable {
             expiry = now.addingTimeInterval(TimeInterval(json["expires_in"]?.intValue ?? 3600))
         }
         let email = user["email"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 }
+        let metadata = user["user_metadata"]
+        let name = ["full_name", "name", "user_name", "preferred_username"]
+            .lazy.compactMap { metadata?[$0]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty }
         self.init(
             accessToken: access,
             refreshToken: refresh,
             expiresAt: expiry,
             userID: id,
             email: email,
-            isGuest: user["is_anonymous"]?.boolValue ?? (email == nil)
+            isGuest: user["is_anonymous"]?.boolValue ?? (email == nil),
+            provider: user["app_metadata"]?["provider"]?.stringValue,
+            displayName: name
         )
     }
 
-    /// True when the token is about to run out (within a minute) and should be renewed first.
-    public func needsRefresh(now: Date = .now) -> Bool {
-        expiresAt.timeIntervalSince(now) < 60
+    /// True when the token is about to run out and should be renewed before it's used: within
+    /// `margin` (a minute by default).
+    public func needsRefresh(now: Date = .now, margin: TimeInterval = 60) -> Bool {
+        expiresAt.timeIntervalSince(now) < margin
+    }
+
+    /// The same session with fresh tokens. A refresh answer can leave out what the session
+    /// already knows (the provider, the name), so those are kept when it does.
+    public func renewed(by fresh: CloudSession) -> CloudSession {
+        var next = fresh
+        next.provider = fresh.provider ?? provider
+        next.displayName = fresh.displayName ?? displayName
+        next.email = fresh.email ?? email
+        return next
     }
 }
 
@@ -107,8 +138,8 @@ public enum CloudFailure: Error, Equatable, Sendable {
     /// The server can't send email to this address yet (Supabase's built-in mailer only
     /// writes to the project's team until a mail service is set up).
     case emailNotAllowed
-    /// The server doesn't allow guest sessions.
-    case guestsOff
+    /// Google or GitHub said no, or the sign-in there didn't finish, with their words.
+    case providerRefused(String)
     /// Anything else, with the server's words.
     case server(String)
 
@@ -131,8 +162,8 @@ public enum CloudFailure: Error, Equatable, Sendable {
             return .emailNotAllowed
         case "refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired", "bad_jwt", "user_not_found":
             return .sessionEnded
-        case "anonymous_provider_disabled":
-            return .guestsOff
+        case "flow_state_not_found", "flow_state_expired", "bad_code_verifier", "bad_oauth_callback", "bad_oauth_state":
+            return .providerRefused(message)
         case "invalid_grant":
             return message.localizedCaseInsensitiveContains("refresh token") ? .sessionEnded : .server(message)
         default:
@@ -142,13 +173,15 @@ public enum CloudFailure: Error, Equatable, Sendable {
     }
 }
 
+/// The services besides email that Jotfolk signs in with (enabled in Supabase › Authentication
+/// › Sign In / Providers).
+public enum OAuthProvider: String, CaseIterable, Sendable {
+    case google
+    case github
+}
+
 /// The requests to Supabase Auth that Jotfolk uses.
 public enum CloudAuth {
-    /// A new guest session (an anonymous user).
-    public static func signUpGuest(_ config: CloudConfig) -> URLRequest {
-        request(config, config.authURL("signup"), body: ["data": [:]])
-    }
-
     /// A fresh access token from the refresh token.
     public static func refresh(_ config: CloudConfig, refreshToken: String) -> URLRequest {
         request(config, config.authURL("token", query: "grant_type=refresh_token"), body: ["refresh_token": .string(refreshToken)])
@@ -167,6 +200,57 @@ public enum CloudAuth {
             "email": .string(normalized(email)),
             "token": .string(digits),
         ])
+    }
+
+    /// The address that starts signing in with Google or GitHub, for the system's sign-in
+    /// sheet. PKCE: only this device, which holds the verifier, can turn the code that comes
+    /// back into a session. Google always lets the person pick the account, so switching
+    /// between accounts never signs into the last one by surprise.
+    public static func authorizeURL(_ config: CloudConfig, provider: OAuthProvider, codeChallenge: String) -> URL {
+        var items = [
+            URLQueryItem(name: "provider", value: provider.rawValue),
+            URLQueryItem(name: "redirect_to", value: CloudConfig.signInRedirect.absoluteString),
+            URLQueryItem(name: "code_challenge", value: codeChallenge),
+            URLQueryItem(name: "code_challenge_method", value: "s256"),
+        ]
+        if provider == .google { items.append(URLQueryItem(name: "prompt", value: "select_account")) }
+        var components = URLComponents(url: config.authURL("authorize"), resolvingAgainstBaseURL: false)!
+        components.queryItems = items
+        return components.url!
+    }
+
+    /// Turns the code Google or GitHub sent back into a session, with the verifier this
+    /// device made for it.
+    public static func exchangeCode(_ config: CloudConfig, code: String, verifier: String) -> URLRequest {
+        request(config, config.authURL("token", query: "grant_type=pkce"), body: [
+            "auth_code": .string(code),
+            "code_verifier": .string(verifier),
+        ])
+    }
+
+    /// Reads the address the sign-in sheet came back to: the code, or why there is none.
+    /// Supabase puts errors in the query or, for some, after the #.
+    public static func callbackCode(_ url: URL) -> Result<String, CloudFailure> {
+        guard url.scheme == CloudConfig.signInRedirect.scheme else { return .failure(.providerRefused("Unexpected address.")) }
+        var values: [String: String] = [:]
+        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        for item in components?.queryItems ?? [] { values[item.name] = item.value }
+        if let fragment = components?.fragment {
+            for item in URLComponents(string: "?" + fragment)?.queryItems ?? [] where values[item.name] == nil {
+                values[item.name] = item.value
+            }
+        }
+        if let code = values["code"], !code.isEmpty { return .success(code) }
+        let reason = values["error_description"] ?? values["error"] ?? "No code came back."
+        return .failure(.providerRefused(reason.replacingOccurrences(of: "+", with: " ")))
+    }
+
+    /// Bytes as base64url without padding, as PKCE wants the verifier and the challenge.
+    public static func base64URL(_ data: Data) -> String {
+        data.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
     }
 
     /// Ends this device's session on the server.

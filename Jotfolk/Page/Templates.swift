@@ -4,24 +4,23 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// The person's own templates, kept in a JSON file on this device (not in the page library,
-/// so they never show up in the sidebar, search, Today or reminders).
+/// The person's own templates, kept in a JSON file in the account's folder on this device (not
+/// in the page library, so they never show up in the sidebar, search, Today or reminders).
 @Observable
 final class TemplateStore {
     static let shared = TemplateStore()
 
     private(set) var own: [PageTemplate] = []
 
-    private let url: URL = {
-        let folder = (try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
-            ?? FileManager.default.temporaryDirectory
-        return folder.appendingPathComponent("Templates.json")
-    }()
+    /// The open account's file; `nil` while nobody is signed in.
+    private var url: URL?
 
-    private init() {
-        if let data = try? Data(contentsOf: url), let saved = try? JSONDecoder().decode([PageTemplate].self, from: data) {
-            own = saved
-        }
+    private init() {}
+
+    /// Switches to the signed-in account's templates (see `AccountSpace`).
+    func use(fileURL: URL) {
+        url = fileURL
+        own = (try? Data(contentsOf: fileURL)).flatMap { try? JSONDecoder().decode([PageTemplate].self, from: $0) } ?? []
     }
 
     /// Built-in templates first, then those from the marketplace, then the person's own,
@@ -39,7 +38,7 @@ final class TemplateStore {
     }
 
     private func save() {
-        guard let data = try? JSONEncoder().encode(own) else { return }
+        guard let url, let data = try? JSONEncoder().encode(own) else { return }
         try? data.write(to: url, options: .atomic)
     }
 }

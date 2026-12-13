@@ -9,6 +9,7 @@ entrada. Las páginas se guardan en el dispositivo.
 | Pieza | Para qué |
 |---|---|
 | Auth: correo con código | La entrada a la app: un código por correo (8 cifras, ver abajo), sin contraseña. |
+| Auth: Google y GitHub | La otra forma de entrar: la hoja de inicio de sesión del sistema, con PKCE. Vuelve a la app por `jotfolk://auth-callback`. |
 | `plans` | Planes y su margen diario de Jot en tokens: gratis 300 000, plus 3 000 000 (invitado 100 000 ya no se usa). Se cambian aquí sin publicar la app. |
 | `profiles` | Un perfil por cuenta (se crea solo). La app solo puede cambiar el nombre; el plan, solo el servidor. |
 | `jot_usage` | Tokens usados por persona y día (UTC). Solo lo escribe la función `jot`. |
@@ -20,6 +21,15 @@ nunca salen del servidor. La clave *publishable* que lleva la app es pública a 
 
 ## Ajustes que se hacen en el panel de Supabase
 
+0. **Authentication › URL Configuration › Redirect URLs:** añadir `jotfolk://auth-callback`.
+   Sin esto, Google y GitHub no pueden devolver a la persona a la app (Supabase la manda a la
+   Site URL y la hoja de inicio de sesión se queda ahí).
+   **Authentication › Sign In / Providers:** Google y GitHub activados, cada uno con su
+   Client ID y secreto; en Google Cloud y en GitHub, la URL de retorno es
+   `https://xpwcibtudsdzpactqxzl.supabase.co/auth/v1/callback`.
+   Si una persona entra con Google o GitHub usando el mismo correo verificado que ya usó con
+   el código, Supabase lo une a la misma cuenta (los mismos datos). Con otro correo, es otra
+   cuenta.
 1. **Authentication › Sign In / Providers › Anonymous sign-ins:** ya no hace falta (la app no
    crea invitados). Se puede desactivar.
 2. **Authentication › Email Templates:** en **Magic Link** y **Confirm signup**, poner el código

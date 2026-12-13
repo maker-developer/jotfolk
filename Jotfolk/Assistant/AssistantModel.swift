@@ -187,7 +187,7 @@ final class AssistantModel {
     // MARK: - Usage
 
     /// Tokens per day and per service, on this device.
-    private(set) var usageLedger = AssistantModel.loadLedger()
+    private(set) var usageLedger: UsageLedger
     /// Tokens the open conversation used.
     private(set) var conversationUsage = TokenUsage.zero
 
@@ -196,22 +196,22 @@ final class AssistantModel {
 
     func resetUsage() {
         usageLedger = UsageLedger()
-        UserDefaults.standard.removeObject(forKey: Self.usageKey)
+        defaults.removeObject(forKey: Self.usageKey)
     }
 
     private func record(_ usage: TokenUsage) {
         conversationUsage += usage
         usageLedger.add(usage, service: Self.usageService, on: .today())
         if let data = try? JSONEncoder().encode(usageLedger) {
-            UserDefaults.standard.set(data, forKey: Self.usageKey)
+            defaults.set(data, forKey: Self.usageKey)
         }
     }
 
     private static let usageKey = "jotfolk.assistant.usage"
     private static let usageService = "jotfolk"
 
-    private static func loadLedger() -> UsageLedger {
-        guard let data = UserDefaults.standard.data(forKey: usageKey),
+    private static func loadLedger(from defaults: UserDefaults) -> UsageLedger {
+        guard let data = defaults.data(forKey: usageKey),
               let ledger = try? JSONDecoder().decode(UsageLedger.self, from: data) else { return UsageLedger() }
         return ledger
     }
@@ -225,9 +225,15 @@ final class AssistantModel {
         return step.activity
     }
 
-    init() {
+    /// - Parameters:
+    ///   - store: The account's saved conversations.
+    ///   - defaults: The account's settings, where the token counter is kept.
+    init(store: ConversationStore, defaults: UserDefaults) {
+        self.store = store
+        self.defaults = defaults
+        usageLedger = Self.loadLedger(from: defaults)
         Self.forgetOwnKeys()
-        AssistantSamples.seedIfNeeded(in: store)
+        AssistantSamples.seedIfNeeded(in: store, defaults: defaults)
         // Jot opens where the person left it: the last conversation comes back.
         conversations = store.summaries()
         if let last = conversations.first, let saved = store.load(last.id) {
@@ -255,7 +261,8 @@ final class AssistantModel {
     /// The answer in progress, so one that was stopped and replaced can't touch the new one.
     private var answerID = UUID()
     private let background = BackgroundAnswer()
-    private let store = ConversationStore()
+    private let store: ConversationStore
+    private let defaults: UserDefaults
     /// True when the open conversation changed since it was last saved, so opening and closing
     /// one without touching it doesn't move it to the top of the list.
     private var hasUnsavedChanges = false

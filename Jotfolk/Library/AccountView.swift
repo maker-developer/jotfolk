@@ -15,7 +15,8 @@ struct AccountView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(MarketplaceStore.self) private var store
     @AppStorage("account.name") private var name = ""
-    @AppStorage(Sounds.enabledKey) private var soundsOn = true
+    // Sounds are the device's, not the account's.
+    @AppStorage(Sounds.enabledKey, store: .standard) private var soundsOn = true
     @Query(filter: #Predicate<Page> { $0.trashedAt == nil }) private var pages: [Page]
     @State private var showsJotSettings = false
     @State private var isConfirmingSignOut = false
@@ -52,15 +53,15 @@ struct AccountView: View {
                     HStack(spacing: Theme.Space.m) {
                         GlyphIcon(.user, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: cloud.email ?? "").foregroundStyle(Theme.ink).lineLimit(1)
-                            Text("Signed in").font(.jfLabel).foregroundStyle(Theme.graphite)
+                            Text(verbatim: cloud.email ?? cloud.session?.displayName ?? "").foregroundStyle(Theme.ink).lineLimit(1)
+                            Text("Signed in with \(cloud.providerName)").font(.jfLabel).foregroundStyle(Theme.graphite)
                         }
                     }
                     Button(role: .destructive) { isConfirmingSignOut = true } label: {
                         Text("Sign Out")
                     }
                 } footer: {
-                    Text("Your pages stay on this device. Sync across iPhone, iPad and Mac is on its way.")
+                    Text("Each account keeps its own pages on this device. Sync across iPhone, iPad and Mac is on its way.")
                 }
 
                 Section("Templates") {
@@ -140,10 +141,11 @@ struct AccountView: View {
             .sheet(isPresented: $showsImport) { ImportPagesSheet() }
             .confirmationDialog("Sign out of Jotfolk?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
                 Button("Sign Out", role: .destructive) {
-                    Task { await cloud.signOut() }
+                    dismiss()
+                    cloud.signOut()
                 }
             } message: {
-                Text("Your pages stay on this device. To use Jotfolk again, sign in with your email.")
+                Text("Your pages stay on this device, kept for when you sign in again with this account.")
             }
             .task {
                 let settings = await UNUserNotificationCenter.current().notificationSettings()

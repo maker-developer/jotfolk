@@ -46,7 +46,11 @@ final class AppModel {
     /// Whether Jot, the assistant, is showing: a side panel on iPad and Mac, a sheet on iPhone.
     var isAssistantPresented = false
     /// The conversation with Jot. Kept here so it survives closing and reopening the panel.
-    let assistant = AssistantModel()
+    let assistant: AssistantModel
+
+    init(assistant: AssistantModel) {
+        self.assistant = assistant
+    }
 
     var tab: AppTab = .home
     var homePath: [Route] = []

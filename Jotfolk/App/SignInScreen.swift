@@ -1,17 +1,25 @@
 import SwiftUI
+import AuthenticationServices
 import JotfolkCore
 import JotfolkDesign
 
-/// The way into Jotfolk: an account is required. The person types their email, gets a code by
-/// email and types it here. No passwords, no links to leave the app for. Shown instead of the
-/// whole app while nobody is signed in on this device.
+/// The way into Jotfolk: an account is required. Google or GitHub in the system's sign-in
+/// sheet, or an email and the code sent to it. No passwords. Shown instead of the whole app
+/// while nobody is signed in on this device.
+///
+/// The sign-in sheet is private (it shares no cookies with Safari), so each time it asks which
+/// account: signing out and in with another Google or GitHub account never lands in the last
+/// one by surprise.
 struct SignInScreen: View {
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @State private var email = ""
     @State private var code = ""
     @State private var step = Step.email
     @State private var isWorking = false
     @State private var error: String?
     @State private var resendAvailableAt: Date?
+    /// The provider whose sheet is open, for its button's spinner.
+    @State private var signingInWith: OAuthProvider?
     @FocusState private var focus: Field?
 
     private enum Step { case email, code }
@@ -59,7 +67,6 @@ struct SignInScreen: View {
         }
         .background(Theme.page)
         .tint(Theme.accent)
-        .onAppear { focus = .email }
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 560)
         #endif
@@ -78,7 +85,7 @@ struct SignInScreen: View {
                 .foregroundStyle(Theme.ink)
             Group {
                 if step == .email {
-                    Text("Sign in with your email. We'll send you a code; no password needed.")
+                    Text("Sign in to start. No password needed.")
                 } else {
                     Text("We sent a code to \(CloudAuth.normalized(email)).")
                 }
@@ -90,6 +97,14 @@ struct SignInScreen: View {
 
     private var emailStep: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
+            providerButton(.google, title: "Continue with Google")
+            providerButton(.github, title: "Continue with GitHub")
+            HStack(spacing: Theme.Space.m) {
+                Rectangle().fill(Theme.line).frame(height: 1)
+                Text("or").font(.jfLabel).foregroundStyle(Theme.graphite)
+                Rectangle().fill(Theme.line).frame(height: 1)
+            }
+            .padding(.vertical, Theme.Space.xs)
             TextField("you@example.com", text: $email)
                 .textFieldStyle(.plain)
                 .font(.jfBody)
@@ -106,6 +121,25 @@ struct SignInScreen: View {
                 .jfCard(radius: Theme.Radius.control)
             primaryButton("Send Code", enabled: CloudAuth.looksLikeEmail(email), action: sendCode)
         }
+    }
+
+    /// Google or GitHub: a quiet button, so the accent stays on the email's Send Code.
+    private func providerButton(_ provider: OAuthProvider, title: LocalizedStringKey) -> some View {
+        Button { signIn(with: provider) } label: {
+            ZStack {
+                Text(title).opacity(signingInWith == provider ? 0 : 1)
+                if signingInWith == provider { ProgressView() }
+            }
+            .font(.jfBody.weight(.semibold))
+            .foregroundStyle(Theme.ink)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Theme.Space.m)
+            .background(Theme.card, in: .capsule)
+            .overlay(Capsule().strokeBorder(Theme.line))
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.pressable)
+        .disabled(isWorking)
     }
 
     private var codeStep: some View {
@@ -179,6 +213,23 @@ struct SignInScreen: View {
         }
     }
 
+    private func signIn(with provider: OAuthProvider) {
+        guard !isWorking else { return }
+        focus = nil
+        signingInWith = provider
+        run {
+            defer { signingInWith = nil }
+            try await account.signIn(with: provider) { url in
+                try await webAuthenticationSession.authenticate(
+                    using: url,
+                    callback: .customScheme(CloudConfig.signInScheme),
+                    preferredBrowserSession: .ephemeral,
+                    additionalHeaderFields: [:]
+                )
+            }
+        }
+    }
+
     private func verify() {
         guard CloudConfig.emailCodeDigits.contains(code.count), !isWorking else { return }
         run {
@@ -192,6 +243,8 @@ struct SignInScreen: View {
         Task {
             do {
                 try await work()
+            } catch let failure as ASWebAuthenticationSessionError where failure.code == .canceledLogin {
+                // The person closed the sheet: nothing to say.
             } catch let failure as CloudFailure {
                 error = failure.localizedDescription
                 if failure == .wrongCode { code = "" }

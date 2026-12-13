@@ -1,12 +1,19 @@
 import Foundation
 import Observation
+import CryptoKit
 import JotfolkCore
 
 /// The person's Jotfolk account on the server.
 ///
 /// Signing in is required: without a session the app shows the sign-in screen, and nothing
-/// else. Signing in is an email and a code sent to it, no password. The session is kept in the
-/// Keychain and renewed before it runs out, so the app opens signed in, even offline.
+/// else. People sign in with Google, GitHub, or an email and a code sent to it (no
+/// passwords). One account is signed in at a time; each keeps its own data on the device
+/// (`AccountSpace`), so switching accounts never mixes them.
+///
+/// The session lives in the Keychain, this device only, and is renewed before it runs out:
+/// when Jot needs it and when the app comes back to the front. The app opens signed in, even
+/// offline. Only the server ending the session (signed out elsewhere, the account removed)
+/// signs out here; a lost connection never does.
 @MainActor
 @Observable
 final class CloudAccount {
@@ -28,13 +35,26 @@ final class CloudAccount {
         }
     }
 
-    /// Signed in with an email. Until then the app shows only the sign-in screen.
+    /// Signed in with an account. Until then the app shows only the sign-in screen.
     var isSignedIn: Bool { session.map { !$0.isGuest } ?? false }
     var email: String? { session?.email }
 
+    /// How the person signed in, for Account.
+    var providerName: String {
+        switch session?.provider {
+        case "google": "Google"
+        case "github": "GitHub"
+        case "email", nil: String(localized: "Email")
+        case let other?: other.capitalized
+        }
+    }
+
+    // MARK: - Tokens
+
     /// A valid access token: the saved one or a renewed one. With `force`, renews even if the
-    /// saved one looks valid (after the server turned it down). If the session can't be
-    /// renewed (signed out elsewhere, or too old), it's dropped and the app asks to sign in.
+    /// saved one looks valid (after the server turned it down). If the server ended the
+    /// session, it's dropped and the app goes back to the sign-in screen. Calls that come
+    /// while one renewal is running share it, so the refresh token is used once.
     func accessToken(force: Bool = false) async throws -> String {
         if let renewing { return try await renewing.value.accessToken }
         guard let current = session else { throw CloudFailure.sessionEnded }
@@ -46,16 +66,71 @@ final class CloudAccount {
         renewing = task
         defer { renewing = nil }
         do {
-            let renewed = try await task.value
-            // Signed out while it was renewing: stays signed out.
-            guard session?.userID == renewed.userID else { throw CloudFailure.sessionEnded }
-            save(renewed)
-            return renewed.accessToken
+            let fresh = try await task.value
+            // Signed out, or in as someone else, while it was renewing: that stands.
+            guard session?.userID == fresh.userID else { throw CloudFailure.sessionEnded }
+            save(current.renewed(by: fresh))
+            return fresh.accessToken
         } catch CloudFailure.sessionEnded {
-            if session?.refreshToken == current.refreshToken { save(nil) }
+            if session?.refreshToken == current.refreshToken { endSession() }
             throw CloudFailure.sessionEnded
         }
     }
+
+    /// Renews the session if it runs out within five minutes. Called when the app comes back
+    /// to the front, so Jot's first answer doesn't wait on it. Offline, it waits for later.
+    func renewIfNeeded() async {
+        guard let session, session.needsRefresh(margin: 300) else { return }
+        _ = try? await accessToken(force: true)
+    }
+
+    // MARK: - Signing in
+
+    /// Emails a sign-in code.
+    func sendCode(to email: String) async throws {
+        let (data, response) = try await URLSession.shared.data(for: CloudAuth.sendCode(config, email: email))
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else { throw CloudFailure.from(status: status, data: data) }
+    }
+
+    /// Checks the emailed code and signs in.
+    func verify(email: String, code: String) async throws {
+        begin(try await Self.send(CloudAuth.verifyCode(config, email: email, code: code)))
+    }
+
+    /// Signs in with Google or GitHub. `authenticate` shows the provider's page in the
+    /// system's sign-in sheet and gives back the address it returned to.
+    ///
+    /// PKCE: the code that comes back is useless without the verifier, which never leaves this
+    /// device, so another app catching the address can't sign in with it.
+    func signIn(with provider: OAuthProvider, authenticate: (URL) async throws -> URL) async throws {
+        var random = SystemRandomNumberGenerator()
+        let verifier = CloudAuth.base64URL(Data((0..<32).map { _ in UInt8.random(in: .min ... .max, using: &random) }))
+        let challenge = CloudAuth.base64URL(Data(SHA256.hash(data: Data(verifier.utf8))))
+        let callback = try await authenticate(CloudAuth.authorizeURL(config, provider: provider, codeChallenge: challenge))
+        let code = try CloudAuth.callbackCode(callback).get()
+        begin(try await Self.send(CloudAuth.exchangeCode(config, code: code, verifier: verifier)))
+    }
+
+    // MARK: - Signing out
+
+    /// Signs out on this device, at once: the app goes back to the sign-in screen and the
+    /// account's data stays on the device for when it signs in again. The server is told in
+    /// the background (with a renewed token if needed), so it ends this device's session too.
+    func signOut() {
+        guard let ending = session else { return }
+        endSession()
+        let config = config
+        Task.detached {
+            var token = ending.accessToken
+            if ending.needsRefresh(), let fresh = try? await Self.send(CloudAuth.refresh(config, refreshToken: ending.refreshToken)) {
+                token = fresh.accessToken
+            }
+            _ = try? await URLSession.shared.data(for: CloudAuth.signOut(config, accessToken: token))
+        }
+    }
+
+    // MARK: - Allowance
 
     /// Asks the server what's left of today's allowance.
     func refreshAllowance() async {
@@ -67,28 +142,16 @@ final class CloudAccount {
         allowance = fresh
     }
 
-    /// Emails a sign-in code.
-    func sendCode(to email: String) async throws {
-        let (data, response) = try await URLSession.shared.data(for: CloudAuth.sendCode(config, email: email))
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw CloudFailure.from(status: status, data: data) }
-    }
+    // MARK: - Private
 
-    /// Checks the code and signs in.
-    func verify(email: String, code: String) async throws {
-        let session = try await Self.send(CloudAuth.verifyCode(config, email: email, code: code))
+    private func begin(_ session: CloudSession) {
+        allowance = nil
         save(session)
-        allowance = nil
     }
 
-    /// Signs out on this device: the app goes back to the sign-in screen. Pages stay on the
-    /// device.
-    func signOut() async {
-        if let token = session?.accessToken {
-            _ = try? await URLSession.shared.data(for: CloudAuth.signOut(config, accessToken: token))
-        }
-        save(nil)
+    private func endSession() {
         allowance = nil
+        save(nil)
     }
 
     private func save(_ session: CloudSession?) {
@@ -114,7 +177,7 @@ extension CloudFailure: @retroactive LocalizedError {
         case .invalidEmail: String(localized: "That doesn't look like an email address.")
         case .emailNotAllowed: String(localized: "We can't send codes to this address yet. Try again soon.")
         case .sessionEnded: String(localized: "Your session ended. Sign in again.")
-        case .guestsOff: String(localized: "Sign-in isn't available right now. Try again in a minute.")
+        case .providerRefused(let reason): String(localized: "Signing in didn't finish: \(reason)")
         case .server(let message): message
         }
     }

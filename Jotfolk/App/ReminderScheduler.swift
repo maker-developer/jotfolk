@@ -25,14 +25,33 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     /// Call once at launch, before the app finishes launching, so a tap on a notification
     /// that started the app still reaches the delegate.
+    func prepare() {
+        center.delegate = self
+    }
+
+    /// Schedules the signed-in account's reminders, replacing any other account's.
     func start(container: ModelContainer, appModel: AppModel) {
         self.container = container
         self.appModel = appModel
-        center.delegate = self
-        saveObserver = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshSoon() }
+        if saveObserver == nil {
+            saveObserver = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshSoon() }
+            }
         }
         refreshSoon(after: .zero)
+    }
+
+    /// Signed out: nobody's reminders show until an account opens again.
+    func stop() {
+        pendingRefresh?.cancel()
+        container = nil
+        appModel = nil
+        Task {
+            let ours = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.identifierPrefix) }
+            // Another account opened meanwhile: its own refresh replaces these.
+            guard container == nil else { return }
+            center.removePendingNotificationRequests(withIdentifiers: ours)
+        }
     }
 
     /// Whether notifications may be shown. With `ask`, the first time asks the person; the
@@ -66,6 +85,9 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     private func refresh() async {
         guard let container else { return }
+        // The account can change while this waits on the notification center: a refresh for
+        // one that's no longer open stops there.
+        let isCurrent = { [weak self] in self?.container === container }
         let now = Date.now
         let calendar = Calendar.current
         let blocks = reminderBlocks(in: container.mainContext)
@@ -77,13 +99,15 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         let alarms = ReminderPlan.upcoming(entries, now: now, calendar: calendar)
 
         let pending = await center.pendingNotificationRequests()
+        guard isCurrent() else { return }
         let ours = pending.map(\.identifier).filter { $0.hasPrefix(Self.identifierPrefix) }
         center.removePendingNotificationRequests(withIdentifiers: ours)
 
         // Schedules only once the person has said yes, which they are asked when they first
         // set a reminder (sample reminders don't ask on their own).
-        guard !alarms.isEmpty, await ensureAuthorization(ask: false) else { return }
+        guard !alarms.isEmpty, await ensureAuthorization(ask: false), isCurrent() else { return }
         for alarm in alarms {
+            guard isCurrent() else { return }
             guard let block = byID[alarm.id], let page = block.page else { continue }
             let content = UNMutableNotificationContent()
             let title = block.plainText.trimmingCharacters(in: .whitespacesAndNewlines)

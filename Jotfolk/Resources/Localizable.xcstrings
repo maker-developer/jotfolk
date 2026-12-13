@@ -6129,16 +6129,6 @@
         }
       }
     },
-    "Signed in": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sesión iniciada"
-          }
-        }
-      }
-    },
     "Sign Out": {
       "localizations": {
         "es": {
@@ -6155,16 +6145,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opcional"
-          }
-        }
-      }
-    },
-    "Your pages stay on this device. Sync across iPhone, iPad and Mac is on its way.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus páginas se quedan en este dispositivo. La sincronización entre iPhone, iPad y Mac está en camino."
           }
         }
       }
@@ -6189,16 +6169,6 @@
         }
       }
     },
-    "Sign in with your email. We'll send you a code; no password needed.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Entra con tu correo. Te enviaremos un código; no hace falta contraseña."
-          }
-        }
-      }
-    },
     "We sent a code to %@.": {
       "localizations": {
         "es": {
@@ -6215,26 +6185,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tus páginas se guardan en este dispositivo. Tu cuenta permite que Jot te ayude y, muy pronto, mantendrá tus páginas sincronizadas entre iPhone, iPad y Mac."
-          }
-        }
-      }
-    },
-    "Your pages stay on this device. To use Jotfolk again, sign in with your email.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus páginas se quedan en este dispositivo. Para volver a usar Jotfolk, entra con tu correo."
-          }
-        }
-      }
-    },
-    "Sign-in isn't available right now. Try again in a minute.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ahora mismo no se puede iniciar sesión. Inténtalo de nuevo en un minuto."
           }
         }
       }
@@ -6275,6 +6225,106 @@
           "stringUnit": {
             "state": "translated",
             "value": "Los tokens son lo que Jot lee (tus notas y la conversación) y lo que escribe, incluido lo que piensa. Se cuentan solo en este dispositivo."
+          }
+        }
+      }
+    },
+    "Email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correo"
+          }
+        }
+      }
+    },
+    "Signed in with %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sesión iniciada con %@"
+          }
+        }
+      }
+    },
+    "Continue with Google": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar con Google"
+          }
+        }
+      }
+    },
+    "Continue with GitHub": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar con GitHub"
+          }
+        }
+      }
+    },
+    "or": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "o"
+          }
+        }
+      }
+    },
+    "Sign in to start. No password needed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión para empezar. No hace falta contraseña."
+          }
+        }
+      }
+    },
+    "Signing in didn't finish: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo terminar de iniciar sesión: %@"
+          }
+        }
+      }
+    },
+    "Your pages couldn't open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron abrir tus páginas"
+          }
+        }
+      }
+    },
+    "Each account keeps its own pages on this device. Sync across iPhone, iPad and Mac is on its way.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada cuenta guarda sus propias páginas en este dispositivo. La sincronización entre iPhone, iPad y Mac está en camino."
+          }
+        }
+      }
+    },
+    "Your pages stay on this device, kept for when you sign in again with this account.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus páginas se quedan en este dispositivo, guardadas para cuando vuelvas a entrar con esta cuenta."
           }
         }
       }
