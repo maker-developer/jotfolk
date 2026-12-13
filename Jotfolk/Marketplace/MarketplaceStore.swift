@@ -27,13 +27,14 @@ final class MarketplaceStore {
 
     /// The open account's settings, where what it saved and got is kept (see `AccountSpace`).
     /// Purchases aren't: they follow the Apple ID.
-    private var defaults = UserDefaults.standard
+    @ObservationIgnored private var defaults = UserDefaults.standard
     private var updates: Task<Void, Never>?
 
     private init() {
-        saved = Set(defaults.stringArray(forKey: "marketplace.saved") ?? [])
-        gotFree = Set(defaults.stringArray(forKey: "marketplace.free") ?? [])
-        seenNews = Set(defaults.stringArray(forKey: "marketplace.seenNews") ?? [])
+        // Empty until an account opens and `use(defaults:)` loads its own.
+        saved = []
+        gotFree = []
+        seenNews = []
         if let url = Bundle.main.url(forResource: "Marketplace", withExtension: "json"),
            let data = try? Data(contentsOf: url) {
             load(from: data)
