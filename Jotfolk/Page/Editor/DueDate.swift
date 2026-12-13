@@ -145,7 +145,7 @@ struct DueDateMenuItems: View {
 }
 
 /// The small date under a dated to-do, with its reminder time and a repeat mark when it has
-/// them. Blue when the task is due today or overdue; tapping it offers the quick choices again.
+/// them. Accent when the task is due today, brick red when it is overdue; tapping it offers the quick choices again.
 struct DueChip: View {
     let block: Block
     let due: DueDay
@@ -154,7 +154,8 @@ struct DueChip: View {
     var body: some View {
         let today = DueDay.today()
         let label = DueFormat.label(for: due, today: today)
-        let isUrgent = !block.isChecked && due <= today
+        let isToday = !block.isChecked && due == today
+        let isOverdue = !block.isChecked && due < today
         let reminder = block.reminderTime.map(ReminderFormat.label(for:))
         let repeats = block.repeatRule.map(RepeatFormat.label(for:))
         Menu {
@@ -185,7 +186,7 @@ struct DueChip: View {
                 }
             }
             .font(.jfLabel)
-            .foregroundStyle(isUrgent ? Theme.accent : Theme.graphite)
+            .foregroundStyle(isOverdue ? Theme.overdue : isToday ? Theme.accent : Theme.graphite)
             .padding(.vertical, Theme.Space.xxs)
             .contentShape(.rect)
         }

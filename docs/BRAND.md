@@ -64,6 +64,7 @@ Toda la app usa **iconos de Glyphfolk en estilo de línea** (fino y limpio): 24 
 | Tinta 2 | Texto de cuerpo secundario | `#3B3A36` | `#CFCBC2` |
 | Grafito | Texto apagado, iconos en reposo | `#74716A` | `#9C978C` |
 | **Azul tinta** | Acento de la app: acción y selección (azul de pluma, primo del punto del logo) | `#2F5B8C` | `#8FB4E0` |
+| **Ladrillo** | Fechas vencidas (solo eso, para que no pierda significado) | `#B0412E` | `#F0927F` |
 | **Marcador** | Resaltado de texto | `#F6E36B` | `#6B5F1C` |
 
 Etiquetas (fondo claro / oscuro; el texto siempre en Tinta):

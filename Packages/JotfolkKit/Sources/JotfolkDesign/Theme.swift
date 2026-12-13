@@ -32,6 +32,9 @@ public enum Theme {
     /// Text and icons drawn on an accent fill: white in light mode, dark ink in dark mode
     /// (white on the light blue of dark mode does not read well).
     public static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0x131312)
+    /// Overdue: a calm brick red, for dates that have passed. Only for that, so it keeps
+    /// its meaning.
+    public static let overdue = Color.dynamic(light: 0xB0412E, dark: 0xF0927F)
     /// Text highlight.
     public static let marker = Color.dynamic(light: 0xF6E36B, dark: 0x6B5F1C)
 

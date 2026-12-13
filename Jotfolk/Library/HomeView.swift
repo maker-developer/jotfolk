@@ -83,7 +83,7 @@ struct HomeView: View {
                     GlyphIcon(.bellClassic, size: Theme.Icon.l)
                             .overlay(alignment: .topTrailing) {
                                 if NotificationBadge.count(todos: openTodos, store: store) > 0 {
-                                    Circle().fill(Color(red: 0.86, green: 0.28, blue: 0.24))
+                                    Circle().fill(Theme.overdue)
                                         .frame(width: 8, height: 8)
                                         .offset(x: 2, y: -1)
                                 }

@@ -176,7 +176,7 @@ private struct TaskRow: View {
                     if showsDay {
                         Text(verbatim: "·")
                         Text(DueFormat.label(for: item.due, today: today))
-                            .foregroundStyle(section == .overdue && !isDone ? Theme.accent : Theme.graphite)
+                            .foregroundStyle(section == .overdue && !isDone ? Theme.overdue : Theme.graphite)
                             .lineLimit(1)
                     }
                     if let time = item.block.reminderTime {
