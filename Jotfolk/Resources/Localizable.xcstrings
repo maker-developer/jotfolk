@@ -6338,6 +6338,76 @@
           }
         }
       }
+    },
+    "Coming from Notion?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Vienes de Notion?"
+          }
+        }
+      }
+    },
+    "Bring all your pages and databases, with their pictures and files.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trae todas tus páginas y bases de datos, con sus imágenes y archivos."
+          }
+        }
+      }
+    },
+    "On a computer, open **notion.so** or the Notion app for Mac. The iPhone app can't export.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En un ordenador, abre **notion.so** o la app de Notion para Mac. La app del iPhone no puede exportar."
+          }
+        }
+      }
+    },
+    "Go to **Settings › General** (under Workspace) and, at the bottom, choose **Export all workspace content**. For a single page, use ⋯ › **Export** on that page.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ve a **Configuración › General** (en Espacio de trabajo) y, al final, elige **Exportar todo el contenido del espacio de trabajo**. Para una sola página, usa ⋯ › **Exportar** en esa página."
+          }
+        }
+      }
+    },
+    "Choose **Markdown & CSV**, with subpages.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige **Markdown y CSV**, con subpáginas."
+          }
+        }
+      }
+    },
+    "Notion emails you a link to the .zip (it can take a while). Download it and save it in Files, for example in iCloud Drive.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notion te envía por correo un enlace al .zip (puede tardar). Descárgalo y guárdalo en Archivos, por ejemplo en iCloud Drive."
+          }
+        }
+      }
+    },
+    "Only the workspace's owner sees the export option. Other people's private pages aren't included.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el propietario del espacio de trabajo ve la opción de exportar. Las páginas privadas de otras personas no se incluyen."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

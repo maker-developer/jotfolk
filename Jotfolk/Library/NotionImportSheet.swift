@@ -9,6 +9,9 @@ import JotfolkDesign
 /// (with Open and Undo). Reading happens away from the screen; pages are created in small
 /// batches so the app keeps drawing, even for thousands of pages.
 struct NotionImportSheet: View {
+    /// Set once the person imports, or dismisses the card on Home.
+    static let cardDismissedKey = "jotfolk.notionImport.cardDismissed"
+
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
@@ -26,6 +29,7 @@ struct NotionImportSheet: View {
     @State private var work: Task<Void, Never>?
     @State private var confirmsUndo = false
     @State private var wasUndone = false
+    @AppStorage(cardDismissedKey) private var cardDismissed = false
 
     private var isBusy: Bool {
         switch phase {
@@ -101,9 +105,13 @@ struct NotionImportSheet: View {
                 Text("In Notion")
                     .font(.jfLabel)
                     .foregroundStyle(Theme.graphite)
-                ImportStep(number: 1, text: "Open Settings › General and tap **Export all workspace content**. For a single page, use ⋯ › **Export** on that page.")
-                ImportStep(number: 2, text: "Choose **Markdown & CSV** and turn on **Include subpages** and **Create folders for subpages**.")
-                ImportStep(number: 3, text: "Download the .zip Notion sends you and save it in Files.")
+                ImportStep(number: 1, text: "On a computer, open **notion.so** or the Notion app for Mac. The iPhone app can't export.")
+                ImportStep(number: 2, text: "Go to **Settings › General** (under Workspace) and, at the bottom, choose **Export all workspace content**. For a single page, use ⋯ › **Export** on that page.")
+                ImportStep(number: 3, text: "Choose **Markdown & CSV**, with subpages.")
+                ImportStep(number: 4, text: "Notion emails you a link to the .zip (it can take a while). Download it and save it in Files, for example in iCloud Drive.")
+                Text("Only the workspace's owner sees the export option. Other people's private pages aren't included.")
+                    .font(.jfSecondary)
+                    .foregroundStyle(Theme.graphite)
             }
 
             VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -244,6 +252,7 @@ struct NotionImportSheet: View {
                     phase = .importing(value)
                 }
                 phase = .done(summary)
+                cardDismissed = true
                 Sounds.play(.done)
             } catch is CancellationError {
                 phase = .intro

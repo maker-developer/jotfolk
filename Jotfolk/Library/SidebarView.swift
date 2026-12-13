@@ -175,6 +175,13 @@ struct SidebarView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
+                    showsNotionImport = true
+                } label: {
+                    Label("Import from Notion", glyph: .arrowDown)
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
                     createPage(parent: nil)
                 } label: {
                     Label("New Page", glyph: .plus)
