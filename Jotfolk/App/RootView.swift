@@ -78,6 +78,23 @@ struct RootView: View {
                 }
                 appModel.isAssistantPresented = true
             }
+            // `-tab today|pages|marketplace|search` and `-openPage <title>`: any screen, for
+            // screenshots of the whole app.
+            if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count {
+                switch arguments[index + 1] {
+                case "today": appModel.tab = .today
+                case "pages": appModel.tab = .pages
+                case "marketplace": appModel.tab = .marketplace
+                case "search": appModel.tab = .search
+                default: break
+                }
+            }
+            if let index = arguments.firstIndex(of: "-openPage"), index + 1 < arguments.count {
+                let title = arguments[index + 1]
+                if let page = PageRepository(context: modelContext).livePages().first(where: { $0.title == title }) {
+                    appModel.open(page)
+                }
+            }
             // `-markdownDemo`: a page written as Markdown, converted three seconds later.
             if arguments.contains("-markdownDemo") {
                 let repository = PageRepository(context: modelContext)
