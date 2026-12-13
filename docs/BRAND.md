@@ -46,7 +46,7 @@ Firma: *«De los creadores de Glyphfolk»* en Ajustes › Acerca de, en la web y
 Toda la app usa **iconos de Glyphfolk en estilo de línea** (fino y limpio): 24 × 24, trazo de 1,5.
 
 - Tamaños: 16 (listas densas), 20 (barra lateral), 24 (barras de herramientas), 32 (estados vacíos).
-- Color: grafito en reposo; canela cuando el elemento está activo o seleccionado.
+- Color: grafito en reposo; azul tinta cuando el elemento está activo o seleccionado.
 - Implementación: subconjunto de unos 60 iconos como SVG de plantilla en el catálogo de recursos de Xcode
   («Preserve Vector Data», «Render as Template»). Los que necesitamos están en `brand/glyphfolk/`.
 - Nombres usados, entre otros: `file-text` (página), `pen-nib` (lienzo), `table`, `kanban`, `calendar`, `grid` (galería),
@@ -63,7 +63,7 @@ Toda la app usa **iconos de Glyphfolk en estilo de línea** (fino y limpio): 24 
 | Tinta | Texto principal | `#0E0E0C` | `#EEECE7` |
 | Tinta 2 | Texto de cuerpo secundario | `#3B3A36` | `#CFCBC2` |
 | Grafito | Texto apagado, iconos en reposo | `#74716A` | `#9C978C` |
-| **Canela** | Acento de la app: acción y selección | `#A0623A` | `#D99B70` |
+| **Azul tinta** | Acento de la app: acción y selección (azul de pluma, primo del punto del logo) | `#2F5B8C` | `#8FB4E0` |
 | **Marcador** | Resaltado de texto | `#F6E36B` | `#6B5F1C` |
 
 Etiquetas (fondo claro / oscuro; el texto siempre en Tinta):
