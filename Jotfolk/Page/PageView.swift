@@ -268,8 +268,8 @@ struct PageView: View {
 
     @ViewBuilder
     private var subpages: some View {
-        // Databases shown in the page already appear in place.
-        let embedded = Set(editor.blocks.filter { $0.type == .databaseEmbed }.compactMap(\.linkedPageID))
+        // Databases and subpages shown in the page already appear in place, as in Notion.
+        let embedded = Set(editor.blocks.filter { $0.type == .databaseEmbed || $0.type == .pageLink }.compactMap(\.linkedPageID))
         let children = page.visibleChildren.filter { !embedded.contains($0.uuid) }
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             if !children.isEmpty {

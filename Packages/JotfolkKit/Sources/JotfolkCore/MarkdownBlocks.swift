@@ -111,7 +111,22 @@ public enum MarkdownBlocks {
         var hasMarker = true
     }
 
-    private static func parseLine(_ line: String) -> ParsedLine {
+    /// One line of Markdown (already trimmed) as a block, with its formatting. With
+    /// `exactHeadings`, "#" is a large heading, "##" a medium one and "###" a small one, as in
+    /// documents written by people (Notion's export); otherwise "#" and "##" are both medium, as
+    /// AI answers use "#" for their own title. `nil` for an empty line.
+    public static func line(_ trimmed: String, exactHeadings: Bool) -> Line? {
+        let parsed = parseLine(trimmed, exactHeadings: exactHeadings)
+        let (clean, rich) = inline(parsed.body)
+        guard !clean.isEmpty || parsed.type == .todo else { return nil }
+        return Line(type: parsed.type, text: clean, rich: rich, isChecked: parsed.isChecked)
+    }
+
+    private static func parseLine(_ line: String, exactHeadings: Bool = false) -> ParsedLine {
+        if exactHeadings {
+            if let rest = strip(line, prefixes: ["# "]) { return ParsedLine(type: .heading1, body: rest) }
+            if let rest = strip(line, prefixes: ["## "]) { return ParsedLine(type: .heading2, body: rest) }
+        }
         if let rest = strip(line, prefixes: ["#### ", "### "]) { return ParsedLine(type: .heading3, body: rest) }
         if let rest = strip(line, prefixes: ["## ", "# "]) { return ParsedLine(type: .heading2, body: rest) }
         for bullet in ["- ", "* ", "+ ", "• "] {
