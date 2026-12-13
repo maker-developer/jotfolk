@@ -1,23 +1,56 @@
-// Jot's server: the app's assistant talks to Gemini through here, so the Gemini key never
-// leaves the server and each person has a daily allowance.
+// Jot's server: the app's assistant talks to an AI service through here, so the service's key
+// never leaves the server and each person has a daily allowance.
 //
 // POST /functions/v1/jot   (Authorization: Bearer <the person's session token>)
-// Body: a Gemini `generateContent` request (systemInstruction, contents, tools,
-// generationConfig). The model is chosen here, not by the app. The answer streams back as
-// Gemini's own server-sent events, unchanged, so the app reads it like Gemini's.
+// Body: an OpenAI-style Chat Completions request (messages, tools, tool_choice, max_tokens),
+// plus `jot_thoughts` (false when the app asks for no thinking). The server picks the service
+// and the model, and streams the service's answer back unchanged as server-sent events.
 //
-// Errors use Gemini's shape, {"error": {"code", "message", "status"}}, with these statuses:
+// The service is chosen by the function's secrets, so it can change without a new app:
+//   JOT_BACKEND = "cloudflare" | "gemini"  (optional; by default the first one configured)
+//   Cloudflare Workers AI: CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN
+//   Gemini (its OpenAI-compatible endpoint): GEMINI_API_KEY
+//   JOT_MODEL (optional): the model id for the chosen service.
+//
+// Errors use the shape {"error": {"code", "message", "status"}}, with these statuses:
 // UNAUTHENTICATED (no or expired session), JOT_DAILY_LIMIT (allowance used up),
-// JOT_NOT_CONFIGURED (no Gemini key on the server), JOT_UNAVAILABLE (Gemini refused the
-// server's key or is down), INVALID_ARGUMENT (a request the server won't send on).
+// JOT_NOT_CONFIGURED (no service set up), JOT_UNAVAILABLE (the service refused the server's
+// key, ran out or is down), INVALID_ARGUMENT (a request the server won't send on).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
-const MODEL = Deno.env.get("JOT_MODEL") ?? "gemini-3.6-flash";
 const MAX_BODY_BYTES = 2_000_000;
 const MAX_OUTPUT_TOKENS = 8192;
-const ALLOWED_FIELDS = new Set(["systemInstruction", "contents", "tools", "toolConfig", "generationConfig"]);
+const ALLOWED_FIELDS = new Set(["messages", "tools", "tool_choice", "max_tokens"]);
+
+type Backend = { name: "cloudflare" | "gemini"; url: string; key: string; model: string };
+
+function backend(): Backend | null {
+  const wanted = (Deno.env.get("JOT_BACKEND") ?? "").toLowerCase();
+  const account = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") ?? "";
+  const cloudflareToken = Deno.env.get("CLOUDFLARE_API_TOKEN") ?? "";
+  const geminiKey = Deno.env.get("GEMINI_API_KEY") ?? "";
+  const model = Deno.env.get("JOT_MODEL") ?? "";
+  const cloudflare: Backend | null = account && cloudflareToken
+    ? {
+      name: "cloudflare",
+      url: `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/v1/chat/completions`,
+      key: cloudflareToken,
+      model: model || "@cf/zai-org/glm-4.7-flash",
+    }
+    : null;
+  const gemini: Backend | null = geminiKey
+    ? {
+      name: "gemini",
+      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      key: geminiKey,
+      model: model || "gemini-3.6-flash",
+    }
+    : null;
+  if (wanted === "gemini") return gemini;
+  if (wanted === "cloudflare") return cloudflare;
+  return cloudflare ?? gemini;
+}
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const secretKey = readKey("SUPABASE_SECRET_KEYS") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -33,8 +66,8 @@ function readKey(name: string): string | undefined {
   }
 }
 
-function failure(code: number, status: string, message: string, extra: Record<string, unknown> = {}): Response {
-  return Response.json({ error: { code, message, status }, ...extra }, { status: code });
+function failure(code: number, status: string, message: string): Response {
+  return Response.json({ error: { code, message, status } }, { status: code });
 }
 
 type Allowance = { plan_id: string; daily_limit: number; used: number; remaining: number };
@@ -50,42 +83,68 @@ function allowanceHeaders(allowance: Allowance): Record<string, string> {
   };
 }
 
-/// Keeps the fields Gemini needs and caps the answer's length.
-function sanitize(body: Record<string, unknown>): Record<string, unknown> {
+/// The request as the service gets it: the app's conversation, the server's model, a capped
+/// length, and the settings that keep each service's models on track.
+function prepare(body: Record<string, unknown>, service: Backend): Record<string, unknown> {
   const clean: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(body)) {
     if (ALLOWED_FIELDS.has(key)) clean[key] = value;
   }
-  const generation = (typeof clean.generationConfig === "object" && clean.generationConfig) ? { ...clean.generationConfig as Record<string, unknown> } : {};
-  const asked = Number(generation.maxOutputTokens ?? MAX_OUTPUT_TOKENS);
-  generation.maxOutputTokens = Math.min(Number.isFinite(asked) && asked > 0 ? asked : MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS);
-  clean.generationConfig = generation;
+  const asked = Number(clean.max_tokens ?? 4096);
+  clean.max_tokens = Math.min(Number.isFinite(asked) && asked > 0 ? asked : 4096, MAX_OUTPUT_TOKENS);
+  clean.model = service.model;
+  clean.stream = true;
+  clean.stream_options = { include_usage: true };
+  const thoughts = body.jot_thoughts !== false;
+  const model = service.model.toLowerCase();
+  if (service.name === "cloudflare") {
+    // The small models here can fall into loops: a cooler temperature and a light penalty on
+    // repeats keep them on track.
+    clean.temperature = 0.6;
+    clean.frequency_penalty = 0.3;
+    // Short reasoning keeps answers quick and saves the daily Neurons.
+    if (model.includes("gpt-oss")) clean.reasoning_effort = "low";
+    // GLM thinks by default and its thinking leaks into short answers; Jot does better
+    // without it. Left out when the app asks again after the service refused the setting.
+    if (model.includes("glm") && thoughts) clean.chat_template_kwargs = { enable_thinking: false };
+  } else if (service.name === "gemini" && thoughts) {
+    clean.reasoning_effort = "low";
+  }
   return clean;
 }
 
-/// Reads token counts out of the streamed events as they pass, without changing them.
-function usageTap(onDone: (input: number, output: number) => void): TransformStream<Uint8Array, Uint8Array> {
+/// Reads token counts out of the streamed chunks as they pass, without changing them. When the
+/// service reports none, it estimates them (four characters a token) so the allowance still
+/// counts.
+function usageTap(promptBytes: number, onDone: (input: number, output: number) => void): TransformStream<Uint8Array, Uint8Array> {
   const decoder = new TextDecoder();
   let buffer = "";
   let input = 0;
   let output = 0;
+  let streamedChars = 0;
   let finished = false;
-  // Records once, whether the answer ends or the person stops it midway.
   const finish = () => {
     if (finished) return;
     finished = true;
+    if (input + output === 0) {
+      input = Math.ceil(promptBytes / 4);
+      output = Math.ceil(streamedChars / 4);
+    }
     onDone(input, output);
   };
   const read = (line: string) => {
     if (!line.startsWith("data:")) return;
+    const payload = line.slice(5).trim();
+    if (!payload || payload === "[DONE]") return;
     try {
-      const usage = JSON.parse(line.slice(5).trim())?.usageMetadata;
-      if (!usage) return;
-      // Every event repeats the running count; the last one is the request's.
-      // Counted the way the app counts it: tool prompts with the input, thinking with the output.
-      input = Number(usage.promptTokenCount ?? 0) + Number(usage.toolUsePromptTokenCount ?? 0);
-      output = Number(usage.candidatesTokenCount ?? 0) + Number(usage.thoughtsTokenCount ?? 0);
-      if (input + output === 0) input = Number(usage.totalTokenCount ?? 0);
+      const chunk = JSON.parse(payload);
+      const usage = chunk?.usage ?? chunk?.result?.usage;
+      if (usage) {
+        input = Number(usage.prompt_tokens ?? usage.input_tokens ?? input);
+        output = Number(usage.completion_tokens ?? usage.output_tokens ?? output);
+      }
+      const delta = chunk?.choices?.[0]?.delta;
+      if (delta) streamedChars += JSON.stringify(delta).length;
     } catch {
       // Not JSON: passes through untouched.
     }
@@ -124,7 +183,8 @@ Deno.serve(async (req) => {
   const userId = String(claims.sub);
   const isGuest = claims.is_anonymous === true;
 
-  if (!GEMINI_KEY) return failure(503, "JOT_NOT_CONFIGURED", "Jot isn't set up on the server yet.");
+  const service = backend();
+  if (!service) return failure(503, "JOT_NOT_CONFIGURED", "Jot isn't set up on the server yet.");
 
   // What is left of today's allowance.
   const { data: rows, error: allowanceError } = await admin.rpc("jot_allowance", { p_user: userId, p_is_guest: isGuest });
@@ -149,43 +209,44 @@ Deno.serve(async (req) => {
   } catch {
     return failure(400, "INVALID_ARGUMENT", "The request isn't valid JSON.");
   }
-  if (!body || typeof body !== "object" || !Array.isArray(body.contents)) {
+  if (!body || typeof body !== "object" || !Array.isArray(body.messages)) {
     return failure(400, "INVALID_ARGUMENT", "The request has no conversation.");
   }
 
-  const gemini = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:streamGenerateContent?alt=sse`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_KEY },
-      body: JSON.stringify(sanitize(body)),
-      signal: req.signal,
-    },
-  );
+  const upstream = await fetch(service.url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${service.key}` },
+    body: JSON.stringify(prepare(body, service)),
+    signal: req.signal,
+  });
 
-  if (!gemini.ok || !gemini.body) {
-    const detail = await gemini.text().catch(() => "");
-    console.error("gemini", gemini.status, detail.slice(0, 2000));
-    // The server's own key failing is not the person's problem to fix.
-    if (gemini.status === 400 && !/api key/i.test(detail)) {
+  if (!upstream.ok || !upstream.body) {
+    const detail = await upstream.text().catch(() => "");
+    console.error(service.name, upstream.status, detail.slice(0, 2000));
+    // A request the model can't take (a setting it refuses, a malformed turn) goes back as
+    // is, so the app can ask again without it. The server's own key, credit or quota failing
+    // is not the person's problem to fix.
+    const isAboutKeyOrQuota = /api key|authentication|token|neuron|allocation|quota|credit/i.test(detail);
+    if ((upstream.status === 400 || upstream.status === 422) && !isAboutKeyOrQuota) {
       return new Response(detail, { status: 400, headers: { "Content-Type": "application/json" } });
     }
-    if (gemini.status === 429) return failure(429, "RESOURCE_EXHAUSTED", "Jot is busy. Try again in a minute.");
+    if (upstream.status === 429 && !isAboutKeyOrQuota) return failure(429, "RESOURCE_EXHAUSTED", "Jot is busy. Try again in a minute.");
     return failure(502, "JOT_UNAVAILABLE", "Jot isn't available right now. Try again in a minute.");
   }
 
-  const tap = usageTap((input, output) => {
+  const tap = usageTap(raw.byteLength, (input, output) => {
     const record = Promise.resolve(admin.rpc("record_jot_usage", { p_user: userId, p_input: input, p_output: output }))
       .then(({ error }) => { if (error) console.error("usage", error); });
     // Keeps the instance alive until the usage is saved, after the answer has gone out.
     (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(record);
   });
 
-  return new Response(gemini.body.pipeThrough(tap), {
+  return new Response(upstream.body.pipeThrough(tap), {
     status: 200,
     headers: {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache",
+      "X-Jot-Service": service.name,
       ...allowanceHeaders(allowance),
     },
   });

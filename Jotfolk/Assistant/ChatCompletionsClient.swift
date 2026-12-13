@@ -1,9 +1,9 @@
 import Foundation
 import JotfolkCore
 
-/// Talks to an OpenAI-compatible Chat Completions API (Groq, OpenRouter, Cloudflare Workers AI)
-/// with tool calls,
-/// streaming the answer as it is written.
+/// Talks to an OpenAI-compatible Chat Completions API with tool calls, streaming the answer as
+/// it is written: Jotfolk's own server (the default, which picks the service and holds its key)
+/// or Groq, OpenRouter and Cloudflare Workers AI with the person's own key.
 ///
 /// Jot's history stays in the Gemini format; `ChatCompletions` translates it on the way out and
 /// turns the streamed chunks back into Gemini parts, so the rest of Jot doesn't change. The
@@ -12,8 +12,18 @@ import JotfolkCore
 nonisolated struct ChatCompletionsClient: Sendable {
     private static let offlineCodes: Set<URLError.Code> = [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost]
 
+    /// Jotfolk's server: the session's access token (renewed when asked) and where to report
+    /// what's left of today's allowance.
+    struct JotfolkServer: Sendable {
+        var config: CloudConfig
+        var token: @Sendable (_ renew: Bool) async throws -> String
+        var onAllowance: @Sendable (JotAllowance) -> Void
+    }
+
     var provider: AssistantProvider
-    var apiKey: String
+    var apiKey: String = ""
+    /// Set for `.jotfolk`.
+    var server: JotfolkServer? = nil
     /// Cloudflare's account ID, part of its address. Unused by the others.
     var accountID: String? = nil
     var model: String
@@ -24,9 +34,19 @@ nonisolated struct ChatCompletionsClient: Sendable {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    let request = try makeRequest(system: system, contents: contents, tools: tools)
-                    let (bytes, response) = try await URLSession.shared.bytes(for: request)
-                    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    var request = try await makeRequest(system: system, contents: contents, tools: tools, renewToken: false)
+                    var (bytes, response) = try await URLSession.shared.bytes(for: request)
+                    var status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    if status == 401, server != nil {
+                        // The session was turned down: renew it once and ask again.
+                        request = try await makeRequest(system: system, contents: contents, tools: tools, renewToken: true)
+                        (bytes, response) = try await URLSession.shared.bytes(for: request)
+                        status = (response as? HTTPURLResponse)?.statusCode ?? 0
+                    }
+                    if let server, let http = response as? HTTPURLResponse,
+                       let allowance = JotAllowance(headers: http.allHeaderFields.reduce(into: [:]) { $0["\($1.key)"] = "\($1.value)" }) {
+                        server.onAllowance(allowance)
+                    }
                     guard (200..<300).contains(status) else {
                         var data = Data()
                         for try await byte in bytes {
@@ -70,7 +90,7 @@ nonisolated struct ChatCompletionsClient: Sendable {
         }
     }
 
-    private func makeRequest(system: String, contents: [JSONValue], tools: JSONValue) throws -> URLRequest {
+    private func makeRequest(system: String, contents: [JSONValue], tools: JSONValue, renewToken: Bool) async throws -> URLRequest {
         let typed = model.trimmingCharacters(in: .whitespacesAndNewlines)
         let name = typed.isEmpty ? provider.defaultModel : typed
         var body: [String: JSONValue] = [
@@ -84,6 +104,11 @@ nonisolated struct ChatCompletionsClient: Sendable {
             "max_tokens": 4096,
         ]
         switch provider {
+        case .jotfolk:
+            // The server picks the model and the settings that suit it; the app only says
+            // whether it wants thinking (off after a model refused the setting).
+            body["model"] = nil
+            body["jot_thoughts"] = .bool(includeThoughts)
         case .openRouter:
             // One setting for every model; models that can't reason ignore it.
             if includeThoughts { body["reasoning"] = ["effort": "low"] }
@@ -112,7 +137,7 @@ nonisolated struct ChatCompletionsClient: Sendable {
                 body["reasoning_format"] = "parsed"
             }
         }
-        guard let endpoint = provider.chatEndpoint(accountID: accountID) else {
+        guard let endpoint = server?.config.jotEndpoint ?? provider.chatEndpoint(accountID: accountID) else {
             if provider.needsAccountID { throw AssistantFailure.missingAccountID(provider) }
             throw AssistantFailure.server(provider, "No endpoint.")
         }
@@ -120,7 +145,13 @@ nonisolated struct ChatCompletionsClient: Sendable {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        if let server {
+            request.setValue(server.config.publishableKey, forHTTPHeaderField: "apikey")
+            let accessToken = try await server.token(renewToken)
+            request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        } else {
+            request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+        }
         if provider == .openRouter {
             // Names the app in OpenRouter's activity page.
             request.setValue("Jotfolk", forHTTPHeaderField: "X-Title")

@@ -28,6 +28,7 @@ nonisolated enum AssistantProvider: String, CaseIterable, Identifiable, Sendable
     /// in Neurons, so the free daily allowance lasts longest.
     var defaultModel: String {
         switch self {
+        // Jotfolk's server picks its own model: this value is never sent.
         case .jotfolk, .gemini: "gemini-3.6-flash"
         case .groq: "openai/gpt-oss-120b"
         case .openRouter: "anthropic/claude-haiku-5.5"
@@ -242,17 +243,14 @@ nonisolated enum AssistantClient: Sendable {
     init(provider: AssistantProvider, apiKey: String, accountID: String?, model: String, includeThoughts: Bool) {
         switch provider {
         case .jotfolk:
-            self = .gemini(GeminiClient(
-                endpoint: .jotfolk(
-                    config: .jotfolk,
-                    token: { renew in try await CloudAccount.shared.accessToken(force: renew) },
-                    onAllowance: { allowance in Task { @MainActor in CloudAccount.shared.allowance = allowance } }
-                ),
-                model: model,
-                includeThoughts: includeThoughts
-            ))
+            let server = ChatCompletionsClient.JotfolkServer(
+                config: .jotfolk,
+                token: { renew in try await CloudAccount.shared.accessToken(force: renew) },
+                onAllowance: { allowance in Task { @MainActor in CloudAccount.shared.allowance = allowance } }
+            )
+            self = .chat(ChatCompletionsClient(provider: .jotfolk, server: server, model: model, includeThoughts: includeThoughts))
         case .gemini:
-            self = .gemini(GeminiClient(endpoint: .google(apiKey: apiKey), model: model, includeThoughts: includeThoughts))
+            self = .gemini(GeminiClient(apiKey: apiKey, model: model, includeThoughts: includeThoughts))
         case .groq, .openRouter, .cloudflare:
             self = .chat(ChatCompletionsClient(provider: provider, apiKey: apiKey, accountID: accountID, model: model, includeThoughts: includeThoughts))
         }
@@ -260,7 +258,7 @@ nonisolated enum AssistantClient: Sendable {
 
     var provider: AssistantProvider {
         switch self {
-        case .gemini(let client): client.provider
+        case .gemini: .gemini
         case .chat(let client): client.provider
         }
     }
