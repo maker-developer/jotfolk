@@ -1,15 +1,15 @@
 # Servidor de Jotfolk (Supabase)
 
 Proyecto **jotfolk** (`xpwcibtudsdzpactqxzl`, región `us-east-1`), en la organización
-maker-developer. La app funciona entera sin cuenta; el servidor solo añade cosas encima.
+maker-developer. Para usar la app hace falta una cuenta: sin sesión solo se ve la pantalla de
+entrada. Las páginas se guardan en el dispositivo.
 
 ## Qué hay
 
 | Pieza | Para qué |
 |---|---|
-| Auth: invitados (anónimos) | La primera vez que se usa Jot se crea una sesión de invitado sola: Jot funciona sin pedir nada. |
-| Auth: correo con código | Iniciar sesión (opcional, en Cuenta): un código de 6 dígitos por correo, sin contraseña. |
-| `plans` | Planes y su margen diario de Jot en tokens: invitado 100 000, gratis 300 000, plus 3 000 000. Se cambian aquí sin publicar la app. |
+| Auth: correo con código | La entrada a la app: un código por correo (8 cifras, ver abajo), sin contraseña. |
+| `plans` | Planes y su margen diario de Jot en tokens: gratis 300 000, plus 3 000 000 (invitado 100 000 ya no se usa). Se cambian aquí sin publicar la app. |
 | `profiles` | Un perfil por cuenta (se crea solo). La app solo puede cambiar el nombre; el plan, solo el servidor. |
 | `jot_usage` | Tokens usados por persona y día (UTC). Solo lo escribe la función `jot`. |
 | `my_jot_allowance()` | Lo que le queda hoy a quien pregunta (lo usa Ajustes de Jot). |
@@ -20,9 +20,13 @@ nunca salen del servidor. La clave *publishable* que lleva la app es pública a 
 
 ## Ajustes que se hacen en el panel de Supabase
 
-1. **Authentication › Sign In / Providers › Anonymous sign-ins:** activado (para los invitados).
+1. **Authentication › Sign In / Providers › Anonymous sign-ins:** ya no hace falta (la app no
+   crea invitados). Se puede desactivar.
 2. **Authentication › Email Templates:** en **Magic Link** y **Confirm signup**, poner el código
    `{{ .Token }}` en el correo (así llega un código y no un enlace).
+   El largo del código es **Email OTP Length** (en Authentication › Sign In / Providers › Email):
+   ahora 8. La app entra sola al teclear ese número de cifras (`CloudConfig.emailCodeLength`) y
+   acepta cualquier largo de 6 a 10 con el botón, así que cambiarlo no deja a nadie fuera.
 3. **Edge Functions › Secrets:** el servicio de IA de Jot. Ahora mismo, **Cloudflare Workers AI**:
    - `CLOUDFLARE_ACCOUNT_ID`: el id de la cuenta de Cloudflare (aparece en el panel de
      Cloudflare, en la barra lateral o en la URL).

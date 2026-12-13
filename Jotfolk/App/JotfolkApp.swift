@@ -1,6 +1,7 @@
 import SwiftUI
 import SwiftData
 import JotfolkData
+import JotfolkDesign
 
 @main
 struct JotfolkApp: App {
@@ -32,9 +33,11 @@ struct JotfolkApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(appModel)
-                .environment(MarketplaceStore.shared)
+            SignInGate {
+                RootView()
+                    .environment(appModel)
+                    .environment(MarketplaceStore.shared)
+            }
         }
         .modelContainer(container)
         #if os(macOS)
@@ -43,6 +46,25 @@ struct JotfolkApp: App {
         .commands {
             AppCommands(appModel: appModel)
         }
+    }
+}
+
+/// An account is required: until someone signs in on this device, the sign-in screen is all
+/// the app shows.
+struct SignInGate<Content: View>: View {
+    @ViewBuilder var content: Content
+    private var account: CloudAccount { CloudAccount.shared }
+
+    var body: some View {
+        ZStack {
+            if account.isSignedIn {
+                content.transition(.opacity)
+            } else {
+                SignInScreen().transition(.opacity)
+            }
+        }
+        .animation(Theme.Motion.gentle, value: account.isSignedIn)
+        .sensoryFeedback(trigger: account.isSignedIn) { _, signedIn in signedIn ? .success : nil }
     }
 }
 

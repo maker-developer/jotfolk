@@ -18,7 +18,6 @@ struct AccountView: View {
     @AppStorage(Sounds.enabledKey) private var soundsOn = true
     @Query(filter: #Predicate<Page> { $0.trashedAt == nil }) private var pages: [Page]
     @State private var showsJotSettings = false
-    @State private var showsSignIn = false
     @State private var isConfirmingSignOut = false
     @State private var showsImport = false
     @State private var isRestoring = false
@@ -50,28 +49,18 @@ struct AccountView: View {
                 }
 
                 Section {
-                    if let email = cloud.email, cloud.isSignedIn {
-                        HStack(spacing: Theme.Space.m) {
-                            GlyphIcon(.user, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: email).foregroundStyle(Theme.ink).lineLimit(1)
-                                Text("Signed in").font(.jfLabel).foregroundStyle(Theme.graphite)
-                            }
+                    HStack(spacing: Theme.Space.m) {
+                        GlyphIcon(.user, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: cloud.email ?? "").foregroundStyle(Theme.ink).lineLimit(1)
+                            Text("Signed in").font(.jfLabel).foregroundStyle(Theme.graphite)
                         }
-                        Button(role: .destructive) { isConfirmingSignOut = true } label: {
-                            Text("Sign Out")
-                        }
-                    } else {
-                        Button { showsSignIn = true } label: {
-                            row(.user, "Sign In", detail: String(localized: "Optional"))
-                        }
+                    }
+                    Button(role: .destructive) { isConfirmingSignOut = true } label: {
+                        Text("Sign Out")
                     }
                 } footer: {
-                    if cloud.isSignedIn {
-                        Text("Your pages stay on this device. Sync across iPhone, iPad and Mac is on its way.")
-                    } else {
-                        Text("Everything works without an account. Signing in gives Jot a larger daily allowance, and later keeps your pages in sync.")
-                    }
+                    Text("Your pages stay on this device. Sync across iPhone, iPad and Mac is on its way.")
                 }
 
                 Section("Templates") {
@@ -151,13 +140,12 @@ struct AccountView: View {
             }
             .sheet(isPresented: $showsJotSettings) { AssistantKeySheet() }
             .sheet(isPresented: $showsImport) { ImportPagesSheet() }
-            .sheet(isPresented: $showsSignIn) { SignInSheet() }
             .confirmationDialog("Sign out of Jotfolk?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
                 Button("Sign Out", role: .destructive) {
                     Task { await cloud.signOut() }
                 }
             } message: {
-                Text("Your pages stay on this device. Jot keeps working, with a guest's daily allowance.")
+                Text("Your pages stay on this device. To use Jotfolk again, sign in with your email.")
             }
             .task {
                 let settings = await UNUserNotificationCenter.current().notificationSettings()

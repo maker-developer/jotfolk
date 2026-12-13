@@ -14,18 +14,27 @@ import FoundationNetworking
 public struct CloudConfig: Sendable, Equatable {
     public let url: URL
     public let publishableKey: String
+    /// How many digits the sign-in code by email has: the project's Email OTP Length
+    /// (Authentication › Providers › Email). The app signs in on its own once that many are typed.
+    public let emailCodeLength: Int
 
-    public init(url: URL, publishableKey: String) {
+    public init(url: URL, publishableKey: String, emailCodeLength: Int = 6) {
         self.url = url
         self.publishableKey = publishableKey
+        self.emailCodeLength = emailCodeLength
     }
 
     public static let jotfolk = CloudConfig(
         url: URL(string: "https://xpwcibtudsdzpactqxzl.supabase.co")!,
-        publishableKey: "sb_publishable_NgiSNrPHy9POphFfnP8b-Q_5cByhi06"
+        publishableKey: "sb_publishable_NgiSNrPHy9POphFfnP8b-Q_5cByhi06",
+        emailCodeLength: 8
     )
 
-    /// Jot's endpoint: a Gemini request in, Gemini's streamed answer out.
+    /// The digits a sign-in code can have: Supabase allows 6 to 10. Anything in that range can
+    /// be sent, so a change of length on the server never locks anyone out.
+    public static let emailCodeDigits = 6...10
+
+    /// Jot's endpoint: a Chat Completions request in, the service's streamed answer out.
     public var jotEndpoint: URL { url.appendingPathComponent("functions/v1/jot") }
 
     func authURL(_ path: String, query: String? = nil) -> URL {
@@ -35,15 +44,15 @@ public struct CloudConfig: Sendable, Equatable {
     }
 }
 
-/// A signed-in session: a guest's (made on its own the first time Jot is used) or a
-/// person's, after they confirm their email with a code.
+/// A signed-in session: a person's, after they confirm their email with a code. (Older
+/// versions made guest sessions on their own; those no longer open the app.)
 public struct CloudSession: Codable, Sendable, Equatable {
     public var accessToken: String
     public var refreshToken: String
     public var expiresAt: Date
     public var userID: String
     public var email: String?
-    /// A guest has no email yet: Jot works, with a smaller daily allowance.
+    /// A guest (anonymous) session, with no email. Kept to tell old guest sessions apart.
     public var isGuest: Bool
 
     public init(accessToken: String, refreshToken: String, expiresAt: Date, userID: String, email: String?, isGuest: Bool) {
@@ -145,7 +154,7 @@ public enum CloudAuth {
         request(config, config.authURL("token", query: "grant_type=refresh_token"), body: ["refresh_token": .string(refreshToken)])
     }
 
-    /// Emails a 6-digit code to sign in, making the account the first time.
+    /// Emails a sign-in code, making the account the first time.
     public static func sendCode(_ config: CloudConfig, email: String) -> URLRequest {
         request(config, config.authURL("otp"), body: ["email": .string(normalized(email)), "create_user": true])
     }

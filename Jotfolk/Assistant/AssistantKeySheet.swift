@@ -231,11 +231,7 @@ private struct AllowanceSection: View {
         } header: {
             Text(verbatim: "Jotfolk")
         } footer: {
-            if account.isSignedIn {
-                Text("Included with your account. Tokens are what Jot reads and writes; the allowance renews every day.")
-            } else {
-                Text("As a guest, Jot has a smaller daily allowance. Sign in from Account to get more.")
-            }
+            Text("Included with your account. Tokens are what Jot reads and writes; the allowance renews every day.")
         }
         .task { await account.refreshAllowance() }
     }

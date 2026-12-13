@@ -2,76 +2,85 @@ import SwiftUI
 import JotfolkCore
 import JotfolkDesign
 
-/// Signing in with an email: the person types their address, gets a 6-digit code by email and
-/// types it here. No passwords, no links to leave the app for.
-struct SignInSheet: View {
-    @Environment(\.dismiss) private var dismiss
+/// The way into Jotfolk: an account is required. The person types their email, gets a code by
+/// email and types it here. No passwords, no links to leave the app for. Shown instead of the
+/// whole app while nobody is signed in on this device.
+struct SignInScreen: View {
     @State private var email = ""
     @State private var code = ""
     @State private var step = Step.email
     @State private var isWorking = false
     @State private var error: String?
     @State private var resendAvailableAt: Date?
-    @State private var didSignIn = false
     @FocusState private var focus: Field?
 
     private enum Step { case email, code }
     private enum Field { case email, code }
 
     private var account: CloudAccount { CloudAccount.shared }
+    private var codeLength: Int { account.config.emailCodeLength }
+    private var maxDigits: Int { CloudConfig.emailCodeDigits.upperBound }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                    header
-                    switch step {
-                    case .email: emailStep
-                    case .code: codeStep
-                    }
-                    if let error {
-                        Text(error)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                JotCat(mood: catMood, size: 72)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                header
+                switch step {
+                case .email: emailStep
+                case .code: codeStep
+                }
+                if let error {
+                    Text(error)
                         .font(.jfSecondary)
                         .foregroundStyle(Theme.overdue)
                         .transition(.opacity)
-                    }
-                }
-                .padding(.horizontal, Theme.Space.xl)
-                .padding(.top, Theme.Space.l)
-                .frame(maxWidth: 480, alignment: .leading)
-                .frame(maxWidth: .infinity)
-                .animation(Theme.Motion.standard, value: step)
-                .animation(Theme.Motion.quick, value: error)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .background(Theme.page)
-            .navigationTitle("Sign In")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
                 }
             }
-            .onAppear { focus = .email }
-            .sensoryFeedback(.success, trigger: didSignIn)
+            .padding(.horizontal, Theme.Space.xl)
+            .padding(.top, Theme.Space.xxxl * 2)
+            .padding(.bottom, Theme.Space.xxl)
+            .frame(maxWidth: 440, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            .animation(Theme.Motion.standard, value: step)
+            .animation(Theme.Motion.quick, value: error)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom) {
+            Text("Your pages are saved on this device. Your account lets Jot help you, and soon keeps your pages in sync across iPhone, iPad and Mac.")
+                .font(.jfLabel)
+                .foregroundStyle(Theme.graphite)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 440)
+                .padding(.horizontal, Theme.Space.xl)
+                .padding(.bottom, Theme.Space.l)
+                .frame(maxWidth: .infinity)
+        }
+        .background(Theme.page)
+        .tint(Theme.accent)
+        .onAppear { focus = .email }
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 420)
+        .frame(minWidth: 480, minHeight: 560)
         #endif
+    }
+
+    private var catMood: JotCat.Mood {
+        if isWorking { return .thinking }
+        if error != nil { return .sad }
+        return step == .code ? .reading : .idle
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text(step == .email ? "Sign in with your email" : "Check your email")
-                .jfText(.heading2)
+            Text(step == .email ? "Welcome to Jotfolk" : "Check your email")
+                .jfText(.heading1)
                 .foregroundStyle(Theme.ink)
             Group {
                 if step == .email {
-                    Text("We'll send you a 6-digit code. No password needed.")
+                    Text("Sign in with your email. We'll send you a code; no password needed.")
                 } else {
-                    Text("We sent a 6-digit code to \(CloudAuth.normalized(email)).")
+                    Text("We sent a code to \(CloudAuth.normalized(email)).")
                 }
             }
             .font(.jfBody)
@@ -96,31 +105,31 @@ struct SignInSheet: View {
                 .padding(Theme.Space.m)
                 .jfCard(radius: Theme.Radius.control)
             primaryButton("Send Code", enabled: CloudAuth.looksLikeEmail(email), action: sendCode)
-            Text("Signing in gives Jot a larger daily allowance, and later keeps your pages in sync. Your pages stay on this device either way.")
-                .font(.jfLabel)
-                .foregroundStyle(Theme.graphite)
         }
     }
 
     private var codeStep: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            TextField("123456", text: $code)
-                .textFieldStyle(.plain)
-                .font(.system(.title2, design: .monospaced, weight: .medium))
-                .tracking(6)
-                .focused($focus, equals: .code)
-                #if os(iOS)
-                .textContentType(.oneTimeCode)
-                .keyboardType(.numberPad)
-                #endif
-                .onChange(of: code) {
-                    let digits = String(code.filter(\.isNumber).prefix(6))
-                    if digits != code { code = digits }
-                    if digits.count == 6 { verify() }
-                }
-                .padding(Theme.Space.m)
-                .jfCard(radius: Theme.Radius.control)
-            primaryButton("Sign In", enabled: code.count == 6, action: verify)
+            TextField(text: $code) {
+                Text(verbatim: String("1234567890".prefix(codeLength)))
+            }
+            .textFieldStyle(.plain)
+            .font(.system(.title2, design: .monospaced, weight: .medium))
+            .tracking(codeLength > 6 ? 4 : 6)
+            .focused($focus, equals: .code)
+            #if os(iOS)
+            .textContentType(.oneTimeCode)
+            .keyboardType(.numberPad)
+            #endif
+            .onSubmit(verify)
+            .onChange(of: code) {
+                let digits = String(code.filter(\.isNumber).prefix(maxDigits))
+                if digits != code { code = digits }
+                if digits.count == codeLength { verify() }
+            }
+            .padding(Theme.Space.m)
+            .jfCard(radius: Theme.Radius.control)
+            primaryButton("Sign In", enabled: CloudConfig.emailCodeDigits.contains(code.count), action: verify)
             HStack(spacing: Theme.Space.l) {
                 Button("Use Another Email") {
                     step = .email
@@ -171,12 +180,9 @@ struct SignInSheet: View {
     }
 
     private func verify() {
-        guard code.count == 6, !isWorking else { return }
+        guard CloudConfig.emailCodeDigits.contains(code.count), !isWorking else { return }
         run {
             try await account.verify(email: email, code: code)
-            didSignIn = true
-            try? await Task.sleep(for: .milliseconds(350))
-            dismiss()
         }
     }
 

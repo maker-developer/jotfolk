@@ -6419,52 +6419,12 @@
         }
       }
     },
-    "As a guest, Jot has a smaller daily allowance. Sign in from Account to get more.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Como invitado, Jot tiene un margen diario más pequeño. Inicia sesión desde Cuenta para tener más."
-          }
-        }
-      }
-    },
-    "Sign in with your email": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inicia sesión con tu correo"
-          }
-        }
-      }
-    },
     "Check your email": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Revisa tu correo"
-          }
-        }
-      }
-    },
-    "We'll send you a 6-digit code. No password needed.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Te enviaremos un código de 6 dígitos. Sin contraseña."
-          }
-        }
-      }
-    },
-    "We sent a 6-digit code to %@.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enviamos un código de 6 dígitos a %@."
           }
         }
       }
@@ -6485,16 +6445,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enviar código"
-          }
-        }
-      }
-    },
-    "Signing in gives Jot a larger daily allowance, and later keeps your pages in sync. Your pages stay on this device either way.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Al iniciar sesión, Jot tiene un margen diario mayor y, más adelante, tus páginas se sincronizarán. Tus páginas se quedan en este dispositivo igualmente."
           }
         }
       }
@@ -6589,16 +6539,6 @@
         }
       }
     },
-    "Everything works without an account. Signing in gives Jot a larger daily allowance, and later keeps your pages in sync.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todo funciona sin cuenta. Al iniciar sesión, Jot tiene un margen diario mayor y, más adelante, tus páginas se sincronizarán."
-          }
-        }
-      }
-    },
     "Sign out of Jotfolk?": {
       "localizations": {
         "es": {
@@ -6609,12 +6549,62 @@
         }
       }
     },
-    "Your pages stay on this device. Jot keeps working, with a guest's daily allowance.": {
+    "Welcome to Jotfolk": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tus páginas se quedan en este dispositivo. Jot sigue funcionando, con el margen diario de invitado."
+            "value": "Te damos la bienvenida a Jotfolk"
+          }
+        }
+      }
+    },
+    "Sign in with your email. We'll send you a code; no password needed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entra con tu correo. Te enviaremos un código; no hace falta contraseña."
+          }
+        }
+      }
+    },
+    "We sent a code to %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te enviamos un código a %@."
+          }
+        }
+      }
+    },
+    "Your pages are saved on this device. Your account lets Jot help you, and soon keeps your pages in sync across iPhone, iPad and Mac.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus páginas se guardan en este dispositivo. Tu cuenta permite que Jot te ayude y, muy pronto, mantendrá tus páginas sincronizadas entre iPhone, iPad y Mac."
+          }
+        }
+      }
+    },
+    "Your pages stay on this device. To use Jotfolk again, sign in with your email.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus páginas se quedan en este dispositivo. Para volver a usar Jotfolk, entra con tu correo."
+          }
+        }
+      }
+    },
+    "Sign-in isn't available right now. Try again in a minute.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora mismo no se puede iniciar sesión. Inténtalo de nuevo en un minuto."
           }
         }
       }

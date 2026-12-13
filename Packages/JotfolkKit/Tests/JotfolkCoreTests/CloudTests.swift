@@ -71,6 +71,15 @@ struct CloudTests {
         #expect(config.jotEndpoint.absoluteString == "https://xpwcibtudsdzpactqxzl.supabase.co/functions/v1/jot")
     }
 
+    @Test func sendsCodesOfTheProjectsLength() throws {
+        // The project's Email OTP Length is 8; the app takes any length Supabase allows.
+        #expect(config.emailCodeLength == 8)
+        #expect(CloudConfig.emailCodeDigits.contains(config.emailCodeLength))
+        let verify = CloudAuth.verifyCode(config, email: "ana@example.com", code: "1234 5678")
+        let body = try JSONValue(data: try #require(verify.httpBody))
+        #expect(body["token"]?.stringValue == "12345678")
+    }
+
     @Test func checksEmailsLightly() {
         #expect(CloudAuth.looksLikeEmail("ana@example.com"))
         #expect(CloudAuth.looksLikeEmail(" Ana.Perez+jot@mail.example.es "))

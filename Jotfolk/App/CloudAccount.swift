@@ -4,54 +4,60 @@ import JotfolkCore
 
 /// The person's Jotfolk account on the server.
 ///
-/// Nobody has to sign in: the first time Jot is used, a guest session is made on its own, so
-/// Jot just works. Signing in with an email code is optional and lives in Account; it gives
-/// Jot a larger daily allowance now, and later keeps pages in sync. The session is kept in the
-/// Keychain and renewed before it runs out.
+/// Signing in is required: without a session the app shows the sign-in screen, and nothing
+/// else. Signing in is an email and a code sent to it, no password. The session is kept in the
+/// Keychain and renewed before it runs out, so the app opens signed in, even offline.
 @MainActor
 @Observable
 final class CloudAccount {
     static let shared = CloudAccount()
 
-    private let config = CloudConfig.jotfolk
+    let config = CloudConfig.jotfolk
     private(set) var session: CloudSession?
     /// What is left of Jot's allowance today, from the last answer.
     var allowance: JotAllowance?
     private var renewing: Task<CloudSession, Error>?
 
     init() {
-        session = KeychainStore.cloudSession()
+        let saved = KeychainStore.cloudSession()
+        // A guest session from an older version doesn't count as signed in.
+        if let saved, saved.isGuest {
+            KeychainStore.setCloudSession(nil)
+        } else {
+            session = saved
+        }
     }
 
-    /// Signed in with an email (not a guest).
+    /// Signed in with an email. Until then the app shows only the sign-in screen.
     var isSignedIn: Bool { session.map { !$0.isGuest } ?? false }
     var email: String? { session?.email }
 
-    /// A valid access token: the saved one, a renewed one, or a new guest's. With `force`,
-    /// renews even if the saved one looks valid (after the server turned it down).
+    /// A valid access token: the saved one or a renewed one. With `force`, renews even if the
+    /// saved one looks valid (after the server turned it down). If the session can't be
+    /// renewed (signed out elsewhere, or too old), it's dropped and the app asks to sign in.
     func accessToken(force: Bool = false) async throws -> String {
         if let renewing { return try await renewing.value.accessToken }
-        if !force, let session, !session.needsRefresh() { return session.accessToken }
-        let current = session
+        guard let current = session else { throw CloudFailure.sessionEnded }
+        if !force, !current.needsRefresh() { return current.accessToken }
+        let config = config
         let task = Task { () throws -> CloudSession in
-            if let current {
-                do {
-                    return try await Self.send(CloudAuth.refresh(config, refreshToken: current.refreshToken))
-                } catch CloudFailure.sessionEnded {
-                    // Signed out elsewhere or too old: Jot goes on as a guest.
-                }
-            }
-            return try await Self.send(CloudAuth.signUpGuest(config))
+            try await Self.send(CloudAuth.refresh(config, refreshToken: current.refreshToken))
         }
         renewing = task
         defer { renewing = nil }
-        let renewed = try await task.value
-        save(renewed)
-        return renewed.accessToken
+        do {
+            let renewed = try await task.value
+            // Signed out while it was renewing: stays signed out.
+            guard session?.userID == renewed.userID else { throw CloudFailure.sessionEnded }
+            save(renewed)
+            return renewed.accessToken
+        } catch CloudFailure.sessionEnded {
+            if session?.refreshToken == current.refreshToken { save(nil) }
+            throw CloudFailure.sessionEnded
+        }
     }
 
-    /// Asks the server what's left of today's allowance. Only with a session: opening a screen
-    /// doesn't make a guest.
+    /// Asks the server what's left of today's allowance.
     func refreshAllowance() async {
         guard session != nil, let token = try? await accessToken() else { return }
         guard let (data, response) = try? await URLSession.shared.data(for: JotAllowance.request(config, accessToken: token)),
@@ -68,15 +74,15 @@ final class CloudAccount {
         guard (200..<300).contains(status) else { throw CloudFailure.from(status: status, data: data) }
     }
 
-    /// Checks the code and signs in. The guest session, if any, is left behind: it only held
-    /// today's count of Jot's use.
+    /// Checks the code and signs in.
     func verify(email: String, code: String) async throws {
         let session = try await Self.send(CloudAuth.verifyCode(config, email: email, code: code))
         save(session)
         allowance = nil
     }
 
-    /// Signs out on this device. Jot carries on as a guest the next time it's used.
+    /// Signs out on this device: the app goes back to the sign-in screen. Pages stay on the
+    /// device.
     func signOut() async {
         if let token = session?.accessToken {
             _ = try? await URLSession.shared.data(for: CloudAuth.signOut(config, accessToken: token))
@@ -108,7 +114,7 @@ extension CloudFailure: @retroactive LocalizedError {
         case .invalidEmail: String(localized: "That doesn't look like an email address.")
         case .emailNotAllowed: String(localized: "We can't send codes to this address yet. Try again soon.")
         case .sessionEnded: String(localized: "Your session ended. Sign in again.")
-        case .guestsOff: String(localized: "Jot isn't available right now. Try again in a minute.")
+        case .guestsOff: String(localized: "Sign-in isn't available right now. Try again in a minute.")
         case .server(let message): message
         }
     }
