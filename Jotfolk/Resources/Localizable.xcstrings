@@ -5998,6 +5998,36 @@
           }
         }
       }
+    },
+    "Jot cut this answer short because it started repeating itself.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot cortó esta respuesta porque empezó a repetirse."
+          }
+        }
+      }
+    },
+    "The %@ model answered in another language. Try again, or pick another model in Jot's settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El modelo de %@ respondió en otro idioma. Inténtalo de nuevo o elige otro modelo en los ajustes de Jot."
+          }
+        }
+      }
+    },
+    "Fix Markdown Formatting": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arreglar formato Markdown"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

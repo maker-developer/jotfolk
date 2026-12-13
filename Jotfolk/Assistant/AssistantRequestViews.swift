@@ -4,8 +4,9 @@ import JotfolkDesign
 
 // MARK: - Where the person types
 
-/// What Jot waits on, shown right above the field: options to tap, a short form, or a
-/// permission to give. The field stays below it, so the person can always write instead.
+/// What Jot waits on: options to tap, a short form, a permission to give or a quiz. It lives
+/// inside the field's own glass, which grows upward to hold it; the field stays below, so the
+/// person can always write instead.
 struct RequestPanel: View {
     let request: AssistantRequest
     /// While a quiz runs: its answers so far, and where each new one goes.
@@ -27,9 +28,7 @@ struct RequestPanel: View {
                 QuizPanel(quiz: quiz, answers: quizAnswers, onAnswer: onQuizAnswer, onReply: onReply)
             }
         }
-        .padding(Theme.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
     }
 }
 

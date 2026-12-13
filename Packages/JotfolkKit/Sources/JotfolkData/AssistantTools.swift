@@ -344,7 +344,7 @@ public struct AssistantTools {
                     "type": "string",
                     "enum": ["paragraph", "heading2", "heading3", "bulleted", "numbered", "todo", "toggle", "quote", "callout", "table"],
                 ],
-                "text": ["type": "string", "description": "For table: the whole table in Markdown, one `| a | b |` line per row, the first row the header, then a `|---|---|` line."],
+                "text": ["type": "string", "description": "One block's words, without a leading \"- \" or \"## \" (the type says that). **bold**, *italic* and ==highlight== become formatting. For table: the whole table in Markdown, one `| a | b |` line per row, the first row the header, then a `|---|---|` line."],
                 "answer": ["type": "string", "description": "For toggle: the text hidden inside (for example the answer to a study question)."],
                 "due": ["type": "string", "description": "For todo: due day, yyyy-MM-dd."],
             ],
@@ -825,27 +825,45 @@ public struct AssistantTools {
     }
 
     /// Writes block specs from the model at the end of a page. Unknown types become paragraphs.
+    /// Models often write Markdown ("## Title", "- **word**: …", or a whole page in one block):
+    /// it becomes real blocks and formatting rather than symbols left in the text.
     private func write(_ specs: [JSONValue], to page: Page) -> [Block] {
         var created: [Block] = []
+        let allowed: Set<BlockType> = [.paragraph, .heading2, .heading3, .bulleted, .numbered, .todo, .toggle, .quote, .callout, .code]
         for spec in specs.prefix(200) {
             let text = spec["text"]?.stringValue ?? ""
             let typeName = spec["type"]?.stringValue ?? "paragraph"
             // A table, asked for by name or written as Markdown in any block.
             if typeName == "table" || text.hasPrefix("|"), let table = TableContent(markdown: text) {
-                let block = repository.insertTable(in: page, after: page.orderedBlocks.last, content: table)
-                created.append(block)
+                created.append(repository.insertTable(in: page, after: page.orderedBlocks.last, content: table))
                 continue
             }
-            let allowed: Set<BlockType> = [.paragraph, .heading2, .heading3, .bulleted, .numbered, .todo, .toggle, .quote, .callout]
-            let type = BlockType(rawValue: typeName).flatMap { allowed.contains($0) ? $0 : nil } ?? .paragraph
-            let block = repository.appendBlock(to: page, type: type, text: text)
-            created.append(block)
-            if type == .todo, let due = spec["due"]?.stringValue.flatMap(DueDay.init(string:)) {
+            let type = BlockType(rawValue: typeName).flatMap { allowed.contains($0) && $0 != .code ? $0 : nil } ?? .paragraph
+            let lines = MarkdownBlocks.lines(text, as: type)
+            let parts = lines.isEmpty ? [MarkdownBlocks.Line(type: type, text: "")] : lines
+            var specBlock: Block?
+            for line in parts.prefix(200) {
+                if line.type == .table, let table = TableContent(markdown: line.text) {
+                    created.append(repository.insertTable(in: page, after: page.orderedBlocks.last, content: table))
+                    continue
+                }
+                let lineType = allowed.contains(line.type) ? line.type : .paragraph
+                let block = repository.appendBlock(to: page, type: lineType, text: line.text, indent: line.indent, isChecked: line.isChecked)
+                if !line.rich.isEmpty { repository.setText(block, line.text, rich: line.rich) }
+                created.append(block)
+                // The spec's own extras (a due day, a toggle's answer) go to its first block of
+                // its own type.
+                if specBlock == nil, lineType == type { specBlock = block }
+            }
+            if type == .todo, let block = specBlock, let due = spec["due"]?.stringValue.flatMap(DueDay.init(string:)) {
                 repository.setDue(block, due)
             }
-            if type == .toggle, let answer = spec["answer"]?.stringValue, !answer.isEmpty {
-                for line in answer.split(separator: "\n") {
-                    created.append(repository.appendBlock(to: page, type: .paragraph, text: String(line), indent: 1))
+            if type == .toggle, let block = specBlock, let answer = spec["answer"]?.stringValue, !answer.isEmpty {
+                for line in MarkdownBlocks.lines(answer).prefix(50) where line.type != .table {
+                    let lineType = allowed.contains(line.type) && line.type != .toggle ? line.type : .paragraph
+                    let child = repository.appendBlock(to: page, type: lineType, text: line.text, indent: 1 + line.indent, isChecked: line.isChecked)
+                    if !line.rich.isEmpty { repository.setText(child, line.text, rich: line.rich) }
+                    created.append(child)
                 }
                 repository.setCollapsed(block, true)
             }

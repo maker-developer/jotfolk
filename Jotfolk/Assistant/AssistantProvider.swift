@@ -119,6 +119,8 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
     case dailyAllowanceUsed(AssistantProvider)
     /// Cloudflare needs its account ID, and it is missing or not a valid one.
     case missingAccountID(AssistantProvider)
+    /// The model answered twice in a script the person doesn't use.
+    case wrongLanguage(AssistantProvider)
     case offline
     case server(AssistantProvider, String)
 
@@ -138,6 +140,8 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
             String(localized: "\(provider.name)'s free allowance for today is used up. It starts again at \(Self.nextUTCMidnight).")
         case .missingAccountID(let provider):
             String(localized: "\(provider.name) needs your account ID too. Add it in Jot's settings.")
+        case .wrongLanguage(let provider):
+            String(localized: "The \(provider.name) model answered in another language. Try again, or pick another model in Jot's settings.")
         case .offline:
             String(localized: "Jot needs an internet connection.")
         case .server(let provider, let message):

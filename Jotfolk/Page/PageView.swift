@@ -395,6 +395,15 @@ struct PageView: View {
                 } label: {
                     Label("Export", glyph: .share)
                 }
+                // Only when some block still shows "## " or "**" as text, as older answers from
+                // Jot or pasted notes can leave it.
+                if page.kind == .document, repository.hasMarkdown(in: page) {
+                    Button {
+                        withAnimation(.snappy) { repository.convertMarkdown(in: page) }
+                    } label: {
+                        Label("Fix Markdown Formatting", glyph: .pilcrow)
+                    }
+                }
                 if page.kind == .document {
                     Menu {
                         Button { isShowingTemplates = true } label: { Label("Use a Template…", glyph: .layout) }

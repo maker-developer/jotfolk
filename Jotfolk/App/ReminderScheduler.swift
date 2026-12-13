@@ -40,6 +40,10 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         let settings = await center.notificationSettings()
         switch settings.authorizationStatus {
         case .notDetermined:
+            #if DEBUG
+            // Command-line screenshots (see RootView) shouldn't be covered by the alert.
+            if ProcessInfo.processInfo.arguments.contains("-openJot") { return false }
+            #endif
             return (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
         case .denied:
             return false

@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
@@ -51,6 +52,44 @@ struct RootView: View {
         .onAppear {
             appModel.usesTabs = usesTabs
             openPendingPage()
+            #if DEBUG
+            // For screenshots from the command line: `-openJot` opens Jot, `-openJot 1` also opens
+            // its newest saved conversation.
+            let arguments = ProcessInfo.processInfo.arguments
+            if let index = arguments.firstIndex(of: "-openJot") {
+                let assistant = appModel.assistant
+                switch index + 1 < arguments.count ? arguments[index + 1] : "" {
+                case "1":
+                    if let id = assistant.conversations.first?.id { assistant.openConversation(id) }
+                case "new":
+                    assistant.startNewConversation()
+                case "choice":
+                    assistant.debugShow(.question(AssistantQuestion(style: .choice, prompt: "¿Cómo quieres repasar hoy?",
+                                                                    options: ["Preguntas tipo test", "Tarjetas", "Resumen corto"])))
+                case "quiz":
+                    assistant.debugShow(.quiz(StudyQuiz(title: "Ciclo cardíaco", questions: [
+                        .init(id: 1, kind: .multipleChoice, prompt: "¿Qué produce el primer ruido cardíaco (R1)?",
+                              options: ["El cierre de las semilunares", "El cierre de mitral y tricúspide", "El llenado rápido"],
+                              answer: "El cierre de mitral y tricúspide", explanation: "R1 marca el inicio de la sístole."),
+                        .init(id: 2, kind: .trueFalse, prompt: "Un ciclo dura unos 0,8 s a 75 lpm.", answer: "true"),
+                    ])))
+                default:
+                    break
+                }
+                appModel.isAssistantPresented = true
+            }
+            // `-markdownDemo`: a page written as Markdown, converted three seconds later.
+            if arguments.contains("-markdownDemo") {
+                let repository = PageRepository(context: modelContext)
+                let page = repository.createPage(title: "Plexo braquial · demo")
+                repository.appendBlock(to: page, text: "## Raíces y troncos\n\n- **Raíces (C5–T1)**: uniones medulares.\n- **Troncos**: superior (C5–C6), medio (C7), inferior (C8–T1).\n## Nombres y funciones\n- **Radial**: extensores; lesión → ==mano caída==.")
+                appModel.open(page)
+                Task {
+                    try? await Task.sleep(for: .seconds(3))
+                    withAnimation(.snappy) { repository.convertMarkdown(in: page) }
+                }
+            }
+            #endif
         }
         .onChange(of: usesTabs) { appModel.usesTabs = usesTabs }
         .onChange(of: appModel.pendingPageID) { openPendingPage() }
@@ -111,7 +150,6 @@ private struct AppSplitView: View {
 /// the way into the assistant; new pages start from + at the top.
 private struct AppTabs: View {
     @Environment(AppModel.self) private var appModel
-    @State private var assistantDetent = PresentationDetent.large
 
     var body: some View {
         @Bindable var appModel = appModel
@@ -174,9 +212,11 @@ private struct AppTabs: View {
         }
         .sheet(isPresented: $appModel.isAssistantPresented) {
             AssistantPanel(pageID: appModel.visiblePageID)
-                .presentationDetents([.medium, .large], selection: $assistantDetent)
+                // One size: a single swipe down (on Jot, or at the top of the conversation) closes it,
+                // instead of first dropping to half height and needing a second swipe.
+                .presentationDetents([.large])
                 .presentationBackground(Theme.page)
-                .presentationDragIndicator(.visible)
+                .presentationDragIndicator(.hidden)
         }
     }
 

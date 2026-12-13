@@ -80,9 +80,10 @@ nonisolated struct GeminiClient: Sendable {
             "contents": .array(contents),
             "tools": [["functionDeclarations": tools]],
         ]
-        if includeThoughts {
-            body["generationConfig"] = ["thinkingConfig": ["includeThoughts": true]]
-        }
+        // A ceiling well above any real answer (thinking included), so a looping answer ends.
+        var generation: [String: JSONValue] = ["maxOutputTokens": 8192]
+        if includeThoughts { generation["thinkingConfig"] = ["includeThoughts": true] }
+        body["generationConfig"] = .object(generation)
         var request = URLRequest(url: url, timeoutInterval: 90)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

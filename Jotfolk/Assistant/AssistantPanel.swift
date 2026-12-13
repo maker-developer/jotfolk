@@ -48,7 +48,7 @@ struct AssistantPanel: View {
     /// letting go closes Jot (on iPhone, where Jot is a sheet).
     @State private var pull: CGFloat = 0
     @State private var isPullArmed = false
-    private static let pullToClose: CGFloat = 72
+    private static let pullToClose: CGFloat = 56
 
     private var assistant: AssistantModel { appModel.assistant }
 
@@ -82,8 +82,11 @@ struct AssistantPanel: View {
                             onRetry: retry,
                             onEdit: edit,
                             onSaveCards: { assistant.saveReviewCards(from: message.id, context: modelContext) },
-                            isUndone: assistant.undone.contains
+                            undone: assistant.undone.intersection(message.changes.map(\.id))
                         )
+                        // Only the answer that changed is drawn again while Jot writes, not every
+                        // message above it: that kept long conversations from scrolling smoothly.
+                        .equatable()
                         .id(message.id)
                         .transition(message.role == .person ? Self.personTransition : Self.jotTransition)
                     }
@@ -101,11 +104,23 @@ struct AssistantPanel: View {
         .scrollDismissesKeyboard(.interactively)
         // A conversation opens on its newest words; the empty page opens on its greeting.
         .defaultScrollAnchor(assistant.messages.isEmpty ? .top : .bottom, for: .initialOffset)
-        // The header is a bar, so the system softens what scrolls under it. The field's bar has
-        // its own solid paper (see inputBar): nothing is ever seen behind the field.
+        // While following, the conversation stays pinned to its newest line as the answer grows,
+        // natively and frame by frame, instead of chasing it with an animated scroll per word.
+        .defaultScrollAnchor(isFollowing && !assistant.messages.isEmpty ? .bottom : nil, for: .sizeChanges)
+        // Inside the bars' safe area, so it sits just above the field and takes taps there.
+        .overlay(alignment: .bottom) {
+            if !isFollowing, !assistant.messages.isEmpty {
+                jumpToLatestButton
+                    .padding(.bottom, Theme.Space.s)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth(duration: 0.2), value: isFollowing)
+        // Both bars bring their own paper fade, so words melt away before they reach Jot or
+        // the field, and nothing shows blurred behind them.
         .safeAreaBar(edge: .top, spacing: 0) { header }
         .safeAreaBar(edge: .bottom, spacing: 0) { inputBar }
-        .scrollEdgeEffectStyle(.soft, for: .top)
+        .scrollEdgeEffectHidden(true, for: .top)
         .scrollEdgeEffectHidden(true, for: .bottom)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             max(0, -(geometry.contentOffset.y + geometry.contentInsets.top))
@@ -136,14 +151,10 @@ struct AssistantPanel: View {
             if atBottom || isPersonScrolling { isFollowing = atBottom }
         }
         .onScrollGeometryChange(for: BottomEdge.self) { geometry in
-            BottomEdge(
-                content: geometry.contentSize.height,
-                container: geometry.containerSize.height,
-                inset: geometry.contentInsets.bottom
-            )
+            BottomEdge(container: geometry.containerSize.height, inset: geometry.contentInsets.bottom)
         } action: { _, _ in
-            // The answer grew, a card appeared, the keyboard rose or the field got taller:
-            // keep the last line just above the field instead of behind it.
+            // The keyboard rose or the field got taller: keep the last line just above the field
+            // instead of behind it. (A growing answer is kept in view by the scroll anchor.)
             guard isFollowing, !isPersonScrolling, !assistant.messages.isEmpty else { return }
             scrollToLatest()
         }
@@ -254,7 +265,6 @@ struct AssistantPanel: View {
 
     /// What decides where the bottom of the conversation is.
     private struct BottomEdge: Equatable {
-        var content: CGFloat
         var container: CGFloat
         var inset: CGFloat
     }
@@ -342,6 +352,22 @@ struct AssistantPanel: View {
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.m)
         .padding(.bottom, Theme.Space.s)
+        // No bar: the page itself fades in behind the cat and its buttons, solid at the top and
+        // clear below them, so words scrolling up melt away instead of showing through.
+        .background {
+            LinearGradient(
+                stops: [
+                    .init(color: Theme.page, location: 0),
+                    .init(color: Theme.page, location: 0.72),
+                    .init(color: Theme.page.opacity(0), location: 1),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .padding(.bottom, -Self.topFadeHeight)
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
+        }
         // In the gap the pulled-down conversation leaves under the header.
         .overlay(alignment: .bottom) {
             pullHint.alignmentGuide(.bottom) { $0[.top] - Theme.Space.s }
@@ -378,7 +404,7 @@ struct AssistantPanel: View {
 
     private static let catWidth: CGFloat = 92
     private static let catAspect: CGFloat = 26 / 40
-    private var catScale: CGFloat { assistant.messages.isEmpty ? 1 : 0.7 }
+    private var catScale: CGFloat { assistant.messages.isEmpty ? 1 : 0.8 }
 
     /// "Jot", and below it what it is doing while it works, like "typing…" under a contact's
     /// name. The capsule grows to make room and shrinks back when Jot is done.
@@ -544,28 +570,32 @@ struct AssistantPanel: View {
         assistant.hasKey && !assistant.isThinking && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// What Jot waits on (options, a form or a permission), then the field. The field stays
+    /// One Liquid Glass bar. When Jot waits on something (options, a form, a permission or a
+    /// quiz) the bar grows upward and holds it above the field; its bottom edge and corners stay
+    /// put, so the field looks like it transforms rather than gaining a panel. The field stays
     /// usable, so the person can always answer in their own words instead.
     private var inputBar: some View {
-        VStack(spacing: Theme.Space.s) {
+        VStack(spacing: 0) {
             if let request = assistant.openRequest {
                 RequestPanel(request: request, quizAnswers: assistant.quizAnswers, onQuizAnswer: assistant.recordQuizAnswer, onReply: reply)
                     // A new question starts with its own empty state.
                     .id(request)
-                    .transition(.opacity.combined(with: .offset(y: 12)))
+                    .padding(.horizontal, Theme.Space.l)
+                    .padding(.top, Theme.Space.l)
+                    .padding(.bottom, Theme.Space.m)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                Rectangle()
+                    .fill(Theme.line)
+                    .frame(height: 1)
+                    .padding(.horizontal, Theme.Space.l)
+                    .transition(.opacity)
             }
             field
         }
-        .animation(.smooth(duration: 0.3), value: assistant.openRequest)
-        // Floats above the bar without making it taller, so nothing moves when it shows.
-        .overlay(alignment: .top) {
-            if !isFollowing, !assistant.messages.isEmpty {
-                jumpToLatestButton
-                    .offset(y: -(Self.buttonSize + Theme.Space.s))
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
-            }
-        }
-        .animation(.smooth(duration: 0.2), value: isFollowing)
+        .clipShape(.rect(cornerRadius: Self.barRadius, style: .continuous))
+        // Interactive only as a plain field: a tall bar full of options shouldn't wobble on taps.
+        .glassEffect(.regular.interactive(assistant.openRequest == nil), in: .rect(cornerRadius: Self.barRadius, style: .continuous))
+        .animation(.smooth(duration: 0.35), value: assistant.openRequest)
         .padding(.horizontal, Theme.Space.m)
         .padding(.top, Self.fadeHeight)
         .padding(.bottom, Theme.Space.m)
@@ -592,7 +622,7 @@ struct AssistantPanel: View {
         }
     }
 
-    /// The field and its button. The button sits in a circle inset by the same 6 points on
+    /// The field and its button, inside the bar's glass (see inputBar). The button sits in a circle inset by the same 6 points on
     /// the top, right and bottom, so with one line of text the bar is a perfect capsule.
     private var field: some View {
         HStack(alignment: .bottom, spacing: Theme.Space.s) {
@@ -641,27 +671,31 @@ struct AssistantPanel: View {
         }
         .padding(.leading, Theme.Space.l)
         .padding(.trailing, Self.inset)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Self.buttonSize / 2 + Self.inset, style: .continuous))
     }
 
     /// The fade above the field. It sits inside the bar, below the conversation's own bottom
     /// margin, so the last line at rest is never faded.
     private static let fadeHeight: CGFloat = Theme.Space.m
+    /// The fade under the header, hanging below it over the conversation.
+    private static let topFadeHeight: CGFloat = Theme.Space.xxl
 
     private var jumpToLatestButton: some View {
         Button(action: followLatest) {
             GlyphIcon(.arrowDown, size: 16, weight: 2)
                 .foregroundStyle(Theme.ink2)
-                .frame(width: Self.buttonSize, height: Self.buttonSize)
+                .frame(width: Self.buttonSize + 4, height: Self.buttonSize + 4)
                 .contentShape(.circle)
                 .glassEffect(.regular.interactive(), in: .circle)
         }
         .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: isFollowing) { _, following in following }
         .accessibilityLabel(Text("Jump to Latest"))
     }
 
     private static let buttonSize: CGFloat = 36
     private static let inset: CGFloat = 6
+    /// The bar's corners: with one line of text and nothing above it, a perfect capsule.
+    private static let barRadius: CGFloat = buttonSize / 2 + inset
 
     // MARK: - Actions
 
@@ -710,7 +744,7 @@ struct AssistantPanel: View {
 
 // MARK: - Messages
 
-private struct MessageView: View {
+private struct MessageView: View, Equatable {
     let message: AssistantModel.Message
     var canRetry = false
     let onOpen: (UUID) -> Void
@@ -718,7 +752,13 @@ private struct MessageView: View {
     var onRetry: () -> Void = {}
     var onEdit: (String) -> Void = { _ in }
     var onSaveCards: () -> Void = {}
-    let isUndone: (UUID) -> Bool
+    /// Which of this message's cards were undone.
+    var undone: Set<UUID> = []
+
+    /// What it shows; the actions never change what is drawn.
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.message == rhs.message && lhs.canRetry == rhs.canRetry && lhs.undone == rhs.undone
+    }
 
     var body: some View {
         switch message.role {
@@ -726,8 +766,9 @@ private struct MessageView: View {
             PersonBubble(text: message.text, onEdit: { onEdit(message.text) })
         case .jot:
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                if !message.steps.isEmpty {
-                    StepsView(steps: message.steps, isLive: message.isLive, duration: duration, usage: message.usage)
+                // While Jot works its steps lead; once done they fold into the footer.
+                if !message.steps.isEmpty, message.isLive {
+                    StepsView(steps: message.steps, isLive: true, duration: duration, usage: message.usage)
                 }
                 if !message.text.isEmpty {
                     JotText(text: message.text, isError: message.isError)
@@ -742,6 +783,15 @@ private struct MessageView: View {
                         onOpen: onOpen
                     )
                         .transition(.opacity)
+                }
+                if message.wasCut {
+                    Label {
+                        Text("Jot cut this answer short because it started repeating itself.")
+                    } icon: {
+                        GlyphIcon(.sparkle, size: 13)
+                    }
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
                 }
                 if message.wasStopped || canRetry {
                     HStack(spacing: Theme.Space.l) {
@@ -765,16 +815,24 @@ private struct MessageView: View {
                     .font(.jfLabel)
                 }
                 ForEach(message.changes) { change in
-                    ChangeCard(change: change, isUndone: isUndone(change.id), onOpen: { onOpen(change.pageID) }, onUndo: { onUndo(change) })
+                    ChangeCard(change: change, isUndone: undone.contains(change.id), onOpen: { onOpen(change.pageID) }, onUndo: { onUndo(change) })
                         .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
                 }
                 if !message.sources.isEmpty, !message.isLive {
                     SourceLinks(ids: message.sources, onOpen: onOpen)
                         .transition(.opacity)
                 }
-                if !message.isLive, !message.isError, !message.text.isEmpty {
-                    CopyButton(text: message.text)
-                        .transition(.opacity)
+                // One quiet line under the answer: Copy, then how much Jot did, which opens.
+                if !message.isLive, (!message.isError && !message.text.isEmpty) || !message.steps.isEmpty {
+                    HStack(alignment: .bottom, spacing: Theme.Space.l) {
+                        if !message.isError, !message.text.isEmpty {
+                            CopyButton(text: message.text)
+                        }
+                        if !message.steps.isEmpty {
+                            StepsView(steps: message.steps, isLive: false, duration: duration, usage: message.usage)
+                        }
+                    }
+                    .transition(.opacity)
                 }
             }
             .animation(.smooth(duration: 0.3), value: message.changes.count)

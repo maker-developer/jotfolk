@@ -79,6 +79,9 @@ nonisolated struct ChatCompletionsClient: Sendable {
             "tools": ChatCompletions.tools(tools),
             "tool_choice": "auto",
             "stream": true,
+            // A ceiling well above any real answer of Jot's (reasoning included), so a model
+            // that starts looping can't stream on without end.
+            "max_tokens": 4096,
         ]
         switch provider {
         case .openRouter:
@@ -87,6 +90,10 @@ nonisolated struct ChatCompletionsClient: Sendable {
             // The token count in the last chunk, for Jot's usage counter.
             body["usage"] = ["include": true]
         case .cloudflare:
+            // The small free models here can fall into loops (the same emoji or line over and
+            // over): a cooler temperature and a light penalty on repeats keep them on track.
+            body["temperature"] = .number(0.6)
+            body["frequency_penalty"] = .number(0.3)
             // Workers AI streams the reasoning of models that think (GLM, GPT-OSS) on its own;
             // a short effort keeps answers quick and saves the free daily Neurons.
             if name.contains("gpt-oss") { body["reasoning_effort"] = "low" }

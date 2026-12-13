@@ -40,7 +40,7 @@ final class AssistantModel {
         var isDone = false
     }
 
-    struct Message: Identifiable {
+    struct Message: Identifiable, Equatable {
         let id = UUID()
         var role: Role
         var text: String
@@ -55,6 +55,8 @@ final class AssistantModel {
         var startedAt: Date?
         var finishedAt: Date?
         var wasStopped = false
+        /// Jot cut the answer short because the model started looping or ran on.
+        var wasCut = false
         var isError = false
         /// What Jot asked the person in this answer, and how it went.
         var request: AssistantRequest?
@@ -144,6 +146,17 @@ final class AssistantModel {
         isThinking ? nil : pending?.request
     }
 
+    #if DEBUG
+    /// Shows a request where the person types, as if the model had asked it. For screenshots.
+    func debugShow(_ request: AssistantRequest) {
+        var turn = PendingTurn(calls: [["name": "debug", "args": [:]]])
+        turn.waiting = 0
+        turn.request = request
+        if case .quiz = request { turn.studyAnswers = [] }
+        pending = turn
+    }
+    #endif
+
     // MARK: - Quiz
 
     /// The quiz's answers so far.
@@ -151,8 +164,12 @@ final class AssistantModel {
 
     /// Keeps one answer of the running quiz.
     func recordQuizAnswer(_ answer: StudyAnswer) {
-        guard case .quiz = pending?.request, !quizAnswers.contains(where: { $0.questionID == answer.questionID }) else { return }
-        pending?.studyAnswers = quizAnswers + [answer]
+        guard case .quiz = pending?.request else { return }
+        // Read first, then write: reading `pending` inside its own write is an exclusivity
+        // conflict and stops the app.
+        let answers = quizAnswers
+        guard !answers.contains(where: { $0.questionID == answer.questionID }) else { return }
+        pending?.studyAnswers = answers + [answer]
         hasUnsavedChanges = true
         save()
     }
@@ -649,10 +666,15 @@ final class AssistantModel {
                 resumed = true
             }
 
+            // What the person last wrote, to tell when the model slides into another script.
+            let personText = messages.last(where: { $0.role == .person })?.text ?? ""
+            // Asked again once when the model answered in a script the person doesn't use.
+            var languageRetried = false
             for round in 0..<Self.maxRounds {
                 try Task.checkCancellation()
                 let tools = makeTools()
-                let system = Self.instructions + "\n\n" + tools.context()
+                var system = Self.instructions + "\n\n" + tools.context()
+                if languageRetried { system += "\n\n" + Self.languageReminder }
                 if messages.first(where: { $0.id == replyID })?.steps.isEmpty ?? true {
                     begin(String(localized: "Thinking"))
                 } else if round > 0 || resumed {
@@ -665,6 +687,8 @@ final class AssistantModel {
                 // The step of each call, by its place among the turn's calls. Questions have none.
                 var callSteps: [Int: UUID] = [:]
                 var callCount = 0
+                // Set when the answer loops, runs on or changes script: the stream stops there.
+                var runaway = RunawayGuard.Verdict.fine
                 func handle(_ part: JSONValue, showThoughts: Bool) {
                     if let usage = TokenUsage(part: part) {
                         update { message in message.usage = (message.usage ?? .zero) + usage }
@@ -692,6 +716,11 @@ final class AssistantModel {
                             isWriting = true
                             begin(String(localized: "Writing"), .writing)
                         }
+                        let verdict = RunawayGuard.check(turn.text, personText: personText)
+                        guard verdict == .fine else {
+                            runaway = verdict
+                            return
+                        }
                         let live = spoken + turn.text
                         update { message in message.text = live }
                     }
@@ -699,6 +728,8 @@ final class AssistantModel {
                 do {
                     for try await part in client.stream(system: system, contents: history, tools: AssistantTools.declarations) {
                         handle(part, showThoughts: true)
+                        // Leaving the loop cancels the request.
+                        if runaway != .fine { break }
                     }
                 } catch let failure as AssistantFailure where failure.isAboutThinking && client.includeThoughts && turn.parts.isEmpty {
                     // This model can't share its thinking: ask again without it.
@@ -706,9 +737,35 @@ final class AssistantModel {
                     client.includeThoughts = false
                     for try await part in client.stream(system: system, contents: history, tools: AssistantTools.declarations) {
                         handle(part, showThoughts: false)
+                        if runaway != .fine { break }
                     }
                 }
                 try Task.checkCancellation()
+
+                switch runaway {
+                case .fine:
+                    break
+                case .wrongScript:
+                    // Nothing of it is kept; ask once more with a firm word about the language.
+                    let soFar = spoken
+                    update { message in message.text = soFar }
+                    guard !languageRetried else { throw AssistantFailure.wrongLanguage(client.provider) }
+                    languageRetried = true
+                    continue
+                case .repeating(let keep), .tooLong(let keep):
+                    // Keep the sound part, drop any calls of this turn, and end the answer.
+                    let kept = RunawayGuard.trimmed(turn.text, keeping: keep)
+                    if !kept.isEmpty {
+                        history.append(["role": "model", "parts": [["text": .string(kept)]]])
+                        spoken += (spoken.isEmpty ? "" : "\n\n") + kept
+                    }
+                    let final = spoken
+                    finish { message in
+                        message.text = final
+                        message.wasCut = true
+                    }
+                    return
+                }
                 if !turn.parts.isEmpty { history.append(turn.content) }
 
                 let calls = turn.functionCalls
@@ -826,6 +883,13 @@ final class AssistantModel {
     /// Tool rounds per message, so a confused model can't loop forever.
     private static let maxRounds = 8
 
+    /// Added to the instructions when the model answered in another script once.
+    private static let languageReminder = """
+    IMPORTANT: Your last attempt was written in the wrong language. Reply only in the language \
+    of the person's last message (usually Spanish). Never write Chinese, Japanese or Korean \
+    unless the person writes in it. No emoji.
+    """
+
     private static let instructions = """
     You are Jot, the assistant inside Jotfolk, a notes, study and to-do app. You help the person \
     find what is in their pages and create pages and to-dos for them.
@@ -861,6 +925,9 @@ final class AssistantModel {
     ask_choice or ask_form (topic, kind of questions, how many). Never write the quiz's questions \
     in your text. When the results come back, follow their note.
     - For study questions written into pages, use toggle blocks with the answer inside.
+    - When writing into a page, give each heading, list item and paragraph its own block with \
+    the right type; never put "##", "- " or "1." at the start of a block's text. **bold** and \
+    ==highlight== inside the text are fine: they become formatting.
     - For timetables, comparisons or anything in rows and columns, use a table: a table block in \
     pages, a short Markdown table in your reply.
     - You may use **bold** for the key fact. Refer to pages by their title, never by id.
