@@ -20,7 +20,7 @@ struct AssistantPanel: View {
     let pageID: UUID?
 
     @State private var draft = ""
-    @State private var isEditingKey = false
+    @State private var isShowingSettings = false
     @State private var isShowingMoods = false
     @State private var isShowingConversations = false
     /// A short mood after an answer: happy when Jot made something, sad when it stopped.
@@ -55,13 +55,9 @@ struct AssistantPanel: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                if !assistant.hasKey {
-                    KeyPrompt { isEditingKey = true }
-                        .transition(.opacity)
-                }
                 if assistant.messages.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                        JotGreeting(mood: catMood, hasKey: assistant.hasKey)
+                        JotGreeting(mood: catMood)
                         // The sample shows what Jot does until there are real conversations
                         // to come back to.
                         if assistant.conversations.isEmpty {
@@ -97,7 +93,6 @@ struct AssistantPanel: View {
             .padding(.bottom, Theme.Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(Theme.Motion.standard, value: assistant.messages.count)
-            .animation(Theme.Motion.standard, value: assistant.hasKey)
         }
         .scrollPosition($scrollPosition)
         .scrollIndicators(.hidden)
@@ -164,8 +159,8 @@ struct AssistantPanel: View {
         // Short conversations don't bounce, so a swipe down anywhere moves the sheet itself.
         .scrollBounceBehavior(.basedOnSize, axes: .vertical)
         .sensoryFeedback(.success, trigger: assistant.changeCount) { old, new in new > old }
-        .sheet(isPresented: $isEditingKey) {
-            AssistantKeySheet()
+        .sheet(isPresented: $isShowingSettings) {
+            JotSettingsSheet()
         }
         .sheet(isPresented: $isShowingMoods) {
             JotMoodsSheet()
@@ -206,11 +201,11 @@ struct AssistantPanel: View {
         .task {
             // Opened after a long time away: Jot stretches and yawns.
             let away = Date.now.timeIntervalSince1970 - lastOpened
-            if assistant.hasKey, lastOpened > 0, away > 3600 { wake() }
+            if lastOpened > 0, away > 3600 { wake() }
             lastOpened = Date.now.timeIntervalSince1970
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
-                guard assistant.hasKey, !isNapping, !assistant.isThinking, !isFieldFocused,
+                guard !isNapping, !assistant.isThinking, !isFieldFocused,
                       Date.now.timeIntervalSince(lastActivity) > Self.napAfter else { continue }
                 withAnimation(Theme.Motion.gentle) { isNapping = true }
             }
@@ -255,7 +250,6 @@ struct AssistantPanel: View {
             case .creating, .writing: return .writing
             }
         }
-        if !assistant.hasKey { return .sleeping }
         if isWaking { return .stretching }
         if isNapping { return .sleeping }
         return afterglow ?? .idle
@@ -455,7 +449,7 @@ struct AssistantPanel: View {
                 Label("Conversations", glyph: .clock)
             }
             Button {
-                isEditingKey = true
+                isShowingSettings = true
             } label: {
                 Label("Jot Settings", glyph: .settings)
             }
@@ -550,7 +544,6 @@ struct AssistantPanel: View {
                         .overlay(Capsule().strokeBorder(Theme.line))
                 }
                 .buttonStyle(.pressable)
-                .disabled(!assistant.hasKey)
             }
         }
     }
@@ -566,7 +559,7 @@ struct AssistantPanel: View {
     // MARK: - Input
 
     private var canSend: Bool {
-        assistant.hasKey && !assistant.isThinking && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !assistant.isThinking && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// One Liquid Glass bar. When Jot waits on something (options, a form, a permission or a
@@ -630,7 +623,6 @@ struct AssistantPanel: View {
                 .font(.jfBody)
                 .lineLimit(1...5)
                 .focused($isFieldFocused)
-                .disabled(!assistant.hasKey)
                 .onSubmit { send(draft) }
                 .frame(minHeight: Self.buttonSize)
                 .padding(.vertical, Self.inset)
@@ -699,7 +691,7 @@ struct AssistantPanel: View {
     // MARK: - Actions
 
     private func send(_ text: String) {
-        guard assistant.hasKey, !assistant.isThinking, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard !assistant.isThinking, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         assistant.send(text, openPageID: pageID, context: modelContext)
         draft = ""
         sendCount += 1
@@ -720,7 +712,6 @@ struct AssistantPanel: View {
 
     /// Answers what Jot waits on: an option, the form, or the permission.
     private func reply(_ reply: AssistantModel.RequestReply) {
-        guard assistant.hasKey else { return }
         assistant.respond(reply, openPageID: pageID, context: modelContext)
         sendCount += 1
         Sounds.play(.send)
@@ -1362,11 +1353,9 @@ private struct SourceLinks: View {
 /// The empty page's hello, under Jot's face in the header: what it can do.
 private struct JotGreeting: View {
     let mood: JotCat.Mood
-    let hasKey: Bool
 
     private var detail: LocalizedStringKey {
-        if mood != .sleeping { return "I find things in your notes, make pages and set to-dos." }
-        return hasKey ? "Write something to wake it up." : "Add a key to wake it up."
+        mood == .sleeping ? "Write something to wake it up." : "I find things in your notes, make pages and set to-dos."
     }
 
     var body: some View {
@@ -1455,7 +1444,7 @@ private struct JotMoodsSheet: View {
         case .reading: "Scans your notes when it searches or opens a page."
         case .writing: "Looks down and nods while it writes or creates."
         case .happy: "For a moment after it made something for you."
-        case .sleeping: "Dozes off when nothing happens for a while, or until you add a key."
+        case .sleeping: "Dozes off when nothing happens for a while."
         case .sad: "When you stop it or something goes wrong."
         case .stretching: "Stretches and yawns when you come back after a while."
         case .celebrating: "When you finish every task for today."
@@ -1494,27 +1483,5 @@ private struct ExampleConversation: View {
             due: thursday,
             reminder: ReminderTime(hour: 9)
         )
-    }
-}
-
-/// Shown until a key is saved: what Jot needs and where it goes.
-private struct KeyPrompt: View {
-    let onAdd: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text("Jot needs an API key")
-                .font(.jfSecondary.weight(.semibold))
-                .foregroundStyle(Theme.ink)
-            Text("Use a Gemini, Groq, OpenRouter or Cloudflare key. For testing, it stays in this device's Keychain and never goes into the app's files or its code.")
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
-            Button("Add Key", action: onAdd)
-                .buttonStyle(.glassProminent)
-                .padding(.top, Theme.Space.xs)
-        }
-        .padding(Theme.Space.l)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card))
     }
 }

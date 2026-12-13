@@ -641,16 +641,6 @@
         }
       }
     },
-    "Ready": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Listo"
-          }
-        }
-      }
-    },
     "Recent": {
       "localizations": {
         "es": {
@@ -837,16 +827,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Buscar"
-          }
-        }
-      }
-    },
-    "Set Up": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configurar"
           }
         }
       }
@@ -2777,16 +2757,6 @@
         }
       }
     },
-    "Dozes off when nothing happens for a while, or until you add a key.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se duerme si no pasa nada durante un rato, o hasta que añadas una clave."
-          }
-        }
-      }
-    },
     "Draw Full Screen": {
       "localizations": {
         "es": {
@@ -3717,26 +3687,6 @@
         }
       }
     },
-    "Add Key": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añadir clave"
-          }
-        }
-      }
-    },
-    "Paste a new key to replace it": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pega una clave nueva para cambiarla"
-          }
-        }
-      }
-    },
     "Text Color": {
       "localizations": {
         "es": {
@@ -3763,16 +3713,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "La fecha pasa a ser el día de entrega de esta tarea."
-          }
-        }
-      }
-    },
-    "The key couldn't be saved in the Keychain.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se pudo guardar la clave en el llavero."
           }
         }
       }
@@ -3843,36 +3783,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mencionar"
-          }
-        }
-      }
-    },
-    "Model": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modelo"
-          }
-        }
-      }
-    },
-    "Leave it empty to use %@.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Déjalo vacío para usar %@."
-          }
-        }
-      }
-    },
-    "Remove Key": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quitar clave"
           }
         }
       }
@@ -4547,46 +4457,6 @@
         }
       }
     },
-    "%@ didn't accept the key. Check it in Jot's settings.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ no aceptó la clave. Revísala en los ajustes de Jot."
-          }
-        }
-      }
-    },
-    "%@ is busy or the key reached its limit. Try again in a minute.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ está ocupado o la clave llegó a su límite. Prueba de nuevo en un minuto."
-          }
-        }
-      }
-    },
-    "%@ declined to answer that.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ prefirió no responder eso."
-          }
-        }
-      }
-    },
-    "%@ sent an empty answer.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ envió una respuesta vacía."
-          }
-        }
-      }
-    },
     "Add Property": {
       "localizations": {
         "es": {
@@ -4667,46 +4537,6 @@
         }
       }
     },
-    "Add a key first, in Jot's settings.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Primero añade una clave en los ajustes de Jot."
-          }
-        }
-      }
-    },
-    "Service": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Servicio"
-          }
-        }
-      }
-    },
-    "Jot uses the service you pick here. Switching starts a new conversation.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot usa el servicio que elijas aquí. Al cambiarlo empieza una conversación nueva."
-          }
-        }
-      }
-    },
-    "Paste your API key": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pega tu clave de API"
-          }
-        }
-      }
-    },
     "A board groups rows by a status or select property.": {
       "localizations": {
         "es": {
@@ -4727,36 +4557,6 @@
         }
       }
     },
-    "A key is saved.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hay una clave guardada."
-          }
-        }
-      }
-    },
-    "%@ Key": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clave de %@"
-          }
-        }
-      }
-    },
-    "Make one at %@. For testing, the key stays in this device's Keychain. It never goes into the app's files, its code or the repository. For real users, Jot will talk to a Jotfolk server instead, and nobody will need a key.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Créala en %@. Para pruebas, la clave se queda en el Llavero de este dispositivo. Nunca va a los archivos de la app, a su código ni al repositorio. Para usuarios reales, Jot hablará con un servidor de Jotfolk y nadie necesitará clave."
-          }
-        }
-      }
-    },
     "Jot Settings": {
       "localizations": {
         "es": {
@@ -4767,52 +4567,12 @@
         }
       }
     },
-    "Add a key to wake it up.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añade una clave para despertarlo."
-          }
-        }
-      }
-    },
     "Looks around, with its spark, while it thinks.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Mira a su alrededor, con su chispa, mientras piensa."
-          }
-        }
-      }
-    },
-    "Until you add a key in its settings.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hasta que añadas una clave en sus ajustes."
-          }
-        }
-      }
-    },
-    "Jot needs an API key": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot necesita una clave de API"
-          }
-        }
-      }
-    },
-    "%@ says the account has no credits left for this model. Try a free model or add credits.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ dice que la cuenta no tiene créditos para este modelo. Prueba un modelo gratis o añade créditos."
           }
         }
       }
@@ -4897,62 +4657,12 @@
         }
       }
     },
-    "Use a Gemini, Groq, OpenRouter or Cloudflare key. For testing, it stays in this device's Keychain and never goes into the app's files or its code.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usa una clave de Gemini, Groq, OpenRouter o Cloudflare. Para pruebas, se queda en el Llavero de este dispositivo y nunca va a los archivos de la app ni a su código."
-          }
-        }
-      }
-    },
-    "%@'s free allowance for today is used up. It starts again at %@.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se acabó la cuota gratis de hoy en %1$@. Vuelve a las %2$@."
-          }
-        }
-      }
-    },
-    "%@ needs your account ID too. Add it in Jot's settings.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ también necesita el ID de tu cuenta. Añádelo en los ajustes de Jot."
-          }
-        }
-      }
-    },
     "In progress": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "En curso"
-          }
-        }
-      }
-    },
-    "In the Cloudflare dashboard, open Workers AI, choose Use REST API and create a Workers AI API token. For testing, the token stays in this device's Keychain. It never goes into the app's files, its code or the repository. For real users, Jot will talk to a Jotfolk server instead, and nobody will need a key.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En el panel de Cloudflare, abre Workers AI, elige Use REST API y crea un token de API de Workers AI. Para pruebas, el token se queda en el Llavero de este dispositivo. Nunca va a los archivos de la app, a su código ni al repositorio. Para usuarios reales, Jot hablará con un servidor de Jotfolk y nadie necesitará clave."
-          }
-        }
-      }
-    },
-    "Paste your account ID": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pega el ID de tu cuenta"
           }
         }
       }
@@ -5023,26 +4733,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cuenta"
-          }
-        }
-      }
-    },
-    "Account ID": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ID de cuenta"
-          }
-        }
-      }
-    },
-    "It's on the same Use REST API page, under Get Account ID. The free plan includes 10,000 Neurons a day, renewed at midnight UTC.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Está en la misma página Use REST API, en Get Account ID. El plan gratis incluye 10.000 Neurons al día, que se renuevan a medianoche UTC."
           }
         }
       }
@@ -5537,16 +5227,6 @@
         }
       }
     },
-    "Tokens as each service reports them: what Jot reads (your notes and the conversation) and what it writes, thinking included. Counted on this device only.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tokens según los informa cada servicio: lo que Jot lee (tus notas y la conversación) y lo que escribe, razonamiento incluido. Se cuentan solo en este dispositivo."
-          }
-        }
-      }
-    },
     "%@ in · %@ out": {
       "localizations": {
         "es": {
@@ -5969,16 +5649,6 @@
         }
       }
     },
-    "The %@ model answered in another language. Try again, or pick another model in Jot's settings.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El modelo de %@ respondió en otro idioma. Inténtalo de nuevo o elige otro modelo en los ajustes de Jot."
-          }
-        }
-      }
-    },
     "Fix Markdown Formatting": {
       "localizations": {
         "es": {
@@ -6339,36 +6009,6 @@
         }
       }
     },
-    "Jotfolk is included and needs no key. Pick another service to use your own key with it. Switching starts a new conversation.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jotfolk viene incluido y no necesita clave. Elige otro servicio para usar tu propia clave. Al cambiar empieza una conversación nueva."
-          }
-        }
-      }
-    },
-    "Make one at %@. The key stays in this device's Keychain. It never goes into the app's files, its code or the repository.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Créala en %@. La clave se queda en el Llavero de este dispositivo. Nunca va a los archivos de la app, a su código ni al repositorio."
-          }
-        }
-      }
-    },
-    "In the Cloudflare dashboard, open Workers AI, choose Use REST API and create a Workers AI API token. The token stays in this device's Keychain. It never goes into the app's files, its code or the repository.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En el panel de Cloudflare, abre Workers AI, elige Use REST API y crea un token de API de Workers AI. El token se queda en el Llavero de este dispositivo. Nunca va a los archivos de la app, a su código ni al repositorio."
-          }
-        }
-      }
-    },
     "Left Today": {
       "localizations": {
         "es": {
@@ -6395,16 +6035,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Margen diario"
-          }
-        }
-      }
-    },
-    "Included": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Incluido"
           }
         }
       }
@@ -6605,6 +6235,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ahora mismo no se puede iniciar sesión. Inténtalo de nuevo en un minuto."
+          }
+        }
+      }
+    },
+    "Jot's answer came back empty. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La respuesta de Jot llegó vacía. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Jot answered in another language. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot respondió en otro idioma. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Dozes off when nothing happens for a while.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se queda dormido cuando no pasa nada durante un rato."
+          }
+        }
+      }
+    },
+    "Tokens are what Jot reads (your notes and the conversation) and what it writes, thinking included. Counted on this device only.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los tokens son lo que Jot lee (tus notas y la conversación) y lo que escribe, incluido lo que piensa. Se cuentan solo en este dispositivo."
           }
         }
       }

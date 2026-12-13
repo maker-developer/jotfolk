@@ -96,8 +96,6 @@ struct AccountView: View {
                             JotCat.image().resizable().scaledToFit().frame(width: 20, height: 20).foregroundStyle(Theme.graphite)
                             Text(verbatim: "Jot").foregroundStyle(Theme.ink)
                             Spacer()
-                            Text(appModel.assistant.hasKey ? String(localized: "Ready") : String(localized: "Set Up"))
-                                .foregroundStyle(Theme.graphite)
                         }
                     }
                     Toggle(isOn: $soundsOn) {
@@ -138,7 +136,7 @@ struct AccountView: View {
                         .accessibilityLabel(Text("Close"))
                 }
             }
-            .sheet(isPresented: $showsJotSettings) { AssistantKeySheet() }
+            .sheet(isPresented: $showsJotSettings) { JotSettingsSheet() }
             .sheet(isPresented: $showsImport) { ImportPagesSheet() }
             .confirmationDialog("Sign out of Jotfolk?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
                 Button("Sign Out", role: .destructive) {

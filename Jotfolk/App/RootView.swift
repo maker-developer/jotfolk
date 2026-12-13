@@ -237,10 +237,9 @@ private struct AppTabs: View {
         }
     }
 
-    /// The cat in the bar naps until there is a key and looks busy while Jot works.
+    /// The cat in the bar looks busy while Jot works.
     private var jotMood: JotCat.Mood {
-        if appModel.assistant.isThinking { return .thinking }
-        return appModel.assistant.hasKey ? .idle : .sleeping
+        appModel.assistant.isThinking ? .thinking : .idle
     }
 
     /// True when the selected tab shows its root screen, not a page pushed on top of it.

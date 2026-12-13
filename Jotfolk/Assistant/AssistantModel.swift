@@ -4,8 +4,8 @@ import SwiftData
 import JotfolkCore
 import JotfolkData
 
-/// Jot, the assistant: the conversation, the calls to the AI service (Gemini, Groq or OpenRouter) and the
-/// tools it may use.
+/// Jot, the assistant: the conversation, the calls to Jotfolk's server (which talks to the AI
+/// service) and the tools it may use.
 ///
 /// Jot stays quiet: it never writes on its own, only answers what is asked. Whatever it
 /// creates shows as a card with Open and Undo.
@@ -121,20 +121,6 @@ final class AssistantModel {
     private(set) var conversations: [ConversationSummary] = []
     /// How many cards Jot has made in this conversation, for the haptic when one appears.
     var changeCount: Int { messages.reduce(0) { $0 + $1.changes.count } }
-    /// The AI service Jot uses. Changing it starts a fresh conversation.
-    var provider: AssistantProvider = AssistantProvider(rawValue: UserDefaults.standard.string(forKey: AssistantModel.providerKey) ?? "") ?? .jotfolk {
-        didSet {
-            guard provider != oldValue else { return }
-            UserDefaults.standard.set(provider.rawValue, forKey: Self.providerKey)
-            startNewConversation()
-            hasKey = isReady(provider)
-        }
-    }
-
-    /// True when Jot can answer: always with Jotfolk's server; with another service, once it
-    /// has a key (and, for Cloudflare, an account ID).
-    private(set) var hasKey = false
-
     /// The turn waiting for the person, if any.
     private(set) var pending: PendingTurn?
     /// Tools the person let through for the rest of this conversation.
@@ -213,15 +199,16 @@ final class AssistantModel {
         UserDefaults.standard.removeObject(forKey: Self.usageKey)
     }
 
-    private func record(_ usage: TokenUsage, provider: AssistantProvider) {
+    private func record(_ usage: TokenUsage) {
         conversationUsage += usage
-        usageLedger.add(usage, service: provider.rawValue, on: .today())
+        usageLedger.add(usage, service: Self.usageService, on: .today())
         if let data = try? JSONEncoder().encode(usageLedger) {
             UserDefaults.standard.set(data, forKey: Self.usageKey)
         }
     }
 
     private static let usageKey = "jotfolk.assistant.usage"
+    private static let usageService = "jotfolk"
 
     private static func loadLedger() -> UsageLedger {
         guard let data = UserDefaults.standard.data(forKey: usageKey),
@@ -239,7 +226,7 @@ final class AssistantModel {
     }
 
     init() {
-        hasKey = isReady(provider)
+        Self.forgetOwnKeys()
         AssistantSamples.seedIfNeeded(in: store)
         // Jot opens where the person left it: the last conversation comes back.
         conversations = store.summaries()
@@ -248,38 +235,21 @@ final class AssistantModel {
         }
     }
 
-    func model(for provider: AssistantProvider) -> String {
-        UserDefaults.standard.string(forKey: provider.modelDefaultsKey) ?? provider.defaultModel
+    /// Older versions let people use their own key with another AI service. Jot now talks
+    /// only to Jotfolk's server: the keys, the chosen service and its models are removed.
+    private static func forgetOwnKeys() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: "jotfolk.assistant.ownKeysRemoved") else { return }
+        KeychainStore.removeOldAssistantKeys()
+        for key in ["jotfolk.assistant.provider", "jotfolk.assistant.model", "jotfolk.assistant.model.jotfolk",
+                    "jotfolk.assistant.model.groq", "jotfolk.assistant.model.openrouter", "jotfolk.assistant.model.cloudflare"] {
+            defaults.removeObject(forKey: key)
+        }
+        defaults.set(true, forKey: "jotfolk.assistant.ownKeysRemoved")
     }
 
-    func setModel(_ model: String, for provider: AssistantProvider) {
-        let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        UserDefaults.standard.set(trimmed.isEmpty ? nil : trimmed, forKey: provider.modelDefaultsKey)
-    }
-
-    func keyIsSaved(for provider: AssistantProvider) -> Bool {
-        KeychainStore.key(for: provider) != nil
-    }
-
-    func accountID(for provider: AssistantProvider) -> String {
-        KeychainStore.accountID(for: provider) ?? ""
-    }
-
-    /// Saves or clears the account ID, for the services that need one.
-    func saveAccountID(_ id: String, for provider: AssistantProvider) -> Bool {
-        let saved = KeychainStore.setAccountID(id, for: provider)
-        hasKey = isReady(self.provider)
-        return saved
-    }
-
-    private func isReady(_ provider: AssistantProvider) -> Bool {
-        guard provider.needsKey else { return true }
-        return KeychainStore.key(for: provider) != nil && (!provider.needsAccountID || KeychainStore.accountID(for: provider) != nil)
-    }
-
-    private static let providerKey = "jotfolk.assistant.provider"
     /// The raw turns of the conversation, in the Gemini format, including tool calls and their
-    /// results. Groq, OpenRouter and Cloudflare get them translated.
+    /// results. They're translated for the server on the way out.
     private var history: [JSONValue] = []
     private var task: Task<Void, Never>?
     /// The answer in progress, so one that was stopped and replaced can't touch the new one.
@@ -289,16 +259,8 @@ final class AssistantModel {
     /// True when the open conversation changed since it was last saved, so opening and closing
     /// one without touching it doesn't move it to the top of the list.
     private var hasUnsavedChanges = false
-    /// Services whose model refused thinking summaries, for this session.
-    private var noThoughts: Set<AssistantProvider> = []
-
-    // MARK: - Key
-
-    func saveKey(_ key: String, for provider: AssistantProvider) -> Bool {
-        let saved = KeychainStore.setKey(key, for: provider)
-        hasKey = isReady(self.provider)
-        return saved
-    }
+    /// True once the server's model refused thinking summaries, for this session.
+    private var noThoughts = false
 
     // MARK: - Conversation
 
@@ -364,7 +326,7 @@ final class AssistantModel {
     /// True when the last answer failed or was stopped before it made anything, so the same
     /// question can be asked again in its place.
     var canRetry: Bool {
-        guard hasKey, !isThinking, pending == nil, let last = messages.last, last.role == .jot else { return false }
+        guard !isThinking, pending == nil, let last = messages.last, last.role == .jot else { return false }
         return (last.isError || last.wasStopped) && last.changes.isEmpty
             && messages.dropLast().last?.role == .person
     }
@@ -386,14 +348,8 @@ final class AssistantModel {
     }
 
     private func startAnswer(_ start: Start, openPageID: UUID?, context: ModelContext) {
-        let key = KeychainStore.key(for: provider) ?? ""
-        guard !provider.needsKey || !key.isEmpty else {
-            hasKey = false
-            messages.append(Message(role: .jot, text: String(localized: "Add a key first, in Jot's settings."), isError: true))
-            return
-        }
         isThinking = true
-        let client = AssistantClient(provider: provider, apiKey: key, accountID: KeychainStore.accountID(for: provider), model: model(for: provider), includeThoughts: !noThoughts.contains(provider))
+        let client = JotClient.live(includeThoughts: !noThoughts)
         // Keeps answering if the person switches apps; if iOS's time runs out first, the
         // answer stops cleanly and keeps what it has, with Try Again.
         background.begin { [weak self] in self?.stop() }
@@ -510,7 +466,7 @@ final class AssistantModel {
         return removed
     }
 
-    private func answer(_ start: Start, openPageID: UUID?, context: ModelContext, client: AssistantClient) async {
+    private func answer(_ start: Start, openPageID: UUID?, context: ModelContext, client: JotClient) async {
         // Where the history goes back to if the answer fails or is stopped: always a point
         // where every call has its result.
         var historyBefore = history
@@ -695,7 +651,7 @@ final class AssistantModel {
                 func handle(_ part: JSONValue, showThoughts: Bool) {
                     if let usage = TokenUsage(part: part) {
                         update { message in message.usage = (message.usage ?? .zero) + usage }
-                        record(usage, provider: client.provider)
+                        record(usage)
                         return
                     }
                     turn.add(part)
@@ -736,7 +692,7 @@ final class AssistantModel {
                     }
                 } catch let failure as AssistantFailure where failure.isAboutThinking && client.includeThoughts && turn.parts.isEmpty {
                     // This model can't share its thinking: ask again without it.
-                    noThoughts.insert(client.provider)
+                    noThoughts = true
                     client.includeThoughts = false
                     for try await part in client.stream(system: system, contents: history, tools: AssistantTools.declarations) {
                         handle(part, showThoughts: false)
@@ -752,7 +708,7 @@ final class AssistantModel {
                     // Nothing of it is kept; ask once more with a firm word about the language.
                     let soFar = spoken
                     update { message in message.text = soFar }
-                    guard !languageRetried else { throw AssistantFailure.wrongLanguage(client.provider) }
+                    guard !languageRetried else { throw AssistantFailure.wrongLanguage }
                     languageRetried = true
                     continue
                 case .repeating(let keep), .tooLong(let keep):
@@ -798,7 +754,6 @@ final class AssistantModel {
         } catch {
             // Keep the history the model sees consistent; what was already created keeps its card.
             history = historyBefore
-            if (error as? AssistantFailure)?.isBadKey == true { hasKey = isReady(provider) }
             let description = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             finish { message in
                 if message.text.isEmpty {

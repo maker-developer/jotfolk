@@ -253,11 +253,19 @@ Markdown tables in Jot's chat answers render as tables.
   before this work), and `reminderSamplesReachEarlierInstalls` and the core test
   `growsOnlyNearTheBottom` fail. Run suites one by one with `--filter` meanwhile.
 
+## Accounts and Jot's server (Supabase, December 2026)
+
+- Supabase project `jotfolk` (see `supabase/README.md`). Signing in is required: the app shows
+  `SignInScreen` (email, then the emailed code; 8 digits, `CloudConfig.emailCodeLength`) until
+  someone is signed in. `CloudAccount` keeps the session in the Keychain and renews it.
+- Jot talks only to the `jot` edge function (`JotClient`), which checks the session and the
+  daily allowance, and calls Cloudflare Workers AI with the server's own key (Gemini as a
+  fallback, chosen by the function's secrets). The person's own keys, the service picker and
+  `GeminiClient` are gone (items 12-17 above are history); old keys are removed from the
+  Keychain on first launch. Jot Settings shows only the allowance and the token counter.
+
 ## Next
 
-- Build Jot on the Mac, add the Gemini key in the app and try it on iPhone, iPad and Mac.
-  The generateContent field names follow the docs as read; if Gemini answers 400, check the
-  error text Jot shows. Then: a server for the key before anyone else uses the app.
 - An "expand" icon is missing from the Glyphfolk subset: ask the owner if wanted.
 - **iPad, rest (owner picks the order):** keyboard shortcuts and ⌘ menu, several windows /
   Split View / Stage Manager, drag and drop, trackpad hover and reading width, PDF notes.
