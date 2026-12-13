@@ -17,9 +17,6 @@ struct HomeView: View {
     @FocusState private var isJotFocused: Bool
     @State private var showsNotifications = false
     @State private var showsAccount = false
-    @State private var showsNotionImport = false
-    /// The "Coming from Notion?" card stays until the person imports or says not now.
-    @AppStorage(NotionImportSheet.cardDismissedKey) private var notionCardDismissed = false
     @AppStorage("account.name") private var accountName = ""
     @Environment(MarketplaceStore.self) private var store
     @Query(filter: #Predicate<Block> { $0.typeRaw == "todo" && $0.isChecked == false })
@@ -48,11 +45,6 @@ struct HomeView: View {
 
                 if !appModel.usesTabs {
                     jotField
-                }
-
-                if !notionCardDismissed {
-                    notionCard
-                        .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
                 }
 
                 if documents.isEmpty {
@@ -118,9 +110,6 @@ struct HomeView: View {
         .sheet(isPresented: $showsAccount) {
             AccountView().presentationBackground(Theme.page)
         }
-        .sheet(isPresented: $showsNotionImport) {
-            NotionImportSheet().presentationBackground(Theme.page)
-        }
         // Opening a page from a sheet closes it, so the page is in front.
         .onChange(of: appModel.homePath) {
             showsNotifications = false
@@ -130,40 +119,6 @@ struct HomeView: View {
             showsNotifications = false
             showsAccount = false
         }
-    }
-
-    // MARK: - Notion
-
-    private var notionCard: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            HStack(alignment: .top, spacing: Theme.Space.m) {
-                GlyphIcon(.arrowDown, size: 20)
-                    .foregroundStyle(Theme.accent)
-                    .padding(.top, 2)
-                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                    Text("Coming from Notion?")
-                        .font(.jfBody.weight(.semibold))
-                        .foregroundStyle(Theme.ink)
-                    Text("Bring all your pages and databases, with their pictures and files.")
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.graphite)
-                }
-            }
-            HStack(spacing: Theme.Space.m) {
-                Button("Import from Notion") { showsNotionImport = true }
-                    .buttonStyle(.glassProminent)
-                Button("Not Now") {
-                    withAnimation(.smooth(duration: 0.25)) { notionCardDismissed = true }
-                }
-                .font(.jfLabel)
-                .foregroundStyle(Theme.graphite)
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(Theme.Space.l)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line))
     }
 
     // MARK: - Jot

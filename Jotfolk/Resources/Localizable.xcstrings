@@ -6029,36 +6029,6 @@
         }
       }
     },
-    "Import from Notion": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Importar de Notion"
-          }
-        }
-      }
-    },
-    "Bring Your Notes": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trae tus notas"
-          }
-        }
-      }
-    },
-    "Pages, databases, pictures and files from a Notion export.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Páginas, bases de datos, imágenes y archivos de una exportación de Notion."
-          }
-        }
-      }
-    },
     "Reading your export…": {
       "localizations": {
         "es": {
@@ -6109,82 +6079,12 @@
         }
       }
     },
-    "Bring your Notion pages": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trae tus páginas de Notion"
-          }
-        }
-      }
-    },
-    "Pages and subpages, databases with their columns and rows, to-dos, tables, callouts, equations, pictures and files. Nothing changes in Notion.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Páginas y subpáginas, bases de datos con sus columnas y filas, tareas, tablas, destacados, ecuaciones, imágenes y archivos. En Notion no cambia nada."
-          }
-        }
-      }
-    },
-    "In Notion": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En Notion"
-          }
-        }
-      }
-    },
-    "Open Settings › General and tap **Export all workspace content**. For a single page, use ⋯ › **Export** on that page.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abre Configuración › General y toca **Exportar todo el contenido del espacio de trabajo**. Para una sola página, usa ⋯ › **Exportar** en esa página."
-          }
-        }
-      }
-    },
-    "Choose **Markdown & CSV** and turn on **Include subpages** and **Create folders for subpages**.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige **Markdown y CSV** y activa **Incluir subpáginas** y **Crear carpetas para subpáginas**."
-          }
-        }
-      }
-    },
-    "Download the .zip Notion sends you and save it in Files.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Descarga el .zip que te envía Notion y guárdalo en Archivos."
-          }
-        }
-      }
-    },
     "Choose the .zip File": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Elegir el archivo .zip"
-          }
-        }
-      }
-    },
-    "A folder you already unzipped works too. Your pages land at the top of the Pages list, with their subpages inside.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "También sirve una carpeta ya descomprimida. Tus páginas aparecen arriba en la lista de páginas, con sus subpáginas dentro."
           }
         }
       }
@@ -6205,16 +6105,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Importación deshecha"
-          }
-        }
-      }
-    },
-    "Your Notion pages are here": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus páginas de Notion ya están aquí"
           }
         }
       }
@@ -6299,112 +6189,112 @@
         }
       }
     },
-    "This file isn't a ZIP from Notion. Export again and choose Markdown & CSV.": {
+    "Import Pages": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este archivo no es un ZIP de Notion. Exporta de nuevo y elige Markdown y CSV."
+            "value": "Importar páginas"
           }
         }
       }
     },
-    "There are no Notion pages in this file. When you export, choose Markdown & CSV (not HTML or PDF).": {
+    "Bring your pages": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "No hay páginas de Notion en este archivo. Al exportar, elige Markdown y CSV (no HTML ni PDF)."
+            "value": "Trae tus páginas"
           }
         }
       }
     },
-    "This ZIP is locked with a password. Export it again from Notion without one.": {
+    "From an export in Markdown & CSV: pages and subpages, databases with their columns and rows, to-dos, tables, equations, pictures and files.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este ZIP tiene contraseña. Expórtalo de nuevo desde Notion sin ella."
+            "value": "Desde una exportación en Markdown y CSV: páginas y subpáginas, bases de datos con sus columnas y filas, tareas, tablas, ecuaciones, imágenes y archivos."
           }
         }
       }
     },
-    "The ZIP looks damaged. Download it again from Notion's email and try once more.": {
+    "Export your pages as **Markdown & CSV**, with subpages.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El ZIP parece dañado. Descárgalo otra vez desde el correo de Notion e inténtalo de nuevo."
+            "value": "Exporta tus páginas en **Markdown y CSV**, con subpáginas."
           }
         }
       }
     },
-    "Coming from Notion?": {
+    "Save the .zip in Files.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "¿Vienes de Notion?"
+            "value": "Guarda el .zip en Archivos."
           }
         }
       }
     },
-    "Bring all your pages and databases, with their pictures and files.": {
+    "A folder you already unzipped works too. Your pages appear in the Pages list, with their subpages inside.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trae todas tus páginas y bases de datos, con sus imágenes y archivos."
+            "value": "También sirve una carpeta ya descomprimida. Tus páginas aparecen en la lista de páginas, con sus subpáginas dentro."
           }
         }
       }
     },
-    "On a computer, open **notion.so** or the Notion app for Mac. The iPhone app can't export.": {
+    "Your pages are here": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "En un ordenador, abre **notion.so** o la app de Notion para Mac. La app del iPhone no puede exportar."
+            "value": "Tus páginas ya están aquí"
           }
         }
       }
     },
-    "Go to **Settings › General** (under Workspace) and, at the bottom, choose **Export all workspace content**. For a single page, use ⋯ › **Export** on that page.": {
+    "This file isn't a ZIP. Export again in Markdown & CSV.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ve a **Configuración › General** (en Espacio de trabajo) y, al final, elige **Exportar todo el contenido del espacio de trabajo**. Para una sola página, usa ⋯ › **Exportar** en esa página."
+            "value": "Este archivo no es un ZIP. Exporta de nuevo en Markdown y CSV."
           }
         }
       }
     },
-    "Choose **Markdown & CSV**, with subpages.": {
+    "No pages were found in this file. Export them in Markdown & CSV (not HTML or PDF).": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elige **Markdown y CSV**, con subpáginas."
+            "value": "No encontré páginas en este archivo. Expórtalas en Markdown y CSV (no HTML ni PDF)."
           }
         }
       }
     },
-    "Notion emails you a link to the .zip (it can take a while). Download it and save it in Files, for example in iCloud Drive.": {
+    "This ZIP is locked with a password. Export it again without one.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notion te envía por correo un enlace al .zip (puede tardar). Descárgalo y guárdalo en Archivos, por ejemplo en iCloud Drive."
+            "value": "Este ZIP tiene contraseña. Expórtalo de nuevo sin ella."
           }
         }
       }
     },
-    "Only the workspace's owner sees the export option. Other people's private pages aren't included.": {
+    "The ZIP looks damaged. Download it again and try once more.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo el propietario del espacio de trabajo ve la opción de exportar. Las páginas privadas de otras personas no se incluyen."
+            "value": "El ZIP parece dañado. Descárgalo de nuevo e inténtalo otra vez."
           }
         }
       }

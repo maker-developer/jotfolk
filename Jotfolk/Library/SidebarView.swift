@@ -31,7 +31,6 @@ struct SidebarView: View {
     @State private var renaming: Page?
     @State private var renameDraft = ""
     @State private var moving: Page?
-    @State private var showsNotionImport = false
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
@@ -145,14 +144,6 @@ struct SidebarView: View {
                         GlyphIcon(.trash, size: 18).foregroundStyle(Theme.graphite)
                     }
                     .tag(SidebarItem.trash)
-                    Button { showsNotionImport = true } label: {
-                        Label {
-                            Text("Import from Notion")
-                        } icon: {
-                            GlyphIcon(.arrowDown, size: 18).foregroundStyle(Theme.graphite)
-                        }
-                    }
-                    .foregroundStyle(Theme.ink)
                 } footer: {
                     if mode == .tab {
                         StorageStatus(mode: .tab)
@@ -175,13 +166,6 @@ struct SidebarView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    showsNotionImport = true
-                } label: {
-                    Label("Import from Notion", glyph: .arrowDown)
-                }
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Button {
                     createPage(parent: nil)
                 } label: {
                     Label("New Page", glyph: .plus)
@@ -199,7 +183,6 @@ struct SidebarView: View {
         .sheet(item: $moving) { page in
             MovePageSheet(page: page)
         }
-        .sheet(isPresented: $showsNotionImport) { NotionImportSheet() }
     }
 
     // MARK: - Actions

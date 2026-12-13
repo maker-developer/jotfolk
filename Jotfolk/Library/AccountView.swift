@@ -19,7 +19,7 @@ struct AccountView: View {
     @Query(filter: #Predicate<Page> { $0.trashedAt == nil }) private var pages: [Page]
     @State private var showsJotSettings = false
     @State private var showsSignInInfo = false
-    @State private var showsNotionImport = false
+    @State private var showsImport = false
     @State private var isRestoring = false
     @State private var notificationsAllowed: Bool?
 
@@ -53,16 +53,6 @@ struct AccountView: View {
                     }
                 } footer: {
                     Text("Your pages stay on this device. Signing in will keep them in sync across iPhone, iPad and Mac.")
-                }
-
-                Section {
-                    Button { showsNotionImport = true } label: {
-                        row(.arrowDown, "Import from Notion", detail: nil)
-                    }
-                } header: {
-                    Text("Bring Your Notes")
-                } footer: {
-                    Text("Pages, databases, pictures and files from a Notion export.")
                 }
 
                 Section("Templates") {
@@ -117,6 +107,9 @@ struct AccountView: View {
                 Section("On This Device") {
                     row(.fileText, "Pages", detail: "\(pages.filter { $0.kind != .row }.count)")
                     row(.layoutList, "Databases", detail: "\(pages.filter { $0.kind == .database }.count)")
+                    Button { showsImport = true } label: {
+                        row(.arrowDown, "Import Pages", detail: nil)
+                    }
                 }
 
                 Section {
@@ -138,7 +131,7 @@ struct AccountView: View {
                 }
             }
             .sheet(isPresented: $showsJotSettings) { AssistantKeySheet() }
-            .sheet(isPresented: $showsNotionImport) { NotionImportSheet() }
+            .sheet(isPresented: $showsImport) { ImportPagesSheet() }
             .alert("Sign In Is Coming", isPresented: $showsSignInInfo) {
                 Button("OK", role: .cancel) {}
             } message: {

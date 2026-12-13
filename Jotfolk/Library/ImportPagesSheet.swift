@@ -5,13 +5,12 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// Brings a Notion workspace in: how to export it, the file picker, progress, and what came in
+/// Brings in pages exported as Markdown & CSV (Notion's export, read by `NotionImport`): the
+/// file picker, progress, and what came in
 /// (with Open and Undo). Reading happens away from the screen; pages are created in small
 /// batches so the app keeps drawing, even for thousands of pages.
-struct NotionImportSheet: View {
-    /// Set once the person imports, or dismisses the card on Home.
-    static let cardDismissedKey = "jotfolk.notionImport.cardDismissed"
-
+/// Kept discreet, in Account, and without naming any other app.
+struct ImportPagesSheet: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
@@ -29,7 +28,6 @@ struct NotionImportSheet: View {
     @State private var work: Task<Void, Never>?
     @State private var confirmsUndo = false
     @State private var wasUndone = false
-    @AppStorage(cardDismissedKey) private var cardDismissed = false
 
     private var isBusy: Bool {
         switch phase {
@@ -56,7 +54,7 @@ struct NotionImportSheet: View {
                 .animation(.smooth(duration: 0.25), value: phase)
             }
             .background(Theme.page)
-            .navigationTitle("Import from Notion")
+            .navigationTitle("Import Pages")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -93,25 +91,17 @@ struct NotionImportSheet: View {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 GlyphIcon(.arrowDown, size: 28)
                     .foregroundStyle(Theme.accent)
-                Text("Bring your Notion pages")
+                Text("Bring your pages")
                     .font(.jfHeading1)
                     .foregroundStyle(Theme.ink)
-                Text("Pages and subpages, databases with their columns and rows, to-dos, tables, callouts, equations, pictures and files. Nothing changes in Notion.")
+                Text("From an export in Markdown & CSV: pages and subpages, databases with their columns and rows, to-dos, tables, equations, pictures and files.")
                     .font(.jfBody)
                     .foregroundStyle(Theme.ink2)
             }
 
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                Text("In Notion")
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.graphite)
-                ImportStep(number: 1, text: "On a computer, open **notion.so** or the Notion app for Mac. The iPhone app can't export.")
-                ImportStep(number: 2, text: "Go to **Settings › General** (under Workspace) and, at the bottom, choose **Export all workspace content**. For a single page, use ⋯ › **Export** on that page.")
-                ImportStep(number: 3, text: "Choose **Markdown & CSV**, with subpages.")
-                ImportStep(number: 4, text: "Notion emails you a link to the .zip (it can take a while). Download it and save it in Files, for example in iCloud Drive.")
-                Text("Only the workspace's owner sees the export option. Other people's private pages aren't included.")
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
+                ImportStep(number: 1, text: "Export your pages as **Markdown & CSV**, with subpages.")
+                ImportStep(number: 2, text: "Save the .zip in Files.")
             }
 
             VStack(alignment: .leading, spacing: Theme.Space.s) {
@@ -123,7 +113,7 @@ struct NotionImportSheet: View {
                 }
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
-                Text("A folder you already unzipped works too. Your pages land at the top of the Pages list, with their subpages inside.")
+                Text("A folder you already unzipped works too. Your pages appear in the Pages list, with their subpages inside.")
                     .font(.jfSecondary)
                     .foregroundStyle(Theme.graphite)
             }
@@ -160,7 +150,7 @@ struct NotionImportSheet: View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 JotCat(mood: wasUndone ? .idle : .happy, size: 72)
-                Text(wasUndone ? "Import undone" : "Your Notion pages are here")
+                Text(wasUndone ? "Import undone" : "Your pages are here")
                     .font(.jfHeading1)
                     .foregroundStyle(Theme.ink)
                 if wasUndone {
@@ -252,7 +242,6 @@ struct NotionImportSheet: View {
                     phase = .importing(value)
                 }
                 phase = .done(summary)
-                cardDismissed = true
                 Sounds.play(.done)
             } catch is CancellationError {
                 phase = .intro
@@ -278,13 +267,13 @@ struct NotionImportSheet: View {
     static func message(for error: Error) -> String {
         switch error {
         case ZipReader.Failure.notAnArchive:
-            String(localized: "This file isn't a ZIP from Notion. Export again and choose Markdown & CSV.")
+            String(localized: "This file isn't a ZIP. Export again in Markdown & CSV.")
         case NotionImport.Failure.nothingToImport:
-            String(localized: "There are no Notion pages in this file. When you export, choose Markdown & CSV (not HTML or PDF).")
+            String(localized: "No pages were found in this file. Export them in Markdown & CSV (not HTML or PDF).")
         case ZipReader.Failure.encrypted:
-            String(localized: "This ZIP is locked with a password. Export it again from Notion without one.")
+            String(localized: "This ZIP is locked with a password. Export it again without one.")
         case ZipReader.Failure.damaged, ZipReader.Failure.unsupported:
-            String(localized: "The ZIP looks damaged. Download it again from Notion's email and try once more.")
+            String(localized: "The ZIP looks damaged. Download it again and try once more.")
         default:
             error.localizedDescription
         }
