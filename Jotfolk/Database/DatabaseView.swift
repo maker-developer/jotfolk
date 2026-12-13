@@ -46,7 +46,7 @@ struct DatabaseView: View {
                                 .font(.jfSecondary)
                                 .foregroundStyle(Theme.graphite)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     }
                 }
             }
@@ -85,7 +85,7 @@ struct DatabaseView: View {
                             Button { addView(type, to: database) } label: { Label(type.title, glyph: type.glyph) }
                         }
                     } label: {
-                        GlyphIcon(.plus, size: 15)
+                        GlyphIcon(.plus, size: Theme.Icon.s)
                             .foregroundStyle(Theme.graphite)
                             .frame(width: 30, height: 30)
                             .contentShape(.rect)
@@ -100,7 +100,7 @@ struct DatabaseView: View {
                     isShowingSettings = true
                 } label: {
                     HStack(spacing: 4) {
-                        GlyphIcon(.filter, size: 15)
+                        GlyphIcon(.filter, size: Theme.Icon.s)
                         if active > 0 {
                             Text("\(active)").font(.jfLabel).monospacedDigit()
                         }
@@ -109,7 +109,7 @@ struct DatabaseView: View {
                     .frame(minWidth: 30, minHeight: 30)
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityLabel(Text("Filter and Sort"))
             }
             Button {
@@ -122,7 +122,7 @@ struct DatabaseView: View {
                     .padding(.vertical, 6)
                     .background(Theme.accent, in: .capsule)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
         .padding(.bottom, Theme.Space.xxs)
         .overlay(alignment: .bottom) {
@@ -132,10 +132,10 @@ struct DatabaseView: View {
 
     private func viewTab(_ view: ViewDefinition, isSelected: Bool, canDelete: Bool) -> some View {
         Button {
-            withAnimation(.snappy(duration: 0.2)) { selectedViewID = view.uuid }
+            withAnimation(Theme.Motion.quick) { selectedViewID = view.uuid }
         } label: {
             HStack(spacing: 6) {
-                GlyphIcon(view.type.glyph, size: 14)
+                GlyphIcon(view.type.glyph, size: Theme.Icon.s)
                 Text(view.name.isEmpty ? String(localized: "Untitled") : view.name)
                     .font(.jfSecondary.weight(isSelected ? .semibold : .regular))
                     .lineLimit(1)
@@ -150,7 +150,7 @@ struct DatabaseView: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .contextMenu {
             Button { viewName = view.name; renamingView = view } label: { Label("Rename", glyph: .pencil) }
             if canDelete {
@@ -166,7 +166,7 @@ struct DatabaseView: View {
     private func addView(_ type: DatabaseViewType, to database: Database) {
         let name = type.defaultName
         let view = repository.addView(name, type: type, to: database)
-        withAnimation(.snappy(duration: 0.2)) { selectedViewID = view.uuid }
+        withAnimation(Theme.Motion.quick) { selectedViewID = view.uuid }
     }
 
     /// A new row that meets the view's filters where it can, so it doesn't vanish on creation.
@@ -183,7 +183,7 @@ struct DatabaseView: View {
                 break
             }
         }
-        let row = withAnimation(.snappy) { repository.addRow(to: database, values: values) }
+        let row = withAnimation(Theme.Motion.quick) { repository.addRow(to: database, values: values) }
         appModel.open(row)
     }
 }
@@ -215,7 +215,7 @@ struct DatabaseTable: View {
                     dataRow(row, properties: properties)
                 }
                 Button {
-                    withAnimation(.snappy) { _ = repository.addRow(to: database) }
+                    withAnimation(Theme.Motion.quick) { _ = repository.addRow(to: database) }
                 } label: {
                     Label("New", glyph: .plus)
                         .font(.jfSecondary)
@@ -225,7 +225,7 @@ struct DatabaseTable: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
             .fixedSize(horizontal: true, vertical: false)
         }
@@ -244,7 +244,7 @@ struct DatabaseTable: View {
             titleVisibility: .visible
         ) {
             Button("Delete Property", role: .destructive) {
-                if let confirmingDelete { Sounds.delete(); withAnimation(.snappy) { repository.deleteProperty(confirmingDelete) } }
+                if let confirmingDelete { Sounds.delete(); withAnimation(Theme.Motion.quick) { repository.deleteProperty(confirmingDelete) } }
             }
         } message: {
             Text("Its values in every row are deleted too.")
@@ -260,10 +260,10 @@ struct DatabaseTable: View {
                 } label: {
                     headerCell(title: property.name, glyph: property.type.glyph, width: property.type.columnWidth)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
             AddPropertyMenu(database: database) {
-                GlyphIcon(.plus, size: 14)
+                GlyphIcon(.plus, size: Theme.Icon.s)
                     .foregroundStyle(Theme.graphite)
                     .frame(width: 44, height: 34)
                     .contentShape(.rect)
@@ -275,7 +275,7 @@ struct DatabaseTable: View {
 
     private func headerCell(title: String, glyph: Glyph, width: CGFloat) -> some View {
         HStack(spacing: 6) {
-            GlyphIcon(glyph, size: 13)
+            GlyphIcon(glyph, size: Theme.Icon.s)
             Text(title).lineLimit(1)
             Spacer(minLength: 0)
         }
@@ -299,7 +299,7 @@ struct DatabaseTable: View {
             Button {
                 var config = view.settings
                 config.hidden.append(property.uuid)
-                withAnimation(.snappy) { repository.setSettings(config, of: view) }
+                withAnimation(Theme.Motion.quick) { repository.setSettings(config, of: view) }
             } label: { Label("Hide in View", glyph: .minus) }
         }
         Button(role: .destructive) { confirmingDelete = property } label: { Label("Delete Property", glyph: .trash) }
@@ -308,19 +308,19 @@ struct DatabaseTable: View {
     private func sort(by property: PropertyDefinition, ascending: Bool, in view: ViewDefinition) {
         var config = view.settings
         config.sorts = [ViewSort(property: property.uuid, ascending: ascending)]
-        withAnimation(.snappy) { repository.setSettings(config, of: view) }
+        withAnimation(Theme.Motion.quick) { repository.setSettings(config, of: view) }
     }
 
     private func dataRow(_ row: Page, properties: [PropertyDefinition]) -> some View {
         HStack(spacing: 0) {
             HStack(spacing: Theme.Space.xs) {
                 Button { onOpen(row) } label: {
-                    GlyphIcon(.fileText, size: 15)
+                    GlyphIcon(.fileText, size: Theme.Icon.s)
                         .foregroundStyle(Theme.graphite)
                         .frame(width: 26, height: 30)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityLabel(Text("Open"))
                 TextField("Untitled", text: Binding(
                     get: { row.title },
@@ -347,7 +347,7 @@ struct DatabaseTable: View {
             Button { onOpen(row) } label: { Label("Open", glyph: .fileText) }
             Button(role: .destructive) {
                 Sounds.delete()
-                withAnimation(.snappy) { repository.deleteRow(row) }
+                withAnimation(Theme.Motion.quick) { repository.deleteRow(row) }
             } label: { Label("Delete", glyph: .trash) }
         }
     }
@@ -437,7 +437,7 @@ struct DatabaseBoard: View {
             }
             Button {
                 let values = option.map { [property.uuid: CellValue(optionIDs: [$0.id])] } ?? [:]
-                let row = withAnimation(.snappy) { repository.addRow(to: database, values: values) }
+                let row = withAnimation(Theme.Motion.quick) { repository.addRow(to: database, values: values) }
                 onOpen(row)
             } label: {
                 Label("New", glyph: .plus)
@@ -448,7 +448,7 @@ struct DatabaseBoard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
         .padding(Theme.Space.s)
         .frame(width: 260, alignment: .topLeading)
@@ -466,7 +466,7 @@ struct DatabaseBoard: View {
                   let row = database.liveRows.first(where: { $0.uuid == uuid }) else { return false }
             var value = repository.value(of: property.uuid, in: row)
             value.optionIDs = option.map { [$0.id] } ?? []
-            withAnimation(.snappy) { repository.setValue(value, for: property, in: row) }
+            withAnimation(Theme.Motion.quick) { repository.setValue(value, for: property, in: row) }
             return true
         } isTargeted: { isTargeted in
             if isTargeted { targetedColumn = id } else if targetedColumn == id { targetedColumn = nil }
@@ -492,16 +492,15 @@ struct DatabaseBoard: View {
             }
             .padding(Theme.Space.s)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.control))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line))
+            .jfCard(radius: Theme.Radius.control)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .contextMenu {
             Button { onOpen(row) } label: { Label("Open", glyph: .fileText) }
             Button(role: .destructive) {
                 Sounds.delete()
-                withAnimation(.snappy) { repository.deleteRow(row) }
+                withAnimation(Theme.Motion.quick) { repository.deleteRow(row) }
             } label: { Label("Delete", glyph: .trash) }
         }
     }

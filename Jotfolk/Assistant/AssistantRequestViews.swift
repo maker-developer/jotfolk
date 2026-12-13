@@ -102,7 +102,7 @@ private struct FormPanel: View {
                     if found.isEmpty {
                         onReply(.answer(.values(values)))
                     } else {
-                        withAnimation(.smooth(duration: 0.2)) { problems = Set(found.map(\.id)) }
+                        withAnimation(Theme.Motion.quick) { problems = Set(found.map(\.id)) }
                     }
                 } label: {
                     Text(question.submitLabel.isEmpty ? String(localized: "Send") : question.submitLabel)
@@ -227,7 +227,7 @@ private struct PermissionPanel: View {
                     Button("Always Allow") { onReply(.allow(always: true)) }
                         .font(.jfLabel)
                         .foregroundStyle(Theme.graphite)
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .accessibilityHint(Text("Jot won't ask again for this kind of change in this conversation."))
                 }
                 Spacer()
@@ -248,7 +248,7 @@ struct PermissionSummary: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
-            GlyphIcon(permission.glyph, size: 18)
+            GlyphIcon(permission.glyph, size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
@@ -287,9 +287,9 @@ private struct OptionCapsule: View {
                 .overlay(Capsule().strokeBorder(isOn ? Color.clear : Theme.line))
                 .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityAddTraits(isOn ? .isSelected : [])
-        .animation(.smooth(duration: 0.15), value: isOn)
+        .animation(Theme.Motion.quick, value: isOn)
     }
 }
 
@@ -300,7 +300,7 @@ private struct SkipButton: View {
         Button("Skip", action: action)
             .font(.jfLabel)
             .foregroundStyle(Theme.graphite)
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
     }
 }
 
@@ -311,7 +311,7 @@ private struct AddValueButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Theme.Space.xs) {
-                GlyphIcon(.plus, size: 13, weight: 2)
+                GlyphIcon(.plus, size: Theme.Icon.s, weight: 2)
                 Text(title)
             }
             .font(.jfSecondary)
@@ -321,7 +321,7 @@ private struct AddValueButton: View {
             .background(Theme.card, in: .capsule)
             .overlay(Capsule().strokeBorder(Theme.line))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 }
 
@@ -332,7 +332,7 @@ private struct RemoveButton: View {
         Button("Remove", action: action)
             .font(.jfLabel)
             .foregroundStyle(Theme.graphite)
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
     }
 }
 
@@ -356,8 +356,7 @@ struct RequestRecord: View {
             } else {
                 QuizHeader(quiz: quiz, status: outcome == .waiting ? String(localized: "In progress, answer below") : nil)
                     .padding(Theme.Space.m)
-                    .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.control))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line))
+                    .jfCard(radius: Theme.Radius.control)
             }
         case .question(let question):
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
@@ -380,8 +379,7 @@ struct RequestRecord: View {
                     .padding(.leading, 18 + Theme.Space.m)
             }
             .padding(Theme.Space.m)
-            .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.control))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line))
+            .jfCard(radius: Theme.Radius.control)
         }
     }
 
@@ -470,9 +468,9 @@ private struct QuizPanel: View {
             }
             actions
         }
-        .animation(.smooth(duration: 0.2), value: answers.count)
-        .animation(.smooth(duration: 0.2), value: isTurned)
-        .animation(.smooth(duration: 0.2), value: shownID)
+        .animation(Theme.Motion.quick, value: answers.count)
+        .animation(Theme.Motion.quick, value: isTurned)
+        .animation(Theme.Motion.quick, value: shownID)
         .sensoryFeedback(trigger: answers.count) { _, _ in
             guard let last = answers.last, quiz.questions.first(where: { $0.id == last.questionID })?.isChecked == true else { return nil }
             return last.isCorrect ? .success : .error
@@ -483,7 +481,7 @@ private struct QuizPanel: View {
     private var progress: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {
-                GlyphIcon(.graduationCap, size: 15)
+                GlyphIcon(.graduationCap, size: Theme.Icon.s)
                     .foregroundStyle(Theme.graphite)
                 Text(quiz.title.isEmpty ? String(localized: "Quiz") : quiz.title)
                     .font(.jfLabel)
@@ -498,7 +496,7 @@ private struct QuizPanel: View {
                     .monospacedDigit()
                 Spacer(minLength: 0)
                 HStack(spacing: Theme.Space.xxs) {
-                    GlyphIcon(.check, size: 13, weight: 2)
+                    GlyphIcon(.check, size: Theme.Icon.s, weight: 2)
                     Text(result.correctCount, format: .number)
                         .monospacedDigit()
                 }
@@ -552,8 +550,7 @@ private struct QuizPanel: View {
                     .disabled(isTurned)
                     .padding(.horizontal, Theme.Space.m)
                     .padding(.vertical, Theme.Space.s)
-                    .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.control))
-                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line))
+                    .jfCard(radius: Theme.Radius.control)
                     .onSubmit(turn)
                 if isTurned {
                     ExpectedAnswer(text: question.answer)
@@ -575,7 +572,7 @@ private struct QuizPanel: View {
                 Button("Finish") { finish() }
                     .font(.jfLabel)
                     .foregroundStyle(Theme.graphite)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityHint(Text("Ends the quiz now and shows how it went."))
             }
             Spacer()
@@ -672,7 +669,7 @@ private struct QuizOptionRow: View {
                 Spacer(minLength: 0)
                 switch state {
                 case .right:
-                    GlyphIcon(.check, size: 14, weight: 2)
+                    GlyphIcon(.check, size: Theme.Icon.s, weight: 2)
                         .foregroundStyle(Theme.accent)
                 case .wrong:
                     Text("Your answer")
@@ -693,9 +690,9 @@ private struct QuizOptionRow: View {
             .opacity(state == .faded ? 0.6 : 1)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityValue(accessibilityValue)
-        .animation(.smooth(duration: 0.2), value: state)
+        .animation(Theme.Motion.quick, value: state)
     }
 
     private var accessibilityValue: Text {
@@ -733,7 +730,7 @@ private struct QuizHeader: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
-            GlyphIcon(.graduationCap, size: 18)
+            GlyphIcon(.graduationCap, size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
@@ -768,7 +765,7 @@ private struct StudyResultCard: View {
 
             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                 Text("\(result.correctCount) of \(result.answeredCount)")
-                    .font(.jfHeading2)
+                    .jfText(.heading2)
                     .foregroundStyle(Theme.ink)
                     .monospacedDigit()
                 Text(verdict)
@@ -789,7 +786,7 @@ private struct StudyResultCard: View {
 
             if isSaved {
                 HStack(spacing: Theme.Space.xs) {
-                    GlyphIcon(.check, size: 13, weight: 2)
+                    GlyphIcon(.check, size: Theme.Icon.s, weight: 2)
                     Text("Saved as review cards")
                 }
                 .font(.jfLabel)
@@ -797,20 +794,19 @@ private struct StudyResultCard: View {
             } else if result.answeredCount > 0 {
                 Button(action: onSave) {
                     HStack(spacing: Theme.Space.xs) {
-                        GlyphIcon(.flashcards, size: 14)
+                        GlyphIcon(.flashcards, size: Theme.Icon.s)
                         Text(LocalizedStringKey(missed.isEmpty ? "Save as Review Cards" : "Save Missed as Review Cards"))
                     }
                     .font(.jfLabel)
                     .foregroundStyle(Theme.accent)
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
         }
         .padding(Theme.Space.m)
-        .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.control))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line))
-        .animation(.smooth(duration: 0.2), value: isSaved)
+        .jfCard(radius: Theme.Radius.control)
+        .animation(Theme.Motion.quick, value: isSaved)
     }
 
     private var verdict: LocalizedStringKey {
@@ -847,14 +843,14 @@ private struct MissedQuestion: View {
                     onOpen(page)
                 } label: {
                     HStack(spacing: Theme.Space.xs) {
-                        GlyphIcon(.fileText, size: 12)
+                        GlyphIcon(.fileText, size: Theme.Icon.xs)
                         Text("Open the page")
                     }
                     .font(.jfLabel)
                     .foregroundStyle(Theme.graphite)
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .padding(.top, Theme.Space.xxs)
             }
         }

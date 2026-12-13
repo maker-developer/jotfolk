@@ -160,7 +160,7 @@ struct TemplateSuggestions: View {
                 HStack(spacing: Theme.Space.s) {
                     ForEach(store.all.prefix(8)) { template in
                         Button {
-                            withAnimation(.snappy) { PageRepository(context: modelContext).apply(template, to: page) }
+                            withAnimation(Theme.Motion.quick) { PageRepository(context: modelContext).apply(template, to: page) }
                         } label: {
                             HStack(spacing: 6) {
                                 PageIconView(template.icon, size: 16)
@@ -174,7 +174,7 @@ struct TemplateSuggestions: View {
                             .overlay(Capsule().strokeBorder(Theme.line))
                             .contentShape(.capsule)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     }
                     Button(action: onMore) {
                         Text("All…")
@@ -184,7 +184,7 @@ struct TemplateSuggestions: View {
                             .padding(.vertical, 8)
                             .contentShape(.capsule)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
             }
             .scrollClipDisabled()
@@ -251,7 +251,7 @@ struct TemplatesSheet: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 
     /// The template's headings, to tell templates apart.

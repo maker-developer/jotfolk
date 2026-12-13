@@ -43,7 +43,7 @@ struct BlockRow: View {
                 .fixedSize(horizontal: false, vertical: true)
             case .callout:
                 HStack(alignment: .top, spacing: Theme.Space.s) {
-                    GlyphIcon(.bulbSoft, size: 18)
+                    GlyphIcon(.bulbSoft, size: Theme.Icon.m)
                         .foregroundStyle(Theme.accent)
                         .frame(height: BlockStyle.lineHeight(block.type))
                     text
@@ -112,7 +112,7 @@ struct BlockRow: View {
                     .frame(width: 32, height: 32)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .sensoryFeedback(.selection, trigger: block.isChecked)
         case .toggle:
             foldButton
@@ -124,17 +124,17 @@ struct BlockRow: View {
     /// The chevron of a toggle or toggle heading.
     private var foldButton: some View {
         Button {
-            withAnimation(.snappy(duration: 0.2)) {
+            withAnimation(Theme.Motion.quick) {
                 editor.toggleCollapsed(block)
             }
         } label: {
-            GlyphIcon(.chevronRight, size: 15)
+            GlyphIcon(.chevronRight, size: Theme.Icon.s)
                 .foregroundStyle(Theme.graphite)
                 .rotationEffect(.degrees(block.isCollapsed ? 0 : 90))
                 .frame(width: 32, height: 32)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(block.isCollapsed ? Text("Expand") : Text("Collapse"))
     }
 
@@ -189,7 +189,7 @@ private struct PageLinkRow: View {
             .padding(.vertical, 6)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .contextMenu {
             Button(role: .destructive) { editor.delete(block) } label: { Label("Delete", glyph: .trash) }
         }
@@ -219,7 +219,7 @@ private struct ImageBlockView: View {
                 RoundedRectangle(cornerRadius: Theme.Radius.control)
                     .fill(Theme.paper)
                     .frame(height: 180)
-                    .overlay { GlyphIcon(.image, size: 28).foregroundStyle(Theme.graphite) }
+                    .overlay { GlyphIcon(.image, size: Theme.Icon.xl).foregroundStyle(Theme.graphite) }
             }
         }
         .padding(.vertical, Theme.Space.xs)
@@ -257,17 +257,17 @@ private struct ImageViewer: View {
                 .scaledToFit()
                 .scaleEffect(scale)
                 .gesture(MagnifyGesture().onChanged { scale = max(1, $0.magnification) }.onEnded { _ in
-                    withAnimation(.snappy) { scale = 1 }
+                    withAnimation(Theme.Motion.quick) { scale = 1 }
                 })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Button {
                 dismiss()
             } label: {
-                Glyph.chevronDown.image(size: 22)
+                Glyph.chevronDown.image(size: Theme.Icon.l)
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .glassEffect(.regular.interactive(), in: .circle)
             .padding(Theme.Space.l)
             .accessibilityLabel(Text("Close"))

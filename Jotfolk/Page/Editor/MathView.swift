@@ -232,7 +232,7 @@ struct EquationBlockView: View {
             .frame(maxWidth: .infinity, minHeight: 48)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .contextMenu {
             Button { isEditing = true } label: { Label("Edit Formula", glyph: .pencil) }
             Button(role: .destructive) { editor.delete(block) } label: { Label("Delete", glyph: .trash) }
@@ -307,7 +307,7 @@ private struct EquationEditor: View {
                                     .background(Theme.card, in: .capsule)
                                     .overlay(Capsule().strokeBorder(Theme.line))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                         }
                     }
                 }

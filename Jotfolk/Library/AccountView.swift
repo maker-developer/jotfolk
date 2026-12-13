@@ -32,7 +32,7 @@ struct AccountView: View {
                     VStack(spacing: Theme.Space.m) {
                         AccountAvatar(name: name, size: 84)
                         TextField("Your Name", text: $name)
-                            .font(.jfHeading2)
+                            .jfText(.heading2)
                             .multilineTextAlignment(.center)
                             .textFieldStyle(.plain)
                             #if os(iOS)
@@ -94,7 +94,7 @@ struct AccountView: View {
                     }
                     Toggle(isOn: $soundsOn) {
                         HStack(spacing: Theme.Space.m) {
-                            GlyphIcon(.sparkle, size: 18).foregroundStyle(Theme.graphite).frame(width: 22)
+                            GlyphIcon(.sparkle, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
                             Text("Sounds").foregroundStyle(Theme.ink)
                         }
                     }
@@ -126,7 +126,7 @@ struct AccountView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Glyph.chevronDown.image(size: 22) }
+                    Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l) }
                         .accessibilityLabel(Text("Close"))
                 }
             }
@@ -146,7 +146,7 @@ struct AccountView: View {
 
     private func row(_ glyph: Glyph, _ title: LocalizedStringKey, detail: String?) -> some View {
         HStack(spacing: Theme.Space.m) {
-            GlyphIcon(glyph, size: 18).foregroundStyle(Theme.graphite).frame(width: 22)
+            GlyphIcon(glyph, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
             Text(title).foregroundStyle(Theme.ink)
             Spacer()
             if let detail { Text(detail).foregroundStyle(Theme.graphite) }

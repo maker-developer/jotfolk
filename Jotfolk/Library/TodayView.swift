@@ -92,7 +92,7 @@ struct TodayView: View {
                 .foregroundStyle(Theme.graphite)
             }
         }
-        .animation(.snappy(duration: 0.25), value: items.map(\.id))
+        .animation(Theme.Motion.quick, value: items.map(\.id))
         .navigationTitle("Today")
         .onAppear { today = .today() }
         .onChange(of: scenePhase) {
@@ -160,7 +160,7 @@ private struct TaskRow: View {
                     .frame(width: 32, height: 32)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .sensoryFeedback(.selection, trigger: isDone)
 
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
@@ -181,12 +181,12 @@ private struct TaskRow: View {
                     }
                     if let time = item.block.reminderTime {
                         Text(verbatim: "·")
-                        GlyphIcon(.bellClassic, size: 13)
+                        GlyphIcon(.bellClassic, size: Theme.Icon.s)
                         Text(verbatim: ReminderFormat.label(for: time))
                             .lineLimit(1)
                     }
                     if let rule = item.block.repeatRule {
-                        GlyphIcon(.sync, size: 13)
+                        GlyphIcon(.sync, size: Theme.Icon.s)
                             .accessibilityLabel(Text(verbatim: RepeatFormat.label(for: rule)))
                     }
                 }

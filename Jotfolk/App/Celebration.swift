@@ -20,7 +20,7 @@ struct DayDoneCelebration: View {
                     .zIndex(1)
                 VStack(spacing: 2) {
                     Text("All Done for Today")
-                        .font(.jfHeading3)
+                        .jfText(.heading3)
                         .foregroundStyle(Theme.ink)
                     Text("Every task is checked off. Well done!")
                         .font(.jfSecondary)
@@ -41,7 +41,7 @@ struct DayDoneCelebration: View {
         .accessibilityElement(children: .combine)
         .onAppear {
             start = .now
-            withAnimation(.spring(duration: 0.45, bounce: 0.35)) { isShown = true }
+            withAnimation(Theme.Motion.lively) { isShown = true }
         }
         .sensoryFeedback(.success, trigger: isShown) { _, shown in shown }
     }

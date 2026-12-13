@@ -172,15 +172,15 @@ struct DueChip: View {
             }
         } label: {
             HStack(spacing: Theme.Space.xs) {
-                GlyphIcon(.calendar, size: 13)
+                GlyphIcon(.calendar, size: Theme.Icon.s)
                 Text(label)
                 if let reminder {
-                    GlyphIcon(.bellClassic, size: 13)
+                    GlyphIcon(.bellClassic, size: Theme.Icon.s)
                         .padding(.leading, Theme.Space.xs)
                     Text(verbatim: reminder)
                 }
                 if repeats != nil {
-                    GlyphIcon(.sync, size: 13)
+                    GlyphIcon(.sync, size: Theme.Icon.s)
                         .padding(.leading, Theme.Space.xs)
                 }
             }
@@ -189,7 +189,7 @@ struct DueChip: View {
             .padding(.vertical, Theme.Space.xxs)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(Text("Due Date"))
         .accessibilityValue(Text([label, reminder, repeats].compactMap { $0 }.joined(separator: ", ")))
     }
@@ -223,7 +223,7 @@ struct DueDatePicker: View {
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { dismiss() } label: { Glyph.chevronDown.image(size: 22) }
+                        Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l) }
                             .accessibilityLabel(Text("Cancel"))
                     }
                     ToolbarItem(placement: .confirmationAction) {
@@ -271,7 +271,7 @@ struct ReminderPicker: View {
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { dismiss() } label: { Glyph.chevronDown.image(size: 22) }
+                        Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l) }
                             .accessibilityLabel(Text("Cancel"))
                     }
                     ToolbarItem(placement: .confirmationAction) {

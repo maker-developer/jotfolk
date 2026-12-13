@@ -94,13 +94,13 @@ struct CanvasBlockView: View {
             Divider()
             Button(role: .destructive) { editor.delete(block) } label: { Label("Delete", glyph: .trash) }
         } label: {
-            GlyphIcon(.moreHorizontal, size: 18)
+            GlyphIcon(.moreHorizontal, size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
                 .frame(width: 36, height: 32)
                 .background(Theme.page.opacity(0.85), in: .rect(cornerRadius: 8))
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .padding(Theme.Space.xs)
         .accessibilityLabel(Text("Canvas Options"))
     }
@@ -323,14 +323,14 @@ private struct CanvasScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Glyph.chevronDown.image(size: 22) }
+                    Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l) }
                         .accessibilityLabel(Text("Done"))
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         PaperMenuItems(paper: canvas.paper) { editor.setPaper($0, of: canvas) }
                     } label: {
-                        Glyph.grid.image(size: 20)
+                        Glyph.grid.image(size: Theme.Icon.l)
                     }
                     .accessibilityLabel(Text("Paper"))
                 }

@@ -28,7 +28,7 @@ struct RowProperties: View {
                     .foregroundStyle(Theme.graphite)
                     .frame(minHeight: 34)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .fixedSize()
         }
         .padding(.bottom, Theme.Space.s)
@@ -52,18 +52,18 @@ struct DatabaseEmbedBlockView: View {
                         PageIconView(target.icon, size: 18)
                             .foregroundStyle(Theme.graphite)
                         Text(target.displayTitle)
-                            .font(.jfHeading3)
+                            .jfText(.heading3)
                             .foregroundStyle(target.title.isEmpty ? Theme.graphite : Theme.ink)
-                        GlyphIcon(.chevronRight, size: 13)
+                        GlyphIcon(.chevronRight, size: Theme.Icon.s)
                             .foregroundStyle(Theme.graphite)
                     }
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 DatabaseView(page: target, compact: true)
             } else {
                 HStack(spacing: Theme.Space.s) {
-                    GlyphIcon(.table, size: 16)
+                    GlyphIcon(.table, size: Theme.Icon.m)
                     Text("This database was moved to the trash.")
                         .font(.jfSecondary)
                 }

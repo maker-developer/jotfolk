@@ -51,7 +51,7 @@ struct ImportPagesSheet: View {
                 .padding(Theme.Space.xl)
                 .frame(maxWidth: Theme.readingWidth, alignment: .leading)
                 .frame(maxWidth: .infinity)
-                .animation(.smooth(duration: 0.25), value: phase)
+                .animation(Theme.Motion.quick, value: phase)
             }
             .background(Theme.page)
             .navigationTitle("Import Pages")
@@ -63,7 +63,7 @@ struct ImportPagesSheet: View {
                     if isBusy {
                         Button("Stop") { work?.cancel() }
                     } else {
-                        Button { dismiss() } label: { Glyph.chevronDown.image(size: 22) }
+                        Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l) }
                             .accessibilityLabel(Text("Close"))
                     }
                 }
@@ -89,10 +89,10 @@ struct ImportPagesSheet: View {
     private var intro: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                GlyphIcon(.arrowDown, size: 28)
+                GlyphIcon(.arrowDown, size: Theme.Icon.xl)
                     .foregroundStyle(Theme.accent)
                 Text("Bring your pages")
-                    .font(.jfHeading1)
+                    .jfText(.heading1)
                     .foregroundStyle(Theme.ink)
                 Text("From an export in Markdown & CSV: pages and subpages, databases with their columns and rows, to-dos, tables, equations, pictures and files.")
                     .font(.jfBody)
@@ -125,7 +125,7 @@ struct ImportPagesSheet: View {
             JotCat(mood: .reading, size: 96)
                 .padding(.top, Theme.Space.xxl)
             Text(title)
-                .font(.jfHeading3)
+                .jfText(.heading3)
                 .foregroundStyle(Theme.ink)
             if let progress {
                 ProgressView(value: progress)
@@ -151,7 +151,7 @@ struct ImportPagesSheet: View {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 JotCat(mood: wasUndone ? .idle : .happy, size: 72)
                 Text(wasUndone ? "Import undone" : "Your pages are here")
-                    .font(.jfHeading1)
+                    .jfText(.heading1)
                     .foregroundStyle(Theme.ink)
                 if wasUndone {
                     Text("The imported pages are in the Trash.")
@@ -167,8 +167,7 @@ struct ImportPagesSheet: View {
                     SummaryRow(glyph: .list, title: "Database rows", value: summary.rows)
                     SummaryRow(glyph: .image, title: "Pictures and files", value: summary.files)
                 }
-                .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card))
-                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line))
+                .jfCard(radius: Theme.Radius.card)
 
                 if summary.missingFiles > 0 {
                     Text("\(summary.missingFiles) pictures or files weren't in the export, so their names were kept instead.")
@@ -188,7 +187,7 @@ struct ImportPagesSheet: View {
                     }
                     Button("Undo Import", role: .destructive) { confirmsUndo = true }
                         .font(.jfLabel)
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .foregroundStyle(Theme.graphite)
                         .padding(.top, Theme.Space.s)
                 }
@@ -205,7 +204,7 @@ struct ImportPagesSheet: View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             JotCat(mood: .sad, size: 72)
             Text("That didn't work")
-                .font(.jfHeading1)
+                .jfText(.heading1)
                 .foregroundStyle(Theme.ink)
             Text(message)
                 .font(.jfBody)
@@ -306,7 +305,7 @@ private struct SummaryRow: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
-            GlyphIcon(glyph, size: 18)
+            GlyphIcon(glyph, size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
                 .frame(width: 22)
             Text(title)

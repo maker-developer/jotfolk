@@ -43,10 +43,10 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .jotDayDone)) { _ in
             let id = UUID()
-            withAnimation(.smooth(duration: 0.3)) { celebration = id }
+            withAnimation(Theme.Motion.standard) { celebration = id }
             Task {
                 try? await Task.sleep(for: .seconds(3.4))
-                if celebration == id { withAnimation(.smooth(duration: 0.4)) { celebration = nil } }
+                if celebration == id { withAnimation(Theme.Motion.gentle) { celebration = nil } }
             }
         }
         .onAppear {
@@ -103,7 +103,7 @@ struct RootView: View {
                 appModel.open(page)
                 Task {
                     try? await Task.sleep(for: .seconds(3))
-                    withAnimation(.snappy) { repository.convertMarkdown(in: page) }
+                    withAnimation(Theme.Motion.quick) { repository.convertMarkdown(in: page) }
                 }
             }
             #endif
@@ -176,7 +176,7 @@ private struct AppTabs: View {
                     HomeView().withRoutes()
                 }
             } label: {
-                Label { Text("Home") } icon: { Glyph.home.image(size: 24) }
+                Label { Text("Home") } icon: { Glyph.home.image(size: Theme.Icon.l) }
             }
 
             Tab(value: AppTab.today) {
@@ -184,7 +184,7 @@ private struct AppTabs: View {
                     TodayView().withRoutes()
                 }
             } label: {
-                Label { Text("Today") } icon: { Glyph.calendarCheck.image(size: 24) }
+                Label { Text("Today") } icon: { Glyph.calendarCheck.image(size: Theme.Icon.l) }
             }
 
             Tab(value: AppTab.pages) {
@@ -192,7 +192,7 @@ private struct AppTabs: View {
                     SidebarView(mode: .tab).withRoutes()
                 }
             } label: {
-                Label { Text("Pages") } icon: { Glyph.fileText.image(size: 24) }
+                Label { Text("Pages") } icon: { Glyph.fileText.image(size: Theme.Icon.l) }
             }
 
             Tab(value: AppTab.marketplace) {
@@ -200,7 +200,7 @@ private struct AppTabs: View {
                     MarketplaceView()
                 }
             } label: {
-                Label { Text("Marketplace") } icon: { Glyph.store.image(size: 24) }
+                Label { Text("Marketplace") } icon: { Glyph.store.image(size: Theme.Icon.l) }
             }
 
             Tab(value: AppTab.search, role: .search) {
@@ -208,7 +208,7 @@ private struct AppTabs: View {
                     SearchView().withRoutes()
                 }
             } label: {
-                Label { Text("Search") } icon: { Glyph.searchSoft.image(size: 24) }
+                Label { Text("Search") } icon: { Glyph.searchSoft.image(size: Theme.Icon.l) }
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
@@ -225,7 +225,7 @@ private struct AppTabs: View {
                 .padding(.horizontal, Theme.Space.l)
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
         .sheet(isPresented: $appModel.isAssistantPresented) {
             AssistantPanel(pageID: appModel.visiblePageID)

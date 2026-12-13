@@ -89,19 +89,19 @@ struct SidebarView: View {
                         Label {
                             Text("Home")
                         } icon: {
-                            GlyphIcon(.home, size: 18).foregroundStyle(Theme.graphite)
+                            GlyphIcon(.home, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
                         }
                         .tag(SidebarItem.home)
                         Label {
                             Text("Today")
                         } icon: {
-                            GlyphIcon(.calendarCheck, size: 18).foregroundStyle(Theme.graphite)
+                            GlyphIcon(.calendarCheck, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
                         }
                         .tag(SidebarItem.today)
                         Label {
                             Text("Marketplace")
                         } icon: {
-                            GlyphIcon(.store, size: 18).foregroundStyle(Theme.graphite)
+                            GlyphIcon(.store, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
                         }
                         .tag(SidebarItem.marketplace)
                     }
@@ -127,9 +127,9 @@ struct SidebarView: View {
                         Button {
                             createPage(parent: nil)
                         } label: {
-                            GlyphIcon(.plus, size: 16)
+                            GlyphIcon(.plus, size: Theme.Icon.m)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                         .foregroundStyle(Theme.graphite)
                         .help(Text("New Page"))
                         .accessibilityLabel(Text("New Page"))
@@ -141,7 +141,7 @@ struct SidebarView: View {
                     Label {
                         Text("Trash")
                     } icon: {
-                        GlyphIcon(.trash, size: 18).foregroundStyle(Theme.graphite)
+                        GlyphIcon(.trash, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
                     }
                     .tag(SidebarItem.trash)
                 } footer: {

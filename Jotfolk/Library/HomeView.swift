@@ -80,7 +80,7 @@ struct HomeView: View {
                 Button {
                     showsNotifications = true
                 } label: {
-                    GlyphIcon(.bellClassic, size: 20)
+                    GlyphIcon(.bellClassic, size: Theme.Icon.l)
                             .overlay(alignment: .topTrailing) {
                                 if NotificationBadge.count(todos: openTodos, store: store) > 0 {
                                     Circle().fill(Color(red: 0.86, green: 0.28, blue: 0.24))
@@ -125,7 +125,7 @@ struct HomeView: View {
 
     private var jotField: some View {
         HStack(spacing: Theme.Space.m) {
-            GlyphIcon(.pencil, size: 18)
+            GlyphIcon(.pencil, size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
             TextField("Jot something down…", text: $jotText)
                 .textFieldStyle(.plain)
@@ -134,9 +134,9 @@ struct HomeView: View {
                 .submitLabel(.done)
             if !jotText.isEmpty {
                 Button(action: jot) {
-                    GlyphIcon(.arrowRight, size: 18)
+                    GlyphIcon(.arrowRight, size: Theme.Icon.m)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .foregroundStyle(Theme.accent)
                 .accessibilityLabel(Text("Jot"))
             }
@@ -166,7 +166,7 @@ struct HomeView: View {
                         } label: {
                             PageCard(page: page)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressableCard)
                     }
                 }
                 .scrollTargetLayout()
@@ -187,7 +187,7 @@ struct HomeView: View {
                     } label: {
                         PageLine(page: page)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressableRow)
                 }
             }
         }
@@ -222,7 +222,7 @@ struct SectionLabel: View {
 
     var body: some View {
         Text(title)
-            .font(.jfLabel)
+            .jfText(.sectionLabel)
             .foregroundStyle(Theme.graphite)
     }
 }
@@ -271,7 +271,7 @@ struct PageLine: View {
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
             Spacer(minLength: Theme.Space.s)
-            GlyphIcon(.chevronRight, size: 14)
+            GlyphIcon(.chevronRight, size: Theme.Icon.s)
                 .foregroundStyle(Theme.line)
         }
         .padding(.vertical, Theme.Space.m)

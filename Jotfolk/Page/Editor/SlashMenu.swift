@@ -193,7 +193,7 @@ struct SlashMenu: View {
                             } label: {
                                 row(command, isFirst: index == 0)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                         }
                     }
                     .padding(Theme.Space.xs)
@@ -210,11 +210,10 @@ struct SlashMenu: View {
 
     private func row(_ command: SlashCommand, isFirst: Bool) -> some View {
         HStack(spacing: Theme.Space.m) {
-            GlyphIcon(command.glyph, size: 18)
+            GlyphIcon(command.glyph, size: Theme.Icon.m)
                 .foregroundStyle(Theme.ink)
                 .frame(width: 34, height: 34)
-                .background(Theme.card, in: .rect(cornerRadius: 9))
-                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Theme.line))
+                .jfCard(radius: 9)
             VStack(alignment: .leading, spacing: 1) {
                 Text(command.title)
                     .font(.jfBody.weight(.medium))
@@ -226,7 +225,7 @@ struct SlashMenu: View {
             }
             Spacer(minLength: 0)
             if isFirst {
-                GlyphIcon(.arrowRight, size: 12)
+                GlyphIcon(.arrowRight, size: Theme.Icon.xs)
                     .foregroundStyle(Theme.graphite)
                     .accessibilityHidden(true)
             }

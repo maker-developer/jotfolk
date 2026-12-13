@@ -99,7 +99,7 @@ struct NotificationsView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Glyph.chevronDown.image(size: 22) }
+                    Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l) }
                         .accessibilityLabel(Text("Close"))
                 }
             }
@@ -123,7 +123,7 @@ struct NotificationsView: View {
                     .foregroundStyle(Theme.ink)
             }
             Text("No New Notifications")
-                .font(.jfHeading3)
+                .jfText(.heading3)
                 .foregroundStyle(Theme.ink)
             Text("Reminders, to-dos that are due and new templates will show up here.")
                 .font(.jfBody)
@@ -137,7 +137,7 @@ struct NotificationsView: View {
     private func row(glyph: Glyph, tint: Color, title: String, detail: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: Theme.Space.m) {
-                GlyphIcon(glyph, size: 18)
+                GlyphIcon(glyph, size: Theme.Icon.m)
                     .foregroundStyle(tint)
                     .frame(width: 36, height: 36)
                     .background(tint.opacity(0.12), in: .circle)

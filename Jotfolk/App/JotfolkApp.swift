@@ -21,6 +21,12 @@ struct JotfolkApp: App {
         container.mainContext.undoManager = UndoManager()
         PageRepository(context: container.mainContext).purgeTrash(olderThan: 30)
         Sounds.prepare()
+        #if os(iOS)
+        // Large titles sit a little tighter, like display type. Only the text is touched, so the
+        // bars keep their system glass.
+        UINavigationBar.appearance().largeTitleTextAttributes = [.kern: -0.6]
+        UINavigationBar.appearance().titleTextAttributes = [.kern: -0.2]
+        #endif
         ReminderScheduler.shared.start(container: container, appModel: appModel)
     }
 

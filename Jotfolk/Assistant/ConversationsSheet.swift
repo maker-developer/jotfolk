@@ -27,7 +27,7 @@ struct ConversationsSheet: View {
                                 } label: {
                                     ConversationRow(conversation: conversation, isCurrent: conversation.id == assistant.conversationID)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.pressableRow)
                                 .disabled(assistant.isThinking)
                                 .listRowBackground(Color.clear)
                                 .swipeActions {

@@ -46,7 +46,7 @@ struct PageView: View {
                     asset: cover,
                     isPickingPhoto: $isPickingCoverPhoto,
                     onPreset: { repository.setCover(page, preset: $0.rawValue) },
-                    onRemove: { withAnimation(.snappy) { repository.removeCover(page) } }
+                    onRemove: { withAnimation(Theme.Motion.quick) { repository.removeCover(page) } }
                 )
                 .transition(.opacity)
             }
@@ -121,8 +121,8 @@ struct PageView: View {
         .background(Theme.page)
         .safeAreaInset(edge: .bottom) {
             EditorToolbar(editor: editor)
-                .animation(.snappy(duration: 0.25), value: editor.isEditing)
-                .animation(.snappy(duration: 0.25), value: editor.tableCell == nil)
+                .animation(Theme.Motion.quick, value: editor.isEditing)
+                .animation(Theme.Motion.quick, value: editor.tableCell == nil)
         }
         #if os(iOS)
         .toolbar(.hidden, for: .tabBar)
@@ -167,8 +167,8 @@ struct PageView: View {
                 HStack(spacing: Theme.Space.xs) {
                     ForEach(ancestors) { ancestor in
                         Button(ancestor.displayTitle) { appModel.open(ancestor) }
-                            .buttonStyle(.plain)
-                        GlyphIcon(.chevronRight, size: 12)
+                            .buttonStyle(.pressable)
+                        GlyphIcon(.chevronRight, size: Theme.Icon.xs)
                     }
                     Text(page.displayTitle)
                         .foregroundStyle(Theme.ink)
@@ -190,7 +190,7 @@ struct PageView: View {
                 .frame(width: 44, height: 44, alignment: .leading)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .help(Text("Change Icon"))
         .accessibilityLabel(Text("Change Icon"))
         .popover(isPresented: $isPickingIcon) {
@@ -204,7 +204,7 @@ struct PageView: View {
 
     private var titleField: some View {
         TextField("Untitled", text: titleBinding, axis: .vertical)
-            .font(.jfPageTitle)
+            .jfText(.pageTitle)
             .foregroundStyle(Theme.ink)
             .textFieldStyle(.plain)
             .focused($isTitleFocused)
@@ -286,7 +286,7 @@ struct PageView: View {
                             Text(child.displayTitle)
                                 .foregroundStyle(Theme.ink)
                             Spacer()
-                            GlyphIcon(.chevronRight, size: 14)
+                            GlyphIcon(.chevronRight, size: Theme.Icon.s)
                                 .foregroundStyle(Theme.graphite)
                         }
                         .padding(.horizontal, Theme.Space.m)
@@ -294,7 +294,7 @@ struct PageView: View {
                         .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
                         .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
             }
             Button {
@@ -305,7 +305,7 @@ struct PageView: View {
                 Label("Add a subpage", glyph: .plus)
                     .foregroundStyle(Theme.graphite)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .padding(.top, Theme.Space.xs)
         }
     }
@@ -332,7 +332,7 @@ struct PageView: View {
                     appModel.open(source)
                 } label: {
                     HStack(spacing: Theme.Space.m) {
-                        GlyphIcon(.link, size: 15)
+                        GlyphIcon(.link, size: Theme.Icon.s)
                             .foregroundStyle(Theme.graphite)
                         PageIconView(source.icon, size: 18)
                             .foregroundStyle(Theme.graphite)
@@ -340,7 +340,7 @@ struct PageView: View {
                             .foregroundStyle(Theme.ink)
                             .lineLimit(1)
                         Spacer()
-                        GlyphIcon(.chevronRight, size: 14)
+                        GlyphIcon(.chevronRight, size: Theme.Icon.s)
                             .foregroundStyle(Theme.graphite)
                     }
                     .padding(.horizontal, Theme.Space.m)
@@ -348,7 +348,7 @@ struct PageView: View {
                     .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line))
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
         }
     }
@@ -383,7 +383,7 @@ struct PageView: View {
                 if page.coverAssetUUID == nil {
                     Menu {
                         CoverMenuItems(isPickingPhoto: $isPickingCoverPhoto) { preset in
-                            withAnimation(.snappy) { repository.setCover(page, preset: preset.rawValue) }
+                            withAnimation(Theme.Motion.quick) { repository.setCover(page, preset: preset.rawValue) }
                         }
                     } label: {
                         Label("Add Cover", glyph: .image)
@@ -399,7 +399,7 @@ struct PageView: View {
                 // Jot or pasted notes can leave it.
                 if page.kind == .document, repository.hasMarkdown(in: page) {
                     Button {
-                        withAnimation(.snappy) { repository.convertMarkdown(in: page) }
+                        withAnimation(Theme.Motion.quick) { repository.convertMarkdown(in: page) }
                     } label: {
                         Label("Fix Markdown Formatting", glyph: .pilcrow)
                     }

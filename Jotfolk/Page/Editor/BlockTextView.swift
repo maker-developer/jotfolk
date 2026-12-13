@@ -79,6 +79,8 @@ struct BlockTextView: UIViewRepresentable {
                 .font: BlockStyle.platformFont(type),
                 .foregroundColor: UIColor(BlockStyle.textColor(type, isChecked: isChecked)),
             ]
+            let kern = BlockStyle.kern(type)
+            if kern != 0 { attributes[.kern] = kern }
             if isChecked && !isHoldingStrike {
                 attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
                 attributes[.strikethroughColor] = UIColor(Theme.graphite)

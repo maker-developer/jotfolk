@@ -19,7 +19,7 @@ struct EditorToolbar: View {
                 }
                 bar(for: block)
             }
-            .animation(.snappy(duration: 0.2), value: editor.slash == nil)
+            .animation(Theme.Motion.quick, value: editor.slash == nil)
         } else if let table = editor.tableBeingEdited, let cell = editor.tableCell {
             HStack(spacing: 0) {
                 TableToolbarItems(block: table, cell: cell, editor: editor)
@@ -51,7 +51,7 @@ struct EditorToolbar: View {
             .padding(.horizontal, Theme.Space.m)
             .padding(.bottom, Theme.Space.s)
             .transition(.move(edge: .bottom).combined(with: .opacity))
-            .animation(.snappy(duration: 0.2), value: editor.selectionLength > 0)
+            .animation(Theme.Motion.quick, value: editor.selectionLength > 0)
     }
 
     // MARK: - Modes
@@ -244,7 +244,7 @@ struct EditorToolbar: View {
                     }
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .sensoryFeedback(.selection, trigger: isOn)
         .accessibilityLabel(Text(title))
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -255,12 +255,12 @@ struct EditorToolbar: View {
             icon(glyph)
                 .foregroundStyle(isOn ? Theme.accent : Theme.ink)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(Text(title))
     }
 
     private func icon(_ glyph: Glyph) -> some View {
-        GlyphIcon(glyph, size: 21)
+        GlyphIcon(glyph, size: Theme.Icon.l)
             .frame(width: 42, height: 44)
             .contentShape(.rect)
     }

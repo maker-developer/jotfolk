@@ -93,7 +93,7 @@ struct TrashView: View {
                     withAnimation { repository.deletePermanently(page) }
                 }
             } label: {
-                GlyphIcon(.moreHorizontal, size: 20)
+                GlyphIcon(.moreHorizontal, size: Theme.Icon.l)
             }
             .menuStyle(.button)
             .buttonStyle(.borderless)

@@ -71,15 +71,15 @@ struct MarketplaceView: View {
                     tab(.category(category), category.title)
                 }
                 tab(.free, "Free")
-                Button { withAnimation(.snappy) { shelf = .saved } } label: {
-                    Label { Text("Saved") } icon: { GlyphIcon(.heart, size: 15) }
+                Button { withAnimation(Theme.Motion.quick) { shelf = .saved } } label: {
+                    Label { Text("Saved") } icon: { GlyphIcon(.heart, size: Theme.Icon.s) }
                         .font(.jfSecondary.weight(.medium))
                         .foregroundStyle(shelf == .saved ? Theme.onAccent : Theme.accent)
                         .padding(.horizontal, 12)
                         .frame(height: 32)
                         .background(shelf == .saved ? Theme.accent : Theme.accent.opacity(0.12), in: .capsule)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
             .padding(.horizontal, Theme.Space.xl)
         }
@@ -88,7 +88,7 @@ struct MarketplaceView: View {
 
     private func tab(_ value: MarketplaceShelf, _ title: LocalizedStringKey) -> some View {
         let isOn = shelf == value
-        return Button { withAnimation(.snappy) { shelf = value } } label: {
+        return Button { withAnimation(Theme.Motion.quick) { shelf = value } } label: {
             Text(title)
                 .font(.jfBody.weight(isOn ? .semibold : .regular))
                 .foregroundStyle(isOn ? Theme.accent : Theme.graphite)
@@ -97,7 +97,7 @@ struct MarketplaceView: View {
                     if isOn { Capsule().fill(Theme.accent).frame(height: 2.5) }
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 
     // MARK: Home
@@ -120,7 +120,7 @@ struct MarketplaceView: View {
 
     private var featuredCircles: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Text("Featured").font(.jfHeading2).foregroundStyle(Theme.ink).padding(.horizontal, Theme.Space.xl)
+            Text("Featured").jfText(.heading2).foregroundStyle(Theme.ink).padding(.horizontal, Theme.Space.xl)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: Theme.Space.l) {
                     circle(.free, title: "Free", glyph: .gift, palette: "peach")
@@ -150,7 +150,7 @@ struct MarketplaceView: View {
             }
             .frame(width: 84)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 
     // MARK: Results
@@ -202,7 +202,7 @@ private struct Shelf: View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(title).font(.jfHeading2).foregroundStyle(Theme.ink)
+                    Text(title).jfText(.heading2).foregroundStyle(Theme.ink)
                     Spacer()
                     if let route {
                         NavigationLink(value: route) {
@@ -257,7 +257,7 @@ private struct ShelfList: View {
                         Text("Price: Low to High").tag(Sort.priceLow)
                     }
                 } label: {
-                    Label { Text(sortTitle) } icon: { GlyphIcon(.sortDesc, size: 16) }
+                    Label { Text(sortTitle) } icon: { GlyphIcon(.sortDesc, size: Theme.Icon.m) }
                         .font(.jfBody)
                         .foregroundStyle(Theme.accent)
                 }
@@ -302,7 +302,7 @@ struct ItemCard: View {
                         Text("#\(tag)").font(.jfSecondary).foregroundStyle(Theme.graphite)
                     }
                     HStack(spacing: 3) {
-                        GlyphIcon(.heart, size: 12)
+                        GlyphIcon(.heart, size: Theme.Icon.xs)
                         Text("\(item.likes + (store.isSaved(item) ? 1 : 0))")
                     }
                     .font(.jfSecondary)
@@ -314,7 +314,7 @@ struct ItemCard: View {
             .frame(width: width)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 }
 
@@ -326,7 +326,7 @@ struct PricePill: View {
     var body: some View {
         let owned = store.owns(item)
         HStack(spacing: 4) {
-            if owned { GlyphIcon(.check, size: 13) }
+            if owned { GlyphIcon(.check, size: Theme.Icon.s) }
             Text(owned ? String(localized: "Owned") : store.price(of: item))
         }
         .font(.jfSecondary.weight(.semibold))
@@ -372,7 +372,7 @@ private struct PickedForYou: View {
                         TemplateCover(item: item, badge: false)
                             .aspectRatio(1.35, contentMode: .fit)
                         Text(item.name.value())
-                            .font(.jfHeading2)
+                            .jfText(.heading2)
                             .foregroundStyle(.white)
                         Text(item.subtitle.value())
                             .font(.jfSecondary)
@@ -390,7 +390,7 @@ private struct PickedForYou: View {
                     }
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
             .padding(Theme.Space.l)
             if !others.isEmpty {
@@ -403,7 +403,7 @@ private struct PickedForYou: View {
                         .frame(height: 52)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
         }
         .background {

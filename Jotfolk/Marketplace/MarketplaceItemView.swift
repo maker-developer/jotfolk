@@ -26,14 +26,14 @@ struct MarketplaceItemView: View {
                         Text(item.creator).font(.jfSecondary).foregroundStyle(Theme.graphite)
                         Spacer()
                         HStack(spacing: 4) {
-                            GlyphIcon(.heart, size: 13)
+                            GlyphIcon(.heart, size: Theme.Icon.s)
                             Text("\(item.likes + (store.isSaved(item) ? 1 : 0))")
                         }
                         .font(.jfSecondary)
                         .foregroundStyle(Theme.graphite)
                     }
                     Text(item.name.value())
-                        .font(.jfPageTitle)
+                        .jfText(.pageTitle)
                         .foregroundStyle(Theme.ink)
                     Text(item.subtitle.value())
                         .font(.jfBody)
@@ -52,7 +52,7 @@ struct MarketplaceItemView: View {
                         SectionLabel("What's Inside")
                         ForEach(item.highlights, id: \.self) { highlight in
                             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                                GlyphIcon(.check, size: 15).foregroundStyle(Theme.accent)
+                                GlyphIcon(.check, size: Theme.Icon.s).foregroundStyle(Theme.accent)
                                 Text(highlight.value()).font(.jfBody).foregroundStyle(Theme.ink)
                             }
                         }
@@ -83,7 +83,7 @@ struct MarketplaceItemView: View {
                 let related = store.items.filter { $0.category == item.category && $0.id != item.id }
                 if !related.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.Space.m) {
-                        Text("You May Also Like").font(.jfHeading2).foregroundStyle(Theme.ink)
+                        Text("You May Also Like").jfText(.heading2).foregroundStyle(Theme.ink)
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(alignment: .top, spacing: Theme.Space.m) {
                                 ForEach(related) { ItemCard(item: $0, width: 200) }
@@ -146,7 +146,7 @@ struct MarketplaceItemView: View {
             .frame(height: 52)
             .background(Theme.accent, in: .capsule)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .disabled(isWorking)
         .sensoryFeedback(.success, trigger: owned)
 

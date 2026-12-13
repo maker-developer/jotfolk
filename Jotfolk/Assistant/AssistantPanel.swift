@@ -96,8 +96,8 @@ struct AssistantPanel: View {
             .padding(.top, Theme.Space.s)
             .padding(.bottom, Theme.Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .animation(.smooth(duration: 0.3), value: assistant.messages.count)
-            .animation(.smooth(duration: 0.3), value: assistant.hasKey)
+            .animation(Theme.Motion.standard, value: assistant.messages.count)
+            .animation(Theme.Motion.standard, value: assistant.hasKey)
         }
         .scrollPosition($scrollPosition)
         .scrollIndicators(.hidden)
@@ -115,7 +115,7 @@ struct AssistantPanel: View {
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
         }
-        .animation(.smooth(duration: 0.2), value: isFollowing)
+        .animation(Theme.Motion.quick, value: isFollowing)
         // Both bars bring their own paper fade, so words melt away before they reach Jot or
         // the field, and nothing shows blurred behind them.
         .safeAreaBar(edge: .top, spacing: 0) { header }
@@ -212,7 +212,7 @@ struct AssistantPanel: View {
                 try? await Task.sleep(for: .seconds(5))
                 guard assistant.hasKey, !isNapping, !assistant.isThinking, !isFieldFocused,
                       Date.now.timeIntervalSince(lastActivity) > Self.napAfter else { continue }
-                withAnimation(.smooth(duration: 0.6)) { isNapping = true }
+                withAnimation(Theme.Motion.gentle) { isNapping = true }
             }
         }
         .onDisappear { lastOpened = Date.now.timeIntervalSince1970 }
@@ -283,7 +283,7 @@ struct AssistantPanel: View {
         if reduceMotion {
             scrollPosition.scrollTo(edge: .bottom)
         } else {
-            withAnimation(.smooth(duration: 0.25)) { scrollPosition.scrollTo(edge: .bottom) }
+            withAnimation(Theme.Motion.quick) { scrollPosition.scrollTo(edge: .bottom) }
         }
     }
 
@@ -338,7 +338,7 @@ struct AssistantPanel: View {
             HStack {
                 if !assistant.messages.isEmpty {
                     headerButton(glyph: .plus, label: "New Conversation") {
-                        withAnimation(.smooth(duration: 0.3)) { assistant.startNewConversation() }
+                        withAnimation(Theme.Motion.standard) { assistant.startNewConversation() }
                         draft = ""
                     }
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
@@ -372,8 +372,8 @@ struct AssistantPanel: View {
         .overlay(alignment: .bottom) {
             pullHint.alignmentGuide(.bottom) { $0[.top] - Theme.Space.s }
         }
-        .animation(.smooth(duration: 0.35), value: assistant.messages.isEmpty)
-        .animation(.smooth(duration: 0.25), value: assistant.activity)
+        .animation(Theme.Motion.standard, value: assistant.messages.isEmpty)
+        .animation(Theme.Motion.quick, value: assistant.activity)
     }
 
     /// While the conversation is pulled down: a chevron that fills in as the pull nears the
@@ -383,7 +383,7 @@ struct AssistantPanel: View {
         if appModel.usesTabs, pull > 8 {
             let progress = min(1, pull / Self.pullToClose)
             HStack(spacing: Theme.Space.xs) {
-                GlyphIcon(.chevronDown, size: 13)
+                GlyphIcon(.chevronDown, size: Theme.Icon.s)
                 if isPullArmed {
                     Text("Release to close")
                         .font(.jfLabel)
@@ -396,7 +396,7 @@ struct AssistantPanel: View {
             .glassEffect(.regular, in: .capsule)
             .opacity(progress)
             .scaleEffect(0.8 + 0.2 * progress)
-            .animation(.snappy(duration: 0.2), value: isPullArmed)
+            .animation(Theme.Motion.quick, value: isPullArmed)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
@@ -444,7 +444,7 @@ struct AssistantPanel: View {
     private var optionsMenu: some View {
         Menu {
             Button {
-                withAnimation(.smooth(duration: 0.3)) { assistant.startNewConversation() }
+                withAnimation(Theme.Motion.standard) { assistant.startNewConversation() }
             } label: {
                 Label("New Conversation", glyph: .plus)
             }
@@ -462,29 +462,29 @@ struct AssistantPanel: View {
             Button {
                 isShowingMoods = true
             } label: {
-                Label { Text("Jot's Moods") } icon: { JotCat.image(size: 20) }
+                Label { Text("Jot's Moods") } icon: { JotCat.image(size: Theme.Icon.l) }
             }
         } label: {
-            GlyphIcon(.moreHorizontal, size: 20)
+            GlyphIcon(.moreHorizontal, size: Theme.Icon.l)
                 .foregroundStyle(Theme.ink2)
                 .frame(width: 40, height: 40)
                 .contentShape(.circle)
                 .glassEffect(.regular.interactive(), in: .circle)
         }
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(Text("Jot Options"))
     }
 
     private func headerButton(glyph: Glyph, label: LocalizedStringResource, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            GlyphIcon(glyph, size: 20)
+            GlyphIcon(glyph, size: Theme.Icon.l)
                 .foregroundStyle(Theme.ink2)
                 .frame(width: 40, height: 40)
                 .contentShape(.circle)
                 .glassEffect(.regular.interactive(), in: .circle)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(Text(label))
     }
 
@@ -504,27 +504,26 @@ struct AssistantPanel: View {
                     Button("See All") { isShowingConversations = true }
                         .font(.jfLabel)
                         .foregroundStyle(Theme.accent)
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                 }
             }
             VStack(spacing: 0) {
                 ForEach(recent) { conversation in
                     Button {
-                        withAnimation(.smooth(duration: 0.3)) { assistant.openConversation(conversation.id) }
+                        withAnimation(Theme.Motion.standard) { assistant.openConversation(conversation.id) }
                         followLatest()
                     } label: {
                         ConversationRow(conversation: conversation)
                             .padding(.horizontal, Theme.Space.m)
                             .padding(.vertical, Theme.Space.s)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressableRow)
                     if conversation.id != recent.last?.id {
                         Divider().overlay(Theme.line).padding(.leading, Theme.Space.m)
                     }
                 }
             }
-            .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line))
+            .jfCard(radius: Theme.Radius.card)
         }
     }
 
@@ -550,7 +549,7 @@ struct AssistantPanel: View {
                         .background(Theme.card, in: .capsule)
                         .overlay(Capsule().strokeBorder(Theme.line))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .disabled(!assistant.hasKey)
             }
         }
@@ -595,7 +594,7 @@ struct AssistantPanel: View {
         .clipShape(.rect(cornerRadius: Self.barRadius, style: .continuous))
         // Interactive only as a plain field: a tall bar full of options shouldn't wobble on taps.
         .glassEffect(.regular.interactive(assistant.openRequest == nil), in: .rect(cornerRadius: Self.barRadius, style: .continuous))
-        .animation(.smooth(duration: 0.35), value: assistant.openRequest)
+        .animation(Theme.Motion.standard, value: assistant.openRequest)
         .padding(.horizontal, Theme.Space.m)
         .padding(.top, Self.fadeHeight)
         .padding(.bottom, Theme.Space.m)
@@ -653,7 +652,7 @@ struct AssistantPanel: View {
                     Button {
                         send(draft)
                     } label: {
-                        GlyphIcon(.arrowUp, size: 18, weight: 2)
+                        GlyphIcon(.arrowUp, size: Theme.Icon.m, weight: 2)
                             .foregroundStyle(canSend ? Theme.onAccent : Theme.graphite)
                             .frame(width: Self.buttonSize, height: Self.buttonSize)
                             .background(canSend ? Theme.accent : Theme.well, in: .circle)
@@ -664,10 +663,10 @@ struct AssistantPanel: View {
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .padding(.vertical, Self.inset)
-            .animation(.smooth(duration: 0.2), value: assistant.isThinking)
-            .animation(.smooth(duration: 0.2), value: canSend)
+            .animation(Theme.Motion.quick, value: assistant.isThinking)
+            .animation(Theme.Motion.quick, value: canSend)
         }
         .padding(.leading, Theme.Space.l)
         .padding(.trailing, Self.inset)
@@ -681,13 +680,13 @@ struct AssistantPanel: View {
 
     private var jumpToLatestButton: some View {
         Button(action: followLatest) {
-            GlyphIcon(.arrowDown, size: 16, weight: 2)
+            GlyphIcon(.arrowDown, size: Theme.Icon.m, weight: 2)
                 .foregroundStyle(Theme.ink2)
                 .frame(width: Self.buttonSize + 4, height: Self.buttonSize + 4)
                 .contentShape(.circle)
                 .glassEffect(.regular.interactive(), in: .circle)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .sensoryFeedback(.selection, trigger: isFollowing) { _, following in following }
         .accessibilityLabel(Text("Jump to Latest"))
     }
@@ -788,7 +787,7 @@ private struct MessageView: View, Equatable {
                     Label {
                         Text("Jot cut this answer short because it started repeating itself.")
                     } icon: {
-                        GlyphIcon(.sparkle, size: 13)
+                        GlyphIcon(.sparkle, size: Theme.Icon.s)
                     }
                     .font(.jfLabel)
                     .foregroundStyle(Theme.graphite)
@@ -802,13 +801,13 @@ private struct MessageView: View, Equatable {
                         if canRetry {
                             Button(action: onRetry) {
                                 HStack(spacing: Theme.Space.xs) {
-                                    GlyphIcon(.sync, size: 13, weight: 2)
+                                    GlyphIcon(.sync, size: Theme.Icon.s, weight: 2)
                                     Text("Try Again")
                                 }
                                 .foregroundStyle(Theme.accent)
                                 .contentShape(.rect)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                             .transition(.opacity)
                         }
                     }
@@ -835,9 +834,9 @@ private struct MessageView: View, Equatable {
                     .transition(.opacity)
                 }
             }
-            .animation(.smooth(duration: 0.3), value: message.changes.count)
-            .animation(.smooth(duration: 0.3), value: message.isLive)
-            .animation(.smooth(duration: 0.25), value: canRetry)
+            .animation(Theme.Motion.standard, value: message.changes.count)
+            .animation(Theme.Motion.standard, value: message.isLive)
+            .animation(Theme.Motion.quick, value: canRetry)
         }
     }
 
@@ -866,7 +865,7 @@ private struct CopyButton: View {
             }
         } label: {
             HStack(spacing: Theme.Space.xs) {
-                GlyphIcon(didCopy ? .check : .copy, size: 13, weight: 2)
+                GlyphIcon(didCopy ? .check : .copy, size: Theme.Icon.s, weight: 2)
                     .contentTransition(.opacity)
                 Text(didCopy ? "Copied" : "Copy")
                     .contentTransition(.opacity)
@@ -875,8 +874,8 @@ private struct CopyButton: View {
             .foregroundStyle(Theme.graphite)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .animation(.smooth(duration: 0.2), value: didCopy)
+        .buttonStyle(.pressable)
+        .animation(Theme.Motion.quick, value: didCopy)
         .sensoryFeedback(.success, trigger: didCopy) { _, copied in copied }
     }
 }
@@ -916,20 +915,20 @@ private struct StepsView: View {
                 } label: {
                     HStack(spacing: Theme.Space.xs) {
                         Text(summary)
-                        GlyphIcon(.chevronDown, size: 13)
+                        GlyphIcon(.chevronDown, size: Theme.Icon.s)
                             .rotationEffect(.degrees(isExpanded ? 180 : 0))
                     }
                     .font(.jfLabel)
                     .foregroundStyle(Theme.graphite)
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .transition(.opacity)
             }
         }
-        .animation(.smooth(duration: 0.25), value: steps)
-        .animation(.smooth(duration: 0.25), value: isLive)
-        .animation(.smooth(duration: 0.25), value: isExpanded)
+        .animation(Theme.Motion.quick, value: steps)
+        .animation(Theme.Motion.quick, value: isLive)
+        .animation(Theme.Motion.quick, value: isExpanded)
     }
 
     /// "2 steps · 4s · 1.2K tokens": how much Jot did, how long it took and what it used.
@@ -949,12 +948,12 @@ private struct StepRow: View {
         HStack(alignment: .top, spacing: Theme.Space.s) {
             ZStack {
                 if step.isDone {
-                    GlyphIcon(.check, size: 14)
+                    GlyphIcon(.check, size: Theme.Icon.s)
                         .transition(.scale.combined(with: .opacity))
                 } else {
                     // A phase animator rather than a repeating animation started in onAppear:
                     // that one also caught the row's layout changes and made it drift.
-                    GlyphIcon(.sparkle, size: 14)
+                    GlyphIcon(.sparkle, size: Theme.Icon.s)
                         .phaseAnimator(reduceMotion ? [1.0] : [0.35, 1.0]) { glyph, opacity in
                             glyph.opacity(opacity)
                         } animation: { _ in
@@ -980,8 +979,8 @@ private struct StepRow: View {
             }
         }
         .foregroundStyle(Theme.graphite)
-        .animation(.smooth(duration: 0.2), value: step.isDone)
-        .animation(.smooth(duration: 0.2), value: step.detail)
+        .animation(Theme.Motion.quick, value: step.isDone)
+        .animation(Theme.Motion.quick, value: step.detail)
     }
 }
 
@@ -1239,7 +1238,7 @@ private struct ChangeCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
-            GlyphIcon(glyph, size: 18)
+            GlyphIcon(glyph, size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
@@ -1268,7 +1267,7 @@ private struct ChangeCard: View {
                             .foregroundStyle(Theme.graphite)
                     }
                     .font(.jfSecondary.weight(.medium))
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .disabled(isSample)
                     .padding(.top, Theme.Space.xs)
                 }
@@ -1276,8 +1275,7 @@ private struct ChangeCard: View {
             Spacer(minLength: 0)
         }
         .padding(Theme.Space.m)
-        .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.control))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line))
+        .jfCard(radius: Theme.Radius.control)
     }
 
     private var glyph: Glyph {
@@ -1339,7 +1337,7 @@ private struct SourceLinks: View {
                         onOpen(page.uuid)
                     } label: {
                         HStack(spacing: Theme.Space.xs) {
-                            GlyphIcon(.fileText, size: 13)
+                            GlyphIcon(.fileText, size: Theme.Icon.s)
                             Text(page.title.isEmpty ? String(localized: "Untitled") : page.title)
                                 .lineLimit(1)
                         }
@@ -1349,7 +1347,7 @@ private struct SourceLinks: View {
                         .padding(.vertical, Theme.Space.xs)
                         .background(Theme.paper, in: .capsule)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
             }
         }
@@ -1374,7 +1372,7 @@ private struct JotGreeting: View {
     var body: some View {
         VStack(spacing: Theme.Space.xxs) {
             Text(mood == .sleeping ? LocalizedStringKey("Jot is napping") : LocalizedStringKey("Hi, I'm Jot"))
-                .font(.jfHeading3)
+                .jfText(.heading3)
                 .foregroundStyle(Theme.ink)
                 .contentTransition(.opacity)
             Text(detail)
@@ -1384,7 +1382,7 @@ private struct JotGreeting: View {
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
-        .animation(.smooth(duration: 0.3), value: mood)
+        .animation(Theme.Motion.standard, value: mood)
     }
 }
 
@@ -1412,8 +1410,7 @@ private struct JotMoodsSheet: View {
                         }
                         .padding(Theme.Space.m)
                         .frame(maxWidth: .infinity, minHeight: 170, alignment: .top)
-                        .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card))
-                        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line))
+                        .jfCard(radius: Theme.Radius.card)
                     }
                 }
                 .padding(Theme.Space.l)

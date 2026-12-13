@@ -15,7 +15,7 @@ struct IconPicker: View {
                     Button {
                         onPick(glyph.rawValue)
                     } label: {
-                        GlyphIcon(glyph, size: 22)
+                        GlyphIcon(glyph, size: Theme.Icon.l)
                             .foregroundStyle(selection == glyph.rawValue ? Theme.accent : Theme.ink2)
                             .frame(width: 40, height: 40)
                             .background(
@@ -24,13 +24,13 @@ struct IconPicker: View {
                             )
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityLabel(Text(glyph.rawValue))
                 }
             }
             if selection != nil {
                 Button("Remove Icon") { onPick(nil) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .foregroundStyle(Theme.graphite)
             }
         }

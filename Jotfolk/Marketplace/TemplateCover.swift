@@ -57,15 +57,15 @@ struct TemplateCover: View {
         }
         .overlay(alignment: .topTrailing) {
             if badge {
-                Button { withAnimation(.snappy) { store.toggleSaved(item) } } label: {
-                    GlyphIcon(.heart, size: 15)
+                Button { withAnimation(Theme.Motion.quick) { store.toggleSaved(item) } } label: {
+                    GlyphIcon(.heart, size: Theme.Icon.s)
                         .foregroundStyle(store.isSaved(item) ? Color.white : Theme.ink)
                         .frame(width: 30, height: 30)
                         .background(store.isSaved(item) ? Color(red: 0.86, green: 0.3, blue: 0.38) : .white.opacity(0.92), in: .circle)
                         .overlay(Circle().strokeBorder(Theme.line.opacity(store.isSaved(item) ? 0 : 1)))
                         .contentShape(.circle)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .sensoryFeedback(.selection, trigger: store.isSaved(item))
                 .accessibilityLabel(store.isSaved(item) ? Text("Remove from Saved") : Text("Save"))
                 .padding(8)

@@ -96,13 +96,13 @@ struct AssistantKeySheet: View {
                                     }
                                     Spacer()
                                     if id == currentModel {
-                                        GlyphIcon(.check, size: 16)
+                                        GlyphIcon(.check, size: Theme.Icon.m)
                                             .foregroundStyle(Theme.accent)
                                     }
                                 }
                                 .contentShape(.rect)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
                         }
                     }
                 } header: {
@@ -135,7 +135,7 @@ struct AssistantKeySheet: View {
                     Button("Save", action: save)
                 }
             }
-            .animation(.smooth(duration: 0.2), value: provider)
+            .animation(Theme.Motion.quick, value: provider)
         }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 460)

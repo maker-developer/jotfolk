@@ -35,11 +35,13 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         refreshSoon(after: .zero)
     }
 
-    /// Whether notifications may be shown, asking the first time.
-    func ensureAuthorization() async -> Bool {
+    /// Whether notifications may be shown. With `ask`, the first time asks the person; the
+    /// app only asks when they set a reminder themselves, never on its own at launch.
+    func ensureAuthorization(ask: Bool = true) async -> Bool {
         let settings = await center.notificationSettings()
         switch settings.authorizationStatus {
         case .notDetermined:
+            guard ask else { return false }
             #if DEBUG
             // Command-line screenshots (see RootView) shouldn't be covered by the alert.
             if ProcessInfo.processInfo.arguments.contains("-openJot") { return false }
@@ -78,8 +80,9 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         let ours = pending.map(\.identifier).filter { $0.hasPrefix(Self.identifierPrefix) }
         center.removePendingNotificationRequests(withIdentifiers: ours)
 
-        // Asks for permission the first time there is something to remind.
-        guard !alarms.isEmpty, await ensureAuthorization() else { return }
+        // Schedules only once the person has said yes, which they are asked when they first
+        // set a reminder (sample reminders don't ask on their own).
+        guard !alarms.isEmpty, await ensureAuthorization(ask: false) else { return }
         for alarm in alarms {
             guard let block = byID[alarm.id], let page = block.page else { continue }
             let content = UNMutableNotificationContent()

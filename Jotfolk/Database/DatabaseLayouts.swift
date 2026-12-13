@@ -79,7 +79,7 @@ struct DatabaseCalendar: View {
                             .font(.jfSecondary)
                             .foregroundStyle(Theme.graphite)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
             }
             .sheet(item: $openDay) { item in
@@ -112,14 +112,14 @@ struct DatabaseCalendar: View {
     private var monthHeader: some View {
         HStack(spacing: Theme.Space.s) {
             Text(month, format: .dateTime.month(.wide).year())
-                .font(.jfHeading3)
+                .jfText(.heading3)
                 .foregroundStyle(Theme.ink)
             Spacer()
             Button("Today") {
-                withAnimation(.snappy) { month = calendar.dateInterval(of: .month, for: .now)?.start ?? .now }
+                withAnimation(Theme.Motion.quick) { month = calendar.dateInterval(of: .month, for: .now)?.start ?? .now }
             }
             .font(.jfSecondary)
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .foregroundStyle(Theme.graphite)
             stepButton(.chevronLeft, by: -1, label: "Previous Month")
             stepButton(.chevronRight, by: 1, label: "Next Month")
@@ -128,14 +128,14 @@ struct DatabaseCalendar: View {
 
     private func stepButton(_ glyph: Glyph, by months: Int, label: LocalizedStringKey) -> some View {
         Button {
-            withAnimation(.snappy) { month = calendar.date(byAdding: .month, value: months, to: month) ?? month }
+            withAnimation(Theme.Motion.quick) { month = calendar.date(byAdding: .month, value: months, to: month) ?? month }
         } label: {
-            GlyphIcon(glyph, size: 15)
+            GlyphIcon(glyph, size: Theme.Icon.s)
                 .foregroundStyle(Theme.ink2)
                 .frame(width: 32, height: 32)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(Text(label))
     }
 
@@ -196,13 +196,13 @@ struct DatabaseCalendar: View {
                 .background(targetedDay == day ? Theme.accent.opacity(0.12) : Theme.paper.opacity(0.6), in: .rect(cornerRadius: 6))
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .dropDestination(for: String.self) { items, _ in
                 guard let text = items.first, let id = UUID(uuidString: text),
                       let row = database.liveRows.first(where: { $0.uuid == id }) else { return false }
                 var value = repository.value(of: property.uuid, in: row)
                 value.date = day
-                withAnimation(.snappy) { repository.setValue(value, for: property, in: row) }
+                withAnimation(Theme.Motion.quick) { repository.setValue(value, for: property, in: row) }
                 return true
             } isTargeted: { isTargeted in
                 if isTargeted { targetedDay = day } else if targetedDay == day { targetedDay = nil }
@@ -299,20 +299,20 @@ struct DatabaseGallery: View {
                     .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line))
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .contextMenu {
                     Button(role: .destructive) {
                         Sounds.delete()
-                        withAnimation(.snappy) { repository.deleteRow(row) }
+                        withAnimation(Theme.Motion.quick) { repository.deleteRow(row) }
                     } label: { Label("Delete", glyph: .trash) }
                 }
             }
             Button {
-                let row = withAnimation(.snappy) { repository.addRow(to: database) }
+                let row = withAnimation(Theme.Motion.quick) { repository.addRow(to: database) }
                 onOpen(row)
             } label: {
                 VStack(spacing: Theme.Space.xs) {
-                    GlyphIcon(.plus, size: 18)
+                    GlyphIcon(.plus, size: Theme.Icon.m)
                     Text("New").font(.jfSecondary)
                 }
                 .foregroundStyle(Theme.graphite)
@@ -321,7 +321,7 @@ struct DatabaseGallery: View {
                 .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
     }
 
@@ -382,17 +382,17 @@ struct DatabaseList: View {
                     .padding(.vertical, 10)
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.line.opacity(0.7)).frame(height: 1) }
                 .contextMenu {
                     Button(role: .destructive) {
                         Sounds.delete()
-                        withAnimation(.snappy) { repository.deleteRow(row) }
+                        withAnimation(Theme.Motion.quick) { repository.deleteRow(row) }
                     } label: { Label("Delete", glyph: .trash) }
                 }
             }
             Button {
-                let row = withAnimation(.snappy) { repository.addRow(to: database) }
+                let row = withAnimation(Theme.Motion.quick) { repository.addRow(to: database) }
                 onOpen(row)
             } label: {
                 Label("New", glyph: .plus)
@@ -402,7 +402,7 @@ struct DatabaseList: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
     }
 }

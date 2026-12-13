@@ -165,12 +165,12 @@ struct TableBlockView: View {
         Button(action: action) {
             RoundedRectangle(cornerRadius: Theme.Radius.control)
                 .fill(Theme.paper)
-                .overlay { GlyphIcon(.plus, size: 12).foregroundStyle(Theme.graphite) }
+                .overlay { GlyphIcon(.plus, size: Theme.Icon.xs).foregroundStyle(Theme.graphite) }
                 .frame(width: vertical ? Self.addBarThickness : nil, height: vertical ? nil : Self.addBarThickness)
                 .frame(maxWidth: vertical ? nil : .infinity, maxHeight: vertical ? .infinity : nil)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 }
 
@@ -183,7 +183,7 @@ struct TableToolbarItems: View {
 
     var body: some View {
         let table = block.table
-        GlyphIcon(.table, size: 18)
+        GlyphIcon(.table, size: Theme.Icon.m)
             .foregroundStyle(Theme.graphite)
             .frame(width: 36, height: 44)
             .accessibilityHidden(true)
@@ -230,7 +230,7 @@ struct TableToolbarItems: View {
             Divider()
             Button(role: .destructive) { editor.deleteTable(block) } label: { Label("Delete Table", glyph: .trash) }
         } label: {
-            GlyphIcon(.moreHorizontal, size: 21)
+            GlyphIcon(.moreHorizontal, size: Theme.Icon.l)
                 .foregroundStyle(Theme.ink)
                 .frame(width: 42, height: 44)
                 .contentShape(.rect)

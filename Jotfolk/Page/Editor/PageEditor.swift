@@ -785,7 +785,12 @@ final class PageEditor {
         guard time != nil else { return }
         Task {
             let allowed = await ReminderScheduler.shared.ensureAuthorization()
-            if !allowed { showsNotificationsOff = true }
+            if allowed {
+                // The first yes: schedule every reminder waiting for it, samples included.
+                ReminderScheduler.shared.refreshSoon(after: .zero)
+            } else {
+                showsNotificationsOff = true
+            }
         }
     }
 

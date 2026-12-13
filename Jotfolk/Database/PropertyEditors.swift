@@ -227,7 +227,7 @@ struct PropertyValueEditor: View {
                 #endif
                 .autocorrectionDisabled()
             if let url = Self.link(value.url) {
-                Link(destination: url) { GlyphIcon(.arrowRight, size: 13) }
+                Link(destination: url) { GlyphIcon(.arrowRight, size: Theme.Icon.s) }
                     .foregroundStyle(Theme.graphite)
                     .accessibilityLabel(Text("Open Link"))
             }
@@ -279,7 +279,7 @@ struct PropertyValueEditor: View {
                 empty
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .popover(isPresented: $isPickingDate) {
             VStack(spacing: Theme.Space.s) {
                 DatePicker("Date", selection: Binding(get: { value.date ?? .now }, set: { date in set { $0.date = date } }), displayedComponents: .date)
@@ -314,13 +314,13 @@ struct PropertyValueEditor: View {
                     .strokeBorder(value.bool ? Theme.accent : Theme.graphite.opacity(0.6), lineWidth: 1.5)
                     .background(value.bool ? Theme.accent : .clear, in: .rect(cornerRadius: 5))
                 if value.bool {
-                    GlyphIcon(.check, size: 12).foregroundStyle(Theme.onAccent)
+                    GlyphIcon(.check, size: Theme.Icon.xs).foregroundStyle(Theme.onAccent)
                 }
             }
             .frame(width: 20, height: 20)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .sensoryFeedback(.selection, trigger: value.bool)
         .accessibilityLabel(Text(property.name))
         .accessibilityValue(Text(value.bool ? "Checked" : "Unchecked"))
@@ -357,7 +357,7 @@ struct PropertyValueEditor: View {
             }
         }
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .fixedSize()
     }
 
@@ -400,7 +400,7 @@ struct PropertyValueEditor: View {
             }
         }
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .fixedSize()
     }
 }
@@ -428,7 +428,7 @@ struct AddPropertyMenu<Label: View>: View {
                 Button {
                     let repository = PageRepository(context: modelContext)
                     let name = uniqueName(type.defaultName)
-                    let property = withAnimation(.snappy) {
+                    let property = withAnimation(Theme.Motion.quick) {
                         repository.addProperty(name, type: type, to: database, names: .localized)
                     }
                     onAdd?(property)
