@@ -454,14 +454,12 @@ struct PageView: View {
             }
             .tint(appModel.isAssistantPresented && !appModel.usesTabs ? Theme.accent : Theme.graphite)
 
-            Button {
-                repository.setFavorite(page, !page.isFavorite)
-            } label: {
-                Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
-            }
-            .tint(page.isFavorite ? Theme.accent : Theme.graphite)
-
             Menu {
+                Button {
+                    repository.setFavorite(page, !page.isFavorite)
+                } label: {
+                    Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
+                }
                 Button {
                     let child = repository.createPage(parent: page)
                     appModel.expandedPages.insert(page.uuid)
