@@ -39,7 +39,7 @@ public struct JotTail: View {
                 let growth = reduceMotion ? 1 : Self.smooth(0, 0.55, now.timeIntervalSince(appearedAt))
                 let shape = Self.tail(
                     from: Self.style(from), to: Self.style(gait), blend: blend,
-                    time: reduceMotion ? 0 : t, growth: growth, in: canvas.size
+                    time: reduceMotion ? 0 : t, growth: growth, in: canvas
                 )
                 context.fill(shape, with: .foreground)
             }
