@@ -166,6 +166,12 @@ extension View {
         }
     }
 
+    /// A grouped list or form on the app's white, like every other screen (not the system's
+    /// gray). Its rows take `Theme.paper` (`.listRowBackground`) so they read on the white.
+    public func jfGroupedBackground() -> some View {
+        scrollContentBackground(.hidden).background(Theme.page)
+    }
+
     /// A quiet well for grouped controls and secondary panels: tinted, no edge, no shadow.
     public func jfWell(radius: CGFloat = Theme.Radius.control) -> some View {
         background(Theme.paper, in: .rect(cornerRadius: radius, style: .continuous))

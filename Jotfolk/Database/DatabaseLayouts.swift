@@ -231,24 +231,28 @@ private struct DaySheet: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(rows) { row in
-                    Button { onOpen(row) } label: {
-                        HStack {
-                            PageIconView(row.icon, size: 18).foregroundStyle(Theme.graphite)
-                            Text(row.displayTitle).foregroundStyle(Theme.ink)
+                Group {
+                    ForEach(rows) { row in
+                        Button { onOpen(row) } label: {
+                            HStack {
+                                PageIconView(row.icon, size: 18).foregroundStyle(Theme.graphite)
+                                Text(row.displayTitle).foregroundStyle(Theme.ink)
+                            }
+                        }
+                    }
+                    if let day {
+                        Button {
+                            let repository = PageRepository(context: modelContext)
+                            let row = repository.addRow(to: database, values: [property.uuid: CellValue(date: day)])
+                            onOpen(row)
+                        } label: {
+                            Label("New", glyph: .plus)
                         }
                     }
                 }
-                if let day {
-                    Button {
-                        let repository = PageRepository(context: modelContext)
-                        let row = repository.addRow(to: database, values: [property.uuid: CellValue(date: day)])
-                        onOpen(row)
-                    } label: {
-                        Label("New", glyph: .plus)
-                    }
-                }
+                .listRowBackground(Theme.paper)
             }
+            .jfGroupedBackground()
             .navigationTitle(day.map { Text($0, format: .dateTime.weekday(.wide).day().month(.wide)) } ?? Text("No Date"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

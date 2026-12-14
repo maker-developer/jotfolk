@@ -32,12 +32,16 @@ struct ViewSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                filtersSection
-                sortsSection
-                if view.type == .board { groupSection }
-                if view.type == .calendar { dateSection }
-                propertiesSection
+                Group {
+                    filtersSection
+                    sortsSection
+                    if view.type == .board { groupSection }
+                    if view.type == .calendar { dateSection }
+                    propertiesSection
+                }
+                .listRowBackground(Theme.paper)
             }
+            .jfGroupedBackground()
             .navigationTitle(Text(view.name.isEmpty ? String(localized: "View") : view.name))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

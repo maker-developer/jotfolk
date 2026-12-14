@@ -67,6 +67,7 @@ struct SidebarView: View {
         case .sidebar:
             list
                 .listStyle(.sidebar)
+                .jfGroupedBackground()
                 .searchable(text: $searchText, placement: .sidebar, prompt: Text("Search"))
                 .navigationTitle("Jotfolk")
         case .tab:

@@ -20,41 +20,45 @@ struct DeleteAccountSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Text("This deletes your account and everything in it: your pages, Jot's conversations and your templates. It can't be undone.")
-                        .foregroundStyle(Theme.ink)
-                    if let email = CloudAccount.shared.email {
-                        LabeledContent("Account") {
-                            Text(verbatim: email).foregroundStyle(Theme.graphite)
+                Group {
+                    Section {
+                        Text("This deletes your account and everything in it: your pages, Jot's conversations and your templates. It can't be undone.")
+                            .foregroundStyle(Theme.ink)
+                        if let email = CloudAccount.shared.email {
+                            LabeledContent("Account") {
+                                Text(verbatim: email).foregroundStyle(Theme.graphite)
+                            }
                         }
                     }
-                }
-                Section {
-                    TextField(text: $typed) { Text(verbatim: word) }
-                        .focused($isFocused)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.characters)
-                        #endif
-                        .onSubmit(delete)
-                } header: {
-                    Text("Type \(word) to confirm")
-                } footer: {
-                    if let error {
-                        Text(error).foregroundStyle(Theme.overdue)
-                    }
-                }
-                Section {
-                    Button(role: .destructive, action: delete) {
-                        HStack {
-                            Text("Delete Account")
-                            Spacer()
-                            if isWorking { ProgressView() }
+                    Section {
+                        TextField(text: $typed) { Text(verbatim: word) }
+                            .focused($isFocused)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.characters)
+                            #endif
+                            .onSubmit(delete)
+                    } header: {
+                        Text("Type \(word) to confirm")
+                    } footer: {
+                        if let error {
+                            Text(error).foregroundStyle(Theme.overdue)
                         }
                     }
-                    .disabled(!isConfirmed || isWorking)
+                    Section {
+                        Button(role: .destructive, action: delete) {
+                            HStack {
+                                Text("Delete Account")
+                                Spacer()
+                                if isWorking { ProgressView() }
+                            }
+                        }
+                        .disabled(!isConfirmed || isWorking)
+                    }
                 }
+                .listRowBackground(Theme.paper)
             }
+            .jfGroupedBackground()
             .formStyle(.grouped)
             .navigationTitle(Text("Delete Account"))
             #if os(iOS)

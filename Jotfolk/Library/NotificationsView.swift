@@ -45,51 +45,54 @@ struct NotificationsView: View {
                     empty
                 } else {
                     List {
-                        if !notificationsAllowed {
-                            Section {
-                                Button { openSettings() } label: {
-                                    Label("Turn on notifications to get reminders on time", glyph: .bellClassic)
-                                        .foregroundStyle(Theme.accent)
+                        Group {
+                            if !notificationsAllowed {
+                                Section {
+                                    Button { openSettings() } label: {
+                                        Label("Turn on notifications to get reminders on time", glyph: .bellClassic)
+                                            .foregroundStyle(Theme.accent)
+                                    }
                                 }
                             }
-                        }
-                        if !due.isEmpty {
-                            Section("Due Today and Late") {
-                                ForEach(due, id: \.block.uuid) { entry in
-                                    row(glyph: .calendarCheck, tint: entry.day < DueDay(.now) ? .red : Theme.accent,
-                                        title: entry.block.plainText.isEmpty ? String(localized: "To-do") : entry.block.plainText,
-                                        detail: entry.page.displayTitle + " · " + DueFormat.label(for: entry.day, today: DueDay(.now))) {
-                                        open(entry.page)
+                            if !due.isEmpty {
+                                Section("Due Today and Late") {
+                                    ForEach(due, id: \.block.uuid) { entry in
+                                        row(glyph: .calendarCheck, tint: entry.day < DueDay(.now) ? .red : Theme.accent,
+                                            title: entry.block.plainText.isEmpty ? String(localized: "To-do") : entry.block.plainText,
+                                            detail: entry.page.displayTitle + " · " + DueFormat.label(for: entry.day, today: DueDay(.now))) {
+                                            open(entry.page)
+                                        }
+                                    }
+                                }
+                            }
+                            if !upcoming.isEmpty {
+                                Section("Coming Up") {
+                                    ForEach(upcoming, id: \.block.uuid) { entry in
+                                        row(glyph: .bellClassic, tint: Theme.graphite,
+                                            title: entry.block.plainText.isEmpty ? String(localized: "To-do") : entry.block.plainText,
+                                            detail: DueFormat.label(for: entry.day, today: DueDay(.now)) + " · " + ReminderFormat.label(for: entry.time)) {
+                                            open(entry.page)
+                                        }
+                                    }
+                                }
+                            }
+                            if !news.isEmpty {
+                                Section("What's New") {
+                                    ForEach(news) { item in
+                                        row(glyph: .store, tint: MarketplacePalette.named(item.palette).deep,
+                                            title: String(localized: "New template: \(item.name.value())"),
+                                            detail: item.subtitle.value()) {
+                                            dismiss()
+                                            appModel.tab = .marketplace
+                                            appModel.selection = .marketplace
+                                        }
                                     }
                                 }
                             }
                         }
-                        if !upcoming.isEmpty {
-                            Section("Coming Up") {
-                                ForEach(upcoming, id: \.block.uuid) { entry in
-                                    row(glyph: .bellClassic, tint: Theme.graphite,
-                                        title: entry.block.plainText.isEmpty ? String(localized: "To-do") : entry.block.plainText,
-                                        detail: DueFormat.label(for: entry.day, today: DueDay(.now)) + " · " + ReminderFormat.label(for: entry.time)) {
-                                        open(entry.page)
-                                    }
-                                }
-                            }
-                        }
-                        if !news.isEmpty {
-                            Section("What's New") {
-                                ForEach(news) { item in
-                                    row(glyph: .store, tint: MarketplacePalette.named(item.palette).deep,
-                                        title: String(localized: "New template: \(item.name.value())"),
-                                        detail: item.subtitle.value()) {
-                                        dismiss()
-                                        appModel.tab = .marketplace
-                                        appModel.selection = .marketplace
-                                    }
-                                }
-                            }
-                        }
+                        .listRowBackground(Theme.paper)
                     }
-                    .scrollContentBackground(.hidden)
+                    .jfGroupedBackground()
                 }
             }
             .background(Theme.page)
@@ -149,7 +152,7 @@ struct NotificationsView: View {
                 }
             }
         }
-        .listRowBackground(Theme.card)
+        .listRowBackground(Theme.paper)
     }
 
     private func open(_ page: Page) {

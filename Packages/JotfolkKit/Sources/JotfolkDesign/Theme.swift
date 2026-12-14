@@ -10,28 +10,28 @@ import AppKit
 public enum Theme {
     // MARK: Color
 
-    /// Page background.
-    public static let page = Color.dynamic(light: 0xFBFAF7, dark: 0x131312)
-    /// Sidebar, panels and highlighted blocks.
-    public static let paper = Color.dynamic(light: 0xF3F1EC, dark: 0x1A1A18)
+    /// The background of every screen and sheet: white, the same everywhere.
+    public static let page = Color.dynamic(light: 0xFFFFFF, dark: 0x121212)
+    /// Rows of grouped lists, panels and highlighted blocks: a neutral gray on the white.
+    public static let paper = Color.dynamic(light: 0xF5F5F5, dark: 0x1C1C1C)
     /// Hover and neutral selection.
-    public static let well = Color.dynamic(light: 0xECE9E2, dark: 0x252522)
+    public static let well = Color.dynamic(light: 0xEBEBEB, dark: 0x262626)
     /// Cards and fields that sit on paper.
-    public static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x1C1C1A)
+    public static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x1C1C1C)
     /// Hairline separators and borders.
-    public static let line = Color.dynamic(light: 0xE4E1D9, dark: 0x2E2D2A)
+    public static let line = Color.dynamic(light: 0xE5E5E5, dark: 0x2E2E2E)
     /// Primary text.
-    public static let ink = Color.dynamic(light: 0x0E0E0C, dark: 0xEEECE7)
+    public static let ink = Color.dynamic(light: 0x111111, dark: 0xEDEDED)
     /// Secondary body text.
-    public static let ink2 = Color.dynamic(light: 0x3B3A36, dark: 0xCFCBC2)
+    public static let ink2 = Color.dynamic(light: 0x3A3A3A, dark: 0xCFCFCF)
     /// Muted text and resting icons.
-    public static let graphite = Color.dynamic(light: 0x74716A, dark: 0x9C978C)
+    public static let graphite = Color.dynamic(light: 0x737373, dark: 0x9A9A9A)
     /// Ink blue, the app accent: actions and selection. Fountain-pen blue, a cousin of the
     /// blue dot in the logo.
     public static let accent = Color.dynamic(light: 0x2F5B8C, dark: 0x8FB4E0)
     /// Text and icons drawn on an accent fill: white in light mode, dark ink in dark mode
     /// (white on the light blue of dark mode does not read well).
-    public static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0x131312)
+    public static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0x121212)
     /// Overdue: a calm brick red, for dates that have passed. Only for that, so it keeps
     /// its meaning.
     public static let overdue = Color.dynamic(light: 0xB0412E, dark: 0xF0927F)

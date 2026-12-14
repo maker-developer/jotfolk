@@ -56,13 +56,13 @@ Toda la app usa **iconos de Glyphfolk en estilo de línea** (fino y limpio): 24 
 
 | Nombre | Uso | Claro | Oscuro |
 |---|---|---|---|
-| Página | Fondo de las páginas | `#FBFAF7` | `#131312` |
-| Papel | Barra lateral, paneles, bloques destacados | `#F3F1EC` | `#1A1A18` |
-| Pozo | Hover y fila seleccionada neutra | `#ECE9E2` | `#252522` |
-| Línea | Separadores y bordes de 1 px | `#E4E1D9` | `#2E2D2A` |
-| Tinta | Texto principal | `#0E0E0C` | `#EEECE7` |
-| Tinta 2 | Texto de cuerpo secundario | `#3B3A36` | `#CFCBC2` |
-| Grafito | Texto apagado, iconos en reposo | `#74716A` | `#9C978C` |
+| Página | Fondo de todas las pantallas y hojas (blanco, igual en toda la app) | `#FFFFFF` | `#121212` |
+| Papel | Filas de listas agrupadas, paneles, bloques destacados | `#F5F5F5` | `#1C1C1C` |
+| Pozo | Hover y fila seleccionada neutra | `#EBEBEB` | `#262626` |
+| Línea | Separadores y bordes de 1 px | `#E5E5E5` | `#2E2E2E` |
+| Tinta | Texto principal | `#111111` | `#EDEDED` |
+| Tinta 2 | Texto de cuerpo secundario | `#3A3A3A` | `#CFCFCF` |
+| Grafito | Texto apagado, iconos en reposo | `#737373` | `#9A9A9A` |
 | **Azul tinta** | Acento de la app: acción y selección (azul de pluma, primo del punto del logo) | `#2F5B8C` | `#8FB4E0` |
 | **Ladrillo** | Fechas vencidas (solo eso, para que no pierda significado) | `#B0412E` | `#F0927F` |
 | **Marcador** | Resaltado de texto | `#F6E36B` | `#6B5F1C` |

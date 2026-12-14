@@ -32,107 +32,109 @@ struct AccountView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    VStack(spacing: Theme.Space.m) {
-                        AccountAvatar(name: name, size: 84)
-                        TextField("Your Name", text: $name)
-                            .jfText(.heading2)
-                            .multilineTextAlignment(.center)
-                            .textFieldStyle(.plain)
-                            #if os(iOS)
-                            .textContentType(.name)
-                            #endif
-                            .submitLabel(.done)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, Theme.Space.m)
-                    .listRowBackground(Color.clear)
-                }
-
-                Section {
-                    HStack(spacing: Theme.Space.m) {
-                        GlyphIcon(.user, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: cloud.email ?? cloud.session?.displayName ?? "").foregroundStyle(Theme.ink).lineLimit(1)
-                            Text("Signed in with \(cloud.providerName)").font(.jfLabel).foregroundStyle(Theme.graphite)
+                Group {
+                    Section {
+                        VStack(spacing: Theme.Space.m) {
+                            AccountAvatar(name: name, size: 84)
+                            TextField("Your Name", text: $name)
+                                .jfText(.heading2)
+                                .multilineTextAlignment(.center)
+                                .textFieldStyle(.plain)
+                                #if os(iOS)
+                                .textContentType(.name)
+                                #endif
+                                .submitLabel(.done)
                         }
-                    }
-                    if let sync = AccountSpaces.shared.current?.sync {
-                        SyncStatusRow(sync: sync)
-                    }
-                    Button(role: .destructive) { isConfirmingSignOut = true } label: {
-                        Text("Sign Out")
-                    }
-                    Button(role: .destructive) { showsDeleteAccount = true } label: {
-                        Text("Delete Account")
-                    }
-                }
-
-                if Features.marketplace {
-                Section("Templates") {
-                    NavigationLink {
-                        OwnedTemplatesList()
-                    } label: {
-                        row(.bag, "My Templates", detail: "\(owned.count)")
-                    }
-                    Button {
-                        Task {
-                            isRestoring = true
-                            await store.restore()
-                            isRestoring = false
-                        }
-                    } label: {
-                        HStack {
-                            row(.sync, "Restore Purchases", detail: nil)
-                            if isRestoring { ProgressView() }
-                        }
-                    }
-                    Button {
-                        dismiss()
-                        appModel.tab = .marketplace
-                        appModel.selection = .marketplace
-                    } label: {
-                        row(.store, "Open Marketplace", detail: nil)
-                    }
-                }
-                }
-
-                Section("App") {
-                    Button { showsJotSettings = true } label: {
-                        HStack(spacing: Theme.Space.m) {
-                            JotCat.image().resizable().scaledToFit().frame(width: 20, height: 20).foregroundStyle(Theme.graphite)
-                            Text(verbatim: "Jot").foregroundStyle(Theme.ink)
-                            Spacer()
-                        }
-                    }
-                    Toggle(isOn: $soundsOn) {
-                        HStack(spacing: Theme.Space.m) {
-                            GlyphIcon(.sparkle, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
-                            Text("Sounds").foregroundStyle(Theme.ink)
-                        }
-                    }
-                    .tint(Theme.accent)
-                    Button { openNotificationSettings() } label: {
-                        row(.bellClassic, "Notifications", detail: notificationsAllowed.map { $0 ? String(localized: "On") : String(localized: "Off") })
-                    }
-                }
-
-                Section {
-                    row(.fileText, "Pages", detail: "\(pages.filter { $0.kind != .row }.count)")
-                    row(.layoutList, "Databases", detail: "\(pages.filter { $0.kind == .database }.count)")
-                    Button { showsImport = true } label: {
-                        row(.arrowDown, "Import Pages", detail: nil)
-                    }
-                } header: {
-                    Text("Library")
-                } footer: {
-                    Text(verbatim: "Jotfolk \(Self.version)")
                         .frame(maxWidth: .infinity)
-                        .padding(.top, Theme.Space.xl)
+                        .padding(.vertical, Theme.Space.m)
+                        .listRowBackground(Color.clear)
+                    }
+
+                    Section {
+                        HStack(spacing: Theme.Space.m) {
+                            GlyphIcon(.user, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: cloud.email ?? cloud.session?.displayName ?? "").foregroundStyle(Theme.ink).lineLimit(1)
+                                Text("Signed in with \(cloud.providerName)").font(.jfLabel).foregroundStyle(Theme.graphite)
+                            }
+                        }
+                        if let sync = AccountSpaces.shared.current?.sync {
+                            SyncStatusRow(sync: sync)
+                        }
+                        Button(role: .destructive) { isConfirmingSignOut = true } label: {
+                            Text("Sign Out")
+                        }
+                        Button(role: .destructive) { showsDeleteAccount = true } label: {
+                            Text("Delete Account")
+                        }
+                    }
+
+                    if Features.marketplace {
+                    Section("Templates") {
+                        NavigationLink {
+                            OwnedTemplatesList()
+                        } label: {
+                            row(.bag, "My Templates", detail: "\(owned.count)")
+                        }
+                        Button {
+                            Task {
+                                isRestoring = true
+                                await store.restore()
+                                isRestoring = false
+                            }
+                        } label: {
+                            HStack {
+                                row(.sync, "Restore Purchases", detail: nil)
+                                if isRestoring { ProgressView() }
+                            }
+                        }
+                        Button {
+                            dismiss()
+                            appModel.tab = .marketplace
+                            appModel.selection = .marketplace
+                        } label: {
+                            row(.store, "Open Marketplace", detail: nil)
+                        }
+                    }
+                    }
+
+                    Section("App") {
+                        Button { showsJotSettings = true } label: {
+                            HStack(spacing: Theme.Space.m) {
+                                JotCat.image().resizable().scaledToFit().frame(width: 20, height: 20).foregroundStyle(Theme.graphite)
+                                Text(verbatim: "Jot").foregroundStyle(Theme.ink)
+                                Spacer()
+                            }
+                        }
+                        Toggle(isOn: $soundsOn) {
+                            HStack(spacing: Theme.Space.m) {
+                                GlyphIcon(.sparkle, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
+                                Text("Sounds").foregroundStyle(Theme.ink)
+                            }
+                        }
+                        .tint(Theme.accent)
+                        Button { openNotificationSettings() } label: {
+                            row(.bellClassic, "Notifications", detail: notificationsAllowed.map { $0 ? String(localized: "On") : String(localized: "Off") })
+                        }
+                    }
+
+                    Section {
+                        row(.fileText, "Pages", detail: "\(pages.filter { $0.kind != .row }.count)")
+                        row(.layoutList, "Databases", detail: "\(pages.filter { $0.kind == .database }.count)")
+                        Button { showsImport = true } label: {
+                            row(.arrowDown, "Import Pages", detail: nil)
+                        }
+                    } header: {
+                        Text("Library")
+                    } footer: {
+                        Text(verbatim: "Jotfolk \(Self.version)")
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, Theme.Space.xl)
+                    }
                 }
+                .listRowBackground(Theme.paper)
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.page)
+            .jfGroupedBackground()
             .navigationTitle("Account")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

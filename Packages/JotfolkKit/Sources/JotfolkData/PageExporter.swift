@@ -205,9 +205,9 @@ public struct PageExporter {
         body { font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: 12pt; line-height: 1.5; color: #0E0E0C; }
         h1.title { font-size: 24pt; margin: 0 0 14pt; }
         h2 { font-size: 17pt; margin: 16pt 0 6pt; } h3 { font-size: 14pt; margin: 14pt 0 4pt; } h4 { font-size: 12.5pt; margin: 12pt 0 4pt; }
-        p { margin: 0 0 7pt; } p.item { margin: 0 0 3pt; } .marker { color: #74716A; display: inline-block; min-width: 18px; }
-        .due { color: #74716A; font-size: 10pt; } .note, .link { color: #74716A; }
-        blockquote { border-left: 2px solid #3B3A36; margin: 6pt 0; padding-left: 10pt; }
+        p { margin: 0 0 7pt; } p.item { margin: 0 0 3pt; } .marker { color: #737373; display: inline-block; min-width: 18px; }
+        .due { color: #737373; font-size: 10pt; } .note, .link { color: #737373; }
+        blockquote { border-left: 2px solid #3A3A3A; margin: 6pt 0; padding-left: 10pt; }
         .callout { background: #F3F1EC; border-radius: 8px; padding: 8pt 10pt; margin: 6pt 0; }
         pre { background: #F3F1EC; border-radius: 8px; padding: 8pt 10pt; font-family: Menlo, monospace; font-size: 10pt; white-space: pre-wrap; }
         hr { border: none; border-top: 1px solid #E4E1D9; margin: 12pt 0; }

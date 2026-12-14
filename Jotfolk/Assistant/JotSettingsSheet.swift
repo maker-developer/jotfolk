@@ -12,8 +12,12 @@ struct JotSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                AllowanceSection()
+                Group {
+                    AllowanceSection()
+                }
+                .listRowBackground(Theme.paper)
             }
+            .jfGroupedBackground()
             .formStyle(.grouped)
             .navigationTitle(Text("Jot Settings"))
             #if os(iOS)

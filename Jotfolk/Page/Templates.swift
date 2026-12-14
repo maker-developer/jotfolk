@@ -203,23 +203,27 @@ struct TemplatesSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Built In") {
-                    ForEach(BuiltInTemplates.all) { row($0) }
-                }
-                Section {
-                    if store.own.isEmpty {
-                        Text("Save any page as a template from its ⋯ menu.")
-                            .font(.jfSecondary)
-                            .foregroundStyle(Theme.graphite)
+                Group {
+                    Section("Built In") {
+                        ForEach(BuiltInTemplates.all) { row($0) }
                     }
-                    ForEach(store.own) { row($0) }
-                        .onDelete { offsets in
-                            Sounds.delete(); for index in offsets { store.delete(store.own[index]) }
+                    Section {
+                        if store.own.isEmpty {
+                            Text("Save any page as a template from its ⋯ menu.")
+                                .font(.jfSecondary)
+                                .foregroundStyle(Theme.graphite)
                         }
-                } header: {
-                    Text("My Templates")
+                        ForEach(store.own) { row($0) }
+                            .onDelete { offsets in
+                                Sounds.delete(); for index in offsets { store.delete(store.own[index]) }
+                            }
+                    } header: {
+                        Text("My Templates")
+                    }
                 }
+                .listRowBackground(Theme.paper)
             }
+            .jfGroupedBackground()
             .navigationTitle(Text("Templates"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

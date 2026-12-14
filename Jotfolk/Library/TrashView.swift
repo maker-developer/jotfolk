@@ -37,14 +37,18 @@ struct TrashView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List {
-                    Section {
-                        ForEach(trashedRoots) { page in
-                            row(for: page)
+                    Group {
+                        Section {
+                            ForEach(trashedRoots) { page in
+                                row(for: page)
+                            }
+                        } footer: {
+                            Text("Pages in the trash are deleted after 30 days.")
                         }
-                    } footer: {
-                        Text("Pages in the trash are deleted after 30 days.")
                     }
+                    .listRowBackground(Theme.paper)
                 }
+                .jfGroupedBackground()
                 .pullToSync()
                 .scrollContentBackground(.hidden)
             }

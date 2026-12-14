@@ -21,21 +21,25 @@ struct MovePageSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if page.parent != nil {
-                    Button {
-                        move(to: nil)
-                    } label: {
-                        Label("Top level", glyph: .layout)
+                Group {
+                    if page.parent != nil {
+                        Button {
+                            move(to: nil)
+                        } label: {
+                            Label("Top level", glyph: .layout)
+                        }
+                    }
+                    ForEach(destinations) { destination in
+                        Button {
+                            move(to: destination)
+                        } label: {
+                            PageRowLabel(page: destination, showsPath: true)
+                        }
                     }
                 }
-                ForEach(destinations) { destination in
-                    Button {
-                        move(to: destination)
-                    } label: {
-                        PageRowLabel(page: destination, showsPath: true)
-                    }
-                }
+                .listRowBackground(Theme.paper)
             }
+            .jfGroupedBackground()
             .foregroundStyle(Theme.ink)
             .navigationTitle("Move To")
             #if os(iOS)
