@@ -61,6 +61,17 @@ final class AccountSpace {
         defaults.set(name, forKey: AccountSpace.nameKey)
     }
 
+    /// Takes the account's name from the server, so every device shows the same one. A
+    /// server without a name gets this device's.
+    func refreshName(_ account: CloudAccount) async {
+        let here = CloudProfile.cleaned(defaults.string(forKey: Self.nameKey) ?? "")
+        if let server = await account.profileName() {
+            if server != here { defaults.set(server, forKey: Self.nameKey) }
+        } else if !here.isEmpty {
+            await account.setProfileName(here)
+        }
+    }
+
     /// The name shown in Account and Home (`@AppStorage` in the account's settings).
     static let nameKey = "account.name"
 }
@@ -160,6 +171,7 @@ final class AccountSpaces {
             ReminderScheduler.shared.start(container: space.container, appModel: space.appModel)
             current = space
             space.sync.start()
+            Task { await space.refreshName(account) }
         } catch {
             failure = error.localizedDescription
         }

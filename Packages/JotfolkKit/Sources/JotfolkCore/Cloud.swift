@@ -361,3 +361,43 @@ public struct JotAllowance: Sendable, Equatable {
         return min(max(Double(limit - remaining) / Double(limit), 0), 1)
     }
 }
+
+/// The account's profile on the server; the app reads and writes its name, so it's the same
+/// on every device.
+public enum CloudProfile {
+    /// The longest name the server keeps.
+    public static let nameLimit = 80
+
+    public static func fetch(_ config: CloudConfig, accessToken: String, userID: String) -> URLRequest {
+        var components = URLComponents(url: config.url.appendingPathComponent("rest/v1/profiles"), resolvingAgainstBaseURL: false)!
+        components.percentEncodedQuery = "select=display_name&id=eq.\(userID.lowercased())"
+        var request = URLRequest(url: components.url!, timeoutInterval: 20)
+        request.setValue(config.publishableKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        return request
+    }
+
+    public static func setName(_ name: String, _ config: CloudConfig, accessToken: String, userID: String) -> URLRequest {
+        var request = fetch(config, accessToken: accessToken, userID: userID)
+        var components = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!
+        components.percentEncodedQuery = "id=eq.\(userID.lowercased())"
+        request.url = components.url
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        let body: JSONValue = ["display_name": .string(cleaned(name))]
+        request.httpBody = try? body.data()
+        return request
+    }
+
+    /// The name in `fetch`'s answer; `nil` if there's none.
+    public static func name(from data: Data) -> String? {
+        guard let name = (try? JSONValue(data: data))?.arrayValue?.first?["display_name"]?.stringValue else { return nil }
+        let clean = cleaned(name)
+        return clean.isEmpty ? nil : clean
+    }
+
+    public static func cleaned(_ name: String) -> String {
+        String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(nameLimit))
+    }
+}

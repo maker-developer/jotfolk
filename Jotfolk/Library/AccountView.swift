@@ -23,6 +23,8 @@ struct AccountView: View {
     @State private var showsImport = false
     @State private var isRestoring = false
     @State private var notificationsAllowed: Bool?
+    /// The name as last sent to the account.
+    @State private var sentName: String?
 
     private var owned: [MarketplaceItem] { store.items.filter(store.owns) }
     private var cloud: CloudAccount { CloudAccount.shared }
@@ -40,9 +42,7 @@ struct AccountView: View {
                             #if os(iOS)
                             .textContentType(.name)
                             #endif
-                        Text("Saved on this device")
-                            .font(.jfSecondary)
-                            .foregroundStyle(Theme.graphite)
+                            .submitLabel(.done)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, Theme.Space.m)
@@ -66,10 +66,9 @@ struct AccountView: View {
                     Button(role: .destructive) { showsDeleteAccount = true } label: {
                         Text("Delete Account")
                     }
-                } footer: {
-                    Text("Your pages and Jot's conversations sync across every iPhone, iPad and Mac where you sign in with this account.")
                 }
 
+                if Features.marketplace {
                 Section("Templates") {
                     NavigationLink {
                         OwnedTemplatesList()
@@ -96,6 +95,7 @@ struct AccountView: View {
                         row(.store, "Open Marketplace", detail: nil)
                     }
                 }
+                }
 
                 Section("App") {
                     Button { showsJotSettings = true } label: {
@@ -117,18 +117,18 @@ struct AccountView: View {
                     }
                 }
 
-                Section("On This Device") {
+                Section {
                     row(.fileText, "Pages", detail: "\(pages.filter { $0.kind != .row }.count)")
                     row(.layoutList, "Databases", detail: "\(pages.filter { $0.kind == .database }.count)")
                     Button { showsImport = true } label: {
                         row(.arrowDown, "Import Pages", detail: nil)
                     }
-                }
-
-                Section {
-                    row(.sparkle, "Version", detail: Self.version)
+                } header: {
+                    Text("Library")
                 } footer: {
-                    Text("Made with care by Jotfolk Studio.")
+                    Text(verbatim: "Jotfolk \(Self.version)")
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, Theme.Space.xl)
                 }
             }
             .scrollContentBackground(.hidden)
@@ -152,7 +152,17 @@ struct AccountView: View {
                     cloud.signOut()
                 }
             } message: {
-                Text("Your pages stay on this device, kept for when you sign in again with this account.")
+                Text("Your pages stay in your account.")
+            }
+            .task(id: name) {
+                // A second after the last letter typed, the name goes to the account.
+                guard let sentName else {
+                    self.sentName = name
+                    return
+                }
+                guard name != sentName, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+                self.sentName = name
+                await cloud.setProfileName(name)
             }
             .task {
                 let settings = await UNUserNotificationCenter.current().notificationSettings()
@@ -213,7 +223,7 @@ private struct SyncStatusRow: View {
                 String(localized: "Getting ready to sync…")
             }
         case .syncing: String(localized: "Syncing…")
-        case .offline: String(localized: "Offline. Your changes go up when you're back online.")
+        case .offline: String(localized: "Offline")
         case .failed(let message): String(localized: "Couldn't sync: \(message)")
         }
     }

@@ -106,8 +106,10 @@ struct NotificationsView: View {
         }
         .onAppear {
             // Keep what was new when the bell opened, then mark it seen.
-            news = store.unseenNews
-            store.markNewsSeen()
+            if Features.marketplace {
+                news = store.unseenNews
+                store.markNewsSeen()
+            }
         }
         .task {
             let settings = await UNUserNotificationCenter.current().notificationSettings()
@@ -170,7 +172,7 @@ struct NotificationBadge {
             guard let day = block.dueDay, day <= today, let page = block.page else { return false }
             return !page.isTrashed
         }.count
-        return due + store.unseenNews.count
+        return due + (Features.marketplace ? store.unseenNews.count : 0)
     }
 }
 

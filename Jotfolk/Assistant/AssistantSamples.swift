@@ -1,7 +1,7 @@
 import Foundation
 import JotfolkCore
 
-/// A sample conversation, added once to Jot's saved conversations, that shows what Jot can ask:
+/// Not added anymore (see `removeSeeded`). A sample conversation, once added to Jot's saved conversations, that shows what Jot can ask:
 /// a short form, options to tap and a permission, with the tokens each answer used. It opens
 /// from Jot's Recent list and can be continued like any other. Written in Spanish, like the
 /// sample pages.
@@ -9,6 +9,20 @@ enum AssistantSamples {
     static let interactiveKey = "jotfolk.didSeedSamples.assistantQuestions.v1"
 
     static let quizKey = "jotfolk.didSeedSamples.assistantQuiz.v1"
+
+    /// The sample conversations earlier versions added.
+    static let seededIDs = [
+        UUID(uuidString: "6A0F0C1E-0000-4000-8000-0000000002A1")!,
+        UUID(uuidString: "6A0F0C1E-0000-4000-8000-0000000002A2")!,
+    ]
+
+    /// Samples are no longer added: Jot's list shows only real conversations. Removes those
+    /// an earlier version added (here, or synced from another device).
+    static func removeSeeded(from store: ConversationStore) {
+        for id in seededIDs where store.load(id) != nil {
+            store.delete(id)
+        }
+    }
 
     static func seedIfNeeded(in store: ConversationStore, defaults: UserDefaults = .standard) {
         // Just behind the newest real conversation, so the one the person left stays on top.

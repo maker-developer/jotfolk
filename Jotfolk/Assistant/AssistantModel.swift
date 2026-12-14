@@ -233,7 +233,7 @@ final class AssistantModel {
         self.defaults = defaults
         usageLedger = Self.loadLedger(from: defaults)
         Self.forgetOwnKeys()
-        AssistantSamples.seedIfNeeded(in: store, defaults: defaults)
+        AssistantSamples.removeSeeded(from: store)
         // Jot opens where the person left it: the last conversation comes back.
         conversations = store.summaries()
         if let last = conversations.first, let saved = store.load(last.id) {

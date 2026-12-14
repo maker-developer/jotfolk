@@ -21,7 +21,7 @@ struct DeleteAccountSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("This deletes your Jotfolk account and everything it keeps: your pages on this device, Jot's conversations, your templates and your daily allowance. It can't be undone.")
+                    Text("This deletes your account and everything in it: your pages, Jot's conversations and your templates. It can't be undone.")
                         .foregroundStyle(Theme.ink)
                     if let email = CloudAccount.shared.email {
                         LabeledContent("Account") {

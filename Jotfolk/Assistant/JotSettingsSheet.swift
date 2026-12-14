@@ -2,8 +2,9 @@ import SwiftUI
 import JotfolkCore
 import JotfolkDesign
 
-/// Jot's settings: what's left of today's allowance, and how many tokens Jot has used. Jot
-/// talks only to Jotfolk's server, so there is nothing to set up.
+/// Jot's settings: what's left of today's allowance. Jot talks only to Jotfolk's server, so
+/// there is nothing to set up. (A per-device token counter, `UsageSection`, is kept but not
+/// shown: the allowance is what counts.)
 struct JotSettingsSheet: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.dismiss) private var dismiss
@@ -12,7 +13,6 @@ struct JotSettingsSheet: View {
         NavigationStack {
             Form {
                 AllowanceSection()
-                UsageSection(assistant: appModel.assistant)
             }
             .formStyle(.grouped)
             .navigationTitle(Text("Jot Settings"))
@@ -62,8 +62,6 @@ private struct AllowanceSection: View {
             }
         } header: {
             Text("Daily Allowance")
-        } footer: {
-            Text("Included with your account. Tokens are what Jot reads and writes; the allowance renews every day.")
         }
         .task { await account.refreshAllowance() }
     }

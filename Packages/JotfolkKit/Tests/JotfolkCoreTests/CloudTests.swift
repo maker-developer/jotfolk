@@ -200,4 +200,17 @@ struct CloudTests {
         #expect(request.url?.absoluteString == "https://xpwcibtudsdzpactqxzl.supabase.co/rest/v1/rpc/my_jot_allowance")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok")
     }
+
+    @Test func profileNameRoundTrip() throws {
+        let id = "6A0F0C1E-0000-4000-8000-000000000101"
+        let fetch = CloudProfile.fetch(.jotfolk, accessToken: "tok", userID: id)
+        #expect(fetch.url?.absoluteString == "https://xpwcibtudsdzpactqxzl.supabase.co/rest/v1/profiles?select=display_name&id=eq.6a0f0c1e-0000-4000-8000-000000000101")
+        let save = CloudProfile.setName("  Roberto  ", .jotfolk, accessToken: "tok", userID: id)
+        #expect(save.httpMethod == "PATCH")
+        #expect(save.url?.query == "id=eq.6a0f0c1e-0000-4000-8000-000000000101")
+        #expect(try JSONValue(data: try #require(save.httpBody))["display_name"] == "Roberto")
+        #expect(CloudProfile.name(from: Data(#"[{"display_name":"Ana"}]"#.utf8)) == "Ana")
+        #expect(CloudProfile.name(from: Data(#"[{"display_name":null}]"#.utf8)) == nil)
+        #expect(CloudProfile.name(from: Data("[]".utf8)) == nil)
+    }
 }

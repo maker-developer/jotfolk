@@ -84,7 +84,7 @@ struct RootView: View {
                 switch arguments[index + 1] {
                 case "today": appModel.tab = .today
                 case "pages": appModel.tab = .pages
-                case "marketplace": appModel.tab = .marketplace
+                case "marketplace" where Features.marketplace: appModel.tab = .marketplace
                 case "search": appModel.tab = .search
                 default: break
                 }
@@ -195,12 +195,14 @@ private struct AppTabs: View {
                 Label { Text("Pages") } icon: { Glyph.fileText.image(size: Theme.Icon.l) }
             }
 
-            Tab(value: AppTab.marketplace) {
-                NavigationStack {
-                    MarketplaceView()
+            if Features.marketplace {
+                Tab(value: AppTab.marketplace) {
+                    NavigationStack {
+                        MarketplaceView()
+                    }
+                } label: {
+                    Label { Text("Marketplace") } icon: { Glyph.store.image(size: Theme.Icon.l) }
                 }
-            } label: {
-                Label { Text("Marketplace") } icon: { Glyph.store.image(size: Theme.Icon.l) }
             }
 
             Tab(value: AppTab.search, role: .search) {

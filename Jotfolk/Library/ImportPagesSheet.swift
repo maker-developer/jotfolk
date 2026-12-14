@@ -94,7 +94,7 @@ struct ImportPagesSheet: View {
                 Text("Bring your pages")
                     .jfText(.heading1)
                     .foregroundStyle(Theme.ink)
-                Text("From an export in Markdown & CSV: pages and subpages, databases with their columns and rows, to-dos, tables, equations, pictures and files.")
+                Text("From an export in Markdown & CSV, with subpages, databases and files.")
                     .font(.jfBody)
                     .foregroundStyle(Theme.ink2)
             }
@@ -113,9 +113,6 @@ struct ImportPagesSheet: View {
                 }
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
-                Text("A folder you already unzipped works too. Your pages appear in the Pages list, with their subpages inside.")
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
             }
         }
     }
@@ -138,7 +135,7 @@ struct ImportPagesSheet: View {
             } else {
                 ProgressView()
             }
-            Text("Keep Jotfolk open. You can stop at any time and nothing is left half done.")
+            Text("Keep Jotfolk open.")
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
                 .multilineTextAlignment(.center)
@@ -192,10 +189,6 @@ struct ImportPagesSheet: View {
                         .padding(.top, Theme.Space.s)
                 }
                 .frame(maxWidth: .infinity)
-
-                Text("Tip: ask Jot to summarize a page, make a quiz from your notes or find something across everything you brought.")
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
             }
         }
     }

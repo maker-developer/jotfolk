@@ -162,6 +162,23 @@ final class CloudAccount {
         endSession()
     }
 
+    // MARK: - Name
+
+    /// The account's name on the server, if it has one (`nil` offline, too).
+    func profileName() async -> String? {
+        guard let userID = session?.userID, let token = try? await accessToken() else { return nil }
+        guard let (data, response) = try? await URLSession.shared.data(for: CloudProfile.fetch(config, accessToken: token, userID: userID)),
+              (response as? HTTPURLResponse)?.statusCode == 200
+        else { return nil }
+        return CloudProfile.name(from: data)
+    }
+
+    /// Saves the account's name on the server, for its other devices.
+    func setProfileName(_ name: String) async {
+        guard let userID = session?.userID, let token = try? await accessToken() else { return }
+        _ = try? await URLSession.shared.data(for: CloudProfile.setName(name, config, accessToken: token, userID: userID))
+    }
+
     // MARK: - Allowance
 
     /// Asks the server what's left of today's allowance.

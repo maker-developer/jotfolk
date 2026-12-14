@@ -811,16 +811,6 @@
         }
       }
     },
-    "Saved on this device": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guardado en este dispositivo"
-          }
-        }
-      }
-    },
     "Search": {
       "localizations": {
         "es": {
@@ -2787,16 +2777,6 @@
         }
       }
     },
-    "Made with care by Jotfolk Studio.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hecho con cariño por Jotfolk Studio."
-          }
-        }
-      }
-    },
     "Make Taller": {
       "localizations": {
         "es": {
@@ -3343,16 +3323,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Activadas"
-          }
-        }
-      }
-    },
-    "On This Device": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En este dispositivo"
           }
         }
       }
@@ -4273,16 +4243,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Valor"
-          }
-        }
-      }
-    },
-    "Version": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Versión"
           }
         }
       }
@@ -5719,16 +5679,6 @@
         }
       }
     },
-    "Keep Jotfolk open. You can stop at any time and nothing is left half done.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantén Jotfolk abierto. Puedes detenerlo cuando quieras y no queda nada a medias."
-          }
-        }
-      }
-    },
     "Import undone": {
       "localizations": {
         "es": {
@@ -5789,16 +5739,6 @@
         }
       }
     },
-    "Tip: ask Jot to summarize a page, make a quiz from your notes or find something across everything you brought.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consejo: pídele a Jot que resuma una página, que te haga un examen con tus apuntes o que encuentre algo entre todo lo que trajiste."
-          }
-        }
-      }
-    },
     "That didn't work": {
       "localizations": {
         "es": {
@@ -5839,16 +5779,6 @@
         }
       }
     },
-    "From an export in Markdown & CSV: pages and subpages, databases with their columns and rows, to-dos, tables, equations, pictures and files.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desde una exportación en Markdown y CSV: páginas y subpáginas, bases de datos con sus columnas y filas, tareas, tablas, ecuaciones, imágenes y archivos."
-          }
-        }
-      }
-    },
     "Export your pages as **Markdown & CSV**, with subpages.": {
       "localizations": {
         "es": {
@@ -5865,16 +5795,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Guarda el .zip en Archivos."
-          }
-        }
-      }
-    },
-    "A folder you already unzipped works too. Your pages appear in the Pages list, with their subpages inside.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "También sirve una carpeta ya descomprimida. Tus páginas aparecen en la lista de páginas, con sus subpáginas dentro."
           }
         }
       }
@@ -6039,16 +5959,6 @@
         }
       }
     },
-    "Included with your account. Tokens are what Jot reads and writes; the allowance renews every day.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Incluido con tu cuenta. Los tokens son lo que Jot lee y escribe; el margen se renueva cada día."
-          }
-        }
-      }
-    },
     "Check your email": {
       "localizations": {
         "es": {
@@ -6179,16 +6089,6 @@
         }
       }
     },
-    "Your pages are saved on this device. Your account lets Jot help you, and soon keeps your pages in sync across iPhone, iPad and Mac.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus páginas se guardan en este dispositivo. Tu cuenta permite que Jot te ayude y, muy pronto, mantendrá tus páginas sincronizadas entre iPhone, iPad y Mac."
-          }
-        }
-      }
-    },
     "Jot's answer came back empty. Try again.": {
       "localizations": {
         "es": {
@@ -6309,16 +6209,6 @@
         }
       }
     },
-    "Your pages stay on this device, kept for when you sign in again with this account.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus páginas se quedan en este dispositivo, guardadas para cuando vuelvas a entrar con esta cuenta."
-          }
-        }
-      }
-    },
     "DELETE": {
       "localizations": {
         "es": {
@@ -6345,16 +6235,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escribe %@ para confirmar"
-          }
-        }
-      }
-    },
-    "This deletes your Jotfolk account and everything it keeps: your pages on this device, Jot's conversations, your templates and your daily allowance. It can't be undone.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esto borra tu cuenta de Jotfolk y todo lo que guarda: tus páginas en este dispositivo, las conversaciones con Jot, tus plantillas y tu margen diario. No se puede deshacer."
           }
         }
       }
@@ -6409,32 +6289,12 @@
         }
       }
     },
-    "Offline. Your changes go up when you're back online.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sin conexión. Tus cambios se suben cuando vuelvas a tener conexión."
-          }
-        }
-      }
-    },
     "Couldn't sync: %@": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "No se pudo sincronizar: %@"
-          }
-        }
-      }
-    },
-    "Your pages and Jot's conversations sync across every iPhone, iPad and Mac where you sign in with this account.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus páginas y tus conversaciones con Jot se sincronizan en cada iPhone, iPad y Mac donde entres con esta cuenta."
           }
         }
       }
@@ -6499,12 +6359,72 @@
         }
       }
     },
-    "Another device changed the same words at the same time. This is its version.": {
+    "Library": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Otro dispositivo cambió las mismas palabras a la vez. Esta es su versión."
+            "value": "Biblioteca"
+          }
+        }
+      }
+    },
+    "Your pages stay in your account.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus páginas siguen en tu cuenta."
+          }
+        }
+      }
+    },
+    "Offline": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin conexión"
+          }
+        }
+      }
+    },
+    "From an export in Markdown & CSV, with subpages, databases and files.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desde una exportación en Markdown y CSV, con subpáginas, bases de datos y archivos."
+          }
+        }
+      }
+    },
+    "Keep Jotfolk open.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén Jotfolk abierto."
+          }
+        }
+      }
+    },
+    "This deletes your account and everything in it: your pages, Jot's conversations and your templates. It can't be undone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto elimina tu cuenta y todo lo que contiene: tus páginas, las conversaciones con Jot y tus plantillas. No se puede deshacer."
+          }
+        }
+      }
+    },
+    "Version from another edit made at the same time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versión de otra edición hecha al mismo tiempo."
           }
         }
       }

@@ -69,9 +69,6 @@ struct SidebarView: View {
                 .listStyle(.sidebar)
                 .searchable(text: $searchText, placement: .sidebar, prompt: Text("Search"))
                 .navigationTitle("Jotfolk")
-                .safeAreaInset(edge: .bottom) {
-                    StorageStatus()
-                }
         case .tab:
             list
                 .listStyle(.plain)
@@ -98,12 +95,14 @@ struct SidebarView: View {
                             GlyphIcon(.calendarCheck, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
                         }
                         .tag(SidebarItem.today)
-                        Label {
-                            Text("Marketplace")
-                        } icon: {
-                            GlyphIcon(.store, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
+                        if Features.marketplace {
+                            Label {
+                                Text("Marketplace")
+                            } icon: {
+                                GlyphIcon(.store, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
+                            }
+                            .tag(SidebarItem.marketplace)
                         }
-                        .tag(SidebarItem.marketplace)
                     }
                 }
 
@@ -144,11 +143,6 @@ struct SidebarView: View {
                         GlyphIcon(.trash, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
                     }
                     .tag(SidebarItem.trash)
-                } footer: {
-                    if mode == .tab {
-                        StorageStatus(mode: .tab)
-                            .padding(.top, Theme.Space.l)
-                    }
                 }
             } else {
                 Section("Results") {
@@ -244,24 +238,5 @@ struct PageMenuItems: View {
         Button { actions.move(page) } label: { Label("Move To…", glyph: .arrowRight) }
         Divider()
         Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", glyph: .trash) }
-    }
-}
-
-/// Where the data lives. Shows iCloud status once sync is turned on.
-private struct StorageStatus: View {
-    var mode: SidebarView.Mode = .sidebar
-
-    var body: some View {
-        HStack(spacing: Theme.Space.s) {
-            Circle()
-                .fill(Color(red: 0.19, green: 0.64, blue: 0.42))
-                .frame(width: 7, height: 7)
-            Text("Saved on this device")
-                .font(.caption)
-                .foregroundStyle(Theme.graphite)
-            Spacer()
-        }
-        .padding(.horizontal, mode == .sidebar ? Theme.Space.l : 0)
-        .padding(.vertical, Theme.Space.s)
     }
 }

@@ -417,14 +417,18 @@ struct PageView: View {
                     }
                 }
                 if page.kind == .document {
-                    Menu {
+                    if Features.ownTemplates {
+                        Menu {
+                            Button { isShowingTemplates = true } label: { Label("Use a Template…", glyph: .layout) }
+                            Button {
+                                templateName = page.title
+                                isSavingTemplate = true
+                            } label: { Label("Save as Template", glyph: .bookmark) }
+                        } label: {
+                            Label("Templates", glyph: .layout)
+                        }
+                    } else {
                         Button { isShowingTemplates = true } label: { Label("Use a Template…", glyph: .layout) }
-                        Button {
-                            templateName = page.title
-                            isSavingTemplate = true
-                        } label: { Label("Save as Template", glyph: .bookmark) }
-                    } label: {
-                        Label("Templates", glyph: .layout)
                     }
                 }
                 Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }

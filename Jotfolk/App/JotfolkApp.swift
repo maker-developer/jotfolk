@@ -68,6 +68,7 @@ struct SignInGate: View {
                 Task {
                     await account.renewIfNeeded()
                     spaces.current?.sync.resume()
+                    await spaces.current?.refreshName(account)
                 }
             case .background:
                 spaces.current?.sync.pause()

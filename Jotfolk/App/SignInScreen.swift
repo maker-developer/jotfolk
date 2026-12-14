@@ -55,16 +55,6 @@ struct SignInScreen: View {
             .animation(Theme.Motion.quick, value: error)
         }
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom) {
-            Text("Your pages are saved on this device. Your account lets Jot help you, and soon keeps your pages in sync across iPhone, iPad and Mac.")
-                .font(.jfLabel)
-                .foregroundStyle(Theme.graphite)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 440)
-                .padding(.horizontal, Theme.Space.xl)
-                .padding(.bottom, Theme.Space.l)
-                .frame(maxWidth: .infinity)
-        }
         .background(Theme.page)
         .tint(Theme.accent)
         #if os(macOS)

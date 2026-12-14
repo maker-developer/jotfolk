@@ -314,6 +314,6 @@ private struct ConflictCopyLabel: View {
         .padding(.vertical, Theme.Space.xs)
         .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Another device changed the same words at the same time. This is its version."))
+        .accessibilityLabel(Text("Version from another edit made at the same time."))
     }
 }
