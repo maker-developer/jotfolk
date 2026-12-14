@@ -308,9 +308,16 @@ struct PropertyValueEditor: View {
             isPickingDate = true
         } label: {
             if let date = value.date {
-                Text(date, format: .dateTime.day().month(.abbreviated).year())
-                    .font(compact ? .jfSecondary : .jfBody)
-                    .foregroundStyle(Theme.ink)
+                HStack(spacing: 4) {
+                    Text(date, format: .dateTime.day().month(.abbreviated).year())
+                    if let end = value.dateEnd {
+                        Text(verbatim: "→").foregroundStyle(Theme.graphite)
+                        Text(end, format: .dateTime.day().month(.abbreviated).year())
+                    }
+                }
+                .font(compact ? .jfSecondary : .jfBody)
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
             } else {
                 empty
             }
@@ -321,12 +328,34 @@ struct PropertyValueEditor: View {
                 DatePicker("Date", selection: Binding(get: { value.date ?? .now }, set: { date in set { $0.date = date } }), displayedComponents: .date)
                     .datePickerStyle(.graphical)
                     .labelsHidden()
+                Toggle(isOn: Binding(
+                    get: { value.dateEnd != nil },
+                    set: { on in
+                        set { next in
+                            let start = next.date ?? Calendar.current.startOfDay(for: .now)
+                            next.date = start
+                            next.dateEnd = on ? Calendar.current.date(byAdding: .day, value: 1, to: start) : nil
+                        }
+                    }
+                )) {
+                    Text("End Date")
+                }
+                .font(.jfSecondary)
+                if let end = value.dateEnd {
+                    DatePicker(
+                        "Ends",
+                        selection: Binding(get: { end }, set: { date in set { $0.dateEnd = date } }),
+                        in: (value.date ?? .distantPast)...,
+                        displayedComponents: .date
+                    )
+                    .font(.jfSecondary)
+                }
                 HStack {
                     Button("Today") { set { $0.date = Calendar.current.startOfDay(for: .now) } }
                     Spacer()
                     if value.date != nil {
                         Button("Clear", role: .destructive) {
-                            set { $0.date = nil }
+                            set { $0.date = nil; $0.dateEnd = nil }
                             isPickingDate = false
                         }
                     }

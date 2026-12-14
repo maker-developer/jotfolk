@@ -21,6 +21,7 @@ public enum SampleContent {
     static let assistantKey = "jotfolk.didSeedSamples.assistant.v1"
     static let studyPlanKey = "jotfolk.didSeedSamples.studyPlan.v1"
     static let groupsKey = "jotfolk.didSeedSamples.groups.v1"
+    static let roadmapKey = "jotfolk.didSeedSamples.roadmap.v1"
 
     enum IDs {
         static let start = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000101")!
@@ -34,9 +35,10 @@ public enum SampleContent {
         static let handNotes = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000109")!
         static let assistant = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010A")!
         static let studyPlan = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010B")!
+        static let roadmap = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010C")!
 
         /// Every sample that starts a tree of pages.
-        static let all = [start, medicine, work, week, classTasks, launchTasks, reminders, repeats, handNotes, assistant, studyPlan]
+        static let all = [start, medicine, work, week, classTasks, launchTasks, reminders, repeats, handNotes, assistant, studyPlan, roadmap]
     }
 
     /// Creates the sample pages once per install, then any add-on samples this install
@@ -98,6 +100,13 @@ public enum SampleContent {
         if !defaults.bool(forKey: groupsKey) {
             seedGroups(using: repository)
             defaults.set(true, forKey: groupsKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: roadmapKey) {
+            if repository.page(with: IDs.roadmap) == nil {
+                seedRoadmap(using: repository, today: .now)
+            }
+            defaults.set(true, forKey: roadmapKey)
             changed = true
         }
         if changed { try? context.save() }
@@ -397,6 +406,49 @@ public enum SampleContent {
             repository.addRow(to: subjects, title: title, values: [
                 exam.uuid: CellValue(date: day(offset)),
                 related.uuid: CellValue(related: rows.map(\.uuid)),
+            ])
+        }
+    }
+
+    /// A work project's roadmap: tasks with date ranges, shown first as a timeline.
+    @MainActor
+    static func seedRoadmap(using repository: PageRepository, today: Date, calendar: Calendar = .current) {
+        let page = repository.createPage(title: "Hoja de ruta · Rediseño web", icon: "chart-gantt", uuid: IDs.roadmap)
+        let names = DatabaseNames(
+            status: "Estado", notStarted: "Sin empezar", inProgress: "En curso", done: "Hecho",
+            date: "Fechas", table: "Tabla", board: "Tablero"
+        )
+        let w = Writer(page: page, repository: repository)
+        w.add(.callout, "Mantén pulsada una barra y arrástrala para moverla; tira de su borde derecho para cambiar cuándo termina.", marks: [("Mantén pulsada", .bold)])
+        let (_, tasksPage) = repository.insertDatabase(in: page, after: page.orderedBlocks.last, names: names)
+        repository.rename(tasksPage, to: "Tareas")
+        guard let tasks = tasksPage.database,
+              let status = tasks.orderedProperties.first(where: { $0.type == .status }),
+              let dates = tasks.orderedProperties.first(where: { $0.type == .date }) else { return }
+        let owner = repository.addProperty("Responsable", type: .text, to: tasks)
+        let timeline = repository.addView("Cronograma", type: .timeline, to: tasks)
+        timeline.sortKey = FractionalIndex.key(before: tasks.orderedViews.first?.sortKey)
+        var config = timeline.settings
+        config.timelineScale = .month
+        timeline.settings = config
+
+        let options = status.settings.options
+        func day(_ offset: Int) -> Date {
+            calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: today)) ?? today
+        }
+        let rows: [(String, Int, Int?, StatusGroup, String)] = [
+            ("Entrevistas con usuarios", -12, -6, .done, "Lucía"),
+            ("Arquitectura de la información", -5, 1, .inProgress, "Marcos"),
+            ("Diseño visual", 0, 9, .inProgress, "Lucía"),
+            ("Prototipo navegable", 6, 12, .toDo, "Marcos"),
+            ("Pruebas con usuarios", 13, 17, .toDo, "Ana"),
+            ("Lanzamiento", 21, nil, .toDo, "Equipo"),
+        ]
+        for (title, start, end, group, person) in rows {
+            repository.addRow(to: tasks, title: title, values: [
+                status.uuid: CellValue(optionIDs: options.first { $0.group == group }.map { [$0.id] } ?? []),
+                dates.uuid: CellValue(date: day(start), dateEnd: end.map(day)),
+                owner.uuid: CellValue(text: person),
             ])
         }
     }

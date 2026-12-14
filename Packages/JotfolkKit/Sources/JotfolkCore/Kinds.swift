@@ -111,6 +111,7 @@ public enum DatabaseViewType: String, CaseIterable, Codable, Sendable {
     case calendar
     case gallery
     case list
+    case timeline
 }
 
 /// The paper drawn behind a handwriting canvas.

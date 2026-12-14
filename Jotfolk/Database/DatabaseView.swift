@@ -29,6 +29,8 @@ struct DatabaseView: View {
                     DatabaseBoard(database: database, view: view, rows: rows, onOpen: open)
                 } else if let view, view.type == .calendar {
                     DatabaseCalendar(database: database, view: view, rows: rows, onOpen: open)
+                } else if let view, view.type == .timeline {
+                    DatabaseTimeline(database: database, view: view, rows: rows, onOpen: open)
                 } else if let view, view.type == .gallery {
                     DatabaseGallery(database: database, view: view, rows: compact ? Array(rows.prefix(Self.compactLimit)) : rows, onOpen: open)
                 } else if let view, view.type == .list {

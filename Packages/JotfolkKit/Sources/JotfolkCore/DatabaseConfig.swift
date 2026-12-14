@@ -181,6 +181,72 @@ public enum Rollup {
     }
 }
 
+/// How much time a timeline shows across.
+public enum TimelineScale: String, CaseIterable, Codable, Sendable {
+    case week, month, quarter
+
+    /// The width of a day, in points.
+    public var dayWidth: Double {
+        switch self {
+        case .week: 48
+        case .month: 18
+        case .quarter: 7
+        }
+    }
+}
+
+/// Where rows sit on a timeline: whole days, start and end included.
+public struct TimelineSpan: Equatable, Sendable {
+    public var start: Date
+    public var end: Date
+
+    /// A row's span from its start and end dates; an end before the start, or none, makes a
+    /// one-day span.
+    public init?(start: Date?, end: Date?, calendar: Calendar = .current) {
+        guard let start else { return nil }
+        let first = calendar.startOfDay(for: start)
+        let last = end.map { calendar.startOfDay(for: $0) } ?? first
+        self.start = first
+        self.end = max(first, last)
+    }
+
+    /// How many days the span covers, at least one.
+    public func days(calendar: Calendar = .current) -> Int {
+        (calendar.dateComponents([.day], from: start, to: end).day ?? 0) + 1
+    }
+
+    /// Days from `origin` to the start.
+    public func offset(from origin: Date, calendar: Calendar = .current) -> Int {
+        calendar.dateComponents([.day], from: calendar.startOfDay(for: origin), to: start).day ?? 0
+    }
+
+    /// The span moved by whole days, keeping its length.
+    public func moved(by days: Int, calendar: Calendar = .current) -> TimelineSpan {
+        var span = self
+        span.start = calendar.date(byAdding: .day, value: days, to: start) ?? start
+        span.end = calendar.date(byAdding: .day, value: days, to: end) ?? end
+        return span
+    }
+
+    /// The span with its end moved by whole days; it never ends before it starts.
+    public func resized(by days: Int, calendar: Calendar = .current) -> TimelineSpan {
+        var span = self
+        span.end = max(start, calendar.date(byAdding: .day, value: days, to: end) ?? end)
+        return span
+    }
+
+    /// The days a timeline shows for `spans`: from a little before the earliest (or before
+    /// `today`) to a little after the latest, whichever is wider.
+    public static func window(for spans: [TimelineSpan], today: Date, calendar: Calendar = .current) -> (start: Date, days: Int) {
+        let day = calendar.startOfDay(for: today)
+        let first = min(spans.map(\.start).min() ?? day, day)
+        let last = max(spans.map(\.end).max() ?? day, day)
+        let start = calendar.date(byAdding: .day, value: -14, to: first) ?? first
+        let end = calendar.date(byAdding: .day, value: 60, to: last) ?? last
+        return (start, (calendar.dateComponents([.day], from: start, to: end).day ?? 0) + 1)
+    }
+}
+
 /// How wide the groups of rows grouped by a date are.
 public enum DateGrouping: String, CaseIterable, Codable, Sendable {
     case day, week, month, year
@@ -316,6 +382,10 @@ public struct ViewConfig: Codable, Equatable, Sendable {
     public var calculations: [String: RollupFunction]?
     /// Tables and lists grouped by a date: how wide each group is.
     public var dateGrouping: DateGrouping?
+    /// Timelines: the date property where bars end (`nil` = the end of the start date's range).
+    public var endProperty: UUID?
+    /// Timelines: how zoomed in they are.
+    public var timelineScale: TimelineScale?
 
     public func calculation(for property: UUID) -> RollupFunction? {
         calculations?[property.uuidString]
@@ -345,6 +415,7 @@ public struct ViewConfig: Codable, Equatable, Sendable {
         if groupBy == property { groupBy = nil }
         if dateProperty == property { dateProperty = nil }
         setCalculation(nil, for: property)
+        if endProperty == property { endProperty = nil }
     }
 }
 
@@ -353,6 +424,8 @@ public struct CellValue: Equatable, Sendable {
     public var text = ""
     public var number: Double?
     public var date: Date?
+    /// Dates: where a range ends (`nil` = a single day).
+    public var dateEnd: Date?
     public var bool = false
     public var optionIDs: [String] = []
     public var url = ""
@@ -363,12 +436,13 @@ public struct CellValue: Equatable, Sendable {
     public var result: FormulaValue?
 
     public init(
-        text: String = "", number: Double? = nil, date: Date? = nil, bool: Bool = false,
+        text: String = "", number: Double? = nil, date: Date? = nil, dateEnd: Date? = nil, bool: Bool = false,
         optionIDs: [String] = [], url: String = "", related: [UUID] = [], result: FormulaValue? = nil
     ) {
         self.text = text
         self.number = number
         self.date = date
+        self.dateEnd = dateEnd
         self.bool = bool
         self.optionIDs = optionIDs
         self.url = url
@@ -427,7 +501,11 @@ public struct CellValue: Equatable, Sendable {
         case nil, .text: return text
         case .url: return url
         case .number: return number.map { $0.formatted() } ?? ""
-        case .date: return date.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? ""
+        case .date:
+            guard let date else { return "" }
+            let start = date.formatted(date: .abbreviated, time: .omitted)
+            guard let dateEnd else { return start }
+            return start + " → " + dateEnd.formatted(date: .abbreviated, time: .omitted)
         case .checkbox: return bool ? "✓" : ""
         case .select, .status, .multiSelect:
             return optionIDs.compactMap { id in options.first { $0.id == id }?.name }.joined(separator: ", ")

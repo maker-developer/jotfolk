@@ -297,7 +297,7 @@ extension PageRepository {
             return CellValue()
         }
         return CellValue(
-            text: stored.text, number: stored.number, date: stored.date, bool: stored.bool,
+            text: stored.text, number: stored.number, date: stored.date, dateEnd: stored.dateEnd, bool: stored.bool,
             optionIDs: stored.optionIDs, url: stored.url, related: stored.relatedPageUUIDs
         )
     }
@@ -417,6 +417,8 @@ extension PageRepository {
         stored.text = property.type == .relation || property.type == .uniqueID ? "" : value.text
         stored.number = value.number
         stored.date = value.date
+        // A range ends no earlier than it starts, and only dates have one.
+        stored.dateEnd = property.type == .date ? value.dateEnd.flatMap { end in value.date.map { max(end, $0) } } : nil
         stored.bool = value.bool
         stored.optionIDs = property.type == .select || property.type == .status
             ? Array(value.optionIDs.prefix(1)) : value.optionIDs
@@ -552,6 +554,30 @@ extension PageRepository {
         if id != DatabaseField.title, property == nil { return .empty }
         let values = rows.map { row in property == nil ? CellValue(text: row.title) : value(of: id, in: row) }
         return Rollup.compute(function, values: values, type: property?.type, options: property?.settings.options ?? [])
+    }
+
+    /// Where a row sits on a timeline: from its `start` date to `end`'s date, or to the end
+    /// of `start`'s range when `end` is `nil`.
+    public func span(of row: Page, start: PropertyDefinition, end: PropertyDefinition?) -> TimelineSpan? {
+        let first = value(of: start.uuid, in: row)
+        let last = end.map { value(of: $0.uuid, in: row).date } ?? first.dateEnd
+        return TimelineSpan(start: first.date, end: last)
+    }
+
+    /// Moves a row on a timeline: writes the span's start and end back where they came from.
+    /// A one-day span on a single date property clears its end.
+    public func setSpan(_ span: TimelineSpan, of row: Page, start: PropertyDefinition, end: PropertyDefinition?) {
+        var first = value(of: start.uuid, in: row)
+        first.date = span.start
+        if let end {
+            setValue(first, for: start, in: row)
+            var last = value(of: end.uuid, in: row)
+            last.date = span.end
+            setValue(last, for: end, in: row)
+        } else {
+            first.dateEnd = span.end > span.start ? span.end : nil
+            setValue(first, for: start, in: row)
+        }
     }
 
     /// The database's rows as a table (title, then each property), for export.

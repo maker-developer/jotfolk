@@ -36,7 +36,7 @@ struct ViewSettingsSheet: View {
                     filtersSection
                     sortsSection
                     if [.board, .table, .list].contains(view.type) { groupSection }
-                    if view.type == .calendar { dateSection }
+                    if view.type == .calendar || view.type == .timeline { dateSection }
                     propertiesSection
                 }
                 .listRowBackground(Theme.paper)
@@ -161,12 +161,21 @@ struct ViewSettingsSheet: View {
     private var dateSection: some View {
         Section("Show By") {
             let dates = database.orderedProperties.filter { $0.type == .date }
-            Picker("Date", selection: Binding(
-                get: { config.dateProperty ?? dates.first?.uuid },
+            let start = config.dateProperty ?? dates.first?.uuid
+            Picker(view.type == .timeline ? "Start" : "Date", selection: Binding(
+                get: { start },
                 set: { id in update { $0.dateProperty = id } }
             )) {
                 ForEach(dates) { property in
                     Text(property.name).tag(UUID?.some(property.uuid))
+                }
+            }
+            if view.type == .timeline {
+                Picker("End", selection: Binding(get: { config.endProperty }, set: { id in update { $0.endProperty = id } })) {
+                    Text("Same Date’s End").tag(UUID?.none)
+                    ForEach(dates.filter { $0.uuid != start }) { property in
+                        Text(property.name).tag(UUID?.some(property.uuid))
+                    }
                 }
             }
         }

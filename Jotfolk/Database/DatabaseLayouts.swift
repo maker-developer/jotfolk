@@ -11,6 +11,7 @@ extension DatabaseViewType {
         case .calendar: "Calendar"
         case .gallery: "Gallery"
         case .list: "List"
+        case .timeline: "Timeline"
         }
     }
 
@@ -21,6 +22,7 @@ extension DatabaseViewType {
         case .calendar: String(localized: "Calendar")
         case .gallery: String(localized: "Gallery")
         case .list: String(localized: "List")
+        case .timeline: String(localized: "Timeline")
         }
     }
 
@@ -31,6 +33,7 @@ extension DatabaseViewType {
         case .calendar: .calendar
         case .gallery: .grid
         case .list: .list
+        case .timeline: .chartGantt
         }
     }
 }
@@ -220,7 +223,7 @@ private struct DayItem: Identifiable {
 }
 
 /// The rows of one day (or with no date), with a button to add one there.
-private struct DaySheet: View {
+struct DaySheet: View {
     let database: Database
     let property: PropertyDefinition
     let day: Date?
