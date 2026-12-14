@@ -35,6 +35,8 @@ struct PageView: View {
     }
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
+    /// The account's live channel: which other devices show this page.
+    private var live: LiveSync? { AccountSpaces.shared.current?.sync.live }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -56,10 +58,17 @@ struct PageView: View {
                     .padding(.top, page.coverAssetUUID == nil ? Theme.Space.xl : Theme.Space.l)
                     .padding(.bottom, Theme.Space.m)
                 titleField
-                Text("Edited \(page.updatedAt, format: .relative(presentation: .named))")
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-                    .padding(.top, Theme.Space.xs)
+                HStack(spacing: Theme.Space.s) {
+                    Text("Edited \(page.updatedAt, format: .relative(presentation: .named))")
+                    if let live, !live.devices(on: page.uuid).isEmpty {
+                        AlsoOpen(devices: live.devices(on: page.uuid))
+                            .transition(.opacity)
+                    }
+                }
+                .font(.jfSecondary)
+                .foregroundStyle(Theme.graphite)
+                .padding(.top, Theme.Space.xs)
+                .animation(Theme.Motion.gentle, value: live?.devices(on: page.uuid))
                 if page.kind == .row, let database = page.rowOf {
                     RowProperties(row: page, database: database)
                         .padding(.top, Theme.Space.l)
@@ -87,6 +96,8 @@ struct PageView: View {
             }
         }
         .pullToSync()
+        .onAppear { live?.show(page.uuid) }
+        .onDisappear { live?.show(nil, leaving: page.uuid) }
         .photosPicker(isPresented: $isPickingCoverPhoto, selection: $coverPhotoItem, matching: .images)
         #if os(iOS)
         .sheet(item: $exported) { file in
@@ -493,5 +504,22 @@ private struct EditorSheets: ViewModifier {
                 .ignoresSafeArea()
             }
             #endif
+    }
+}
+
+
+/// "Also open on your iPad": the account's other devices that show this page now.
+private struct AlsoOpen: View {
+    let devices: [LiveSync.Device]
+
+    var body: some View {
+        let kinds = Array(Set(devices.map(\.kind))).sorted()
+        HStack(spacing: Theme.Space.xs) {
+            Circle()
+                .fill(Theme.accent)
+                .frame(width: 6, height: 6)
+            Text("Also open on your \(kinds.formatted(.list(type: .and)))")
+        }
+        .accessibilityElement(children: .combine)
     }
 }

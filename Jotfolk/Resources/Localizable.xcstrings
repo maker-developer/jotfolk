@@ -6458,6 +6458,16 @@
           }
         }
       }
+    },
+    "Also open on your %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También abierta en tu %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

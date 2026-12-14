@@ -86,6 +86,9 @@ public actor SyncEngine: ModelActor {
     /// When this device last finished a sync.
     public var lastSynced: Date? { state.lastSynced }
 
+    /// This device, for this account (the server tags its changes with it).
+    public var deviceID: String { state.deviceID }
+
     /// Sends what changed here, then applies what changed elsewhere. A sync already running
     /// makes this one return at once.
     @discardableResult

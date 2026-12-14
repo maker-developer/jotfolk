@@ -22,6 +22,8 @@ final class AccountSync {
 
     private(set) var status: Status = .idle
     private(set) var lastSynced: Date?
+    /// The live channel: other devices' changes at once, and which page each one shows.
+    let live: LiveSync
 
     @ObservationIgnored private let engine: SyncEngine
     @ObservationIgnored private let container: ModelContainer
@@ -34,11 +36,14 @@ final class AccountSync {
 
     /// How long after a change it goes up, so a burst of typing is one sync.
     private static let settle: Duration = .seconds(3)
-    /// How often it looks for changes from other devices while the app is in front.
+    /// How often it looks for changes from other devices while the app is in front. With
+    /// the live channel open, changes are announced, so it only checks now and then.
     private static let interval: Duration = .seconds(30)
+    private static let liveInterval: Duration = .seconds(120)
 
     init(userID: String, container: ModelContainer, stateURL: URL, conversations: ConversationStore, assistant: AssistantModel) {
         self.container = container
+        live = LiveSync(userID: userID)
         let side = SyncSide(
             kind: .conversation,
             pending: { await conversations.pendingRecords() },
@@ -59,6 +64,7 @@ final class AccountSync {
             accessToken: { force in try await CloudAccount.shared.accessToken(for: userID, force: force) }
         )
         conversations.onChange = { [weak self] in self?.syncSoon() }
+        live.onChanged = { [weak self] in self?.syncNow() }
     }
 
     /// Starts following changes, and syncs.
@@ -76,6 +82,7 @@ final class AccountSync {
     /// Stops for good (the account closed). A sync under way ends at its next step.
     func stop() {
         isStopped = true
+        live.stop()
         if let saveObserver { NotificationCenter.default.removeObserver(saveObserver) }
         saveObserver = nil
         soon?.cancel()
@@ -87,10 +94,15 @@ final class AccountSync {
     func resume() {
         guard !isStopped else { return }
         syncNow()
+        Task {
+            let device = await engine.deviceID
+            if !isStopped { live.start(deviceID: device) }
+        }
         ticking?.cancel()
         ticking = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: Self.interval)
+                let wait = self?.live.isConnected == true ? Self.liveInterval : Self.interval
+                try? await Task.sleep(for: wait)
                 guard !Task.isCancelled else { return }
                 self?.syncNow()
             }
@@ -102,6 +114,7 @@ final class AccountSync {
         ticking?.cancel()
         ticking = nil
         soon?.cancel()
+        live.stop()
         syncNow()
     }
 
