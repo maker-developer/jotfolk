@@ -93,10 +93,12 @@ struct DatabaseView: View {
 
     private func header(database: Database, views: [ViewDefinition], current: ViewDefinition?) -> some View {
         HStack(spacing: Theme.Space.s) {
+            ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 2) {
                     ForEach(views) { view in
                         viewTab(view, isSelected: view.uuid == current?.uuid, canDelete: views.count > 1)
+                            .id(view.uuid)
                     }
                     Menu {
                         ForEach(DatabaseViewType.allCases, id: \.self) { type in
@@ -119,6 +121,13 @@ struct DatabaseView: View {
                     LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
                         .frame(width: Theme.Space.l)
                 }
+            }
+            // The chosen view is always in sight, even when it's the last of many.
+            .onAppear { if let id = current?.uuid { proxy.scrollTo(id) } }
+            .onChange(of: current?.uuid) { _, id in
+                guard let id else { return }
+                withAnimation(Theme.Motion.quick) { proxy.scrollTo(id) }
+            }
             }
             if let current {
                 let config = current.settings

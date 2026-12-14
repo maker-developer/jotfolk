@@ -42,7 +42,8 @@ struct PageHistorySheet: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                // Done on the right, as in every other sheet that only closes.
+                ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
             }

@@ -653,7 +653,7 @@ struct AssistantPanel: View {
                                 .font(.jfLabel.weight(.medium))
                                 .foregroundStyle(Theme.ink2)
                                 .padding(.horizontal, Theme.Space.m)
-                                .frame(height: 30)
+                                .frame(height: Theme.Control.compact)
                                 .contentShape(.capsule)
                                 .glassEffect(.regular.interactive(), in: .capsule)
                         }
@@ -661,10 +661,22 @@ struct AssistantPanel: View {
                     }
                 }
                 .padding(.horizontal, Theme.Space.m)
+                // Room for the glass to show above and below without being clipped.
+                .padding(.vertical, Theme.Space.xs)
             }
         }
         .scrollIndicators(.hidden)
-        .scrollClipDisabled()
+        // Actions that don't fit fade at the edges instead of being cut mid-word.
+        .mask {
+            HStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: Theme.Space.m)
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: Theme.Space.l)
+            }
+        }
+        .padding(.vertical, -Theme.Space.xs)
     }
 
     // MARK: - Input

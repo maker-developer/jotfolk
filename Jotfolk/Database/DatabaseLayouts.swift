@@ -180,11 +180,14 @@ struct DatabaseCalendar: View {
                         .frame(width: 22, height: 22)
                         .background(isToday ? Theme.accent : .clear, in: .circle)
                     ForEach(rows.prefix(2)) { row in
+                        // Narrow iPhone days shrink the name a little before cutting it.
                         Text(row.displayTitle)
                             .font(.caption2.weight(.medium))
                             .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .allowsTightening(true)
                             .foregroundStyle(Theme.ink)
-                            .padding(.horizontal, 3)
+                            .padding(.horizontal, Theme.Space.xxs)
                             .padding(.vertical, 1)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(Theme.accent.opacity(0.14), in: .rect(cornerRadius: Theme.Radius.mark))
@@ -197,7 +200,7 @@ struct DatabaseCalendar: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(3)
+                .padding(Theme.Space.xxs)
                 .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
                 .background(targetedDay == day ? Theme.accent.opacity(0.12) : Theme.paper.opacity(0.6), in: .rect(cornerRadius: Theme.Radius.tag))
                 .contentShape(.rect)

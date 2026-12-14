@@ -9,6 +9,9 @@ import JotfolkDesign
 struct HomeView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
 
     @Query(filter: #Predicate<Page> { $0.trashedAt == nil }, sort: \Page.updatedAt, order: .reverse)
     private var pages: [Page]
@@ -32,6 +35,15 @@ struct HomeView: View {
 
     private var favorites: [Page] {
         documents.filter(\.isFavorite).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    /// The large title's own margin: 16 points on iPhone, 20 on iPad and Mac.
+    private var sideMargin: CGFloat {
+        #if os(iOS)
+        sizeClass == .regular ? Theme.Space.l + Theme.Space.xs : Theme.Space.l
+        #else
+        Theme.Space.l + Theme.Space.xs
+        #endif
     }
 
     var body: some View {
@@ -59,10 +71,11 @@ struct HomeView: View {
                 }
             }
             .frame(maxWidth: Theme.readingWidth, alignment: .leading)
-            .padding(.horizontal, Theme.Space.l)
+            .padding(.horizontal, sideMargin)
             .padding(.top, Theme.Space.s)
             .padding(.bottom, Theme.Space.xxxl)
-            .frame(maxWidth: .infinity)
+            // Starts under the large title on every width, instead of centering on iPad.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .pullToSync()
         .scrollIndicators(.hidden)
