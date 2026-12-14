@@ -1959,10 +1959,7 @@ private struct SourceLinks: View {
 
 // MARK: - Samples
 
-/// What a conversation with Jot looks like, shown until the first message. Written in Spanish,
-/// like the sample pages.
-/// The empty page's hello: Jot's face, big, with what it can do.
-/// The empty page's hello, under Jot's face in the header: what it can do.
+/// The empty page's hello: Jot's face, its name and what it can do, centered.
 private struct JotGreeting: View {
     let mood: JotCat.Mood
 
@@ -1972,6 +1969,10 @@ private struct JotGreeting: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.xxs) {
+            // Its face shows what it is doing, like everywhere else Jot appears.
+            JotCat(mood: mood, size: Theme.Control.touch)
+                .padding(.bottom, Theme.Space.s)
+                .accessibilityHidden(true)
             Text(mood == .sleeping ? LocalizedStringKey("Jot is napping") : LocalizedStringKey("Hi, I'm Jot"))
                 .jfText(.heading3)
                 .foregroundStyle(Theme.ink)
@@ -1987,14 +1988,16 @@ private struct JotGreeting: View {
     }
 }
 
-
+/// What a conversation with Jot looks like, shown until the first message. Written in Spanish,
+/// like the sample pages.
 private struct ExampleConversation: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            Text("Example")
-                .font(.jfLabel)
-                .foregroundStyle(Theme.graphite)
-                .textCase(.uppercase)
+            // The same small title as every other section in the app, over a hairline.
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                SectionLabel("Example")
+                Rectangle().fill(Theme.line).frame(height: 0.5)
+            }
             PersonBubble(text: "Ponme repasar Krebs el jueves a las 9")
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 JotText(text: "Listo. Lo puse en **Mi semana** con aviso a las 9:00.")

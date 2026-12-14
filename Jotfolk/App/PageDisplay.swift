@@ -57,13 +57,13 @@ struct PageRowLabel: View {
                     .lineLimit(1)
                 if showsPath, let path = page.pathDescription {
                     Text(path)
-                        .font(.caption)
+                        .font(.jfLabel)
                         .foregroundStyle(Theme.graphite)
                         .lineLimit(1)
                 }
             }
         } icon: {
-            PageIconView(page.icon, size: 18)
+            PageIconView(page.icon, size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
         }
     }

@@ -49,11 +49,12 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xxl) {
+                // The date reads as the title's subtitle, not as one more section label.
                 Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide))
-                    .font(.jfLabel)
+                    .font(.jfSecondary)
                     .foregroundStyle(Theme.graphite)
-                    .textCase(.uppercase)
-                    .padding(.bottom, -Theme.Space.l)
+                    .padding(.top, -Theme.Space.s)
+                    .padding(.bottom, -Theme.Space.s)
                     .jfArrival(0)
 
                 if !appModel.usesTabs {
@@ -118,6 +119,18 @@ struct HomeView: View {
         .sheet(isPresented: $showsNotifications) {
             NotificationsView().presentationBackground(Theme.page)
         }
+        #if DEBUG
+        // Screenshots: `-homeSheet account|notifications` opens that sheet.
+        .onAppear {
+            let arguments = ProcessInfo.processInfo.arguments
+            guard let index = arguments.firstIndex(of: "-homeSheet"), index + 1 < arguments.count else { return }
+            switch arguments[index + 1] {
+            case "account": showsAccount = true
+            case "notifications": showsNotifications = true
+            default: break
+            }
+        }
+        #endif
         .sheet(isPresented: $showsAccount) {
             AccountView().presentationBackground(Theme.page)
         }
@@ -193,22 +206,32 @@ struct HomeView: View {
     }
 
     private var favoritesSection: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
             SectionLabel("Favorites")
                 .jfArrival(6)
             VStack(spacing: 0) {
                 ForEach(Array(favorites.enumerated()), id: \.element.id) { index, page in
                     let line = "favorite-\(page.uuid)"
+                    if index > 0 {
+                        Rectangle()
+                            .fill(Theme.line)
+                            .frame(height: 0.5)
+                            .padding(.leading, Theme.Space.l + Theme.Icon.m + Theme.Space.m)
+                    }
                     Button {
                         open(page, from: line)
                     } label: {
                         PageLine(page: page)
+                            .padding(.horizontal, Theme.Space.l)
                     }
                     .buttonStyle(.pressableRow)
                     .pageZoomSource(line)
                     .jfArrival(7 + index)
                 }
             }
+            // Favorites sit on one paper card, the same as the lists in Today and Pages.
+            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+            .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
         }
     }
 
@@ -324,15 +347,16 @@ struct PageLine: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
-            PageIconView(page.icon, size: 18)
+            PageIconView(page.icon, size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
+                .frame(width: Theme.Icon.m)
             Text(page.displayTitle)
                 .font(.jfBody)
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
             Spacer(minLength: Theme.Space.s)
-            GlyphIcon(.chevronRight, size: Theme.Icon.s)
-                .foregroundStyle(Theme.line)
+            GlyphIcon(.chevronRight, size: Theme.Icon.xs)
+                .foregroundStyle(Theme.graphite.opacity(0.5))
         }
         .padding(.vertical, Theme.Space.m)
         .contentShape(.rect)

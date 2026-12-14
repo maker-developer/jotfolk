@@ -58,20 +58,15 @@ struct TodayView: View {
     var body: some View {
         let sections = sections
         let order = Dictionary(sections.flatMap(\.items).enumerated().map { ($1.id, $0) }) { first, _ in first }
-        let due = items.filter { $0.due <= today }
         List {
-            if !due.isEmpty {
-                DayRing(done: due.filter(\.block.isChecked).count, total: due.count)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .jfArrival(0)
-            }
             ForEach(sections) { group in
                 Section {
                     ForEach(group.items) { item in
                         TaskRow(item: item, section: group.section, today: today, toggle: toggle, open: open)
                             .jfArrival(order[item.id] ?? 0)
-                            .listRowBackground(Color.clear)
+                            .listRowBackground(Theme.paper)
+                            .listRowInsets(EdgeInsets(top: Theme.Space.s, leading: Theme.Space.s, bottom: Theme.Space.s, trailing: Theme.Space.l))
+                            .alignmentGuide(.listRowSeparatorLeading) { _ in Theme.Control.compact + Theme.Space.l }
                             .swipeActions(edge: .trailing) {
                                 if !item.block.isChecked {
                                     Button { postpone(item) } label: { Label("Postpone", glyph: .arrowRight) }
@@ -80,14 +75,21 @@ struct TodayView: View {
                             }
                     }
                 } header: {
-                    SectionLabel(title(of: group.section))
+                    // Overdue is the one section that needs a look, so only its title is tinted.
+                    HStack(spacing: Theme.Space.xs) {
+                        Text(title(of: group.section))
+                        Text(verbatim: "\(group.items.count)")
+                            .monospacedDigit()
+                            .opacity(0.6)
+                    }
+                    .jfText(.sectionLabel)
+                    .foregroundStyle(group.section == .overdue ? Theme.overdue : Theme.graphite)
                 }
             }
         }
         .pullToSync()
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .background(Theme.page)
+        // Each day is one card, like a paper list: calmer than lines from edge to edge.
+        .jfCardList()
         .overlay {
             if sections.isEmpty {
                 ContentUnavailableView {
@@ -179,7 +181,7 @@ private struct TaskRow: View {
                     .animatedStrikethrough(isDone)
                     .lineLimit(3)
                 HStack(spacing: Theme.Space.xs) {
-                    PageIconView(item.page.icon, size: 13)
+                    PageIconView(item.page.icon, size: Theme.Icon.xs)
                     Text(item.page.displayTitle)
                         .lineLimit(1)
                     if showsDay {
@@ -190,12 +192,12 @@ private struct TaskRow: View {
                     }
                     if let time = item.block.reminderTime {
                         Text(verbatim: "·")
-                        GlyphIcon(.bellClassic, size: Theme.Icon.s)
+                        GlyphIcon(.bellClassic, size: Theme.Icon.xs)
                         Text(verbatim: ReminderFormat.label(for: time))
                             .lineLimit(1)
                     }
                     if let rule = item.block.repeatRule {
-                        GlyphIcon(.sync, size: Theme.Icon.s)
+                        GlyphIcon(.sync, size: Theme.Icon.xs)
                             .accessibilityLabel(Text(verbatim: RepeatFormat.label(for: rule)))
                     }
                 }
@@ -213,58 +215,5 @@ private struct TaskRow: View {
     private var taskText: String {
         let text = item.block.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? String(localized: "Untitled task") : text
-    }
-}
-
-/// How much of today is done: a ring that fills with the accent as tasks are checked off, and
-/// draws a check in its middle when the day is complete.
-private struct DayRing: View {
-    let done: Int
-    let total: Int
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var progress: Double { total == 0 ? 0 : Double(done) / Double(total) }
-    private var isComplete: Bool { total > 0 && done == total }
-
-    var body: some View {
-        HStack(spacing: Theme.Space.m) {
-            ZStack {
-                Circle()
-                    .stroke(Theme.well, lineWidth: 3.5)
-                Circle()
-                    .trim(from: 0, to: progress)
-                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                if isComplete {
-                    InkGlyph(.check, size: 16, weight: 2.4, delay: 0.25)
-                        .foregroundStyle(Theme.accent)
-                        .transition(.opacity)
-                }
-            }
-            .frame(width: Theme.Control.regular, height: Theme.Control.regular)
-            .scaleEffect(isComplete && !reduceMotion ? 1.06 : 1)
-            VStack(alignment: .leading, spacing: 1) {
-                Group {
-                    if isComplete {
-                        Text("Day complete")
-                    } else {
-                        Text("\(total - done) left")
-                    }
-                }
-                .font(.jfBody.weight(.semibold))
-                .foregroundStyle(Theme.ink)
-                .contentTransition(.numericText(value: Double(total - done)))
-                Text("\(done) of \(total) done")
-                    .font(.jfLabel)
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.graphite)
-                    .contentTransition(.numericText(value: Double(done)))
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, Theme.Space.xs)
-        .animation(reduceMotion ? .default : Theme.Motion.lively, value: done)
-        .animation(Theme.Motion.pop, value: isComplete)
-        .accessibilityElement(children: .combine)
     }
 }

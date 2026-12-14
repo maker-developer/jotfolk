@@ -70,7 +70,7 @@ struct AccountView: View {
                     }
 
                     if Features.marketplace {
-                    Section("Templates") {
+                    Section {
                         NavigationLink {
                             OwnedTemplatesList()
                         } label: {
@@ -95,13 +95,15 @@ struct AccountView: View {
                         } label: {
                             row(.store, "Open Marketplace", detail: nil)
                         }
+                    } header: {
+                        SectionLabel("Templates")
                     }
                     }
 
-                    Section("App") {
+                    Section {
                         Button { showsJotSettings = true } label: {
                             HStack(spacing: Theme.Space.m) {
-                                JotCat.image().resizable().scaledToFit().frame(width: 20, height: 20).foregroundStyle(Theme.graphite)
+                                JotCat.image(size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
                                 Text(verbatim: "Jot").foregroundStyle(Theme.ink)
                                 Spacer()
                             }
@@ -116,6 +118,8 @@ struct AccountView: View {
                         Button { openNotificationSettings() } label: {
                             row(.bellClassic, "Notifications", detail: notificationsAllowed.map { $0 ? String(localized: "On") : String(localized: "Off") })
                         }
+                    } header: {
+                        SectionLabel("App")
                     }
 
                     Section {
@@ -125,7 +129,7 @@ struct AccountView: View {
                             row(.arrowDown, "Import Pages", detail: nil)
                         }
                     } header: {
-                        Text("Library")
+                        SectionLabel("Library")
                     } footer: {
                         Text(verbatim: "Jotfolk \(Self.version)")
                             .frame(maxWidth: .infinity)

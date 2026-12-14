@@ -68,6 +68,19 @@ extension Theme {
 }
 
 extension View {
+    /// A list whose sections are rounded paper cards on the white page, as in Settings. Rows
+    /// set `listRowBackground(Theme.paper)`.
+    public func jfCardList() -> some View {
+        #if os(iOS)
+        listStyle(.insetGrouped)
+            .listSectionSpacing(Theme.Space.l)
+            .jfGroupedBackground()
+        #else
+        listStyle(.inset)
+            .jfGroupedBackground()
+        #endif
+    }
+
     /// Padding for a small tag inside a row: a status, a count.
     public func jfTagPadding() -> some View {
         padding(.horizontal, Theme.Space.s).padding(.vertical, 3)

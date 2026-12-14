@@ -78,13 +78,14 @@ struct TrashView: View {
 
     private func row(for page: Page) -> some View {
         HStack(spacing: Theme.Space.m) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 PageRowLabel(page: page, showsPath: true)
                 if let trashedAt = page.trashedAt {
+                    // Lines up under the page's title, past its icon.
                     Text("Deleted \(trashedAt, format: .relative(presentation: .named))")
-                        .font(.caption)
+                        .font(.jfLabel)
                         .foregroundStyle(Theme.graphite)
-                        .padding(.leading, 30)
+                        .padding(.leading, Theme.Icon.m + Theme.Space.m)
                 }
             }
             Spacer()

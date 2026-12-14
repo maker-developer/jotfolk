@@ -96,6 +96,8 @@ struct RootView: View {
                     appModel.open(page)
                 }
             }
+            // `-openTrash`: the trash.
+            if arguments.contains("-openTrash") { appModel.show(.trash) }
             // `-markdownDemo`: a page written as Markdown, converted three seconds later.
             if arguments.contains("-markdownDemo") {
                 let repository = PageRepository(context: modelContext)

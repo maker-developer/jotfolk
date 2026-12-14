@@ -58,7 +58,7 @@ struct NotificationsView: View {
                                 }
                             }
                             if !activity.isEmpty {
-                                Section("Comments") {
+                                Section {
                                     ForEach(activity.prefix(20)) { item in
                                         row(glyph: item.kind == .mention ? .atSign : item.kind == .reply ? .reply : .message,
                                             tint: item.isUnread ? Theme.accent : Theme.graphite,
@@ -68,22 +68,26 @@ struct NotificationsView: View {
                                             openComments(item)
                                         }
                                     }
+                                } header: {
+                                    SectionLabel("Comments")
                                 }
                             }
                             if !due.isEmpty {
-                                Section("Due Today and Late") {
+                                Section {
                                     ForEach(Array(due.enumerated()), id: \.element.block.uuid) { index, entry in
-                                        row(glyph: .calendarCheck, tint: entry.day < DueDay(.now) ? .red : Theme.accent,
+                                        row(glyph: .calendarCheck, tint: entry.day < DueDay(.now) ? Theme.overdue : Theme.accent,
                                             title: entry.block.plainText.isEmpty ? String(localized: "To-do") : entry.block.plainText,
                                             detail: entry.page.displayTitle + " · " + DueFormat.label(for: entry.day, today: DueDay(.now))) {
                                             open(entry.page)
                                         }
                                         .jfArrival(index)
                                     }
+                                } header: {
+                                    SectionLabel("Due Today and Late")
                                 }
                             }
                             if !upcoming.isEmpty {
-                                Section("Coming Up") {
+                                Section {
                                     ForEach(Array(upcoming.enumerated()), id: \.element.block.uuid) { index, entry in
                                         row(glyph: .bellClassic, tint: Theme.graphite,
                                             title: entry.block.plainText.isEmpty ? String(localized: "To-do") : entry.block.plainText,
@@ -92,10 +96,12 @@ struct NotificationsView: View {
                                         }
                                         .jfArrival(due.count + index)
                                     }
+                                } header: {
+                                    SectionLabel("Coming Up")
                                 }
                             }
                             if !news.isEmpty {
-                                Section("What's New") {
+                                Section {
                                     ForEach(news) { item in
                                         row(glyph: .store, tint: MarketplacePalette.named(item.palette).deep,
                                             title: String(localized: "New template: \(item.name.value())"),
@@ -105,6 +111,8 @@ struct NotificationsView: View {
                                             appModel.selection = .marketplace
                                         }
                                     }
+                                } header: {
+                                    SectionLabel("What's New")
                                 }
                             }
                         }

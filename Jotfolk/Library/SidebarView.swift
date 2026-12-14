@@ -37,6 +37,9 @@ struct SidebarView: View {
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
+    /// On iPhone rows sit on paper cards; the sidebar keeps the system's own look.
+    private var rowBackground: Color? { mode == .tab ? Theme.paper : nil }
+
     /// On iPhone the list's section titles match Home's and Today's; the iPad and Mac sidebar
     /// keeps the system's, which fold their section away.
     @ViewBuilder
@@ -108,12 +111,20 @@ struct SidebarView: View {
                 .navigationTitle("Jotfolk")
         case .tab:
             list
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .background(Theme.page)
+                // Sections as paper cards, like Today.
+                .jfCardList()
                 .navigationTitle("Pages")
                 // Search lives here on iPhone: titles and text of every page.
                 .searchable(text: $searchText, prompt: Text("Search pages"))
+                #if DEBUG
+                // Screenshots: `-search <text>` fills the search field.
+                .onAppear {
+                    let arguments = ProcessInfo.processInfo.arguments
+                    if let index = arguments.firstIndex(of: "-search"), index + 1 < arguments.count {
+                        searchText = arguments[index + 1]
+                    }
+                }
+                #endif
         }
     }
 
@@ -192,6 +203,7 @@ struct SidebarView: View {
                             PageRowLabel(page: page)
                                 .tag(SidebarItem.page(page.uuid))
                                 .contextMenu { PageMenuItems(page: page, actions: actions) }
+                                .listRowBackground(rowBackground)
                         }
                     } header: {
                         sectionTitle("Favorites")
@@ -200,6 +212,7 @@ struct SidebarView: View {
 
                 Section {
                     PageTree(pages: rootPages, actions: actions)
+                        .listRowBackground(rowBackground)
                 } header: {
                     HStack {
                         sectionTitle("Pages")
@@ -221,6 +234,7 @@ struct SidebarView: View {
                 if !sharedPages.isEmpty {
                     Section {
                         PageTree(pages: sharedPages, actions: actions)
+                            .listRowBackground(rowBackground)
                     } header: {
                         sectionTitle("Shared with Me")
                     }
@@ -233,17 +247,22 @@ struct SidebarView: View {
                         GlyphIcon(.trash, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
                     }
                     .tag(SidebarItem.trash)
+                    .listRowBackground(rowBackground)
                 }
             } else {
-                Section("Results") {
+                Section {
                     if searchResults.isEmpty {
                         Text("No results")
                             .foregroundStyle(Theme.graphite)
+                            .listRowBackground(rowBackground)
                     }
                     ForEach(searchResults) { page in
                         PageRowLabel(page: page, showsPath: true)
                             .tag(SidebarItem.page(page.uuid))
                     }
+                    .listRowBackground(rowBackground)
+                } header: {
+                    sectionTitle("Results")
                 }
             }
         }
