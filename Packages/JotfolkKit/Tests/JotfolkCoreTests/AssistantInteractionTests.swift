@@ -14,6 +14,31 @@ struct AssistantQuestionTests {
         #expect(question.allowsMultiple == false)
     }
 
+    @Test func readsDetailsAndTheRecommendedOption() throws {
+        let listed = try #require(AssistantQuestion(tool: "ask_choice", args: [
+            "question": "¿Qué tipo de test?",
+            "options": ["Rápido", "Completo", "Biología", "Biologia"],
+            "details": ["5 preguntas", "15 preguntas", ""],
+            "recommended": "completo",
+        ]))
+        #expect(listed.options == ["Rápido", "Completo", "Biología"])
+        #expect(listed.detail(of: "Rápido") == "5 preguntas")
+        #expect(listed.detail(of: "Biología") == nil)
+        #expect(listed.recommended == "Completo")
+
+        let inside = try #require(AssistantQuestion(tool: "ask_choice", args: [
+            "question": "¿Cuál?",
+            "options": [["label": "A", "detail": "La primera"], ["text": "B", "recommended": true]],
+        ]))
+        #expect(inside.options == ["A", "B"])
+        #expect(inside.detail(of: "A") == "La primera")
+        #expect(inside.recommended == "B")
+
+        let byPlace = try #require(AssistantQuestion(tool: "ask_choice", args: ["question": "¿Cuál?", "options": ["A", "B"], "recommended": 2]))
+        #expect(byPlace.recommended == "B")
+        #expect(byPlace.optionDetails == nil)
+    }
+
     @Test func refusesAQuestionWithoutWordsOrOptions() {
         #expect(AssistantQuestion(tool: "ask_choice", args: ["question": "", "options": ["A"]]) == nil)
         #expect(AssistantQuestion(tool: "ask_choice", args: ["question": "¿Cuál?", "options": []]) == nil)

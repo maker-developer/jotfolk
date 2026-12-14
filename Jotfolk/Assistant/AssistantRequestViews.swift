@@ -32,28 +32,32 @@ struct RequestPanel: View {
     }
 }
 
-/// A few options as capsules. One tap answers; with several allowed, they are picked first and
-/// sent together.
+/// A few options. Short ones wrap as capsules; options with a line of detail stand as rows.
+/// One tap answers; with several allowed, they are picked first (each shows its check) and
+/// sent together. ⌘1 to ⌘9 pick from the keyboard.
 private struct ChoicePanel: View {
     let question: AssistantQuestion
     let onReply: (AssistantModel.RequestReply) -> Void
     @State private var picked: [String] = []
 
+    private var hasDetails: Bool { question.options.contains { question.detail(of: $0) != nil } }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            FlowLayout(spacing: Theme.Space.s) {
-                ForEach(question.options, id: \.self) { option in
-                    OptionCapsule(title: option, isOn: picked.contains(option)) {
-                        if question.allowsMultiple {
-                            if let index = picked.firstIndex(of: option) { picked.remove(at: index) } else { picked.append(option) }
-                        } else {
-                            onReply(.answer(.selected([option])))
-                        }
-                    }
+            GlassEffectContainer(spacing: Theme.Space.s) {
+                if hasDetails {
+                    VStack(spacing: Theme.Space.s) { options }
+                } else {
+                    FlowLayout(spacing: Theme.Space.s) { options }
                 }
             }
-            HStack {
+            HStack(spacing: Theme.Space.m) {
                 SkipButton { onReply(.answer(.dismissed)) }
+                if question.allowsMultiple {
+                    Text("Pick one or more")
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                }
                 Spacer()
                 if question.allowsMultiple {
                     Button {
@@ -64,10 +68,32 @@ private struct ChoicePanel: View {
                     }
                     .buttonStyle(.glassProminent)
                     .disabled(picked.isEmpty)
+                    .keyboardShortcut(.return, modifiers: .command)
                 }
             }
         }
         .sensoryFeedback(.selection, trigger: picked)
+    }
+
+    private var options: some View {
+        ForEach(Array(question.options.enumerated()), id: \.element) { index, option in
+            ChoiceOption(
+                title: option,
+                detail: question.detail(of: option),
+                isOn: picked.contains(option),
+                isRecommended: question.recommended == option,
+                showsCheck: question.allowsMultiple,
+                isRow: hasDetails,
+                shortcut: index
+            ) {
+                if question.allowsMultiple {
+                    if let index = picked.firstIndex(of: option) { picked.remove(at: index) } else { picked.append(option) }
+                } else {
+                    picked = [option]
+                    onReply(.answer(.selected([option])))
+                }
+            }
+        }
     }
 }
 
@@ -269,6 +295,7 @@ struct PermissionSummary: View {
     }
 }
 
+/// A small option of a form's choice field.
 private struct OptionCapsule: View {
     let title: String
     var isOn = false
@@ -276,20 +303,89 @@ private struct OptionCapsule: View {
     let action: () -> Void
 
     var body: some View {
+        ChoiceOption(title: title, isOn: isOn, isSmall: isSmall, action: action)
+    }
+}
+
+/// One option Jot offers, in Liquid Glass: a capsule, or a row when it has a line of detail.
+/// Picked, it fills with the accent; the one Jot suggests says so.
+private struct ChoiceOption: View {
+    let title: String
+    var detail: String?
+    var isOn = false
+    var isRecommended = false
+    /// With several allowed: a check that fills when picked.
+    var showsCheck = false
+    var isRow = false
+    var isSmall = false
+    /// Its place, for ⌘1 to ⌘9.
+    var shortcut: Int?
+    let action: () -> Void
+
+    var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(isSmall ? .jfSecondary : .jfSecondary.weight(.medium))
-                .foregroundStyle(isOn ? Theme.onAccent : Theme.ink)
-                .multilineTextAlignment(.leading)
-                .padding(.horizontal, Theme.Space.m)
-                .padding(.vertical, isSmall ? Theme.Space.xs + 2 : Theme.Space.s)
-                .background(isOn ? Theme.accent : Theme.card, in: .capsule)
-                .overlay(Capsule().strokeBorder(isOn ? Color.clear : Theme.line))
-                .contentShape(.capsule)
+            HStack(alignment: detail == nil ? .center : .top, spacing: Theme.Space.s) {
+                if showsCheck {
+                    ZStack {
+                        Circle()
+                            .strokeBorder(isOn ? Theme.onAccent : Theme.graphite.opacity(0.6), lineWidth: 1.5)
+                        if isOn {
+                            GlyphIcon(.check, size: 10, weight: 2.4)
+                                .foregroundStyle(Theme.onAccent)
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                    }
+                    .frame(width: 16, height: 16)
+                    .padding(.top, detail == nil ? 0 : 2)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(isSmall ? .jfSecondary : .jfSecondary.weight(.medium))
+                        .foregroundStyle(isOn ? Theme.onAccent : Theme.ink)
+                        .multilineTextAlignment(.leading)
+                    if let detail {
+                        Text(detail)
+                            .font(.jfLabel)
+                            .foregroundStyle(isOn ? Theme.onAccent.opacity(0.85) : Theme.graphite)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+                if isRow { Spacer(minLength: 0) }
+                if isRecommended {
+                    Text("Recommended")
+                        .font(.jfLabel)
+                        .foregroundStyle(isOn ? Theme.onAccent : Theme.accent)
+                        .padding(.top, detail == nil ? 0 : 1)
+                }
+            }
+            .padding(.horizontal, Theme.Space.m)
+            .padding(.vertical, isSmall ? Theme.Space.xs + 2 : (isRow ? Theme.Space.s + 2 : Theme.Space.s))
+            .frame(maxWidth: isRow ? .infinity : nil, alignment: .leading)
+            .contentShape(shape)
+            .glassEffect(isOn ? .regular.tint(Theme.accent).interactive() : .regular.interactive(), in: shape)
         }
         .buttonStyle(.pressable)
+        .modifier(NumberShortcut(index: shortcut))
         .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityHint(isRecommended ? Text("Recommended") : Text(verbatim: ""))
         .animation(Theme.Motion.quick, value: isOn)
+    }
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: isRow ? Theme.Radius.control : 999, style: .continuous)
+    }
+}
+
+/// ⌘1 to ⌘9 for the first nine options.
+private struct NumberShortcut: ViewModifier {
+    let index: Int?
+
+    func body(content: Content) -> some View {
+        if let index, index < 9 {
+            content.keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+        } else {
+            content
+        }
     }
 }
 
@@ -345,16 +441,29 @@ struct RequestRecord: View {
     let outcome: AssistantModel.RequestOutcome?
     var studyResult: StudyResult?
     var studySaved = false
+    /// A round run again on the device, not one Jot made.
+    var isPractice = false
+    var canPractice = false
     var onSaveCards: () -> Void = {}
+    var onPractice: (_ onlyMissed: Bool) -> Void = { _ in }
     var onOpen: (UUID) -> Void = { _ in }
 
     var body: some View {
         switch request {
         case .quiz(let quiz):
             if let studyResult {
-                StudyResultCard(quiz: quiz, result: studyResult, isSaved: studySaved, onSave: onSaveCards, onOpen: onOpen)
+                StudyResultCard(
+                    quiz: quiz,
+                    result: studyResult,
+                    isPractice: isPractice,
+                    isSaved: studySaved,
+                    canPractice: canPractice,
+                    onSave: onSaveCards,
+                    onPractice: onPractice,
+                    onOpen: onOpen
+                )
             } else {
-                QuizHeader(quiz: quiz, status: outcome == .waiting ? String(localized: "In progress, answer below") : nil)
+                QuizHeader(quiz: quiz, isPractice: isPractice, status: outcome == .waiting ? String(localized: "In progress, answer below") : nil)
                     .padding(Theme.Space.m)
                     .jfCard(radius: Theme.Radius.control)
             }
@@ -411,9 +520,9 @@ enum JotTextInline {
 // MARK: - Quiz
 
 /// The quiz, one question at a time where the person types. Multiple choice and true or false
-/// are checked at once; short answers and flashcards show the expected answer and the person
-/// says whether they had it. Each answer is kept as it is given, so the quiz picks up where it
-/// was if Jot is closed.
+/// are checked at once; short answers show the expected answer and flashcards turn over, and
+/// the person says whether they had it. Each answer is kept as it is given, so the quiz picks
+/// up where it was if Jot is closed.
 private struct QuizPanel: View {
     let quiz: StudyQuiz
     let answers: [StudyAnswer]
@@ -427,7 +536,7 @@ private struct QuizPanel: View {
     @State private var typed = ""
     @State private var contentHeight: CGFloat = 0
     @FocusState private var isTyping: Bool
-    private static let maxHeight: CGFloat = 340
+    private static let maxHeight: CGFloat = 360
 
     private var question: StudyQuiz.Question? {
         if let shownID, let shown = quiz.questions.first(where: { $0.id == shownID }) { return shown }
@@ -447,37 +556,42 @@ private struct QuizPanel: View {
             if let question {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.Space.m) {
-                        Text(JotTextInline.parse(question.prompt))
-                            .font(.jfBody.weight(.medium))
-                            .foregroundStyle(Theme.ink)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if question.kind != .flashcard {
+                            Text(JotTextInline.parse(question.prompt))
+                                .font(.jfBody.weight(.medium))
+                                .foregroundStyle(Theme.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         answerArea(for: question)
                         if answer != nil || isTurned, !question.explanation.isEmpty {
                             Text(JotTextInline.parse(question.explanation))
                                 .font(.jfSecondary)
                                 .foregroundStyle(Theme.graphite)
-                                .transition(.opacity)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .transition(.opacity.combined(with: .offset(y: 4)))
                         }
                     }
+                    .padding(2)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                 }
                 .frame(height: min(max(contentHeight, 1), Self.maxHeight))
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.hidden)
                 .id(question.id)
+                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 24)), removal: .opacity.combined(with: .offset(x: -24))))
             }
             actions
         }
         .animation(Theme.Motion.quick, value: answers.count)
         .animation(Theme.Motion.quick, value: isTurned)
-        .animation(Theme.Motion.quick, value: shownID)
+        .animation(Theme.Motion.standard, value: question?.id)
         .sensoryFeedback(trigger: answers.count) { _, _ in
             guard let last = answers.last, quiz.questions.first(where: { $0.id == last.questionID })?.isChecked == true else { return nil }
             return last.isCorrect ? .success : .error
         }
     }
 
-    /// The quiz's name, where the person is, the score so far and a thin bar.
+    /// The quiz's name, where the person is, the score so far, and one mark per question.
     private var progress: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {
@@ -494,28 +608,20 @@ private struct QuizPanel: View {
                     .font(.jfLabel)
                     .foregroundStyle(Theme.graphite)
                     .monospacedDigit()
+                    .contentTransition(.numericText())
                 Spacer(minLength: 0)
                 HStack(spacing: Theme.Space.xxs) {
                     GlyphIcon(.check, size: Theme.Icon.s, weight: 2)
                     Text(result.correctCount, format: .number)
                         .monospacedDigit()
+                        .contentTransition(.numericText())
                 }
                 .font(.jfLabel)
                 .foregroundStyle(result.correctCount > 0 ? Theme.accent : Theme.graphite)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("\(result.correctCount) right"))
             }
-            GeometryReader { proxy in
-                Capsule()
-                    .fill(Theme.line)
-                    .overlay(alignment: .leading) {
-                        Capsule()
-                            .fill(Theme.accent)
-                            .frame(width: proxy.size.width * CGFloat(answers.count) / CGFloat(max(quiz.questions.count, 1)))
-                    }
-            }
-            .frame(height: 3)
-            .accessibilityHidden(true)
+            QuizTrack(quiz: quiz, answers: answers, currentID: answer == nil ? question?.id : nil)
         }
     }
 
@@ -523,21 +629,25 @@ private struct QuizPanel: View {
     private func answerArea(for question: StudyQuiz.Question) -> some View {
         switch question.kind {
         case .multipleChoice:
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                ForEach(question.options, id: \.self) { option in
-                    QuizOptionRow(title: option, state: state(of: option, in: question)) {
-                        record(question, given: option)
+            GlassEffectContainer(spacing: Theme.Space.s) {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    ForEach(Array(question.options.enumerated()), id: \.element) { index, option in
+                        QuizOptionRow(title: option, letter: Self.letter(index), state: state(of: option, in: question), shortcut: index) {
+                            record(question, given: option)
+                        }
+                        .allowsHitTesting(answer == nil)
                     }
-                    .allowsHitTesting(answer == nil)
                 }
             }
         case .trueFalse:
-            HStack(spacing: Theme.Space.s) {
-                ForEach(["true", "false"], id: \.self) { value in
-                    QuizOptionRow(title: StudyQuiz.displayTruth(value), state: state(of: value, in: question), isCentered: true) {
-                        record(question, given: value)
+            GlassEffectContainer(spacing: Theme.Space.s) {
+                HStack(spacing: Theme.Space.s) {
+                    ForEach(Array(["true", "false"].enumerated()), id: \.element) { index, value in
+                        QuizOptionRow(title: StudyQuiz.displayTruth(value), state: state(of: value, in: question), isCentered: true, shortcut: index) {
+                            record(question, given: value)
+                        }
+                        .allowsHitTesting(answer == nil)
                     }
-                    .allowsHitTesting(answer == nil)
                 }
             }
         case .shortAnswer:
@@ -549,18 +659,17 @@ private struct QuizPanel: View {
                     .focused($isTyping)
                     .disabled(isTurned)
                     .padding(.horizontal, Theme.Space.m)
-                    .padding(.vertical, Theme.Space.s)
-                    .jfCard(radius: Theme.Radius.control)
+                    .padding(.vertical, Theme.Space.s + 2)
+                    .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
                     .onSubmit(turn)
                 if isTurned {
                     ExpectedAnswer(text: question.answer)
-                        .transition(.opacity)
+                        .transition(.opacity.combined(with: .offset(y: 4)))
                 }
             }
         case .flashcard:
-            if isTurned {
-                ExpectedAnswer(text: question.answer)
-                    .transition(.opacity.combined(with: .scale(scale: 0.98)))
+            FlipCard(front: question.prompt, back: question.answer, isFlipped: isTurned || answer != nil) {
+                if answer == nil, !isTurned { turn() }
             }
         }
     }
@@ -581,9 +690,11 @@ private struct QuizPanel: View {
                     if isLast {
                         Button("See Results") { finish() }
                             .buttonStyle(.glassProminent)
+                            .keyboardShortcut(.return, modifiers: .command)
                     } else {
                         Button("Next") { next() }
                             .buttonStyle(.glassProminent)
+                            .keyboardShortcut(.return, modifiers: .command)
                     }
                 } else if question.kind == .shortAnswer || question.kind == .flashcard {
                     if isTurned {
@@ -598,9 +709,11 @@ private struct QuizPanel: View {
                     } else if question.kind == .flashcard {
                         Button("Show Answer", action: turn)
                             .buttonStyle(.glassProminent)
+                            .keyboardShortcut(.return, modifiers: .command)
                     } else {
                         Button("Check", action: turn)
                             .buttonStyle(.glassProminent)
+                            .keyboardShortcut(.return, modifiers: .command)
                     }
                 }
             } else {
@@ -615,6 +728,10 @@ private struct QuizPanel: View {
         if question.check(option) == true { return .right }
         if StudyQuiz.fold(option) == StudyQuiz.fold(answer.given) { return .wrong }
         return .faded
+    }
+
+    private static func letter(_ index: Int) -> String {
+        String(UnicodeScalar(UInt8(65 + min(index, 25))))
     }
 
     private func turn() {
@@ -648,20 +765,62 @@ private struct QuizPanel: View {
     }
 }
 
-/// One option of a quiz question. Once answered, the right one is marked, the one picked by
-/// mistake says so, and the rest fade.
+/// One mark per question, in order: right in the accent, missed in red, the current one
+/// darker, the rest waiting. The quiz's path at a glance, while it runs and in the results.
+private struct QuizTrack: View {
+    let quiz: StudyQuiz
+    let answers: [StudyAnswer]
+    var currentID: Int?
+
+    var body: some View {
+        let byID = Dictionary(answers.map { ($0.questionID, $0.isCorrect) }, uniquingKeysWith: { _, last in last })
+        HStack(spacing: quiz.questions.count > 16 ? 2 : 3) {
+            ForEach(quiz.questions) { question in
+                Capsule()
+                    .fill(color(byID[question.id], isCurrent: question.id == currentID))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: question.id == currentID ? 5 : 4)
+            }
+        }
+        .frame(height: 5)
+        .animation(Theme.Motion.quick, value: answers.count)
+        .animation(Theme.Motion.quick, value: currentID)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(byID.values.filter { $0 }.count) right, \(byID.values.filter { !$0 }.count) missed"))
+    }
+
+    private func color(_ isCorrect: Bool?, isCurrent: Bool) -> Color {
+        switch isCorrect {
+        case true: Theme.accent
+        case false: Theme.overdue
+        case nil: isCurrent ? Theme.ink2 : Theme.line
+        }
+    }
+}
+
+/// One option of a quiz question, in Liquid Glass with its letter. Once answered, the right one
+/// is marked, the one picked by mistake says so, and the rest fade. ⌘1 to ⌘9 pick it.
 private struct QuizOptionRow: View {
     enum Status { case open, right, wrong, faded }
 
     let title: String
+    var letter: String?
     let state: Status
     var isCentered = false
+    var shortcut: Int?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: Theme.Space.s) {
+            HStack(spacing: Theme.Space.m) {
                 if isCentered { Spacer(minLength: 0) }
+                if let letter {
+                    Text(verbatim: letter)
+                        .font(.jfLabel.weight(.semibold))
+                        .foregroundStyle(letterColor)
+                        .frame(width: 22, height: 22)
+                        .background(letterFill, in: .circle)
+                }
                 Text(title)
                     .font(.jfSecondary.weight(.medium))
                     .foregroundStyle(state == .faded ? Theme.graphite : Theme.ink)
@@ -669,12 +828,14 @@ private struct QuizOptionRow: View {
                 Spacer(minLength: 0)
                 switch state {
                 case .right:
-                    GlyphIcon(.check, size: Theme.Icon.s, weight: 2)
+                    GlyphIcon(.check, size: Theme.Icon.s, weight: 2.2)
                         .foregroundStyle(Theme.accent)
+                        .transition(.scale.combined(with: .opacity))
                 case .wrong:
                     Text("Your answer")
                         .font(.jfLabel)
-                        .foregroundStyle(Theme.graphite)
+                        .foregroundStyle(Theme.overdue)
+                        .transition(.opacity)
                 default:
                     EmptyView()
                 }
@@ -682,17 +843,45 @@ private struct QuizOptionRow: View {
             .padding(.horizontal, Theme.Space.m)
             .padding(.vertical, Theme.Space.s + 2)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.control))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.Radius.control)
-                    .strokeBorder(state == .right ? Theme.accent : Theme.line, lineWidth: state == .right ? 1.5 : 1)
-            }
-            .opacity(state == .faded ? 0.6 : 1)
             .contentShape(.rect)
+            .glassEffect(glass, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
+            .overlay {
+                if state == .right || state == .wrong {
+                    RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                        .strokeBorder(state == .right ? Theme.accent : Theme.overdue.opacity(0.7), lineWidth: 1.5)
+                }
+            }
+            .opacity(state == .faded ? 0.55 : 1)
         }
         .buttonStyle(.pressable)
+        .modifier(NumberShortcut(index: state == .open ? shortcut : nil))
         .accessibilityValue(accessibilityValue)
         .animation(Theme.Motion.quick, value: state)
+    }
+
+    private var glass: Glass {
+        switch state {
+        case .open: .regular.interactive()
+        case .right: .regular.tint(Theme.accent.opacity(0.22))
+        case .wrong: .regular.tint(Theme.overdue.opacity(0.16))
+        case .faded: .regular
+        }
+    }
+
+    private var letterColor: Color {
+        switch state {
+        case .right: Theme.onAccent
+        case .wrong: Theme.onAccent
+        default: Theme.ink2
+        }
+    }
+
+    private var letterFill: Color {
+        switch state {
+        case .right: Theme.accent
+        case .wrong: Theme.overdue
+        default: Theme.well
+        }
     }
 
     private var accessibilityValue: Text {
@@ -704,7 +893,65 @@ private struct QuizOptionRow: View {
     }
 }
 
-/// The expected answer of a short-answer question or the back of a flashcard.
+/// A flashcard: the question on its face; a tap (or Show Answer) turns it over to the answer.
+private struct FlipCard: View {
+    let front: String
+    let back: String
+    let isFlipped: Bool
+    let onTap: () -> Void
+
+    @State private var showsBack = false
+    @State private var angle: Double = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: onTap) {
+            VStack(spacing: Theme.Space.s) {
+                Text(showsBack ? LocalizedStringKey("Answer") : LocalizedStringKey("Question"))
+                    .font(.jfLabel)
+                    .foregroundStyle(showsBack ? Theme.accent : Theme.graphite)
+                Text(JotTextInline.parse(showsBack ? back : front))
+                    .font(showsBack ? .jfBody : .jfBody.weight(.medium))
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                if !showsBack {
+                    Text("Tap to turn over")
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                        .padding(.top, Theme.Space.xxs)
+                }
+            }
+            .padding(Theme.Space.l)
+            .frame(maxWidth: .infinity, minHeight: 150)
+            .glassEffect(showsBack ? .regular.tint(Theme.accent.opacity(0.12)) : .regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+            .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(showsBack ? Text(verbatim: "") : Text("Shows the answer"))
+        .onAppear { showsBack = isFlipped }
+        .onChange(of: isFlipped) { _, flipped in turn(to: flipped) }
+    }
+
+    /// Turns halfway, swaps the face while it is edge-on, and turns the rest of the way.
+    private func turn(to flipped: Bool) {
+        guard flipped != showsBack else { return }
+        guard !reduceMotion else {
+            withAnimation(Theme.Motion.quick) { showsBack = flipped }
+            return
+        }
+        withAnimation(.easeIn(duration: 0.16)) {
+            angle = flipped ? 90 : -90
+        } completion: {
+            showsBack = flipped
+            angle = flipped ? -90 : 90
+            withAnimation(.spring(duration: 0.34, bounce: 0.2)) { angle = 0 }
+        }
+    }
+}
+
+/// The expected answer of a short-answer question.
 private struct ExpectedAnswer: View {
     let text: String
 
@@ -712,32 +959,35 @@ private struct ExpectedAnswer: View {
         VStack(alignment: .leading, spacing: Theme.Space.xxs) {
             Text("Answer")
                 .font(.jfLabel)
-                .foregroundStyle(Theme.graphite)
+                .foregroundStyle(Theme.accent)
             Text(JotTextInline.parse(text))
                 .font(.jfBody)
                 .foregroundStyle(Theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(Theme.Space.m)
-        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
+        .glassEffect(.regular.tint(Theme.accent.opacity(0.1)), in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
     }
 }
 
 /// The quiz's name and size, as it shows in the conversation.
 private struct QuizHeader: View {
     let quiz: StudyQuiz
+    var isPractice = false
     var status: String?
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
-            GlyphIcon(.graduationCap, size: Theme.Icon.m)
+            GlyphIcon(isPractice ? .redo : .graduationCap, size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(quiz.title.isEmpty ? String(localized: "Quiz") : quiz.title)
                     .font(.jfSecondary.weight(.semibold))
                     .foregroundStyle(Theme.ink)
-                Text(status ?? String(localized: "\(quiz.questions.count) questions"))
+                Text(status ?? (isPractice
+                    ? String(localized: "Practice · \(quiz.questions.count) questions")
+                    : String(localized: "\(quiz.questions.count) questions")))
                     .font(.jfLabel)
                     .foregroundStyle(Theme.graphite)
             }
@@ -747,31 +997,41 @@ private struct QuizHeader: View {
     }
 }
 
-/// How the quiz went: the score, the questions missed with their answers and where they come
-/// from, and a button to keep them as review cards.
+/// How the quiz went: a ring with the share right, the path question by question, the ones
+/// missed with what the person said, and ways to go on: practice again on the device, or keep
+/// the questions as review cards.
 private struct StudyResultCard: View {
     let quiz: StudyQuiz
     let result: StudyResult
+    var isPractice = false
     let isSaved: Bool
+    var canPractice = false
     let onSave: () -> Void
+    var onPractice: (_ onlyMissed: Bool) -> Void = { _ in }
     let onOpen: (UUID) -> Void
 
     var body: some View {
         let missed = result.missed(in: quiz)
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            QuizHeader(quiz: quiz, status: result.isComplete
-                ? String(localized: "\(quiz.questions.count) questions")
+            QuizHeader(quiz: quiz, isPractice: isPractice, status: result.isComplete
+                ? (isPractice ? String(localized: "Practice · \(quiz.questions.count) questions") : String(localized: "\(quiz.questions.count) questions"))
                 : String(localized: "Stopped after \(result.answeredCount) of \(quiz.questions.count)"))
 
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                Text("\(result.correctCount) of \(result.answeredCount)")
-                    .jfText(.heading2)
-                    .foregroundStyle(Theme.ink)
-                    .monospacedDigit()
-                Text(verdict)
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
+            HStack(spacing: Theme.Space.l) {
+                ScoreRing(share: share)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(result.correctCount) of \(result.answeredCount)")
+                        .jfText(.heading2)
+                        .foregroundStyle(Theme.ink)
+                        .monospacedDigit()
+                    Text(verdict)
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.graphite)
+                }
+                Spacer(minLength: 0)
             }
+
+            QuizTrack(quiz: quiz, answers: result.answers)
 
             if !missed.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.Space.m) {
@@ -781,6 +1041,31 @@ private struct StudyResultCard: View {
                     ForEach(missed) { question in
                         MissedQuestion(question: question, given: result.answers.first { $0.questionID == question.id }?.given, onOpen: onOpen)
                     }
+                }
+            }
+
+            if result.answeredCount > 0 {
+                GlassEffectContainer(spacing: Theme.Space.s) {
+                    HStack(spacing: Theme.Space.s) {
+                        if !missed.isEmpty {
+                            Button {
+                                onPractice(true)
+                            } label: {
+                                Label("Practice Missed", glyph: .redo)
+                            }
+                            .buttonStyle(.glassProminent)
+                        }
+                        Button {
+                            onPractice(false)
+                        } label: {
+                            Text("Retake All")
+                        }
+                        .buttonStyle(.glass)
+                        Spacer(minLength: 0)
+                    }
+                    .font(.jfLabel)
+                    .controlSize(.small)
+                    .disabled(!canPractice)
                 }
             }
 
@@ -798,7 +1083,7 @@ private struct StudyResultCard: View {
                         Text(LocalizedStringKey(missed.isEmpty ? "Save as Review Cards" : "Save Missed as Review Cards"))
                     }
                     .font(.jfLabel)
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.graphite)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.pressable)
@@ -809,13 +1094,48 @@ private struct StudyResultCard: View {
         .animation(Theme.Motion.quick, value: isSaved)
     }
 
+    private var share: Double {
+        result.answeredCount == 0 ? 0 : Double(result.correctCount) / Double(result.answeredCount)
+    }
+
     private var verdict: LocalizedStringKey {
         guard result.answeredCount > 0 else { return "No answers yet" }
-        let share = Double(result.correctCount) / Double(result.answeredCount)
         if share == 1 { return "All right" }
         if share >= 0.7 { return "Well done" }
         if share >= 0.4 { return "Getting there" }
         return "Worth another look"
+    }
+}
+
+/// The share right as a ring that draws itself in, with the percentage inside.
+private struct ScoreRing: View {
+    let share: Double
+    @State private var drawn = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Theme.well, lineWidth: 5)
+            Circle()
+                .trim(from: 0, to: drawn ? share : 0)
+                .stroke(share == 1 ? Theme.accent : Theme.accent.opacity(0.85), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Text(share, format: .percent.precision(.fractionLength(0)))
+                .font(.jfLabel.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+                .monospacedDigit()
+        }
+        .frame(width: 56, height: 56)
+        .onAppear {
+            guard !drawn else { return }
+            if reduceMotion {
+                drawn = true
+            } else {
+                withAnimation(.smooth(duration: 0.9).delay(0.1)) { drawn = true }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -825,35 +1145,41 @@ private struct MissedQuestion: View {
     let onOpen: (UUID) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-            Text(JotTextInline.parse(question.prompt))
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.ink2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text("Answer: \(question.kind == .trueFalse ? StudyQuiz.displayTruth(question.answer) : question.answer)")
-                .font(.jfSecondary.weight(.medium))
-                .foregroundStyle(Theme.ink)
-            if question.isChecked, let given, !given.isEmpty {
-                Text("You said: \(question.kind == .trueFalse ? StudyQuiz.displayTruth(given) : given)")
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.graphite)
-            }
-            if let page = question.sourcePageID {
-                Button {
-                    onOpen(page)
-                } label: {
-                    HStack(spacing: Theme.Space.xs) {
-                        GlyphIcon(.fileText, size: Theme.Icon.xs)
-                        Text("Open the page")
-                    }
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.graphite)
-                    .contentShape(.rect)
+        HStack(alignment: .top, spacing: Theme.Space.s) {
+            Capsule()
+                .fill(Theme.overdue.opacity(0.7))
+                .frame(width: 3)
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(JotTextInline.parse(question.prompt))
+                    .font(.jfSecondary)
+                    .foregroundStyle(Theme.ink2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("Answer: \(question.kind == .trueFalse ? StudyQuiz.displayTruth(question.answer) : question.answer)")
+                    .font(.jfSecondary.weight(.medium))
+                    .foregroundStyle(Theme.ink)
+                if let given, !given.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("You said: \(question.kind == .trueFalse ? StudyQuiz.displayTruth(given) : given)")
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
                 }
-                .buttonStyle(.pressable)
-                .padding(.top, Theme.Space.xxs)
+                if let page = question.sourcePageID {
+                    Button {
+                        onOpen(page)
+                    } label: {
+                        HStack(spacing: Theme.Space.xs) {
+                            GlyphIcon(.fileText, size: Theme.Icon.xs)
+                            Text("Open the page")
+                        }
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .padding(.top, Theme.Space.xxs)
+                }
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
     }
 }

@@ -59,14 +59,27 @@ public struct AssistantQuestion: Codable, Hashable, Sendable {
     public var fields: [Field]
     /// The send button's label, when the model gives one ("Start", "Create").
     public var submitLabel: String
+    /// For a choice: a short line under an option, by the option. Optional, so questions saved
+    /// before it existed still open.
+    public var optionDetails: [String: String]?
+    /// For a choice: the option Jot suggests, if any.
+    public var recommended: String?
 
-    public init(style: Style, prompt: String, options: [String] = [], allowsMultiple: Bool = false, fields: [Field] = [], submitLabel: String = "") {
+    public init(style: Style, prompt: String, options: [String] = [], allowsMultiple: Bool = false, fields: [Field] = [], submitLabel: String = "", optionDetails: [String: String]? = nil, recommended: String? = nil) {
         self.style = style
         self.prompt = prompt
         self.options = options
         self.allowsMultiple = allowsMultiple
         self.fields = fields
         self.submitLabel = submitLabel
+        self.optionDetails = optionDetails
+        self.recommended = recommended
+    }
+
+    /// The line under `option`, if Jot gave one.
+    public func detail(of option: String) -> String? {
+        guard let detail = optionDetails?[option], !detail.isEmpty else { return nil }
+        return detail
     }
 
     public static let choiceTool = "ask_choice"
@@ -79,6 +92,7 @@ public struct AssistantQuestion: Codable, Hashable, Sendable {
     static let maxOptions = 8
     static let maxFields = 8
     static let maxOptionLength = 80
+    static let maxDetailLength = 120
 
     // MARK: - Reading the call
 
@@ -92,12 +106,32 @@ public struct AssistantQuestion: Codable, Hashable, Sendable {
         case Self.choiceTool:
             let options = Self.options(args["options"])
             guard !options.isEmpty else { return nil }
+            // Details come inside each option ({"label", "detail"}) or as a list in the same order.
+            var details: [String: String] = [:]
+            let listed = args["details"]?.arrayValue ?? []
+            var recommended: String?
+            for (index, item) in (args["options"]?.arrayValue ?? []).enumerated() {
+                let label = Self.clean(item.stringValue ?? item["label"]?.stringValue ?? item["text"]?.stringValue)
+                guard let option = options.first(where: { Self.key($0) == Self.key(label) }) else { continue }
+                let detail = Self.clean(item["detail"]?.stringValue ?? item["description"]?.stringValue
+                    ?? (index < listed.count ? listed[index].stringValue : nil))
+                if !detail.isEmpty, details[option] == nil { details[option] = String(detail.prefix(Self.maxDetailLength)) }
+                if item["recommended"]?.boolValue == true, recommended == nil { recommended = option }
+            }
+            // Named by its text, or by its place ("2").
+            if recommended == nil, let text = args["recommended"]?.stringValue {
+                let key = Self.key(Self.clean(text))
+                recommended = options.first { Self.key($0) == key }
+                    ?? Int(key).flatMap { (1...options.count).contains($0) ? options[$0 - 1] : nil }
+            }
             self.init(
                 style: .choice,
                 prompt: prompt,
                 options: options,
                 allowsMultiple: args["multiple"]?.boolValue ?? false,
-                submitLabel: submit
+                submitLabel: submit,
+                optionDetails: details.isEmpty ? nil : details,
+                recommended: recommended
             )
         case Self.formTool:
             var fields: [Field] = []
@@ -199,6 +233,8 @@ public struct AssistantQuestion: Codable, Hashable, Sendable {
                 "properties": [
                     "question": ["type": "string", "description": "The question, short, in the person's language."],
                     "options": ["type": "array", "items": ["type": "string"], "description": "2 to 6 short options (a few words each)."],
+                    "details": ["type": "array", "items": ["type": "string"], "description": "Optional: one short line under each option, in the same order, when the options need a word of explanation. Leave it out for obvious options."],
+                    "recommended": ["type": "string", "description": "Optional: the exact text of the option you suggest, when one clearly suits them best."],
                     "multiple": ["type": "boolean", "description": "True if they may pick several."],
                 ],
                 "required": ["question", "options"],
@@ -241,13 +277,19 @@ public struct AssistantQuestion: Codable, Hashable, Sendable {
         (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Options as plain strings: trimmed, without empties or repeats, at most eight.
+    /// An option as compared with the others: without case or accents.
+    private static func key(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
+    }
+
+    /// Options as plain strings: trimmed, without empties or repeats (case and accents aside),
+    /// at most eight.
     private static func options(_ value: JSONValue?) -> [String] {
         var seen = Set<String>()
         var options: [String] = []
         for item in value?.arrayValue ?? [] {
-            let text = clean(item.stringValue ?? item["label"]?.stringValue)
-            let key = text.lowercased()
+            let text = clean(item.stringValue ?? item["label"]?.stringValue ?? item["text"]?.stringValue)
+            let key = key(text)
             guard !text.isEmpty, !seen.contains(key) else { continue }
             seen.insert(key)
             options.append(String(text.prefix(maxOptionLength)))

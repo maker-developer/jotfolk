@@ -207,6 +207,40 @@ public struct StudyQuiz: Codable, Hashable, Sendable {
 
     /// The options in an order that depends only on the question, so models that always put
     /// the right one first don't give it away, and the order is the same every time it shows.
+    /// A new round of `questions`, run on the device without Jot: the questions in a new order,
+    /// each one's options reshuffled, numbered again from 1. The same seed gives the same round.
+    public static func round(of questions: [Question], title: String, seed: UInt64) -> StudyQuiz {
+        var generator = SeededGenerator(seed: seed)
+        let order = questions.shuffled(using: &generator)
+        let renumbered = order.enumerated().map { index, question in
+            var question = question
+            question.id = index + 1
+            if question.kind == .multipleChoice, question.options.count > 1 {
+                // A different order from the last time it showed, when there is one.
+                var options = question.options
+                for _ in 0..<4 where options == question.options {
+                    options = question.options.shuffled(using: &generator)
+                }
+                question.options = options
+            }
+            return question
+        }
+        return StudyQuiz(title: title, questions: renumbered)
+    }
+
+    /// SplitMix64: small and repeatable, so a round can be rebuilt and tested.
+    struct SeededGenerator: RandomNumberGenerator {
+        var state: UInt64
+        init(seed: UInt64) { state = seed }
+        mutating func next() -> UInt64 {
+            state &+= 0x9E3779B97F4A7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+            z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+            return z ^ (z >> 31)
+        }
+    }
+
     static func shuffled(_ options: [String], seed text: String) -> [String] {
         var state: UInt64 = 0xcbf29ce484222325
         for byte in text.utf8 {

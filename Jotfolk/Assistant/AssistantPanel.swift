@@ -86,6 +86,11 @@ struct AssistantPanel: View {
                             onRetry: retry,
                             onEdit: edit,
                             onSaveCards: { assistant.saveReviewCards(from: message.id, context: modelContext) },
+                            canPractice: assistant.canPractice,
+                            onPractice: { onlyMissed in
+                                assistant.practice(from: message.id, onlyMissed: onlyMissed)
+                                followLatest()
+                            },
                             undone: assistant.undone.intersection(message.changes.map(\.id))
                         )
                         // Only the answer that changed is drawn again while Jot writes, not every
@@ -806,12 +811,16 @@ private struct MessageView: View, Equatable {
     var onRetry: () -> Void = {}
     var onEdit: (String) -> Void = { _ in }
     var onSaveCards: () -> Void = {}
+    /// Whether a finished quiz can be run again now, and how.
+    var canPractice = false
+    var onPractice: (_ onlyMissed: Bool) -> Void = { _ in }
     /// Which of this message's cards were undone.
     var undone: Set<UUID> = []
 
     /// What it shows; the actions never change what is drawn.
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.message == rhs.message && lhs.canRetry == rhs.canRetry && lhs.undone == rhs.undone
+            && lhs.canPractice == rhs.canPractice
     }
 
     var body: some View {
@@ -833,7 +842,10 @@ private struct MessageView: View, Equatable {
                         outcome: message.outcome,
                         studyResult: message.studyResult,
                         studySaved: message.studySaved,
+                        isPractice: message.isPractice,
+                        canPractice: canPractice,
                         onSaveCards: onSaveCards,
+                        onPractice: onPractice,
                         onOpen: onOpen
                     )
                         .transition(.opacity)

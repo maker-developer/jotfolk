@@ -6748,6 +6748,86 @@
           }
         }
       }
+    },
+    "Pick one or more": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una o varias"
+          }
+        }
+      }
+    },
+    "Practice Missed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repasar falladas"
+          }
+        }
+      }
+    },
+    "Retake All": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repetir todo"
+          }
+        }
+      }
+    },
+    "Practice · %lld questions": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repaso · %lld preguntas"
+          }
+        }
+      }
+    },
+    "Question": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta"
+          }
+        }
+      }
+    },
+    "Tap to turn over": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca para darle la vuelta"
+          }
+        }
+      }
+    },
+    "Shows the answer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra la respuesta"
+          }
+        }
+      }
+    },
+    "%lld right, %lld missed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld bien, %lld falladas"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

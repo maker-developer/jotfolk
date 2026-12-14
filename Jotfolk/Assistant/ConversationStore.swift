@@ -217,6 +217,8 @@ struct SavedMessage: Codable {
     var usage: TokenUsage?
     var studyResult: StudyResult?
     var studySaved: Bool?
+    var isPractice: Bool?
+    var practiceAnswers: [StudyAnswer]?
 }
 
 struct SavedStep: Codable {
@@ -296,6 +298,8 @@ extension SavedMessage {
         usage = message.usage
         studyResult = message.studyResult
         studySaved = message.studySaved ? true : nil
+        isPractice = message.isPractice ? true : nil
+        practiceAnswers = message.practiceAnswers
     }
 
     var message: AssistantModel.Message {
@@ -315,6 +319,8 @@ extension SavedMessage {
         message.usage = usage
         message.studyResult = studyResult
         message.studySaved = studySaved ?? false
+        message.isPractice = isPractice ?? false
+        message.practiceAnswers = practiceAnswers
         return message
     }
 }

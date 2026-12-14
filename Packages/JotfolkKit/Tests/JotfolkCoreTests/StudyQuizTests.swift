@@ -116,3 +116,33 @@ struct StudyQuizTests {
         #expect(AssistantQuestion.declarations.compactMap { $0["name"]?.stringValue } == ["ask_choice", "ask_form", "start_quiz"])
     }
 }
+
+struct StudyQuizRoundTests {
+    private let questions: [StudyQuiz.Question] = (1...6).map { index in
+        StudyQuiz.Question(id: index + 10, kind: .multipleChoice, prompt: "Q\(index)", options: ["a\(index)", "b\(index)", "c\(index)", "d\(index)"], answer: "a\(index)")
+    }
+
+    @Test func numbersAgainFromOneAndKeepsEveryQuestion() {
+        let round = StudyQuiz.round(of: questions, title: "Repaso", seed: 7)
+        #expect(round.title == "Repaso")
+        #expect(round.questions.map(\.id) == Array(1...6))
+        #expect(Set(round.questions.map(\.prompt)) == Set(questions.map(\.prompt)))
+        for question in round.questions {
+            let original = try! #require(questions.first { $0.prompt == question.prompt })
+            #expect(question.answer == original.answer)
+            #expect(Set(question.options) == Set(original.options))
+            #expect(question.options != original.options)
+        }
+    }
+
+    @Test func theSameSeedGivesTheSameRound() {
+        #expect(StudyQuiz.round(of: questions, title: "", seed: 42) == StudyQuiz.round(of: questions, title: "", seed: 42))
+        #expect(StudyQuiz.round(of: questions, title: "", seed: 42) != StudyQuiz.round(of: questions, title: "", seed: 43))
+    }
+
+    @Test func leavesOtherKindsAsTheyAre() {
+        let card = StudyQuiz.Question(id: 3, kind: .flashcard, prompt: "R2", answer: "Semilunares")
+        let round = StudyQuiz.round(of: [card], title: "", seed: 1)
+        #expect(round.questions == [StudyQuiz.Question(id: 1, kind: .flashcard, prompt: "R2", answer: "Semilunares")])
+    }
+}

@@ -69,6 +69,9 @@ final class AssistantModel {
         var studyResult: StudyResult?
         /// True once its questions were saved as review cards.
         var studySaved = false
+        /// A quiz run again on the device, without Jot: its answers so far, while it runs.
+        var isPractice = false
+        var practiceAnswers: [StudyAnswer]?
     }
 
     enum RequestOutcome: String, Codable {
@@ -162,7 +165,9 @@ final class AssistantModel {
 
     /// What Jot waits on right now: shown where the person types.
     var openRequest: AssistantRequest? {
-        isThinking ? nil : pending?.request
+        if isThinking { return nil }
+        if let index = practiceIndex { return messages[index].request }
+        return pending?.request
     }
 
     #if DEBUG
@@ -179,10 +184,57 @@ final class AssistantModel {
     // MARK: - Quiz
 
     /// The quiz's answers so far.
-    var quizAnswers: [StudyAnswer] { pending?.studyAnswers ?? [] }
+    var quizAnswers: [StudyAnswer] {
+        if let index = practiceIndex { return messages[index].practiceAnswers ?? [] }
+        return pending?.studyAnswers ?? []
+    }
+
+    /// The message of the practice round running, if one is.
+    private var practiceIndex: Int? {
+        messages.lastIndex { $0.isPractice && $0.outcome == .waiting }
+    }
+
+    /// Whether a quiz can be run again now: Jot isn't working or waiting, and no round runs.
+    var canPractice: Bool { !isThinking && pending == nil && practiceIndex == nil }
+
+    /// Runs a finished quiz again on the device, without asking Jot: only the questions missed,
+    /// or all of them, in a new order. Its result stays in the conversation like the first.
+    func practice(from messageID: UUID, onlyMissed: Bool) {
+        guard canPractice,
+              let source = messages.first(where: { $0.id == messageID }),
+              case .quiz(let quiz) = source.request
+        else { return }
+        let questions = onlyMissed ? (source.studyResult?.missed(in: quiz) ?? []) : quiz.questions
+        guard !questions.isEmpty else { return }
+        var round = Message(role: .jot, text: "")
+        round.request = .quiz(StudyQuiz.round(of: questions, title: quiz.title, seed: .random(in: .min ... .max)))
+        round.outcome = .waiting
+        round.isPractice = true
+        round.practiceAnswers = []
+        messages.append(round)
+        hasUnsavedChanges = true
+        save()
+    }
+
+    /// Ends the practice round with how it went.
+    private func endPractice(at index: Int, with result: StudyResult) {
+        messages[index].studyResult = result
+        messages[index].outcome = .answered
+        messages[index].practiceAnswers = nil
+        hasUnsavedChanges = true
+        save()
+    }
 
     /// Keeps one answer of the running quiz.
     func recordQuizAnswer(_ answer: StudyAnswer) {
+        if let index = practiceIndex {
+            let answers = messages[index].practiceAnswers ?? []
+            guard !answers.contains(where: { $0.questionID == answer.questionID }) else { return }
+            messages[index].practiceAnswers = answers + [answer]
+            hasUnsavedChanges = true
+            save()
+            return
+        }
         guard case .quiz = pending?.request else { return }
         // Read first, then write: reading `pending` inside its own write is an exclusivity
         // conflict and stops the app.
@@ -311,6 +363,10 @@ final class AssistantModel {
             resetUsageForDevelopment()
             return
         }
+        // Writing to Jot ends a practice round where it is.
+        if let index = practiceIndex, case .quiz(let quiz) = messages[index].request {
+            endPractice(at: index, with: StudyResult(answers: messages[index].practiceAnswers ?? [], total: quiz.questions.count))
+        }
         // Jot is waiting on a question or a permission: the words are the reply to it.
         if pending?.request != nil {
             respond(.typed(text), openPageID: openPageID, context: context)
@@ -341,6 +397,11 @@ final class AssistantModel {
 
     /// Answers what Jot is waiting on, and lets it go on.
     func respond(_ reply: RequestReply, openPageID: UUID?, context: ModelContext) {
+        // A practice round ends on the device: nothing goes to Jot.
+        if let index = practiceIndex {
+            if case .quizFinished(let result) = reply { endPractice(at: index, with: result) }
+            return
+        }
         guard !isThinking, let request = pending?.request else { return }
         let outcome: RequestOutcome
         var said: String?
@@ -460,7 +521,7 @@ final class AssistantModel {
     /// one follows if nothing is going on in it here.
     func conversationsSynced(_ ids: Set<UUID>) {
         conversations = store.summaries()
-        guard ids.contains(conversationID), !isThinking, !hasUnsavedChanges, pending == nil else { return }
+        guard ids.contains(conversationID), !isThinking, !hasUnsavedChanges, pending == nil, practiceIndex == nil else { return }
         if let saved = store.load(conversationID) {
             restore(saved)
         } else {
