@@ -8,8 +8,7 @@ import JotfolkDesign
 /// The person's profile and everything that belongs to them: name, sign-in, templates they
 /// own, Jot, notifications and what is stored on this device.
 ///
-/// Signing in is optional and quiet: the app works fully without it. It gives Jot a larger
-/// daily allowance today and will carry sync later.
+/// The signed-in account, how its sync is going, and signing out or deleting it.
 struct AccountView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var appModel
@@ -58,6 +57,9 @@ struct AccountView: View {
                             Text("Signed in with \(cloud.providerName)").font(.jfLabel).foregroundStyle(Theme.graphite)
                         }
                     }
+                    if let sync = AccountSpaces.shared.current?.sync {
+                        SyncStatusRow(sync: sync)
+                    }
                     Button(role: .destructive) { isConfirmingSignOut = true } label: {
                         Text("Sign Out")
                     }
@@ -65,7 +67,7 @@ struct AccountView: View {
                         Text("Delete Account")
                     }
                 } footer: {
-                    Text("Each account keeps its own pages on this device. Sync across iPhone, iPad and Mac is on its way.")
+                    Text("Your pages and Jot's conversations sync across every iPhone, iPad and Mac where you sign in with this account.")
                 }
 
                 Section("Templates") {
@@ -179,6 +181,41 @@ struct AccountView: View {
         let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
         let build = info?["CFBundleVersion"] as? String ?? "1"
         return "\(short) (\(build))"
+    }
+}
+
+/// How the account's sync is going. Tapping it syncs now.
+private struct SyncStatusRow: View {
+    let sync: AccountSync
+
+    var body: some View {
+        Button { sync.syncNow() } label: {
+            HStack(spacing: Theme.Space.m) {
+                GlyphIcon(.cloud, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Sync").foregroundStyle(Theme.ink)
+                    TimelineView(.periodic(from: .now, by: 30)) { _ in
+                        Text(detail).font(.jfLabel).foregroundStyle(Theme.graphite)
+                    }
+                }
+                Spacer()
+                if sync.status == .syncing { ProgressView() }
+            }
+        }
+    }
+
+    private var detail: String {
+        switch sync.status {
+        case .idle:
+            if let last = sync.lastSynced {
+                String(localized: "Synced \(last.formatted(.relative(presentation: .named)))")
+            } else {
+                String(localized: "Getting ready to sync…")
+            }
+        case .syncing: String(localized: "Syncing…")
+        case .offline: String(localized: "Offline. Your changes go up when you're back online.")
+        case .failed(let message): String(localized: "Couldn't sync: \(message)")
+        }
     }
 }
 

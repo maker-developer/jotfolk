@@ -401,6 +401,18 @@ final class AssistantModel {
         conversations = store.summaries()
     }
 
+    /// Conversations that changed on another device: the list is read again, and the open
+    /// one follows if nothing is going on in it here.
+    func conversationsSynced(_ ids: Set<UUID>) {
+        conversations = store.summaries()
+        guard ids.contains(conversationID), !isThinking, !hasUnsavedChanges, pending == nil else { return }
+        if let saved = store.load(conversationID) {
+            restore(saved)
+        } else {
+            reset()
+        }
+    }
+
     private func reset() {
         task?.cancel()
         answerID = UUID()

@@ -77,6 +77,17 @@ final class CloudAccount {
         }
     }
 
+    /// A valid access token for this account only. Sync asks with the account it works for:
+    /// if someone else is signed in by then, it gets no token, so one account's notes can
+    /// never go into another's.
+    func accessToken(for userID: String, force: Bool) async throws -> String {
+        let wanted = userID.lowercased()
+        guard session?.userID.lowercased() == wanted else { throw CloudFailure.sessionEnded }
+        let token = try await accessToken(force: force)
+        guard session?.userID.lowercased() == wanted else { throw CloudFailure.sessionEnded }
+        return token
+    }
+
     /// Renews the session if it runs out within five minutes. Called when the app comes back
     /// to the front, so Jot's first answer doesn't wait on it. Offline, it waits for later.
     func renewIfNeeded() async {

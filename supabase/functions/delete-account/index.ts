@@ -4,7 +4,7 @@
 // Body: {"confirm": "delete"}, so a stray request can't do it.
 //
 // Removing the user from Supabase Auth removes, by ON DELETE CASCADE, every row that belongs
-// to it (profile, Jot usage, and later synced pages). Files in Storage don't cascade, so the
+// to it (profile, Jot usage, synced records). Files in Storage don't cascade, so the
 // user's folders are emptied first. Answers 200 {"deleted": true}, or an error in the same
 // shape as the jot function's.
 
@@ -17,7 +17,7 @@ const admin = createClient(url, secretKey, { auth: { persistSession: false, auto
 const auth = createClient(url, publishableKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
 /// Storage buckets where files are kept under a folder named after the user's id.
-const USER_BUCKETS: string[] = [];
+const USER_BUCKETS: string[] = ["user-files"];
 
 function readKey(name: string): string | undefined {
   try {

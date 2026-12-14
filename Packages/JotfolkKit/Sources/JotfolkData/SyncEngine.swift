@@ -1,0 +1,801 @@
+import Foundation
+import SwiftData
+import CryptoKit
+import JotfolkCore
+
+/// What one sync did.
+public struct SyncReport: Sendable, Equatable {
+    public var sent: Int
+    public var received: Int
+}
+
+/// Records that live outside SwiftData (Jot's conversations), synced alongside the notes.
+/// The app provides what changed here, hears what was sent, and applies what came in.
+public struct SyncSide: Sendable {
+    public var kind: SyncKind
+    public var pending: @Sendable () async -> [SyncRecord]
+    public var sent: @Sendable ([SyncRecord]) async -> Void
+    public var apply: @Sendable ([SyncRecord]) async -> Void
+
+    public init(kind: SyncKind,
+                pending: @escaping @Sendable () async -> [SyncRecord],
+                sent: @escaping @Sendable ([SyncRecord]) async -> Void,
+                apply: @escaping @Sendable ([SyncRecord]) async -> Void) {
+        self.kind = kind
+        self.pending = pending
+        self.sent = sent
+        self.apply = apply
+    }
+}
+
+/// Syncs one account's notes with Jotfolk's server. See `SyncAPI` for how it works.
+///
+/// What changed here comes from SwiftData's history: every save the app makes is a
+/// transaction, and the engine reads those after the last one it handled. Its own saves (what
+/// came from the server) are marked with the author "sync" and never sent back.
+///
+/// Deletions: history says what kind of thing was deleted, not which one, so the engine keeps
+/// the ids both sides know and sends a deletion for each one that's gone.
+///
+/// Its state (where it is in the server's changes and in history, the known ids, files already
+/// uploaded) is one file in the account's folder, erased with the account.
+public actor SyncEngine: ModelActor {
+    public nonisolated let modelContainer: ModelContainer
+    public nonisolated let modelExecutor: any ModelExecutor
+
+    /// The author of the engine's own saves.
+    public static let author = "sync"
+    /// Files bigger than this stay on the device (the bucket's limit).
+    static let fileLimit = 50 * 1024 * 1024
+
+    private let config: CloudConfig
+    private let userID: String
+    private let stateURL: URL
+    private let side: SyncSide?
+    private let accessToken: @Sendable (_ force: Bool) async throws -> String
+    private var state: SyncState
+    private var isRunning = false
+    /// Models found in the current pass, by record key.
+    private var found: [String: any PersistentModel] = [:]
+
+    /// - Parameters:
+    ///   - stateURL: Where the engine keeps its state (in the account's folder).
+    ///   - accessToken: A valid token; with `true`, a renewed one (after the server turned
+    ///     one down).
+    public init(container: ModelContainer, config: CloudConfig, userID: String, stateURL: URL, side: SyncSide?,
+                accessToken: @escaping @Sendable (_ force: Bool) async throws -> String) {
+        modelContainer = container
+        let context = ModelContext(container)
+        context.author = Self.author
+        context.autosaveEnabled = false
+        modelExecutor = DefaultSerialModelExecutor(modelContext: context)
+        let owner = userID.lowercased()
+        self.config = config
+        self.userID = owner
+        self.stateURL = stateURL
+        self.side = side
+        self.accessToken = accessToken
+        // A state left by another account (one deleted while a sync ran) doesn't count.
+        if let saved = try? JSONDecoder().decode(SyncState.self, from: Data(contentsOf: stateURL)), saved.userID == owner {
+            state = saved
+        } else {
+            state = SyncState(userID: owner)
+        }
+    }
+
+    /// When this device last finished a sync.
+    public var lastSynced: Date? { state.lastSynced }
+
+    /// Sends what changed here, then applies what changed elsewhere. A sync already running
+    /// makes this one return at once.
+    @discardableResult
+    public func sync() async throws -> SyncReport {
+        guard !isRunning else { return SyncReport(sent: 0, received: 0) }
+        isRunning = true
+        defer {
+            isRunning = false
+            found = [:]
+        }
+
+        let history = try transactions(after: state.historyToken)
+        let historyEnd = history.last?.token ?? state.historyToken
+
+        var outgoing: [SyncRecord]
+        if state.joined {
+            outgoing = try await changes(in: history)
+        } else {
+            // This device's first sync for the account. If the account already has notes on
+            // the server, the samples this device made on its own (and nobody touched) go:
+            // the account's own copies come down instead, so nothing shows twice.
+            if try await serverHasRecords() { try dropUntouchedSamples() }
+            outgoing = try await everything()
+        }
+        let sideRecords = await side?.pending() ?? []
+        outgoing += sideRecords
+
+        try await push(outgoing)
+        state.joined = true
+        state.historyToken = historyEnd
+        saveState()
+        if !sideRecords.isEmpty { await side?.sent(sideRecords) }
+        forgetHistory(through: historyEnd)
+
+        let received = try await pull()
+        state.lastSynced = .now
+        saveState()
+        return SyncReport(sent: outgoing.count, received: received)
+    }
+
+    // MARK: - Sending
+
+    private func push(_ records: [SyncRecord]) async throws {
+        for batch in SyncAPI.batches(records) {
+            let device = state.deviceID
+            let (data, status) = try await send { SyncAPI.push(self.config, accessToken: $0, records: batch, device: device) }
+            guard (200..<300).contains(status) else { throw SyncFailure.from(status: status, data: data) }
+            for record in batch where record.kind != .conversation {
+                if record.deleted {
+                    state.known[record.kind.rawValue]?.remove(record.id)
+                } else {
+                    state.known[record.kind.rawValue, default: []].insert(record.id)
+                }
+            }
+            saveState()
+        }
+    }
+
+    /// What changed here in these transactions, besides the engine's own.
+    private func changes(in history: [DefaultHistoryTransaction]) async throws -> [SyncRecord] {
+        var touched: [PersistentIdentifier: Date] = [:]
+        var deletions: [SyncKind: Date] = [:]
+        for transaction in history where transaction.author != Self.author {
+            for change in transaction.changes {
+                switch change {
+                case .insert(let insert):
+                    touched[insert.changedPersistentIdentifier] = transaction.timestamp
+                case .update(let update):
+                    touched[update.changedPersistentIdentifier] = transaction.timestamp
+                case .delete(let delete):
+                    if let kind = Self.kind(ofEntity: delete.changedPersistentIdentifier.entityName) {
+                        deletions[kind] = max(deletions[kind] ?? .distantPast, transaction.timestamp)
+                    }
+                @unknown default:
+                    break
+                }
+            }
+        }
+        var records: [SyncRecord] = []
+        for (id, date) in touched {
+            guard let model = model(with: id), let record = try await encode(model, modifiedAt: date) else { continue }
+            records.append(record)
+        }
+        for (kind, date) in deletions {
+            let present = currentIDs(of: kind)
+            for gone in state.known[kind.rawValue, default: []].subtracting(present) {
+                records.append(.deletion(kind, gone, at: date))
+            }
+        }
+        return records
+    }
+
+    /// Everything on this device, for its first sync. Each record carries its own last
+    /// change, so on the server a newer copy from another device wins.
+    private func everything() async throws -> [SyncRecord] {
+        let models = all(Page.self) + all(Database.self) + all(PropertyDefinition.self) + all(ViewDefinition.self)
+            + all(Asset.self) + all(Block.self) + all(PageCanvas.self) + all(PropertyValue.self) + all(PDFPageAnnotation.self)
+        var records: [SyncRecord] = []
+        for model in models {
+            if let record = try await encode(model, modifiedAt: nil) { records.append(record) }
+        }
+        return records
+    }
+
+    // MARK: - Receiving
+
+    /// Applies what changed on the server since the last pull. Answers how many records came.
+    private func pull() async throws -> Int {
+        var received = 0
+        while true {
+            let after = state.cursor ?? 0
+            let (data, status) = try await send { SyncAPI.pull(self.config, accessToken: $0, after: after) }
+            guard status == 200 else { throw SyncFailure.from(status: status, data: data) }
+            let rows = (try? JSONValue(data: data))?.arrayValue?.count ?? 0
+            guard rows > 0, let last = SyncAPI.lastSeq(fromPull: data) else { break }
+            let records = SyncAPI.toApply(try SyncAPI.records(fromPull: data), device: state.deviceID, pending: pendingHere())
+            let notes = records.filter { $0.kind != .conversation }
+            if !notes.isEmpty { try await apply(notes) }
+            if let side {
+                let theirs = records.filter { $0.kind == side.kind }
+                if !theirs.isEmpty { await side.apply(theirs) }
+            }
+            received += records.count
+            state.cursor = last
+            saveState()
+            if rows < SyncAPI.pullLimit { break }
+        }
+        if state.cursor == nil { state.cursor = 0 }
+        return received
+    }
+
+    /// Changes made here after the last push (while this sync ran), by record key: a pulled
+    /// record older than one of these doesn't overwrite it, and it goes up next time.
+    private func pendingHere() -> [String: Date] {
+        guard let history = try? transactions(after: state.historyToken) else { return [:] }
+        var pending: [String: Date] = [:]
+        for transaction in history where transaction.author != Self.author {
+            for change in transaction.changes {
+                let id: PersistentIdentifier
+                switch change {
+                case .insert(let insert): id = insert.changedPersistentIdentifier
+                case .update(let update): id = update.changedPersistentIdentifier
+                default: continue
+                }
+                if let model = model(with: id), let key = Self.key(of: model) {
+                    pending[key] = transaction.timestamp
+                }
+            }
+        }
+        return pending
+    }
+
+    private func apply(_ records: [SyncRecord]) async throws {
+        for record in records {
+            let key = SyncAPI.key(record.kind, record.id)
+            if record.deleted {
+                if let model = find(record.kind, record.id) {
+                    modelContext.delete(model)
+                    // What went with it (a page's blocks) mustn't be found again.
+                    found = [:]
+                }
+                state.known[record.kind.rawValue]?.remove(record.id)
+                state.links.removeAll { $0.from == key }
+                continue
+            }
+            let model = find(record.kind, record.id) ?? create(record.kind, record.id)
+            try await fill(model, from: record.data, key: key)
+            state.known[record.kind.rawValue, default: []].insert(record.id)
+        }
+        resolveLinks()
+        try modelContext.save()
+    }
+
+    // MARK: - Encoding
+
+    private func encode(_ model: any PersistentModel, modifiedAt: Date?) async throws -> SyncRecord? {
+        typealias F = SyncFields
+        switch model {
+        case let page as Page:
+            return SyncRecord(kind: .page, id: page.uuid, data: [
+                "title": .string(page.title),
+                "icon": F.optional(page.icon),
+                "kind": .string(page.kindRaw),
+                "sortKey": .string(page.sortKey),
+                "style": .string(page.pageStyleRaw),
+                "favorite": .bool(page.isFavorite),
+                "template": .bool(page.isTemplate),
+                "text": .string(page.plainTextCache),
+                "cover": F.uuid(page.coverAssetUUID),
+                "createdAt": F.date(page.createdAt),
+                "updatedAt": F.date(page.updatedAt),
+                "trashedAt": F.date(page.trashedAt),
+                "parent": F.uuid(page.parent?.uuid),
+                "rowOf": F.uuid(page.rowOf?.uuid),
+            ], modifiedAt: modifiedAt ?? page.updatedAt)
+        case let block as Block:
+            return SyncRecord(kind: .block, id: block.uuid, data: [
+                "type": .string(block.typeRaw),
+                "sortKey": .string(block.sortKey),
+                "indent": .number(Double(block.indent)),
+                "rich": F.bytes(block.richText),
+                "text": .string(block.plainText),
+                "checked": .bool(block.isChecked),
+                "collapsed": .bool(block.isCollapsed),
+                "payload": F.bytes(block.payload),
+                "createdAt": F.date(block.createdAt),
+                "updatedAt": F.date(block.updatedAt),
+                "page": F.uuid(block.page?.uuid),
+                "asset": F.uuid(block.asset?.uuid),
+            ], modifiedAt: modifiedAt ?? block.updatedAt)
+        case let canvas as PageCanvas:
+            let key = SyncAPI.key(.canvas, canvas.uuid)
+            return SyncRecord(kind: .canvas, id: canvas.uuid, data: [
+                "drawing": try await file(canvas.drawing, key: key + "/drawing"),
+                "height": .number(canvas.height),
+                "paper": .string(canvas.paperRaw),
+                "thumbnail": try await file(canvas.thumbnail, key: key + "/thumbnail"),
+                "recognized": .string(canvas.recognizedText),
+                "updatedAt": F.date(canvas.updatedAt),
+                "block": F.uuid(canvas.block?.uuid),
+            ], modifiedAt: modifiedAt ?? canvas.updatedAt)
+        case let database as Database:
+            return SyncRecord(kind: .database, id: database.uuid, data: [
+                "createdAt": F.date(database.createdAt),
+                "host": F.uuid(database.hostPage?.uuid),
+            ], modifiedAt: modifiedAt ?? database.createdAt)
+        case let property as PropertyDefinition:
+            return SyncRecord(kind: .property, id: property.uuid, data: [
+                "name": .string(property.name),
+                "type": .string(property.typeRaw),
+                "sortKey": .string(property.sortKey),
+                "config": F.bytes(property.config),
+                "database": F.uuid(property.database?.uuid),
+            ], modifiedAt: modifiedAt ?? property.database?.createdAt ?? Self.longAgo)
+        case let value as PropertyValue:
+            return SyncRecord(kind: .value, id: value.uuid, data: [
+                "property": F.uuid(value.propertyUUID),
+                "text": .string(value.text),
+                "number": value.number.map(JSONValue.number) ?? .null,
+                "date": F.date(value.date),
+                "dateEnd": F.date(value.dateEnd),
+                "bool": .bool(value.bool),
+                "options": .array(value.optionIDs.map(JSONValue.string)),
+                "related": .array(value.relatedPageUUIDs.map { F.uuid($0) }),
+                "url": .string(value.url),
+                "updatedAt": F.date(value.updatedAt),
+                "row": F.uuid(value.row?.uuid),
+            ], modifiedAt: modifiedAt ?? value.updatedAt)
+        case let view as ViewDefinition:
+            return SyncRecord(kind: .view, id: view.uuid, data: [
+                "name": .string(view.name),
+                "type": .string(view.typeRaw),
+                "sortKey": .string(view.sortKey),
+                "config": F.bytes(view.config),
+                "database": F.uuid(view.database?.uuid),
+            ], modifiedAt: modifiedAt ?? view.database?.createdAt ?? Self.longAgo)
+        case let asset as Asset:
+            let key = SyncAPI.key(.asset, asset.uuid)
+            return SyncRecord(kind: .asset, id: asset.uuid, data: [
+                "kind": .string(asset.kindRaw),
+                "filename": .string(asset.filename),
+                "data": try await file(asset.data, key: key + "/data"),
+                "pageCount": .number(Double(asset.pageCount)),
+                "thumbnail": try await file(asset.thumbnail, key: key + "/thumbnail"),
+                "createdAt": F.date(asset.createdAt),
+            ], modifiedAt: modifiedAt ?? asset.createdAt)
+        case let annotation as PDFPageAnnotation:
+            let key = SyncAPI.key(.annotation, annotation.uuid)
+            return SyncRecord(kind: .annotation, id: annotation.uuid, data: [
+                "pageIndex": .number(Double(annotation.pageIndex)),
+                "drawing": try await file(annotation.drawing, key: key + "/drawing"),
+                "updatedAt": F.date(annotation.updatedAt),
+                "asset": F.uuid(annotation.asset?.uuid),
+            ], modifiedAt: modifiedAt ?? annotation.updatedAt)
+        default:
+            return nil
+        }
+    }
+
+    /// For things with no date of their own: older than any real change, so a copy from
+    /// another device wins.
+    private static let longAgo = Date(timeIntervalSince1970: 0)
+
+    // MARK: - Decoding
+
+    private func create(_ kind: SyncKind, _ id: UUID) -> any PersistentModel {
+        let model: any PersistentModel
+        switch kind {
+        case .page: model = Page(uuid: id)
+        case .block: let block = Block(); block.uuid = id; model = block
+        case .canvas: let canvas = PageCanvas(); canvas.uuid = id; model = canvas
+        case .database: let database = Database(); database.uuid = id; model = database
+        case .property: let property = PropertyDefinition(); property.uuid = id; model = property
+        case .value: let value = PropertyValue(propertyUUID: UUID()); value.uuid = id; model = value
+        case .view: let view = ViewDefinition(); view.uuid = id; model = view
+        case .asset: let asset = Asset(); asset.uuid = id; model = asset
+        case .annotation, .conversation: let annotation = PDFPageAnnotation(); annotation.uuid = id; model = annotation
+        }
+        modelContext.insert(model)
+        found[SyncAPI.key(kind, id)] = model
+        return model
+    }
+
+    private func fill(_ model: any PersistentModel, from d: [String: JSONValue], key: String) async throws {
+        typealias F = SyncFields
+        switch model {
+        case let page as Page:
+            page.title = F.string(d["title"]) ?? page.title
+            page.icon = F.string(d["icon"])
+            page.kindRaw = F.string(d["kind"]) ?? page.kindRaw
+            page.sortKey = F.string(d["sortKey"]) ?? page.sortKey
+            page.pageStyleRaw = F.string(d["style"]) ?? page.pageStyleRaw
+            page.isFavorite = F.bool(d["favorite"]) ?? page.isFavorite
+            page.isTemplate = F.bool(d["template"]) ?? page.isTemplate
+            page.plainTextCache = F.string(d["text"]) ?? page.plainTextCache
+            page.coverAssetUUID = F.uuid(d["cover"])
+            page.createdAt = F.date(d["createdAt"]) ?? page.createdAt
+            page.updatedAt = F.date(d["updatedAt"]) ?? page.updatedAt
+            page.trashedAt = F.date(d["trashedAt"])
+            link(key, "parent", F.uuid(d["parent"]))
+            link(key, "rowOf", F.uuid(d["rowOf"]))
+        case let block as Block:
+            block.typeRaw = F.string(d["type"]) ?? block.typeRaw
+            block.sortKey = F.string(d["sortKey"]) ?? block.sortKey
+            block.indent = F.int(d["indent"]) ?? block.indent
+            block.richText = F.bytes(d["rich"]) ?? block.richText
+            block.plainText = F.string(d["text"]) ?? block.plainText
+            block.isChecked = F.bool(d["checked"]) ?? block.isChecked
+            block.isCollapsed = F.bool(d["collapsed"]) ?? block.isCollapsed
+            block.payload = F.bytes(d["payload"]) ?? block.payload
+            block.createdAt = F.date(d["createdAt"]) ?? block.createdAt
+            block.updatedAt = F.date(d["updatedAt"]) ?? block.updatedAt
+            link(key, "page", F.uuid(d["page"]))
+            link(key, "asset", F.uuid(d["asset"]))
+        case let canvas as PageCanvas:
+            if let drawing = try await download(d["drawing"], key: key + "/drawing") { canvas.drawing = drawing ?? Data() }
+            canvas.height = F.number(d["height"]) ?? canvas.height
+            canvas.paperRaw = F.string(d["paper"]) ?? canvas.paperRaw
+            if let thumbnail = try await download(d["thumbnail"], key: key + "/thumbnail") { canvas.thumbnail = thumbnail }
+            canvas.recognizedText = F.string(d["recognized"]) ?? canvas.recognizedText
+            canvas.updatedAt = F.date(d["updatedAt"]) ?? canvas.updatedAt
+            link(key, "block", F.uuid(d["block"]))
+        case let database as Database:
+            database.createdAt = F.date(d["createdAt"]) ?? database.createdAt
+            link(key, "host", F.uuid(d["host"]))
+        case let property as PropertyDefinition:
+            property.name = F.string(d["name"]) ?? property.name
+            property.typeRaw = F.string(d["type"]) ?? property.typeRaw
+            property.sortKey = F.string(d["sortKey"]) ?? property.sortKey
+            property.config = F.bytes(d["config"]) ?? property.config
+            link(key, "database", F.uuid(d["database"]))
+        case let value as PropertyValue:
+            value.propertyUUID = F.uuid(d["property"]) ?? value.propertyUUID
+            value.text = F.string(d["text"]) ?? value.text
+            value.number = F.number(d["number"])
+            value.date = F.date(d["date"])
+            value.dateEnd = F.date(d["dateEnd"])
+            value.bool = F.bool(d["bool"]) ?? value.bool
+            value.optionIDs = d["options"]?.arrayValue?.compactMap { F.string($0) } ?? value.optionIDs
+            value.relatedPageUUIDs = d["related"]?.arrayValue?.compactMap { F.uuid($0) } ?? value.relatedPageUUIDs
+            value.url = F.string(d["url"]) ?? value.url
+            value.updatedAt = F.date(d["updatedAt"]) ?? value.updatedAt
+            link(key, "row", F.uuid(d["row"]))
+        case let view as ViewDefinition:
+            view.name = F.string(d["name"]) ?? view.name
+            view.typeRaw = F.string(d["type"]) ?? view.typeRaw
+            view.sortKey = F.string(d["sortKey"]) ?? view.sortKey
+            view.config = F.bytes(d["config"]) ?? view.config
+            link(key, "database", F.uuid(d["database"]))
+        case let asset as Asset:
+            asset.kindRaw = F.string(d["kind"]) ?? asset.kindRaw
+            asset.filename = F.string(d["filename"]) ?? asset.filename
+            if let data = try await download(d["data"], key: key + "/data") { asset.data = data ?? Data() }
+            asset.pageCount = F.int(d["pageCount"]) ?? asset.pageCount
+            if let thumbnail = try await download(d["thumbnail"], key: key + "/thumbnail") { asset.thumbnail = thumbnail }
+            asset.createdAt = F.date(d["createdAt"]) ?? asset.createdAt
+        case let annotation as PDFPageAnnotation:
+            annotation.pageIndex = F.int(d["pageIndex"]) ?? annotation.pageIndex
+            if let drawing = try await download(d["drawing"], key: key + "/drawing") { annotation.drawing = drawing ?? Data() }
+            annotation.updatedAt = F.date(d["updatedAt"]) ?? annotation.updatedAt
+            link(key, "asset", F.uuid(d["asset"]))
+        default:
+            break
+        }
+    }
+
+    // MARK: - Links
+
+    /// Points `field` of the record at `key` to `target`, now if it's here, or once it
+    /// arrives (a pull can bring a block before its page).
+    private func link(_ key: String, _ field: String, _ target: UUID?) {
+        state.links.removeAll { $0.from == key && $0.field == field }
+        guard let from = found[key] else { return }
+        guard let target else {
+            setLink(from, field, nil)
+            return
+        }
+        if let kind = Self.linkTarget(from, field), let to = find(kind, target) {
+            setLink(from, field, to)
+        } else {
+            state.links.append(PendingLink(from: key, field: field, to: target))
+        }
+    }
+
+    /// Links waiting for their target: those whose target came are set. A link whose record
+    /// is gone, or that waited through many syncs, is dropped.
+    private func resolveLinks() {
+        var waiting: [PendingLink] = []
+        for var pending in state.links {
+            guard let source = Self.parse(pending.from), let from = find(source.kind, source.id),
+                  let targetKind = Self.linkTarget(from, pending.field)
+            else { continue }
+            if let to = find(targetKind, pending.to) {
+                setLink(from, pending.field, to)
+            } else if pending.tries < 50 {
+                pending.tries += 1
+                waiting.append(pending)
+            }
+        }
+        state.links = waiting
+    }
+
+    private static func linkTarget(_ model: any PersistentModel, _ field: String) -> SyncKind? {
+        switch (model, field) {
+        case (is Page, "parent"), (is Block, "page"), (is PropertyValue, "row"), (is Database, "host"): .page
+        case (is Page, "rowOf"), (is PropertyDefinition, "database"), (is ViewDefinition, "database"): .database
+        case (is Block, "asset"), (is PDFPageAnnotation, "asset"): .asset
+        case (is PageCanvas, "block"): .block
+        default: nil
+        }
+    }
+
+    private func setLink(_ model: any PersistentModel, _ field: String, _ target: (any PersistentModel)?) {
+        switch (model, field) {
+        case (let page as Page, "parent"): page.parent = target as? Page
+        case (let page as Page, "rowOf"): page.rowOf = target as? Database
+        case (let block as Block, "page"): block.page = target as? Page
+        case (let block as Block, "asset"): block.asset = target as? Asset
+        case (let canvas as PageCanvas, "block"): canvas.block = target as? Block
+        case (let database as Database, "host"): database.hostPage = target as? Page
+        case (let property as PropertyDefinition, "database"): property.database = target as? Database
+        case (let view as ViewDefinition, "database"): view.database = target as? Database
+        case (let value as PropertyValue, "row"): value.row = target as? Page
+        case (let annotation as PDFPageAnnotation, "asset"): annotation.asset = target as? Asset
+        default: break
+        }
+    }
+
+    // MARK: - Files
+
+    /// A file field: the file's SHA-256, after making sure the server has it. Empty or
+    /// missing data is `null`.
+    private func file(_ data: Data?, key: String) async throws -> JSONValue {
+        guard let data, !data.isEmpty else {
+            state.files[key] = nil
+            return .null
+        }
+        let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        state.files[key] = hash
+        if !state.uploaded.contains(hash), data.count <= Self.fileLimit {
+            let userID = userID
+            let (answer, status) = try await send { SyncAPI.upload(self.config, accessToken: $0, userID: userID, hash: hash, data: data) }
+            if SyncAPI.uploadSucceeded(status: status, data: answer) {
+                state.uploaded.insert(hash)
+            }
+        }
+        return .string(hash)
+    }
+
+    /// The bytes for a file field, if they changed: `nil` when there's nothing to do,
+    /// `.some(nil)` when the field is now empty. A file the server doesn't have (too big for
+    /// it, say) leaves the field as it is.
+    private func download(_ value: JSONValue?, key: String) async throws -> Data?? {
+        guard case .string(let hash)? = value, !hash.isEmpty else {
+            if state.files[key] == nil { return nil }
+            state.files[key] = nil
+            return .some(nil)
+        }
+        if state.files[key] == hash { return nil }
+        let userID = userID
+        let (data, status) = try await send { SyncAPI.download(self.config, accessToken: $0, userID: userID, hash: hash) }
+        if status == 200 {
+            state.files[key] = hash
+            state.uploaded.insert(hash)
+            return .some(data)
+        }
+        if status == 400 || status == 404 { return nil }
+        throw SyncFailure.from(status: status, data: data)
+    }
+
+    // MARK: - Samples
+
+    /// Removes the sample pages this device made, if nobody touched them since: the
+    /// account's own copies come from the server instead.
+    private func dropUntouchedSamples() throws {
+        for id in SampleContent.IDs.all {
+            guard let root = find(.page, id) as? Page else { continue }
+            let limit = root.createdAt.addingTimeInterval(300)
+            var pages: [Page] = []
+            func collect(_ page: Page) {
+                pages.append(page)
+                for child in page.children ?? [] { collect(child) }
+                for row in page.database?.rows ?? [] { collect(row) }
+            }
+            collect(root)
+            let blocks = pages.flatMap { $0.blocks ?? [] }
+            let untouched = pages.allSatisfy { $0.updatedAt <= limit && $0.createdAt <= limit }
+                && blocks.allSatisfy { $0.updatedAt <= limit }
+                && blocks.allSatisfy { ($0.canvas?.updatedAt ?? .distantPast) <= limit }
+            guard untouched else { continue }
+            var assets = blocks.compactMap(\.asset)
+            for page in pages {
+                if let cover = page.coverAssetUUID, let asset = find(.asset, cover) as? Asset { assets.append(asset) }
+            }
+            var seen: Set<PersistentIdentifier> = []
+            for asset in assets where seen.insert(asset.persistentModelID).inserted
+                && (asset.blocks ?? []).allSatisfy({ block in blocks.contains { $0 === block } }) {
+                modelContext.delete(asset)
+            }
+            modelContext.delete(root)
+            // Saved one tree at a time, so a sample inside another one is gone before it's looked at.
+            try modelContext.save()
+            found = [:]
+        }
+    }
+
+    // MARK: - Finding things
+
+    private func find(_ kind: SyncKind, _ id: UUID) -> (any PersistentModel)? {
+        let key = SyncAPI.key(kind, id)
+        if let model = found[key] { return model }
+        let model: (any PersistentModel)? = switch kind {
+        case .page: first(#Predicate<Page> { $0.uuid == id })
+        case .block: first(#Predicate<Block> { $0.uuid == id })
+        case .canvas: first(#Predicate<PageCanvas> { $0.uuid == id })
+        case .database: first(#Predicate<Database> { $0.uuid == id })
+        case .property: first(#Predicate<PropertyDefinition> { $0.uuid == id })
+        case .value: first(#Predicate<PropertyValue> { $0.uuid == id })
+        case .view: first(#Predicate<ViewDefinition> { $0.uuid == id })
+        case .asset: first(#Predicate<Asset> { $0.uuid == id })
+        case .annotation: first(#Predicate<PDFPageAnnotation> { $0.uuid == id })
+        case .conversation: nil
+        }
+        found[key] = model
+        return model
+    }
+
+    private func model(with id: PersistentIdentifier) -> (any PersistentModel)? {
+        switch Self.kind(ofEntity: id.entityName) {
+        case .page?: first(#Predicate<Page> { $0.persistentModelID == id })
+        case .block?: first(#Predicate<Block> { $0.persistentModelID == id })
+        case .canvas?: first(#Predicate<PageCanvas> { $0.persistentModelID == id })
+        case .database?: first(#Predicate<Database> { $0.persistentModelID == id })
+        case .property?: first(#Predicate<PropertyDefinition> { $0.persistentModelID == id })
+        case .value?: first(#Predicate<PropertyValue> { $0.persistentModelID == id })
+        case .view?: first(#Predicate<ViewDefinition> { $0.persistentModelID == id })
+        case .asset?: first(#Predicate<Asset> { $0.persistentModelID == id })
+        case .annotation?: first(#Predicate<PDFPageAnnotation> { $0.persistentModelID == id })
+        default: nil
+        }
+    }
+
+    private func first<M: PersistentModel>(_ predicate: Predicate<M>) -> M? {
+        var descriptor = FetchDescriptor<M>(predicate: predicate)
+        descriptor.fetchLimit = 1
+        return try? modelContext.fetch(descriptor).first
+    }
+
+    private func all<M: PersistentModel>(_ type: M.Type) -> [any PersistentModel] {
+        (try? modelContext.fetch(FetchDescriptor<M>())) ?? []
+    }
+
+    private func currentIDs(of kind: SyncKind) -> Set<UUID> {
+        switch kind {
+        case .page: ids(Page.self, \.uuid)
+        case .block: ids(Block.self, \.uuid)
+        case .canvas: ids(PageCanvas.self, \.uuid)
+        case .database: ids(Database.self, \.uuid)
+        case .property: ids(PropertyDefinition.self, \.uuid)
+        case .value: ids(PropertyValue.self, \.uuid)
+        case .view: ids(ViewDefinition.self, \.uuid)
+        case .asset: ids(Asset.self, \.uuid)
+        case .annotation: ids(PDFPageAnnotation.self, \.uuid)
+        case .conversation: []
+        }
+    }
+
+    private func ids<M: PersistentModel>(_ type: M.Type, _ path: KeyPath<M, UUID>) -> Set<UUID> {
+        var descriptor = FetchDescriptor<M>()
+        descriptor.propertiesToFetch = [path]
+        return Set(((try? modelContext.fetch(descriptor)) ?? []).map { $0[keyPath: path] })
+    }
+
+    private static func key(of model: any PersistentModel) -> String? {
+        switch model {
+        case let page as Page: SyncAPI.key(.page, page.uuid)
+        case let block as Block: SyncAPI.key(.block, block.uuid)
+        case let canvas as PageCanvas: SyncAPI.key(.canvas, canvas.uuid)
+        case let database as Database: SyncAPI.key(.database, database.uuid)
+        case let property as PropertyDefinition: SyncAPI.key(.property, property.uuid)
+        case let value as PropertyValue: SyncAPI.key(.value, value.uuid)
+        case let view as ViewDefinition: SyncAPI.key(.view, view.uuid)
+        case let asset as Asset: SyncAPI.key(.asset, asset.uuid)
+        case let annotation as PDFPageAnnotation: SyncAPI.key(.annotation, annotation.uuid)
+        default: nil
+        }
+    }
+
+    private static func parse(_ key: String) -> (kind: SyncKind, id: UUID)? {
+        let parts = key.split(separator: "/")
+        guard parts.count == 2, let kind = SyncKind(rawValue: String(parts[0])), let id = UUID(uuidString: String(parts[1])) else { return nil }
+        return (kind, id)
+    }
+
+    /// The record kind of a SwiftData entity (its class name, maybe with the schema in front).
+    static func kind(ofEntity name: String) -> SyncKind? {
+        switch name.split(separator: ".").last.map(String.init) {
+        case "Page": .page
+        case "Block": .block
+        case "PageCanvas": .canvas
+        case "Database": .database
+        case "PropertyDefinition": .property
+        case "PropertyValue": .value
+        case "ViewDefinition": .view
+        case "Asset": .asset
+        case "PDFPageAnnotation": .annotation
+        default: nil
+        }
+    }
+
+    // MARK: - History
+
+    private func transactions(after token: DefaultHistoryToken?) throws -> [DefaultHistoryTransaction] {
+        var descriptor = HistoryDescriptor<DefaultHistoryTransaction>()
+        if let token {
+            descriptor.predicate = #Predicate { $0.token > token }
+        }
+        return try modelContext.fetchHistory(descriptor)
+    }
+
+    /// History already handled isn't needed again; dropping it keeps the store small.
+    private func forgetHistory(through token: DefaultHistoryToken?) {
+        guard let token else { return }
+        var descriptor = HistoryDescriptor<DefaultHistoryTransaction>()
+        descriptor.predicate = #Predicate { $0.token < token }
+        try? modelContext.deleteHistory(descriptor)
+    }
+
+    // MARK: - Network
+
+    /// Sends a request with a valid token, renewing it once if the server turns it down.
+    private func send(_ make: (String) -> URLRequest) async throws -> (Data, Int) {
+        var token = try await accessToken(false)
+        for attempt in 0..<2 {
+            let data: Data
+            let response: URLResponse
+            do {
+                (data, response) = try await URLSession.shared.data(for: make(token))
+            } catch let error as URLError where Self.offlineCodes.contains(error.code) {
+                throw SyncFailure.offline
+            }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 401, attempt == 0 {
+                token = try await accessToken(true)
+                continue
+            }
+            return (data, status)
+        }
+        throw SyncFailure.unauthorized
+    }
+
+    private static let offlineCodes: Set<URLError.Code> = [
+        .notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotFindHost, .cannotConnectToHost,
+        .dnsLookupFailed, .dataNotAllowed, .internationalRoamingOff,
+    ]
+
+    // MARK: - State
+
+    private func saveState() {
+        guard let data = try? JSONEncoder().encode(state) else { return }
+        try? data.write(to: stateURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+}
+
+/// The engine's state, kept between launches.
+struct SyncState: Codable {
+    /// The account it belongs to.
+    var userID: String?
+    /// This device, for this account: its own changes are skipped when they come back.
+    var deviceID = UUID().uuidString.lowercased()
+    /// Set once this device sent everything it had for the account.
+    var joined = false
+    /// The last server change applied here.
+    var cursor: Int64?
+    /// The last SwiftData transaction handled.
+    var historyToken: DefaultHistoryToken?
+    /// The ids both this device and the server know, by kind.
+    var known: [String: Set<UUID>] = [:]
+    /// The file each file field holds ("canvas/<id>/drawing" → SHA-256).
+    var files: [String: String] = [:]
+    /// Files the server has.
+    var uploaded: Set<String> = []
+    /// Links waiting for what they point to.
+    var links: [PendingLink] = []
+    var lastSynced: Date?
+}
+
+struct PendingLink: Codable, Hashable {
+    var from: String
+    var field: String
+    var to: UUID
+    var tries = 0
+}

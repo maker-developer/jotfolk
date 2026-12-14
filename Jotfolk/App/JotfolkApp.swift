@@ -63,7 +63,17 @@ struct SignInGate: View {
             spaces.follow(account)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await account.renewIfNeeded() } }
+            switch phase {
+            case .active:
+                Task {
+                    await account.renewIfNeeded()
+                    spaces.current?.sync.resume()
+                }
+            case .background:
+                spaces.current?.sync.pause()
+            default:
+                break
+            }
         }
         .sensoryFeedback(trigger: account.isSignedIn) { _, signedIn in signedIn ? .success : nil }
     }

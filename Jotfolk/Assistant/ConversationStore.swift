@@ -3,7 +3,8 @@ import JotfolkCore
 import JotfolkData
 
 /// Jot's conversations, kept on this device so they survive closing the app: one small JSON
-/// file each, in the account's folder. They never go to iCloud or anywhere else.
+/// file each, in the account's folder. They sync with the account's other devices, like the
+/// pages: what changed here waits in an outbox until the sync sends it.
 ///
 /// Each file holds what the person sees (messages, cards, steps) and what the model needs to
 /// go on (the raw history), so an old conversation can be opened and continued.
@@ -12,11 +13,23 @@ final class ConversationStore {
     static let limit = 50
 
     private let folder: URL?
+    /// Conversations saved or deleted here and not sent yet, kept in the folder.
+    private var outbox: [UUID: OutboxEntry] = [:]
+    /// The outbox as it was when the sync took it, to clear only what was sent.
+    private var taken: [UUID: Int] = [:]
+    private var revision = 0
+    /// Called after a conversation is saved or deleted here (the sync sends it soon).
+    var onChange: (() -> Void)?
 
     /// - Parameter folder: The account's conversations folder (see `AccountSpace`).
     init(folder: URL) {
         self.folder = folder
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        if let data = try? Data(contentsOf: outboxURL),
+           let saved = try? JSONDecoder().decode([UUID: OutboxEntry].self, from: data) {
+            outbox = saved
+            revision = saved.values.map(\.revision).max() ?? 0
+        }
     }
 
     /// Every saved conversation, newest first, as list rows.
@@ -30,14 +43,84 @@ final class ConversationStore {
     }
 
     func save(_ conversation: SavedConversation) {
-        guard let url = url(for: conversation.id), let data = try? Self.encoder.encode(conversation) else { return }
-        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        guard write(conversation) else { return }
+        note(conversation.id, deleted: false)
         prune()
     }
 
     func delete(_ id: UUID) {
         guard let url = url(for: id) else { return }
         try? FileManager.default.removeItem(at: url)
+        note(id, deleted: true)
+    }
+
+    // MARK: - Sync
+
+    /// What changed here since the last sync, as records.
+    func pendingRecords() -> [SyncRecord] {
+        taken = outbox.mapValues(\.revision)
+        return outbox.compactMap { id, entry -> SyncRecord? in
+            if entry.deleted { return .deletion(.conversation, id, at: entry.changedAt) }
+            guard let url = url(for: id), let data = try? Data(contentsOf: url),
+                  let object = (try? JSONValue(data: data))?.objectValue,
+                  let saved = try? Self.decoder.decode(SavedConversation.self, from: data)
+            else { return nil }
+            return SyncRecord(kind: .conversation, id: id, data: object, modifiedAt: saved.updatedAt)
+        }
+    }
+
+    /// The sync sent these: they leave the outbox, unless they changed again meanwhile.
+    func sent(_ records: [SyncRecord]) {
+        for record in records where outbox[record.id]?.revision == taken[record.id] {
+            outbox[record.id] = nil
+        }
+        taken = [:]
+        writeOutbox()
+    }
+
+    /// Applies conversations that changed on another device. One changed here more recently
+    /// (and not sent yet) stays as it is. Answers the ids that changed.
+    @discardableResult
+    func apply(_ records: [SyncRecord]) -> Set<UUID> {
+        var changed: Set<UUID> = []
+        for record in records {
+            if let local = outbox[record.id], local.changedAt > record.modifiedAt { continue }
+            if record.deleted {
+                if let url = url(for: record.id) { try? FileManager.default.removeItem(at: url) }
+            } else {
+                guard let data = try? JSONValue.object(record.data).data(),
+                      let conversation = try? Self.decoder.decode(SavedConversation.self, from: data),
+                      write(conversation)
+                else { continue }
+            }
+            outbox[record.id] = nil
+            changed.insert(record.id)
+        }
+        if !changed.isEmpty { writeOutbox() }
+        return changed
+    }
+
+    private func note(_ id: UUID, deleted: Bool) {
+        revision += 1
+        outbox[id] = OutboxEntry(deleted: deleted, changedAt: .now, revision: revision)
+        writeOutbox()
+        onChange?()
+    }
+
+    private func writeOutbox() {
+        guard folder != nil, let data = try? JSONEncoder().encode(outbox) else { return }
+        try? data.write(to: outboxURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    /// Not a .json file, so it's never read as a conversation.
+    private var outboxURL: URL {
+        (folder ?? FileManager.default.temporaryDirectory).appendingPathComponent("Sync Outbox.data")
+    }
+
+    private struct OutboxEntry: Codable {
+        var deleted: Bool
+        var changedAt: Date
+        var revision: Int
     }
 
     // MARK: - Files
@@ -50,6 +133,17 @@ final class ConversationStore {
             .filter { $0.pathExtension == "json" }
             .compactMap { try? Self.decoder.decode(SavedConversation.self, from: Data(contentsOf: $0)) }
             .sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    @discardableResult
+    private func write(_ conversation: SavedConversation) -> Bool {
+        guard let url = url(for: conversation.id), let data = try? Self.encoder.encode(conversation) else { return false }
+        do {
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            return true
+        } catch {
+            return false
+        }
     }
 
     private func prune() {

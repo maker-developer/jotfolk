@@ -6309,16 +6309,6 @@
         }
       }
     },
-    "Each account keeps its own pages on this device. Sync across iPhone, iPad and Mac is on its way.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cada cuenta guarda sus propias páginas en este dispositivo. La sincronización entre iPhone, iPad y Mac está en camino."
-          }
-        }
-      }
-    },
     "Your pages stay on this device, kept for when you sign in again with this account.": {
       "localizations": {
         "es": {
@@ -6375,6 +6365,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "No se pudo borrar la cuenta. Inténtalo de nuevo en un minuto."
+          }
+        }
+      }
+    },
+    "Sync": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronización"
+          }
+        }
+      }
+    },
+    "Synced %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronizado %@"
+          }
+        }
+      }
+    },
+    "Getting ready to sync…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparando la sincronización…"
+          }
+        }
+      }
+    },
+    "Syncing…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronizando…"
+          }
+        }
+      }
+    },
+    "Offline. Your changes go up when you're back online.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin conexión. Tus cambios se suben cuando vuelvas a tener conexión."
+          }
+        }
+      }
+    },
+    "Couldn't sync: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo sincronizar: %@"
+          }
+        }
+      }
+    },
+    "Your pages and Jot's conversations sync across every iPhone, iPad and Mac where you sign in with this account.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus páginas y tus conversaciones con Jot se sincronizan en cada iPhone, iPad y Mac donde entres con esta cuenta."
+          }
+        }
+      }
+    },
+    "No connection.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin conexión."
           }
         }
       }

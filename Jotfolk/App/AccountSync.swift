@@ -1,0 +1,161 @@
+import Foundation
+import Observation
+import SwiftData
+import JotfolkCore
+import JotfolkData
+
+/// Keeps one account's pages and Jot's conversations in step with its other devices.
+///
+/// When: as the account opens, a few seconds after each change, every half minute while the
+/// app is in front, when it comes back to the front, and once more as it goes to the back.
+/// Offline it simply waits; what changed here goes up the next time.
+@MainActor
+@Observable
+final class AccountSync {
+    enum Status: Equatable {
+        case idle
+        case syncing
+        case offline
+        case failed(String)
+    }
+
+    private(set) var status: Status = .idle
+    private(set) var lastSynced: Date?
+
+    @ObservationIgnored private let engine: SyncEngine
+    @ObservationIgnored private let container: ModelContainer
+    @ObservationIgnored private var running: Task<Void, Never>?
+    @ObservationIgnored private var runAgain = false
+    @ObservationIgnored private var soon: Task<Void, Never>?
+    @ObservationIgnored private var ticking: Task<Void, Never>?
+    @ObservationIgnored private var saveObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private var isStopped = false
+
+    /// How long after a change it goes up, so a burst of typing is one sync.
+    private static let settle: Duration = .seconds(3)
+    /// How often it looks for changes from other devices while the app is in front.
+    private static let interval: Duration = .seconds(30)
+
+    init(userID: String, container: ModelContainer, stateURL: URL, conversations: ConversationStore, assistant: AssistantModel) {
+        self.container = container
+        let side = SyncSide(
+            kind: .conversation,
+            pending: { await conversations.pendingRecords() },
+            sent: { records in await conversations.sent(records) },
+            apply: { records in
+                await MainActor.run {
+                    let changed = conversations.apply(records)
+                    if !changed.isEmpty { assistant.conversationsSynced(changed) }
+                }
+            }
+        )
+        engine = SyncEngine(
+            container: container,
+            config: CloudAccount.shared.config,
+            userID: userID,
+            stateURL: stateURL,
+            side: side,
+            accessToken: { force in try await CloudAccount.shared.accessToken(for: userID, force: force) }
+        )
+        conversations.onChange = { [weak self] in self?.syncSoon() }
+    }
+
+    /// Starts following changes, and syncs.
+    func start() {
+        isStopped = false
+        saveObserver = NotificationCenter.default.addObserver(
+            forName: ModelContext.didSave, object: container.mainContext, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncSoon() }
+        }
+        Task { lastSynced = await engine.lastSynced }
+        resume()
+    }
+
+    /// Stops for good (the account closed). A sync under way ends at its next step.
+    func stop() {
+        isStopped = true
+        if let saveObserver { NotificationCenter.default.removeObserver(saveObserver) }
+        saveObserver = nil
+        soon?.cancel()
+        ticking?.cancel()
+        running?.cancel()
+    }
+
+    /// The app came to the front: sync now, then every half minute.
+    func resume() {
+        guard !isStopped else { return }
+        syncNow()
+        ticking?.cancel()
+        ticking = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.interval)
+                guard !Task.isCancelled else { return }
+                self?.syncNow()
+            }
+        }
+    }
+
+    /// The app went to the back: what changed goes up now, then it rests.
+    func pause() {
+        ticking?.cancel()
+        ticking = nil
+        soon?.cancel()
+        syncNow()
+    }
+
+    /// Syncs now, or right after the sync under way.
+    func syncNow() {
+        guard !isStopped else { return }
+        guard running == nil else {
+            runAgain = true
+            return
+        }
+        running = Task { [weak self] in
+            guard let self else { return }
+            repeat {
+                runAgain = false
+                await run()
+            } while runAgain && !isStopped && !Task.isCancelled
+            running = nil
+        }
+    }
+
+    private func syncSoon() {
+        guard !isStopped else { return }
+        soon?.cancel()
+        soon = Task { [weak self] in
+            try? await Task.sleep(for: Self.settle)
+            guard !Task.isCancelled else { return }
+            self?.syncNow()
+        }
+    }
+
+    private func run() async {
+        if status != .idle, status != .syncing { status = .syncing }
+        do {
+            try await engine.sync()
+            lastSynced = await engine.lastSynced
+            status = .idle
+        } catch SyncFailure.offline {
+            status = .offline
+        } catch CloudFailure.sessionEnded {
+            // Signed out, or the session ended: the account closes on its own.
+            status = .idle
+        } catch let failure as SyncFailure {
+            status = .failed(failure.message)
+        } catch {
+            status = .failed(error.localizedDescription)
+        }
+    }
+}
+
+extension SyncFailure {
+    var message: String {
+        switch self {
+        case .offline: String(localized: "No connection.")
+        case .unauthorized: String(localized: "Your session ended. Sign in again.")
+        case .server(_, let message): message
+        }
+    }
+}

@@ -22,6 +22,8 @@ final class AccountSpace {
     let appModel: AppModel
     /// The account's own templates file.
     let templatesURL: URL
+    /// Keeps the pages and Jot's conversations in step with the account's other devices.
+    let sync: AccountSync
 
     init(userID: String) throws {
         guard let id = UUID(uuidString: userID)?.uuidString.lowercased() else {
@@ -41,7 +43,15 @@ final class AccountSpace {
         PageRepository(context: context).purgeTrash(olderThan: 30)
 
         let conversations = ConversationStore(folder: place.folder.appendingPathComponent("Jot Conversations", isDirectory: true))
-        appModel = AppModel(assistant: AssistantModel(store: conversations, defaults: defaults))
+        let assistant = AssistantModel(store: conversations, defaults: defaults)
+        appModel = AppModel(assistant: assistant)
+        sync = AccountSync(
+            userID: id,
+            container: container,
+            stateURL: place.folder.appendingPathComponent(AccountPlace.syncStateName),
+            conversations: conversations,
+            assistant: assistant
+        )
     }
 
     /// Fills the account's name from what Google or GitHub said, the first time only: the
@@ -59,6 +69,8 @@ final class AccountSpace {
 struct AccountPlace {
     /// Device-wide: the account that took over the data from before accounts.
     private static let firstOwnerKey = "jotfolk.accounts.firstOwner"
+    /// The sync's own state, in the account's folder.
+    static let syncStateName = "Sync State.json"
 
     let folder: URL
     /// `nil`: SwiftData's own place for the "Jotfolk" store, as before accounts.
@@ -79,7 +91,7 @@ struct AccountPlace {
         if device.string(forKey: firstOwnerKey) == id {
             let names = (try? files.contentsOfDirectory(atPath: support.path)) ?? []
             for name in names where name.hasPrefix("Jotfolk.store") || name == ".Jotfolk_SUPPORT"
-                || name == "Jot Conversations" || name == "Templates.json" {
+                || name == "Jot Conversations" || name == "Templates.json" || name == syncStateName {
                 try? files.removeItem(at: support.appendingPathComponent(name))
             }
             let accountKeys = ["account.", "jot.", "jotfolk.assistant.usage", "jotfolk.didSeedSamples", "marketplace."]
@@ -147,6 +159,7 @@ final class AccountSpaces {
             MarketplaceStore.shared.use(defaults: space.defaults)
             ReminderScheduler.shared.start(container: space.container, appModel: space.appModel)
             current = space
+            space.sync.start()
         } catch {
             failure = error.localizedDescription
         }
@@ -165,6 +178,7 @@ final class AccountSpaces {
         failure = nil
         guard let space = current else { return }
         space.appModel.assistant.stop()
+        space.sync.stop()
         ReminderScheduler.shared.stop()
         current = nil
     }

@@ -31,6 +31,9 @@ public enum SampleContent {
         static let repeats = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000108")!
         static let handNotes = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000109")!
         static let assistant = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010A")!
+
+        /// Every sample that starts a tree of pages.
+        static let all = [start, medicine, work, week, classTasks, launchTasks, reminders, repeats, handNotes, assistant]
     }
 
     /// Creates the sample pages once per install, then any add-on samples this install

@@ -15,6 +15,9 @@ entrada. Las páginas se guardan en el dispositivo.
 | `profiles` | Un perfil por cuenta (se crea solo). La app solo puede cambiar el nombre; el plan, solo el servidor. |
 | `jot_usage` | Tokens usados por persona y día (UTC). Solo lo escribe la función `jot`. |
 | `my_jot_allowance()` | Lo que le queda hoy a quien pregunta (lo usa Ajustes de Jot). |
+| `sync_records` | La sincronización: cada cosa sincronizada (página, bloque, lienzo, base de datos, conversación de Jot…) es una fila con sus campos en JSON. Cada persona solo lee las suyas; nadie escribe directamente. |
+| `sync_push(records, device)` | La única forma de escribir en `sync_records`: guarda un lote (máx. 500) y gana el cambio más reciente, registro a registro (`modified_at`). Un bloqueo por persona hace que `seq` siga el orden real, así ningún dispositivo se salta cambios al pedir "lo que vino después de `seq`". |
+| Storage `user-files` | Archivos sincronizados (dibujos, imágenes, PDF), privados, en la carpeta de cada persona y con su SHA-256 por nombre. Máx. 50 MB por archivo. |
 | Función `jot` | Jot habla con la IA a través de aquí (formato Chat Completions): la clave del servicio vive solo en el servidor, se comprueba la sesión y el margen diario, y la respuesta llega en streaming tal cual. El servicio se elige con los secretos, sin publicar la app. |
 
 Todas las tablas tienen seguridad por fila: cada persona solo ve lo suyo. Las claves secretas
