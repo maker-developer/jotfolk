@@ -187,6 +187,45 @@ final class AssistantModel {
     }
 
     #if DEBUG
+    /// Fills an empty device with a few saved conversations, in Spanish like the sample pages.
+    /// For screenshots of the list of chats (`-sampleChats`).
+    func debugSeedConversations() {
+        guard store.summaries().isEmpty else { return }
+        let hour: TimeInterval = 3600
+        let samples: [(title: String, question: String, answer: String, age: TimeInterval, pinned: Bool)] = [
+            ("Plan de estudio · Fisiología", "Organízame el repaso de Fisiología hasta el examen",
+             "Te dejé un plan de 12 días en **Plan de estudio**: dos temas por día y un repaso general el último fin de semana.", 30 * 24 * hour, true),
+            ("Guía · Fisiología renal", "Hazme una guía de estudio del PDF",
+             "Leí las 42 páginas. La guía tiene 6 apartados, los términos clave en negrita y 12 preguntas para repasar.", 2 * hour, false),
+            ("Examen de Anatomía", "Anota el examen de Anatomía el 3 de febrero",
+             "Añadido a Exámenes con estado Pendiente.", 5 * hour, false),
+            ("Repasar Krebs", "Ponme repasar Krebs el jueves a las 9",
+             "Listo. Lo puse en Mi semana con aviso a las 9:00.", 26 * hour, false),
+            ("Reunión del rediseño", "Resume las notas de la reunión de ayer",
+             "Tres decisiones: la portada nueva sale el día 20, el menú se simplifica y Marta revisa los textos.", 4 * 24 * hour, false),
+            ("Ideas para el lanzamiento", "Dame ideas para anunciar la web nueva",
+             "Cinco ideas, de la más sencilla a la más trabajada, con lo que cuesta cada una.", 12 * 24 * hour, false),
+        ]
+        for sample in samples {
+            store.save(SavedConversation(
+                id: UUID(),
+                updatedAt: Date.now.addingTimeInterval(-sample.age),
+                messages: [Message(role: .person, text: sample.question), Message(role: .jot, text: sample.answer)].map(SavedMessage.init),
+                history: [],
+                undone: [],
+                pending: nil,
+                alwaysAllowed: nil,
+                usage: nil,
+                customTitle: nil,
+                isPinned: sample.pinned ? true : nil,
+                autoTitle: sample.title,
+                brief: nil,
+                documents: nil
+            ))
+        }
+        conversations = store.summaries()
+    }
+
     /// Shows a request where the person types, as if the model had asked it. For screenshots.
     func debugShow(_ request: AssistantRequest) {
         var turn = PendingTurn(calls: [["name": "debug", "args": [:]]])

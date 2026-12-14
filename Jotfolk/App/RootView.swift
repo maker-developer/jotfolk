@@ -57,6 +57,7 @@ struct RootView: View {
             // For screenshots from the command line: `-openJot` opens Jot, `-openJot 1` also opens
             // its newest saved conversation.
             let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-sampleChats") { appModel.assistant.debugSeedConversations() }
             if let index = arguments.firstIndex(of: "-openJot") {
                 let assistant = appModel.assistant
                 switch index + 1 < arguments.count ? arguments[index + 1] : "" {

@@ -23,57 +23,39 @@ struct JotChatsView: View {
         Group {
             if assistant.conversations.isEmpty {
                 ContentUnavailableView {
-                    Label { Text("No conversations yet") } icon: { JotCat(mood: .idle, size: 48) }
+                    Label { Text("No conversations yet") } icon: { JotCat(mood: .idle, size: Theme.Control.touch) }
                 } description: {
                     Text("Ask about your pages, plan your week or study a topic.")
                 } actions: {
-                    Button { startNew() } label: {
-                        Text("New Conversation")
-                            .font(.jfSecondary.weight(.medium))
-                            .foregroundStyle(Theme.onAccent)
-                            .padding(.horizontal, Theme.Space.l)
-                            .padding(.vertical, Theme.Space.s)
-                            .background(Theme.accent, in: .capsule)
-                    }
-                    .buttonStyle(.pressable)
+                    // The same button as Home's empty state.
+                    Button("New Conversation") { startNew() }
+                        .buttonStyle(.glassProminent)
                 }
                 .foregroundStyle(Theme.graphite)
             } else if shown.isEmpty {
                 ContentUnavailableView.search(text: query)
             } else {
                 List {
-                    ForEach(shown) { conversation in
-                        Button { open(conversation.id) } label: {
-                            ConversationRow(
-                                conversation: conversation,
-                                isCurrent: assistant.isThinking && conversation.id == assistant.conversationID
-                            )
-                        }
-                        .buttonStyle(.pressableRow)
-                        // While Jot answers, only that conversation can be opened.
-                        .disabled(assistant.isThinking && conversation.id != assistant.conversationID)
-                        .listRowBackground(Color.clear)
-                        .swipeActions {
-                            Button(role: .destructive) {
-                                Sounds.delete()
-                                withAnimation { assistant.deleteConversation(conversation.id) }
-                            } label: {
-                                Label("Delete", glyph: .trash)
+                    ForEach(groups) { group in
+                        Section {
+                            ForEach(group.conversations) { conversation in
+                                row(conversation)
                             }
-                            .disabled(assistant.isThinking && conversation.id == assistant.conversationID)
+                        } header: {
+                            SectionLabel(group.title)
+                        } footer: {
+                            if query.isEmpty, group.id == groups.last?.id {
+                                Text("Your conversations with Jot stay on this device.")
+                                    .font(.jfLabel)
+                                    .foregroundStyle(Theme.graphite)
+                                    .padding(.top, Theme.Space.s)
+                            }
                         }
-                    }
-                    if query.isEmpty {
-                        Text("Your conversations with Jot stay on this device.")
-                            .font(.jfLabel)
-                            .foregroundStyle(Theme.graphite)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
                     }
                 }
+                // The same paper cards as Today and Pages.
+                .jfCardList()
                 .pullToSync()
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
             }
         }
         .background(Theme.page)
@@ -88,6 +70,58 @@ struct JotChatsView: View {
                 .disabled(assistant.isThinking)
                 .accessibilityLabel(Text("New Conversation"))
             }
+        }
+    }
+
+    /// Conversations in the order they're listed, under when they last moved: pinned first,
+    /// then today, yesterday, the last week and earlier. Searching shows one list of results.
+    private struct ChatGroup: Identifiable {
+        let id: String
+        let title: LocalizedStringKey
+        let conversations: [ConversationSummary]
+    }
+
+    private var groups: [ChatGroup] {
+        if !query.isEmpty { return [ChatGroup(id: "results", title: "Results", conversations: shown)] }
+        let calendar = Calendar.current
+        let weekAgo = calendar.date(byAdding: .day, value: -7, to: calendar.startOfDay(for: .now)) ?? .distantPast
+        var pinned: [ConversationSummary] = [], today: [ConversationSummary] = [], yesterday: [ConversationSummary] = []
+        var week: [ConversationSummary] = [], earlier: [ConversationSummary] = []
+        for conversation in shown {
+            if conversation.isPinned { pinned.append(conversation) }
+            else if calendar.isDateInToday(conversation.updatedAt) { today.append(conversation) }
+            else if calendar.isDateInYesterday(conversation.updatedAt) { yesterday.append(conversation) }
+            else if conversation.updatedAt >= weekAgo { week.append(conversation) }
+            else { earlier.append(conversation) }
+        }
+        return [
+            ChatGroup(id: "pinned", title: "Pinned Conversations", conversations: pinned),
+            ChatGroup(id: "today", title: "Today", conversations: today),
+            ChatGroup(id: "yesterday", title: "Yesterday", conversations: yesterday),
+            ChatGroup(id: "week", title: "Previous 7 Days", conversations: week),
+            ChatGroup(id: "earlier", title: "Earlier", conversations: earlier),
+        ].filter { !$0.conversations.isEmpty }
+    }
+
+    private func row(_ conversation: ConversationSummary) -> some View {
+        Button { open(conversation.id) } label: {
+            ConversationRow(
+                conversation: conversation,
+                isCurrent: assistant.isThinking && conversation.id == assistant.conversationID
+            )
+        }
+        .buttonStyle(.pressableRow)
+        // While Jot answers, only that conversation can be opened.
+        .disabled(assistant.isThinking && conversation.id != assistant.conversationID)
+        .listRowBackground(Theme.paper)
+        .swipeActions {
+            Button(role: .destructive) {
+                Sounds.delete()
+                withAnimation { assistant.deleteConversation(conversation.id) }
+            } label: {
+                Label("Delete", glyph: .trash)
+            }
+            .disabled(assistant.isThinking && conversation.id == assistant.conversationID)
         }
     }
 
