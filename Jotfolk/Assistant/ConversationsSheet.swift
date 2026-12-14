@@ -7,7 +7,19 @@ struct ConversationsSheet: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.dismiss) private var dismiss
 
+    @State private var query = ""
+
     private var assistant: AssistantModel { appModel.assistant }
+
+    /// The conversations whose title or answer has every word searched for.
+    private var shown: [ConversationSummary] {
+        let words = query.split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return assistant.conversations }
+        return assistant.conversations.filter { conversation in
+            let text = conversation.title + " " + conversation.preview
+            return words.allSatisfy { text.localizedStandardContains($0) }
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -18,9 +30,11 @@ struct ConversationsSheet: View {
                     } description: {
                         Text("Your conversations with Jot stay on this device.")
                     }
+                } else if shown.isEmpty {
+                    ContentUnavailableView.search(text: query)
                 } else {
                     List {
-                        ForEach(assistant.conversations) { conversation in
+                        ForEach(shown) { conversation in
                                 Button {
                                     assistant.openConversation(conversation.id)
                                     dismiss()
@@ -38,11 +52,13 @@ struct ConversationsSheet: View {
                                     }
                                 }
                         }
-                        Text("Your conversations with Jot stay on this device.")
-                            .font(.jfLabel)
-                            .foregroundStyle(Theme.graphite)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
+                        if query.isEmpty {
+                            Text("Your conversations with Jot stay on this device.")
+                                .font(.jfLabel)
+                                .foregroundStyle(Theme.graphite)
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                        }
                     }
                     .pullToSync()
                     .listStyle(.plain)
@@ -50,6 +66,7 @@ struct ConversationsSheet: View {
                 }
             }
             .navigationTitle(Text("Conversations"))
+            .searchable(text: $query, prompt: Text("Search conversations"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

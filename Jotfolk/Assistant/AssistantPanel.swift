@@ -20,6 +20,8 @@ struct AssistantPanel: View {
     let pageID: UUID?
 
     @State private var draft = ""
+    /// The unsent words, kept when Jot closes so they are there when it opens again.
+    @AppStorage("jot.draft") private var savedDraft = ""
     @State private var isShowingDetails = false
     /// Voice typing into the field.
     @State private var dictation = Dictation()
@@ -59,7 +61,8 @@ struct AssistantPanel: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            // Lazy: a long conversation only builds the messages near the screen.
+            LazyVStack(alignment: .leading, spacing: Theme.Space.xl) {
                 if assistant.messages.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.Space.xl) {
                         JotGreeting(mood: catMood)
@@ -208,11 +211,15 @@ struct AssistantPanel: View {
             }
         }
         // Anything the person does, or Jot starting to work, keeps it awake.
-        .onChange(of: draft) { noteActivity() }
+        .onChange(of: draft) {
+            savedDraft = draft
+            noteActivity()
+        }
         .onChange(of: isFieldFocused) { noteActivity() }
         .onChange(of: isPersonScrolling) { noteActivity() }
         .onChange(of: assistant.isThinking) { noteActivity() }
         .task {
+            if draft.isEmpty, !savedDraft.isEmpty { draft = savedDraft }
             // Opened after a long time away: Jot stretches and yawns.
             let away = Date.now.timeIntervalSince1970 - lastOpened
             if lastOpened > 0, away > 3600 { wake() }
@@ -227,6 +234,7 @@ struct AssistantPanel: View {
         .onDisappear {
             lastOpened = Date.now.timeIntervalSince1970
             dictation.stop()
+            SpeechReader.shared.stop()
         }
     }
 
@@ -663,6 +671,7 @@ struct AssistantPanel: View {
                 dictation.stop()
             } else {
                 let base = draft
+                SpeechReader.shared.stop()
                 Task { await dictation.start(after: base) { draft = $0 } }
             }
         } label: {
@@ -873,6 +882,7 @@ private struct MessageView: View, Equatable {
                     HStack(alignment: .bottom, spacing: Theme.Space.l) {
                         if !message.isError, !message.text.isEmpty {
                             CopyButton(text: message.text)
+                            ListenButton(text: message.text)
                         }
                         if !message.steps.isEmpty {
                             StepsView(steps: message.steps, isLive: false, duration: duration, usage: message.usage)
@@ -924,6 +934,40 @@ private struct CopyButton: View {
         .buttonStyle(.pressable)
         .animation(Theme.Motion.quick, value: didCopy)
         .sensoryFeedback(.success, trigger: didCopy) { _, copied in copied }
+    }
+}
+
+/// Reads an answer aloud; while it reads, the same place stops it.
+private struct ListenButton: View {
+    let text: String
+    private var reader: SpeechReader { .shared }
+
+    var body: some View {
+        let isReading = reader.isReading(text)
+        Button {
+            reader.toggle(text)
+        } label: {
+            HStack(spacing: Theme.Space.xs) {
+                Group {
+                    if isReading {
+                        VoiceBars(level: 0.6)
+                            .frame(width: Theme.Icon.s, height: Theme.Icon.s)
+                    } else {
+                        GlyphIcon(.volume, size: Theme.Icon.s, weight: 2)
+                    }
+                }
+                .transition(.blurReplace)
+                Text(isReading ? "Stop" : "Listen")
+                    .contentTransition(.opacity)
+            }
+            .font(.jfLabel)
+            .foregroundStyle(isReading ? Theme.accent : Theme.graphite)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+        .animation(Theme.Motion.quick, value: isReading)
+        .sensoryFeedback(.selection, trigger: isReading)
+        .accessibilityLabel(Text(isReading ? "Stop reading" : "Read aloud"))
     }
 }
 
@@ -1202,6 +1246,18 @@ private struct JotText: View {
             }
         case .table(let table):
             AnswerTable(table: table)
+        case .code(let code, let language):
+            CodeBlock(code: code, language: language)
+        case .quote(let line):
+            HStack(alignment: .top, spacing: Theme.Space.m) {
+                Capsule()
+                    .fill(Theme.line)
+                    .frame(width: 3)
+                Text(Self.inline(line))
+                    .foregroundStyle(Theme.ink2)
+                    .textRenderer(FreshInk(isOn: isFresh))
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -1257,11 +1313,22 @@ enum AnswerBlock: Equatable {
     case bullet(String, level: Int)
     case numbered(Int, String)
     case table(TableContent)
+    /// A fenced block of code, as written, with the language named after the fence if any.
+    case code(String, language: String?)
+    /// Lines that start with `>`.
+    case quote(String)
 
     static func parse(_ text: String) -> [AnswerBlock] {
         var blocks: [AnswerBlock] = []
         var paragraph: [String] = []
         var tableLines: [String] = []
+        var quoteLines: [String] = []
+        // Inside a fence: its language and the lines so far, kept exactly (indentation matters).
+        var code: (language: String?, lines: [String])?
+        func endQuote() {
+            if !quoteLines.isEmpty { blocks.append(.quote(quoteLines.joined(separator: "\n"))) }
+            quoteLines = []
+        }
         func endParagraph() {
             if !paragraph.isEmpty { blocks.append(.paragraph(paragraph.joined(separator: "\n"))) }
             paragraph = []
@@ -1276,6 +1343,31 @@ enum AnswerBlock: Equatable {
         for raw in text.components(separatedBy: "\n") {
             let indent = raw.prefix { $0 == " " || $0 == "\t" }.count
             let line = raw.trimmingCharacters(in: .whitespaces)
+            // A fence opens or closes a code block; everything between stays as written.
+            if line.hasPrefix("```") {
+                if let open = code {
+                    blocks.append(.code(open.lines.joined(separator: "\n"), language: open.language))
+                    code = nil
+                } else {
+                    endParagraph()
+                    endTable()
+                    endQuote()
+                    let language = line.dropFirst(3).trimmingCharacters(in: .whitespaces)
+                    code = (language.isEmpty ? nil : language, [])
+                }
+                continue
+            }
+            if code != nil {
+                code?.lines.append(raw)
+                continue
+            }
+            if line == ">" || line.hasPrefix("> ") {
+                endParagraph()
+                endTable()
+                quoteLines.append(line.dropPrefix(anyOf: ["> "]) ?? "")
+                continue
+            }
+            endQuote()
             // Consecutive `| a | b |` lines make one table.
             if line.hasPrefix("|") {
                 endParagraph()
@@ -1301,6 +1393,9 @@ enum AnswerBlock: Equatable {
         }
         endParagraph()
         endTable()
+        endQuote()
+        // An answer still streaming, or one that forgot to close its fence, shows what it has.
+        if let open = code { blocks.append(.code(open.lines.joined(separator: "\n"), language: open.language)) }
         return blocks
     }
 
@@ -1329,6 +1424,61 @@ private extension String {
             return String(dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
         }
         return nil
+    }
+}
+
+/// Code in an answer: monospaced on a soft well, scrolling sideways instead of wrapping, with
+/// its language and a Copy button on top.
+private struct CodeBlock: View {
+    let code: String
+    let language: String?
+    @State private var didCopy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(verbatim: language ?? "")
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+                Spacer()
+                Button {
+                    Clipboard.copy(code)
+                    didCopy = true
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.6))
+                        didCopy = false
+                    }
+                } label: {
+                    HStack(spacing: Theme.Space.xxs) {
+                        GlyphIcon(didCopy ? .check : .copy, size: Theme.Icon.xs, weight: 2)
+                            .contentTransition(.opacity)
+                        Text(didCopy ? "Copied" : "Copy")
+                            .contentTransition(.opacity)
+                    }
+                    .font(.jfLabel)
+                    .foregroundStyle(didCopy ? Theme.accent : Theme.graphite)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.pressable)
+                .sensoryFeedback(.success, trigger: didCopy) { _, copied in copied }
+            }
+            .padding(.horizontal, Theme.Space.m)
+            .padding(.top, Theme.Space.s)
+            .padding(.bottom, Theme.Space.xs)
+            ScrollView(.horizontal) {
+                Text(verbatim: code)
+                    .font(.system(size: 13, design: .monospaced))
+                    .foregroundStyle(Theme.ink)
+                    .lineSpacing(2)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, Theme.Space.m)
+                    .padding(.bottom, Theme.Space.m)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .background(Theme.well.opacity(0.6), in: .rect(cornerRadius: Theme.Radius.control + 2, style: .continuous))
+        .animation(Theme.Motion.quick, value: didCopy)
     }
 }
 
