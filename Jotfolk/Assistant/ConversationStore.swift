@@ -201,6 +201,8 @@ struct SavedConversation: Codable, Identifiable {
     var autoTitle: String?
     /// What happened before the turns in `history`, for a long conversation.
     var brief: String?
+    /// The text of the PDFs and photos attached in the chat.
+    var documents: [JotDocument]?
 }
 
 struct SavedMessage: Codable {
@@ -223,6 +225,7 @@ struct SavedMessage: Codable {
     var practiceAnswers: [StudyAnswer]?
     var plan: JotPlan?
     var reviewAccepted: [Int]?
+    var attachments: [AssistantModel.Attachment]?
 }
 
 struct SavedStep: Codable {
@@ -307,6 +310,7 @@ extension SavedMessage {
         practiceAnswers = message.practiceAnswers
         plan = message.plan
         reviewAccepted = message.reviewAccepted
+        attachments = message.attachments.isEmpty ? nil : message.attachments
     }
 
     var message: AssistantModel.Message {
@@ -330,6 +334,7 @@ extension SavedMessage {
         message.practiceAnswers = practiceAnswers
         message.plan = plan
         message.reviewAccepted = reviewAccepted
+        message.attachments = attachments ?? []
         return message
     }
 }

@@ -296,7 +296,7 @@ public struct AssistantTools {
     /// The function declarations sent to the model, in the Gemini `functionDeclarations` form:
     /// the note tools, then Jot's questions.
     nonisolated public static let declarations: JSONValue = .array(
-        (noteDeclarations.arrayValue ?? []) + [EditReview.declaration, JotPlan.declaration] + AssistantQuestion.declarations
+        (noteDeclarations.arrayValue ?? []) + [JotDocument.declaration, EditReview.declaration, JotPlan.declaration] + AssistantQuestion.declarations
     )
 
     nonisolated private static let noteDeclarations: JSONValue = [
@@ -1047,6 +1047,37 @@ public struct AssistantTools {
         return try resolve(reference, in: page)
     }
 
+    // MARK: - Documents
+
+    /// A PDF or photo in the person's pages, for Jot to read: its file, not yet its text.
+    public struct DocumentSource: Sendable {
+        public var id: UUID
+        public var name: String
+        public var kind: JotDocument.Kind
+        public var data: Data
+    }
+
+    /// The PDF or image a reference names: its short id (as the page shows it) or its file's
+    /// name. Only those in pages that aren't in the Trash.
+    public func documentSource(_ reference: String) -> DocumentSource? {
+        let trimmed = reference.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let assets = ((try? repository.context.fetch(FetchDescriptor<Asset>())) ?? []).filter { asset in
+            guard asset.kind == .pdf || asset.kind == .image else { return false }
+            return (asset.blocks ?? []).contains { block in block.page.map { !$0.isTrashed } ?? false }
+        }
+        let folded = Self.fold(trimmed)
+        let asset = assets.first { !$0.filename.isEmpty && Self.fold($0.filename) == folded }
+            ?? BlockRefs.match(trimmed, in: assets.map(\.uuid)).flatMap { id in assets.first { $0.uuid == id } }
+        guard let asset else { return nil }
+        return DocumentSource(
+            id: asset.uuid,
+            name: asset.filename.isEmpty ? (asset.kind == .pdf ? "PDF" : "Photo") : asset.filename,
+            kind: asset.kind == .pdf ? .pdf : .photo,
+            data: asset.data
+        )
+    }
+
     // MARK: - Reviews
 
     public enum ReviewOutcome {
@@ -1291,8 +1322,12 @@ public struct AssistantTools {
             case .code: return "\(indent)```\n\(text)\n```"
             case .divider: return "\(indent)---"
             case .canvas: return "\(indent)[handwriting canvas]"
-            case .image: return "\(indent)[image]"
-            case .pdf: return "\(indent)[PDF]"
+            case .image:
+                guard let asset = block.asset else { return "\(indent)[image]" }
+                return "\(indent)[image · doc \(JotDocument.ref(for: asset.uuid))]"
+            case .pdf:
+                guard let asset = block.asset else { return "\(indent)[PDF]" }
+                return "\(indent)[PDF: \(asset.filename) · \(asset.pageCount) pages · doc \(JotDocument.ref(for: asset.uuid))]"
             case .equation: return "\(indent)$$ \(text) $$"
             case .bookmark:
                 let bookmark = block.bookmark

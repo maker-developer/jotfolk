@@ -3,6 +3,8 @@ import SwiftData
 import JotfolkCore
 import JotfolkData
 import JotfolkDesign
+import PhotosUI
+import UniformTypeIdentifiers
 #if os(iOS)
 import UIKit
 #elseif os(macOS)
@@ -40,6 +42,11 @@ struct AssistantPanel: View {
     @State private var chosenPageID: UUID?
     /// The question being changed in the field, which sending replaces.
     @State private var editingID: UUID?
+    /// PDFs and photos added in the field, read on the device before they are sent.
+    @State private var attachments: [PendingAttachment] = []
+    @State private var isImportingPDF = false
+    @State private var isPickingPhotos = false
+    @State private var photoItems: [PhotosPickerItem] = []
     @State private var isPickingPage = false
     @State private var isShowingConversations = false
     /// A short mood after an answer: happy when Jot made something, sad when it stopped.
@@ -200,6 +207,16 @@ struct AssistantPanel: View {
                 chosenPageID = id == pageID ? nil : id
                 usesPage = true
             }
+        }
+        .fileImporter(isPresented: $isImportingPDF, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            for url in urls.prefix(5) { attachPDF(at: url) }
+        }
+        .photosPicker(isPresented: $isPickingPhotos, selection: $photoItems, maxSelectionCount: 10, matching: .images)
+        .onChange(of: photoItems) { _, items in
+            guard !items.isEmpty else { return }
+            photoItems = []
+            attachPhotos(items)
         }
         .alert("Dictation", isPresented: Binding(get: { dictation.problem != nil }, set: { if !$0 { dictation.problem = nil } })) {
             Button("OK", role: .cancel) {}
@@ -606,8 +623,21 @@ struct AssistantPanel: View {
         ("Quiz Me", "Quiz me on this page."),
     ]
 
+    /// For PDFs and photos in the field: what people most often want from a document.
+    private static let documentActions: [(label: LocalizedStringResource, prompt: LocalizedStringResource)] = [
+        ("Summarize", "Summarize the attached document: the key ideas, clear and well organized."),
+        ("Study Guide", "Make a study guide from the attached document in a new page: main topics, key ideas, definitions and review questions."),
+        ("Quiz Me", "Quiz me on the attached document."),
+        ("Develop", "Develop the topics of the attached document in writing, well structured and clear. If you need to know what it's for or how long, ask me first."),
+    ]
+
+    private var quickActionSet: [(label: LocalizedStringResource, prompt: LocalizedStringResource)] {
+        attachments.isEmpty ? Self.quickActions : Self.documentActions
+    }
+
     private var showsQuickActions: Bool {
-        contextPageID != nil && draft.isEmpty && editingID == nil
+        let hasSubject = !attachments.isEmpty ? attachments.contains(where: \.isReady) : contextPageID != nil
+        return hasSubject && draft.isEmpty && editingID == nil && !isReadingAttachments
             && !assistant.isThinking && assistant.openRequest == nil
     }
 
@@ -616,7 +646,7 @@ struct AssistantPanel: View {
         ScrollView(.horizontal) {
             GlassEffectContainer(spacing: Theme.Space.s) {
                 HStack(spacing: Theme.Space.s) {
-                    ForEach(Array(Self.quickActions.enumerated()), id: \.offset) { _, action in
+                    ForEach(Array(quickActionSet.enumerated()), id: \.offset) { _, action in
                         Button {
                             send(String(localized: action.prompt))
                         } label: {
@@ -641,7 +671,12 @@ struct AssistantPanel: View {
     // MARK: - Input
 
     private var canSend: Bool {
-        !assistant.isThinking && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !assistant.isThinking && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isReadingAttachments
+    }
+
+    /// Something added is still being read: sending waits for it.
+    private var isReadingAttachments: Bool {
+        attachments.contains { !$0.isReady && !$0.failed }
     }
 
     /// One Liquid Glass bar. When Jot waits on something (options, a form, a permission or a
@@ -727,6 +762,20 @@ struct AssistantPanel: View {
                 editingLine
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
+            if !attachments.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: Theme.Space.s) {
+                        ForEach(attachments) { attachment in
+                            PendingAttachmentChip(attachment: attachment) { removeAttachment(attachment.id) }
+                                .transition(.scale(scale: 0.9).combined(with: .opacity))
+                        }
+                    }
+                    .padding(.horizontal, Theme.Space.m)
+                }
+                .scrollIndicators(.hidden)
+                .padding(.top, Theme.Space.m)
+                .animation(Theme.Motion.standard, value: attachments)
+            }
             TextField(dictation.state == .listening ? "Listening…" : fieldPrompt, text: $draft, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.jfBody)
@@ -740,14 +789,20 @@ struct AssistantPanel: View {
             // One container, so the glass buttons blend and morph together.
             GlassEffectContainer(spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {
-                Button { isPickingPage = true } label: {
+                Menu {
+                    Button { isPickingPage = true } label: { Label("Choose a Page", glyph: .fileText) }
+                    Button { isImportingPDF = true } label: { Label("Attach PDF", glyph: .paperclip) }
+                    Button { isPickingPhotos = true } label: { Label("Attach Photos", glyph: .image) }
+                } label: {
                     GlyphIcon(.plus, size: Theme.Icon.m, weight: 1.8)
                         .foregroundStyle(Theme.ink2)
                         .frame(width: Self.buttonSize, height: Self.buttonSize)
                         .contentShape(.circle)
                         .glassEffect(.regular.interactive(), in: .circle)
                 }
-                .accessibilityLabel(Text("Choose a Page for Jot"))
+                .menuStyle(.button)
+                .menuIndicator(.hidden)
+                .accessibilityLabel(Text("Add"))
 
                 if let page = contextPage {
                     pageChip(page)
@@ -899,18 +954,62 @@ struct AssistantPanel: View {
     // MARK: - Actions
 
     private func send(_ text: String) {
-        guard !assistant.isThinking, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard !assistant.isThinking, !isReadingAttachments, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         dictation.stop()
-        if let id = editingID, id == assistant.revisableQuestionID {
+        let attached = attachments.compactMap(\.document)
+        if let id = editingID, id == assistant.revisableQuestionID, attached.isEmpty {
             assistant.revise(id, to: text, openPageID: contextPageID, context: modelContext)
         } else {
-            assistant.send(text, openPageID: contextPageID, context: modelContext)
+            assistant.send(text, attaching: attached, openPageID: contextPageID, context: modelContext)
         }
+        withAnimation(Theme.Motion.quick) { attachments = [] }
         editingID = nil
         draft = ""
         sendCount += 1
         Sounds.play(.send)
         followLatest()
+    }
+
+    // MARK: Attachments
+
+    private func attachPDF(at url: URL) {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url), DocumentReader.isPDF(data) else { return }
+        read(data, name: url.deletingPathExtension().lastPathComponent, kind: .pdf)
+    }
+
+    private func attachPhotos(_ items: [PhotosPickerItem]) {
+        let base = String(localized: "Photo")
+        Task {
+            for (index, item) in items.enumerated() {
+                guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
+                read(data, name: items.count > 1 ? "\(base) \(index + 1)" : base, kind: .photo)
+            }
+        }
+    }
+
+    /// Adds a file to the field and reads it on the device; send waits until it is read.
+    private func read(_ data: Data, name: String, kind: JotDocument.Kind) {
+        let pending = PendingAttachment(name: name, kind: kind)
+        let id = pending.id
+        withAnimation(Theme.Motion.standard) { attachments.append(pending) }
+        isFieldFocused = true
+        Task {
+            let document = await DocumentReader.read(data, name: name, kind: kind) { done, total in
+                if let index = attachments.firstIndex(where: { $0.id == id }) { attachments[index].progress = (done, total) }
+            }
+            guard let index = attachments.firstIndex(where: { $0.id == id }) else { return }
+            if document.isEmpty {
+                attachments[index].failed = true
+            } else {
+                attachments[index].document = document
+            }
+        }
+    }
+
+    private func removeAttachment(_ id: UUID) {
+        withAnimation(Theme.Motion.quick) { attachments.removeAll { $0.id == id } }
     }
 
     /// Puts a question back in the field. The last one is changed in place: sending it replaces
@@ -991,7 +1090,12 @@ private struct MessageView: View, Equatable {
     var body: some View {
         switch message.role {
         case .person:
-            PersonBubble(text: message.text, onEdit: { onEdit(message) })
+            VStack(alignment: .trailing, spacing: Theme.Space.xs) {
+                if !message.attachments.isEmpty {
+                    AttachmentStack(attachments: message.attachments)
+                }
+                PersonBubble(text: message.text, onEdit: { onEdit(message) })
+            }
         case .jot:
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 // While Jot works its steps lead; once done they fold into the footer.
@@ -1874,12 +1978,25 @@ private struct ExampleConversation: View {
                 JotText(text: "Listo. Lo puse en **Mi semana** con aviso a las 9:00.")
                 ChangeCard(change: Self.sampleTask, isSample: true)
             }
-            PersonBubble(text: "¿Cuándo es mi próximo examen?")
-            JotText(text: "Fisiología, el **20 de enero**. Está en Medicina · 2.º curso.")
+            VStack(alignment: .trailing, spacing: Theme.Space.xs) {
+                AttachmentStack(attachments: [AssistantModel.Attachment(id: UUID(), name: "Tema 5 · Fisiología renal", kind: .pdf, pages: 42)])
+                PersonBubble(text: "Hazme una guía de estudio")
+            }
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                JotText(text: "Leí las 42 páginas. La guía tiene **6 apartados**, los términos clave en negrita y **12 preguntas** para repasar, con la página del PDF en cada idea.")
+                ChangeCard(change: Self.sampleGuide, isSample: true)
+            }
         }
         .opacity(0.85)
         .accessibilityElement(children: .combine)
     }
+
+    private static let sampleGuide = AssistantChange(
+        kind: .createdPage,
+        pageID: UUID(),
+        pageTitle: "Guía · Fisiología renal",
+        detail: "38"
+    )
 
     private static var sampleTask: AssistantChange {
         let today = DueDay.today()

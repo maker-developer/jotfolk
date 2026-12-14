@@ -9568,6 +9568,156 @@
           }
         }
       }
+    },
+    "Attach PDF": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjuntar PDF"
+          }
+        }
+      }
+    },
+    "Attach Photos": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjuntar fotos"
+          }
+        }
+      }
+    },
+    "No text found": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontró texto"
+          }
+        }
+      }
+    },
+    "Reading %lld of %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "Reading…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo…"
+          }
+        }
+      }
+    },
+    "PDF · %lld pages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF · %lld páginas"
+          }
+        }
+      }
+    },
+    "Page %lld of %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Página %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "Reading a document": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo un documento"
+          }
+        }
+      }
+    },
+    "Looking for “%@” in “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando «%1$@» en «%2$@»"
+          }
+        }
+      }
+    },
+    "Study Guide": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guía de estudio"
+          }
+        }
+      }
+    },
+    "Develop": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desarrollar"
+          }
+        }
+      }
+    },
+    "Summarize the attached document: the key ideas, clear and well organized.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume el documento adjunto: las ideas clave, claro y bien organizado."
+          }
+        }
+      }
+    },
+    "Make a study guide from the attached document in a new page: main topics, key ideas, definitions and review questions.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haz una guía de estudio del documento adjunto en una página nueva: temas principales, ideas clave, definiciones y preguntas de repaso."
+          }
+        }
+      }
+    },
+    "Quiz me on the attached document.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hazme preguntas sobre el documento adjunto."
+          }
+        }
+      }
+    },
+    "Develop the topics of the attached document in writing, well structured and clear. If you need to know what it's for or how long, ask me first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desarrolla por escrito los temas del documento adjunto, bien estructurado y claro. Si necesitas saber para qué es o qué extensión, pregúntame primero."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

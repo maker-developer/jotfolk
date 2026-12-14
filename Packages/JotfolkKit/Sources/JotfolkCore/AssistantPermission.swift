@@ -74,7 +74,7 @@ public enum AssistantPermission {
 
     public static func effect(ofTool name: String) -> Effect {
         switch name {
-        case "search_notes", "read_page", "list_tasks": .read
+        case "search_notes", "read_page", "list_tasks", JotDocument.tool: .read
         case AssistantQuestion.choiceTool, AssistantQuestion.formTool, StudyQuiz.tool, EditReview.tool, JotPlan.tool: .ask
         case "create_page", "create_task": .create
         case "add_blocks": .add

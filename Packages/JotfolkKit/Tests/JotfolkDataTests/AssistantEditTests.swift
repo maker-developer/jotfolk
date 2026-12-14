@@ -146,4 +146,16 @@ struct AssistantEditTests {
         let created = tools.run("create_page", ["title": "Repaso", "blocks": [["type": "paragraph", "text": "Hola"]]]).response
         #expect(created["written"]?.stringValue?.contains("paragraph: Hola") == true)
     }
+
+    @Test func pdfsInPagesShowADocIDJotCanRead() throws {
+        let block = repository.insertPDF(in: page, after: page.orderedBlocks.last, data: Data("%PDF-1.4".utf8), filename: "Tema 5", pageCount: 42)
+        let asset = try #require(block.asset)
+        let ref = JotDocument.ref(for: asset.uuid)
+        #expect(tools.context().contains("[PDF: Tema 5 · 42 pages · doc \(ref)]"))
+        #expect(tools.documentSource(ref)?.id == asset.uuid)
+        #expect(tools.documentSource("tema 5")?.kind == .pdf)
+        #expect(tools.documentSource("zzzz") == nil)
+        repository.trash(page)
+        #expect(tools.documentSource(ref) == nil)
+    }
 }

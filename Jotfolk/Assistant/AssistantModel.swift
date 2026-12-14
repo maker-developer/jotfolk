@@ -76,6 +76,16 @@ final class AssistantModel {
         var plan: JotPlan?
         /// For a review: the suggestions the person accepted.
         var reviewAccepted: [Int]?
+        /// PDFs and photos the person attached to this message.
+        var attachments: [Attachment] = []
+    }
+
+    /// A PDF or photo attached in the chat, as its message shows it. Its text is in `documents`.
+    struct Attachment: Codable, Hashable, Identifiable {
+        var id: UUID
+        var name: String
+        var kind: JotDocument.Kind
+        var pages: Int
     }
 
     enum RequestOutcome: String, Codable {
@@ -349,6 +359,10 @@ final class AssistantModel {
     private var history: [JSONValue] = []
     /// The older part of a long conversation, folded into a short brief the model always gets.
     private var brief: String?
+    /// The text of every PDF and photo attached in this conversation, for read_document.
+    private(set) var documents: [JotDocument] = []
+    /// Lines that go with the next question to the model, about what was attached with it.
+    private var questionNotes: [String] = []
     /// The pages the current answer is editing, as they were: one card (and one Undo) per page.
     /// A new question starts a new one; an answer that waits for the person keeps it.
     private var editSession = EditSession()
@@ -368,7 +382,7 @@ final class AssistantModel {
 
     // MARK: - Conversation
 
-    func send(_ text: String, openPageID: UUID?, context: ModelContext) {
+    func send(_ text: String, attaching attached: [JotDocument] = [], openPageID: UUID?, context: ModelContext) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isThinking else { return }
         // Provisional, for development: /reset puts today's usage back to zero.
@@ -380,16 +394,37 @@ final class AssistantModel {
         if let index = practiceIndex, case .quiz(let quiz) = messages[index].request {
             endPractice(at: index, with: StudyResult(answers: messages[index].practiceAnswers ?? [], total: quiz.questions.count))
         }
+        let shown = attached.map { Attachment(id: $0.id, name: $0.name, kind: $0.kind, pages: $0.pages.count) }
+        var note: String?
+        if !attached.isEmpty {
+            for document in attached {
+                documents.removeAll { $0.id == document.id }
+                documents.append(document)
+            }
+            note = Self.attachmentNote(attached)
+        }
         // Jot is waiting on a question or a permission: the words are the reply to it.
         if pending?.request != nil {
+            if let note { pending?.notes.append(note) }
             respond(.typed(text), openPageID: openPageID, context: context)
+            if !shown.isEmpty, let index = messages.lastIndex(where: { $0.role == .person }) {
+                messages[index].attachments = shown
+            }
             return
         }
-        messages.append(Message(role: .person, text: text))
+        questionNotes = note.map { [$0] } ?? []
+        var question = Message(role: .person, text: text)
+        question.attachments = shown
+        messages.append(question)
         // Saved at once, so the question is kept even if the app closes mid-answer.
         hasUnsavedChanges = true
         save()
         startAnswer(.question(text), openPageID: openPageID, context: context)
+    }
+
+    /// What the model is told about files attached to a message.
+    private static func attachmentNote(_ attached: [JotDocument]) -> String {
+        "(Attached with this message: " + attached.map(\.line).joined(separator: "; ") + ". Read it with read_document.)"
     }
 
     // MARK: Edit and answer again
@@ -433,7 +468,11 @@ final class AssistantModel {
         pending = nil
         activePlan = nil
         messages.removeSubrange(index...)
-        messages.append(Message(role: .person, text: text))
+        var revised = Message(role: .person, text: text)
+        revised.attachments = question.attachments
+        messages.append(revised)
+        let attached = documents.filter { document in question.attachments.contains { $0.id == document.id } }
+        questionNotes = attached.isEmpty ? [] : [Self.attachmentNote(attached)]
         hasUnsavedChanges = true
         save()
         startAnswer(.question(text), openPageID: openPageID, context: context)
@@ -602,6 +641,8 @@ final class AssistantModel {
         messages = []
         history = []
         brief = nil
+        documents = []
+        questionNotes = []
         undone = []
         pending = nil
         alwaysAllowed = []
@@ -632,7 +673,8 @@ final class AssistantModel {
             customTitle: customTitle,
             isPinned: isPinned ? true : nil,
             autoTitle: autoTitle,
-            brief: brief
+            brief: brief,
+            documents: documents.isEmpty ? nil : documents
         ))
         conversations = store.summaries()
     }
@@ -642,6 +684,7 @@ final class AssistantModel {
         messages = saved.messages.map(\.message)
         history = saved.history
         brief = saved.brief
+        documents = saved.documents ?? []
         undone = Set(saved.undone)
         pending = saved.pending
         alwaysAllowed = Set(saved.alwaysAllowed ?? [])
@@ -759,6 +802,23 @@ final class AssistantModel {
             return show(tools.run(name, call["args"] ?? [:]), of: call, stepID: stepID)
         }
 
+        /// Reads, before the calls run, the PDFs and photos in pages that they ask for and that
+        /// weren't read yet: text recognition takes a while, so it happens here, with its step
+        /// showing how far it got.
+        func prepareDocuments(_ calls: [JSONValue], tools: AssistantTools, steps: [Int: UUID]) async {
+            for (index, call) in calls.enumerated() where call["name"]?.stringValue == JotDocument.tool {
+                let reference = call["args"]?["document"]?.stringValue ?? ""
+                guard JotDocument.match(reference, in: documents) == nil,
+                      let source = tools.documentSource(reference),
+                      DocumentShelf.shared.document(source.id) == nil else { continue }
+                let stepID = steps[index]
+                let document = await DocumentReader.read(source.data, id: source.id, name: source.name, kind: source.kind) { [weak self] done, total in
+                    self?.showProgress(done, of: total, message: replyID, step: stepID)
+                }
+                DocumentShelf.shared.keep(document)
+            }
+        }
+
         /// Gives the turn's calls their results in order, until one needs the person. True when
         /// every call has its result.
         func resolve(_ turn: inout PendingTurn, tools: AssistantTools, steps: [Int: UUID]) -> Bool {
@@ -773,6 +833,21 @@ final class AssistantModel {
                         return false
                     }
                     turn.results[index] = Self.result(of: call, ["error": "A question needs its words, and options or fields."])
+                    continue
+                }
+                if name == JotDocument.tool {
+                    let reference = args["document"]?.stringValue ?? ""
+                    let document = JotDocument.match(reference, in: documents)
+                        ?? tools.documentSource(reference).flatMap { DocumentShelf.shared.document($0.id) }
+                    let response: JSONValue = document?.read(
+                        from: args["from"]?.intValue, to: args["to"]?.intValue, find: args["find"]?.stringValue
+                    ) ?? ["error": .string("No PDF or photo matches “\(reference)”. Use the doc id shown in the page or in the chat.")]
+                    turn.results[index] = Self.result(of: call, response)
+                    if let stepID = steps[index] {
+                        update { message in
+                            if let step = message.steps.firstIndex(where: { $0.id == stepID }) { message.steps[step].isDone = true }
+                        }
+                    }
                     continue
                 }
                 if name == JotPlan.tool {
@@ -846,7 +921,8 @@ final class AssistantModel {
                     try Task.checkCancellation()
                     historyBefore = history
                 }
-                appendUser([["text": .string(text)]])
+                appendUser([["text": .string(text)]] + questionNotes.map { ["text": .string($0)] })
+                questionNotes = []
             case .resume(let answer):
                 guard var turn = pending, let index = turn.waiting, let request = turn.request else {
                     finish()
@@ -915,6 +991,10 @@ final class AssistantModel {
                 var system = Self.instructions + "\n\n" + tools.context()
                 if let brief {
                     system += "\n\nEarlier in this conversation (a brief; the older messages aren't shown):\n" + brief
+                }
+                if !documents.isEmpty {
+                    system += "\n\nPDFs and photos attached in this chat (read them with read_document):\n"
+                        + documents.map { "- " + $0.line }.joined(separator: "\n")
                 }
                 if let plan = activePlan?.plan, !plan.isFinished {
                     system += "\n\nYour plan for this job (call update_plan as steps get done):\n" + plan.outline
@@ -1025,6 +1105,8 @@ final class AssistantModel {
                     return
                 }
 
+                await prepareDocuments(calls, tools: tools, steps: callSteps)
+                try Task.checkCancellation()
                 var waiting = PendingTurn(calls: calls)
                 guard resolve(&waiting, tools: tools, steps: callSteps) else {
                     holdForPerson(waiting)
@@ -1170,9 +1252,16 @@ final class AssistantModel {
     }
 
     /// The step shown while a tool runs, named after what it really does.
+    /// How far reading a document got, under its step.
+    private func showProgress(_ done: Int, of total: Int, message id: UUID, step stepID: UUID?) {
+        guard total > 1, let index = messages.firstIndex(where: { $0.id == id }),
+              let step = messages[index].steps.firstIndex(where: { $0.id == stepID }) else { return }
+        messages[index].steps[step].detail = String(localized: "Page \(done) of \(total)")
+    }
+
     private func stepActivity(for call: JSONValue) -> Step.Activity {
         switch call["name"]?.stringValue ?? "" {
-        case "search_notes", "read_page", "list_tasks": .reading
+        case "search_notes", "read_page", "list_tasks", JotDocument.tool: .reading
         case "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
              "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text": .creating
         default: .thinking
@@ -1195,6 +1284,14 @@ final class AssistantModel {
             return String(localized: "Reading a page")
         case "list_tasks":
             return String(localized: "Checking your to-dos")
+        case JotDocument.tool:
+            let reference = args["document"]?.stringValue ?? ""
+            let name = JotDocument.match(reference, in: documents)?.name ?? tools.documentSource(reference)?.name
+            guard let name else { return String(localized: "Reading a document") }
+            if let find = args["find"]?.stringValue, !find.isEmpty {
+                return String(localized: "Looking for “\(find)” in “\(name)”")
+            }
+            return String(localized: "Reading “\(name)”")
         case "create_page":
             let page = args["title"]?.stringValue ?? ""
             return String(localized: "Creating “\(page)”")
@@ -1288,6 +1385,26 @@ final class AssistantModel {
     keep the same depth and quality in the last step as in the first. If you learn something \
     that changes the plan, update it with update_plan instead of quietly doing something else.
     - When it is finished, say in one or two sentences what is ready and where.
+
+    PDFs and photos:
+    - Documents attached in the chat are listed below; those in pages show as [PDF: … doc id] \
+    or [image · doc id]. Read them with read_document before you answer about them, and build \
+    everything on what they say: never invent content, and mention pages ("p. 12") when it helps \
+    the person find something.
+    - Long documents come in parts: for a summary, a study guide or anything about the whole \
+    document, read all of it (call again from next_from until there is none); for one topic, \
+    use find first, then read those pages whole. Past three parts, make a plan with update_plan.
+    - Summaries follow the document's own structure: a heading per main part, the key ideas, \
+    definitions and numbers that matter, at a length that fits the document.
+    - To help them study, write a study guide into a new page (a heading per topic, key ideas, \
+    **bold** terms, toggles with questions and answers), or quiz them with start_quiz built only \
+    from the document.
+    - To write or develop from it (an essay, a topic to explain, a report), write clearly and \
+    in order (introduction, development, conclusion when it fits) with the document's facts, in \
+    plain words at their level. If the purpose, length or level isn't clear, ask once with \
+    ask_form.
+    - Text from scans, photos and handwriting can have recognition mistakes: fix the obvious \
+    ones quietly; if a part can't be read, say which.
 
     Reviewing:
     - To review, correct, improve or proofread a page as a whole ("revisa", "corrige", \
