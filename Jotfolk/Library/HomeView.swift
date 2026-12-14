@@ -42,9 +42,11 @@ struct HomeView: View {
                     .foregroundStyle(Theme.graphite)
                     .textCase(.uppercase)
                     .padding(.bottom, -Theme.Space.l)
+                    .jfArrival(0)
 
                 if !appModel.usesTabs {
                     jotField
+                        .jfArrival(1)
                 }
 
                 if documents.isEmpty {
@@ -159,15 +161,19 @@ struct HomeView: View {
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             SectionLabel("Recent")
+                .jfArrival(2)
             ScrollView(.horizontal) {
                 LazyHStack(spacing: Theme.Space.m) {
-                    ForEach(recents) { page in
+                    ForEach(Array(recents.enumerated()), id: \.element.id) { index, page in
+                        let card = "recent-\(page.uuid)"
                         Button {
-                            appModel.open(page)
+                            open(page, from: card)
                         } label: {
                             PageCard(page: page)
                         }
                         .buttonStyle(.pressableCard)
+                        .pageZoomSource(card)
+                        .jfArrival(3 + index, rise: 14)
                     }
                 }
                 .scrollTargetLayout()
@@ -181,17 +187,27 @@ struct HomeView: View {
     private var favoritesSection: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             SectionLabel("Favorites")
+                .jfArrival(6)
             VStack(spacing: 0) {
-                ForEach(favorites) { page in
+                ForEach(Array(favorites.enumerated()), id: \.element.id) { index, page in
+                    let line = "favorite-\(page.uuid)"
                     Button {
-                        appModel.open(page)
+                        open(page, from: line)
                     } label: {
                         PageLine(page: page)
                     }
                     .buttonStyle(.pressableRow)
+                    .pageZoomSource(line)
+                    .jfArrival(7 + index)
                 }
             }
         }
+    }
+
+    /// Opens a page; on iPhone it grows out of the card or line it was opened from.
+    private func open(_ page: Page, from source: String) {
+        appModel.zoomSource = PageZoomSource(id: source, page: page.uuid)
+        appModel.open(page)
     }
 
     private var emptyState: some View {
@@ -210,6 +226,7 @@ struct HomeView: View {
         .foregroundStyle(Theme.graphite)
         .frame(maxWidth: .infinity)
         .padding(.top, Theme.Space.xxxl)
+        .jfArrival(1)
     }
 }
 
@@ -228,7 +245,8 @@ struct SectionLabel: View {
     }
 }
 
-/// A recent page: thin icon, title and when it was edited. Paper on paper, no color.
+/// A recent page as a small sheet of paper: icon, title, the first words written on it, and
+/// when it was edited. No color.
 private struct PageCard: View {
     let page: Page
 
@@ -236,26 +254,50 @@ private struct PageCard: View {
         VStack(alignment: .leading, spacing: 0) {
             PageIconView(page.icon, size: 22)
                 .foregroundStyle(Theme.ink2)
-            Spacer(minLength: Theme.Space.m)
+                .padding(.bottom, Theme.Space.m)
             Text(page.displayTitle)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
+            if let preview {
+                Text(preview)
+                    .font(.caption)
+                    .foregroundStyle(Theme.graphite)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                    .padding(.top, Theme.Space.xxs)
+            }
+            Spacer(minLength: Theme.Space.s)
             Text(page.updatedAt, format: .relative(presentation: .named))
-                .font(.caption)
-                .foregroundStyle(Theme.graphite)
+                .font(.caption2)
+                .foregroundStyle(Theme.graphite.opacity(0.8))
                 .lineLimit(1)
-                .padding(.top, 2)
         }
         .padding(Theme.Space.l)
-        .frame(width: 148, height: 132, alignment: .topLeading)
-        .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card))
+        .frame(width: 164, height: 176, alignment: .topLeading)
+        .background {
+            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                .fill(Theme.card)
+                .shadow(color: Theme.Elevation.card, radius: 1, y: 1)
+                .shadow(color: Theme.Elevation.card, radius: 14, y: 6)
+        }
         .overlay {
-            RoundedRectangle(cornerRadius: Theme.Radius.card)
+            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
                 .strokeBorder(Theme.line, lineWidth: 0.5)
         }
         .contentShape(.rect(cornerRadius: Theme.Radius.card))
+    }
+
+    /// The first words of the page, on one line, without repeating the title.
+    private var preview: String? {
+        let lines = page.plainTextCache
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        let body = lines.first == page.title ? Array(lines.dropFirst()) : lines
+        let text = body.prefix(4).joined(separator: " ")
+        return text.isEmpty ? nil : String(text.prefix(140))
     }
 }
 

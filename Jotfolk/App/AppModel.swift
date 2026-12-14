@@ -57,6 +57,8 @@ final class AppModel {
     var todayPath: [Route] = []
     var pagesPath: [Route] = []
     var searchPath: [Route] = []
+    /// The Home card the last page was opened from, so it can grow out of it (iPhone).
+    var zoomSource: PageZoomSource?
 
     /// Shows a page: pushes it on iPhone, selects it in the sidebar elsewhere.
     func open(_ page: Page) {

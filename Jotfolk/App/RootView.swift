@@ -185,6 +185,7 @@ private struct AppSplitView: View {
 /// the way into the assistant; new pages start from + at the top.
 private struct AppTabs: View {
     @Environment(AppModel.self) private var appModel
+    @Namespace private var homeZoom
 
     var body: some View {
         @Bindable var appModel = appModel
@@ -193,6 +194,7 @@ private struct AppTabs: View {
                 NavigationStack(path: $appModel.homePath) {
                     HomeView().withRoutes()
                 }
+                .environment(\.pageZoom, homeZoom)
             } label: {
                 Label { Text("Home") } icon: { Glyph.home.image(size: Theme.Icon.l) }
             }
@@ -301,6 +303,7 @@ extension View {
             case .page(let id):
                 PageDetail(id: id)
                     .glyphBackButton()
+                    .pageZoomDestination(id)
             case .trash:
                 TrashView()
                     .glyphBackButton()

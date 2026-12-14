@@ -58,7 +58,9 @@ struct PageView: View {
                 iconButton
                     .padding(.top, page.coverAssetUUID == nil ? Theme.Space.xl : Theme.Space.l)
                     .padding(.bottom, Theme.Space.m)
+                    .jfArrival(0, rise: 6)
                 titleField
+                    .jfArrival(1, rise: 8, blur: false)
                 HStack(spacing: Theme.Space.s) {
                     Text("Edited \(page.updatedAt, format: .relative(presentation: .named))")
                     if let live, !live.devices(on: page.uuid).isEmpty {
@@ -70,6 +72,7 @@ struct PageView: View {
                 .foregroundStyle(Theme.graphite)
                 .padding(.top, Theme.Space.xs)
                 .animation(Theme.Motion.gentle, value: live?.devices(on: page.uuid))
+                .jfArrival(2, rise: 6)
                 if page.kind == .row, let database = page.rowOf {
                     RowProperties(row: page, database: database)
                         .padding(.top, Theme.Space.l)
@@ -80,6 +83,7 @@ struct PageView: View {
                 } else {
                     content
                         .padding(.top, Theme.Space.xl)
+                        .jfArrival(3, rise: 12, blur: false)
                 }
                 if page.kind == .document {
                     subpages

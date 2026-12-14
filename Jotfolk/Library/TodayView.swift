@@ -57,11 +57,13 @@ struct TodayView: View {
 
     var body: some View {
         let sections = sections
+        let order = Dictionary(sections.flatMap(\.items).enumerated().map { ($1.id, $0) }) { first, _ in first }
         List {
             ForEach(sections) { group in
                 Section {
                     ForEach(group.items) { item in
                         TaskRow(item: item, section: group.section, today: today, toggle: toggle, open: open)
+                            .jfArrival(order[item.id] ?? 0)
                             .listRowBackground(Color.clear)
                             .swipeActions(edge: .trailing) {
                                 if !item.block.isChecked {

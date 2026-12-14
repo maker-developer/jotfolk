@@ -56,23 +56,25 @@ struct NotificationsView: View {
                             }
                             if !due.isEmpty {
                                 Section("Due Today and Late") {
-                                    ForEach(due, id: \.block.uuid) { entry in
+                                    ForEach(Array(due.enumerated()), id: \.element.block.uuid) { index, entry in
                                         row(glyph: .calendarCheck, tint: entry.day < DueDay(.now) ? .red : Theme.accent,
                                             title: entry.block.plainText.isEmpty ? String(localized: "To-do") : entry.block.plainText,
                                             detail: entry.page.displayTitle + " · " + DueFormat.label(for: entry.day, today: DueDay(.now))) {
                                             open(entry.page)
                                         }
+                                        .jfArrival(index)
                                     }
                                 }
                             }
                             if !upcoming.isEmpty {
                                 Section("Coming Up") {
-                                    ForEach(upcoming, id: \.block.uuid) { entry in
+                                    ForEach(Array(upcoming.enumerated()), id: \.element.block.uuid) { index, entry in
                                         row(glyph: .bellClassic, tint: Theme.graphite,
                                             title: entry.block.plainText.isEmpty ? String(localized: "To-do") : entry.block.plainText,
                                             detail: DueFormat.label(for: entry.day, today: DueDay(.now)) + " · " + ReminderFormat.label(for: entry.time)) {
                                             open(entry.page)
                                         }
+                                        .jfArrival(due.count + index)
                                     }
                                 }
                             }

@@ -11,8 +11,8 @@ extension Theme.Motion {
     public static let pop = Animation.spring(duration: 0.36, bounce: 0.24)
     /// The time between items that arrive one after another.
     public static let stagger: Double = 0.035
-    /// After this many items, the rest arrive together (a long list shouldn't make you wait).
-    public static let staggerLimit = 10
+    /// Items past this place in a group don't animate in (a long list shouldn't make you wait).
+    public static let staggerLimit = 12
 }
 
 // MARK: - Ink
@@ -66,25 +66,32 @@ public struct InkGlyph: View {
 extension View {
     /// Arrives with a short rise and a fade, `index` places after the first item of its group,
     /// so a screen's parts come in one after another. Once per appearance.
-    public func jfArrival(_ index: Int = 0, rise: CGFloat = 10) -> some View {
-        modifier(Arrival(index: index, rise: rise))
+    ///
+    /// - Parameter blur: Off for views that host text editors, which a blur can't reach.
+    public func jfArrival(_ index: Int = 0, rise: CGFloat = 10, blur: Bool = true) -> some View {
+        modifier(Arrival(index: index, rise: rise, blur: blur))
     }
 }
 
 private struct Arrival: ViewModifier {
     let index: Int
     let rise: CGFloat
+    let blur: Bool
     @State private var isIn = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// Items far down a list (scrolled to later) are simply there.
+    private var animates: Bool { index <= Theme.Motion.staggerLimit }
+
     func body(content: Content) -> some View {
+        let shown = isIn || !animates
         content
-            .opacity(isIn ? 1 : 0)
-            .offset(y: isIn || reduceMotion ? 0 : rise)
-            .blur(radius: isIn || reduceMotion ? 0 : 3)
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : rise)
+            .blur(radius: shown || reduceMotion || !blur ? 0 : 3)
             .onAppear {
-                guard !isIn else { return }
-                let step = Double(min(max(index, 0), Theme.Motion.staggerLimit)) * Theme.Motion.stagger
+                guard !isIn, animates else { return }
+                let step = Double(max(index, 0)) * Theme.Motion.stagger
                 withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Theme.Motion.standard.delay(step)) { isIn = true }
             }
     }
