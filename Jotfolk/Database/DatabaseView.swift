@@ -202,6 +202,7 @@ struct DatabaseTable: View {
     @State private var propertyName = ""
     @State private var confirmingDelete: PropertyDefinition?
     @State private var editing: PropertyDefinition?
+    @State private var folded: Set<String> = []
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
     private static let titleWidth: CGFloat = 220
@@ -212,21 +213,36 @@ struct DatabaseTable: View {
         ScrollView(.horizontal, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 headerRow(properties)
-                ForEach(rows) { row in
-                    dataRow(row, properties: properties)
+                if let view, let grouping = view.grouping(in: database) {
+                    let dates = view.settings.dateGrouping ?? .week
+                    ForEach(repository.grouped(rows, by: grouping, dates: dates), id: \.key) { group in
+                        GroupHeader(
+                            key: group.key, property: grouping, dates: dates, count: group.rows.count,
+                            isFolded: folded.contains(group.key.id)
+                        ) {
+                            withAnimation(Theme.Motion.quick) { folded.formSymmetricDifference([group.key.id]) }
+                        }
+                        .padding(.top, Theme.Space.s)
+                        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line.opacity(0.7)).frame(height: 1) }
+                        if !folded.contains(group.key.id) {
+                            ForEach(group.rows) { row in
+                                dataRow(row, properties: properties)
+                            }
+                            newButton(values: group.key.value(for: grouping).map { [grouping.uuid: $0] } ?? [:])
+                            if view.settings.calculations != nil { footerRow(properties, rows: group.rows) }
+                        }
+                    }
+                    // The whole table's totals.
+                    footerRow(properties, rows: rows)
+                        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+                        .padding(.top, Theme.Space.s)
+                } else {
+                    ForEach(rows) { row in
+                        dataRow(row, properties: properties)
+                    }
+                    newButton(values: [:])
+                    footerRow(properties, rows: rows)
                 }
-                Button {
-                    withAnimation(Theme.Motion.quick) { _ = repository.addRow(to: database) }
-                } label: {
-                    Label("New", glyph: .plus)
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.graphite)
-                        .padding(.vertical, 10)
-                        .padding(.horizontal, Theme.Space.xs)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.pressable)
             }
             .fixedSize(horizontal: true, vertical: false)
         }
@@ -275,6 +291,32 @@ struct DatabaseTable: View {
             .accessibilityLabel(Text("Add Property"))
         }
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+    }
+
+    private func newButton(values: [UUID: CellValue]) -> some View {
+        Button {
+            withAnimation(Theme.Motion.quick) { _ = repository.addRow(to: database, values: values) }
+        } label: {
+            Label("New", glyph: .plus)
+                .font(.jfSecondary)
+                .foregroundStyle(Theme.graphite)
+                .padding(.vertical, 10)
+                .padding(.horizontal, Theme.Space.xs)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+    }
+
+    /// Calculations under each column, worked out over `rows`.
+    private func footerRow(_ properties: [PropertyDefinition], rows: [Page]) -> some View {
+        HStack(spacing: 0) {
+            CalculationCell(database: database, view: view, column: DatabaseField.title, type: nil, rows: rows, width: Self.titleWidth)
+            ForEach(properties) { property in
+                CalculationCell(database: database, view: view, column: property.uuid, type: property.type, rows: rows, width: property.type.columnWidth)
+            }
+            Color.clear.frame(width: 44)
+        }
     }
 
     private func headerCell(title: String, glyph: Glyph, width: CGFloat) -> some View {

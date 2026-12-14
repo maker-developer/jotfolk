@@ -3,7 +3,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// A view's filters, sorts, board grouping and visible properties.
+/// A view's filters, sorts, grouping and visible properties.
 struct ViewSettingsSheet: View {
     let database: Database
     let view: ViewDefinition
@@ -35,7 +35,7 @@ struct ViewSettingsSheet: View {
                 Group {
                     filtersSection
                     sortsSection
-                    if view.type == .board { groupSection }
+                    if [.board, .table, .list].contains(view.type) { groupSection }
                     if view.type == .calendar { dateSection }
                     propertiesSection
                 }
@@ -136,11 +136,21 @@ struct ViewSettingsSheet: View {
 
     private var groupSection: some View {
         Section("Group By") {
-            let candidates = database.orderedProperties.filter { $0.type == .status || $0.type == .select }
-            Picker("Columns", selection: Binding(get: { config.groupBy }, set: { id in update { $0.groupBy = id } })) {
+            let candidates = database.orderedProperties.filter {
+                view.type == .board ? ($0.type == .status || $0.type == .select) : DatabaseGrouping.canGroup(by: $0.type)
+            }
+            Picker(view.type == .board ? "Columns" : "Groups", selection: Binding(get: { config.groupBy }, set: { id in update { $0.groupBy = id } })) {
                 Text("None").tag(UUID?.none)
                 ForEach(candidates) { property in
                     Text(property.name).tag(UUID?.some(property.uuid))
+                }
+            }
+            if view.type != .board, let property = config.groupBy.flatMap(database.property),
+               [.date, .createdTime, .editedTime].contains(property.type) {
+                Picker("By", selection: Binding(get: { config.dateGrouping ?? .week }, set: { value in update { $0.dateGrouping = value } })) {
+                    ForEach(DateGrouping.allCases, id: \.self) { grouping in
+                        Text(grouping.title).tag(grouping)
+                    }
                 }
             }
         }
@@ -284,6 +294,17 @@ extension FilterOperator {
         case .isNotEmpty: "is not empty"
         case .checked: "is checked"
         case .unchecked: "is not checked"
+        }
+    }
+}
+
+extension DateGrouping {
+    var title: LocalizedStringKey {
+        switch self {
+        case .day: "Day"
+        case .week: "Week"
+        case .month: "Month"
+        case .year: "Year"
         }
     }
 }

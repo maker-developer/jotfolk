@@ -20,6 +20,7 @@ public enum SampleContent {
     static let canvasKey = "jotfolk.didSeedSamples.canvas.v1"
     static let assistantKey = "jotfolk.didSeedSamples.assistant.v1"
     static let studyPlanKey = "jotfolk.didSeedSamples.studyPlan.v1"
+    static let groupsKey = "jotfolk.didSeedSamples.groups.v1"
 
     enum IDs {
         static let start = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000101")!
@@ -92,6 +93,11 @@ public enum SampleContent {
                 seedStudyPlan(using: repository, today: .now)
             }
             defaults.set(true, forKey: studyPlanKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: groupsKey) {
+            seedGroups(using: repository)
+            defaults.set(true, forKey: groupsKey)
             changed = true
         }
         if changed { try? context.save() }
@@ -392,6 +398,41 @@ public enum SampleContent {
                 exam.uuid: CellValue(date: day(offset)),
                 related.uuid: CellValue(related: rows.map(\.uuid)),
             ])
+        }
+    }
+
+    /// Groups the study plan's topics by status and adds totals under its tables. Only
+    /// touches views still as the plan made them, so a user's own changes stay.
+    @MainActor
+    static func seedGroups(using repository: PageRepository) {
+        let databases = repository.databasePages().filter { $0.parent?.uuid == IDs.studyPlan }
+        if let topics = databases.first(where: { $0.title == "Temas" })?.database,
+           let view = topics.orderedViews.first(where: { $0.type == .table }),
+           let status = topics.orderedProperties.first(where: { $0.type == .status }) {
+            var config = view.settings
+            if config.groupBy == nil, config.calculations == nil {
+                config.groupBy = status.uuid
+                config.setCalculation(.count, for: DatabaseField.title)
+                if let hours = topics.orderedProperties.first(where: { $0.name == "Horas" }) {
+                    config.setCalculation(.sum, for: hours.uuid)
+                }
+                repository.setSettings(config, of: view)
+            }
+        }
+        if let subjects = databases.first(where: { $0.title == "Asignaturas" })?.database,
+           let view = subjects.orderedViews.first(where: { $0.type == .table }) {
+            var config = view.settings
+            if config.calculations == nil {
+                for property in subjects.orderedProperties {
+                    switch (property.name, property.type) {
+                    case ("Horas", .rollup): config.setCalculation(.sum, for: property.uuid)
+                    case ("Progreso", .rollup): config.setCalculation(.average, for: property.uuid)
+                    case (_, .date): config.setCalculation(.earliest, for: property.uuid)
+                    default: break
+                    }
+                }
+                repository.setSettings(config, of: view)
+            }
         }
     }
 

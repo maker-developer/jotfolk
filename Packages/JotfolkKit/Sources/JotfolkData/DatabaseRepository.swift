@@ -530,6 +530,30 @@ extension PageRepository {
         return result
     }
 
+    /// Table and list groups: rows split by a status, select, checkbox or date property, in
+    /// the order the groups show (see `DatabaseGrouping.ordered`).
+    public func grouped(_ rows: [Page], by property: PropertyDefinition, dates: DateGrouping) -> [(key: GroupKey, rows: [Page])] {
+        let options = property.settings.options
+        let known = Set(options.map(\.id))
+        var buckets: [GroupKey: [Page]] = [:]
+        for row in rows {
+            var key = DatabaseGrouping.key(of: value(of: property.uuid, in: row), type: property.type, dates: dates)
+            if case .option(let id) = key, !known.contains(id) { key = .none }
+            buckets[key, default: []].append(row)
+        }
+        return DatabaseGrouping.ordered(Set(buckets.keys), type: property.type, options: options)
+            .map { ($0, buckets[$0] ?? []) }
+    }
+
+    /// A column's footer: `function` over the rows' values of a property (`DatabaseField.title`
+    /// for the titles). Shares come out of 100.
+    public func calculate(_ function: RollupFunction, of id: UUID, in rows: [Page], database: Database) -> FormulaValue {
+        let property = id == DatabaseField.title ? nil : database.property(id)
+        if id != DatabaseField.title, property == nil { return .empty }
+        let values = rows.map { row in property == nil ? CellValue(text: row.title) : value(of: id, in: row) }
+        return Rollup.compute(function, values: values, type: property?.type, options: property?.settings.options ?? [])
+    }
+
     /// The database's rows as a table (title, then each property), for export.
     public func tableContent(of database: Database, titleColumn: String = "Name") -> TableContent {
         let properties = Array(database.orderedProperties.prefix(TableContent.maxColumns - 1))

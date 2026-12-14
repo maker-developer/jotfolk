@@ -359,6 +359,7 @@ struct DatabaseList: View {
     let rows: [Page]
     let onOpen: (Page) -> Void
     @Environment(\.modelContext) private var modelContext
+    @State private var folded: Set<String> = []
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
@@ -366,48 +367,75 @@ struct DatabaseList: View {
         let hidden = Set(view.settings.hidden)
         let properties = database.orderedProperties.filter { !hidden.contains($0.uuid) }
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(rows) { row in
-                Button { onOpen(row) } label: {
-                    HStack(spacing: Theme.Space.s) {
-                        PageIconView(row.icon, size: 16)
-                            .foregroundStyle(Theme.graphite)
-                        Text(row.displayTitle)
-                            .font(.jfBody)
-                            .foregroundStyle(row.title.isEmpty ? Theme.graphite : Theme.ink)
-                            .lineLimit(1)
-                        Spacer(minLength: Theme.Space.s)
-                        HStack(spacing: Theme.Space.xs) {
-                            ForEach(properties.filter { !repository.value(of: $0.uuid, in: row).isEmpty(for: $0.type) }.prefix(2)) { property in
-                                CardValue(property: property, value: repository.value(of: property.uuid, in: row))
-                            }
-                        }
-                        .lineLimit(1)
+            if let grouping = view.grouping(in: database) {
+                let dates = view.settings.dateGrouping ?? .week
+                ForEach(repository.grouped(rows, by: grouping, dates: dates), id: \.key) { group in
+                    GroupHeader(
+                        key: group.key, property: grouping, dates: dates, count: group.rows.count,
+                        isFolded: folded.contains(group.key.id)
+                    ) {
+                        withAnimation(Theme.Motion.quick) { folded.formSymmetricDifference([group.key.id]) }
                     }
-                    .padding(.vertical, 10)
-                    .contentShape(.rect)
+                    .padding(.top, Theme.Space.s)
+                    if !folded.contains(group.key.id) {
+                        ForEach(group.rows) { row in
+                            item(row, properties: properties.filter { $0.uuid != grouping.uuid })
+                        }
+                        newButton(values: group.key.value(for: grouping).map { [grouping.uuid: $0] } ?? [:])
+                    }
                 }
-                .buttonStyle(.pressable)
-                .overlay(alignment: .bottom) { Rectangle().fill(Theme.line.opacity(0.7)).frame(height: 1) }
-                .contextMenu {
-                    Button(role: .destructive) {
-                        Sounds.delete()
-                        withAnimation(Theme.Motion.quick) { repository.deleteRow(row) }
-                    } label: { Label("Delete", glyph: .trash) }
+            } else {
+                ForEach(rows) { row in
+                    item(row, properties: properties)
                 }
+                newButton(values: [:])
             }
-            Button {
-                let row = withAnimation(Theme.Motion.quick) { repository.addRow(to: database) }
-                onOpen(row)
-            } label: {
-                Label("New", glyph: .plus)
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.pressable)
         }
+    }
+
+    private func item(_ row: Page, properties: [PropertyDefinition]) -> some View {
+        Button { onOpen(row) } label: {
+            HStack(spacing: Theme.Space.s) {
+                PageIconView(row.icon, size: 16)
+                    .foregroundStyle(Theme.graphite)
+                Text(row.displayTitle)
+                    .font(.jfBody)
+                    .foregroundStyle(row.title.isEmpty ? Theme.graphite : Theme.ink)
+                    .lineLimit(1)
+                Spacer(minLength: Theme.Space.s)
+                HStack(spacing: Theme.Space.xs) {
+                    ForEach(properties.filter { !repository.value(of: $0.uuid, in: row).isEmpty(for: $0.type) }.prefix(2)) { property in
+                        CardValue(property: property, value: repository.value(of: property.uuid, in: row))
+                    }
+                }
+                .lineLimit(1)
+            }
+            .padding(.vertical, 10)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line.opacity(0.7)).frame(height: 1) }
+        .contextMenu {
+            Button(role: .destructive) {
+                Sounds.delete()
+                withAnimation(Theme.Motion.quick) { repository.deleteRow(row) }
+            } label: { Label("Delete", glyph: .trash) }
+        }
+    }
+
+    private func newButton(values: [UUID: CellValue]) -> some View {
+        Button {
+            let row = withAnimation(Theme.Motion.quick) { repository.addRow(to: database, values: values) }
+            onOpen(row)
+        } label: {
+            Label("New", glyph: .plus)
+                .font(.jfSecondary)
+                .foregroundStyle(Theme.graphite)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
     }
 }
 

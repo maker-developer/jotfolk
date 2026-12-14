@@ -181,6 +181,63 @@ public enum Rollup {
     }
 }
 
+/// How wide the groups of rows grouped by a date are.
+public enum DateGrouping: String, CaseIterable, Codable, Sendable {
+    case day, week, month, year
+
+    /// The first moment of the group `date` falls in.
+    public func start(of date: Date, calendar: Calendar = .current) -> Date {
+        let component: Calendar.Component = switch self {
+        case .day: .day
+        case .week: .weekOfYear
+        case .month: .month
+        case .year: .year
+        }
+        return calendar.dateInterval(of: component, for: date)?.start ?? calendar.startOfDay(for: date)
+    }
+}
+
+/// Which group a row goes in.
+public enum GroupKey: Hashable, Sendable {
+    case none
+    case option(String)
+    case checked(Bool)
+    case date(Date)
+}
+
+/// Grouping rows of a table or list by a property.
+public enum DatabaseGrouping {
+    /// The property types rows can be grouped by in tables and lists (boards take status and
+    /// select only).
+    public static func canGroup(by type: PropertyType) -> Bool {
+        [.status, .select, .checkbox, .date, .createdTime, .editedTime].contains(type)
+    }
+
+    public static func key(of value: CellValue, type: PropertyType, dates: DateGrouping, calendar: Calendar = .current) -> GroupKey {
+        switch type {
+        case .checkbox: return .checked(value.bool)
+        case .date, .createdTime, .editedTime: return value.date.map { .date(dates.start(of: $0, calendar: calendar)) } ?? .none
+        default: return value.optionIDs.first.map(GroupKey.option) ?? .none
+        }
+    }
+
+    /// The groups in the order they show: options in their order, unchecked before checked,
+    /// dates oldest first; rows without a value come first for options and last for dates.
+    /// Every option gets a group, even an empty one.
+    public static func ordered(_ keys: Set<GroupKey>, type: PropertyType, options: [PropertyOption]) -> [GroupKey] {
+        switch type {
+        case .checkbox:
+            return [.checked(false), .checked(true)]
+        case .date, .createdTime, .editedTime:
+            let dates = keys.compactMap { if case .date(let date) = $0 { date } else { nil } }.sorted()
+            return dates.map(GroupKey.date) + (keys.contains(.none) ? [.none] : [])
+        default:
+            let known = options.map { GroupKey.option($0.id) }
+            return (keys.contains(.none) ? [.none] : []) + known
+        }
+    }
+}
+
 /// What a filter checks.
 public enum FilterOperator: String, CaseIterable, Codable, Sendable {
     case contains, doesNotContain
@@ -254,6 +311,21 @@ public struct ViewConfig: Codable, Equatable, Sendable {
     public var hidden: [UUID] = []
     /// Calendar views: the date property that places rows on days (the first one when unset).
     public var dateProperty: UUID?
+    /// Table footers: what each column adds up to, by property id (`DatabaseField.title` for
+    /// the title). Missing when nothing is calculated.
+    public var calculations: [String: RollupFunction]?
+    /// Tables and lists grouped by a date: how wide each group is.
+    public var dateGrouping: DateGrouping?
+
+    public func calculation(for property: UUID) -> RollupFunction? {
+        calculations?[property.uuidString]
+    }
+
+    public mutating func setCalculation(_ function: RollupFunction?, for property: UUID) {
+        var all = calculations ?? [:]
+        all[property.uuidString] = function
+        calculations = all.isEmpty ? nil : all
+    }
 
     public init() {}
 
@@ -272,6 +344,7 @@ public struct ViewConfig: Codable, Equatable, Sendable {
         hidden.removeAll { $0 == property }
         if groupBy == property { groupBy = nil }
         if dateProperty == property { dateProperty = nil }
+        setCalculation(nil, for: property)
     }
 }
 
