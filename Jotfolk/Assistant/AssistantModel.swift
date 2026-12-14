@@ -392,6 +392,53 @@ final class AssistantModel {
         startAnswer(.question(text), openPageID: openPageID, context: context)
     }
 
+    // MARK: Edit and answer again
+
+    /// The last question the person typed, when it can be changed or answered again: Jot isn't
+    /// working, and nothing made since it is still in the pages (cards they undid don't count),
+    /// so going back loses nothing.
+    var revisableQuestionID: UUID? {
+        guard !isThinking, practiceIndex == nil,
+              let index = messages.lastIndex(where: { $0.role == .person && !$0.isAnswer }),
+              questionPosition(of: messages[index].text) != nil else { return nil }
+        let after = messages[(index + 1)...]
+        let kept = after.flatMap(\.changes).filter { !undone.contains($0.id) }
+        return kept.isEmpty ? messages[index].id : nil
+    }
+
+    /// Where a question sits in the history: its turn, and its part in that turn.
+    private func questionPosition(of text: String) -> (turn: Int, part: Int)? {
+        for turn in history.indices.reversed() where history[turn]["role"]?.stringValue == "user" {
+            let parts = history[turn]["parts"]?.arrayValue ?? []
+            if let part = parts.lastIndex(where: { $0["text"]?.stringValue == text }) {
+                return (turn, part)
+            }
+        }
+        return nil
+    }
+
+    /// Goes back to just before the last question, then asks it again: with new words when
+    /// the person edited it, or the same ones for another answer.
+    func revise(_ id: UUID, to newText: String? = nil, openPageID: UUID?, context: ModelContext) {
+        guard revisableQuestionID == id, let index = messages.firstIndex(where: { $0.id == id }) else { return }
+        let question = messages[index]
+        let text = (newText ?? question.text).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let position = questionPosition(of: question.text) else { return }
+        var kept = Array(history.prefix(position.turn))
+        if position.part > 0, case .object(var turn) = history[position.turn] {
+            turn["parts"] = .array(Array((history[position.turn]["parts"]?.arrayValue ?? []).prefix(position.part)))
+            kept.append(.object(turn))
+        }
+        history = kept
+        pending = nil
+        activePlan = nil
+        messages.removeSubrange(index...)
+        messages.append(Message(role: .person, text: text))
+        hasUnsavedChanges = true
+        save()
+        startAnswer(.question(text), openPageID: openPageID, context: context)
+    }
+
     /// Provisional, for development: resets today's usage on the server (developer accounts
     /// only). The exchange shows in the chat but isn't saved. Remove before launch.
     private func resetUsageForDevelopment() {

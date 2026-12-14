@@ -47,8 +47,11 @@ final class AppModel {
     /// A page whose comments should open as soon as it shows (from the bell).
     var pendingCommentsPageID: UUID?
 
-    /// Whether Jot, the assistant, is showing: a side panel on iPad and Mac, a sheet on iPhone.
+    /// Whether Jot, the assistant, shows as the side panel (iPad and Mac). On iPhone Jot has
+    /// its own tab.
     var isAssistantPresented = false
+    /// The page the person last had open, which Jot looks at from its own tab on iPhone.
+    var lastPageID: UUID?
     /// The conversation with Jot. Kept here so it survives closing and reopening the panel.
     let assistant: AssistantModel
 
@@ -80,6 +83,15 @@ final class AppModel {
             if jotPath.last != .jotChat { jotPath = [.jotChat] }
         } else {
             isAssistantPresented = true
+        }
+    }
+
+    /// ⌘J and the sidebar's Jot row: the side panel opens or closes; on iPhone, the Jot tab.
+    func toggleJot() {
+        if usesTabs {
+            openJot()
+        } else {
+            isAssistantPresented.toggle()
         }
     }
 

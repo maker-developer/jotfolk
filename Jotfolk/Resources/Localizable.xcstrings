@@ -9448,6 +9448,126 @@
           }
         }
       }
+    },
+    "Summarize": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resumir"
+          }
+        }
+      }
+    },
+    "Quiz Me": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hazme preguntas"
+          }
+        }
+      }
+    },
+    "Review this page carefully and suggest corrections and improvements.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa esta página con detalle y sugiere correcciones y mejoras."
+          }
+        }
+      }
+    },
+    "Summarize this page: the key ideas, short and clear.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume esta página: las ideas clave, breve y claro."
+          }
+        }
+      }
+    },
+    "Make a plan for what this page is about: steps in order with dates, as to-dos. If you need a deadline, ask me first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haz un plan para lo que trata esta página: pasos en orden con fechas, como tareas. Si necesitas una fecha límite, pregúntame primero."
+          }
+        }
+      }
+    },
+    "Quiz me on this page.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hazme preguntas sobre esta página."
+          }
+        }
+      }
+    },
+    "Answer Again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra respuesta"
+          }
+        }
+      }
+    },
+    "Replaces this answer with a new one": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia esta respuesta por una nueva"
+          }
+        }
+      }
+    },
+    "Editing your message": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editando tu mensaje"
+          }
+        }
+      }
+    },
+    "Review Page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisar"
+          }
+        }
+      }
+    },
+    "Make a Plan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planificar"
+          }
+        }
+      }
+    },
+    "Panel Open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abierto"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

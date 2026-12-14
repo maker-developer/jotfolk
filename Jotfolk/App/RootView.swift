@@ -245,15 +245,6 @@ private struct AppTabs: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        // "Ask Jot" on a page: Jot as a sheet over it, looking at that page.
-        .sheet(isPresented: $appModel.isAssistantPresented) {
-            AssistantPanel(pageID: appModel.visiblePageID)
-                // One size: a single swipe down (on Jot, or at the top of the conversation) closes it,
-                // instead of first dropping to half height and needing a second swipe.
-                .presentationDetents([.large])
-                .presentationBackground(Theme.page)
-                .presentationDragIndicator(.hidden)
-        }
     }
 }
 #endif
@@ -271,7 +262,7 @@ extension View {
                 TrashView()
                     .glyphBackButton()
             case .jotChat:
-                AssistantPanel(pageID: nil, style: .screen)
+                JotChatScreen()
                     .navigationBarBackButtonHidden(true)
                     #if os(iOS)
                     .toolbar(.hidden, for: .navigationBar)
@@ -282,8 +273,18 @@ extension View {
     }
 }
 
+/// A conversation with Jot full screen (iPhone), looking at the page last open.
+private struct JotChatScreen: View {
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        AssistantPanel(pageID: appModel.lastPageID, style: .screen)
+    }
+}
+
 /// Looks up a page and shows it, or an empty state if it no longer exists.
 struct PageDetail: View {
+    @Environment(AppModel.self) private var appModel
     @Query private var matches: [Page]
 
     init(id: UUID) {
@@ -293,6 +294,7 @@ struct PageDetail: View {
     var body: some View {
         if let page = matches.first, page.trashedAt == nil {
             PageView(page: page)
+                .onAppear { appModel.lastPageID = page.uuid }
         } else {
             ContentUnavailableView {
                 Label {

@@ -145,6 +145,25 @@ struct SidebarView: View {
                             GlyphIcon(.calendarCheck, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
                         }
                         .tag(SidebarItem.today)
+                        // Jot opens beside whatever is selected, so it doesn't take the selection.
+                        Button {
+                            withAnimation(Theme.Motion.standard) { appModel.toggleJot() }
+                        } label: {
+                            Label {
+                                HStack {
+                                    Text("Jot")
+                                    Spacer(minLength: Theme.Space.s)
+                                    Text(verbatim: "⌘J")
+                                        .font(.jfLabel)
+                                        .foregroundStyle(Theme.graphite)
+                                }
+                            } icon: {
+                                JotCat.image(size: Theme.Icon.m)
+                                    .foregroundStyle(appModel.isAssistantPresented ? Theme.accent : Theme.graphite)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityValue(appModel.isAssistantPresented ? Text("Panel Open") : Text(verbatim: ""))
                         if Features.marketplace {
                             Label {
                                 Text("Marketplace")

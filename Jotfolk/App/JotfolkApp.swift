@@ -114,8 +114,8 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("n", modifiers: .command)
             .disabled(appModel == nil)
-            Button("Ask Jot") {
-                appModel?.isAssistantPresented.toggle()
+            Button("Jot") {
+                appModel?.toggleJot()
             }
             .keyboardShortcut("j", modifiers: .command)
             .disabled(appModel == nil)

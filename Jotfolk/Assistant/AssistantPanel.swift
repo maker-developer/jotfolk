@@ -38,6 +38,8 @@ struct AssistantPanel: View {
     /// Whether Jot looks at a page with this message, and which one if not the open page.
     @State private var usesPage = true
     @State private var chosenPageID: UUID?
+    /// The question being changed in the field, which sending replaces.
+    @State private var editingID: UUID?
     @State private var isPickingPage = false
     @State private var isShowingConversations = false
     /// A short mood after an answer: happy when Jot made something, sad when it stopped.
@@ -84,7 +86,10 @@ struct AssistantPanel: View {
                             // Full screen, the list of chats is one step back.
                             recentConversations
                         }
-                        suggestions
+                        // With a page, the quick actions over the field stand in for these.
+                        if contextPageID == nil {
+                            suggestions
+                        }
                     }
                     .transition(.opacity)
                 } else {
@@ -96,6 +101,9 @@ struct AssistantPanel: View {
                             onUndo: undo,
                             onRetry: retry,
                             onEdit: edit,
+                            canAnswerAgain: message.id == assistant.messages.last?.id && message.role == .jot
+                                && !message.isError && assistant.revisableQuestionID != nil,
+                            onAnswerAgain: answerAgain,
                             onSaveCards: { assistant.saveReviewCards(from: message.id, context: modelContext) },
                             canPractice: assistant.canPractice,
                             onPractice: { onlyMissed in
@@ -215,6 +223,8 @@ struct AssistantPanel: View {
         .onChange(of: assistant.changeCount) { old, new in
             if new > old { Sounds.play(.create) }
         }
+        // Another conversation: nothing of this one is being edited any more.
+        .onChange(of: assistant.conversationID) { editingID = nil }
         // A page Jot moved to the Trash can't stay open.
         .onChange(of: assistant.trashedPages) { _, ids in
             if !ids.isEmpty { appModel.leave(pageIDs: ids) }
@@ -510,6 +520,7 @@ struct AssistantPanel: View {
     private func startNewConversation() {
         withAnimation(Theme.Motion.standard) { assistant.startNewConversation() }
         draft = ""
+        editingID = nil
         chosenPageID = nil
         usesPage = true
     }
@@ -581,11 +592,50 @@ struct AssistantPanel: View {
     }
 
     private var suggestionKeys: [LocalizedStringResource] {
-        if pageID != nil {
-            ["Summarize this page", "Pull the to-dos out of this page", "Quiz me on this page"]
-        } else {
-            ["What do I have today?", "When is my next exam?", "Remind me to review Krebs on Thursday at 9"]
+        ["What do I have today?", "When is my next exam?", "Remind me to review Krebs on Thursday at 9"]
+    }
+
+    // MARK: - Quick actions
+
+    /// What people most often ask about a page, one tap each: the button's name, and what it
+    /// sends to Jot.
+    private static let quickActions: [(label: LocalizedStringResource, prompt: LocalizedStringResource)] = [
+        ("Review Page", "Review this page carefully and suggest corrections and improvements."),
+        ("Summarize", "Summarize this page: the key ideas, short and clear."),
+        ("Make a Plan", "Make a plan for what this page is about: steps in order with dates, as to-dos. If you need a deadline, ask me first."),
+        ("Quiz Me", "Quiz me on this page."),
+    ]
+
+    private var showsQuickActions: Bool {
+        contextPageID != nil && draft.isEmpty && editingID == nil
+            && !assistant.isThinking && assistant.openRequest == nil
+    }
+
+    /// Small glass capsules over the field while Jot looks at a page and nothing is typed.
+    private var quickActionsRow: some View {
+        ScrollView(.horizontal) {
+            GlassEffectContainer(spacing: Theme.Space.s) {
+                HStack(spacing: Theme.Space.s) {
+                    ForEach(Array(Self.quickActions.enumerated()), id: \.offset) { _, action in
+                        Button {
+                            send(String(localized: action.prompt))
+                        } label: {
+                            Text(action.label)
+                                .font(.jfLabel.weight(.medium))
+                                .foregroundStyle(Theme.ink2)
+                                .padding(.horizontal, Theme.Space.m)
+                                .frame(height: 30)
+                                .contentShape(.capsule)
+                                .glassEffect(.regular.interactive(), in: .capsule)
+                        }
+                        .buttonStyle(.pressable)
+                    }
+                }
+                .padding(.horizontal, Theme.Space.m)
+            }
         }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
     }
 
     // MARK: - Input
@@ -599,6 +649,30 @@ struct AssistantPanel: View {
     /// put, so the field looks like it transforms rather than gaining a panel. The field stays
     /// usable, so the person can always answer in their own words instead.
     private var inputBar: some View {
+        VStack(spacing: Theme.Space.s) {
+            if showsQuickActions {
+                quickActionsRow
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+            glassBar
+        }
+        .animation(Theme.Motion.standard, value: showsQuickActions)
+        .padding(.top, Self.fadeHeight)
+        .padding(.bottom, Theme.Space.m)
+        // Solid paper behind the field down to the screen's edge, with a short fade on top:
+        // words scrolling down melt away before they reach the field and never show under it.
+        .background {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Self.fadeHeight)
+                Theme.page
+            }
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+        }
+    }
+
+    private var glassBar: some View {
         VStack(spacing: 0) {
             if let request = assistant.openRequest {
                 RequestPanel(request: request, quizAnswers: assistant.quizAnswers, onQuizAnswer: assistant.recordQuizAnswer, onReply: reply)
@@ -621,19 +695,6 @@ struct AssistantPanel: View {
         .glassEffect(.regular.interactive(assistant.openRequest == nil), in: .rect(cornerRadius: Self.barRadius, style: .continuous))
         .animation(Theme.Motion.standard, value: assistant.openRequest)
         .padding(.horizontal, Theme.Space.m)
-        .padding(.top, Self.fadeHeight)
-        .padding(.bottom, Theme.Space.m)
-        // Solid paper behind the field down to the screen's edge, with a short fade on top:
-        // words scrolling down melt away before they reach the field and never show under it.
-        .background {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom)
-                    .frame(height: Self.fadeHeight)
-                Theme.page
-            }
-            .ignoresSafeArea(edges: .bottom)
-            .allowsHitTesting(false)
-        }
     }
 
     /// The field's words, which change while Jot waits on something.
@@ -650,17 +711,22 @@ struct AssistantPanel: View {
     /// The page Jot looks at with the next message: one picked with +, else the open page,
     /// unless the person turned it off.
     private var contextPageID: UUID? {
-        usesPage ? (chosenPageID ?? pageID) : nil
+        usesPage ? contextPage?.uuid : nil
     }
 
     private var contextPage: Page? {
-        guard let id = chosenPageID ?? pageID else { return nil }
-        return PageRepository(context: modelContext).page(with: id)
+        guard let id = chosenPageID ?? pageID,
+              let page = PageRepository(context: modelContext).page(with: id), !page.isTrashed else { return nil }
+        return page
     }
 
     /// The words on top; below them +, the page Jot will look at, the microphone and send.
     private var field: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if editingID != nil {
+                editingLine
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
             TextField(dictation.state == .listening ? "Listening…" : fieldPrompt, text: $draft, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.jfBody)
@@ -700,6 +766,23 @@ struct AssistantPanel: View {
             .animation(Theme.Motion.pop, value: contextPage?.uuid)
             .animation(Theme.Motion.quick, value: usesPage)
         }
+    }
+
+    /// Over the words while the last question is being changed: sending replaces it and the
+    /// answer under it.
+    private var editingLine: some View {
+        HStack(spacing: Theme.Space.xs) {
+            GlyphIcon(.pencil, size: Theme.Icon.s, weight: 2)
+            Text("Editing your message")
+            Spacer(minLength: Theme.Space.s)
+            Button("Cancel", action: cancelEditing)
+                .foregroundStyle(Theme.ink2)
+                .buttonStyle(.pressable)
+        }
+        .font(.jfLabel)
+        .foregroundStyle(Theme.graphite)
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.top, Theme.Space.m)
     }
 
     /// The page Jot will read with the message. A tap turns it off and on.
@@ -818,17 +901,39 @@ struct AssistantPanel: View {
     private func send(_ text: String) {
         guard !assistant.isThinking, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         dictation.stop()
-        assistant.send(text, openPageID: contextPageID, context: modelContext)
+        if let id = editingID, id == assistant.revisableQuestionID {
+            assistant.revise(id, to: text, openPageID: contextPageID, context: modelContext)
+        } else {
+            assistant.send(text, openPageID: contextPageID, context: modelContext)
+        }
+        editingID = nil
         draft = ""
         sendCount += 1
         Sounds.play(.send)
         followLatest()
     }
 
-    /// Puts a question back in the field, to change it and send it again.
-    private func edit(_ text: String) {
-        draft = text
+    /// Puts a question back in the field. The last one is changed in place: sending it replaces
+    /// it and Jot's answer. An older one is just copied, to send again as a new question.
+    private func edit(_ message: AssistantModel.Message) {
+        withAnimation(Theme.Motion.quick) {
+            editingID = message.id == assistant.revisableQuestionID ? message.id : nil
+        }
+        draft = message.text
         isFieldFocused = true
+    }
+
+    private func cancelEditing() {
+        withAnimation(Theme.Motion.quick) { editingID = nil }
+        draft = ""
+    }
+
+    /// Another answer to the last question, in place of this one.
+    private func answerAgain() {
+        guard let id = assistant.revisableQuestionID else { return }
+        assistant.revise(id, openPageID: contextPageID, context: modelContext)
+        sendCount += 1
+        followLatest()
     }
 
     private func retry() {
@@ -866,7 +971,10 @@ private struct MessageView: View, Equatable {
     let onOpen: (UUID) -> Void
     let onUndo: (AssistantChange) -> Void
     var onRetry: () -> Void = {}
-    var onEdit: (String) -> Void = { _ in }
+    var onEdit: (AssistantModel.Message) -> Void = { _ in }
+    /// The last answer, when it can be asked for again: it left nothing in the pages.
+    var canAnswerAgain = false
+    var onAnswerAgain: () -> Void = {}
     var onSaveCards: () -> Void = {}
     /// Whether a finished quiz can be run again now, and how.
     var canPractice = false
@@ -877,13 +985,13 @@ private struct MessageView: View, Equatable {
     /// What it shows; the actions never change what is drawn.
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.message == rhs.message && lhs.canRetry == rhs.canRetry && lhs.undone == rhs.undone
-            && lhs.canPractice == rhs.canPractice
+            && lhs.canPractice == rhs.canPractice && lhs.canAnswerAgain == rhs.canAnswerAgain
     }
 
     var body: some View {
         switch message.role {
         case .person:
-            PersonBubble(text: message.text, onEdit: { onEdit(message.text) })
+            PersonBubble(text: message.text, onEdit: { onEdit(message) })
         case .jot:
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 // While Jot works its steps lead; once done they fold into the footer.
@@ -955,6 +1063,19 @@ private struct MessageView: View, Equatable {
                     HStack(alignment: .bottom, spacing: Theme.Space.l) {
                         if !message.isError, !message.text.isEmpty {
                             CopyButton(text: message.text)
+                        }
+                        if canAnswerAgain, !canRetry {
+                            Button(action: onAnswerAgain) {
+                                HStack(spacing: Theme.Space.xs) {
+                                    GlyphIcon(.sync, size: Theme.Icon.s, weight: 2)
+                                    Text("Answer Again")
+                                }
+                                .font(.jfLabel)
+                                .foregroundStyle(Theme.graphite)
+                                .contentShape(.rect)
+                            }
+                            .buttonStyle(.pressable)
+                            .accessibilityHint(Text("Replaces this answer with a new one"))
                         }
                         if !message.steps.isEmpty {
                             StepsView(steps: message.steps, isLive: false, duration: duration, usage: message.usage)

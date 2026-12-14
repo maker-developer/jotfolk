@@ -491,13 +491,6 @@ struct PageView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            Button {
-                appModel.isAssistantPresented.toggle()
-            } label: {
-                Label { Text("Ask Jot") } icon: { JotCat.image() }
-            }
-            .tint(appModel.isAssistantPresented && !appModel.usesTabs ? Theme.accent : Theme.graphite)
-
             Menu {
                 Button { isSharing = true } label: { Label("Share…", glyph: .users) }
                 if isOwnPage {

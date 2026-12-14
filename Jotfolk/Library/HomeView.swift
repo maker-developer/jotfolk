@@ -80,16 +80,6 @@ struct HomeView: View {
                     .accessibilityLabel(Text("Account"))
                 }
             }
-            if !appModel.usesTabs {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        appModel.isAssistantPresented.toggle()
-                    } label: {
-                        Label { Text("Ask Jot") } icon: { JotCat.image() }
-                    }
-                    .tint(appModel.isAssistantPresented ? Theme.accent : Theme.graphite)
-                }
-            }
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
                     showsNotifications = true
