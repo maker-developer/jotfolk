@@ -28,8 +28,10 @@ struct JotChatsView: View {
                     Text("Ask about your pages, plan your week or study a topic.")
                 } actions: {
                     // The same button as Home's empty state.
+                    // The gray above is for the words; the button keeps its own white label.
                     Button("New Conversation") { startNew() }
                         .buttonStyle(.glassProminent)
+                        .foregroundStyle(Theme.onAccent)
                 }
                 .foregroundStyle(Theme.graphite)
             } else if shown.isEmpty {

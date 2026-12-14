@@ -251,8 +251,10 @@ struct HomeView: View {
         } description: {
             Text("Start with a new page.")
         } actions: {
+            // The gray below is for the words; the button keeps its own white label.
             Button("New Page") { appModel.newPageRequest += 1 }
                 .buttonStyle(.glassProminent)
+                .foregroundStyle(Theme.onAccent)
         }
         .foregroundStyle(Theme.graphite)
         .frame(maxWidth: .infinity)
