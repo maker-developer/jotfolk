@@ -66,7 +66,7 @@ struct DatabaseTimeline: View {
                 }
                 .scrollPosition($position)
                 .task(id: scale) { scrollToToday(origin: window.start, dayWidth: dayWidth, animated: false) }
-                .sensoryFeedback(.selection, trigger: drag?.days)
+                .sensoryFeedback(.jfSelect, trigger: drag?.days)
                 .background(Theme.paper.opacity(0.4), in: .rect(cornerRadius: Theme.Radius.card))
                 footer(undated: undated, start: start)
             }

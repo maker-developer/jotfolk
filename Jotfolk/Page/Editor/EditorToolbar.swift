@@ -31,7 +31,7 @@ struct EditorToolbar: View {
             .glassEffect(.regular.interactive(), in: .capsule)
             .padding(.horizontal, Theme.Space.m)
             .padding(.bottom, Theme.Space.s)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(AnyTransition.move(edge: .bottom).combined(with: .opacity).jfMotion())
         }
     }
 
@@ -54,7 +54,7 @@ struct EditorToolbar: View {
             .glassEffect(.regular.interactive(), in: .capsule)
             .padding(.horizontal, Theme.Space.m)
             .padding(.bottom, Theme.Space.s)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(AnyTransition.move(edge: .bottom).combined(with: .opacity).jfMotion())
             .animation(Theme.Motion.quick, value: editor.selectionLength > 0)
     }
 
@@ -209,7 +209,7 @@ struct EditorToolbar: View {
                         RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                             .fill(Theme.accent.opacity(0.12))
                             .padding(Theme.Space.xs)
-                            .transition(.scale(scale: 0.5).combined(with: .opacity))
+                            .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
                     }
                 }
                 .animation(Theme.Motion.pop, value: isOn)

@@ -208,7 +208,7 @@ struct RelationPicker: View {
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
-        .sensoryFeedback(.selection, trigger: isOn)
+        .sensoryFeedback(.jfSelect, trigger: isOn)
     }
 
     private func set(_ ids: [UUID]) {

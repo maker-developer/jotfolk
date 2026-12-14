@@ -66,7 +66,7 @@ struct TemplateCover: View {
                         .contentShape(.circle)
                 }
                 .buttonStyle(.pressable)
-                .sensoryFeedback(.selection, trigger: store.isSaved(item))
+                .sensoryFeedback(.jfSelect, trigger: store.isSaved(item))
                 .accessibilityLabel(store.isSaved(item) ? Text("Remove from Saved") : Text("Save"))
                 .padding(8)
             }

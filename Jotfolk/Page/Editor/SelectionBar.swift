@@ -77,7 +77,7 @@ struct SelectionBar: View {
         .padding(.horizontal, Theme.Space.m)
         .padding(.bottom, Theme.Space.s)
         .sensoryFeedback(.jfSelect, trigger: count)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .transition(AnyTransition.move(edge: .bottom).combined(with: .opacity).jfMotion())
     }
 
     private func button(_ glyph: Glyph, _ title: LocalizedStringKey, isOn: Bool = false, action: @escaping () -> Void) -> some View {
@@ -128,7 +128,7 @@ struct SelectableBlock: ViewModifier {
                     }
                     .frame(width: 16, height: 16)
                     .offset(x: -20 - Theme.Space.xs, y: 4)
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity).jfMotion())
                     .accessibilityHidden(true)
                 }
             }

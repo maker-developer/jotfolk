@@ -1,4 +1,9 @@
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 // Jotfolk's motion beyond the four basic curves (`Theme.Motion`): ink, arrivals one after
 // another, and the same haptics everywhere. Everything here turns into a plain fade (or
@@ -97,22 +102,44 @@ private struct Arrival: ViewModifier {
     }
 }
 
+/// Whether the person turned on Reduce Motion. Read when a transition is built, so a change
+/// in Settings applies to the next one.
+@MainActor
+public var jfPrefersReducedMotion: Bool {
+    #if canImport(UIKit)
+    UIAccessibility.isReduceMotionEnabled
+    #elseif canImport(AppKit)
+    NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    #else
+    false
+    #endif
+}
+
 extension AnyTransition {
+    /// This transition, or a plain fade with Reduce Motion on: nothing slides, grows or
+    /// shrinks for someone who asked for less movement.
+    @MainActor
+    public func jfMotion() -> AnyTransition {
+        jfPrefersReducedMotion ? .opacity : self
+    }
+
     /// A block arriving in the editor: it unfolds from its top edge and fades in; leaving, it
     /// simply fades, while the blocks below close the gap.
+    @MainActor
     public static var jfBlock: AnyTransition {
-        .asymmetric(
+        AnyTransition.asymmetric(
             insertion: .opacity.combined(with: .scale(scale: 0.98, anchor: .topLeading)).combined(with: .offset(y: -4)),
             removal: .opacity
-        )
+        ).jfMotion()
     }
 
     /// A floating panel (a menu over the keyboard) that grows from its bottom edge.
+    @MainActor
     public static var jfRise: AnyTransition {
-        .asymmetric(
+        AnyTransition.asymmetric(
             insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .bottom)).combined(with: .offset(y: 10)),
             removal: .opacity.combined(with: .scale(scale: 0.97, anchor: .bottom))
-        )
+        ).jfMotion()
     }
 }
 
@@ -125,4 +152,10 @@ extension SensoryFeedback {
     public static var jfDone: SensoryFeedback { .impact(flexibility: .soft, intensity: 0.75) }
     /// Something that needs a look: a conflict copy, a failure.
     public static var jfHeadsUp: SensoryFeedback { .warning }
+    /// Something made or finished that matters: a page imported, a change applied, a copy.
+    public static var jfSuccess: SensoryFeedback { .success }
+    /// A message leaving: a light tap, like a key.
+    public static var jfSend: SensoryFeedback { .impact(weight: .light) }
+    /// Something the person has to fix before going on.
+    public static var jfError: SensoryFeedback { .error }
 }

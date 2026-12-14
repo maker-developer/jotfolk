@@ -375,7 +375,8 @@ struct DatabaseList: View {
     var body: some View {
         let hidden = Set(view.settings.hidden)
         let properties = database.orderedProperties.filter { !hidden.contains($0.uuid) }
-        VStack(alignment: .leading, spacing: 0) {
+        // Lazy, so a list of hundreds of rows only builds the ones on screen.
+        LazyVStack(alignment: .leading, spacing: 0) {
             if let grouping = view.grouping(in: database) {
                 let dates = view.settings.dateGrouping ?? .week
                 ForEach(repository.grouped(rows, by: grouping, dates: dates), id: \.key) { group in

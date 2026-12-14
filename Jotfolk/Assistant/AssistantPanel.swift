@@ -123,7 +123,7 @@ struct AssistantPanel: View {
                         // message above it: that kept long conversations from scrolling smoothly.
                         .equatable()
                         .id(message.id)
-                        .transition(message.role == .person ? Self.personTransition : Self.jotTransition)
+                        .transition((message.role == .person ? Self.personTransition : Self.jotTransition).jfMotion())
                     }
                 }
             }
@@ -146,7 +146,7 @@ struct AssistantPanel: View {
             if !isFollowing, !assistant.messages.isEmpty {
                 jumpToLatestButton
                     .padding(.bottom, Theme.Space.s)
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity).jfMotion())
             }
         }
         .animation(Theme.Motion.quick, value: isFollowing)
@@ -193,11 +193,11 @@ struct AssistantPanel: View {
             scrollToLatest()
         }
         .background(Theme.page)
-        .sensoryFeedback(.impact(weight: .light), trigger: sendCount)
-        .sensoryFeedback(.selection, trigger: isPullArmed) { _, armed in armed }
+        .sensoryFeedback(.jfSend, trigger: sendCount)
+        .sensoryFeedback(.jfSelect, trigger: isPullArmed) { _, armed in armed }
         // Short conversations don't bounce, so a swipe down anywhere moves the sheet itself.
         .scrollBounceBehavior(.basedOnSize, axes: .vertical)
-        .sensoryFeedback(.success, trigger: assistant.changeCount) { old, new in new > old }
+        .sensoryFeedback(.jfSuccess, trigger: assistant.changeCount) { old, new in new > old }
         .sheet(isPresented: $isShowingDetails) {
             JotDetailsSheet()
         }
@@ -391,7 +391,7 @@ struct AssistantPanel: View {
                     chatMenu
                 } else if !assistant.messages.isEmpty {
                     headerButton(glyph: .plus, label: "New Conversation", action: startNewConversation)
-                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                        .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity).jfMotion())
                 }
             }
             .frame(width: Theme.Control.large, height: Theme.Control.large)
@@ -418,7 +418,7 @@ struct AssistantPanel: View {
                 if isPullArmed {
                     Text("Release to close")
                         .font(.jfLabel)
-                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                        .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.9)).jfMotion())
                 }
             }
             .foregroundStyle(isPullArmed ? Theme.ink : Theme.graphite)
@@ -440,7 +440,7 @@ struct AssistantPanel: View {
                 if assistant.isPinned {
                     GlyphIcon(.pin, size: Theme.Icon.xs)
                         .foregroundStyle(Theme.accent)
-                        .transition(.scale.combined(with: .opacity))
+                        .transition(AnyTransition.scale.combined(with: .opacity).jfMotion())
                 }
                 Text(assistant.conversationTitle ?? "Jot")
                     .font(.jfSecondary.weight(.semibold))
@@ -461,7 +461,7 @@ struct AssistantPanel: View {
                 }
                 .font(.jfLabel)
                 .foregroundStyle(Theme.graphite)
-                .transition(.opacity.combined(with: .offset(y: -4)))
+                .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
             }
         }
         .lineLimit(1)
@@ -698,7 +698,7 @@ struct AssistantPanel: View {
         VStack(spacing: Theme.Space.s) {
             if showsQuickActions {
                 quickActionsRow
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    .transition(AnyTransition.opacity.combined(with: .move(edge: .bottom)).jfMotion())
             }
             glassBar
         }
@@ -728,7 +728,7 @@ struct AssistantPanel: View {
                     .padding(.horizontal, Theme.Space.l)
                     .padding(.top, Theme.Space.l)
                     .padding(.bottom, Theme.Space.m)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+                    .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)).jfMotion())
                 Rectangle()
                     .fill(Theme.line)
                     .frame(height: 1)
@@ -772,14 +772,14 @@ struct AssistantPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             if editingID != nil {
                 editingLine
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    .transition(AnyTransition.opacity.combined(with: .move(edge: .bottom)).jfMotion())
             }
             if !attachments.isEmpty {
                 ScrollView(.horizontal) {
                     HStack(spacing: Theme.Space.s) {
                         ForEach(attachments) { attachment in
                             PendingAttachmentChip(attachment: attachment) { removeAttachment(attachment.id) }
-                                .transition(.scale(scale: 0.9).combined(with: .opacity))
+                                .transition(AnyTransition.scale(scale: 0.9).combined(with: .opacity).jfMotion())
                         }
                     }
                     .padding(.horizontal, Theme.Space.m)
@@ -818,7 +818,7 @@ struct AssistantPanel: View {
 
                 if let page = contextPage {
                     pageChip(page)
-                        .transition(.scale(scale: 0.85, anchor: .leading).combined(with: .opacity))
+                        .transition(AnyTransition.scale(scale: 0.85, anchor: .leading).combined(with: .opacity).jfMotion())
                 }
 
                 Spacer(minLength: 0)
@@ -890,12 +890,12 @@ struct AssistantPanel: View {
                 if dictation.state == .listening {
                     VoiceBars(level: dictation.level)
                         .foregroundStyle(Theme.onAccent)
-                        .transition(.scale(scale: 0.5).combined(with: .opacity))
+                        .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
                 } else {
                     GlyphIcon(.mic, size: Theme.Icon.m, weight: 1.8)
                         .foregroundStyle(Theme.ink2)
                         .opacity(dictation.state == .starting ? 0.4 : 1)
-                        .transition(.scale(scale: 0.5).combined(with: .opacity))
+                        .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
                 }
             }
             .frame(width: Self.buttonSize, height: Self.buttonSize)
@@ -921,7 +921,7 @@ struct AssistantPanel: View {
                         .background(Theme.well, in: .circle)
                 }
                 .accessibilityLabel(Text("Stop"))
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity).jfMotion())
             } else {
                 Button {
                     send(draft)
@@ -934,7 +934,7 @@ struct AssistantPanel: View {
                 .disabled(!canSend)
                 .keyboardShortcut(.return, modifiers: .command)
                 .accessibilityLabel(Text("Send"))
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity).jfMotion())
             }
         }
         .animation(Theme.Motion.quick, value: assistant.isThinking)
@@ -954,7 +954,7 @@ struct AssistantPanel: View {
                 .glassEffect(.regular.interactive(), in: .circle)
         }
         .buttonStyle(.pressable)
-        .sensoryFeedback(.selection, trigger: isFollowing) { _, following in following }
+        .sensoryFeedback(.jfSelect, trigger: isFollowing) { _, following in following }
         .accessibilityLabel(Text("Jump to Latest"))
     }
 
@@ -1168,7 +1168,7 @@ private struct MessageView: View, Equatable {
                 }
                 ForEach(message.changes) { change in
                     ChangeCard(change: change, isUndone: undone.contains(change.id), onOpen: { onOpen(change.pageID) }, onUndo: { onUndo(change) })
-                        .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+                        .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)).jfMotion())
                 }
                 if !message.sources.isEmpty, !message.isLive {
                     SourceLinks(ids: message.sources, onOpen: onOpen)
@@ -1242,7 +1242,7 @@ private struct CopyButton: View {
         }
         .buttonStyle(.pressable)
         .animation(Theme.Motion.quick, value: didCopy)
-        .sensoryFeedback(.success, trigger: didCopy) { _, copied in copied }
+        .sensoryFeedback(.jfSuccess, trigger: didCopy) { _, copied in copied }
     }
 }
 
@@ -1272,7 +1272,7 @@ private struct StepsView: View {
             if isLive || isExpanded {
                 ForEach(steps) { step in
                     StepRow(step: step)
-                        .transition(.opacity.combined(with: .offset(y: -4)))
+                        .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
                 }
             }
             if !isLive {
@@ -1482,7 +1482,7 @@ private struct JotText: View {
             ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
                 row(block, isFresh: isLive && !reduceMotion && index == blocks.count - 1)
                     .padding(.top, index == 0 ? 0 : AnswerBlock.gap(between: blocks[index - 1], and: block))
-                    .transition(.opacity.combined(with: .offset(y: 4)))
+                    .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
             }
         }
         .animation(Theme.Motion.standard, value: blocks.count)
@@ -1770,7 +1770,7 @@ private struct CodeBlock: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.pressable)
-                .sensoryFeedback(.success, trigger: didCopy) { _, copied in copied }
+                .sensoryFeedback(.jfSuccess, trigger: didCopy) { _, copied in copied }
             }
             .padding(.horizontal, Theme.Space.m)
             .padding(.top, Theme.Space.s)

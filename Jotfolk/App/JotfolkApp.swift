@@ -85,7 +85,7 @@ struct SignInGate: View {
                 break
             }
         }
-        .sensoryFeedback(trigger: account.isSignedIn) { _, signedIn in signedIn ? .success : nil }
+        .sensoryFeedback(trigger: account.isSignedIn) { _, signedIn in signedIn ? .jfSuccess : nil }
     }
 }
 

@@ -148,7 +148,7 @@ struct MarketplaceItemView: View {
         }
         .buttonStyle(.pressable)
         .disabled(isWorking)
-        .sensoryFeedback(.success, trigger: owned)
+        .sensoryFeedback(.jfSuccess, trigger: owned)
 
         if owned {
             Text("You own this template. Each time you use it, it becomes a new page.")

@@ -43,7 +43,7 @@ struct DayDoneCelebration: View {
             start = .now
             withAnimation(Theme.Motion.lively) { isShown = true }
         }
-        .sensoryFeedback(.success, trigger: isShown) { _, shown in shown }
+        .sensoryFeedback(.jfSuccess, trigger: isShown) { _, shown in shown }
     }
 }
 

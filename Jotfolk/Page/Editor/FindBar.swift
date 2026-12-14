@@ -82,7 +82,7 @@ struct FindBar: View {
                 .buttonStyle(.pressable)
                 .tint(Theme.accent)
                 .frame(height: 48)
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .transition(AnyTransition.move(edge: .top).combined(with: .opacity).jfMotion())
             }
         }
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
@@ -96,8 +96,8 @@ struct FindBar: View {
             try? await Task.sleep(for: .seconds(2))
             withAnimation(Theme.Motion.quick) { replaced = nil }
         }
-        .sensoryFeedback(.success, trigger: replaced) { _, new in new != nil }
-        .transition(.move(edge: .top).combined(with: .opacity))
+        .sensoryFeedback(.jfSuccess, trigger: replaced) { _, new in new != nil }
+        .transition(AnyTransition.move(edge: .top).combined(with: .opacity).jfMotion())
     }
 
     @ViewBuilder

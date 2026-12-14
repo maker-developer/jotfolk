@@ -74,7 +74,7 @@ private struct ChoicePanel: View {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: picked)
+        .sensoryFeedback(.jfSelect, trigger: picked)
     }
 
     private var options: some View {
@@ -139,7 +139,7 @@ private struct FormPanel: View {
             }
         }
         .onAppear { values = question.initialValues }
-        .sensoryFeedback(.error, trigger: problems) { _, new in !new.isEmpty }
+        .sensoryFeedback(.jfError, trigger: problems) { _, new in !new.isEmpty }
     }
 
     private func binding(for field: AssistantQuestion.Field) -> Binding<String> {
@@ -334,7 +334,7 @@ private struct ChoiceOption: View {
                         if isOn {
                             GlyphIcon(.check, size: 10, weight: 2.4)
                                 .foregroundStyle(Theme.onAccent)
-                                .transition(.scale.combined(with: .opacity))
+                                .transition(AnyTransition.scale.combined(with: .opacity).jfMotion())
                         }
                     }
                     .frame(width: 16, height: 16)
@@ -573,7 +573,7 @@ private struct QuizPanel: View {
                                 .font(.jfSecondary)
                                 .foregroundStyle(Theme.graphite)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .transition(.opacity.combined(with: .offset(y: 4)))
+                                .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
                         }
                     }
                     .padding(Theme.Space.xxs)
@@ -583,7 +583,7 @@ private struct QuizPanel: View {
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollIndicators(.hidden)
                 .id(question.id)
-                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 24)), removal: .opacity.combined(with: .offset(x: -24))))
+                .transition(AnyTransition.asymmetric(insertion: .opacity.combined(with: .offset(x: 24)), removal: .opacity.combined(with: .offset(x: -24))).jfMotion())
             }
             actions
         }
@@ -592,7 +592,7 @@ private struct QuizPanel: View {
         .animation(Theme.Motion.standard, value: question?.id)
         .sensoryFeedback(trigger: answers.count) { _, _ in
             guard let last = answers.last, quiz.questions.first(where: { $0.id == last.questionID })?.isChecked == true else { return nil }
-            return last.isCorrect ? .success : .error
+            return last.isCorrect ? .jfSuccess : .jfError
         }
     }
 
@@ -669,7 +669,7 @@ private struct QuizPanel: View {
                     .onSubmit(turn)
                 if isTurned {
                     ExpectedAnswer(text: question.answer)
-                        .transition(.opacity.combined(with: .offset(y: 4)))
+                        .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
                 }
             }
         case .flashcard:
@@ -836,7 +836,7 @@ private struct QuizOptionRow: View {
                 case .right:
                     GlyphIcon(.check, size: Theme.Icon.s, weight: 2.2)
                         .foregroundStyle(Theme.accent)
-                        .transition(.scale.combined(with: .opacity))
+                        .transition(AnyTransition.scale.combined(with: .opacity).jfMotion())
                 case .wrong:
                     Text("Your answer")
                         .font(.jfLabel)
