@@ -107,6 +107,8 @@ public enum LiveChannel {
         case refused(reason: String, expired: Bool)
         /// Another device's changes were stored.
         case changed(device: String)
+        /// The account's shared pages changed (added to one, removed, another role...).
+        case sharesChanged
         /// The list of devices here.
         case presenceState(JSONValue)
         /// Devices that came or went.
@@ -126,8 +128,11 @@ public enum LiveChannel {
             let reason = message.payload["response"]?["reason"]?.stringValue ?? "Refused."
             return .refused(reason: reason, expired: reason.localizedCaseInsensitiveContains("expired"))
         case "broadcast":
-            guard message.payload["event"]?.stringValue == "changed" else { return .other }
-            return .changed(device: message.payload["payload"]?["device"]?.stringValue ?? "")
+            switch message.payload["event"]?.stringValue {
+            case "changed": return .changed(device: message.payload["payload"]?["device"]?.stringValue ?? "")
+            case "shares": return .sharesChanged
+            default: return .other
+            }
         case "presence_state":
             return .presenceState(message.payload)
         case "presence_diff":
@@ -177,5 +182,77 @@ public struct PresenceRoster: Equatable, Sendable {
             return (key, latest)
         }
         .sorted { $0.key < $1.key }
+    }
+}
+
+/// The live channel of a shared page ("share:<id>"): its changes as they're stored, and who
+/// has it open. Joined on the same connection as the account's own channel.
+public enum ShareChannel {
+    public static func name(share: UUID) -> String { "share:\(share.uuidString.lowercased())" }
+
+    public static func topic(share: UUID) -> String { "realtime:\(name(share: share))" }
+
+    /// The share a topic is for, or `nil` for any other topic.
+    public static func share(ofTopic topic: String) -> UUID? {
+        let prefix = "realtime:share:"
+        guard topic.hasPrefix(prefix) else { return nil }
+        return UUID(uuidString: String(topic.dropFirst(prefix.count)))
+    }
+
+    /// Joins, with the device's id as its presence key.
+    public static func join(share: UUID, accessToken: String, device: String, ref: String) -> RealtimeMessage {
+        var message = LiveChannel.join(userID: "", accessToken: accessToken, device: device, ref: ref)
+        message.topic = topic(share: share)
+        return message
+    }
+
+    public static func leave(share: UUID, ref: String, joinRef: String) -> RealtimeMessage {
+        RealtimeMessage(topic: topic(share: share), event: "phx_leave", payload: [:], ref: ref, joinRef: joinRef)
+    }
+
+    public static func accessToken(share: UUID, token: String, ref: String, joinRef: String) -> RealtimeMessage {
+        RealtimeMessage(topic: topic(share: share), event: "access_token", payload: ["access_token": .string(token)],
+                        ref: ref, joinRef: joinRef)
+    }
+
+    /// Who this is (account and name) and the page they show (`nil`: none of this share's).
+    public static func track(share: UUID, userID: String, name: String, page: UUID?, ref: String, joinRef: String) -> RealtimeMessage {
+        RealtimeMessage(topic: topic(share: share), event: "presence", payload: [
+            "type": "presence",
+            "event": "track",
+            "payload": [
+                "user": .string(userID.lowercased()),
+                "name": .string(name),
+                "page": page.map { .string($0.uuidString.lowercased()) } ?? .null,
+            ],
+        ], ref: ref, joinRef: joinRef)
+    }
+}
+
+/// Someone with a shared page open.
+public struct SharePresence: Equatable, Sendable, Identifiable {
+    public var userID: String
+    public var name: String
+    public var page: UUID?
+
+    public var id: String { userID }
+
+    public init(userID: String, name: String, page: UUID?) {
+        self.userID = userID
+        self.name = name
+        self.page = page
+    }
+
+    /// The people on a share's channel with `page` open, once each (whatever devices they
+    /// use), leaving out `except` (this account), sorted by name.
+    public static func people(in roster: PresenceRoster, on page: UUID, except: String) -> [SharePresence] {
+        var byUser: [String: SharePresence] = [:]
+        for (_, meta) in roster.devices() {
+            guard let user = meta["user"]?.stringValue?.lowercased(), user != except.lowercased(),
+                  meta["page"]?.stringValue.flatMap(UUID.init(uuidString:)) == page
+            else { continue }
+            byUser[user] = SharePresence(userID: user, name: meta["name"]?.stringValue ?? "", page: page)
+        }
+        return byUser.values.sorted { ($0.name.lowercased(), $0.userID) < ($1.name.lowercased(), $1.userID) }
     }
 }

@@ -58,6 +58,18 @@ final class AccountSpace {
             conversations: conversations,
             assistant: assistant
         )
+        let defaults = defaults
+        sync.live.name = { defaults.string(forKey: AccountSpace.nameKey) ?? "" }
+        // A shared page this account loses closes before it goes from the device.
+        sync.onLosingPages = { [appModel, container] roots in
+            let repository = PageRepository(context: container.mainContext)
+            var ids: Set<UUID> = []
+            for root in roots {
+                ids.insert(root)
+                if let page = repository.page(with: root) { ids.formUnion(page.subtreeIDs) }
+            }
+            appModel.leave(pageIDs: ids)
+        }
     }
 
     /// Fills the account's name from what Google or GitHub said, the first time only: the

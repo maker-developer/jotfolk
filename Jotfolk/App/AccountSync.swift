@@ -40,6 +40,13 @@ final class AccountSync {
     @ObservationIgnored private var saveObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var isStopped = false
     @ObservationIgnored private var claimedInvites = false
+    /// When the list of shared pages was last asked for, and whether it must be asked again
+    /// at the next sync (the server said it changed, or this device changed it).
+    @ObservationIgnored private var sharesLoadedAt: Date?
+    @ObservationIgnored private var sharesStale = true
+    /// Called with the shared pages this account is about to lose (taken out, or the owner
+    /// stopped sharing), before they go from the device, so screens showing them close first.
+    @ObservationIgnored var onLosingPages: ((Set<UUID>) -> Void)?
     @ObservationIgnored private let userID: String
 
     /// How long after a change it goes up, so a burst of typing is one sync.
@@ -74,6 +81,14 @@ final class AccountSync {
         )
         conversations.onChange = { [weak self] in self?.syncSoon() }
         live.onChanged = { [weak self] in self?.syncNow() }
+        live.onSharesChanged = { [weak self] in
+            self?.sharesStale = true
+            self?.syncNow()
+        }
+        live.shareOfPage = { [weak self] id in
+            guard let self, !shares.isEmpty, let page = PageRepository(context: container.mainContext).page(with: id) else { return nil }
+            return share(of: page)?.id
+        }
     }
 
     /// Starts following changes, and syncs.
@@ -111,8 +126,7 @@ final class AccountSync {
         ticking = Task { [weak self] in
             while !Task.isCancelled {
                 // Changes to pages shared with this account aren't announced yet: it looks more often.
-                let sharedWithMe = self?.shares.contains { !$0.isMine } == true
-                let wait = self?.live.isConnected == true && !sharedWithMe ? Self.liveInterval : Self.interval
+                let wait = self?.live.sharesAreLive == true ? Self.liveInterval : Self.interval
                 try? await Task.sleep(for: wait)
                 guard !Task.isCancelled else { return }
                 self?.syncNow()
@@ -188,9 +202,11 @@ final class AccountSync {
 // MARK: - Sharing
 
 extension AccountSync {
-    /// Asks the server which pages are shared, and tells the engine. A failed answer changes
-    /// nothing (never "shared with nobody").
+    /// Asks the server which pages are shared, and tells the engine: when it said they
+    /// changed, after a change here, and otherwise at most once a minute. A failed answer
+    /// changes nothing (never "shared with nobody").
     private func loadShares() async {
+        if !sharesStale, let sharesLoadedAt, Date.now.timeIntervalSince(sharesLoadedAt) < 60 { return }
         let config = CloudAccount.shared.config
         let userID = userID
         guard let token = try? await CloudAccount.shared.accessToken(for: userID, force: false) else { return }
@@ -204,9 +220,15 @@ extension AccountSync {
               (response as? HTTPURLResponse)?.statusCode == 200,
               let list = try? SharingAPI.shares(from: data)
         else { return }
+        let kept = Set(list.map(\.id))
+        let losing = Set(shares.filter { !$0.isMine && !kept.contains($0.id) }.map(\.rootPage))
+        if !losing.isEmpty { onLosingPages?(losing) }
         do {
             try await engine.setShares(list)
             if list != shares { shares = list }
+            sharesStale = false
+            sharesLoadedAt = .now
+            live.follow(shares: kept)
         } catch {}
     }
 
@@ -230,6 +252,7 @@ extension AccountSync {
 
     /// After a change to sharing: the list again, and a sync (a page just shared goes up whole).
     func sharingChanged() async {
+        sharesStale = true
         syncNow()
         await running?.value
     }

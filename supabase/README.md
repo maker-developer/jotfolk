@@ -78,3 +78,8 @@ rol lector, comentarista o editor) los leen por RLS y los editores los escriben 
 `sync_push_v3`, que los guarda como del dueño. Las invitaciones a correos sin cuenta esperan en
 `share_invites` hasta que esa cuenta entra (`share_claim_invites`). Los archivos están en la
 carpeta del dueño: los miembros los leen y los editores suben ahí.
+
+Lo que sale de una página compartida (el dueño la mueve fuera) queda en `share_departures`, y los
+miembros leen `share_feed` (registros y salidas juntos, por `seq`), así su copia desaparece. Los
+cambios de quién está en qué se avisan por el canal en vivo de cada cuenta (evento `shares`), y
+cada página compartida tiene su canal `share:<id>` con los cambios y quién la tiene abierta.

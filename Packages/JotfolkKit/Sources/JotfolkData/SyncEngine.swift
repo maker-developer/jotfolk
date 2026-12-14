@@ -73,6 +73,9 @@ public actor SyncEngine: ModelActor {
     /// Whose folder files go to and come from right now: a shared page's files are its
     /// owner's. `nil`: this account's.
     private var fileOwner: String?
+    /// The shared pages by share and by their page (from `state.shares`, kept at hand).
+    private var sharesByID: [UUID: ShareInfo] = [:]
+    private var sharesByRoot: [UUID: ShareInfo] = [:]
 
     /// - Parameters:
     ///   - stateURL: Where the engine keeps its state (in the account's folder).
@@ -105,6 +108,9 @@ public actor SyncEngine: ModelActor {
         self.basesURL = basesURL
         bases = savedBases ?? [:]
         state = loaded
+        let infos = (loaded.shares ?? [:]).values.map(\.info)
+        sharesByID = Dictionary(infos.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+        sharesByRoot = Dictionary(infos.map { ($0.rootPage, $0) }, uniquingKeysWith: { $1 })
     }
 
     /// When this device last finished a sync.
@@ -1014,6 +1020,8 @@ extension SyncEngine {
             }
         }
         state.shares = next.isEmpty ? nil : next
+        sharesByID = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+        sharesByRoot = Dictionary(list.map { ($0.rootPage, $0) }, uniquingKeysWith: { $1 })
         for (id, gone) in old where next[id] == nil {
             if gone.info.isMine {
                 state.recordShare = state.recordShare?.filter { $0.value != gone.info.id }
@@ -1025,14 +1033,12 @@ extension SyncEngine {
     }
 
     /// The shared pages by share id.
-    var sharedPages: [UUID: ShareInfo] {
-        Dictionary((state.shares ?? [:]).values.map { ($0.info.id, $0.info) }, uniquingKeysWith: { $1 })
-    }
+    var sharedPages: [UUID: ShareInfo] { sharesByID }
 
     /// The shared page a model sits in: the nearest shared page above it (or itself).
     func shareOf(_ model: any PersistentModel) -> ShareInfo? {
-        guard let shares = state.shares, !shares.isEmpty else { return nil }
-        let byRoot = Dictionary(shares.values.map { ($0.info.rootPage, $0.info) }, uniquingKeysWith: { $1 })
+        let byRoot = sharesByRoot
+        guard !byRoot.isEmpty else { return nil }
         var page = Self.page(holding: model)
         var hops = 0
         while let current = page, hops < 500 {

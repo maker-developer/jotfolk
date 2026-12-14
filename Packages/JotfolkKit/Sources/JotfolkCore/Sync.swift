@@ -238,8 +238,10 @@ public enum SyncAPI {
                             limit: Int = pullLimit) -> URLRequest {
         var query = "select=kind,id,data,deleted,modified_at,device_id,seq,share_id&seq=gt.\(seq)&order=seq.asc&limit=\(limit)"
         if let owner { query += "&user_id=eq.\(owner.lowercased())" }
+        // A shared page's list also says what left it (as deletions): see `share_feed`.
         if let share { query += "&share_id=eq.\(share.uuidString.lowercased())" }
-        return request(config, accessToken: accessToken, path: "rest/v1/sync_records", query: query, timeout: 60)
+        let table = share == nil ? "sync_records" : "share_feed"
+        return request(config, accessToken: accessToken, path: "rest/v1/\(table)", query: query, timeout: 60)
     }
 
     /// Reads a pull's answer.

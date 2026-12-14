@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
@@ -68,11 +69,21 @@ private struct PageTreeRow: View {
     @Environment(AppModel.self) private var appModel
 
     private var isExpanded: Bool { appModel.expandedPages.contains(node.page.uuid) }
+    /// The share that starts at this page, if it's shared.
+    private var share: ShareInfo? {
+        AccountSpaces.shared.current?.sync.shares.first { $0.rootPage == node.page.uuid }
+    }
 
     var body: some View {
         HStack(spacing: Theme.Space.xs) {
             PageRowLabel(page: node.page)
             Spacer(minLength: 0)
+            // Pages this account shares say so, quietly.
+            if let share, share.isMine {
+                GlyphIcon(.users, size: Theme.Icon.s)
+                    .foregroundStyle(Theme.graphite)
+                    .accessibilityLabel(Text("Shared"))
+            }
             if node.hasChildren {
                 Button {
                     withAnimation(Theme.Motion.quick) {
@@ -97,7 +108,12 @@ private struct PageTreeRow: View {
         .tag(SidebarItem.page(node.page.uuid))
         .contextMenu { PageMenuItems(page: node.page, actions: actions) }
         .swipeActions(edge: .trailing) {
-            Button(role: .destructive) { actions.trash(node.page) } label: { Label("Move to Trash", glyph: .trash) }
+            // The top of a page others shared is left from Share, not trashed; and pages
+            // this account can only look at stay.
+            let inShare = AccountSpaces.shared.current?.sync.share(of: node.page)
+            if inShare.map({ $0.role.canEdit && ($0.isMine || $0.rootPage != node.page.uuid) }) ?? true {
+                Button(role: .destructive) { actions.trash(node.page) } label: { Label("Move to Trash", glyph: .trash) }
+            }
         }
     }
 }

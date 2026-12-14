@@ -23,8 +23,25 @@ enum SharingClient {
     }
 
     static func message(_ error: Error) -> String {
-        (error as? SyncFailure)?.message ?? error.localizedDescription
+        guard let failure = error as? SyncFailure else { return error.localizedDescription }
+        if case .server(_, let text) = failure, let known = serverMessages[text] { return known }
+        return failure.message
     }
+
+    /// The server's messages about sharing, in the person's language.
+    private static let serverMessages: [String: String] = [
+        "Only the page's owner can invite people.": String(localized: "Only the page's owner can invite people."),
+        "Only the page's owner can change roles.": String(localized: "Only the page's owner can change roles."),
+        "Only the page's owner can remove people.": String(localized: "Only the page's owner can remove people."),
+        "Only the page's owner can change its link.": String(localized: "Only the page's owner can change its link."),
+        "Only the page's owner can stop sharing it.": String(localized: "Only the page's owner can stop sharing it."),
+        "That email doesn't look right.": String(localized: "That email doesn't look right."),
+        "That's you.": String(localized: "That's your own email."),
+        "This page isn't shared with you.": String(localized: "This page isn't shared with you."),
+        "This link no longer works. Ask for a new one.": String(localized: "This link no longer works. Ask for a new one."),
+        "Sign in to open shared pages.": String(localized: "Sign in to open shared pages."),
+        "Sign in to share.": String(localized: "Sign in to share pages."),
+    ]
 
     /// Joins a shared page from a link and opens it once it's here.
     static func join(token: String, appModel: AppModel) async -> String? {
@@ -84,7 +101,7 @@ struct SharePageSheet: View {
                     if sharedFromAbove, let share {
                         Section {
                             Label {
-                                Text("Shared as part of “\(share.title)”")
+                                Text("Shared as part of “\(rootTitle(share))”")
                             } icon: {
                                 GlyphIcon(.users, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
                             }
@@ -271,6 +288,16 @@ struct SharePageSheet: View {
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
+    }
+
+    /// The shared page's title as it is here now (it may have been renamed since sharing).
+    private func rootTitle(_ share: ShareInfo) -> String {
+        var current: Page? = page
+        while let candidate = current {
+            if candidate.uuid == share.rootPage { return candidate.displayTitle }
+            current = candidate.parent ?? candidate.rowOf?.hostPage
+        }
+        return share.title
     }
 
     private var looksLikeEmail: Bool {

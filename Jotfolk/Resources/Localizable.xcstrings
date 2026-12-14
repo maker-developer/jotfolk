@@ -8658,6 +8658,146 @@
           }
         }
       }
+    },
+    "Only the page's owner can invite people.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el propietario de la página puede invitar."
+          }
+        }
+      }
+    },
+    "Only the page's owner can change roles.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el propietario de la página puede cambiar los roles."
+          }
+        }
+      }
+    },
+    "Only the page's owner can remove people.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el propietario de la página puede quitar a alguien."
+          }
+        }
+      }
+    },
+    "Only the page's owner can change its link.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el propietario de la página puede cambiar su enlace."
+          }
+        }
+      }
+    },
+    "Only the page's owner can stop sharing it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el propietario de la página puede dejar de compartirla."
+          }
+        }
+      }
+    },
+    "That email doesn't look right.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese correo no parece correcto."
+          }
+        }
+      }
+    },
+    "That's your own email.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese es tu propio correo."
+          }
+        }
+      }
+    },
+    "This page isn't shared with you.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta página no está compartida contigo."
+          }
+        }
+      }
+    },
+    "Sign in to open shared pages.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión para abrir páginas compartidas."
+          }
+        }
+      }
+    },
+    "Shared": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartida"
+          }
+        }
+      }
+    },
+    "Someone": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguien"
+          }
+        }
+      }
+    },
+    "%@ is here": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está aquí"
+          }
+        }
+      }
+    },
+    "%@ and %@ are here": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ y %@ están aquí"
+          }
+        }
+      }
+    },
+    "%@ and %lld others are here": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ y %lld más están aquí"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

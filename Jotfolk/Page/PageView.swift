@@ -40,6 +40,7 @@ struct PageView: View {
     private var repository: PageRepository { PageRepository(context: modelContext) }
     /// The account's live channel: which other devices show this page.
     private var live: LiveSync? { AccountSpaces.shared.current?.sync.live }
+    private var myUserID: String { CloudAccount.shared.session?.userID ?? "" }
     /// The shared page this one is in, if any.
     private var share: ShareInfo? { AccountSpaces.shared.current?.sync.share(of: page) }
     /// False in a page shared with this account to look at only.
@@ -73,7 +74,10 @@ struct PageView: View {
                     .disabled(!canEdit)
                 HStack(spacing: Theme.Space.s) {
                     Text("Edited \(page.updatedAt, format: .relative(presentation: .named))")
-                    if let live, !live.devices(on: page.uuid).isEmpty {
+                    if let live, let share, case let people = live.people(on: page.uuid, share: share.id, me: myUserID), !people.isEmpty {
+                        HereNow(people: people)
+                            .transition(.opacity)
+                    } else if let live, !live.devices(on: page.uuid).isEmpty {
                         AlsoOpen(devices: live.devices(on: page.uuid))
                             .transition(.opacity)
                     }
@@ -649,6 +653,40 @@ private struct AlsoOpen: View {
             Text("Also open on your \(kinds.formatted(.list(type: .and)))")
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The people who have this shared page open now: their initials and names.
+private struct HereNow: View {
+    let people: [SharePresence]
+
+    private func firstName(_ person: SharePresence) -> String {
+        person.name.split(separator: " ").first.map(String.init) ?? String(localized: "Someone")
+    }
+
+    private var sentence: String {
+        let names = people.map(firstName)
+        switch names.count {
+        case 1: return String(localized: "\(names[0]) is here")
+        case 2: return String(localized: "\(names[0]) and \(names[1]) are here")
+        default: return String(localized: "\(names[0]) and \(names.count - 1) others are here")
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: Theme.Space.xs) {
+            LivePulse()
+            HStack(spacing: -5) {
+                ForEach(people.prefix(3)) { person in
+                    AccountAvatar(name: person.name.isEmpty ? "?" : person.name, size: 18)
+                        .overlay(Circle().strokeBorder(Theme.page, lineWidth: 1.5))
+                }
+            }
+            Text(sentence)
+                .lineLimit(1)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(sentence))
     }
 }
 
