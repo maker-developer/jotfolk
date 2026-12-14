@@ -642,6 +642,7 @@ struct AssistantPanel: View {
         case .question: "Or write your answer"
         case .permission: "Or tell Jot something else"
         case .quiz: "Or write to end the quiz"
+        case .review: "Or tell Jot something else"
         case nil: "Ask Jot"
         }
     }
@@ -889,6 +890,10 @@ private struct MessageView: View, Equatable {
                 if !message.steps.isEmpty, message.isLive {
                     StepsView(steps: message.steps, isLive: true, duration: duration, usage: message.usage)
                 }
+                if let plan = message.plan {
+                    PlanCard(plan: plan, isLive: message.isLive)
+                        .transition(.opacity)
+                }
                 if !message.text.isEmpty {
                     JotText(text: message.text, isError: message.isError, isLive: message.isLive)
                 }
@@ -896,6 +901,7 @@ private struct MessageView: View, Equatable {
                     RequestRecord(
                         request: request,
                         outcome: message.outcome,
+                        reviewAccepted: message.reviewAccepted,
                         studyResult: message.studyResult,
                         studySaved: message.studySaved,
                         isPractice: message.isPractice,

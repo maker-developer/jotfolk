@@ -6,11 +6,13 @@ public enum AssistantRequest: Codable, Hashable, Sendable {
     case question(AssistantQuestion)
     case quiz(StudyQuiz)
     case permission(AssistantPermissionRequest)
+    /// Changes to a page, each to accept or discard.
+    case review(EditReview)
 
-    /// Tools whose call waits for the person by itself (a question or a quiz), as opposed to
-    /// tools that wait only when they need permission.
+    /// Tools whose call waits for the person by itself (a question, a quiz or a review), as
+    /// opposed to tools that wait only when they need permission.
     public static func isInteractiveTool(_ name: String) -> Bool {
-        AssistantQuestion.isQuestionTool(name) || name == StudyQuiz.tool
+        AssistantQuestion.isQuestionTool(name) || name == StudyQuiz.tool || name == EditReview.tool
     }
 }
 
@@ -73,7 +75,7 @@ public enum AssistantPermission {
     public static func effect(ofTool name: String) -> Effect {
         switch name {
         case "search_notes", "read_page", "list_tasks": .read
-        case AssistantQuestion.choiceTool, AssistantQuestion.formTool, StudyQuiz.tool: .ask
+        case AssistantQuestion.choiceTool, AssistantQuestion.formTool, StudyQuiz.tool, EditReview.tool, JotPlan.tool: .ask
         case "create_page", "create_task": .create
         case "add_blocks": .add
         case "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text": .edit

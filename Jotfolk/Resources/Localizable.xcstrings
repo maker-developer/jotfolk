@@ -9328,6 +9328,126 @@
           }
         }
       }
+    },
+    "Plan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plan"
+          }
+        }
+      }
+    },
+    "To do": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pendiente"
+          }
+        }
+      }
+    },
+    "Suggestions for “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sugerencias para «%@»"
+          }
+        }
+      }
+    },
+    "Discard All": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar todo"
+          }
+        }
+      }
+    },
+    "Apply All": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplicar todo"
+          }
+        }
+      }
+    },
+    "Apply %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aplicar %lld"
+          }
+        }
+      }
+    },
+    "Remove · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar · %@"
+          }
+        }
+      }
+    },
+    "%lld suggestions, decide below": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sugerencias, decide abajo"
+          }
+        }
+      }
+    },
+    "Applied %lld of %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apliqué %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "None applied": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguna aplicada"
+          }
+        }
+      }
+    },
+    "%lld suggestions": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sugerencias"
+          }
+        }
+      }
+    },
+    "Remembering the conversation": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recordando la conversación"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

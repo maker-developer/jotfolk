@@ -199,6 +199,8 @@ struct SavedConversation: Codable, Identifiable {
     var isPinned: Bool?
     /// The name Jot gave it from what the person wanted.
     var autoTitle: String?
+    /// What happened before the turns in `history`, for a long conversation.
+    var brief: String?
 }
 
 struct SavedMessage: Codable {
@@ -219,6 +221,8 @@ struct SavedMessage: Codable {
     var studySaved: Bool?
     var isPractice: Bool?
     var practiceAnswers: [StudyAnswer]?
+    var plan: JotPlan?
+    var reviewAccepted: [Int]?
 }
 
 struct SavedStep: Codable {
@@ -301,6 +305,8 @@ extension SavedMessage {
         studySaved = message.studySaved ? true : nil
         isPractice = message.isPractice ? true : nil
         practiceAnswers = message.practiceAnswers
+        plan = message.plan
+        reviewAccepted = message.reviewAccepted
     }
 
     var message: AssistantModel.Message {
@@ -322,6 +328,8 @@ extension SavedMessage {
         message.studySaved = studySaved ?? false
         message.isPractice = isPractice ?? false
         message.practiceAnswers = practiceAnswers
+        message.plan = plan
+        message.reviewAccepted = reviewAccepted
         return message
     }
 }

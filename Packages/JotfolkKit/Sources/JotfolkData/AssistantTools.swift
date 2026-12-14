@@ -295,7 +295,9 @@ public struct AssistantTools {
 
     /// The function declarations sent to the model, in the Gemini `functionDeclarations` form:
     /// the note tools, then Jot's questions.
-    nonisolated public static let declarations: JSONValue = .array((noteDeclarations.arrayValue ?? []) + AssistantQuestion.declarations)
+    nonisolated public static let declarations: JSONValue = .array(
+        (noteDeclarations.arrayValue ?? []) + [EditReview.declaration, JotPlan.declaration] + AssistantQuestion.declarations
+    )
 
     nonisolated private static let noteDeclarations: JSONValue = [
         [
@@ -600,7 +602,11 @@ public struct AssistantTools {
             detail: String(blocks.count),
             createdPageIDs: [page.uuid]
         )
-        return Outcome(response: ["created_page_id": .string(page.uuid.uuidString), "blocks": .number(Double(blocks.count))], change: change)
+        return Outcome(response: [
+            "created_page_id": .string(page.uuid.uuidString),
+            "blocks": .number(Double(blocks.count)),
+            "written": .string(written(blocks, in: page)),
+        ], change: change)
     }
 
     func addBlocks(_ args: JSONValue) -> Outcome {
@@ -617,7 +623,11 @@ public struct AssistantTools {
             detail: String(blocks.count),
             createdBlockIDs: blocks.map(\.uuid)
         )
-        return Outcome(response: ["page_id": .string(page.uuid.uuidString), "added": .number(Double(blocks.count))], change: change)
+        return Outcome(response: [
+            "page_id": .string(page.uuid.uuidString),
+            "added": .number(Double(blocks.count)),
+            "written": .string(written(blocks, in: page)),
+        ], change: change)
     }
 
     func createTask(_ args: JSONValue) -> Outcome {
@@ -968,6 +978,19 @@ public struct AssistantTools {
         return Outcome(response: .object(response), change: change)
     }
 
+    /// The blocks a call wrote, as the page shows them with their ids, so the model can check
+    /// its work and fix it with the editing tools.
+    private func written(_ blocks: [Block], in page: Page) -> String {
+        let refs = BlockRefs.refs(for: page.orderedBlocks.map(\.uuid))
+        let text = blocks.map { block -> String in
+            let ref = refs[block.uuid].map { "[\($0)] " } ?? ""
+            let indent = String(repeating: "  ", count: block.indent)
+            return "\(ref)\(indent)\(block.type.rawValue): \(block.type == .table ? block.table.markdown : block.plainText)"
+        }
+        .joined(separator: "\n")
+        return text.count > 3000 ? String(text.prefix(3000)) + "\n…" : text
+    }
+
     /// What one call changed, as lines with the blocks' ids: "+ [a3f9c] new words".
     private func summary(of edit: PageEdit, in page: Page) -> String {
         guard !edit.isEmpty else { return "Nothing changed." }
@@ -1022,6 +1045,74 @@ public struct AssistantTools {
         if reference.isEmpty || ["top", "start", "beginning"].contains(reference.lowercased()) { return nil }
         if ["end", "bottom"].contains(reference.lowercased()) { return page.orderedBlocks.last }
         return try resolve(reference, in: page)
+    }
+
+    // MARK: - Reviews
+
+    public enum ReviewOutcome {
+        case ready(EditReview)
+        /// The call can't be shown: this goes back to the model.
+        case failed(JSONValue)
+    }
+
+    /// The suggestions of a `suggest_edits` call, checked against the page: each points at a
+    /// block that is there and changes it. Unknown blocks and suggestions that change nothing
+    /// are left out.
+    public func review(_ args: JSONValue) -> ReviewOutcome {
+        let reference = args["page"]?.stringValue ?? ""
+        guard let page = reference.isEmpty ? openPage : findPage(reference), page.kind != .database else {
+            return .failed(["error": .string(reference.isEmpty ? "No page is open; pass a page id." : "No page matches that id or title.")])
+        }
+        var suggestions: [EditReview.Suggestion] = []
+        var used = Set<UUID>()
+        for value in args["suggestions"]?.arrayValue ?? [] {
+            guard let block = try? resolve(value["block"]?.stringValue, in: page), !used.contains(block.uuid) else { continue }
+            let remove = value["remove"]?.boolValue ?? false
+            let text = value["text"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !remove {
+                guard let text, !text.isEmpty, text != block.plainText, Self.textTypes.contains(block.type) else { continue }
+            }
+            used.insert(block.uuid)
+            suggestions.append(EditReview.Suggestion(
+                id: suggestions.count,
+                blockID: block.uuid,
+                before: block.plainText,
+                after: remove ? nil : text,
+                reason: String((value["reason"]?.stringValue ?? "").prefix(80))
+            ))
+            if suggestions.count == EditReview.maxSuggestions { break }
+        }
+        guard !suggestions.isEmpty else {
+            return .failed(["error": "No suggestion could be used: each needs a block id from the page in brackets and new text that differs (or remove: true). If the page needs no change, say so in one short line."])
+        }
+        return .ready(EditReview(
+            pageID: page.uuid,
+            pageTitle: page.title,
+            summary: String((args["summary"]?.stringValue ?? "").prefix(400)),
+            suggestions: suggestions
+        ))
+    }
+
+    /// Makes the accepted suggestions, as one edit of the page with one card.
+    public func apply(_ review: EditReview, accepted: Set<Int>) -> Outcome {
+        var change: AssistantChange?
+        var missing = 0
+        let page = JSONValue.string(review.pageID.uuidString)
+        for suggestion in review.suggestions where accepted.contains(suggestion.id) {
+            let block = JSONValue.string(suggestion.blockID.uuidString)
+            let outcome = if let after = suggestion.after {
+                editBlock(["page": page, "block": block, "text": .string(after)])
+            } else {
+                deleteBlocks(["page": page, "blocks": [block]])
+            }
+            if let made = outcome.change { change = made } else { missing += 1 }
+        }
+        var response = review.response(accepted: accepted)
+        if missing > 0, case .object(var object) = response {
+            object["not_found"] = .number(Double(missing))
+            response = .object(object)
+        }
+        return Outcome(response: response, change: change)
     }
 
     // MARK: - To-dos

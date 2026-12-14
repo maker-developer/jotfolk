@@ -103,4 +103,47 @@ struct AssistantEditTests {
         #expect(ask?.action == .editPage)
         #expect(tools.permission(for: "delete_blocks", ["blocks": ["x"]]) == nil)
     }
+
+    @Test func reviewKeepsOnlyRealSuggestions() throws {
+        let outcome = tools.review(["suggestions": [
+            ["block": .string(ref("Aurículas")), "text": "Aurículas (2)", "reason": "Más claro"],
+            ["block": .string(ref("Aurículas")), "text": "Otra vez", "reason": "Repetida"],
+            ["block": .string(ref("Ventrículos")), "text": "Ventrículos", "reason": "Igual"],
+            ["block": "zzzzz", "text": "x", "reason": "No existe"],
+            ["block": .string(ref("Nota vieja que sobra.")), "remove": true, "reason": "Sobra"],
+        ]])
+        guard case .ready(let review) = outcome else { Issue.record("Expected a review"); return }
+        #expect(review.pageTitle == "Fisiología")
+        #expect(review.suggestions.map(\.reason) == ["Más claro", "Sobra"])
+        #expect(review.suggestions[1].after == nil)
+        guard case .failed = tools.review(["suggestions": [["block": "zzzzz", "text": "x", "reason": "No"]]]) else {
+            Issue.record("Expected a failure"); return
+        }
+    }
+
+    @Test func appliesOnlyAcceptedSuggestionsAsOneCard() throws {
+        guard case .ready(let review) = tools.review(["suggestions": [
+            ["block": .string(ref("Aurículas")), "text": "Atrios", "reason": "Término"],
+            ["block": .string(ref("Ventrículos")), "text": "Cavidades", "reason": "Término"],
+            ["block": .string(ref("Nota vieja que sobra.")), "remove": true, "reason": "Sobra"],
+        ]]) else { Issue.record("Expected a review"); return }
+        let outcome = tools.apply(review, accepted: [0, 2])
+        #expect(texts.contains("Atrios"))
+        #expect(texts.contains("Ventrículos"))
+        #expect(!texts.contains("Nota vieja que sobra."))
+        #expect(outcome.response["accepted"]?.intValue == 2)
+        #expect(outcome.change?.edit?.count(.changed) == 1)
+        #expect(outcome.change?.edit?.count(.removed) == 1)
+        let none = tools.apply(review, accepted: [])
+        #expect(none.change == nil)
+    }
+
+    @Test func writtenBlocksComeBackWithIDs() {
+        let added = tools.run("add_blocks", ["blocks": [["type": "heading3", "text": "Válvulas"], ["type": "bulleted", "text": "Mitral"]]]).response
+        let written = added["written"]?.stringValue ?? ""
+        #expect(written.contains("[\(ref("Válvulas"))] heading3: Válvulas"))
+        #expect(written.contains("bulleted: Mitral"))
+        let created = tools.run("create_page", ["title": "Repaso", "blocks": [["type": "paragraph", "text": "Hola"]]]).response
+        #expect(created["written"]?.stringValue?.contains("paragraph: Hola") == true)
+    }
 }

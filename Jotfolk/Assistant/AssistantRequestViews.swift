@@ -26,6 +26,8 @@ struct RequestPanel: View {
                 PermissionPanel(permission: permission, onReply: onReply)
             case .quiz(let quiz):
                 QuizPanel(quiz: quiz, answers: quizAnswers, onAnswer: onQuizAnswer, onReply: onReply)
+            case .review(let review):
+                ReviewPanel(review: review, onReply: onReply)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -439,6 +441,7 @@ private struct RemoveButton: View {
 struct RequestRecord: View {
     let request: AssistantRequest
     let outcome: AssistantModel.RequestOutcome?
+    var reviewAccepted: [Int]?
     var studyResult: StudyResult?
     var studySaved = false
     /// A round run again on the device, not one Jot made.
@@ -489,6 +492,8 @@ struct RequestRecord: View {
             }
             .padding(Theme.Space.m)
             .jfCard(radius: Theme.Radius.control)
+        case .review(let review):
+            ReviewRecord(review: review, outcome: outcome, accepted: reviewAccepted)
         }
     }
 

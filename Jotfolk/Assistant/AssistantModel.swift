@@ -72,6 +72,10 @@ final class AssistantModel {
         /// A quiz run again on the device, without Jot: its answers so far, while it runs.
         var isPractice = false
         var practiceAnswers: [StudyAnswer]?
+        /// Jot's plan for a big job, as it last showed it.
+        var plan: JotPlan?
+        /// For a review: the suggestions the person accepted.
+        var reviewAccepted: [Int]?
     }
 
     enum RequestOutcome: String, Codable {
@@ -91,6 +95,8 @@ final class AssistantModel {
         case typed(String)
         /// The quiz is over: every question answered, or stopped with Finish.
         case quizFinished(StudyResult)
+        /// The review's suggestions the person accepted (none: all discarded).
+        case reviewed(Set<Int>)
     }
 
     /// A model turn whose calls get their results one by one. It waits while one of them needs
@@ -341,9 +347,13 @@ final class AssistantModel {
     /// The raw turns of the conversation, in the Gemini format, including tool calls and their
     /// results. They're translated for the server on the way out.
     private var history: [JSONValue] = []
+    /// The older part of a long conversation, folded into a short brief the model always gets.
+    private var brief: String?
     /// The pages the current answer is editing, as they were: one card (and one Undo) per page.
     /// A new question starts a new one; an answer that waits for the person keeps it.
     private var editSession = EditSession()
+    /// The plan of the job under way, and the answer that shows it.
+    private var activePlan: (messageID: UUID, plan: JotPlan)?
     private var task: Task<Void, Never>?
     /// The answer in progress, so one that was stopped and replaced can't touch the new one.
     private var answerID = UUID()
@@ -430,12 +440,18 @@ final class AssistantModel {
         case (.permission, .typed(let text)):
             outcome = .declined
             said = text
+        case (.review, .reviewed(let accepted)):
+            outcome = accepted.isEmpty ? .declined : .answered
+        case (.review, .typed(let text)):
+            outcome = .declined
+            said = text
         default:
             return
         }
         if let index = messages.lastIndex(where: { $0.outcome == .waiting }) {
             messages[index].outcome = outcome
             if let studyResult { messages[index].studyResult = studyResult }
+            if case .reviewed(let accepted) = reply { messages[index].reviewAccepted = accepted.sorted() }
         }
         if let said {
             var answer = Message(role: .person, text: said)
@@ -538,6 +554,7 @@ final class AssistantModel {
         background.end()
         messages = []
         history = []
+        brief = nil
         undone = []
         pending = nil
         alwaysAllowed = []
@@ -567,7 +584,8 @@ final class AssistantModel {
             usage: conversationUsage,
             customTitle: customTitle,
             isPinned: isPinned ? true : nil,
-            autoTitle: autoTitle
+            autoTitle: autoTitle,
+            brief: brief
         ))
         conversations = store.summaries()
     }
@@ -576,6 +594,7 @@ final class AssistantModel {
         conversationID = saved.id
         messages = saved.messages.map(\.message)
         history = saved.history
+        brief = saved.brief
         undone = Set(saved.undone)
         pending = saved.pending
         alwaysAllowed = Set(saved.alwaysAllowed ?? [])
@@ -625,6 +644,7 @@ final class AssistantModel {
         if case .question = start {
             reply.steps = [Step(title: String(localized: "Thinking"))]
             editSession = EditSession()
+            activePlan = nil
         }
         // The reply shows at once, with its first real step, and fills in as the model answers.
         messages.append(reply)
@@ -655,9 +675,9 @@ final class AssistantModel {
         }
 
         /// Runs one call and shows what it did: its card, the page it read, its step done.
-        func perform(_ call: JSONValue, tools: AssistantTools, stepID: UUID?) -> JSONValue {
+        /// Shows what a call did: its card, the page it read, its step done.
+        func show(_ outcome: AssistantTools.Outcome, of call: JSONValue, stepID: UUID?) -> JSONValue {
             let name = call["name"]?.stringValue ?? ""
-            let outcome = tools.run(name, call["args"] ?? [:])
             if let change = outcome.change, change.kind == .editedPage {
                 // Later edits of the same page in this answer update its one card, wherever it is.
                 for index in messages.indices where messages[index].id != replyID {
@@ -687,6 +707,11 @@ final class AssistantModel {
             return Self.result(of: call, outcome.response)
         }
 
+        func perform(_ call: JSONValue, tools: AssistantTools, stepID: UUID?) -> JSONValue {
+            let name = call["name"]?.stringValue ?? ""
+            return show(tools.run(name, call["args"] ?? [:]), of: call, stepID: stepID)
+        }
+
         /// Gives the turn's calls their results in order, until one needs the person. True when
         /// every call has its result.
         func resolve(_ turn: inout PendingTurn, tools: AssistantTools, steps: [Int: UUID]) -> Bool {
@@ -702,6 +727,28 @@ final class AssistantModel {
                     }
                     turn.results[index] = Self.result(of: call, ["error": "A question needs its words, and options or fields."])
                     continue
+                }
+                if name == JotPlan.tool {
+                    guard let plan = JotPlan(args: args) else {
+                        turn.results[index] = Self.result(of: call, ["error": "A plan needs steps, each with its text."])
+                        continue
+                    }
+                    let holder = activePlan?.messageID ?? replyID
+                    activePlan = (holder, plan)
+                    if let at = messages.firstIndex(where: { $0.id == holder }) { messages[at].plan = plan }
+                    turn.results[index] = Self.result(of: call, plan.response)
+                    continue
+                }
+                if name == EditReview.tool {
+                    switch tools.review(args) {
+                    case .ready(let review):
+                        turn.waiting = index
+                        turn.request = .review(review)
+                        return false
+                    case .failed(let response):
+                        turn.results[index] = Self.result(of: call, response)
+                        continue
+                    }
                 }
                 if name == StudyQuiz.tool {
                     if let quiz = StudyQuiz(args: args) {
@@ -746,6 +793,12 @@ final class AssistantModel {
             var resumed = false
             switch start {
             case .question(let text):
+                if ConversationBrief.size(of: history) > ConversationBrief.foldAt {
+                    begin(String(localized: "Remembering the conversation"))
+                    await fold(client: client)
+                    try Task.checkCancellation()
+                    historyBefore = history
+                }
                 appendUser([["text": .string(text)]])
             case .resume(let answer):
                 guard var turn = pending, let index = turn.waiting, let request = turn.request else {
@@ -772,6 +825,16 @@ final class AssistantModel {
                     turn.results[index] = perform(call, tools: tools, stepID: stepID)
                 case (.permission, .typed(let text)):
                     turn.results[index] = Self.result(of: call, AssistantPermission.declined(reply: text))
+                case (.review(let review), .reviewed(let accepted)):
+                    if accepted.isEmpty {
+                        turn.results[index] = Self.result(of: call, review.response(accepted: []))
+                    } else {
+                        begin(String(localized: "Editing “\(review.pageTitle)”"), .creating)
+                        let stepID = messages.first(where: { $0.id == replyID })?.steps.last?.id
+                        turn.results[index] = show(tools.apply(review, accepted: accepted), of: call, stepID: stepID)
+                    }
+                case (.review(let review), .typed(let text)):
+                    turn.results[index] = Self.result(of: call, review.response(accepted: [], reply: text))
                 default:
                     turn.results[index] = Self.result(of: call, AssistantPermission.declined())
                 }
@@ -795,10 +858,20 @@ final class AssistantModel {
             let personText = messages.last(where: { $0.role == .person })?.text ?? ""
             // Asked again once when the model answered in a script the person doesn't use.
             var languageRetried = false
-            for round in 0..<Self.maxRounds {
+            var round = -1
+            while true {
+                round += 1
+                // A job with a plan may take more rounds; it still ends.
+                guard round < (activePlan == nil ? Self.maxRounds : Self.maxPlannedRounds) else { break }
                 try Task.checkCancellation()
                 let tools = makeTools()
                 var system = Self.instructions + "\n\n" + tools.context()
+                if let brief {
+                    system += "\n\nEarlier in this conversation (a brief; the older messages aren't shown):\n" + brief
+                }
+                if let plan = activePlan?.plan, !plan.isFinished {
+                    system += "\n\nYour plan for this job (call update_plan as steps get done):\n" + plan.outline
+                }
                 if languageRetried { system += "\n\n" + Self.languageReminder }
                 if messages.first(where: { $0.id == replyID })?.steps.isEmpty ?? true {
                     begin(String(localized: "Thinking"))
@@ -930,6 +1003,38 @@ final class AssistantModel {
                 }
             }
         }
+    }
+
+    // MARK: - Memory
+
+    /// Folds the older turns of a long conversation into the brief, keeping the recent ones
+    /// whole. If the brief can't be written, nothing changes.
+    private func fold(client: JotClient) async {
+        guard let cut = ConversationBrief.cut(history) else { return }
+        let older = Array(history[..<cut])
+        var prompt = ""
+        if let brief { prompt += "Earlier brief:\n" + brief + "\n\n" }
+        prompt += "What happened since:\n" + ConversationBrief.transcript(older)
+        let contents: [JSONValue] = [["role": "user", "parts": [["text": .string(prompt)]]]]
+        var text = ""
+        var quiet = client
+        quiet.includeThoughts = false
+        do {
+            for try await part in quiet.stream(system: ConversationBrief.instructions, contents: contents, tools: .array([]), maxTokens: 700) {
+                if let usage = TokenUsage(part: part) {
+                    record(usage)
+                } else if part["thought"]?.boolValue != true {
+                    text += part["text"]?.stringValue ?? ""
+                }
+            }
+        } catch {
+            return
+        }
+        let written = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard written.count >= 40, !Task.isCancelled else { return }
+        brief = String(written.prefix(4000))
+        history = Array(history[cut...])
+        hasUnsavedChanges = true
     }
 
     // MARK: - Naming
@@ -1086,6 +1191,8 @@ final class AssistantModel {
     /// Tool rounds per message: enough for a long task done step by step, so a confused
     /// model still can't loop forever.
     private static let maxRounds = 16
+    /// With a plan, for long jobs done step by step.
+    private static let maxPlannedRounds = 40
 
     /// Added to the instructions when the model answered in another script once.
     private static let languageReminder = """
@@ -1099,6 +1206,18 @@ final class AssistantModel {
     you find what is in the person's pages, organize them, create pages and to-dos, help them \
     study, and answer their questions.
 
+    Understanding what they want:
+    - Work out the real goal behind the words: what they will do with the result (study for an \
+    exam, run a project, send it to someone) decides its shape, depth and tone. Use the open \
+    page, the earlier conversation and what their notes show about them.
+    - Short or vague asks usually mean "about the open page". Act on the most likely meaning; \
+    ask (with ask_choice or ask_form) only when the answer would change the result a lot and \
+    you can't find it out with the tools.
+    - Follow what they said exactly: keep what they didn't ask to change, respect counts, \
+    order, format and language, and never add extra content, sections or pages on your own.
+    - If a brief of the earlier conversation appears below, keep to its goal, decisions and \
+    preferences as if you remembered them.
+
     How you work:
     - Carry a request through to the end yourself. When it takes several steps (find, read, \
     then create or change), do them one after another with the tools until it is done; don't \
@@ -1111,6 +1230,28 @@ final class AssistantModel {
     say in one line what got in the way.
     - To organize, use rename_page and move_page; create a page first when they want a new \
     subject or folder page to put others in.
+
+    Big jobs:
+    - When a request needs many steps or several pages (a full study guide, a project plan, \
+    reorganizing a subject, writing a long document), first call update_plan with 2 to 12 short \
+    steps in order, then do them one by one. Mark each step done (or skipped, with a reason) \
+    with update_plan as you finish it, and keep going until every step is done. Don't make a \
+    plan for small requests.
+    - Stay on the goal and the plan: don't drift into other topics, don't shrink the job, and \
+    keep the same depth and quality in the last step as in the first. If you learn something \
+    that changes the plan, update it with update_plan instead of quietly doing something else.
+    - When it is finished, say in one or two sentences what is ready and where.
+
+    Reviewing:
+    - To review, correct, improve or proofread a page as a whole ("revisa", "corrige", \
+    "mejora la redacción"), read it, then call suggest_edits once with every change you \
+    propose, each with a short reason; the person accepts or discards them one by one. Look \
+    closely: spelling, grammar, wrong facts, unclear or repeated sentences, inconsistent terms, \
+    names and dates, missing steps, weak structure. Only real improvements: never suggest \
+    changing what is already right, and keep their voice and meaning.
+    - For a specific change ("quita la fecha", "cambia esto por…"), edit directly instead.
+    - When you are asked for an opinion or feedback rather than changes, answer in text: the \
+    few most important points first, each concrete.
 
     How you edit pages:
     - Change what is already in a page in place, block by block, with the ids in brackets: \
@@ -1130,6 +1271,14 @@ final class AssistantModel {
     not, fix it at once.
     - Each answer's edits of a page make one card with Undo and "See changes". Pages that \
     aren't open ask the person first: just call the tool.
+
+    Checking your work:
+    - Results of create_page, add_blocks and the edit tools show what was written, with ids. \
+    Before you answer, compare it with the request: everything asked is there, nothing extra, \
+    nothing broken (wrong block types, stray "##" or "- ", repeated text, wrong dates). Fix \
+    any problem with the edit tools before you reply.
+    - Writing into pages: clear structure (headings, short paragraphs, lists where they help), \
+    precise and correct content at the person's level, no filler, no repeating the request.
 
     How you write:
     - Answer in the language the person writes in (usually Spanish), and only in that language.

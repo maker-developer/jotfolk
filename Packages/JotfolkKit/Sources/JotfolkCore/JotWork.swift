@@ -1,0 +1,252 @@
+import Foundation
+
+// How Jot carries big jobs: a plan it shows and ticks off, a review whose suggestions the
+// person accepts or discards one by one, and a short brief of a long conversation so the
+// model keeps the thread without rereading everything.
+
+/// The steps of a big job, as Jot sees them. Jot writes it with `update_plan` and calls it
+/// again as it goes; the app shows it as a checklist above the answer.
+public struct JotPlan: Codable, Hashable, Sendable {
+    public enum Status: String, Codable, Sendable {
+        case pending, doing, done, skipped
+    }
+
+    public struct Step: Codable, Hashable, Sendable, Identifiable {
+        public var id: Int
+        public var text: String
+        public var status: Status
+
+        public init(id: Int, text: String, status: Status = .pending) {
+            self.id = id
+            self.text = text
+            self.status = status
+        }
+    }
+
+    public var steps: [Step]
+
+    public init(steps: [Step]) {
+        self.steps = steps
+    }
+
+    public static let tool = "update_plan"
+    public static let maxSteps = 12
+
+    /// The plan from a call: steps as objects (`text`, `status`) or plain strings. Nil when it
+    /// has no usable step.
+    public init?(args: JSONValue) {
+        var steps: [Step] = []
+        for value in args["steps"]?.arrayValue ?? [] {
+            let text = (value.stringValue ?? value["text"]?.stringValue ?? "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            let status = value["status"]?.stringValue.flatMap { Status(rawValue: $0.lowercased()) } ?? .pending
+            steps.append(Step(id: steps.count, text: String(text.prefix(140)), status: status))
+            if steps.count == Self.maxSteps { break }
+        }
+        guard !steps.isEmpty else { return nil }
+        self.steps = steps
+    }
+
+    /// The step being done, else the first one still to do.
+    public var current: Step? {
+        steps.first { $0.status == .doing } ?? steps.first { $0.status == .pending }
+    }
+
+    public var isFinished: Bool { current == nil }
+    public var doneCount: Int { steps.filter { $0.status == .done || $0.status == .skipped }.count }
+
+    /// What goes back to the model: where it is, to keep it on track.
+    public var response: JSONValue {
+        guard let current else {
+            return ["ok": true, "note": "Every step is done. Check the result against the request, then answer in one to three short sentences."]
+        }
+        let left = steps.filter { $0.status == .pending || $0.status == .doing }.count
+        return [
+            "ok": true,
+            "now": .string(current.text),
+            "steps_left": .number(Double(left)),
+            "note": "Do this step now with the tools. Call update_plan again when a step is done.",
+        ]
+    }
+
+    /// The plan as lines for the model's context.
+    public var outline: String {
+        steps.map { step in
+            let mark = switch step.status {
+            case .done: "[x]"
+            case .skipped: "[-]"
+            case .doing: "[>]"
+            case .pending: "[ ]"
+            }
+            return "\(mark) \(step.text)"
+        }
+        .joined(separator: "\n")
+    }
+
+    public static let declaration: JSONValue = [
+        "name": .string(tool),
+        "description": "Shows the person your plan for a big job (several pages, a long document, a whole project, a full review) as a checklist, and keeps you on track. Call it first with every step pending, then again each time a step is done, with the whole list and each step's status. Not for small requests.",
+        "parameters": [
+            "type": "object",
+            "properties": [
+                "steps": [
+                    "type": "array",
+                    "description": "Every step in order, 2 to 12, each a short action.",
+                    "items": [
+                        "type": "object",
+                        "properties": [
+                            "text": ["type": "string"],
+                            "status": ["type": "string", "enum": ["pending", "doing", "done", "skipped"]],
+                        ],
+                        "required": ["text", "status"],
+                    ],
+                ],
+            ],
+            "required": ["steps"],
+        ],
+    ]
+}
+
+/// Changes Jot proposes for a page, for the person to accept or discard one by one. Only the
+/// accepted ones are made, as one edit with Undo.
+public struct EditReview: Codable, Hashable, Sendable {
+    public struct Suggestion: Codable, Hashable, Sendable, Identifiable {
+        public var id: Int
+        public var blockID: UUID
+        /// The block's words now.
+        public var before: String
+        /// Its words after; nil removes the block.
+        public var after: String?
+        /// Why, in a few words ("Typo", "Unclear", "Wrong date").
+        public var reason: String
+
+        public init(id: Int, blockID: UUID, before: String, after: String?, reason: String) {
+            self.id = id
+            self.blockID = blockID
+            self.before = before
+            self.after = after
+            self.reason = reason
+        }
+    }
+
+    public var pageID: UUID
+    public var pageTitle: String
+    /// Jot's overall view, in one or two sentences.
+    public var summary: String
+    public var suggestions: [Suggestion]
+
+    public init(pageID: UUID, pageTitle: String, summary: String, suggestions: [Suggestion]) {
+        self.pageID = pageID
+        self.pageTitle = pageTitle
+        self.summary = summary
+        self.suggestions = suggestions
+    }
+
+    public static let tool = "suggest_edits"
+    public static let maxSuggestions = 30
+
+    /// What goes back to the model once the person decided.
+    public func response(accepted: Set<Int>, reply: String? = nil) -> JSONValue {
+        let taken = suggestions.filter { accepted.contains($0.id) }
+        let left = suggestions.filter { !accepted.contains($0.id) }
+        var object: [String: JSONValue] = [
+            "accepted": .number(Double(taken.count)),
+            "discarded": .array(left.map { .string($0.reason.isEmpty ? $0.before : "\($0.reason): \($0.before)") }),
+        ]
+        if let reply, !reply.isEmpty {
+            object["reply"] = .string(reply)
+            object["note"] = "The person wrote this instead of deciding: nothing was changed. Follow what they wrote."
+        } else if taken.isEmpty {
+            object["note"] = "The person discarded every suggestion. Nothing was changed; don't make them anyway. Say so in one short line."
+        } else {
+            object["note"] = "Only the accepted suggestions were made. Don't make the discarded ones. Say in one short line what changed."
+        }
+        return .object(object)
+    }
+
+    public static let declaration: JSONValue = [
+        "name": .string(tool),
+        "description": "Proposes changes to a page for the person to accept or discard one by one; only accepted ones are made. Use it when they ask to review, proofread, correct or improve a whole page or section (\"revisa\", \"corrige\", \"mejora\"). For a specific change they ask for, edit directly instead. Read the page first. Defaults to the open page.",
+        "parameters": [
+            "type": "object",
+            "properties": [
+                "page": ["type": "string", "description": "Page id; omit for the open page."],
+                "summary": ["type": "string", "description": "Your overall view of the page in one or two sentences."],
+                "suggestions": [
+                    "type": "array",
+                    "description": "One per block, in page order, at most 30: real improvements only (mistakes, unclear or wrong statements, gaps, repetition), not matters of taste.",
+                    "items": [
+                        "type": "object",
+                        "properties": [
+                            "block": ["type": "string", "description": "The block's id in brackets."],
+                            "text": ["type": "string", "description": "The block's whole new words. Omit with remove."],
+                            "remove": ["type": "boolean", "description": "True to remove the block."],
+                            "reason": ["type": "string", "description": "Why, in 2 to 6 words, in the person's language."],
+                        ],
+                        "required": ["block", "reason"],
+                    ],
+                ],
+            ],
+            "required": ["suggestions"],
+        ],
+    ]
+}
+
+/// Keeping a long conversation short for the model: older turns become a brief (the goal,
+/// what was decided and done, what is left), and only recent turns are sent whole.
+public enum ConversationBrief {
+    /// When the history is past this many characters, its older part is folded into the brief.
+    public static let foldAt = 48_000
+    /// The recent turns kept whole: at least this many of the person's messages.
+    public static let keepMessages = 4
+
+    /// Characters in the history, roughly what the model reads.
+    public static func size(of history: [JSONValue]) -> Int {
+        history.reduce(0) { $0 + ((try? $1.data().count) ?? 0) }
+    }
+
+    /// Where to cut: the index of the first turn kept, always a message the person typed (not
+    /// a tool's result), so every call stays with its result. Nil when there is nothing to fold.
+    public static func cut(_ history: [JSONValue], keeping: Int = keepMessages) -> Int? {
+        var starts: [Int] = []
+        for (index, turn) in history.enumerated() where turn["role"]?.stringValue == "user" {
+            let parts = turn["parts"]?.arrayValue ?? []
+            let typed = !parts.isEmpty && parts.allSatisfy { $0["functionResponse"] == nil }
+            if typed { starts.append(index) }
+        }
+        guard starts.count > keeping else { return nil }
+        let index = starts[starts.count - keeping]
+        return index > 0 ? index : nil
+    }
+
+    /// The older turns as plain text for the model that writes the brief.
+    public static func transcript(_ turns: [JSONValue], limit: Int = 60_000) -> String {
+        var lines: [String] = []
+        for turn in turns {
+            let who = turn["role"]?.stringValue == "user" ? "Person" : "Jot"
+            for part in turn["parts"]?.arrayValue ?? [] {
+                if let text = part["text"]?.stringValue, !text.isEmpty, part["thought"]?.boolValue != true {
+                    lines.append("\(who): \(text)")
+                } else if let call = part["functionCall"] {
+                    let args = (try? (call["args"] ?? [:]).data()).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                    lines.append("Jot used \(call["name"]?.stringValue ?? "a tool") \(args.prefix(400))")
+                } else if let result = part["functionResponse"] {
+                    let response = (try? (result["response"] ?? [:]).data()).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+                    lines.append("Result: \(response.prefix(300))")
+                }
+            }
+        }
+        let text = lines.joined(separator: "\n")
+        return text.count > limit ? String(text.suffix(limit)) : text
+    }
+
+    public static let instructions = """
+    You keep the memory of a long conversation between a person and Jot, a notes and study \
+    assistant. Write a brief that lets Jot carry on without the old messages, in the person's \
+    language, with these headings and short bullet points under each: Goal, Decided, Done \
+    (pages and to-dos made or changed, by title), Pending, Preferences (how the person likes \
+    things). Merge the earlier brief, if any, with what happened since. Keep names, numbers, \
+    dates and titles exact. No more than 250 words. Write only the brief.
+    """
+}
