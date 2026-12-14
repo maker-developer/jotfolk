@@ -93,3 +93,12 @@ página y quienes la tienen compartida; los escriben el dueño, comentaristas y 
 comentarios en tus páginas crean `activity` (la campana de la app) y se avisan al instante por el
 canal de la cuenta (`activity`); cada cambio de comentarios se avisa en el canal de la página
 (`comments`).
+
+## Publicar en la web
+
+El dueño de una página la publica con `publish_page` (le da un `slug` al azar, en
+`published_pages`) y la app sube un trozo de HTML de la página al bucket público `published` como
+`<slug>.html`; mientras está publicada, la app lo vuelve a subir unos segundos después de cada
+cambio. Para dejar de publicarla, la app borra la copia y llama a `publish_stop`. La web (un
+Cloudflare Worker, en `/web`) lee esa copia y la muestra; Supabase no sirve páginas HTML en su
+propio dominio.

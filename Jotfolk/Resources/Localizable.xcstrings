@@ -9058,6 +9058,106 @@
           }
         }
       }
+    },
+    "Publish to Web…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar en la web…"
+          }
+        }
+      }
+    },
+    "Publish to Web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar en la web"
+          }
+        }
+      }
+    },
+    "Publish": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar"
+          }
+        }
+      }
+    },
+    "Sign in to publish pages.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión para publicar páginas."
+          }
+        }
+      }
+    },
+    "Only the page's owner can publish it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el dueño de la página puede publicarla."
+          }
+        }
+      }
+    },
+    "Anyone with the link can read it. Your changes show a few seconds after you make them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquiera con el enlace puede leerla. Tus cambios aparecen unos segundos después de hacerlos."
+          }
+        }
+      }
+    },
+    "Anyone with the link can read it, without an account. Subpages and comments stay private.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquiera con el enlace puede leerla, sin cuenta. Las subpáginas y los comentarios siguen siendo privados."
+          }
+        }
+      }
+    },
+    "Copy Link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar enlace"
+          }
+        }
+      }
+    },
+    "On the web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En la web"
+          }
+        }
+      }
+    },
+    "This page is too big to publish. Remove a few photos and try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta página es demasiado grande para publicarla. Quita algunas fotos y vuelve a intentarlo."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

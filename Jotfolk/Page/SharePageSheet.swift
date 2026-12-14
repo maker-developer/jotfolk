@@ -47,6 +47,8 @@ enum SharingClient {
         "Only its author can change a comment.": String(localized: "Only its author can change a comment."),
         "Only its author or the page's owner can delete a comment.": String(localized: "Only its author or the page's owner can delete a comment."),
         "You can only view this page.": String(localized: "You can only view this page."),
+        "Sign in to publish.": String(localized: "Sign in to publish pages."),
+        "Only the page's owner can publish it.": String(localized: "Only the page's owner can publish it."),
     ]
 
     /// Joins a shared page from a link and opens it once it's here.

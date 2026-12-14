@@ -1,0 +1,30 @@
+// Run with `node test/index.test.mjs` from /web.
+import worker, { clean, titleOf, language, day } from '../src/index.js';
+import assert from 'node:assert/strict';
+const env = { SUPABASE_URL: 'https://x.supabase.co' };
+let calls = [];
+globalThis.fetch = async (url) => {
+  calls.push(url);
+  if (url.includes('aaaaaaaaaaaaaaaaaaaa')) return new Response('<h1 class="title">Fisio &amp; notas</h1>\n<p>Hola<script>alert(1)</script></p><meta http-equiv="refresh" content="0;url=https://evil">', { headers: { 'Last-Modified': 'Mon, 14 Dec 2026 10:00:00 GMT' } });
+  return new Response('{"error":"not_found"}', { status: 400 });
+};
+const get = (p, lang='es-ES,es;q=0.9') => worker.fetch(new Request('https://w.dev' + p, { headers: { 'Accept-Language': lang } }), env);
+let r = await get('/p/aaaaaaaaaaaaaaaaaaaa');
+let t = await r.text();
+assert.equal(r.status, 200);
+assert.match(r.headers.get('content-security-policy'), /default-src 'none'/);
+assert.match(t, /<title>Fisio &amp; notas<\/title>/);
+assert.ok(!t.includes('<script'), 'no script');
+assert.ok(!t.includes('http-equiv'), 'no meta refresh');
+assert.match(t, /Actualizada el 14 de diciembre de 2026 · Publicada con Jotfolk/);
+r = await get('/p/bbbbbbbbbbbbbbbbbbbb', 'en-US'); t = await r.text();
+assert.equal(r.status, 404); assert.match(t, /isn’t published/);
+calls = [];
+r = await get('/p/../../secret'); assert.equal(r.status, 404); assert.equal(calls.length, 0);
+r = await get('/p/AAAAAAAAAAAAAAAAAAAA'); assert.equal(r.status, 404); assert.equal(calls.length, 0);
+r = await worker.fetch(new Request('https://w.dev/p/aaaaaaaaaaaaaaaaaaaa', { method: 'POST', body: 'x' }), env); assert.equal(r.status, 405);
+assert.equal(clean('<SCRIPT >x</script >ok<iframe src=x></iframe><base href=x>'), 'ok');
+assert.equal(titleOf('<p>x</p>'), 'Jotfolk');
+assert.equal(language('en').lang, 'en');
+assert.equal(day('nope', 'es'), '');
+console.log('worker tests ok');

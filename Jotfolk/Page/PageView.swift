@@ -21,6 +21,7 @@ struct PageView: View {
     @State private var isShowingTemplates = false
     @State private var isShowingHistory = false
     @State private var isSharing = false
+    @State private var isPublishing = false
     @State private var isSavingTemplate = false
     @State private var templateName = ""
     /// A PDF or Markdown file of this page, ready to share.
@@ -45,6 +46,8 @@ struct PageView: View {
     private var share: ShareInfo? { AccountSpaces.shared.current?.sync.share(of: page) }
     /// False in a page shared with this account to look at only.
     private var canEdit: Bool { share?.role.canEdit ?? true }
+    /// This account's own page (not one someone else shared with it): only those go on the web.
+    private var isOwnPage: Bool { share?.isMine ?? true }
     /// The top of a page someone else shared with this account.
     private var isSharedWithMeRoot: Bool { share.map { !$0.isMine && $0.rootPage == page.uuid } ?? false }
 
@@ -84,6 +87,10 @@ struct PageView: View {
                     if let sync = AccountSpaces.shared.current?.sync {
                         if case let count = sync.comments.openCount(on: page.uuid), count > 0 {
                             CommentCount(count: count) { editor.commentRequest = .init() }
+                        }
+                        if isOwnPage, sync.published.slugs[page.uuid] != nil {
+                            PublishedMark { isPublishing = true }
+                                .transition(.opacity)
                         }
                         SavedMark(sync: sync)
                     }
@@ -147,6 +154,7 @@ struct PageView: View {
         }
         .onChange(of: page.updatedAt) {
             PageHistoryStore.shared.record(page, repository: repository, force: false)
+            AccountSpaces.shared.current?.sync.published.pageChanged(page, repository: repository)
         }
         .photosPicker(isPresented: $isPickingCoverPhoto, selection: $coverPhotoItem, matching: .images)
         #if os(iOS)
@@ -220,6 +228,9 @@ struct PageView: View {
         }
         .sheet(isPresented: $isShowingHistory) {
             PageHistorySheet(page: page)
+        }
+        .sheet(isPresented: $isPublishing) {
+            PublishPageSheet(page: page)
         }
         .sheet(isPresented: $isSharing) {
             SharePageSheet(page: page)
@@ -489,6 +500,9 @@ struct PageView: View {
 
             Menu {
                 Button { isSharing = true } label: { Label("Share…", glyph: .users) }
+                if isOwnPage {
+                    Button { isPublishing = true } label: { Label("Publish to Web…", glyph: .globe) }
+                }
                 Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
                 if !canEdit {
                     Button { withAnimation(Theme.Motion.quick) { editor.beginFinding() } } label: { Label("Find in Page", glyph: .searchSoft) }

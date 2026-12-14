@@ -61,6 +61,22 @@ struct PageExporterTests {
         #expect(html.contains("data:image/png;base64,AQI="))
     }
 
+    @Test func bodyIsTheDocumentsInside() {
+        let page = repository.createPage(title: "Web")
+        let exporter = PageExporter(page: page)
+        #expect(exporter.bodyHTML.hasPrefix("<h1 class=\"title\">Web</h1>"))
+        #expect(!exporter.bodyHTML.contains("<html>"))
+        #expect(exporter.html.contains(exporter.bodyHTML))
+    }
+
+    @Test func onlyWebLinksBecomeLinks() {
+        #expect(PageExporter.isWebLink("https://example.com"))
+        #expect(PageExporter.isWebLink("HTTP://example.com"))
+        #expect(!PageExporter.isWebLink("javascript:alert(1)"))
+        #expect(!PageExporter.isWebLink("data:text/html,hi"))
+        #expect(!PageExporter.isWebLink(nil))
+    }
+
     @Test func makesSafeFilenames() {
         let page = repository.createPage(title: "Física: tema 1/2")
         #expect(PageExporter(page: page).filename == "Física- tema 1-2")

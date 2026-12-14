@@ -1,0 +1,9 @@
+# The web side of "Publish to Web": shows published pages at /p/<slug>.
+# Deploy from this folder with `npx wrangler deploy`.
+name = "jotfolk-web"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+SUPABASE_URL = "https://xpwcibtudsdzpactqxzl.supabase.co"

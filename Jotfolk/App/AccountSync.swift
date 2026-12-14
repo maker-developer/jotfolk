@@ -32,6 +32,8 @@ final class AccountSync {
     private(set) var shares: [ShareInfo] = []
     /// Comments on the account's pages, and its activity.
     let comments: CommentStore
+    /// The account's pages published to the web.
+    let published = PublishStore()
 
     @ObservationIgnored private let engine: SyncEngine
     @ObservationIgnored private let container: ModelContainer
@@ -131,9 +133,10 @@ final class AccountSync {
     func resume() {
         guard !isStopped else { return }
         syncNow()
-        Task { [comments] in
+        Task { [comments, published] in
             await comments.refreshActivity()
             await comments.refreshCounts()
+            await published.refresh()
         }
         Task {
             let device = await engine.deviceID

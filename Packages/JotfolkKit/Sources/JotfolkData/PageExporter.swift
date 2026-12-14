@@ -140,7 +140,9 @@ public struct PageExporter {
 
     // MARK: - HTML
 
-    public var html: String {
+    /// The page as a piece of HTML (its title, blocks and, for a database, its rows), without
+    /// the document around it: for the PDF, and for the page published to the web.
+    public var bodyHTML: String {
         let blocks = page.orderedBlocks
         let numbers = BlockEditing.listNumbers(blocks.map { BlockEditing.Shape($0.type, indent: $0.indent) })
         var body = "<h1 class=\"title\">\(Self.escape(title))</h1>\n"
@@ -193,7 +195,8 @@ public struct PageExporter {
                 let bookmark = block.bookmark
                 let title = Self.escape(bookmark?.title ?? bookmark?.host ?? "")
                 let url = Self.escape(bookmark?.url ?? "")
-                body += "<div class=\"bookmark\"><a href=\"\(url)\">\(title)</a><br><span class=\"note\">\(url)</span></div>\n"
+                let link = Self.isWebLink(bookmark?.url) ? "<a href=\"\(url)\">\(title)</a>" : title
+                body += "<div class=\"bookmark\">\(link)<br><span class=\"note\">\(url)</span></div>\n"
             case .file, .audio:
                 body += "<p class=\"note\"\(indent)>📎 \(Self.escape(block.asset?.filename ?? ""))</p>\n"
             case .tableOfContents:
@@ -203,7 +206,12 @@ public struct PageExporter {
             case .columns, .columnBreak: break
             }
         }
-        return """
+        if page.kind == .database, let database = databaseTable(page.uuid) { body += Self.tableHTML(database.table) }
+        return body
+    }
+
+    public var html: String {
+        """
         <!DOCTYPE html>
         <html><head><meta charset="utf-8"><style>
         * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -224,7 +232,7 @@ public struct PageExporter {
         .bookmark a { color: #37352F; font-weight: 600; text-decoration: none; }
         .toc { color: #6B6862; margin: 3px 0; }
         </style></head><body>
-        \(body)\(page.kind == .database ? databaseTable(page.uuid).map { Self.tableHTML($0.table) } ?? "" : "")</body></html>
+        \(bodyHTML)</body></html>
         """
     }
 
@@ -289,6 +297,12 @@ public struct PageExporter {
             html += "</tr>\n"
         }
         return html + "</table>\n"
+    }
+
+    /// Only web links become links: never `javascript:` or other schemes.
+    static func isWebLink(_ text: String?) -> Bool {
+        guard let text, let scheme = URL(string: text)?.scheme?.lowercased() else { return false }
+        return scheme == "https" || scheme == "http"
     }
 
     static func escape(_ text: String) -> String {
