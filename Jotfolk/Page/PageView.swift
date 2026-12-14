@@ -226,6 +226,21 @@ struct PageView: View {
         .sheet(isPresented: $isShowingTemplates) {
             TemplatesSheet(page: page)
         }
+        #if DEBUG
+        // Screenshots: `-pageSheet templates|history|share|publish|move` opens that sheet.
+        .onAppear {
+            let arguments = ProcessInfo.processInfo.arguments
+            guard let index = arguments.firstIndex(of: "-pageSheet"), index + 1 < arguments.count else { return }
+            switch arguments[index + 1] {
+            case "templates": isShowingTemplates = true
+            case "history": isShowingHistory = true
+            case "share": isSharing = true
+            case "publish": isPublishing = true
+            case "move": moving = page
+            default: break
+            }
+        }
+        #endif
         .sheet(isPresented: $isShowingHistory) {
             PageHistorySheet(page: page)
         }

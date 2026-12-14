@@ -420,6 +420,8 @@ public enum SampleContent {
                 related.uuid: CellValue(related: rows.map(\.uuid)),
             ])
         }
+        // The exams on a month, so the calendar view has something to show.
+        repository.addView("Exámenes", type: .calendar, to: subjects)
     }
 
     /// A work project's roadmap: tasks with date ranges, shown first as a timeline.

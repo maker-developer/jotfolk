@@ -54,6 +54,20 @@ struct DatabaseView: View {
                     }
                 }
             }
+            #if DEBUG
+            // Screenshots: `-dbView board` picks the first view of that type on full pages,
+            // and `-dbSettings` opens its Filter and Sort sheet.
+            .onAppear {
+                guard !compact else { return }
+                let arguments = ProcessInfo.processInfo.arguments
+                if let index = arguments.firstIndex(of: "-dbView"), index + 1 < arguments.count,
+                   let type = DatabaseViewType(rawValue: arguments[index + 1]),
+                   let match = views.first(where: { $0.type == type }) {
+                    selectedViewID = match.uuid
+                }
+                if arguments.contains("-dbSettings") { isShowingSettings = true }
+            }
+            #endif
             .sheet(isPresented: $isShowingSettings) {
                 if let view {
                     ViewSettingsSheet(database: database, view: view)
