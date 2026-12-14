@@ -8798,6 +8798,266 @@
           }
         }
       }
+    },
+    "Comment": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comentar"
+          }
+        }
+      }
+    },
+    "Comments": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comentarios"
+          }
+        }
+      }
+    },
+    "No comments yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay comentarios"
+          }
+        }
+      }
+    },
+    "Type @ to name someone. They'll see it in their bell.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe @ para mencionar a alguien. Lo verá en su campana."
+          }
+        }
+      }
+    },
+    "Hide Resolved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar resueltos"
+          }
+        }
+      }
+    },
+    "Show %lld Resolved": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar %lld resueltos"
+          }
+        }
+      }
+    },
+    "Reply": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Responder"
+          }
+        }
+      }
+    },
+    "Reopen": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reabrir"
+          }
+        }
+      }
+    },
+    "Resolve": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolver"
+          }
+        }
+      }
+    },
+    "· edited": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· editado"
+          }
+        }
+      }
+    },
+    "Comment deleted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comentario eliminado"
+          }
+        }
+      }
+    },
+    "You can read the comments on this page.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes leer los comentarios de esta página."
+          }
+        }
+      }
+    },
+    "Add a comment": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade un comentario"
+          }
+        }
+      }
+    },
+    "Editing your comment": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editando tu comentario"
+          }
+        }
+      }
+    },
+    "Replying to %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Respondiendo a %@"
+          }
+        }
+      }
+    },
+    "On “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sobre «%@»"
+          }
+        }
+      }
+    },
+    "%lld comments": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld comentarios"
+          }
+        }
+      }
+    },
+    "%@ mentioned you in %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ te mencionó en %@"
+          }
+        }
+      }
+    },
+    "%@ replied in %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ respondió en %@"
+          }
+        }
+      }
+    },
+    "%@ commented on %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ comentó en %@"
+          }
+        }
+      }
+    },
+    "Sign in to comment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión para comentar."
+          }
+        }
+      }
+    },
+    "Write something first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe algo primero."
+          }
+        }
+      }
+    },
+    "That comment is gone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese comentario ya no existe."
+          }
+        }
+      }
+    },
+    "Only its author can change a comment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo quien lo escribió puede cambiar un comentario."
+          }
+        }
+      }
+    },
+    "Only its author or the page's owner can delete a comment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo quien lo escribió o el propietario de la página puede borrar un comentario."
+          }
+        }
+      }
+    },
+    "You can only view this page.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo puedes ver esta página."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

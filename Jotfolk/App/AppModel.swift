@@ -44,6 +44,8 @@ final class AppModel {
     var newPageRequest = 0
     /// A page to open as soon as the layout is ready (set when a reminder is tapped).
     var pendingPageID: UUID?
+    /// A page whose comments should open as soon as it shows (from the bell).
+    var pendingCommentsPageID: UUID?
 
     /// Whether Jot, the assistant, is showing: a side panel on iPad and Mac, a sheet on iPhone.
     var isAssistantPresented = false

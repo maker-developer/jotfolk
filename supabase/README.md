@@ -83,3 +83,13 @@ Lo que sale de una página compartida (el dueño la mueve fuera) queda en `share
 miembros leen `share_feed` (registros y salidas juntos, por `seq`), así su copia desaparece. Los
 cambios de quién está en qué se avisan por el canal en vivo de cada cuenta (evento `shares`), y
 cada página compartida tiene su canal `share:<id>` con los cambios y quién la tiene abierta.
+
+## Comentarios y menciones
+
+Los comentarios viven solo en el servidor (`comments`): cada uno es de una página (y quizá de un
+bloque, con sus palabras de entonces) y puede responder a otro (hilos). Los leen el dueño de la
+página y quienes la tienen compartida; los escriben el dueño, comentaristas y editores, siempre con
+`comment_add`, `comment_edit`, `comment_delete` y `comment_resolve`. Las menciones, respuestas y
+comentarios en tus páginas crean `activity` (la campana de la app) y se avisan al instante por el
+canal de la cuenta (`activity`); cada cambio de comentarios se avisa en el canal de la página
+(`comments`).

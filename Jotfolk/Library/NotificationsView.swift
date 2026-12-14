@@ -14,6 +14,9 @@ struct NotificationsView: View {
     @Query(filter: #Predicate<Block> { $0.typeRaw == "todo" && $0.isChecked == false })
     private var openTodos: [Block]
     @State private var news: [MarketplaceItem] = []
+    /// Mentions and answers, as they were when the bell opened (then marked seen).
+    @State private var activity: [ActivityItem] = []
+    @Environment(\.modelContext) private var modelContext
     @State private var notificationsAllowed = true
 
     /// Open to-dos due today or earlier, soonest first.
@@ -41,7 +44,7 @@ struct NotificationsView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if due.isEmpty && upcoming.isEmpty && news.isEmpty {
+                if due.isEmpty && upcoming.isEmpty && news.isEmpty && activity.isEmpty {
                     empty
                 } else {
                     List {
@@ -51,6 +54,19 @@ struct NotificationsView: View {
                                     Button { openSettings() } label: {
                                         Label("Turn on notifications to get reminders on time", glyph: .bellClassic)
                                             .foregroundStyle(Theme.accent)
+                                    }
+                                }
+                            }
+                            if !activity.isEmpty {
+                                Section("Comments") {
+                                    ForEach(activity.prefix(20)) { item in
+                                        row(glyph: item.kind == .mention ? .atSign : item.kind == .reply ? .reply : .message,
+                                            tint: item.isUnread ? Theme.accent : Theme.graphite,
+                                            title: activityTitle(item),
+                                            detail: (item.excerpt.isEmpty ? "" : "“\(item.excerpt)” · ")
+                                                + item.createdAt.formatted(.relative(presentation: .named))) {
+                                            openComments(item)
+                                        }
                                     }
                                 }
                             }
@@ -110,6 +126,18 @@ struct NotificationsView: View {
             }
         }
         .onAppear {
+            if let comments = AccountSpaces.shared.current?.sync.comments {
+                activity = Array(comments.activity.prefix(20))
+                Task {
+                    await comments.refreshActivity(force: true)
+                    activity = Array(comments.activity.prefix(20)).map { fresh in
+                        var item = fresh
+                        if let shown = activity.first(where: { $0.id == fresh.id }) { item.readAt = shown.readAt }
+                        return item
+                    }
+                    await comments.markRead()
+                }
+            }
             // Keep what was new when the bell opened, then mark it seen.
             if Features.marketplace {
                 news = store.unseenNews
@@ -159,6 +187,23 @@ struct NotificationsView: View {
         .listRowBackground(Theme.paper)
     }
 
+    private func activityTitle(_ item: ActivityItem) -> String {
+        let who = item.actorName.isEmpty ? String(localized: "Someone") : item.actorName
+        let page = item.pageTitle.isEmpty ? String(localized: "Untitled") : item.pageTitle
+        switch item.kind {
+        case .mention: return String(localized: "\(who) mentioned you in \(page)")
+        case .reply: return String(localized: "\(who) replied in \(page)")
+        case .comment: return String(localized: "\(who) commented on \(page)")
+        }
+    }
+
+    /// Opens the page of a comment, with its comments.
+    private func openComments(_ item: ActivityItem) {
+        guard let page = PageRepository(context: modelContext).page(with: item.page), !page.isTrashed else { return }
+        appModel.pendingCommentsPageID = page.uuid
+        open(page)
+    }
+
     private func open(_ page: Page) {
         dismiss()
         appModel.open(page)
@@ -171,7 +216,7 @@ struct NotificationsView: View {
     }
 }
 
-/// How many things the bell has for the person: due to-dos plus unseen news.
+/// How many things the bell has for the person: due to-dos, unseen news and comment activity.
 struct NotificationBadge {
     static func count(todos: [Block], store: MarketplaceStore) -> Int {
         let today = DueDay(.now)
@@ -179,7 +224,8 @@ struct NotificationBadge {
             guard let day = block.dueDay, day <= today, let page = block.page else { return false }
             return !page.isTrashed
         }.count
-        return due + (Features.marketplace ? store.unseenNews.count : 0)
+        let comments = AccountSpaces.shared.current?.sync.comments.unreadCount ?? 0
+        return due + (Features.marketplace ? store.unseenNews.count : 0) + comments
     }
 }
 

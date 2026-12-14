@@ -109,6 +109,10 @@ public enum LiveChannel {
         case changed(device: String)
         /// The account's shared pages changed (added to one, removed, another role...).
         case sharesChanged
+        /// A page's comments changed.
+        case comments(page: UUID?)
+        /// The account has new activity (named in a comment, answered...).
+        case activity
         /// The list of devices here.
         case presenceState(JSONValue)
         /// Devices that came or went.
@@ -131,6 +135,8 @@ public enum LiveChannel {
             switch message.payload["event"]?.stringValue {
             case "changed": return .changed(device: message.payload["payload"]?["device"]?.stringValue ?? "")
             case "shares": return .sharesChanged
+            case "comments": return .comments(page: message.payload["payload"]?["page"]?.stringValue.flatMap(UUID.init(uuidString:)))
+            case "activity": return .activity
             default: return .other
             }
         case "presence_state":

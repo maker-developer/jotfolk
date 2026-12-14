@@ -39,6 +39,13 @@ final class PageEditor {
         var atLocation: Int?
     }
 
+    /// A request to comment on the page, or on one block of it (with its words).
+    struct CommentRequest: Identifiable {
+        let id = UUID()
+        var blockID: UUID?
+        var quote: String = ""
+    }
+
     /// A request to pick a due day on the calendar for a to-do.
     struct DueDateRequest: Identifiable {
         let id = UUID()
@@ -65,6 +72,8 @@ final class PageEditor {
 
     // Sheets the page presents for the editor.
     var linkRequest: LinkRequest?
+    /// Comments to show (the Comments sheet), maybe starting one on a block.
+    var commentRequest: CommentRequest?
     var isPickingPhoto = false
     var isTakingPhoto = false
     var isPickingPDF = false

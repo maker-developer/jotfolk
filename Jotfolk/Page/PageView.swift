@@ -82,6 +82,9 @@ struct PageView: View {
                             .transition(.opacity)
                     }
                     if let sync = AccountSpaces.shared.current?.sync {
+                        if case let count = sync.comments.openCount(on: page.uuid), count > 0 {
+                            CommentCount(count: count) { editor.commentRequest = .init() }
+                        }
                         SavedMark(sync: sync)
                     }
                 }
@@ -130,6 +133,10 @@ struct PageView: View {
         }
         .pullToSync()
         .onAppear {
+            if appModel.pendingCommentsPageID == page.uuid {
+                appModel.pendingCommentsPageID = nil
+                editor.commentRequest = .init()
+            }
             live?.show(page.uuid)
             PageHistoryStore.shared.record(page, repository: repository, force: true)
         }
@@ -216,6 +223,9 @@ struct PageView: View {
         }
         .sheet(isPresented: $isSharing) {
             SharePageSheet(page: page)
+        }
+        .sheet(item: $editor.commentRequest) { request in
+            CommentsSheet(page: page, start: request)
         }
         .alert("Save as Template", isPresented: $isSavingTemplate) {
             TextField("Name", text: $templateName)
@@ -479,6 +489,7 @@ struct PageView: View {
 
             Menu {
                 Button { isSharing = true } label: { Label("Share…", glyph: .users) }
+                Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
                 if !canEdit {
                     Button { withAnimation(Theme.Motion.quick) { editor.beginFinding() } } label: { Label("Find in Page", glyph: .searchSoft) }
                     Menu {

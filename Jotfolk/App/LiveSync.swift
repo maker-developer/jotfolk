@@ -31,6 +31,10 @@ final class LiveSync {
     @ObservationIgnored var onChanged: (() -> Void)?
     /// Called when the account's shared pages changed (added to one, removed...).
     @ObservationIgnored var onSharesChanged: (() -> Void)?
+    /// Called when a page's comments changed (`nil`: some page's).
+    @ObservationIgnored var onComments: ((UUID?) -> Void)?
+    /// Called when the account has new activity.
+    @ObservationIgnored var onActivity: (() -> Void)?
     /// The name others see on shared pages.
     @ObservationIgnored var name: () -> String = { "" }
     /// The shared page a page is in, so it's announced only there.
@@ -238,6 +242,10 @@ final class LiveSync {
             joinShares()
         case .sharesChanged:
             onSharesChanged?()
+        case .comments(let page):
+            onComments?(page)
+        case .activity:
+            onActivity?()
         case .refused(_, let expired):
             if expired {
                 Task { _ = try? await CloudAccount.shared.accessToken(for: userID, force: true) }
@@ -293,7 +301,9 @@ final class LiveSync {
             shareJoins[share] = nil
             joinedShares.remove(share)
             shareRosters[share] = nil
-        case .sharesChanged, .other:
+        case .comments(let page):
+            onComments?(page)
+        case .sharesChanged, .activity, .other:
             break
         }
     }

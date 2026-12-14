@@ -170,6 +170,10 @@ struct EditorToolbar: View {
             Button { editor.moveFocused(by: -1) } label: { Label("Move Up", glyph: .arrowUp) }
             Button { editor.moveFocused(by: 1) } label: { Label("Move Down", glyph: .arrowDown) }
             Button { editor.duplicateFocused() } label: { Label("Duplicate", glyph: .copy) }
+            Button {
+                editor.dismissKeyboard()
+                editor.commentRequest = .init(blockID: block.uuid, quote: String(block.plainText.prefix(200)))
+            } label: { Label("Comment", glyph: .message) }
             Button { editor.beginSelecting(with: block) } label: { Label("Select Blocks", glyph: .lasso) }
             if block.type.hasText {
                 Menu { colorItems } label: { Label("Color", glyph: .highlighter) }

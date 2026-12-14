@@ -41,6 +41,12 @@ enum SharingClient {
         "This link no longer works. Ask for a new one.": String(localized: "This link no longer works. Ask for a new one."),
         "Sign in to open shared pages.": String(localized: "Sign in to open shared pages."),
         "Sign in to share.": String(localized: "Sign in to share pages."),
+        "Sign in to comment.": String(localized: "Sign in to comment."),
+        "Write something first.": String(localized: "Write something first."),
+        "That comment is gone.": String(localized: "That comment is gone."),
+        "Only its author can change a comment.": String(localized: "Only its author can change a comment."),
+        "Only its author or the page's owner can delete a comment.": String(localized: "Only its author or the page's owner can delete a comment."),
+        "You can only view this page.": String(localized: "You can only view this page."),
     ]
 
     /// Joins a shared page from a link and opens it once it's here.

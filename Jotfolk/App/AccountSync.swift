@@ -30,6 +30,8 @@ final class AccountSync {
     let live: LiveSync
     /// The pages this account shares, and those shared with it, as the server last said.
     private(set) var shares: [ShareInfo] = []
+    /// Comments on the account's pages, and its activity.
+    let comments: CommentStore
 
     @ObservationIgnored private let engine: SyncEngine
     @ObservationIgnored private let container: ModelContainer
@@ -60,6 +62,8 @@ final class AccountSync {
         self.container = container
         self.userID = userID
         live = LiveSync(userID: userID)
+        let comments = CommentStore(userID: userID, folder: stateURL.deletingLastPathComponent())
+        self.comments = comments
         let side = SyncSide(
             kind: .conversation,
             pending: { await conversations.pendingRecords() },
@@ -81,6 +85,15 @@ final class AccountSync {
         )
         conversations.onChange = { [weak self] in self?.syncSoon() }
         live.onChanged = { [weak self] in self?.syncNow() }
+        live.onComments = { page in
+            Task {
+                if let page { await comments.refresh(page: page) }
+                await comments.refreshCounts(force: true)
+            }
+        }
+        live.onActivity = {
+            Task { await comments.refreshActivity(force: true) }
+        }
         live.onSharesChanged = { [weak self] in
             self?.sharesStale = true
             self?.syncNow()
@@ -118,6 +131,10 @@ final class AccountSync {
     func resume() {
         guard !isStopped else { return }
         syncNow()
+        Task { [comments] in
+            await comments.refreshActivity()
+            await comments.refreshCounts()
+        }
         Task {
             let device = await engine.deviceID
             if !isStopped { live.start(deviceID: device) }
