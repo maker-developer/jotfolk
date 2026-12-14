@@ -86,6 +86,7 @@ struct PageView: View {
             .frame(maxWidth: .infinity)
             }
         }
+        .pullToSync()
         .photosPicker(isPresented: $isPickingCoverPhoto, selection: $coverPhotoItem, matching: .images)
         #if os(iOS)
         .sheet(item: $exported) { file in

@@ -6448,6 +6448,16 @@
           }
         }
       }
+    },
+    "Done: today's usage is back to zero.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Listo: tu uso de hoy vuelve a cero."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

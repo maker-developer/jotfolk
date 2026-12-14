@@ -75,6 +75,7 @@ struct TodayView: View {
                 }
             }
         }
+        .pullToSync()
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Theme.page)

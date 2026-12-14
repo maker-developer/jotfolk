@@ -274,6 +274,11 @@ final class AssistantModel {
     func send(_ text: String, openPageID: UUID?, context: ModelContext) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isThinking else { return }
+        // Provisional, for development: /reset puts today's usage back to zero.
+        if text.lowercased() == "/reset" {
+            resetUsageForDevelopment()
+            return
+        }
         // Jot is waiting on a question or a permission: the words are the reply to it.
         if pending?.request != nil {
             respond(.typed(text), openPageID: openPageID, context: context)
@@ -284,6 +289,22 @@ final class AssistantModel {
         hasUnsavedChanges = true
         save()
         startAnswer(.question(text), openPageID: openPageID, context: context)
+    }
+
+    /// Provisional, for development: resets today's usage on the server (developer accounts
+    /// only). The exchange shows in the chat but isn't saved. Remove before launch.
+    private func resetUsageForDevelopment() {
+        messages.append(Message(role: .person, text: "/reset"))
+        Task {
+            var reply = Message(role: .jot, text: String(localized: "Done: today's usage is back to zero."))
+            do {
+                try await CloudAccount.shared.resetJotUsage()
+            } catch {
+                reply.text = error.localizedDescription
+                reply.isError = true
+            }
+            messages.append(reply)
+        }
     }
 
     /// Answers what Jot is waiting on, and lets it go on.

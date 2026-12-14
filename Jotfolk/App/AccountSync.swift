@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 import SwiftData
 import JotfolkCore
 import JotfolkData
@@ -121,6 +122,12 @@ final class AccountSync {
         }
     }
 
+    /// Syncs now and waits until it's done (pull to refresh).
+    func refresh() async {
+        syncNow()
+        await running?.value
+    }
+
     private func syncSoon() {
         guard !isStopped else { return }
         soon?.cancel()
@@ -147,6 +154,13 @@ final class AccountSync {
         } catch {
             status = .failed(error.localizedDescription)
         }
+    }
+}
+
+extension View {
+    /// Pull down to sync now: what changed on the account's other devices comes in.
+    func pullToSync() -> some View {
+        refreshable { await AccountSpaces.shared.current?.sync.refresh() }
     }
 }
 

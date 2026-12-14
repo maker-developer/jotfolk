@@ -174,6 +174,19 @@ final class CloudAccount {
         allowance = fresh
     }
 
+    /// Provisional, for development: today's Jot usage back to zero, for accounts marked as
+    /// developers on the server. Remove before launch.
+    func resetJotUsage() async throws {
+        let token = try await accessToken()
+        let (data, response) = try await URLSession.shared.data(for: JotAllowance.developerReset(config, accessToken: token))
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            let message = (try? JSONValue(data: data))?["message"]?.stringValue
+            throw CloudFailure.server(message ?? "HTTP \(status)")
+        }
+        await refreshAllowance()
+    }
+
     // MARK: - Private
 
     private func begin(_ session: CloudSession) {

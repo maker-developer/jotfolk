@@ -44,6 +44,7 @@ struct ConversationsSheet: View {
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
                     }
+                    .pullToSync()
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
                 }

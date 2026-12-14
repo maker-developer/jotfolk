@@ -62,6 +62,7 @@ struct HomeView: View {
             .padding(.bottom, Theme.Space.xxxl)
             .frame(maxWidth: .infinity)
         }
+        .pullToSync()
         .scrollIndicators(.hidden)
         .background(Theme.page)
         .navigationTitle("Home")

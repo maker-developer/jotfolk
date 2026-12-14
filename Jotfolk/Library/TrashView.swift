@@ -45,6 +45,7 @@ struct TrashView: View {
                         Text("Pages in the trash are deleted after 30 days.")
                     }
                 }
+                .pullToSync()
                 .scrollContentBackground(.hidden)
             }
         }

@@ -347,6 +347,14 @@ public struct JotAllowance: Sendable, Equatable {
         return request
     }
 
+    /// Provisional, for development: resets today's usage for a developer account (marked on
+    /// the server). Jot does it when a developer types /reset. Remove before launch.
+    public static func developerReset(_ config: CloudConfig, accessToken: String) -> URLRequest {
+        var request = request(config, accessToken: accessToken)
+        request.url = config.url.appendingPathComponent("rest/v1/rpc/dev_reset_my_jot_usage")
+        return request
+    }
+
     /// How much of today's allowance is used, from 0 to 1.
     public var fractionUsed: Double {
         guard limit > 0 else { return 1 }

@@ -163,6 +163,7 @@ struct SidebarView: View {
                 }
             }
         }
+        .pullToSync()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
