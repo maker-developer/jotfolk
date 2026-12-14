@@ -83,13 +83,13 @@ struct NewRowButton: View {
         }
         .background(Theme.accent, in: .capsule)
         .sheet(isPresented: $isManaging) {
-            TemplatesSheet(database: database, view: view)
+            RowTemplatesSheet(database: database, view: view)
         }
     }
 }
 
 /// A database's row templates: open one to edit it, pick the one "New" uses, copy or delete.
-struct TemplatesSheet: View {
+struct RowTemplatesSheet: View {
     let database: Database
     let view: ViewDefinition?
     @Environment(\.modelContext) private var modelContext
