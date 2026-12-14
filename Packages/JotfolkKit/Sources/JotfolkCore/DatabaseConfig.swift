@@ -33,6 +33,14 @@ public struct PropertyOption: Codable, Hashable, Identifiable, Sendable {
 public struct PropertyConfig: Codable, Equatable, Sendable {
     public var version = 1
     public var options: [PropertyOption] = []
+    /// Formula properties: what to work out, e.g. `prop("Grade") * 2`.
+    public var formula: String?
+    /// Relation properties: the page of the database its rows point to.
+    public var relationTarget: UUID?
+    /// Rollup properties: what to summarise.
+    public var rollup: RollupConfig?
+    /// Unique ID properties: the letters before the number ("TASK" for TASK-12).
+    public var idPrefix: String?
 
     public init(options: [PropertyOption] = []) {
         self.options = options
@@ -67,6 +75,112 @@ public struct PropertyConfig: Codable, Equatable, Sendable {
     }
 }
 
+/// What a rollup summarises: a property of the rows a relation of this database points to.
+public struct RollupConfig: Codable, Equatable, Sendable {
+    /// The relation property of this database.
+    public var relation: UUID
+    /// The property of the related rows (`DatabaseField.title` for their titles).
+    public var property: UUID
+    public var function: RollupFunction
+
+    public init(relation: UUID, property: UUID, function: RollupFunction) {
+        self.relation = relation
+        self.property = property
+        self.function = function
+    }
+}
+
+/// How a rollup summarises the related rows' values.
+public enum RollupFunction: String, CaseIterable, Codable, Sendable {
+    case showOriginal, count, countValues, countUnique, countEmpty
+    case sum, average, median, min, max, range
+    case earliest, latest
+    case percentChecked, percentNotChecked, percentEmpty, percentNotEmpty, percentDone
+
+    /// The result is a share out of 100.
+    public var isPercent: Bool { rawValue.hasPrefix("percent") }
+
+    /// The summaries that make sense for the related property's type (`nil` = titles).
+    public static func available(for type: PropertyType?) -> [RollupFunction] {
+        let counting: [RollupFunction] = [.showOriginal, .count, .countValues, .countUnique, .countEmpty, .percentEmpty, .percentNotEmpty]
+        switch type {
+        case .number, .uniqueID: return counting + [.sum, .average, .median, .min, .max, .range]
+        case .formula, .rollup: return counting + [.sum, .average, .median, .min, .max, .range, .earliest, .latest]
+        case .date, .createdTime, .editedTime: return counting + [.earliest, .latest, .range]
+        case .checkbox: return [.showOriginal, .count, .percentChecked, .percentNotChecked]
+        case .status: return counting + [.percentDone]
+        default: return counting
+        }
+    }
+}
+
+public enum Rollup {
+    /// Summarises the related rows' values of a property.
+    public static func compute(
+        _ function: RollupFunction,
+        values: [CellValue],
+        type: PropertyType?,
+        options: [PropertyOption] = [],
+        calendar: Calendar = .current
+    ) -> FormulaValue {
+        let items = values.map { $0.formulaValue(for: type, options: options) }
+        let filled = items.filter { !$0.isEmpty }
+        let total = Double(values.count)
+        func percent(_ part: Int) -> FormulaValue {
+            values.isEmpty ? .empty : .number((Double(part) / total * 100).rounded())
+        }
+        let numbers = filled.compactMap(\.number)
+        let dates = filled.compactMap(\.date)
+        switch function {
+        case .showOriginal:
+            return .list(filled)
+        case .count:
+            return .number(total)
+        case .countValues:
+            return .number(Double(filled.count))
+        case .countUnique:
+            return .number(Double(Set(filled.map { $0.display() }).count))
+        case .countEmpty:
+            return .number(Double(items.count - filled.count))
+        case .sum:
+            return .number(numbers.reduce(0, +))
+        case .average:
+            return numbers.isEmpty ? .empty : .number(numbers.reduce(0, +) / Double(numbers.count))
+        case .median:
+            guard !numbers.isEmpty else { return .empty }
+            let sorted = numbers.sorted()
+            let middle = sorted.count / 2
+            return .number(sorted.count.isMultiple(of: 2) ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle])
+        case .min:
+            return numbers.min().map(FormulaValue.number) ?? .empty
+        case .max:
+            return numbers.max().map(FormulaValue.number) ?? .empty
+        case .range:
+            if let first = dates.min(), let last = dates.max(), numbers.isEmpty {
+                let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: first), to: calendar.startOfDay(for: last)).day ?? 0
+                return .number(Double(days))
+            }
+            guard let low = numbers.min(), let high = numbers.max() else { return .empty }
+            return .number(high - low)
+        case .earliest:
+            return dates.min().map(FormulaValue.date) ?? .empty
+        case .latest:
+            return dates.max().map(FormulaValue.date) ?? .empty
+        case .percentChecked:
+            return percent(values.filter(\.bool).count)
+        case .percentNotChecked:
+            return percent(values.filter { !$0.bool }.count)
+        case .percentEmpty:
+            return percent(items.count - filled.count)
+        case .percentNotEmpty:
+            return percent(filled.count)
+        case .percentDone:
+            let done = Set(options.filter { $0.group == .done }.map(\.id))
+            return percent(values.filter { value in value.optionIDs.contains { done.contains($0) } }.count)
+        }
+    }
+}
+
 /// What a filter checks.
 public enum FilterOperator: String, CaseIterable, Codable, Sendable {
     case contains, doesNotContain
@@ -86,6 +200,9 @@ public enum FilterOperator: String, CaseIterable, Codable, Sendable {
         case .date: [.equals, .before, .after, .isEmpty, .isNotEmpty]
         case .checkbox: [.checked, .unchecked]
         case .relation: [.isEmpty, .isNotEmpty]
+        case .formula, .rollup: [.contains, .doesNotContain, .equals, .greaterThan, .lessThan, .isEmpty, .isNotEmpty, .checked, .unchecked]
+        case .createdTime, .editedTime: [.equals, .before, .after]
+        case .uniqueID: [.equals, .greaterThan, .lessThan]
         }
     }
 
@@ -166,14 +283,53 @@ public struct CellValue: Equatable, Sendable {
     public var bool = false
     public var optionIDs: [String] = []
     public var url = ""
+    /// Relations: the rows pointed to.
+    public var related: [UUID] = []
+    /// Formulas and rollups: what they work out to (also copied into text, number, date and
+    /// bool, so filters and sorts treat it like any value).
+    public var result: FormulaValue?
 
-    public init(text: String = "", number: Double? = nil, date: Date? = nil, bool: Bool = false, optionIDs: [String] = [], url: String = "") {
+    public init(
+        text: String = "", number: Double? = nil, date: Date? = nil, bool: Bool = false,
+        optionIDs: [String] = [], url: String = "", related: [UUID] = [], result: FormulaValue? = nil
+    ) {
         self.text = text
         self.number = number
         self.date = date
         self.bool = bool
         self.optionIDs = optionIDs
         self.url = url
+        self.related = related
+        self.result = result
+    }
+
+    /// A worked-out value, with its words, number, date and yes/no filled in.
+    public static func computed(_ result: FormulaValue, locale: Locale = .current) -> CellValue {
+        var value = CellValue(text: result.display(locale: locale), result: result)
+        value.number = result.isEmpty ? nil : {
+            if case .text = result { return nil }
+            return result.number
+        }()
+        value.date = result.date
+        if case .bool(let bool) = result { value.bool = bool }
+        return value
+    }
+
+    /// The value as a formula sees it through `prop()`.
+    public func formulaValue(for type: PropertyType?, options: [PropertyOption] = []) -> FormulaValue {
+        switch type {
+        case nil, .text: return .text(text)
+        case .url: return .text(url)
+        case .number, .uniqueID: return number.map(FormulaValue.number) ?? .empty
+        case .date, .createdTime, .editedTime: return date.map(FormulaValue.date) ?? .empty
+        case .checkbox: return .bool(bool)
+        case .select, .status:
+            return optionIDs.first.flatMap { id in options.first { $0.id == id } }.map { .text($0.name) } ?? .empty
+        case .multiSelect:
+            return .list(optionIDs.compactMap { id in options.first { $0.id == id } }.map { .text($0.name) })
+        case .relation, .formula, .rollup:
+            return result ?? .empty
+        }
     }
 
     /// Whether the value is blank for a property type (`nil` = the title).
@@ -184,7 +340,11 @@ public struct CellValue: Equatable, Sendable {
         case .number: number == nil
         case .date: date == nil
         case .checkbox: !bool
-        case .select, .status, .multiSelect, .relation: optionIDs.isEmpty
+        case .select, .status, .multiSelect: optionIDs.isEmpty
+        case .relation: related.isEmpty
+        case .formula, .rollup: (result ?? .empty).isEmpty
+        case .createdTime, .editedTime: date == nil
+        case .uniqueID: number == nil
         }
     }
 
@@ -196,8 +356,12 @@ public struct CellValue: Equatable, Sendable {
         case .number: return number.map { $0.formatted() } ?? ""
         case .date: return date.map { $0.formatted(date: .abbreviated, time: .omitted) } ?? ""
         case .checkbox: return bool ? "✓" : ""
-        case .select, .status, .multiSelect, .relation:
+        case .select, .status, .multiSelect:
             return optionIDs.compactMap { id in options.first { $0.id == id }?.name }.joined(separator: ", ")
+        case .relation, .formula, .rollup, .uniqueID:
+            return text
+        case .createdTime, .editedTime:
+            return date.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? ""
         }
     }
 }
@@ -237,7 +401,7 @@ extension ViewFilter {
             guard let optionID else { return true }
             let hit = value.optionIDs.contains(optionID)
             return op == .doesNotContain ? !hit : hit
-        case .date:
+        case .date, .createdTime, .editedTime:
             guard let date else { return true }
             guard let actual = value.date else { return false }
             switch op {
@@ -247,6 +411,30 @@ extension ViewFilter {
             }
         case .checkbox, .relation:
             return true
+        case .uniqueID:
+            guard let number else { return true }
+            guard let actual = value.number else { return false }
+            switch op {
+            case .greaterThan: return actual > number
+            case .lessThan: return actual < number
+            default: return actual == number
+            }
+        case .formula, .rollup:
+            let needle = text.trimmingCharacters(in: .whitespaces)
+            switch op {
+            case .contains, .doesNotContain:
+                guard !needle.isEmpty else { return true }
+                let found = value.text.localizedStandardContains(needle)
+                return op == .doesNotContain ? !found : found
+            case .greaterThan, .lessThan:
+                guard let number else { return true }
+                guard let actual = value.number else { return false }
+                return op == .greaterThan ? actual > number : actual < number
+            default:
+                if let number, let actual = value.number { return actual == number }
+                guard !needle.isEmpty else { return true }
+                return value.text.compare(needle, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+            }
         }
     }
 }
@@ -262,11 +450,17 @@ extension CellValue {
             return a.url.localizedStandardCompare(b.url)
         case .number:
             return order(a.number ?? 0, b.number ?? 0)
-        case .date:
+        case .date, .createdTime, .editedTime:
             return order(a.date ?? .distantPast, b.date ?? .distantPast)
+        case .uniqueID:
+            return order(a.number ?? 0, b.number ?? 0)
+        case .formula, .rollup, .relation:
+            if let x = a.number, let y = b.number { return order(x, y) }
+            if let x = a.date, let y = b.date { return order(x, y) }
+            return a.text.localizedStandardCompare(b.text)
         case .checkbox:
             return order(a.bool ? 1 : 0, b.bool ? 1 : 0)
-        case .select, .status, .multiSelect, .relation:
+        case .select, .status, .multiSelect:
             func rank(_ value: CellValue) -> Int {
                 guard let first = value.optionIDs.first else { return Int.max }
                 return options.firstIndex { $0.id == first } ?? Int.max

@@ -107,13 +107,93 @@ extension PageRepository {
         }
         context.insert(property)
         property.database = database
+        if type == .uniqueID {
+            // Existing rows are numbered in the order they were made.
+            let rows = (database.rows ?? []).filter { !$0.isDeleted }
+                .sorted { ($0.createdAt, $0.sortKey) < ($1.createdAt, $1.sortKey) }
+            for (index, row) in rows.enumerated() {
+                store(CellValue(number: Double(index + 1)), for: property, in: row)
+            }
+        }
         touch(database)
         return property
     }
 
+    /// Adds a relation to the rows of another database (or of this one).
+    @discardableResult
+    public func addRelation(_ name: String, to database: Database, target: Page) -> PropertyDefinition {
+        let property = addProperty(name, type: .relation, to: database)
+        var config = property.settings
+        config.relationTarget = target.uuid
+        property.settings = config
+        return property
+    }
+
+    /// Renames a property, and the formulas of its database that read it by name.
     public func renameProperty(_ property: PropertyDefinition, to name: String) {
+        let old = property.name
         property.name = name
+        for formula in property.database?.orderedProperties ?? [] where formula.type == .formula {
+            var config = formula.settings
+            if let source = config.formula {
+                let renamed = Formula.renaming(source, property: old, to: name)
+                if renamed != source {
+                    config.formula = renamed
+                    formula.settings = config
+                }
+            }
+        }
         property.database.map(touch)
+    }
+
+    public func setFormula(_ source: String, of property: PropertyDefinition) {
+        var config = property.settings
+        guard config.formula != source else { return }
+        config.formula = source
+        property.settings = config
+        property.database.map(touch)
+    }
+
+    public func setRollup(_ rollup: RollupConfig?, of property: PropertyDefinition) {
+        var config = property.settings
+        guard config.rollup != rollup else { return }
+        config.rollup = rollup
+        property.settings = config
+        property.database.map(touch)
+    }
+
+    public func setIDPrefix(_ prefix: String, of property: PropertyDefinition) {
+        var config = property.settings
+        let cleaned = prefix.trimmingCharacters(in: .whitespaces).uppercased()
+        config.idPrefix = cleaned.isEmpty ? nil : cleaned
+        property.settings = config
+        property.database.map(touch)
+    }
+
+    public func setRelationTarget(_ target: Page, of property: PropertyDefinition) {
+        var config = property.settings
+        guard config.relationTarget != target.uuid else { return }
+        config.relationTarget = target.uuid
+        property.settings = config
+        // Rows of the old target don't belong to the new one.
+        for row in property.database?.rows ?? [] {
+            for value in row.propertyValues ?? [] where value.propertyUUID == property.uuid {
+                value.relatedPageUUIDs = []
+                value.updatedAt = .now
+            }
+        }
+        property.database.map(touch)
+    }
+
+    /// Every database a relation can point to, by title.
+    public func databasePages() -> [Page] {
+        livePages().filter { $0.kind == .database && $0.database != nil }
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    /// The database a relation points to.
+    public func relationTarget(of property: PropertyDefinition) -> Database? {
+        property.settings.relationTarget.flatMap { page(with: $0) }.flatMap { $0.trashedAt == nil ? $0.database : nil }
     }
 
     /// Deletes a property, its values and every filter, sort or grouping that used it.
@@ -179,6 +259,12 @@ extension PageRepository {
         let row = Page(title: title, kind: .row, sortKey: FractionalIndex.key(after: database.liveRows.last?.sortKey))
         context.insert(row)
         row.rowOf = database
+        for property in database.orderedProperties where property.type == .uniqueID {
+            let taken = (database.rows ?? []).compactMap { other in
+                other === row ? nil : (other.propertyValues ?? []).first { $0.propertyUUID == property.uuid && !$0.isDeleted }?.number
+            }
+            store(CellValue(number: (taken.max() ?? 0) + 1), for: property, in: row)
+        }
         for (id, value) in values {
             if let property = database.property(id) {
                 setValue(value, for: property, in: row)
@@ -188,19 +274,137 @@ extension PageRepository {
         return row
     }
 
-    /// A row's value for a property, or for its title with `DatabaseField.title`.
+    /// A row's value for a property, or for its title with `DatabaseField.title`. Formulas,
+    /// rollups, relations, dates of the row and IDs are worked out here.
     public func value(of id: UUID, in row: Page) -> CellValue {
         if id == DatabaseField.title { return CellValue(text: row.title) }
+        if let property = row.rowOf?.property(id), property.type.isComputed || property.type == .relation {
+            var visiting: Set<String> = []
+            return computed(property, in: row, visiting: &visiting)
+        }
+        return storedValue(of: id, in: row)
+    }
+
+    /// Works out a formula for a row before it's saved, for the formula editor.
+    public func evaluateFormula(_ source: String, in row: Page, for property: PropertyDefinition? = nil) -> FormulaValue {
+        guard let database = row.rowOf else { return .empty }
+        var visiting: Set<String> = property.map { ["\($0.uuid)|\(row.uuid)"] } ?? []
+        return formula(source, in: row, database: database, visiting: &visiting)
+    }
+
+    private func storedValue(of id: UUID, in row: Page) -> CellValue {
         guard let stored = (row.propertyValues ?? []).first(where: { $0.propertyUUID == id && !$0.isDeleted }) else {
             return CellValue()
         }
         return CellValue(
             text: stored.text, number: stored.number, date: stored.date, bool: stored.bool,
-            optionIDs: stored.optionIDs, url: stored.url
+            optionIDs: stored.optionIDs, url: stored.url, related: stored.relatedPageUUIDs
         )
     }
 
+    private func computed(_ property: PropertyDefinition, in row: Page, visiting: inout Set<String>) -> CellValue {
+        let config = property.settings
+        switch property.type {
+        case .createdTime:
+            return CellValue(date: row.createdAt)
+        case .editedTime:
+            return CellValue(date: row.updatedAt)
+        case .uniqueID:
+            var value = storedValue(of: property.uuid, in: row)
+            if let number = value.number {
+                let digits = String(Int(number))
+                value.text = config.idPrefix.map { "\($0)-\(digits)" } ?? digits
+            }
+            return value
+        case .relation:
+            let stored = storedValue(of: property.uuid, in: row)
+            let rows = relatedRows(stored.related, of: property)
+            let titles = rows.map(\.title)
+            return CellValue(
+                text: titles.filter { !$0.isEmpty }.joined(separator: ", "),
+                related: rows.map(\.uuid),
+                result: .list(titles.map(FormulaValue.text))
+            )
+        case .formula:
+            let key = "\(property.uuid)|\(row.uuid)"
+            guard visiting.count < 40, visiting.insert(key).inserted else {
+                return CellValue.computed(.error(.circular(property.name)))
+            }
+            defer { visiting.remove(key) }
+            guard let database = row.rowOf else { return CellValue() }
+            return CellValue.computed(formula(config.formula ?? "", in: row, database: database, visiting: &visiting))
+        case .rollup:
+            let key = "\(property.uuid)|\(row.uuid)"
+            guard visiting.count < 40, visiting.insert(key).inserted else {
+                return CellValue.computed(.error(.circular(property.name)))
+            }
+            defer { visiting.remove(key) }
+            guard let rollup = config.rollup, let relation = row.rowOf?.property(rollup.relation), relation.type == .relation else {
+                return CellValue()
+            }
+            let related = relatedRows(storedValue(of: relation.uuid, in: row).related, of: relation)
+            let target = relationTarget(of: relation)
+            let targetProperty = rollup.property == DatabaseField.title ? nil : target?.property(rollup.property)
+            if rollup.property != DatabaseField.title, targetProperty == nil { return CellValue() }
+            let values = related.map { other -> CellValue in
+                guard let targetProperty else { return CellValue(text: other.title) }
+                if targetProperty.type.isComputed || targetProperty.type == .relation {
+                    return computed(targetProperty, in: other, visiting: &visiting)
+                }
+                return storedValue(of: targetProperty.uuid, in: other)
+            }
+            let result = Rollup.compute(rollup.function, values: values, type: targetProperty?.type, options: targetProperty?.settings.options ?? [])
+            var value = CellValue.computed(result)
+            if rollup.function.isPercent, let number = result.number {
+                value.text = (number / 100).formatted(.percent.precision(.fractionLength(0...1)))
+            }
+            return value
+        default:
+            return storedValue(of: property.uuid, in: row)
+        }
+    }
+
+    /// The live rows a relation's ids point to, in the order they were picked.
+    private func relatedRows(_ ids: [UUID], of property: PropertyDefinition) -> [Page] {
+        guard !ids.isEmpty, let target = relationTarget(of: property) else { return [] }
+        let rows = Dictionary(target.liveRows.map { ($0.uuid, $0) }, uniquingKeysWith: { a, _ in a })
+        return ids.compactMap { rows[$0] }
+    }
+
+    private func formula(_ source: String, in row: Page, database: Database, visiting: inout Set<String>) -> FormulaValue {
+        let node: FormulaNode
+        switch Formula.parse(source) {
+        case .success(let parsed): node = parsed
+        case .failure(.empty): return .empty
+        case .failure(let error): return .error(error)
+        }
+        let properties = database.orderedProperties
+        var values: [String: FormulaValue] = [:]
+        // Only the properties the formula reads are worked out.
+        for name in node.properties {
+            if let property = properties.first(where: { $0.name == name }) {
+                let value = property.type.isComputed || property.type == .relation
+                    ? computed(property, in: row, visiting: &visiting)
+                    : storedValue(of: property.uuid, in: row)
+                values[name] = value.formulaValue(for: property.type, options: property.settings.options)
+            } else if Self.titleNames.contains(name.lowercased()) {
+                values[name] = .text(row.title)
+            }
+        }
+        let read = values
+        let context = FormulaContext { read[$0] }
+        return Formula.evaluate(node, in: context)
+    }
+
+    /// What `prop()` calls a row's title when no property has that name.
+    private static let titleNames: Set<String> = ["name", "nombre", "title", "título", "titulo"]
+
     public func setValue(_ value: CellValue, for property: PropertyDefinition, in row: Page) {
+        guard !property.type.isComputed else { return }
+        store(value, for: property, in: row)
+    }
+
+    private func store(_ value: CellValue, for property: PropertyDefinition, in row: Page) {
         let stored: PropertyValue
         if let existing = (row.propertyValues ?? []).first(where: { $0.propertyUUID == property.uuid && !$0.isDeleted }) {
             stored = existing
@@ -209,13 +413,15 @@ extension PageRepository {
             context.insert(stored)
             stored.row = row
         }
-        stored.text = value.text
+        // Relations and IDs keep only their ids and number; their words are worked out.
+        stored.text = property.type == .relation || property.type == .uniqueID ? "" : value.text
         stored.number = value.number
         stored.date = value.date
         stored.bool = value.bool
         stored.optionIDs = property.type == .select || property.type == .status
             ? Array(value.optionIDs.prefix(1)) : value.optionIDs
         stored.url = value.url
+        stored.relatedPageUUIDs = value.related
         stored.updatedAt = .now
         row.updatedAt = .now
         row.rowOf.map(touch)
@@ -326,7 +532,7 @@ extension PageRepository {
 
     /// The database's rows as a table (title, then each property), for export.
     public func tableContent(of database: Database, titleColumn: String = "Name") -> TableContent {
-        let properties = Array(database.orderedProperties.filter { $0.type != .relation }.prefix(TableContent.maxColumns - 1))
+        let properties = Array(database.orderedProperties.prefix(TableContent.maxColumns - 1))
         var rows = [[titleColumn] + properties.map(\.name)]
         for row in database.liveRows.prefix(TableContent.maxRows - 1) {
             rows.append([row.title] + properties.map { value(of: $0.uuid, in: row).display(for: $0.type, options: $0.settings.options) })

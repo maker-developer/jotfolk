@@ -7,16 +7,28 @@ import JotfolkDesign
 struct RowProperties: View {
     let row: Page
     let database: Database
+    @State private var editing: PropertyDefinition?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            ForEach(database.orderedProperties.filter { $0.type != .relation }) { property in
+            ForEach(database.orderedProperties) { property in
                 HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-                    Label(verbatim: property.name, glyph: property.type.glyph)
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.graphite)
-                        .lineLimit(1)
-                        .frame(width: 130, alignment: .leading)
+                    Group {
+                        if property.type.hasSettings {
+                            // Formulas, rollups, relations and IDs open their settings from here.
+                            Button { editing = property } label: {
+                                Label(verbatim: property.name, glyph: property.type.glyph)
+                                    .contentShape(.rect)
+                            }
+                            .buttonStyle(.pressable)
+                        } else {
+                            Label(verbatim: property.name, glyph: property.type.glyph)
+                        }
+                    }
+                    .font(.jfSecondary)
+                    .foregroundStyle(Theme.graphite)
+                    .lineLimit(1)
+                    .frame(width: 130, alignment: .leading)
                     PropertyValueEditor(property: property, row: row)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -33,6 +45,9 @@ struct RowProperties: View {
         }
         .padding(.bottom, Theme.Space.s)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+        .sheet(item: $editing) { property in
+            PropertySettingsSheet(property: property, row: row)
+        }
     }
 }
 

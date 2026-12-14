@@ -22,7 +22,7 @@ struct ViewSettingsSheet: View {
     /// The title, then every property, as things a filter or sort can use.
     private var fields: [(id: UUID, name: String, type: PropertyType?)] {
         [(DatabaseField.title, String(localized: "Name"), nil)]
-            + database.orderedProperties.filter { $0.type != .relation }.map { ($0.uuid, $0.name, $0.type) }
+            + database.orderedProperties.map { ($0.uuid, $0.name, $0.type) }
     }
 
     private func field(_ id: UUID) -> (id: UUID, name: String, type: PropertyType?)? {
@@ -243,6 +243,28 @@ private struct FilterRow: View {
             }
         case .checkbox, .relation:
             EmptyView()
+        case .createdTime, .editedTime:
+            DatePicker("Date", selection: Binding(get: { filter.date ?? .now }, set: { date in change { $0.date = date } }), displayedComponents: .date)
+        case .uniqueID:
+            TextField("Value", value: Binding(get: { filter.number }, set: { number in change { $0.number = number } }), format: .number)
+                #if os(iOS)
+                .keyboardType(.decimalPad)
+                #endif
+        case .formula, .rollup:
+            if filter.op == .greaterThan || filter.op == .lessThan {
+                TextField("Value", value: Binding(get: { filter.number }, set: { number in change { $0.number = number } }), format: .number)
+                    #if os(iOS)
+                    .keyboardType(.decimalPad)
+                    #endif
+            } else {
+                // Words, or a number when it reads as one ("is 7").
+                TextField("Value", text: Binding(get: { filter.text }, set: { text in
+                    change {
+                        $0.text = text
+                        $0.number = filter.op == .equals ? Double(text.replacingOccurrences(of: ",", with: ".")) : nil
+                    }
+                }))
+            }
         }
     }
 }

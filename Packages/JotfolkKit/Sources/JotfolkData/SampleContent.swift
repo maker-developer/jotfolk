@@ -19,6 +19,7 @@ public enum SampleContent {
     static let repeatsKey = "jotfolk.didSeedSamples.repeats.v1"
     static let canvasKey = "jotfolk.didSeedSamples.canvas.v1"
     static let assistantKey = "jotfolk.didSeedSamples.assistant.v1"
+    static let studyPlanKey = "jotfolk.didSeedSamples.studyPlan.v1"
 
     enum IDs {
         static let start = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000101")!
@@ -31,9 +32,10 @@ public enum SampleContent {
         static let repeats = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000108")!
         static let handNotes = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000109")!
         static let assistant = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010A")!
+        static let studyPlan = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010B")!
 
         /// Every sample that starts a tree of pages.
-        static let all = [start, medicine, work, week, classTasks, launchTasks, reminders, repeats, handNotes, assistant]
+        static let all = [start, medicine, work, week, classTasks, launchTasks, reminders, repeats, handNotes, assistant, studyPlan]
     }
 
     /// Creates the sample pages once per install, then any add-on samples this install
@@ -83,6 +85,13 @@ public enum SampleContent {
                 seedAssistant(using: repository)
             }
             defaults.set(true, forKey: assistantKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: studyPlanKey) {
+            if repository.page(with: IDs.studyPlan) == nil {
+                seedStudyPlan(using: repository, today: .now)
+            }
+            defaults.set(true, forKey: studyPlanKey)
             changed = true
         }
         if changed { try? context.save() }
@@ -314,6 +323,76 @@ public enum SampleContent {
         w.add(.bulleted, "Cloudflare pide dos cosas: un token de Workers AI y el ID de tu cuenta. Los dos están en Workers AI › Use REST API.", marks: [("Cloudflare", .bold)])
         w.add(.bulleted, "Su plan gratis da 10.000 Neurons al día. Con GLM 4.7 Flash, el modelo de Jot ahí, alcanzan para unas cien preguntas, según lo largas que sean. Se renuevan a medianoche UTC.")
         w.add(.paragraph, "Jot no escribe por su cuenta: solo responde a lo que le pides.")
+    }
+
+    // MARK: - Study plan
+
+    /// Two related databases that show formulas, a relation, rollups and IDs: subjects with
+    /// their exam, the topics of each, how much is done and how many days are left.
+    @MainActor
+    static func seedStudyPlan(using repository: PageRepository, today: Date, calendar: Calendar = .current) {
+        let page = repository.createPage(title: "Plan de estudio", icon: "target", uuid: IDs.studyPlan)
+        repository.setFavorite(page, true)
+        let names = DatabaseNames(
+            status: "Estado", notStarted: "Sin empezar", inProgress: "En curso", done: "Hecho",
+            date: "Examen", table: "Tabla", board: "Tablero"
+        )
+
+        let w = Writer(page: page, repository: repository)
+        w.add(.callout, "Las asignaturas leen sus temas: el progreso, las horas y los días al examen se calculan solos. Marca un tema como Hecho y mira cómo cambia su asignatura.", marks: [("Hecho", .bold)])
+        w.add(.paragraph, "Toca el nombre de una columna › Editar fórmula para ver cómo está hecha.", marks: [("Editar fórmula", .bold)])
+
+        // Topics.
+        w.add(.heading2, "Temas")
+        let (_, topicsPage) = repository.insertDatabase(in: page, after: page.orderedBlocks.last, names: names)
+        repository.rename(topicsPage, to: "Temas")
+        guard let topics = topicsPage.database, let topicStatus = topics.orderedProperties.first(where: { $0.type == .status }) else { return }
+        for property in topics.orderedProperties where property.type == .date { repository.deleteProperty(property) }
+        let id = repository.addProperty("ID", type: .uniqueID, to: topics)
+        repository.setIDPrefix("TEMA", of: id)
+        let hours = repository.addProperty("Horas", type: .number, to: topics)
+        let options = topicStatus.settings.options
+        func status(_ group: StatusGroup) -> CellValue {
+            CellValue(optionIDs: options.first { $0.group == group }.map { [$0.id] } ?? [])
+        }
+        func topic(_ title: String, _ group: StatusGroup, _ time: Double) -> Page {
+            repository.addRow(to: topics, title: title, values: [topicStatus.uuid: status(group), hours.uuid: CellValue(number: time)])
+        }
+        let physiology = [
+            topic("Ciclo cardíaco", .done, 6), topic("Potencial de acción", .inProgress, 4), topic("Regulación de la presión", .toDo, 5),
+        ]
+        let anatomy = [topic("Miembro superior", .done, 8), topic("Miembro inferior", .inProgress, 7)]
+        let biochemistry = [topic("Ciclo de Krebs", .done, 3), topic("Glucólisis", .toDo, 3), topic("β-oxidación", .toDo, 4)]
+
+        // Subjects.
+        w.add(.heading2, "Asignaturas")
+        let (_, subjectsPage) = repository.insertDatabase(in: page, after: page.orderedBlocks.last, names: names)
+        repository.rename(subjectsPage, to: "Asignaturas")
+        guard let subjects = subjectsPage.database, let exam = subjects.orderedProperties.first(where: { $0.type == .date }) else { return }
+        for property in subjects.orderedProperties where property.type == .status { repository.deleteProperty(property) }
+        // A board needs a status; the subjects only need the table.
+        for view in subjects.orderedViews where view.type == .board { repository.deleteView(view) }
+        let related = repository.addRelation("Temas", to: subjects, target: topicsPage)
+        let progress = repository.addProperty("Progreso", type: .rollup, to: subjects)
+        repository.setRollup(RollupConfig(relation: related.uuid, property: topicStatus.uuid, function: .percentDone), of: progress)
+        let studyHours = repository.addProperty("Horas", type: .rollup, to: subjects)
+        repository.setRollup(RollupConfig(relation: related.uuid, property: hours.uuid, function: .sum), of: studyHours)
+        let days = repository.addProperty("Días al examen", type: .formula, to: subjects)
+        repository.setFormula("dateBetween(prop(\"Examen\"), today(), \"days\")", of: days)
+        let advice = repository.addProperty("Ritmo", type: .formula, to: subjects)
+        repository.setFormula(
+            "if(empty(prop(\"Examen\")), \"\", if(prop(\"Días al examen\") <= 7 and prop(\"Progreso\") < 80, \"Repasar ya\", \"En marcha\"))",
+            of: advice
+        )
+        func day(_ offset: Int) -> Date {
+            calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: today)) ?? today
+        }
+        for (title, offset, rows) in [("Fisiología", 12, physiology), ("Anatomía", 5, anatomy), ("Bioquímica", 26, biochemistry)] {
+            repository.addRow(to: subjects, title: title, values: [
+                exam.uuid: CellValue(date: day(offset)),
+                related.uuid: CellValue(related: rows.map(\.uuid)),
+            ])
+        }
     }
 
     // MARK: - Medicine

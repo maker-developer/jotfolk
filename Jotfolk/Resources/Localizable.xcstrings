@@ -7078,6 +7078,756 @@
           }
         }
       }
+    },
+    "Rollup": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rollup"
+          }
+        }
+      }
+    },
+    "Created Time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha de creación"
+          }
+        }
+      }
+    },
+    "Last Edited": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Última edición"
+          }
+        }
+      }
+    },
+    "ID": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID"
+          }
+        }
+      }
+    },
+    "Created": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creado"
+          }
+        }
+      }
+    },
+    "Advanced": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avanzadas"
+          }
+        }
+      }
+    },
+    "%@ (this database)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (esta base de datos)"
+          }
+        }
+      }
+    },
+    "Error": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error"
+          }
+        }
+      }
+    },
+    "Yes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sí"
+          }
+        }
+      }
+    },
+    "No": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No"
+          }
+        }
+      }
+    },
+    "+%lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%lld"
+          }
+        }
+      }
+    },
+    "Linked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlazadas"
+          }
+        }
+      }
+    },
+    "New “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nueva «%@»"
+          }
+        }
+      }
+    },
+    "Search or Add": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar o añadir"
+          }
+        }
+      }
+    },
+    "Functions": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funciones"
+          }
+        }
+      }
+    },
+    "Operators: + - * / ^, comparisons like >= and ==, and, or, not.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Operadores: + - * / ^, comparaciones como >= y ==, and, or, not."
+          }
+        }
+      }
+    },
+    "For example: if(prop(\"Grade\") >= 5, \"Pass\", \"Fail\")": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ejemplo: if(prop(\"Nota\") >= 5, \"Aprobado\", \"Suspenso\")"
+          }
+        }
+      }
+    },
+    "For “%@”:": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para «%@»:"
+          }
+        }
+      }
+    },
+    "Add a row to see the result.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade una fila para ver el resultado."
+          }
+        }
+      }
+    },
+    "One value or another, depending on a test.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un valor u otro, según una condición."
+          }
+        }
+      }
+    },
+    "The value of the first test that holds.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El valor de la primera condición que se cumple."
+          }
+        }
+      }
+    },
+    "Combine tests.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Combina condiciones."
+          }
+        }
+      }
+    },
+    "Whether a value is blank.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si un valor está vacío."
+          }
+        }
+      }
+    },
+    "Rounds, to a number of decimals.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redondea, con los decimales que digas."
+          }
+        }
+      }
+    },
+    "Add up, average or pick the extremes.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suma, media, mínimo o máximo."
+          }
+        }
+      }
+    },
+    "Other arithmetic.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más cálculos."
+          }
+        }
+      }
+    },
+    "Today's date, or this moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fecha de hoy, o este momento."
+          }
+        }
+      }
+    },
+    "Time from b to a, in days, weeks, months or years.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiempo de b hasta a, en días, semanas, meses o años."
+          }
+        }
+      }
+    },
+    "A date moved forward (dateSubtract moves it back).": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una fecha más adelante (dateSubtract la lleva atrás)."
+          }
+        }
+      }
+    },
+    "Parts of a date (weekday: 1 is Monday).": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partes de una fecha (weekday: 1 es lunes)."
+          }
+        }
+      }
+    },
+    "A date written the way you want.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una fecha escrita como quieras."
+          }
+        }
+      }
+    },
+    "Put texts together.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Une textos."
+          }
+        }
+      }
+    },
+    "Whether a text or list has something.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si un texto o una lista contiene algo."
+          }
+        }
+      }
+    },
+    "Count letters or change their case.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta letras o cambia mayúsculas."
+          }
+        }
+      }
+    },
+    "Swap words.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia unas palabras por otras."
+          }
+        }
+      }
+    },
+    "Part of a text.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un trozo de texto."
+          }
+        }
+      }
+    },
+    "Turn values into text or numbers.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convierte valores en texto o números."
+          }
+        }
+      }
+    },
+    "Write a formula.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe una fórmula."
+          }
+        }
+      }
+    },
+    "The formula ends too soon: a bracket or value is missing.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fórmula acaba antes de tiempo: falta un paréntesis o un valor."
+          }
+        }
+      }
+    },
+    "“%@” isn't expected there.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» no va ahí."
+          }
+        }
+      }
+    },
+    "A text in quotes isn't closed.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta cerrar unas comillas."
+          }
+        }
+      }
+    },
+    "There's no function called “%@”.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay ninguna función llamada «%@»."
+          }
+        }
+      }
+    },
+    "There's no property called “%@”.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay ninguna propiedad llamada «%@»."
+          }
+        }
+      }
+    },
+    "“%@” got the wrong values.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» recibió valores que no encajan."
+          }
+        }
+      }
+    },
+    "Division by zero.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "División entre cero."
+          }
+        }
+      }
+    },
+    "A number was expected.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se esperaba un número."
+          }
+        }
+      }
+    },
+    "“%@” isn't a unit of time (days, weeks, months, years…).": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» no es una unidad de tiempo (days, weeks, months, years, días, semanas…)."
+          }
+        }
+      }
+    },
+    "“%@” ends up using itself.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» acaba usándose a sí misma."
+          }
+        }
+      }
+    },
+    "A rollup summarises the rows a relation points to. Add a relation to this database first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un rollup resume las filas a las que apunta una relación. Añade antes una relación a esta base de datos."
+          }
+        }
+      }
+    },
+    "Property": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Propiedad"
+          }
+        }
+      }
+    },
+    "Calculate": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calcular"
+          }
+        }
+      }
+    },
+    "Summarises the rows of “%@” linked by %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume las filas de «%1$@» enlazadas en %2$@."
+          }
+        }
+      }
+    },
+    "Show Original": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar original"
+          }
+        }
+      }
+    },
+    "Count All": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contar todo"
+          }
+        }
+      }
+    },
+    "Count Values": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contar valores"
+          }
+        }
+      }
+    },
+    "Count Unique": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contar únicos"
+          }
+        }
+      }
+    },
+    "Count Empty": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contar vacíos"
+          }
+        }
+      }
+    },
+    "Sum": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suma"
+          }
+        }
+      }
+    },
+    "Average": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media"
+          }
+        }
+      }
+    },
+    "Median": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mediana"
+          }
+        }
+      }
+    },
+    "Min": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mínimo"
+          }
+        }
+      }
+    },
+    "Max": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Máximo"
+          }
+        }
+      }
+    },
+    "Range": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rango"
+          }
+        }
+      }
+    },
+    "Earliest Date": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha más antigua"
+          }
+        }
+      }
+    },
+    "Latest Date": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fecha más reciente"
+          }
+        }
+      }
+    },
+    "Percent Checked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "% marcadas"
+          }
+        }
+      }
+    },
+    "Percent Not Checked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "% sin marcar"
+          }
+        }
+      }
+    },
+    "Percent Empty": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "% vacías"
+          }
+        }
+      }
+    },
+    "Percent Not Empty": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "% con valor"
+          }
+        }
+      }
+    },
+    "Percent Done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "% hecho"
+          }
+        }
+      }
+    },
+    "Changing the database clears the rows already linked.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al cambiar de base de datos se quitan las filas ya enlazadas."
+          }
+        }
+      }
+    },
+    "Prefix": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prefijo"
+          }
+        }
+      }
+    },
+    "Each row gets the next number, for good: %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada fila recibe el número siguiente, para siempre: %@."
+          }
+        }
+      }
+    },
+    "Edit Formula…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar fórmula…"
+          }
+        }
+      }
+    },
+    "Edit Property…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar propiedad…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

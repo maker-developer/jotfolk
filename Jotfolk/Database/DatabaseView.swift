@@ -201,6 +201,7 @@ struct DatabaseTable: View {
     @State private var renaming: PropertyDefinition?
     @State private var propertyName = ""
     @State private var confirmingDelete: PropertyDefinition?
+    @State private var editing: PropertyDefinition?
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
     private static let titleWidth: CGFloat = 220
@@ -249,6 +250,9 @@ struct DatabaseTable: View {
         } message: {
             Text("Its values in every row are deleted too.")
         }
+        .sheet(item: $editing) { property in
+            PropertySettingsSheet(property: property)
+        }
     }
 
     private func headerRow(_ properties: [PropertyDefinition]) -> some View {
@@ -289,6 +293,11 @@ struct DatabaseTable: View {
     @ViewBuilder
     private func propertyMenu(_ property: PropertyDefinition) -> some View {
         Button { propertyName = property.name; renaming = property } label: { Label("Rename", glyph: .pencil) }
+        if property.type.hasSettings {
+            Button { editing = property } label: {
+                Label(property.type == .formula ? "Edit Formula…" : "Edit Property…", glyph: property.type.glyph)
+            }
+        }
         if let view {
             Button {
                 sort(by: property, ascending: true, in: view)
@@ -517,6 +526,24 @@ struct CardValue: View {
             let options = value.optionIDs.compactMap { property.settings.option($0) }
             HStack(spacing: 4) {
                 ForEach(options) { OptionChip(option: $0, isStatus: property.type == .status) }
+            }
+        case .formula, .rollup:
+            if case .bool(let yes)? = value.result {
+                if yes {
+                    Label(verbatim: property.name, glyph: .checkSquare)
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                }
+            } else {
+                ComputedCell(property: property, value: value, compact: true)
+            }
+        case .relation:
+            HStack(spacing: 4) {
+                if case .list(let items)? = value.result {
+                    ForEach(Array(items.prefix(3).enumerated()), id: \.offset) { _, item in
+                        RelatedChip(title: item.display())
+                    }
+                }
             }
         case .checkbox:
             Label(verbatim: property.name, glyph: .checkSquare)

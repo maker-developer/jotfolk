@@ -21,6 +21,11 @@ extension DatabaseNames {
 extension PropertyType {
     /// The types offered when adding a property.
     static let offered: [PropertyType] = [.text, .number, .status, .select, .multiSelect, .date, .checkbox, .url]
+    /// Types worked out by the app, offered in their own section.
+    static let advanced: [PropertyType] = [.relation, .formula, .rollup, .createdTime, .editedTime, .uniqueID]
+
+    /// Types with settings of their own (a formula, a target, a prefix).
+    var hasSettings: Bool { [.formula, .rollup, .relation, .uniqueID].contains(self) }
 
     var title: LocalizedStringKey {
         switch self {
@@ -33,6 +38,11 @@ extension PropertyType {
         case .checkbox: "Checkbox"
         case .relation: "Relation"
         case .url: "URL"
+        case .formula: "Formula"
+        case .rollup: "Rollup"
+        case .createdTime: "Created Time"
+        case .editedTime: "Last Edited"
+        case .uniqueID: "ID"
         }
     }
 
@@ -47,6 +57,11 @@ extension PropertyType {
         case .checkbox: String(localized: "Checkbox")
         case .relation: String(localized: "Relation")
         case .url: String(localized: "URL")
+        case .formula: String(localized: "Formula")
+        case .rollup: String(localized: "Rollup")
+        case .createdTime: String(localized: "Created")
+        case .editedTime: String(localized: "Last Edited")
+        case .uniqueID: String(localized: "ID")
         }
     }
 
@@ -61,6 +76,11 @@ extension PropertyType {
         case .checkbox: .checkSquare
         case .relation: .arrowRight
         case .url: .link
+        case .formula: .function
+        case .rollup: .sigma
+        case .createdTime: .clock
+        case .editedTime: .history
+        case .uniqueID: .hash
         }
     }
 
@@ -68,7 +88,8 @@ extension PropertyType {
     var columnWidth: CGFloat {
         switch self {
         case .checkbox: 96
-        case .number: 110
+        case .number, .uniqueID: 110
+        case .relation, .formula: 190
         case .text, .url, .multiSelect: 190
         default: 150
         }
@@ -183,7 +204,22 @@ struct PropertyValueEditor: View {
             case .checkbox: checkbox
             case .status, .select: singleSelect
             case .multiSelect: multiSelect
-            case .relation: empty
+            case .relation: RelationCell(property: property, row: row, compact: compact)
+            case .formula, .rollup: ComputedCell(property: property, value: value, compact: compact)
+            case .createdTime, .editedTime:
+                if let date = value.date {
+                    Text(date, format: .dateTime.day().month(.abbreviated).hour().minute())
+                        .font(compact ? .jfSecondary : .jfBody)
+                        .foregroundStyle(Theme.graphite)
+                        .lineLimit(1)
+                } else {
+                    empty
+                }
+            case .uniqueID:
+                Text(value.text.isEmpty ? "—" : value.text)
+                    .font((compact ? Font.jfSecondary : Font.jfBody).monospacedDigit())
+                    .foregroundStyle(Theme.graphite)
+                    .lineLimit(1)
             }
         }
         .alert("New Option", isPresented: $isAddingOption) {
@@ -415,30 +451,62 @@ extension StatusGroup {
     }
 }
 
-/// The + menu that adds a property of any type.
+/// The + menu that adds a property of any type. A relation asks which database it points
+/// to; a formula, a rollup and an ID open their settings once added.
 struct AddPropertyMenu<Label: View>: View {
     let database: Database
     var onAdd: ((PropertyDefinition) -> Void)?
     @ViewBuilder let label: () -> Label
     @Environment(\.modelContext) private var modelContext
+    @State private var editing: PropertyDefinition?
+
+    private var repository: PageRepository { PageRepository(context: modelContext) }
 
     var body: some View {
         Menu {
             ForEach(PropertyType.offered, id: \.self) { type in
-                Button {
-                    let repository = PageRepository(context: modelContext)
-                    let name = uniqueName(type.defaultName)
-                    let property = withAnimation(Theme.Motion.quick) {
-                        repository.addProperty(name, type: type, to: database, names: .localized)
+                Button { add(type) } label: { SwiftUI.Label(type.title, glyph: type.glyph) }
+            }
+            Section("Advanced") {
+                let targets = repository.databasePages()
+                Menu {
+                    ForEach(targets) { target in
+                        Button {
+                            let property = withAnimation(Theme.Motion.quick) {
+                                repository.addRelation(uniqueName(target.displayTitle), to: database, target: target)
+                            }
+                            onAdd?(property)
+                        } label: {
+                            SwiftUI.Label {
+                                Text(verbatim: target.uuid == database.hostPage?.uuid
+                                     ? String(localized: "\(target.displayTitle) (this database)") : target.displayTitle)
+                            } icon: {
+                                Glyph.layoutList.image
+                            }
+                        }
                     }
-                    onAdd?(property)
                 } label: {
-                    SwiftUI.Label(type.title, glyph: type.glyph)
+                    SwiftUI.Label(PropertyType.relation.title, glyph: PropertyType.relation.glyph)
+                }
+                ForEach(PropertyType.advanced.filter { $0 != .relation }, id: \.self) { type in
+                    Button { add(type) } label: { SwiftUI.Label(type.title, glyph: type.glyph) }
                 }
             }
         } label: {
             label()
         }
+        .sheet(item: $editing) { property in
+            PropertySettingsSheet(property: property)
+        }
+    }
+
+    private func add(_ type: PropertyType) {
+        let name = uniqueName(type.defaultName)
+        let property = withAnimation(Theme.Motion.quick) {
+            repository.addProperty(name, type: type, to: database, names: .localized)
+        }
+        onAdd?(property)
+        if type == .formula || type == .rollup { editing = property }
     }
 
     private func uniqueName(_ base: String) -> String {

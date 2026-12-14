@@ -748,7 +748,7 @@ extension NotionImport.Column {
             return CellValue(optionIDs: [text])
         case .multiSelect:
             return CellValue(optionIDs: ColumnGuess.split(text))
-        case .text, .relation:
+        case .text, .relation, .formula, .rollup, .createdTime, .editedTime, .uniqueID:
             return CellValue(text: text)
         }
     }
