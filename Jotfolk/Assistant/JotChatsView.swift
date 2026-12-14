@@ -66,7 +66,7 @@ struct JotChatsView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { startNew() } label: {
-                    Glyph.plus.image(size: Theme.Icon.l)
+                    Glyph.plus.image(size: Theme.Icon.l, weight: GlyphStroke.bar)
                 }
                 .tint(Theme.ink)
                 .disabled(assistant.isThinking)

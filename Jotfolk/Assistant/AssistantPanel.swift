@@ -501,7 +501,7 @@ struct AssistantPanel: View {
                 }
             }
         } label: {
-            GlyphIcon(.moreHorizontal, size: Theme.Icon.l)
+            GlyphIcon(.moreHorizontal, size: Theme.Icon.l, weight: GlyphStroke.bar)
                 .foregroundStyle(Theme.ink2)
                 .frame(width: Theme.Control.large, height: Theme.Control.large)
                 .contentShape(.circle)
@@ -523,7 +523,7 @@ struct AssistantPanel: View {
 
     private func headerButton(glyph: Glyph, label: LocalizedStringResource, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            GlyphIcon(glyph, size: Theme.Icon.l)
+            GlyphIcon(glyph, size: Theme.Icon.l, weight: GlyphStroke.bar)
                 .foregroundStyle(Theme.ink2)
                 .frame(width: Theme.Control.large, height: Theme.Control.large)
                 .contentShape(.circle)

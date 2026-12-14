@@ -46,7 +46,7 @@ struct JotDetailsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: {
-                        Label("Done", glyph: .chevronDown)
+                        Label("Done", glyph: .chevronDown, weight: GlyphStroke.bar)
                     }
                 }
             }

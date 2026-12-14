@@ -323,14 +323,14 @@ private struct CanvasScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l) }
+                    Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
                         .accessibilityLabel(Text("Done"))
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         PaperMenuItems(paper: canvas.paper) { editor.setPaper($0, of: canvas) }
                     } label: {
-                        Glyph.grid.image(size: Theme.Icon.l)
+                        Glyph.grid.image(size: Theme.Icon.l, weight: GlyphStroke.bar)
                     }
                     .accessibilityLabel(Text("Paper"))
                 }

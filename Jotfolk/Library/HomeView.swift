@@ -98,7 +98,7 @@ struct HomeView: View {
                 Button {
                     showsNotifications = true
                 } label: {
-                    GlyphIcon(.bellClassic, size: Theme.Icon.l)
+                    GlyphIcon(.bellClassic, size: Theme.Icon.l, weight: GlyphStroke.bar)
                             .overlay(alignment: .topTrailing) {
                                 if NotificationBadge.count(todos: openTodos, store: store) > 0 {
                                     Circle().fill(Theme.overdue)
@@ -112,7 +112,7 @@ struct HomeView: View {
                 Button {
                     appModel.newPageRequest += 1
                 } label: {
-                    Label("New Page", glyph: .plus)
+                    Label("New Page", glyph: .plus, weight: GlyphStroke.bar)
                 }
             }
         }

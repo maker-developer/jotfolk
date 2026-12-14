@@ -272,7 +272,7 @@ struct SidebarView: View {
                 Button {
                     createPage(parent: nil)
                 } label: {
-                    Label("New Page", glyph: .plus)
+                    Label("New Page", glyph: .plus, weight: GlyphStroke.bar)
                 }
             }
         }

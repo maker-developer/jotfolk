@@ -63,7 +63,7 @@ struct ImportPagesSheet: View {
                     if isBusy {
                         Button("Stop") { work?.cancel() }
                     } else {
-                        Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l) }
+                        Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
                             .accessibilityLabel(Text("Close"))
                     }
                 }

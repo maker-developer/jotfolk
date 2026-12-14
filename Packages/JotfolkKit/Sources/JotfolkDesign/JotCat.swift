@@ -55,6 +55,8 @@ public struct JotCat: View {
     private let fill: Color?
     private let isAnimated: Bool
     private let look: CGPoint?
+    /// Thicker than 1 in the tab bar, to match the bar's glyphs.
+    private let strokeScale: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var previous: Mood?
@@ -82,7 +84,8 @@ public struct JotCat: View {
     ///   - look: Where to look, on a -1...1 square around the eyes (x to the right, y down),
     ///     for following something such as what is being typed. `nil` lets the mood decide.
     public init(mood: Mood = .idle, size: CGFloat = 24, form: Form = .face, fill: Color? = nil,
-                isAnimated: Bool = true, look: CGPoint? = nil) {
+                isAnimated: Bool = true, look: CGPoint? = nil, strokeScale: CGFloat = 1) {
+        self.strokeScale = strokeScale
         self.mood = mood
         self.size = size
         self.form = form
@@ -122,19 +125,21 @@ public struct JotCat: View {
     /// The resting cat as a template image, for places that only take an `Image` (toolbars,
     /// menus). It follows the tint like a Glyphfolk icon.
     @MainActor
-    public static func image(size: CGFloat = 22) -> Image {
+    public static func image(size: CGFloat = 22, weight: CGFloat = GlyphStroke.weight) -> Image {
         let scale: CGFloat = 3
-        if let cached = imageCache[size] {
+        let key = "\(size)/\(weight)"
+        if let cached = imageCache[key] {
             return Image(decorative: cached, scale: scale).renderingMode(.template)
         }
-        let renderer = ImageRenderer(content: JotCat(size: size, isAnimated: false).foregroundStyle(Color.black))
+        let cat = JotCat(size: size, isAnimated: false, strokeScale: weight / GlyphStroke.weight)
+        let renderer = ImageRenderer(content: cat.foregroundStyle(Color.black))
         renderer.scale = scale
-        guard let cgImage = renderer.cgImage else { return Glyph.sparkle.image(size: size) }
-        imageCache[size] = cgImage
+        guard let cgImage = renderer.cgImage else { return Glyph.sparkle.image(size: size, weight: weight) }
+        imageCache[key] = cgImage
         return Image(decorative: cgImage, scale: scale).renderingMode(.template)
     }
 
-    @MainActor private static var imageCache: [CGFloat: CGImage] = [:]
+    @MainActor private static var imageCache: [String: CGImage] = [:]
 
     private func pose(at date: Date) -> JotCatPose {
         let time = date.timeIntervalSinceReferenceDate
@@ -172,8 +177,10 @@ public struct JotCat: View {
         let accent = Theme.accent
         let form = form
         let fill = fill
+        let strokeScale = strokeScale
         return Canvas { context, canvasSize in
-            JotCatDrawing.draw(pose, in: &context, size: canvasSize, accent: accent, form: form, fill: fill)
+            JotCatDrawing.draw(pose, in: &context, size: canvasSize, accent: accent, form: form, fill: fill,
+                               strokeScale: strokeScale)
         }
     }
 }
@@ -396,12 +403,12 @@ enum JotCatDrawing {
     private static let lyingHead = CGPoint(x: -1, y: -0.8)
 
     static func draw(_ pose: JotCatPose, in context: inout GraphicsContext, size: CGSize, accent: Color,
-                     form: JotCat.Form = .face, fill: Color? = nil) {
+                     form: JotCat.Form = .face, fill: Color? = nil, strokeScale: CGFloat = 1) {
         let grid = form.grid
         let unit = min(size.width / grid.width, size.height / grid.height)
         guard unit > 0 else { return }
         // Glyphfolk weight at icon sizes; lighter at greeting sizes so the cat stays delicate.
-        let weight = min(1.4, 2.2 / unit)
+        let weight = min(1.4, 2.2 / unit) * strokeScale
         let line = StrokeStyle(lineWidth: weight, lineCap: .round, lineJoin: .round)
         let detail = StrokeStyle(lineWidth: weight * 0.85, lineCap: .round, lineJoin: .round)
 

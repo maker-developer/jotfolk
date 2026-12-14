@@ -27,11 +27,11 @@ extension Page {
 
 extension Label where Title == Text, Icon == Image {
     /// A label with a Glyphfolk icon. Works in menus, toolbars and swipe actions.
-    init(_ titleKey: LocalizedStringKey, glyph: Glyph) {
+    init(_ titleKey: LocalizedStringKey, glyph: Glyph, weight: CGFloat = GlyphStroke.weight) {
         self.init {
             Text(titleKey)
         } icon: {
-            glyph.image
+            glyph.image(weight: weight)
         }
     }
 

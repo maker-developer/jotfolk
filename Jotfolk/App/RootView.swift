@@ -177,7 +177,7 @@ private struct AppSplitView: View {
                                 columns = columns == .detailOnly ? .all : .detailOnly
                             }
                         } label: {
-                            Glyph.sidebar.image(size: Theme.Icon.l)
+                            Glyph.sidebar.image(size: Theme.Icon.l, weight: GlyphStroke.bar)
                         }
                         .tint(Theme.ink)
                         .accessibilityLabel(columns == .detailOnly ? Text("Show Sidebar") : Text("Hide Sidebar"))
@@ -210,7 +210,7 @@ private struct AppTabs: View {
                 }
                 .environment(\.pageZoom, homeZoom)
             } label: {
-                Label { Text("Home") } icon: { Glyph.home.image(size: Theme.Icon.l) }
+                Label { Text("Home") } icon: { Glyph.home.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
             }
 
             Tab(value: AppTab.today) {
@@ -218,7 +218,7 @@ private struct AppTabs: View {
                     TodayView().withRoutes()
                 }
             } label: {
-                Label { Text("Today") } icon: { Glyph.calendarCheck.image(size: Theme.Icon.l) }
+                Label { Text("Today") } icon: { Glyph.calendarCheck.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
             }
 
             Tab(value: AppTab.pages) {
@@ -226,7 +226,7 @@ private struct AppTabs: View {
                     SidebarView(mode: .tab).withRoutes()
                 }
             } label: {
-                Label { Text("Pages") } icon: { Glyph.fileText.image(size: Theme.Icon.l) }
+                Label { Text("Pages") } icon: { Glyph.fileText.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
             }
 
             if Features.marketplace {
@@ -235,7 +235,7 @@ private struct AppTabs: View {
                         MarketplaceView()
                     }
                 } label: {
-                    Label { Text("Marketplace") } icon: { Glyph.store.image(size: Theme.Icon.l) }
+                    Label { Text("Marketplace") } icon: { Glyph.store.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
                 }
             }
 
@@ -244,7 +244,7 @@ private struct AppTabs: View {
                     JotChatsView().withRoutes()
                 }
             } label: {
-                Label { Text("Jot") } icon: { JotCat.image(size: Theme.Icon.l) }
+                Label { Text("Jot") } icon: { JotCat.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)

@@ -16,7 +16,7 @@ struct GlyphBackButton: ViewModifier {
                     } label: {
                         // A plain image: toolbars show a Label's title when its icon is a
                         // custom view, so the glyph is rendered to an Image.
-                        Glyph.chevronLeft.image(size: Theme.Icon.l)
+                        Glyph.chevronLeft.image(size: Theme.Icon.l, weight: GlyphStroke.bar)
                     }
                     .tint(Theme.ink)
                     .accessibilityLabel(Text("Back"))

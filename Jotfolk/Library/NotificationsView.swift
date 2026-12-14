@@ -129,7 +129,7 @@ struct NotificationsView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l) }
+                    Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
                         .accessibilityLabel(Text("Close"))
                 }
             }

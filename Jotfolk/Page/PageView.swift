@@ -604,7 +604,7 @@ struct PageView: View {
                 }
                 }
             } label: {
-                Label("More", glyph: .moreHorizontal)
+                Label("More", glyph: .moreHorizontal, weight: GlyphStroke.bar)
             }
         }
     }
