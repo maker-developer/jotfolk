@@ -22,6 +22,8 @@ final class AccountSpace {
     let appModel: AppModel
     /// The account's own templates file.
     let templatesURL: URL
+    /// Earlier versions of the account's pages, kept on this device.
+    let historyFolder: URL
     /// Keeps the pages and Jot's conversations in step with the account's other devices.
     let sync: AccountSync
 
@@ -34,6 +36,7 @@ final class AccountSpace {
         container = try Persistence.makeContainer(url: place.storeURL)
         defaults = place.defaults
         templatesURL = place.folder.appendingPathComponent("Templates.json")
+        historyFolder = place.folder.appendingPathComponent(AccountPlace.historyName, isDirectory: true)
 
         let context = container.mainContext
         SampleContent.seedIfNeeded(in: context, defaults: defaults)
@@ -85,6 +88,8 @@ struct AccountPlace {
     private static let firstOwnerKey = "jotfolk.accounts.firstOwner"
     /// The sync's own state, in the account's folder.
     static let syncStateName = "Sync State.json"
+    /// The folder of earlier page versions.
+    static let historyName = "Page History"
 
     let folder: URL
     /// `nil`: SwiftData's own place for the "Jotfolk" store, as before accounts.
@@ -105,7 +110,7 @@ struct AccountPlace {
         if device.string(forKey: firstOwnerKey) == id {
             let names = (try? files.contentsOfDirectory(atPath: support.path)) ?? []
             for name in names where name.hasPrefix("Jotfolk.store") || name == ".Jotfolk_SUPPORT"
-                || name == "Jot Conversations" || name == "Templates.json" || name == syncStateName || name == SyncEngine.basesName {
+                || name == "Jot Conversations" || name == "Templates.json" || name == historyName || name == syncStateName || name == SyncEngine.basesName {
                 try? files.removeItem(at: support.appendingPathComponent(name))
             }
             let accountKeys = ["account.", "jot.", "jotfolk.assistant.usage", "jotfolk.didSeedSamples", "marketplace."]
@@ -170,6 +175,7 @@ final class AccountSpaces {
             let space = try AccountSpace(userID: userID)
             space.adoptName(account.session?.displayName)
             TemplateStore.shared.use(fileURL: space.templatesURL)
+            PageHistoryStore.shared.use(folder: space.historyFolder)
             MarketplaceStore.shared.use(defaults: space.defaults)
             ReminderScheduler.shared.start(container: space.container, appModel: space.appModel)
             current = space
@@ -195,6 +201,7 @@ final class AccountSpaces {
         space.appModel.assistant.stop()
         space.sync.stop()
         ReminderScheduler.shared.stop()
+        PageHistoryStore.shared.use(folder: nil)
         current = nil
     }
 }

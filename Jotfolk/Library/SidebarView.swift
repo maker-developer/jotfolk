@@ -228,6 +228,10 @@ struct SidebarView: View {
             },
             toggleFavorite: { repository.setFavorite($0, !$0.isFavorite) },
             move: { moving = $0 },
+            duplicate: { page in
+                let copy = repository.duplicate(page, title: String(localized: "\(page.displayTitle) (copy)"))
+                appModel.open(copy)
+            },
             trash: trash
         )
     }
@@ -258,6 +262,7 @@ struct PageActions {
     var rename: (Page) -> Void
     var toggleFavorite: (Page) -> Void
     var move: (Page) -> Void
+    var duplicate: (Page) -> Void
     var trash: (Page) -> Void
 }
 
@@ -271,6 +276,9 @@ struct PageMenuItems: View {
         Button { actions.rename(page) } label: { Label("Rename…", glyph: .pencil) }
         Button { actions.toggleFavorite(page) } label: {
             Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
+        }
+        if page.kind == .document {
+            Button { actions.duplicate(page) } label: { Label("Duplicate", glyph: .copy) }
         }
         Button { actions.move(page) } label: { Label("Move To…", glyph: .arrowRight) }
         Divider()

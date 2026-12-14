@@ -141,6 +141,7 @@ final class PageEditor {
     }
 
     func didBeginEditing(_ block: Block) {
+        if isSelecting { endSelecting() }
         focusedBlockID = block.uuid
     }
 
@@ -308,13 +309,9 @@ final class PageEditor {
 
     func duplicateFocused() {
         guard let repository, let block = focusedBlock else { return }
-        let copy = repository.insertBlock(in: page, after: block, type: block.type, text: block.plainText, indent: block.indent)
-        copy.isChecked = block.isChecked
-        copy.dueDay = block.dueDay
-        copy.reminderTime = block.reminderTime
-        copy.repeatRule = block.repeatRule
+        guard let copy = repository.copyBlocks([block], into: page, after: block).first else { return }
         ReminderScheduler.shared.refreshSoon()
-        focus(copy)
+        if copy.type.hasText { focus(copy) }
     }
 
     func deleteFocused() {
@@ -327,6 +324,270 @@ final class PageEditor {
             dismissKeyboard()
         }
         repository.deleteBlock(block)
+    }
+
+    // MARK: - Selecting blocks
+
+    /// Picking blocks to change together: tapping a block selects it instead of writing in it.
+    private(set) var isSelecting = false
+    /// The blocks picked (as drawn; what a collapsed toggle hides goes with it).
+    private(set) var selection: Set<UUID> = []
+
+    func beginSelecting(with block: Block? = nil) {
+        if isFinding { endFinding() }
+        dismissKeyboard()
+        slash = nil
+        selection = block.map { [$0.uuid] } ?? []
+        isSelecting = true
+    }
+
+    func endSelecting() {
+        isSelecting = false
+        selection = []
+    }
+
+    func toggleSelected(_ block: Block) {
+        if selection.contains(block.uuid) {
+            selection.remove(block.uuid)
+        } else {
+            selection.insert(block.uuid)
+        }
+    }
+
+    var allSelected: Bool {
+        let rows = visibleRows
+        return !rows.isEmpty && rows.allSatisfy { selection.contains($0.id) }
+    }
+
+    func selectAll() {
+        selection = allSelected ? [] : Set(visibleRows.map(\.id))
+    }
+
+    /// The selected blocks in page order, with the blocks folded inside them.
+    var selectedBlocks: [Block] {
+        let visible = Set(visibleRows.map(\.id))
+        var picked: [Block] = []
+        var insideSelected = false
+        for block in blocks {
+            if visible.contains(block.uuid) { insideSelected = selection.contains(block.uuid) }
+            if insideSelected { picked.append(block) }
+        }
+        return picked
+    }
+
+    /// The selected blocks as drawn (not what is folded inside them).
+    private var selectedRows: [Block] {
+        visibleRows.map(\.block).filter { selection.contains($0.uuid) }
+    }
+
+    /// How many blocks are picked (as drawn; an undo can take some away).
+    var selectedCount: Int { selectedRows.count }
+
+    var canIndentSelection: Bool {
+        guard let first = selectedBlocks.first else { return false }
+        return first.indent + 1 <= BlockEditing.allowedIndent(after: previousBlock(of: first)?.shape)
+    }
+
+    var canOutdentSelection: Bool {
+        selectedBlocks.contains { $0.indent > 0 }
+    }
+
+    func setSelectedType(_ type: BlockType) {
+        guard let repository else { return }
+        for block in selectedRows where block.type.hasText && block.type != type {
+            repository.setType(block, type)
+        }
+    }
+
+    func indentSelection() {
+        guard let repository, canIndentSelection else { return }
+        for block in selectedBlocks { repository.setIndent(block, block.indent + 1) }
+    }
+
+    func outdentSelection() {
+        guard let repository else { return }
+        for block in selectedBlocks where block.indent > 0 { repository.setIndent(block, block.indent - 1) }
+    }
+
+    /// Moves the selected blocks together past the block above (`-1`) or below (`+1`), with
+    /// what is folded inside that block.
+    func moveSelection(by offset: Int) {
+        guard let repository else { return }
+        let all = blocks
+        let picked = Set(selectedBlocks.map(\.uuid))
+        let rows = visibleRows.map(\.block)
+        let source = IndexSet(all.indices.filter { picked.contains(all[$0].uuid) })
+        guard let firstPicked = source.first, let lastPicked = source.last else { return }
+        let destination: Int
+        if offset < 0 {
+            // Above the nearest drawn block before the selection.
+            guard let above = rows.last(where: { row in
+                all.firstIndex { $0.uuid == row.uuid }.map { $0 < firstPicked } ?? false
+            }), let index = all.firstIndex(where: { $0.uuid == above.uuid }) else { return }
+            destination = index
+        } else {
+            // Below the nearest drawn block after the selection, and what it folds.
+            guard let below = rows.first(where: { row in
+                all.firstIndex { $0.uuid == row.uuid }.map { $0 > lastPicked } ?? false
+            }), let index = all.firstIndex(where: { $0.uuid == below.uuid }) else { return }
+            let nextRow = rows.first { row in
+                all.firstIndex { $0.uuid == row.uuid }.map { $0 > index } ?? false
+            }
+            destination = nextRow.flatMap { row in all.firstIndex { $0.uuid == row.uuid } } ?? all.count
+        }
+        repository.reorderBlocks(in: page, fromOffsets: source, toOffset: destination)
+    }
+
+    /// Copies of the selected blocks right after them; the copies become the selection.
+    func duplicateSelection() {
+        guard let repository else { return }
+        let picked = selectedBlocks
+        guard let last = picked.last else { return }
+        let copies = repository.copyBlocks(picked, into: page, after: last)
+        selection = Set(copies.map(\.uuid))
+        ReminderScheduler.shared.refreshSoon()
+    }
+
+    /// Puts the selected blocks on the clipboard as Markdown, to paste anywhere.
+    func copySelection() {
+        guard let repository else { return }
+        let picked = selectedBlocks
+        guard !picked.isEmpty else { return }
+        let text = PageExport.exporter(for: page, repository: repository).markdown(of: picked)
+        Clipboard.copy(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// Colours the whole text of the selected blocks.
+    func colorSelection(_ color: OptionColor?, background: Bool) {
+        guard let repository else { return }
+        for block in selectedRows where block.type.hasText {
+            let length = (block.plainText as NSString).length
+            guard length > 0 else { continue }
+            repository.setText(block, block.plainText, rich: block.rich.coloring(color, background: background, in: 0..<length, textLength: length))
+        }
+    }
+
+    func deleteSelection() {
+        guard let repository else { return }
+        let picked = selectedBlocks
+        guard !picked.isEmpty else { return }
+        let hadReminders = picked.contains { $0.reminderTime != nil }
+        Sounds.delete()
+        for block in picked { repository.deleteBlock(block) }
+        if hadReminders { ReminderScheduler.shared.refreshSoon() }
+        endSelecting()
+    }
+
+    // MARK: - Find and replace
+
+    /// A place where the words being looked for appear.
+    struct FindMatch: Equatable {
+        var blockID: UUID
+        var range: Range<Int>
+    }
+
+    /// The find bar is open.
+    private(set) var isFinding = false
+    var findQuery = "" {
+        didSet { if findQuery != oldValue { currentMatchIndex = 0 } }
+    }
+    var replacement = ""
+    var showsReplace = false
+    private(set) var currentMatchIndex = 0
+    /// Bumped to scroll the page to the current match.
+    private(set) var findScroll: FindMatch?
+
+    func beginFinding(replacing: Bool = false) {
+        if isSelecting { endSelecting() }
+        dismissKeyboard()
+        if replacing { showsReplace = true }
+        isFinding = true
+    }
+
+    func endFinding() {
+        isFinding = false
+        showsReplace = false
+        findScroll = nil
+    }
+
+    /// Every match in the page as drawn, in order (tables and what collapsed toggles hide aren't
+    /// searched).
+    var matches: [FindMatch] {
+        guard isFinding, !findQuery.isEmpty else { return [] }
+        let rows = visibleRows
+        // Every row asks while drawing, so the search runs once per change of the page.
+        var hasher = Hasher()
+        hasher.combine(findQuery)
+        hasher.combine(page.updatedAt)
+        for row in rows { hasher.combine(row.id) }
+        let key = hasher.finalize()
+        if let matchCache, matchCache.key == key { return matchCache.matches }
+        let found = rows.flatMap { row in
+            findRanges(of: row.block).map { FindMatch(blockID: row.id, range: $0) }
+        }
+        matchCache = (key, found)
+        return found
+    }
+
+    @ObservationIgnored private var matchCache: (key: Int, matches: [FindMatch])?
+
+    var currentMatch: FindMatch? {
+        let matches = matches
+        guard !matches.isEmpty else { return nil }
+        return matches[min(currentMatchIndex, matches.count - 1)]
+    }
+
+    /// Where the words appear in one block, to highlight them.
+    func findRanges(in block: Block) -> [Range<Int>] {
+        guard isFinding, !findQuery.isEmpty else { return [] }
+        return findRanges(of: block)
+    }
+
+    private func findRanges(of block: Block) -> [Range<Int>] {
+        guard block.type.hasText else { return [] }
+        return TextFind.ranges(of: findQuery, in: block.plainText)
+    }
+
+    func nextMatch() { stepMatch(by: 1) }
+    func previousMatch() { stepMatch(by: -1) }
+
+    private func stepMatch(by offset: Int) {
+        let count = matches.count
+        guard count > 0 else { return }
+        currentMatchIndex = ((min(currentMatchIndex, count - 1) + offset) % count + count) % count
+        findScroll = currentMatch
+    }
+
+    /// Scrolls to the current match (after typing in the find field).
+    func showCurrentMatch() {
+        findScroll = currentMatch
+    }
+
+    func replaceCurrent() {
+        guard let repository, let match = currentMatch,
+              let block = blocks.first(where: { $0.uuid == match.blockID }) else { return }
+        let (text, rich) = TextFind.replacing([match.range], in: block.plainText, rich: block.rich, with: replacement)
+        repository.setText(block, text, rich: rich)
+        // The next match now sits where this one was.
+        let count = matches.count
+        if count > 0 { currentMatchIndex = min(currentMatchIndex, count - 1) }
+        findScroll = currentMatch
+    }
+
+    /// Replaces every match in the page; answers how many.
+    @discardableResult
+    func replaceAll() -> Int {
+        guard let repository else { return 0 }
+        let grouped = Dictionary(grouping: matches, by: \.blockID)
+        var count = 0
+        for block in blocks {
+            guard let found = grouped[block.uuid] else { continue }
+            let (text, rich) = TextFind.replacing(found.map(\.range), in: block.plainText, rich: block.rich, with: replacement)
+            repository.setText(block, text, rich: rich)
+            count += found.count
+        }
+        currentMatchIndex = 0
+        return count
     }
 
     // MARK: - Undo

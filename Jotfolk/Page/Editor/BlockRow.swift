@@ -26,6 +26,7 @@ struct BlockRow: View {
         .padding(.leading, CGFloat(block.indent) * 24)
         .padding(.top, BlockStyle.topSpacing(block.type))
         .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(SelectableBlock(block: block, editor: editor))
         .id(block.uuid)
     }
 
@@ -97,8 +98,14 @@ struct BlockRow: View {
     }
 
     private var text: some View {
-        BlockTextView(block: block, editor: editor)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        let found = editor.findRanges(in: block)
+        return BlockTextView(
+            block: block,
+            editor: editor,
+            found: found,
+            current: found.isEmpty ? nil : editor.currentMatch.flatMap { $0.blockID == block.uuid ? $0.range : nil }
+        )
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder

@@ -14,6 +14,9 @@ import UIKit
 struct BlockTextView: UIViewRepresentable {
     let block: Block
     let editor: PageEditor
+    /// Words the find bar found in this block, and the one it is on.
+    var found: [Range<Int>] = []
+    var current: Range<Int>?
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -128,7 +131,21 @@ struct BlockTextView: UIViewRepresentable {
                 let range = NSRange(location: run.location, length: min(run.length, length - run.location))
                 result.setAttributes(attributes(run.marks, base: base), range: range)
             }
+            // Words found by the find bar; only the look changes, not the marks.
+            for found in parent.found where found.upperBound <= length {
+                let isCurrent = parent.current == found
+                result.addAttribute(
+                    .backgroundColor,
+                    value: UIColor(Theme.accent.opacity(isCurrent ? 0.42 : 0.16)),
+                    range: NSRange(location: found.lowerBound, length: found.count)
+                )
+            }
             return result
+        }
+
+        /// What the find bar highlights in this block, so the text restyles when it changes.
+        private var findKey: String {
+            parent.found.isEmpty ? "" : "\(parent.found)|\(String(describing: parent.current))"
         }
 
         /// The marks currently in the text view.
@@ -148,9 +165,9 @@ struct BlockTextView: UIViewRepresentable {
             guard let view else { return }
             let type = block.type
             let font = BlockStyle.platformFont(type)
-            let key = "\(type.rawValue)|\(block.isChecked)|\(font.pointSize)"
+            let key = "\(type.rawValue)|\(block.isChecked)|\(font.pointSize)|\(findKey)"
             // Just checked off: draw a line through the words, like crossing out on paper.
-            let justChecked = type == .todo && block.isChecked && styleKey == "\(type.rawValue)|false|\(font.pointSize)"
+            let justChecked = type == .todo && block.isChecked && styleKey == "\(type.rawValue)|false|\(font.pointSize)|\(findKey)"
                 && !block.plainText.isEmpty && !UIAccessibility.isReduceMotionEnabled
             if justChecked { isHoldingStrike = true }
             let rich = block.rich
@@ -386,6 +403,8 @@ final class BlockUITextView: UITextView {
 struct BlockTextView: View {
     let block: Block
     let editor: PageEditor
+    var found: [Range<Int>] = []
+    var current: Range<Int>?
 
     @State private var selection: TextSelection?
     @FocusState private var isFocused: Bool
@@ -402,6 +421,14 @@ struct BlockTextView: View {
         .font(BlockStyle.font(block.type))
         .foregroundStyle(BlockStyle.textColor(block.type, isChecked: isChecked))
         .strikethrough(isChecked, color: Theme.graphite)
+        .background {
+            // The Mac's text field can't mark words, so a block with a match is tinted.
+            if !found.isEmpty {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(Theme.accent.opacity(current != nil ? 0.22 : 0.1))
+                    .padding(-2)
+            }
+        }
         .focused($isFocused)
         .onKeyPress(.return, phases: .down) { press in
             guard !press.modifiers.contains(.shift), block.type != .code else { return .ignored }

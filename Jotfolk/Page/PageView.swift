@@ -19,6 +19,7 @@ struct PageView: View {
     @State private var isPickingIcon = false
     @State private var moving: Page?
     @State private var isShowingTemplates = false
+    @State private var isShowingHistory = false
     @State private var isSavingTemplate = false
     @State private var templateName = ""
     /// A PDF or Markdown file of this page, ready to share.
@@ -104,10 +105,17 @@ struct PageView: View {
             }
         }
         .pullToSync()
-        .onAppear { live?.show(page.uuid) }
+        .onAppear {
+            live?.show(page.uuid)
+            PageHistoryStore.shared.record(page, repository: repository, force: true)
+        }
         .onDisappear {
             live?.show(nil, leaving: page.uuid)
+            PageHistoryStore.shared.record(page, repository: repository, force: true)
             removeIfLeftBlank()
+        }
+        .onChange(of: page.updatedAt) {
+            PageHistoryStore.shared.record(page, repository: repository, force: false)
         }
         .photosPicker(isPresented: $isPickingCoverPhoto, selection: $coverPhotoItem, matching: .images)
         #if os(iOS)
@@ -140,12 +148,30 @@ struct PageView: View {
                 proxy.scrollTo(id)
             }
         }
+        .onChange(of: editor.findScroll) {
+            guard let id = editor.findScroll?.blockID else { return }
+            withAnimation(Theme.Motion.standard) {
+                proxy.scrollTo(id, anchor: .center)
+            }
+        }
         }
         .background(Theme.page)
+        .safeAreaInset(edge: .top) {
+            if editor.isFinding {
+                FindBar(editor: editor)
+            }
+        }
         .safeAreaInset(edge: .bottom) {
-            EditorToolbar(editor: editor)
-                .animation(Theme.Motion.quick, value: editor.isEditing)
-                .animation(Theme.Motion.quick, value: editor.tableCell == nil)
+            Group {
+                if editor.isSelecting {
+                    SelectionBar(editor: editor)
+                } else {
+                    EditorToolbar(editor: editor)
+                }
+            }
+            .animation(Theme.Motion.quick, value: editor.isEditing)
+            .animation(Theme.Motion.quick, value: editor.tableCell == nil)
+            .animation(Theme.Motion.quick, value: editor.isSelecting)
         }
         #if os(iOS)
         .toolbar(.hidden, for: .tabBar)
@@ -161,6 +187,9 @@ struct PageView: View {
         .sheet(isPresented: $isShowingTemplates) {
             TemplatesSheet(page: page)
         }
+        .sheet(isPresented: $isShowingHistory) {
+            PageHistorySheet(page: page)
+        }
         .alert("Save as Template", isPresented: $isSavingTemplate) {
             TextField("Name", text: $templateName)
             Button("Cancel", role: .cancel) {}
@@ -172,6 +201,16 @@ struct PageView: View {
             Text("New pages can start from it. Drawings, photos, PDFs and dates aren't included.")
         }
         .modifier(EditorSheets(editor: editor, photoItem: $photoItem))
+        .focusedSceneValue(\.pageEditor, page.kind == .database ? nil : editor)
+        .focusedSceneValue(\.pageActions, page.kind == .document ? PageCommandActions(
+            duplicatePage: { duplicatePage() },
+            newSubpage: {
+                let child = repository.createPage(parent: page)
+                appModel.expandedPages.insert(page.uuid)
+                appModel.open(child)
+            },
+            showHistory: { isShowingHistory = true }
+        ) : nil)
         .onAppear {
             if page.title.isEmpty { isTitleFocused = true }
         }
@@ -278,7 +317,7 @@ struct PageView: View {
         }
         .frame(maxWidth: .infinity, minHeight: rows.isEmpty ? 120 : 80)
         .contentShape(.rect)
-        .onTapGesture { editor.continueAtEnd() }
+        .onTapGesture { if !editor.isSelecting { editor.continueAtEnd() } }
         if isBlank, page.kind == .document {
             TemplateSuggestions(page: page) { isShowingTemplates = true }
                 .transition(.opacity)
@@ -393,6 +432,12 @@ struct PageView: View {
         }
     }
 
+    /// A copy of this page (with its subpages) right after it, opened.
+    func duplicatePage() {
+        let copy = repository.duplicate(page, title: String(localized: "\(page.displayTitle) (copy)"))
+        appModel.open(copy)
+    }
+
     // MARK: - Toolbar
 
     @ToolbarContentBuilder
@@ -458,6 +503,21 @@ struct PageView: View {
                     } else {
                         Button { isShowingTemplates = true } label: { Label("Use a Template…", glyph: .layout) }
                     }
+                }
+                if page.kind != .database {
+                    Button { withAnimation(Theme.Motion.quick) { editor.beginFinding() } } label: { Label("Find in Page", glyph: .searchSoft) }
+                }
+                if page.kind == .document {
+                    Button { duplicatePage() } label: { Label("Duplicate", glyph: .copy) }
+                    Button {
+                        withAnimation(Theme.Motion.quick) { editor.beginSelecting() }
+                    } label: {
+                        Label("Select Blocks", glyph: .lasso)
+                    }
+                    .disabled(editor.blocks.isEmpty)
+                }
+                if page.kind != .database {
+                    Button { isShowingHistory = true } label: { Label("Page History", glyph: .clock) }
                 }
                 Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
                 Divider()

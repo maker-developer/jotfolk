@@ -56,9 +56,18 @@ public struct PageExporter {
     // MARK: - Markdown
 
     public var markdown: String {
-        let blocks = page.orderedBlocks
+        var text = "# \(title)\n\n" + markdown(of: page.orderedBlocks)
+        // A database page's own rows.
+        if page.kind == .database, let database = databaseTable(page.uuid) {
+            text += "\n" + database.table.markdown
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
+    }
+
+    /// Some of the page's blocks as Markdown, without the title (blocks copied together).
+    public func markdown(of blocks: [Block]) -> String {
         let numbers = BlockEditing.listNumbers(blocks.map { BlockEditing.Shape($0.type, indent: $0.indent) })
-        var lines = ["# \(title)", ""]
+        var lines: [String] = []
         var previousWasList = false
         for (index, block) in blocks.enumerated() {
             let pad = String(repeating: "  ", count: block.indent)
@@ -105,13 +114,9 @@ public struct PageExporter {
             case .columns, .columnBreak: continue
             }
             // List items stay together; everything else gets a blank line around it.
-            if !(isList && previousWasList), lines.last != "" { lines.append("") }
+            if !(isList && previousWasList), !lines.isEmpty, lines.last != "" { lines.append("") }
             lines.append(line)
             previousWasList = isList
-        }
-        // A database page's own rows.
-        if page.kind == .database, let database = databaseTable(page.uuid) {
-            lines += ["", database.table.markdown]
         }
         return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
     }

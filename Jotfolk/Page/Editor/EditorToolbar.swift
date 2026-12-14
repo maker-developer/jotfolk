@@ -80,28 +80,8 @@ struct EditorToolbar: View {
         .accessibilityLabel(Text("Color"))
     }
 
-    @ViewBuilder
     private var colorItems: some View {
-            Section("Text Color") {
-                Button { editor.applyColor(nil, background: false) } label: {
-                    Label { Text("Default") } icon: { swatch(Theme.ink, filled: false) }
-                }
-                ForEach(OptionColor.allCases, id: \.self) { color in
-                    Button { editor.applyColor(color, background: false) } label: {
-                        Label { Text(color.name) } icon: { swatch(color.ink, filled: false) }
-                    }
-                }
-            }
-            Section("Background") {
-                Button { editor.applyColor(nil, background: true) } label: {
-                    Label { Text("No Background") } icon: { swatch(Theme.paper, filled: true) }
-                }
-                ForEach(OptionColor.allCases, id: \.self) { color in
-                    Button { editor.applyColor(color, background: true) } label: {
-                        Label { Text(color.name) } icon: { swatch(color.fill, filled: true) }
-                    }
-                }
-            }
+        ColorMenuItems { editor.applyColor($0, background: $1) }
     }
 
     private func colorLabel(_ current: TextMarks) -> some View {
@@ -115,29 +95,6 @@ struct EditorToolbar: View {
                 }
                 .frame(width: 44, height: 44)
                 .contentShape(.rect)
-    }
-
-    /// A menu icon for a colour: a letter in that colour, or a filled square.
-    private func swatch(_ color: Color, filled: Bool) -> Image {
-        let size = CGSize(width: 20, height: 20)
-        let renderer = ImageRenderer(content:
-            ZStack {
-                if filled {
-                    RoundedRectangle(cornerRadius: 5).fill(color)
-                    RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.line)
-                } else {
-                    Text("A").font(.system(size: 15, weight: .semibold, design: .serif)).foregroundStyle(color)
-                }
-            }
-            .frame(width: size.width, height: size.height)
-        )
-        renderer.scale = 3
-        #if os(iOS)
-        if let image = renderer.uiImage { return Image(uiImage: image).renderingMode(.original) }
-        #else
-        if let image = renderer.nsImage { return Image(nsImage: image).renderingMode(.original) }
-        #endif
-        return Image(systemName: "circle")
     }
 
     @ViewBuilder
@@ -213,6 +170,7 @@ struct EditorToolbar: View {
             Button { editor.moveFocused(by: -1) } label: { Label("Move Up", glyph: .arrowUp) }
             Button { editor.moveFocused(by: 1) } label: { Label("Move Down", glyph: .arrowDown) }
             Button { editor.duplicateFocused() } label: { Label("Duplicate", glyph: .copy) }
+            Button { editor.beginSelecting(with: block) } label: { Label("Select Blocks", glyph: .lasso) }
             if block.type.hasText {
                 Menu { colorItems } label: { Label("Color", glyph: .highlighter) }
             }
@@ -271,5 +229,56 @@ struct EditorToolbar: View {
         GlyphIcon(glyph, size: Theme.Icon.l)
             .frame(width: 42, height: 44)
             .contentShape(.rect)
+    }
+}
+
+/// Text and background colours, for the selection or for blocks picked together.
+struct ColorMenuItems: View {
+    let apply: (OptionColor?, _ background: Bool) -> Void
+
+    var body: some View {
+        Section("Text Color") {
+            Button { apply(nil, false) } label: {
+                Label { Text("Default") } icon: { Self.swatch(Theme.ink, filled: false) }
+            }
+            ForEach(OptionColor.allCases, id: \.self) { color in
+                Button { apply(color, false) } label: {
+                    Label { Text(color.name) } icon: { Self.swatch(color.ink, filled: false) }
+                }
+            }
+        }
+        Section("Background") {
+            Button { apply(nil, true) } label: {
+                Label { Text("No Background") } icon: { Self.swatch(Theme.paper, filled: true) }
+            }
+            ForEach(OptionColor.allCases, id: \.self) { color in
+                Button { apply(color, true) } label: {
+                    Label { Text(color.name) } icon: { Self.swatch(color.fill, filled: true) }
+                }
+            }
+        }
+    }
+
+    /// A menu icon for a colour: a letter in that colour, or a filled square.
+    private static func swatch(_ color: Color, filled: Bool) -> Image {
+        let size = CGSize(width: 20, height: 20)
+        let renderer = ImageRenderer(content:
+            ZStack {
+                if filled {
+                    RoundedRectangle(cornerRadius: 5).fill(color)
+                    RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.line)
+                } else {
+                    Text("A").font(.system(size: 15, weight: .semibold, design: .serif)).foregroundStyle(color)
+                }
+            }
+            .frame(width: size.width, height: size.height)
+        )
+        renderer.scale = 3
+        #if os(iOS)
+        if let image = renderer.uiImage { return Image(uiImage: image).renderingMode(.original) }
+        #else
+        if let image = renderer.nsImage { return Image(nsImage: image).renderingMode(.original) }
+        #endif
+        return Image(systemName: "circle")
     }
 }

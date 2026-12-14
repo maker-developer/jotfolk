@@ -28,6 +28,7 @@ struct JotfolkApp: App {
         #endif
         .commands {
             AppCommands(spaces: AccountSpaces.shared)
+            PageCommands()
         }
     }
 }
