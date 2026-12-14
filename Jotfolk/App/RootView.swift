@@ -300,7 +300,7 @@ struct PageDetail: View {
                 Label {
                     Text("Page not found")
                 } icon: {
-                    InkGlyph(.file, size: 32)
+                    InkGlyph(.file, size: Theme.Icon.empty)
                 }
             } description: {
                 Text("It may have been moved to the trash.")

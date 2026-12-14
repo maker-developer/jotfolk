@@ -150,24 +150,18 @@ struct NotificationsView: View {
         }
     }
 
+    /// The same empty state as every other screen: a drawing, a title and one line.
     private var empty: some View {
-        VStack(spacing: Theme.Space.m) {
-            ZStack {
-                Blob().fill(Theme.accent.opacity(0.12)).frame(width: 150, height: 130).jfArrival(0, rise: 0)
-                InkGlyph(.bellClassic, size: 54, delay: 0.2)
-                    .foregroundStyle(Theme.ink)
+        ContentUnavailableView {
+            Label {
+                Text("No New Notifications")
+            } icon: {
+                InkGlyph(.bellClassic, size: Theme.Icon.empty, delay: 0.2)
             }
-            Text("No New Notifications")
-                .jfText(.heading3)
-                .foregroundStyle(Theme.ink)
-                .jfArrival(1)
+        } description: {
             Text("Reminders, to-dos that are due and new templates will show up here.")
-                .font(.jfBody)
-                .foregroundStyle(Theme.graphite)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, Theme.Space.xxl)
-                .jfArrival(2)
         }
+        .foregroundStyle(Theme.graphite)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -226,19 +220,5 @@ struct NotificationBadge {
         }.count
         let comments = AccountSpaces.shared.current?.sync.comments.unreadCount ?? 0
         return due + (Features.marketplace ? store.unseenNews.count : 0) + comments
-    }
-}
-
-/// A soft, hand-drawn-looking blob behind an empty-state icon.
-struct Blob: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let w = rect.width, h = rect.height
-        path.move(to: CGPoint(x: w * 0.5, y: 0))
-        path.addCurve(to: CGPoint(x: w, y: h * 0.45), control1: CGPoint(x: w * 0.85, y: 0), control2: CGPoint(x: w, y: h * 0.15))
-        path.addCurve(to: CGPoint(x: w * 0.55, y: h), control1: CGPoint(x: w, y: h * 0.8), control2: CGPoint(x: w * 0.8, y: h))
-        path.addCurve(to: CGPoint(x: 0, y: h * 0.55), control1: CGPoint(x: w * 0.2, y: h), control2: CGPoint(x: 0, y: h * 0.85))
-        path.addCurve(to: CGPoint(x: w * 0.5, y: 0), control1: CGPoint(x: 0, y: h * 0.2), control2: CGPoint(x: w * 0.2, y: 0))
-        return path
     }
 }

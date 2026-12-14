@@ -59,7 +59,7 @@ struct HomeView: View {
                 }
             }
             .frame(maxWidth: Theme.readingWidth, alignment: .leading)
-            .padding(.horizontal, Theme.Space.xl)
+            .padding(.horizontal, Theme.Space.l)
             .padding(.top, Theme.Space.s)
             .padding(.bottom, Theme.Space.xxxl)
             .frame(maxWidth: .infinity)
@@ -210,7 +210,7 @@ struct HomeView: View {
             Label {
                 Text("Nothing here yet")
             } icon: {
-                InkGlyph(.notebookPen, size: 32)
+                InkGlyph(.notebookPen, size: Theme.Icon.empty)
             }
         } description: {
             Text("Start with a new page.")
@@ -262,6 +262,11 @@ private struct PageCard: View {
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
                     .padding(.top, Theme.Space.xxs)
+            } else if page.kind == .database {
+                Text("\(rowCount) rows")
+                    .font(.caption)
+                    .foregroundStyle(Theme.graphite)
+                    .padding(.top, Theme.Space.xxs)
             }
             Spacer(minLength: Theme.Space.s)
             Text(page.updatedAt, format: .relative(presentation: .named))
@@ -282,6 +287,10 @@ private struct PageCard: View {
                 .strokeBorder(Theme.line, lineWidth: 0.5)
         }
         .contentShape(.rect(cornerRadius: Theme.Radius.card))
+    }
+
+    private var rowCount: Int {
+        (page.database?.rows ?? []).filter { !$0.isTrashed }.count
     }
 
     /// The first words of the page, on one line, without repeating the title.

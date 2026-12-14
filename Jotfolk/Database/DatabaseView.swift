@@ -97,20 +97,29 @@ struct DatabaseView: View {
                     .accessibilityLabel(Text("Add View"))
                 }
             }
+            // Views that don't fit fade out under the buttons instead of being cut mid-word.
+            .contentMargins(.trailing, Theme.Space.l, for: .scrollContent)
+            .mask {
+                HStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: Theme.Space.l)
+                }
+            }
             if let current {
                 let config = current.settings
                 let active = config.filterCount + config.sorts.count
                 Button {
                     isShowingSettings = true
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: Theme.Space.xs) {
                         GlyphIcon(.filter, size: Theme.Icon.s)
                         if active > 0 {
                             Text("\(active)").font(.jfLabel).monospacedDigit()
                         }
                     }
                     .foregroundStyle(active > 0 ? Theme.accent : Theme.graphite)
-                    .frame(minWidth: 30, minHeight: 30)
+                    .frame(minWidth: Theme.Control.compact, minHeight: Theme.Control.compact)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.pressable)
@@ -133,7 +142,7 @@ struct DatabaseView: View {
         Button {
             withAnimation(Theme.Motion.quick) { selectedViewID = view.uuid }
         } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: Theme.Space.rowCompact) {
                 GlyphIcon(view.type.glyph, size: Theme.Icon.s)
                 Text(view.name.isEmpty ? String(localized: "Untitled") : view.name)
                     .font(.jfSecondary.weight(isSelected ? .semibold : .regular))

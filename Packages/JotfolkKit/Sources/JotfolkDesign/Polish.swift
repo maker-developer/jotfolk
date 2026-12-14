@@ -17,6 +17,8 @@ extension Theme {
         public static let l: CGFloat = 22
         /// Page icons and empty states.
         public static let xl: CGFloat = 28
+        /// The drawing over an empty screen ("Nothing due", an empty trash).
+        public static let empty: CGFloat = 32
     }
 
     /// Sizes of icon buttons and round badges, so a button means the same size everywhere.

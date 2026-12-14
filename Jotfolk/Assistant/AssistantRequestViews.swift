@@ -798,7 +798,8 @@ private struct QuizTrack: View {
         switch isCorrect {
         case true: Theme.accent
         case false: Theme.overdue
-        case nil: isCurrent ? Theme.ink2 : Theme.line
+        // Over glass a hairline color disappears in dark mode; a light gray reads in both.
+        case nil: isCurrent ? Theme.ink2 : Theme.graphite.opacity(0.3)
         }
     }
 }

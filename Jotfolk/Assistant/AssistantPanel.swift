@@ -692,7 +692,8 @@ struct AssistantPanel: View {
         }
         .animation(Theme.Motion.standard, value: showsQuickActions)
         .padding(.top, Self.fadeHeight)
-        .padding(.bottom, Theme.Space.m)
+        // Full screen the bar sits just above the home indicator, like other iPhone bars.
+        .padding(.bottom, style == .screen ? Theme.Space.xs : Theme.Space.m)
         // Solid paper behind the field down to the screen's edge, with a short fade on top:
         // words scrolling down melt away before they reach the field and never show under it.
         .background {

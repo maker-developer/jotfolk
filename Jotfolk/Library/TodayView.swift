@@ -80,7 +80,7 @@ struct TodayView: View {
                             }
                     }
                 } header: {
-                    Text(title(of: group.section))
+                    SectionLabel(title(of: group.section))
                 }
             }
         }
@@ -94,7 +94,7 @@ struct TodayView: View {
                     Label {
                         Text("Nothing due")
                     } icon: {
-                        InkGlyph(.calendarCheck, size: 32)
+                        InkGlyph(.calendarCheck, size: Theme.Icon.empty)
                     }
                 } description: {
                     Text("Give a to-do a date from the ⋯ menu while you write, and it shows up here.")

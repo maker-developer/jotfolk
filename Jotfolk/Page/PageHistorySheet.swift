@@ -19,7 +19,7 @@ struct PageHistorySheet: View {
                 if let versions {
                     if versions.isEmpty {
                         ContentUnavailableView {
-                            Label { Text("No Earlier Versions Yet") } icon: { GlyphIcon(.clock, size: Theme.Icon.xl) }
+                            Label { Text("No Earlier Versions Yet") } icon: { GlyphIcon(.clock, size: Theme.Icon.empty) }
                         } description: {
                             Text("Versions are kept on this device as you write: when the page opens, every ten minutes and when you leave it.")
                         }

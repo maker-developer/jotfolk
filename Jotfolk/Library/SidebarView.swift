@@ -37,6 +37,17 @@ struct SidebarView: View {
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
+    /// On iPhone the list's section titles match Home's and Today's; the iPad and Mac sidebar
+    /// keeps the system's, which fold their section away.
+    @ViewBuilder
+    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
+        if mode == .tab {
+            SectionLabel(title)
+        } else {
+            Text(title)
+        }
+    }
+
     /// The pages others shared with this account, shown apart from its own.
     private var sharedRoots: Set<UUID> { AccountSpaces.shared.current?.sync.sharedWithMeRoots ?? [] }
 
@@ -176,12 +187,14 @@ struct SidebarView: View {
                 }
 
                 if !favorites.isEmpty {
-                    Section("Favorites") {
+                    Section {
                         ForEach(favorites) { page in
                             PageRowLabel(page: page)
                                 .tag(SidebarItem.page(page.uuid))
                                 .contextMenu { PageMenuItems(page: page, actions: actions) }
                         }
+                    } header: {
+                        sectionTitle("Favorites")
                     }
                 }
 
@@ -189,7 +202,7 @@ struct SidebarView: View {
                     PageTree(pages: rootPages, actions: actions)
                 } header: {
                     HStack {
-                        Text("Pages")
+                        sectionTitle("Pages")
                         Spacer()
                         if mode == .sidebar {
                         Button {
@@ -206,8 +219,10 @@ struct SidebarView: View {
                 }
 
                 if !sharedPages.isEmpty {
-                    Section("Shared with Me") {
+                    Section {
                         PageTree(pages: sharedPages, actions: actions)
+                    } header: {
+                        sectionTitle("Shared with Me")
                     }
                 }
 

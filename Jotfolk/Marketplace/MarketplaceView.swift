@@ -139,7 +139,7 @@ struct MarketplaceView: View {
         let colors = MarketplacePalette.named(palette)
         return NavigationLink(value: MarketplaceRoute.shelf(target)) {
             VStack(spacing: Theme.Space.s) {
-                GlyphIcon(glyph, size: Theme.Icon.xl)
+                GlyphIcon(glyph, size: Theme.Icon.empty)
                     .foregroundStyle(colors.deep)
                     .frame(width: 72, height: 72)
                     .background(colors.background, in: .circle)
@@ -159,7 +159,7 @@ struct MarketplaceView: View {
     private func results(_ items: [MarketplaceItem], empty: LocalizedStringKey) -> some View {
         if items.isEmpty {
             VStack(spacing: Theme.Space.m) {
-                GlyphIcon(.searchSoft, size: Theme.Icon.xl)
+                GlyphIcon(.searchSoft, size: Theme.Icon.empty)
                     .foregroundStyle(Theme.accent)
                     .frame(width: 84, height: 84)
                     .background(Theme.accent.opacity(0.1), in: .circle)
