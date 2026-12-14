@@ -20,8 +20,13 @@ struct AssistantPanel: View {
     let pageID: UUID?
 
     @State private var draft = ""
-    @State private var isShowingSettings = false
-    @State private var isShowingMoods = false
+    @State private var isShowingDetails = false
+    /// Voice typing into the field.
+    @State private var dictation = Dictation()
+    /// Whether Jot looks at a page with this message, and which one if not the open page.
+    @State private var usesPage = true
+    @State private var chosenPageID: UUID?
+    @State private var isPickingPage = false
     @State private var isShowingConversations = false
     /// A short mood after an answer: happy when Jot made something, sad when it stopped.
     @State private var afterglow: JotCat.Mood?
@@ -57,7 +62,7 @@ struct AssistantPanel: View {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 if assistant.messages.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                        JotGreeting(mood: catMood)
+                        JotGreeting(mood: catMood, look: catLook)
                         // The sample shows what Jot does until there are real conversations
                         // to come back to.
                         if assistant.conversations.isEmpty {
@@ -159,11 +164,8 @@ struct AssistantPanel: View {
         // Short conversations don't bounce, so a swipe down anywhere moves the sheet itself.
         .scrollBounceBehavior(.basedOnSize, axes: .vertical)
         .sensoryFeedback(.success, trigger: assistant.changeCount) { old, new in new > old }
-        .sheet(isPresented: $isShowingSettings) {
-            JotSettingsSheet()
-        }
-        .sheet(isPresented: $isShowingMoods) {
-            JotMoodsSheet()
+        .sheet(isPresented: $isShowingDetails) {
+            JotDetailsSheet()
         }
         .sheet(isPresented: $isShowingConversations) {
             ConversationsSheet()
@@ -308,46 +310,32 @@ struct AssistantPanel: View {
 
     // MARK: - Header
 
-    /// Jot in the middle, lying on a glass capsule with its name, paws and tail hanging over
-    /// the edge, like a contact at the top of a conversation. Big on the empty page, where it
-    /// says hello, and smaller once the conversation starts: there is only ever one cat.
+    /// A compact bar, like the top of a conversation: on the left a way out (iPhone) or a new
+    /// conversation; in the middle Jot's face and the conversation's name, with what Jot is doing
+    /// below it and its tail peeking up beside the words; on the right more options. Tapping the
+    /// middle opens the conversation's details.
     private var header: some View {
-        let catWidth = Self.catWidth * catScale
-        let catHeight = catWidth * Self.catAspect
-        return ZStack(alignment: .top) {
-            VStack(spacing: 0) {
-                JotCat(mood: catMood, size: Self.catWidth, form: .lying, fill: Theme.page, look: catLook)
-                    .foregroundStyle(Theme.ink2)
-                    .scaleEffect(catScale)
-                    .frame(width: catWidth, height: catHeight)
-                    .accessibilityHidden(true)
-                    .zIndex(1)
-                // As wide as the cat, so it lies on it whole and only paws and tail hang.
-                nameCapsule(minWidth: catWidth * 0.94)
-                    // The capsule's top is the edge the cat lies on.
-                    .padding(.top, -catHeight * (1 - JotCat.lyingSurface))
-            }
-            .frame(maxWidth: .infinity)
-
-            HStack {
-                if !assistant.messages.isEmpty {
-                    headerButton(glyph: .plus, label: "New Conversation") {
-                        withAnimation(Theme.Motion.standard) { assistant.startNewConversation() }
-                        draft = ""
-                    }
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+        HStack(spacing: Theme.Space.m) {
+            Group {
+                if appModel.usesTabs {
+                    headerButton(glyph: .chevronDown, label: "Close") { dismiss() }
+                } else if !assistant.messages.isEmpty {
+                    headerButton(glyph: .plus, label: "New Conversation") { startNewConversation() }
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                } else {
+                    Color.clear.frame(width: Self.headerButtonSize, height: Self.headerButtonSize)
                 }
-                Spacer()
-                optionsMenu
             }
-            // The side buttons line up with the middle of the cat.
-            .frame(height: catHeight)
+            Spacer(minLength: 0)
+            titleButton
+            Spacer(minLength: 0)
+            optionsMenu
         }
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.m)
         .padding(.bottom, Theme.Space.s)
-        // No bar: the page itself fades in behind the cat and its buttons, solid at the top and
-        // clear below them, so words scrolling up melt away instead of showing through.
+        // No bar: the page itself fades in behind the buttons, solid at the top and clear below
+        // them, so words scrolling up melt away instead of showing through.
         .background {
             LinearGradient(
                 stops: [
@@ -367,7 +355,74 @@ struct AssistantPanel: View {
             pullHint.alignmentGuide(.bottom) { $0[.top] - Theme.Space.s }
         }
         .animation(Theme.Motion.standard, value: assistant.messages.isEmpty)
-        .animation(Theme.Motion.quick, value: assistant.activity)
+        .animation(Theme.Motion.pop, value: assistant.activity)
+    }
+
+    /// Jot's face, the conversation's name and Jot's status, on one glass capsule.
+    private var titleButton: some View {
+        Button { isShowingDetails = true } label: {
+            HStack(spacing: Theme.Space.s) {
+                JotCat(mood: catMood, size: 30, look: catLook)
+                    .foregroundStyle(Theme.ink2)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: Theme.Space.xxs + 1) {
+                        Text(assistant.conversationTitle ?? String(localized: "New Conversation"))
+                            .font(.jfSecondary.weight(.semibold))
+                            .foregroundStyle(Theme.ink)
+                            .contentTransition(.opacity)
+                        if assistant.isPinned {
+                            GlyphIcon(.pin, size: Theme.Icon.xs)
+                                .foregroundStyle(Theme.accent)
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                        GlyphIcon(.chevronDown, size: Theme.Icon.xs, weight: 1.8)
+                            .foregroundStyle(Theme.graphite)
+                    }
+                    statusLine
+                }
+            }
+            .lineLimit(1)
+            .padding(.leading, Theme.Space.xs + 2)
+            .padding(.trailing, Theme.Space.m)
+            .frame(height: Self.headerButtonSize + 6)
+            .contentShape(.capsule)
+            .glassEffect(.regular.interactive(), in: .capsule)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text("Details"))
+        .animation(Theme.Motion.standard, value: assistant.conversationTitle)
+        .animation(Theme.Motion.pop, value: assistant.isPinned)
+    }
+
+    /// "Jot" at rest. While it works: its tail, then what it is doing.
+    private var statusLine: some View {
+        HStack(spacing: Theme.Space.xxs) {
+            if let activity = assistant.activity {
+                JotTail(Self.gait(for: activity), size: 13)
+                    .foregroundStyle(Theme.accent)
+                    .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
+                Text(activityTitle ?? "")
+                    .foregroundStyle(Theme.ink2)
+                    .contentTransition(.interpolate)
+                    .modifier(Shimmer(isActive: !reduceMotion))
+                    .transition(.opacity.combined(with: .offset(x: -4)))
+            } else {
+                Text(verbatim: "Jot")
+                    .foregroundStyle(Theme.graphite)
+                    .transition(.opacity)
+            }
+        }
+        .font(.jfLabel)
+        .frame(height: 15)
+    }
+
+    private static func gait(for activity: AssistantModel.Step.Activity) -> JotTail.Gait {
+        switch activity {
+        case .thinking: .thinking
+        case .reading: .reading
+        case .creating, .writing: .writing
+        }
     }
 
     /// While the conversation is pulled down: a chevron that fills in as the pull nears the
@@ -396,36 +451,6 @@ struct AssistantPanel: View {
         }
     }
 
-    private static let catWidth: CGFloat = 92
-    private static let catAspect: CGFloat = 26 / 40
-    private var catScale: CGFloat { assistant.messages.isEmpty ? 1 : 0.8 }
-
-    /// "Jot", and below it what it is doing while it works, like "typing…" under a contact's
-    /// name. The capsule grows to make room and shrinks back when Jot is done.
-    private func nameCapsule(minWidth: CGFloat) -> some View {
-        VStack(spacing: Theme.Space.xxs) {
-            Text(verbatim: "Jot")
-                .font(.jfSecondary.weight(.semibold))
-                .foregroundStyle(Theme.ink)
-            if let status = activityTitle {
-                Text(status)
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.graphite)
-                    .contentTransition(.opacity)
-                    .modifier(Shimmer(isActive: !reduceMotion))
-                    .transition(.opacity.combined(with: .offset(y: -4)))
-            }
-        }
-        .lineLimit(1)
-        .padding(.horizontal, Theme.Space.l)
-        .frame(minWidth: minWidth)
-        // Room at the top for the paws that hang over the edge.
-        .padding(.top, Theme.Space.s + Theme.Space.xxs)
-        .padding(.bottom, Theme.Space.xs + Theme.Space.xxs)
-        .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
-
     private var activityTitle: LocalizedStringResource? {
         switch assistant.activity {
         case .thinking: "Thinking"
@@ -437,9 +462,7 @@ struct AssistantPanel: View {
 
     private var optionsMenu: some View {
         Menu {
-            Button {
-                withAnimation(Theme.Motion.standard) { assistant.startNewConversation() }
-            } label: {
+            Button(action: startNewConversation) {
                 Label("New Conversation", glyph: .plus)
             }
             .disabled(assistant.messages.isEmpty)
@@ -448,20 +471,16 @@ struct AssistantPanel: View {
             } label: {
                 Label("Conversations", glyph: .clock)
             }
+            Divider()
             Button {
-                isShowingSettings = true
+                isShowingDetails = true
             } label: {
-                Label("Jot Settings", glyph: .settings)
-            }
-            Button {
-                isShowingMoods = true
-            } label: {
-                Label { Text("Jot's Moods") } icon: { JotCat.image(size: Theme.Icon.l) }
+                Label("Details", glyph: .settings)
             }
         } label: {
             GlyphIcon(.moreHorizontal, size: Theme.Icon.l)
                 .foregroundStyle(Theme.ink2)
-                .frame(width: 40, height: 40)
+                .frame(width: Self.headerButtonSize, height: Self.headerButtonSize)
                 .contentShape(.circle)
                 .glassEffect(.regular.interactive(), in: .circle)
         }
@@ -474,12 +493,21 @@ struct AssistantPanel: View {
         Button(action: action) {
             GlyphIcon(glyph, size: Theme.Icon.l)
                 .foregroundStyle(Theme.ink2)
-                .frame(width: 40, height: 40)
+                .frame(width: Self.headerButtonSize, height: Self.headerButtonSize)
                 .contentShape(.circle)
                 .glassEffect(.regular.interactive(), in: .circle)
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(Text(label))
+    }
+
+    private static let headerButtonSize: CGFloat = 40
+
+    private func startNewConversation() {
+        withAnimation(Theme.Motion.standard) { assistant.startNewConversation() }
+        draft = ""
+        chosenPageID = nil
+        usesPage = true
     }
 
     // MARK: - Recent conversations
@@ -614,54 +642,160 @@ struct AssistantPanel: View {
         }
     }
 
-    /// The field and its button, inside the bar's glass (see inputBar). The button sits in a circle inset by the same 6 points on
-    /// the top, right and bottom, so with one line of text the bar is a perfect capsule.
+    /// The page Jot looks at with the next message: one picked with +, else the open page,
+    /// unless the person turned it off.
+    private var contextPageID: UUID? {
+        usesPage ? (chosenPageID ?? pageID) : nil
+    }
+
+    private var contextPage: Page? {
+        guard let id = chosenPageID ?? pageID else { return nil }
+        return PageRepository(context: modelContext).page(with: id)
+    }
+
+    /// The words on top; below them +, the page Jot will look at, the microphone and send.
     private var field: some View {
-        HStack(alignment: .bottom, spacing: Theme.Space.s) {
-            TextField(fieldPrompt, text: $draft, axis: .vertical)
+        VStack(alignment: .leading, spacing: 0) {
+            TextField(dictation.state == .listening ? "Listening…" : fieldPrompt, text: $draft, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.jfBody)
-                .lineLimit(1...5)
+                .lineLimit(1...6)
                 .focused($isFieldFocused)
                 .onSubmit { send(draft) }
-                .frame(minHeight: Self.buttonSize)
-                .padding(.vertical, Self.inset)
+                .padding(.horizontal, Theme.Space.l)
+                .padding(.top, Theme.Space.m + 2)
+                .padding(.bottom, Theme.Space.s)
 
-            ZStack {
-                if assistant.isThinking {
-                    Button {
-                        assistant.stop()
-                    } label: {
-                        RoundedRectangle(cornerRadius: 2.5)
-                            .fill(Theme.ink)
-                            .frame(width: 11, height: 11)
-                            .frame(width: Self.buttonSize, height: Self.buttonSize)
-                            .background(Theme.well, in: .circle)
-                    }
-                    .accessibilityLabel(Text("Stop"))
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
-                } else {
-                    Button {
-                        send(draft)
-                    } label: {
-                        GlyphIcon(.arrowUp, size: Theme.Icon.m, weight: 2)
-                            .foregroundStyle(canSend ? Theme.onAccent : Theme.graphite)
-                            .frame(width: Self.buttonSize, height: Self.buttonSize)
-                            .background(canSend ? Theme.accent : Theme.well, in: .circle)
-                    }
-                    .disabled(!canSend)
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .accessibilityLabel(Text("Send"))
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            HStack(spacing: Theme.Space.s) {
+                Button { isPickingPage = true } label: {
+                    GlyphIcon(.plus, size: Theme.Icon.m, weight: 1.8)
+                        .foregroundStyle(Theme.ink2)
+                        .frame(width: Self.buttonSize, height: Self.buttonSize)
+                        .background(Theme.well.opacity(0.7), in: .circle)
                 }
+                .accessibilityLabel(Text("Choose a Page for Jot"))
+
+                if let page = contextPage {
+                    pageChip(page)
+                        .transition(.scale(scale: 0.85, anchor: .leading).combined(with: .opacity))
+                }
+
+                Spacer(minLength: 0)
+
+                micButton
+                sendButton
             }
             .buttonStyle(.pressable)
-            .padding(.vertical, Self.inset)
-            .animation(Theme.Motion.quick, value: assistant.isThinking)
-            .animation(Theme.Motion.quick, value: canSend)
+            .padding(.horizontal, Self.inset + 2)
+            .padding(.bottom, Self.inset + 2)
+            .animation(Theme.Motion.pop, value: contextPage?.uuid)
+            .animation(Theme.Motion.quick, value: usesPage)
         }
-        .padding(.leading, Theme.Space.l)
-        .padding(.trailing, Self.inset)
+        .sheet(isPresented: $isPickingPage) {
+            JotPagePicker(current: chosenPageID ?? pageID) { id in
+                chosenPageID = id == pageID ? nil : id
+                usesPage = true
+            }
+        }
+        .alert("Dictation", isPresented: Binding(get: { dictation.problem != nil }, set: { if !$0 { dictation.problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(dictation.problem ?? "")
+        }
+        .onDisappear { dictation.stop() }
+    }
+
+    /// The page Jot will read with the message. A tap turns it off and on.
+    private func pageChip(_ page: Page) -> some View {
+        Button {
+            usesPage.toggle()
+        } label: {
+            HStack(spacing: Theme.Space.xs) {
+                PageIconView(page.icon, size: Theme.Icon.s)
+                Text(page.displayTitle)
+                    .font(.jfLabel.weight(.medium))
+                    .lineLimit(1)
+                    .strikethrough(!usesPage, color: Theme.graphite)
+            }
+            .foregroundStyle(usesPage ? Theme.ink2 : Theme.graphite)
+            .padding(.horizontal, Theme.Space.m)
+            .frame(height: Self.buttonSize - 4)
+            .frame(maxWidth: 180)
+            .background {
+                Capsule().fill(usesPage ? Theme.accent.opacity(0.10) : Theme.well.opacity(0.6))
+            }
+            .overlay {
+                Capsule().strokeBorder(usesPage ? Theme.accent.opacity(0.25) : .clear, lineWidth: 0.75)
+            }
+            .contentShape(.capsule)
+        }
+        .sensoryFeedback(.jfSelect, trigger: usesPage)
+        .accessibilityLabel(Text(page.displayTitle))
+        .accessibilityValue(usesPage ? Text("Jot reads it") : Text("Off"))
+    }
+
+    /// Dictation: a microphone at rest; while listening, bars that move with your voice.
+    private var micButton: some View {
+        Button {
+            if dictation.isActive {
+                dictation.stop()
+            } else {
+                let base = draft
+                Task { await dictation.start(after: base) { draft = $0 } }
+            }
+        } label: {
+            ZStack {
+                if dictation.state == .listening {
+                    VoiceBars(level: dictation.level)
+                        .foregroundStyle(Theme.onAccent)
+                        .transition(.scale(scale: 0.5).combined(with: .opacity))
+                } else {
+                    GlyphIcon(.mic, size: Theme.Icon.m, weight: 1.8)
+                        .foregroundStyle(Theme.ink2)
+                        .opacity(dictation.state == .starting ? 0.4 : 1)
+                        .transition(.scale(scale: 0.5).combined(with: .opacity))
+                }
+            }
+            .frame(width: Self.buttonSize, height: Self.buttonSize)
+            .background(dictation.state == .listening ? Theme.accent : Theme.well.opacity(0.7), in: .circle)
+            .animation(Theme.Motion.pop, value: dictation.state)
+        }
+        .disabled(assistant.isThinking)
+        .sensoryFeedback(.jfSelect, trigger: dictation.state == .listening)
+        .accessibilityLabel(dictation.isActive ? Text("Stop Dictation") : Text("Dictate"))
+    }
+
+    private var sendButton: some View {
+        ZStack {
+            if assistant.isThinking {
+                Button {
+                    assistant.stop()
+                } label: {
+                    RoundedRectangle(cornerRadius: 2.5)
+                        .fill(Theme.ink)
+                        .frame(width: 11, height: 11)
+                        .frame(width: Self.buttonSize, height: Self.buttonSize)
+                        .background(Theme.well, in: .circle)
+                }
+                .accessibilityLabel(Text("Stop"))
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
+            } else {
+                Button {
+                    send(draft)
+                } label: {
+                    GlyphIcon(.arrowUp, size: Theme.Icon.m, weight: 2)
+                        .foregroundStyle(canSend ? Theme.onAccent : Theme.graphite)
+                        .frame(width: Self.buttonSize, height: Self.buttonSize)
+                        .background(canSend ? Theme.accent : Theme.well, in: .circle)
+                }
+                .disabled(!canSend)
+                .keyboardShortcut(.return, modifiers: .command)
+                .accessibilityLabel(Text("Send"))
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
+            }
+        }
+        .animation(Theme.Motion.quick, value: assistant.isThinking)
+        .animation(Theme.Motion.pop, value: canSend)
     }
 
     /// The fade above the field. It sits inside the bar, below the conversation's own bottom
@@ -685,14 +819,15 @@ struct AssistantPanel: View {
 
     private static let buttonSize: CGFloat = 36
     private static let inset: CGFloat = 6
-    /// The bar's corners: with one line of text and nothing above it, a perfect capsule.
-    private static let barRadius: CGFloat = buttonSize / 2 + inset
+    /// The bar's corners: the buttons' circles sit in them with the same margin all round.
+    private static let barRadius: CGFloat = buttonSize / 2 + inset + 2
 
     // MARK: - Actions
 
     private func send(_ text: String) {
         guard !assistant.isThinking, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        assistant.send(text, openPageID: pageID, context: modelContext)
+        dictation.stop()
+        assistant.send(text, openPageID: contextPageID, context: modelContext)
         draft = ""
         sendCount += 1
         Sounds.play(.send)
@@ -706,13 +841,13 @@ struct AssistantPanel: View {
     }
 
     private func retry() {
-        assistant.retry(openPageID: pageID, context: modelContext)
+        assistant.retry(openPageID: contextPageID, context: modelContext)
         followLatest()
     }
 
     /// Answers what Jot waits on: an option, the form, or the permission.
     private func reply(_ reply: AssistantModel.RequestReply) {
-        assistant.respond(reply, openPageID: pageID, context: modelContext)
+        assistant.respond(reply, openPageID: contextPageID, context: modelContext)
         sendCount += 1
         Sounds.play(.send)
         followLatest()
@@ -1039,6 +1174,27 @@ private struct FreshInk: TextRenderer {
                 }
             }
         }
+    }
+}
+
+/// Three bars that rise and fall with the voice while dictating, each a little out of step.
+private struct VoiceBars: View {
+    let level: Double
+
+    var body: some View {
+        TimelineView(.animation) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            HStack(spacing: 2.5) {
+                ForEach(0..<3, id: \.self) { index in
+                    let wobble = 0.5 + 0.5 * sin(t * 9 + Double(index) * 2.1)
+                    let height = 4 + 12 * (index == 1 ? 1 : 0.7) * (0.25 + 0.75 * level) * (0.6 + 0.4 * wobble)
+                    Capsule()
+                        .frame(width: 2.5, height: height)
+                }
+            }
+            .frame(height: 18)
+        }
+        .animation(.easeOut(duration: 0.12), value: level)
     }
 }
 
@@ -1396,6 +1552,7 @@ private struct SourceLinks: View {
 /// The empty page's hello, under Jot's face in the header: what it can do.
 private struct JotGreeting: View {
     let mood: JotCat.Mood
+    var look: CGPoint?
 
     private var detail: LocalizedStringKey {
         mood == .sleeping ? "Write something to wake it up." : "I find things in your notes, make pages and set to-dos."
@@ -1403,6 +1560,10 @@ private struct JotGreeting: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.xxs) {
+            JotCat(mood: mood, size: 104, form: .lying, fill: Theme.page, look: look)
+                .foregroundStyle(Theme.ink2)
+                .padding(.bottom, Theme.Space.s)
+                .accessibilityHidden(true)
             Text(mood == .sleeping ? LocalizedStringKey("Jot is napping") : LocalizedStringKey("Hi, I'm Jot"))
                 .jfText(.heading3)
                 .foregroundStyle(Theme.ink)
@@ -1418,82 +1579,6 @@ private struct JotGreeting: View {
     }
 }
 
-/// Every face Jot makes, alive, with when it shows. A sample of the identity.
-private struct JotMoodsSheet: View {
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: Theme.Space.m)], spacing: Theme.Space.m) {
-                    ForEach(JotCat.Mood.allCases, id: \.self) { mood in
-                        VStack(spacing: Theme.Space.s) {
-                            JotCat(mood: mood, size: 96, form: .lying, fill: Theme.card)
-                                .foregroundStyle(Theme.ink2)
-                                .padding(.top, Theme.Space.s)
-                            Text(Self.title(mood))
-                                .font(.jfSecondary.weight(.medium))
-                                .foregroundStyle(Theme.ink)
-                            Text(Self.when(mood))
-                                .font(.jfLabel)
-                                .foregroundStyle(Theme.graphite)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .padding(Theme.Space.m)
-                        .frame(maxWidth: .infinity, minHeight: 170, alignment: .top)
-                        .jfCard(radius: Theme.Radius.card)
-                    }
-                }
-                .padding(Theme.Space.l)
-            }
-            .background(Theme.page)
-            .navigationTitle(Text("Jot's Moods"))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            #if os(macOS)
-            // A Mac sheet can't be swiped away; on iPhone and iPad it closes with a swipe down.
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
-            #endif
-        }
-        #if os(macOS)
-        .frame(width: 520, height: 560)
-        #endif
-    }
-
-    private static func title(_ mood: JotCat.Mood) -> LocalizedStringResource {
-        switch mood {
-        case .idle: "Waiting"
-        case .thinking: "Thinking"
-        case .reading: "Reading"
-        case .writing: "Writing"
-        case .happy: "Done"
-        case .sleeping: "Napping"
-        case .sad: "Stopped"
-        case .stretching: "Waking Up"
-        case .celebrating: "Celebrating"
-        }
-    }
-
-    private static func when(_ mood: JotCat.Mood) -> LocalizedStringResource {
-        switch mood {
-        case .idle: "Blinks and flicks an ear while it waits for you."
-        case .thinking: "Looks around, with its spark, while it thinks."
-        case .reading: "Scans your notes when it searches or opens a page."
-        case .writing: "Looks down and nods while it writes or creates."
-        case .happy: "For a moment after it made something for you."
-        case .sleeping: "Dozes off when nothing happens for a while."
-        case .sad: "When you stop it or something goes wrong."
-        case .stretching: "Stretches and yawns when you come back after a while."
-        case .celebrating: "When you finish every task for today."
-        }
-    }
-}
 
 private struct ExampleConversation: View {
     var body: some View {

@@ -145,7 +145,7 @@ struct AccountView: View {
                         .accessibilityLabel(Text("Close"))
                 }
             }
-            .sheet(isPresented: $showsJotSettings) { JotSettingsSheet() }
+            .sheet(isPresented: $showsJotSettings) { JotDetailsSheet(showsConversation: false) }
             .sheet(isPresented: $showsImport) { ImportPagesSheet() }
             .sheet(isPresented: $showsDeleteAccount) { DeleteAccountSheet() }
             .confirmationDialog("Sign out of Jotfolk?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {

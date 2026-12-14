@@ -119,6 +119,33 @@ final class AssistantModel {
     private(set) var conversationID = UUID()
     /// The saved conversations, newest first, for the list and the empty page.
     private(set) var conversations: [ConversationSummary] = []
+    /// The name the person gave the open conversation, if any.
+    private(set) var customTitle: String?
+    /// Whether the open conversation is pinned to the top of the list.
+    private(set) var isPinned = false
+
+    /// The open conversation's name: the one the person gave it, or their first question.
+    var conversationTitle: String? {
+        if let customTitle { return customTitle }
+        guard let question = messages.first(where: { $0.role == .person })?.text else { return nil }
+        let line = ConversationSummary.oneLine(question)
+        return line.isEmpty ? nil : line
+    }
+
+    /// Names the open conversation; an empty name goes back to the first question.
+    func renameConversation(_ title: String) {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        customTitle = trimmed.isEmpty ? nil : String(trimmed.prefix(80))
+        hasUnsavedChanges = true
+        save()
+    }
+
+    /// Pins the open conversation to the top of the list, or unpins it.
+    func togglePin() {
+        isPinned.toggle()
+        hasUnsavedChanges = true
+        save()
+    }
     /// How many cards Jot has made in this conversation, for the haptic when one appears.
     var changeCount: Int { messages.reduce(0) { $0 + $1.changes.count } }
     /// The turn waiting for the person, if any.
@@ -444,6 +471,8 @@ final class AssistantModel {
         pending = nil
         alwaysAllowed = []
         conversationUsage = .zero
+        customTitle = nil
+        isPinned = false
         isThinking = false
         conversationID = UUID()
         hasUnsavedChanges = false
@@ -461,7 +490,9 @@ final class AssistantModel {
             undone: Array(undone),
             pending: pending,
             alwaysAllowed: alwaysAllowed.sorted(),
-            usage: conversationUsage
+            usage: conversationUsage,
+            customTitle: customTitle,
+            isPinned: isPinned ? true : nil
         ))
         conversations = store.summaries()
     }
@@ -474,6 +505,8 @@ final class AssistantModel {
         pending = saved.pending
         alwaysAllowed = Set(saved.alwaysAllowed ?? [])
         conversationUsage = saved.usage ?? .zero
+        customTitle = saved.customTitle
+        isPinned = saved.isPinned ?? false
         // The app closed before Jot answered: show it as stopped, so it can be asked again.
         if messages.last?.role == .person {
             var stopped = Message(role: .jot, text: "")

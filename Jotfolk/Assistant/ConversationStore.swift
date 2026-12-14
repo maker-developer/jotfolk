@@ -39,9 +39,10 @@ final class ConversationStore {
         }
     }
 
-    /// Every saved conversation, newest first, as list rows.
+    /// Every saved conversation, pinned ones first, then newest first, as list rows.
     func summaries() -> [ConversationSummary] {
-        all().map(ConversationSummary.init)
+        let rows = all().map(ConversationSummary.init)
+        return rows.filter(\.isPinned) + rows.filter { !$0.isPinned }
     }
 
     func load(_ id: UUID) -> SavedConversation? {
@@ -192,6 +193,10 @@ struct SavedConversation: Codable, Identifiable {
     var pending: AssistantModel.PendingTurn?
     var alwaysAllowed: [String]?
     var usage: TokenUsage?
+    /// A name the person gave the conversation, in place of their first question.
+    var customTitle: String?
+    /// Pinned conversations come first in the list.
+    var isPinned: Bool?
 }
 
 struct SavedMessage: Codable {
@@ -235,23 +240,25 @@ struct SavedChange: Codable {
 /// A row in the list of conversations.
 struct ConversationSummary: Identifiable, Equatable {
     var id: UUID
-    /// The first thing the person asked.
+    /// The name the person gave it, or the first thing they asked.
     var title: String
     /// The start of Jot's last answer.
     var preview: String
     var updatedAt: Date
+    var isPinned = false
 
     init(_ conversation: SavedConversation) {
         id = conversation.id
         updatedAt = conversation.updatedAt
+        isPinned = conversation.isPinned ?? false
         let question = conversation.messages.first { $0.isPerson }?.text ?? ""
-        title = Self.oneLine(question)
+        title = conversation.customTitle ?? Self.oneLine(question)
         let answer = conversation.messages.last { !$0.isPerson && !$0.text.isEmpty }?.text ?? ""
         preview = Self.oneLine(BackgroundAnswer.plainText(of: answer))
     }
 
     /// The text on one line: list items joined with a middle dot, without their bullets.
-    private static func oneLine(_ text: String) -> String {
+    static func oneLine(_ text: String) -> String {
         let markers = ["- ", "* ", "• ", "+ "]
         return text.split(whereSeparator: \.isNewline)
             .map { line -> String in

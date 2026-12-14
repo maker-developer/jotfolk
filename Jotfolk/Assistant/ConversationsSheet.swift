@@ -76,10 +76,17 @@ struct ConversationRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(conversation.title.isEmpty ? String(localized: "Untitled") : conversation.title)
-                    .font(.jfBody.weight(.medium))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
+                HStack(spacing: Theme.Space.xs) {
+                    if conversation.isPinned {
+                        GlyphIcon(.pin, size: Theme.Icon.s)
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityLabel(Text("Pinned"))
+                    }
+                    Text(conversation.title.isEmpty ? String(localized: "Untitled") : conversation.title)
+                        .font(.jfBody.weight(.medium))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                }
                 if !conversation.preview.isEmpty {
                     Text(conversation.preview)
                         .font(.jfSecondary)
