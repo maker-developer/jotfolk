@@ -761,7 +761,7 @@ private struct MessageView: View, Equatable {
                     StepsView(steps: message.steps, isLive: true, duration: duration, usage: message.usage)
                 }
                 if !message.text.isEmpty {
-                    JotText(text: message.text, isError: message.isError)
+                    JotText(text: message.text, isError: message.isError, isLive: message.isLive)
                 }
                 if let request = message.request {
                     RequestRecord(
@@ -939,8 +939,8 @@ private struct StepRow: View {
         HStack(alignment: .top, spacing: Theme.Space.s) {
             ZStack {
                 if step.isDone {
-                    GlyphIcon(.check, size: Theme.Icon.s)
-                        .transition(.scale.combined(with: .opacity))
+                    InkGlyph(.check, size: Theme.Icon.s, weight: 1.8, delay: 0)
+                        .transition(.opacity)
                 } else {
                     // A phase animator rather than a repeating animation started in onAppear:
                     // that one also caught the row's layout changes and made it drift.
@@ -960,6 +960,7 @@ private struct StepRow: View {
                     .foregroundStyle(step.isDone ? Theme.graphite : Theme.ink2)
                     .lineLimit(1)
                     .modifier(Shimmer(isActive: !step.isDone && !reduceMotion))
+                    .animatedStrikethrough(step.isDone, color: Theme.graphite.opacity(0.6))
                 if let detail = step.detail, !detail.isEmpty, !step.isDone {
                     Text(detail)
                         .font(.jfLabel)
@@ -1008,6 +1009,39 @@ private struct Shimmer: ViewModifier {
     }
 }
 
+/// The last characters Jot wrote, still wet: they start faint and darken over the next few
+/// dozen, so a streaming answer reads as ink drying behind the pen.
+private struct FreshInk: TextRenderer {
+    let isOn: Bool
+    /// How many characters from the end are still drying.
+    private let tail = 36
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        guard isOn else {
+            for line in layout { context.draw(line) }
+            return
+        }
+        let total = layout.reduce(0) { sum, line in sum + line.reduce(0) { $0 + $1.count } }
+        var index = 0
+        for line in layout {
+            for run in line {
+                for slice in run {
+                    let fromEnd = total - 1 - index
+                    index += 1
+                    if fromEnd >= tail {
+                        context.draw(slice)
+                    } else {
+                        var wet = context
+                        let dry = Double(fromEnd) / Double(tail)
+                        wet.opacity = 0.18 + 0.82 * dry * dry
+                        wet.draw(slice)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// The person's words: a soft gray block on the right.
 private struct PersonBubble: View {
     let text: String
@@ -1048,15 +1082,20 @@ private struct PersonBubble: View {
 private struct JotText: View {
     let text: String
     var isError = false
+    /// While Jot is still writing, its last words look like fresh ink that dries as more come.
+    var isLive = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let blocks = AnswerBlock.parse(text)
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
-                row(block)
+                row(block, isFresh: isLive && !reduceMotion && index == blocks.count - 1)
                     .padding(.top, index == 0 ? 0 : AnswerBlock.gap(between: blocks[index - 1], and: block))
+                    .transition(.opacity.combined(with: .offset(y: 4)))
             }
         }
+        .animation(Theme.Motion.standard, value: blocks.count)
         .font(.jfBody)
         .foregroundStyle(isError ? Theme.graphite : Theme.ink)
         .lineSpacing(3)
@@ -1065,17 +1104,20 @@ private struct JotText: View {
     }
 
     @ViewBuilder
-    private func row(_ block: AnswerBlock) -> some View {
+    private func row(_ block: AnswerBlock, isFresh: Bool) -> some View {
         switch block {
         case .paragraph(let line):
             Text(Self.inline(line))
+                .textRenderer(FreshInk(isOn: isFresh))
         case .heading(let line):
             Text(Self.inline(line)).fontWeight(.semibold)
+                .textRenderer(FreshInk(isOn: isFresh))
         case .bullet(let line, let level):
             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                 Text(verbatim: level == 0 ? "•" : "◦")
                     .foregroundStyle(Theme.graphite)
                 Text(Self.inline(line))
+                    .textRenderer(FreshInk(isOn: isFresh))
             }
             .padding(.leading, CGFloat(level) * Theme.Space.l)
         case .numbered(let number, let line):
@@ -1085,6 +1127,7 @@ private struct JotText: View {
                     .foregroundStyle(Theme.graphite)
                     .frame(minWidth: 18, alignment: .trailing)
                 Text(Self.inline(line))
+                    .textRenderer(FreshInk(isOn: isFresh))
             }
         case .table(let table):
             AnswerTable(table: table)

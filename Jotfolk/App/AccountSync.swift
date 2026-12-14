@@ -22,6 +22,10 @@ final class AccountSync {
 
     private(set) var status: Status = .idle
     private(set) var lastSynced: Date?
+    /// True while a sync runs, whether or not anything moves.
+    private(set) var isWorking = false
+    /// Goes up each time changes made here reached the account.
+    private(set) var savedCount = 0
     /// The live channel: other devices' changes at once, and which page each one shows.
     let live: LiveSync
 
@@ -127,10 +131,12 @@ final class AccountSync {
         }
         running = Task { [weak self] in
             guard let self else { return }
+            isWorking = true
             repeat {
                 runAgain = false
                 await run()
             } while runAgain && !isStopped && !Task.isCancelled
+            isWorking = false
             running = nil
         }
     }
@@ -154,8 +160,9 @@ final class AccountSync {
     private func run() async {
         if status != .idle, status != .syncing { status = .syncing }
         do {
-            try await engine.sync()
+            let report = try await engine.sync()
             lastSynced = await engine.lastSynced
+            if report.sent > 0 { savedCount += 1 }
             status = .idle
         } catch SyncFailure.offline {
             status = .offline

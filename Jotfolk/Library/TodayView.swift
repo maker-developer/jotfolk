@@ -58,7 +58,14 @@ struct TodayView: View {
     var body: some View {
         let sections = sections
         let order = Dictionary(sections.flatMap(\.items).enumerated().map { ($1.id, $0) }) { first, _ in first }
+        let due = items.filter { $0.due <= today }
         List {
+            if !due.isEmpty {
+                DayRing(done: due.filter(\.block.isChecked).count, total: due.count)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .jfArrival(0)
+            }
             ForEach(sections) { group in
                 Section {
                     ForEach(group.items) { item in
@@ -206,5 +213,58 @@ private struct TaskRow: View {
     private var taskText: String {
         let text = item.block.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? String(localized: "Untitled task") : text
+    }
+}
+
+/// How much of today is done: a ring that fills with the accent as tasks are checked off, and
+/// draws a check in its middle when the day is complete.
+private struct DayRing: View {
+    let done: Int
+    let total: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var progress: Double { total == 0 ? 0 : Double(done) / Double(total) }
+    private var isComplete: Bool { total > 0 && done == total }
+
+    var body: some View {
+        HStack(spacing: Theme.Space.m) {
+            ZStack {
+                Circle()
+                    .stroke(Theme.well, lineWidth: 3.5)
+                Circle()
+                    .trim(from: 0, to: progress)
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                if isComplete {
+                    InkGlyph(.check, size: 16, weight: 2.4, delay: 0.25)
+                        .foregroundStyle(Theme.accent)
+                        .transition(.opacity)
+                }
+            }
+            .frame(width: 34, height: 34)
+            .scaleEffect(isComplete && !reduceMotion ? 1.06 : 1)
+            VStack(alignment: .leading, spacing: 1) {
+                Group {
+                    if isComplete {
+                        Text("Day complete")
+                    } else {
+                        Text("\(total - done) left")
+                    }
+                }
+                .font(.jfBody.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+                .contentTransition(.numericText(value: Double(total - done)))
+                Text("\(done) of \(total) done")
+                    .font(.jfLabel)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.graphite)
+                    .contentTransition(.numericText(value: Double(done)))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, Theme.Space.xs)
+        .animation(reduceMotion ? .default : Theme.Motion.lively, value: done)
+        .animation(Theme.Motion.pop, value: isComplete)
+        .accessibilityElement(children: .combine)
     }
 }

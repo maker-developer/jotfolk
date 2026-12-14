@@ -67,6 +67,9 @@ struct PageView: View {
                         AlsoOpen(devices: live.devices(on: page.uuid))
                             .transition(.opacity)
                     }
+                    if let sync = AccountSpaces.shared.current?.sync {
+                        SavedMark(sync: sync)
+                    }
                 }
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
@@ -544,11 +547,33 @@ private struct AlsoOpen: View {
     var body: some View {
         let kinds = Array(Set(devices.map(\.kind))).sorted()
         HStack(spacing: Theme.Space.xs) {
-            Circle()
-                .fill(Theme.accent)
-                .frame(width: 6, height: 6)
+            LivePulse()
             Text("Also open on your \(kinds.formatted(.list(type: .and)))")
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A small accent dot with a ring that slowly spreads from it and fades, like something alive
+/// on the other side. Still with Reduce Motion on.
+private struct LivePulse: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if !reduceMotion {
+                PhaseAnimator([false, true]) { spread in
+                    Circle()
+                        .fill(Theme.accent)
+                        .scaleEffect(spread ? 2.6 : 1)
+                        .opacity(spread ? 0 : 0.35)
+                } animation: { spread in
+                    spread ? .easeOut(duration: 1.6) : .linear(duration: 0.01).delay(0.6)
+                }
+            }
+            Circle().fill(Theme.accent)
+        }
+        .frame(width: 6, height: 6)
+        .accessibilityHidden(true)
     }
 }

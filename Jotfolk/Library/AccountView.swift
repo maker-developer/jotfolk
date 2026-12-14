@@ -199,11 +199,14 @@ struct AccountView: View {
 /// How the account's sync is going. Tapping it syncs now.
 private struct SyncStatusRow: View {
     let sync: AccountSync
+    @State private var syncedCount = 0
 
     var body: some View {
         Button { sync.syncNow() } label: {
             HStack(spacing: Theme.Space.m) {
-                GlyphIcon(.cloud, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
+                SyncMark(isWorking: sync.isWorking, done: syncedCount)
+                    .foregroundStyle(Theme.graphite)
+                    .frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Sync").foregroundStyle(Theme.ink)
                     TimelineView(.periodic(from: .now, by: 30)) { _ in
@@ -211,8 +214,11 @@ private struct SyncStatusRow: View {
                     }
                 }
                 Spacer()
-                if sync.status == .syncing { ProgressView() }
             }
+        }
+        // Each sync that ends well draws the check again.
+        .onChange(of: sync.isWorking) { _, working in
+            if !working, sync.status == .idle { syncedCount += 1 }
         }
     }
 

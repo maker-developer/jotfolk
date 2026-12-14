@@ -6468,6 +6468,36 @@
           }
         }
       }
+    },
+    "Day complete": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Día completado"
+          }
+        }
+      }
+    },
+    "%lld of %lld done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld de %lld hechas"
+          }
+        }
+      }
+    },
+    "%lld left": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quedan %lld"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
