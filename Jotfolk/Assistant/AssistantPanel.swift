@@ -234,7 +234,6 @@ struct AssistantPanel: View {
         .onDisappear {
             lastOpened = Date.now.timeIntervalSince1970
             dictation.stop()
-            SpeechReader.shared.stop()
         }
     }
 
@@ -402,7 +401,8 @@ struct AssistantPanel: View {
                 GlyphIcon(.chevronDown, size: Theme.Icon.xs, weight: 1.8)
                     .foregroundStyle(Theme.graphite)
             }
-            .frame(maxWidth: 230)
+            // As wide as the name, up to a limit where a long one ends in "…".
+            .modifier(CappedWidth(max: 230))
             if let status = activityTitle {
                 HStack(spacing: Theme.Space.xs) {
                     ThinkingCube(size: 10)
@@ -671,7 +671,6 @@ struct AssistantPanel: View {
                 dictation.stop()
             } else {
                 let base = draft
-                SpeechReader.shared.stop()
                 Task { await dictation.start(after: base) { draft = $0 } }
             }
         } label: {
@@ -882,7 +881,6 @@ private struct MessageView: View, Equatable {
                     HStack(alignment: .bottom, spacing: Theme.Space.l) {
                         if !message.isError, !message.text.isEmpty {
                             CopyButton(text: message.text)
-                            ListenButton(text: message.text)
                         }
                         if !message.steps.isEmpty {
                             StepsView(steps: message.steps, isLive: false, duration: duration, usage: message.usage)
@@ -934,40 +932,6 @@ private struct CopyButton: View {
         .buttonStyle(.pressable)
         .animation(Theme.Motion.quick, value: didCopy)
         .sensoryFeedback(.success, trigger: didCopy) { _, copied in copied }
-    }
-}
-
-/// Reads an answer aloud; while it reads, the same place stops it.
-private struct ListenButton: View {
-    let text: String
-    private var reader: SpeechReader { .shared }
-
-    var body: some View {
-        let isReading = reader.isReading(text)
-        Button {
-            reader.toggle(text)
-        } label: {
-            HStack(spacing: Theme.Space.xs) {
-                Group {
-                    if isReading {
-                        VoiceBars(level: 0.6)
-                            .frame(width: Theme.Icon.s, height: Theme.Icon.s)
-                    } else {
-                        GlyphIcon(.volume, size: Theme.Icon.s, weight: 2)
-                    }
-                }
-                .transition(.blurReplace)
-                Text(isReading ? "Stop" : "Listen")
-                    .contentTransition(.opacity)
-            }
-            .font(.jfLabel)
-            .foregroundStyle(isReading ? Theme.accent : Theme.graphite)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.pressable)
-        .animation(Theme.Motion.quick, value: isReading)
-        .sensoryFeedback(.selection, trigger: isReading)
-        .accessibilityLabel(Text(isReading ? "Stop reading" : "Read aloud"))
     }
 }
 
@@ -1344,21 +1308,29 @@ enum AnswerBlock: Equatable {
             let indent = raw.prefix { $0 == " " || $0 == "\t" }.count
             let line = raw.trimmingCharacters(in: .whitespaces)
             // A fence opens or closes a code block; everything between stays as written.
-            if line.hasPrefix("```") {
-                if let open = code {
-                    blocks.append(.code(open.lines.joined(separator: "\n"), language: open.language))
+            if let open = code {
+                // The closing fence, alone or at the end of the last line of code.
+                if line.hasSuffix("```") {
+                    let last = raw.range(of: "```", options: .backwards).map { String(raw[..<$0.lowerBound]) } ?? ""
+                    var lines = open.lines
+                    if !last.trimmingCharacters(in: .whitespaces).isEmpty { lines.append(last) }
+                    blocks.append(.code(lines.joined(separator: "\n"), language: open.language))
                     code = nil
                 } else {
-                    endParagraph()
-                    endTable()
-                    endQuote()
-                    let language = line.dropFirst(3).trimmingCharacters(in: .whitespaces)
-                    code = (language.isEmpty ? nil : language, [])
+                    code?.lines.append(raw)
                 }
                 continue
             }
-            if code != nil {
-                code?.lines.append(raw)
+            if line.hasPrefix("```") {
+                endParagraph()
+                endTable()
+                endQuote()
+                let fence = Fence(line)
+                if fence.closes {
+                    blocks.append(.code(fence.firstLine ?? "", language: fence.language))
+                } else {
+                    code = (fence.language, fence.firstLine.map { [$0] } ?? [])
+                }
                 continue
             }
             if line == ">" || line.hasPrefix("> ") {
@@ -1397,6 +1369,33 @@ enum AnswerBlock: Equatable {
         // An answer still streaming, or one that forgot to close its fence, shows what it has.
         if let open = code { blocks.append(.code(open.lines.joined(separator: "\n"), language: open.language)) }
         return blocks
+    }
+
+    /// An opening fence, as models write it: "```swift" on its own, or with the first line of
+    /// code after the language, or a whole one-line block "```html <b>hi</b>```".
+    private struct Fence {
+        var language: String?
+        var firstLine: String?
+        var closes = false
+
+        init(_ line: String) {
+            var rest = Substring(line.dropFirst(3))
+            if rest.count >= 3, rest.hasSuffix("```") {
+                rest = rest.dropLast(3)
+                closes = true
+            }
+            let words = rest.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+            let first = words.first.map(String.init) ?? ""
+            let looksLikeLanguage = !first.isEmpty && first.count <= 15
+                && first.allSatisfy { $0.isLetter || $0.isNumber || "+#._-".contains($0) }
+            if looksLikeLanguage, words.count == 2 || !closes {
+                language = first
+                if words.count == 2 { firstLine = String(words[1]) }
+            } else {
+                let code = rest.trimmingCharacters(in: .whitespaces)
+                firstLine = code.isEmpty ? nil : code
+            }
+        }
     }
 
     /// Items of one list sit close together; everything else breathes.
@@ -1539,6 +1538,8 @@ private struct ChangeCard: View {
         case .addedBlocks: .plus
         case .addedTask, .updatedTask: .checkSquare
         case .trashedPage: .trash
+        case .renamedPage: .pencil
+        case .movedPage: .folder
         }
     }
 
@@ -1548,6 +1549,8 @@ private struct ChangeCard: View {
         case .addedBlocks: String(localized: "Added to “\(change.pageTitle)”")
         case .addedTask, .updatedTask: change.detail
         case .trashedPage: String(localized: "Moved “\(change.pageTitle)” to the Trash")
+        case .renamedPage: String(localized: "Renamed “\(change.pageTitle)”")
+        case .movedPage: String(localized: "Moved “\(change.pageTitle)”")
         }
     }
 
@@ -1561,6 +1564,10 @@ private struct ChangeCard: View {
             return String(localized: "\(count) blocks")
         case .trashedPage:
             return String(localized: "You can restore it from the Trash for 30 days.")
+        case .renamedPage:
+            return String(localized: "It was “\(change.detail)”")
+        case .movedPage:
+            return change.detail.isEmpty ? String(localized: "To the top level") : String(localized: "Into “\(change.detail)”")
         case .addedTask, .updatedTask:
             var parts: [String] = []
             if change.kind == .updatedTask { parts.append(String(localized: "Changed")) }
@@ -1671,5 +1678,30 @@ private struct ExampleConversation: View {
             due: thursday,
             reminder: ReminderTime(hour: 9)
         )
+    }
+}
+
+/// Lets its content be as wide as it needs, up to `max`; past that the content gets `max`
+/// (so a long line ends in "…"). Unlike `frame(maxWidth:)`, it never stretches a short one.
+private struct CappedWidth: ViewModifier {
+    let max: CGFloat
+
+    func body(content: Content) -> some View {
+        CappedWidthLayout(max: max) { content }
+    }
+}
+
+private struct CappedWidthLayout: Layout {
+    let max: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let content = subviews.first else { return .zero }
+        let width = min(proposal.width ?? max, max)
+        let size = content.sizeThatFits(ProposedViewSize(width: width, height: proposal.height))
+        return CGSize(width: min(size.width, width), height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }

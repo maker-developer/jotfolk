@@ -91,7 +91,6 @@ public enum Glyph: String, CaseIterable, Sendable {
     case undo = "undo"
     case user = "user"
     case users = "users"
-    case volume = "volume"
 
     /// Icons offered in the page icon picker.
     public static let pageIcons: [Glyph] = [
@@ -219,7 +218,6 @@ public enum Glyph: String, CaseIterable, Sendable {
         case .undo: "M 8 4.5 L 3.5 9 L 8 13.5 M 3.5 9 L 14.5 9 C 17.538 9 20 11.462 20 14.5 C 20 17.538 17.538 20 14.5 20 L 11 20"
         case .user: "E 12 8 4 4 M 4.5 20.5 L 4.5 20 C 4.5 15.858 7.858 12.5 12 12.5 C 16.142 12.5 19.5 15.858 19.5 20 L 19.5 20.5"
         case .users: "E 9 7.5 3.5 3.5 M 2.5 21 L 2.5 20.5 C 2.5 16.91 5.41 14 9 14 C 12.59 14 15.5 16.91 15.5 20.5 L 15.5 21 M 15.5 4.3 C 16.766 4.861 17.582 6.115 17.582 7.5 C 17.582 8.885 16.766 10.139 15.5 10.7 M 16.5 14.2 C 19.4 15 21.5 17.6 21.5 20.5 L 21.5 21"
-        case .volume: "M 4 9.5 L 7.5 9.5 L 12 5.5 L 12 18.5 L 7.5 14.5 L 4 14.5 Z M 15.5 9 C 16.361 9.759 16.854 10.852 16.854 12 C 16.854 13.148 16.361 14.241 15.5 15 M 18 6.5 C 19.531 7.919 20.401 9.912 20.401 12 C 20.401 14.088 19.531 16.081 18 17.5"
         }
     }
 }

@@ -197,6 +197,8 @@ struct SavedConversation: Codable, Identifiable {
     var customTitle: String?
     /// Pinned conversations come first in the list.
     var isPinned: Bool?
+    /// The name Jot gave it from what the person wanted.
+    var autoTitle: String?
 }
 
 struct SavedMessage: Codable {
@@ -235,6 +237,9 @@ struct SavedChange: Codable {
     var createdBlockIDs: [UUID]
     var blockID: UUID?
     var previous: TaskSnapshot?
+    var previousTitle: String?
+    var previousParentID: UUID?
+    var previousSortKey: String?
 }
 
 /// A row in the list of conversations.
@@ -252,7 +257,7 @@ struct ConversationSummary: Identifiable, Equatable {
         updatedAt = conversation.updatedAt
         isPinned = conversation.isPinned ?? false
         let question = conversation.messages.first { $0.isPerson }?.text ?? ""
-        title = conversation.customTitle ?? Self.oneLine(question)
+        title = conversation.customTitle ?? conversation.autoTitle ?? Self.oneLine(question)
         let answer = conversation.messages.last { !$0.isPerson && !$0.text.isEmpty }?.text ?? ""
         preview = Self.oneLine(BackgroundAnswer.plainText(of: answer))
     }
@@ -327,6 +332,9 @@ extension SavedChange {
         createdBlockIDs = change.createdBlockIDs
         blockID = change.blockID
         previous = change.previous
+        previousTitle = change.previousTitle
+        previousParentID = change.previousParentID
+        previousSortKey = change.previousSortKey
     }
 
     var change: AssistantChange? {
@@ -342,7 +350,10 @@ extension SavedChange {
             createdPageIDs: createdPageIDs,
             createdBlockIDs: createdBlockIDs,
             blockID: blockID,
-            previous: previous
+            previous: previous,
+            previousTitle: previousTitle,
+            previousParentID: previousParentID,
+            previousSortKey: previousSortKey
         )
     }
 }

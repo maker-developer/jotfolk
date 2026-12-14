@@ -16,6 +16,10 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
         case updatedTask
         /// A page moved to the Trash, with its subpages.
         case trashedPage
+        /// A page given a new title.
+        case renamedPage
+        /// A page moved under another page, or to the top level.
+        case movedPage
     }
 
     public let id: UUID
@@ -32,6 +36,11 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
     /// For `updatedTask`: the to-do and how it was before, to put it back.
     public var blockID: UUID?
     public var previous: TaskSnapshot?
+    /// For `renamedPage`: the title before.
+    public var previousTitle: String?
+    /// For `movedPage`: where the page was (`nil` parent = top level) and its place there.
+    public var previousParentID: UUID?
+    public var previousSortKey: String?
 
     public init(
         id: UUID = UUID(),
@@ -44,7 +53,10 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
         createdPageIDs: [UUID] = [],
         createdBlockIDs: [UUID] = [],
         blockID: UUID? = nil,
-        previous: TaskSnapshot? = nil
+        previous: TaskSnapshot? = nil,
+        previousTitle: String? = nil,
+        previousParentID: UUID? = nil,
+        previousSortKey: String? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -57,6 +69,9 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
         self.createdBlockIDs = createdBlockIDs
         self.blockID = blockID
         self.previous = previous
+        self.previousTitle = previousTitle
+        self.previousParentID = previousParentID
+        self.previousSortKey = previousSortKey
     }
 }
 
@@ -118,6 +133,8 @@ public struct AssistantTools {
         case "create_task": createTask(args)
         case "update_task": updateTask(args)
         case "trash_page": trashPage(args)
+        case "rename_page": renamePage(args)
+        case "move_page": movePage(args)
         default: Outcome(response: ["error": .string("Unknown tool \(name).")])
         }
     }
@@ -177,6 +194,18 @@ public struct AssistantTools {
         case .trashedPage:
             if let page = repository.page(with: change.pageID), page.isTrashed {
                 repository.restore(page)
+            }
+            return []
+        case .renamedPage:
+            if let page = repository.page(with: change.pageID), let title = change.previousTitle {
+                repository.rename(page, to: title)
+            }
+            return []
+        case .movedPage:
+            if let page = repository.page(with: change.pageID) {
+                let parent = change.previousParentID.flatMap { repository.page(with: $0) }
+                try? repository.move(page, to: parent)
+                if let key = change.previousSortKey { page.sortKey = key }
             }
             return []
         case .createdPage, .addedBlocks, .addedTask:
@@ -329,6 +358,30 @@ public struct AssistantTools {
             "parameters": [
                 "type": "object",
                 "properties": ["page": ["type": "string", "description": "The page id."]],
+                "required": ["page"],
+            ],
+        ],
+        [
+            "name": "rename_page",
+            "description": "Gives a page a new title. The person can undo it from its card.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "page": ["type": "string", "description": "The page id."],
+                    "title": ["type": "string", "description": "The new title."],
+                ],
+                "required": ["page", "title"],
+            ],
+        ],
+        [
+            "name": "move_page",
+            "description": "Moves a page (with its subpages) inside another page, or to the top level. Use it to organize pages into a subject or folder page. The person can undo it from its card.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "page": ["type": "string", "description": "The page id."],
+                    "parent": ["type": "string", "description": "The id of the page to put it in; omit or leave empty for the top level."],
+                ],
                 "required": ["page"],
             ],
         ],
@@ -587,6 +640,62 @@ public struct AssistantTools {
         repository.trash(page)
         let change = AssistantChange(kind: .trashedPage, pageID: page.uuid, pageTitle: page.title)
         return Outcome(response: ["trashed_page_id": .string(page.uuid.uuidString), "restorable_days": 30], change: change)
+    }
+
+    func renamePage(_ args: JSONValue) -> Outcome {
+        guard let page = findPage(args["page"]?.stringValue) else {
+            return Outcome(response: ["error": "No page matches that id or title."])
+        }
+        let title = (args["title"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else {
+            return Outcome(response: ["error": "A new title is needed."])
+        }
+        let old = page.title
+        guard old != title else {
+            return Outcome(response: ["page_id": .string(page.uuid.uuidString), "title": .string(title), "note": "It already had that title."])
+        }
+        repository.rename(page, to: String(title.prefix(200)))
+        let change = AssistantChange(kind: .renamedPage, pageID: page.uuid, pageTitle: page.title, detail: old, previousTitle: old)
+        return Outcome(response: ["page_id": .string(page.uuid.uuidString), "title": .string(page.title)], change: change)
+    }
+
+    func movePage(_ args: JSONValue) -> Outcome {
+        guard let page = findPage(args["page"]?.stringValue) else {
+            return Outcome(response: ["error": "No page matches that id or title."])
+        }
+        guard page.kind != .row else {
+            return Outcome(response: ["error": "That is a database row; it stays in its database."])
+        }
+        var parent: Page?
+        let reference = (args["parent"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !reference.isEmpty {
+            guard let found = findPage(reference) else {
+                return Outcome(response: ["error": "No page matches that parent id or title."])
+            }
+            guard found.kind == .document else {
+                return Outcome(response: ["error": "Pages can only go inside a regular page, not a database or its rows."])
+            }
+            parent = found
+        }
+        guard page.parent?.uuid != parent?.uuid else {
+            return Outcome(response: ["page_id": .string(page.uuid.uuidString), "path": .string(path(of: page)), "note": "It was already there."])
+        }
+        let oldParent = page.parent?.uuid
+        let oldKey = page.sortKey
+        do {
+            try repository.move(page, to: parent)
+        } catch {
+            return Outcome(response: ["error": "A page can't go inside itself or one of its subpages."])
+        }
+        let change = AssistantChange(
+            kind: .movedPage,
+            pageID: page.uuid,
+            pageTitle: page.title,
+            detail: parent?.title ?? "",
+            previousParentID: oldParent,
+            previousSortKey: oldKey
+        )
+        return Outcome(response: ["page_id": .string(page.uuid.uuidString), "path": .string(path(of: page))], change: change)
     }
 
     /// Saves quiz questions as review cards: a new page of toggles, each question with its

@@ -15,8 +15,8 @@ public enum RunawayGuard {
         case wrongScript
     }
 
-    /// Longer than any real answer of Jot's, whose replies are a few sentences or a short list.
-    public static let maxCharacters = 6000
+    /// Longer than any real answer of Jot's, a full explanation with code included.
+    public static let maxCharacters = 12000
     /// More emoji than this in one answer is a flood: Jot's instructions allow none.
     public static let maxEmoji = 24
 

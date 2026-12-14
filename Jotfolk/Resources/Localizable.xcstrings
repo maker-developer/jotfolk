@@ -6649,42 +6649,102 @@
         }
       }
     },
-    "Stop reading": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dejar de leer"
-          }
-        }
-      }
-    },
-    "Read aloud": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leer en voz alta"
-          }
-        }
-      }
-    },
-    "Listen": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escuchar"
-          }
-        }
-      }
-    },
     "Search conversations": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Buscar conversaciones"
+          }
+        }
+      }
+    },
+    "Renamed “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevo nombre: «%@»"
+          }
+        }
+      }
+    },
+    "Moved “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moví «%@»"
+          }
+        }
+      }
+    },
+    "It was “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antes: «%@»"
+          }
+        }
+      }
+    },
+    "To the top level": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al nivel principal"
+          }
+        }
+      }
+    },
+    "Into “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dentro de «%@»"
+          }
+        }
+      }
+    },
+    "Renaming “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiando el nombre de «%@»"
+          }
+        }
+      }
+    },
+    "Renaming a page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiando el nombre de una página"
+          }
+        }
+      }
+    },
+    "Moving “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moviendo «%@»"
+          }
+        }
+      }
+    },
+    "Moving a page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moviendo una página"
           }
         }
       }

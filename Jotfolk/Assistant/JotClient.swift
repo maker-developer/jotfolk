@@ -29,16 +29,18 @@ nonisolated struct JotClient: Sendable {
         )
     }
 
-    func stream(system: String, contents: [JSONValue], tools: JSONValue) -> AsyncThrowingStream<JSONValue, Error> {
+    /// Streams one answer. Without tools the request carries none (a plain answer, like a
+    /// conversation's name); `maxTokens` caps how long it can be.
+    func stream(system: String, contents: [JSONValue], tools: JSONValue, maxTokens: Int = 8192) -> AsyncThrowingStream<JSONValue, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    var request = try await makeRequest(system: system, contents: contents, tools: tools, renewToken: false)
+                    var request = try await makeRequest(system: system, contents: contents, tools: tools, maxTokens: maxTokens, renewToken: false)
                     var (bytes, response) = try await URLSession.shared.bytes(for: request)
                     var status = (response as? HTTPURLResponse)?.statusCode ?? 0
                     if status == 401 {
                         // The session was turned down: renew it once and ask again.
-                        request = try await makeRequest(system: system, contents: contents, tools: tools, renewToken: true)
+                        request = try await makeRequest(system: system, contents: contents, tools: tools, maxTokens: maxTokens, renewToken: true)
                         (bytes, response) = try await URLSession.shared.bytes(for: request)
                         status = (response as? HTTPURLResponse)?.statusCode ?? 0
                     }
@@ -89,18 +91,20 @@ nonisolated struct JotClient: Sendable {
         }
     }
 
-    private func makeRequest(system: String, contents: [JSONValue], tools: JSONValue, renewToken: Bool) async throws -> URLRequest {
+    private func makeRequest(system: String, contents: [JSONValue], tools: JSONValue, maxTokens: Int, renewToken: Bool) async throws -> URLRequest {
         // The server picks the model and the settings that suit it; the app only says whether
         // it wants thinking (off after a model refused the setting).
-        let body: [String: JSONValue] = [
+        var body: [String: JSONValue] = [
             "messages": .array(ChatCompletions.messages(system: system, contents: contents)),
-            "tools": ChatCompletions.tools(tools),
-            "tool_choice": "auto",
-            // A ceiling well above any real answer of Jot's (reasoning included), so a model
-            // that starts looping can't stream on without end.
-            "max_tokens": 4096,
+            // A ceiling above any real answer of Jot's (reasoning included), so a model that
+            // starts looping can't stream on without end. The server caps it too.
+            "max_tokens": .number(Double(maxTokens)),
             "jot_thoughts": .bool(includeThoughts),
         ]
+        if tools.arrayValue?.isEmpty == false {
+            body["tools"] = ChatCompletions.tools(tools)
+            body["tool_choice"] = "auto"
+        }
         var request = URLRequest(url: config.jotEndpoint, timeoutInterval: 90)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

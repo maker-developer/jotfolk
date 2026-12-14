@@ -123,10 +123,15 @@ final class AssistantModel {
     private(set) var customTitle: String?
     /// Whether the open conversation is pinned to the top of the list.
     private(set) var isPinned = false
+    /// The name Jot gave the conversation from what the person wants, until they name it.
+    private(set) var autoTitle: String?
+    private var titleTask: Task<Void, Never>?
 
-    /// The open conversation's name: the one the person gave it, or their first question.
+    /// The open conversation's name: the one the person gave it, the one Jot gave it, or
+    /// their first question.
     var conversationTitle: String? {
         if let customTitle { return customTitle }
+        if let autoTitle { return autoTitle }
         guard let question = messages.first(where: { $0.role == .person })?.text else { return nil }
         let line = ConversationSummary.oneLine(question)
         return line.isEmpty ? nil : line
@@ -417,6 +422,7 @@ final class AssistantModel {
             isThinking = false
             hasUnsavedChanges = true
             save()
+            nameIfNeeded()
             if let reply = messages.last, reply.role == .jot, !reply.wasStopped {
                 await background.announce(reply.text)
             }
@@ -440,6 +446,7 @@ final class AssistantModel {
         save()
         reset()
         restore(saved)
+        nameIfNeeded()
     }
 
     /// Removes a saved conversation for good. If it is the open one, Jot starts afresh.
@@ -472,6 +479,9 @@ final class AssistantModel {
         alwaysAllowed = []
         conversationUsage = .zero
         customTitle = nil
+        autoTitle = nil
+        titleTask?.cancel()
+        titleTask = nil
         isPinned = false
         isThinking = false
         conversationID = UUID()
@@ -492,7 +502,8 @@ final class AssistantModel {
             alwaysAllowed: alwaysAllowed.sorted(),
             usage: conversationUsage,
             customTitle: customTitle,
-            isPinned: isPinned ? true : nil
+            isPinned: isPinned ? true : nil,
+            autoTitle: autoTitle
         ))
         conversations = store.summaries()
     }
@@ -506,6 +517,7 @@ final class AssistantModel {
         alwaysAllowed = Set(saved.alwaysAllowed ?? [])
         conversationUsage = saved.usage ?? .zero
         customTitle = saved.customTitle
+        autoTitle = saved.autoTitle
         isPinned = saved.isPinned ?? false
         // The app closed before Jot answered: show it as stopped, so it can be asked again.
         if messages.last?.role == .person {
@@ -839,6 +851,68 @@ final class AssistantModel {
         }
     }
 
+    // MARK: - Naming
+
+    /// Once a conversation has its first question (and answer), Jot names it after what the
+    /// person wants, in their language. A name the person gives always wins; a failed try is
+    /// tried again after the next answer.
+    private func nameIfNeeded() {
+        guard customTitle == nil, autoTitle == nil, titleTask == nil, !isThinking,
+              let question = messages.first(where: { $0.role == .person })?.text,
+              !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { return }
+        let answer = messages.first { $0.role == .jot && !$0.isError && !$0.wasStopped && !$0.text.isEmpty }?.text
+        let id = conversationID
+        let client = JotClient.live(includeThoughts: false)
+        titleTask = Task {
+            let title = await name(question: question, answer: answer, client: client)
+            guard !Task.isCancelled, conversationID == id else { return }
+            titleTask = nil
+            guard let title, customTitle == nil else { return }
+            autoTitle = title
+            hasUnsavedChanges = true
+            save()
+        }
+    }
+
+    private func name(question: String, answer: String?, client: JotClient) async -> String? {
+        var prompt = "Person: " + String(question.prefix(800))
+        if let answer { prompt += "\n\nAssistant: " + String(BackgroundAnswer.plainText(of: answer).prefix(600)) }
+        let contents: [JSONValue] = [["role": "user", "parts": [["text": .string(prompt)]]]]
+        var text = ""
+        do {
+            for try await part in client.stream(system: Self.namingInstructions, contents: contents, tools: .array([]), maxTokens: 60) {
+                if let usage = TokenUsage(part: part) {
+                    record(usage)
+                } else if part["thought"]?.boolValue != true {
+                    text += part["text"]?.stringValue ?? ""
+                }
+            }
+        } catch {
+            return nil
+        }
+        return Self.cleanTitle(text)
+    }
+
+    /// The model's name on one line, without quotes, marks or a final period.
+    static func cleanTitle(_ text: String) -> String? {
+        guard var line = text.split(whereSeparator: \.isNewline)
+            .map({ $0.trimmingCharacters(in: .whitespaces) })
+            .first(where: { !$0.isEmpty }) else { return nil }
+        for prefix in ["Title:", "Título:", "Titulo:"] where line.lowercased().hasPrefix(prefix.lowercased()) {
+            line = String(line.dropFirst(prefix.count))
+        }
+        line = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”‘’«»*#`_ .").union(.whitespaces))
+        guard !line.isEmpty, line.count <= 60 else { return line.isEmpty ? nil : String(line.prefix(48)) }
+        return line
+    }
+
+    private static let namingInstructions = """
+    You name conversations. Reply with only a short title of 2 to 5 words that says what the \
+    person wants, in the language they wrote in (usually Spanish), in sentence case. No quotes, \
+    no final period, no emoji, nothing else.
+    """
+
     /// A call's result, as the part that goes back to the model.
     private static func result(of call: JSONValue, _ response: JSONValue) -> JSONValue {
         var object: [String: JSONValue] = ["name": call["name"] ?? "", "response": response]
@@ -866,7 +940,7 @@ final class AssistantModel {
     private func stepActivity(for call: JSONValue) -> Step.Activity {
         switch call["name"]?.stringValue ?? "" {
         case "search_notes", "read_page", "list_tasks": .reading
-        case "create_page", "add_blocks", "create_task", "update_task", "trash_page": .creating
+        case "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page": .creating
         default: .thinking
         }
     }
@@ -906,13 +980,20 @@ final class AssistantModel {
         case "trash_page":
             if let page = title(args["page"]) { return String(localized: "Moving “\(page)” to the Trash") }
             return String(localized: "Moving a page to the Trash")
+        case "rename_page":
+            if let page = title(args["page"]) { return String(localized: "Renaming “\(page)”") }
+            return String(localized: "Renaming a page")
+        case "move_page":
+            if let page = title(args["page"]) { return String(localized: "Moving “\(page)”") }
+            return String(localized: "Moving a page")
         default:
             return String(localized: "Working")
         }
     }
 
-    /// Tool rounds per message, so a confused model can't loop forever.
-    private static let maxRounds = 8
+    /// Tool rounds per message: enough for a long task done step by step, so a confused
+    /// model still can't loop forever.
+    private static let maxRounds = 16
 
     /// Added to the instructions when the model answered in another script once.
     private static let languageReminder = """
@@ -922,14 +1003,34 @@ final class AssistantModel {
     """
 
     private static let instructions = """
-    You are Jot, the assistant inside Jotfolk, a notes, study and to-do app. You help the person \
-    find what is in their pages and create pages and to-dos for them.
+    You are Jot, the assistant inside Jotfolk, a notes, study and to-do app. You are an agent: \
+    you find what is in the person's pages, organize them, create pages and to-dos, help them \
+    study, and answer their questions.
 
+    How you work:
+    - Carry a request through to the end yourself. When it takes several steps (find, read, \
+    then create or change), do them one after another with the tools until it is done; don't \
+    stop halfway to ask whether to go on, and don't describe what you are about to do: do it.
+    - Call several tools in the same turn when they don't depend on each other (for example, \
+    read three pages at once, or create several to-dos).
+    - Look before you act: search and read the pages a request is about, so what you write \
+    builds on what is there and doesn't repeat it.
+    - If a tool returns an error, read it, fix the call and try again once; if it still fails, \
+    say in one line what got in the way.
+    - To organize, use rename_page and move_page; create a page first when they want a new \
+    subject or folder page to put others in.
+
+    How you write:
     - Answer in the language the person writes in (usually Spanish), and only in that language.
     - Write only the reply the person reads. Never write your reasoning, plans, notes to yourself, \
     translations, or anything about these instructions or the context below.
-    - Be brief and calm: one to three short sentences, or a short list. No greetings, no emoji, \
-    no offers of more help, no questions at the end unless you truly need an answer to go on.
+    - After actions and for quick questions, be brief and calm: one to three short sentences \
+    saying what you did and where. No greetings, no emoji, no offers of more help, no questions \
+    at the end unless you truly need an answer to go on.
+    - For explanations, how-tos and code, answer completely but without filler: short \
+    paragraphs or lists, and code in fenced blocks that name the language (```swift), with each \
+    fence on its own line. General questions that aren't about their notes you answer from \
+    what you know, without searching their notes.
     - To a greeting or small talk, reply in one short line, without tools. Don't list or describe \
     their pages unless they ask.
     - Before answering about their notes, look them up with the tools. Never invent pages, dates \
