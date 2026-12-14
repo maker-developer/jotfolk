@@ -9718,6 +9718,106 @@
           }
         }
       }
+    },
+    "Help me start a project": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayúdame a empezar un proyecto"
+          }
+        }
+      }
+    },
+    "Updated “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualicé «%@»"
+          }
+        }
+      }
+    },
+    "Database · %lld rows": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Base de datos · %lld filas"
+          }
+        }
+      }
+    },
+    "%lld rows added": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filas añadidas: %lld"
+          }
+        }
+      }
+    },
+    "%lld rows changed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filas cambiadas: %lld"
+          }
+        }
+      }
+    },
+    "%lld new properties": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Propiedades nuevas: %lld"
+          }
+        }
+      }
+    },
+    "the database": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "la base de datos"
+          }
+        }
+      }
+    },
+    "Adding rows to “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadiendo filas a «%@»"
+          }
+        }
+      }
+    },
+    "Updating “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizando «%@»"
+          }
+        }
+      }
+    },
+    "Adding “%@” to “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadiendo «%1$@» a «%2$@»"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

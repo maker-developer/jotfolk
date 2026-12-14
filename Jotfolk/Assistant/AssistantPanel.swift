@@ -609,7 +609,7 @@ struct AssistantPanel: View {
     }
 
     private var suggestionKeys: [LocalizedStringResource] {
-        ["What do I have today?", "When is my next exam?", "Remind me to review Krebs on Thursday at 9"]
+        ["What do I have today?", "Help me start a project", "Remind me to review Krebs on Thursday at 9"]
     }
 
     // MARK: - Quick actions
@@ -1850,6 +1850,7 @@ private struct ChangeCard: View {
         case .renamedPage: .pencil
         case .movedPage: .folder
         case .editedPage: .pencil
+        case .editedDatabase: .layoutList
         }
     }
 
@@ -1862,6 +1863,7 @@ private struct ChangeCard: View {
         case .renamedPage: String(localized: "Renamed “\(change.pageTitle)”")
         case .movedPage: String(localized: "Moved “\(change.pageTitle)”")
         case .editedPage: String(localized: "Edited “\(change.pageTitle)”")
+        case .editedDatabase: String(localized: "Updated “\(change.pageTitle)”")
         }
     }
 
@@ -1869,7 +1871,15 @@ private struct ChangeCard: View {
         switch change.kind {
         case .createdPage:
             let count = Int(change.detail) ?? 0
+            if change.database != nil { return String(localized: "Database · \(count) rows") }
             return String(localized: "\(count) blocks")
+        case .editedDatabase:
+            guard let edit = change.database else { return "" }
+            var parts: [String] = []
+            if !edit.addedRows.isEmpty { parts.append(String(localized: "\(edit.addedRows.count) rows added")) }
+            if edit.changedRows > 0 { parts.append(String(localized: "\(edit.changedRows) rows changed")) }
+            if !edit.addedProperties.isEmpty { parts.append(String(localized: "\(edit.addedProperties.count) new properties")) }
+            return parts.joined(separator: " · ")
         case .addedBlocks:
             let count = Int(change.detail) ?? 0
             return String(localized: "\(count) blocks")
@@ -1986,10 +1996,21 @@ private struct ExampleConversation: View {
                 JotText(text: "Leí las 42 páginas. La guía tiene **6 apartados**, los términos clave en negrita y **12 preguntas** para repasar, con la página del PDF en cada idea.")
                 ChangeCard(change: Self.sampleGuide, isSample: true)
             }
+            PersonBubble(text: "Anota el examen de Anatomía el 3 de febrero")
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                JotText(text: "Añadido a **Exámenes** con estado *Pendiente*.")
+                ChangeCard(change: Self.sampleRow, isSample: true)
+            }
         }
         .opacity(0.85)
         .accessibilityElement(children: .combine)
     }
+
+    private static let sampleRow: AssistantChange = {
+        var edit = DatabaseEdit()
+        edit.addedRows = [UUID()]
+        return AssistantChange(kind: .editedDatabase, pageID: UUID(), pageTitle: "Exámenes", database: edit)
+    }()
 
     private static let sampleGuide = AssistantChange(
         kind: .createdPage,

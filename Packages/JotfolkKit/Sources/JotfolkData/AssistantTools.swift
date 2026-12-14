@@ -22,6 +22,8 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
         case movedPage
         /// Blocks of a page changed, removed, inserted or moved (see `edit`).
         case editedPage
+        /// Rows and properties added to or changed in a database.
+        case editedDatabase
     }
 
     public let id: UUID
@@ -45,6 +47,8 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
     public var previousSortKey: String?
     /// For `editedPage`: what changed, to show it and put it back.
     public var edit: PageEdit?
+    /// For `editedDatabase`: the rows and properties added, and the rows as they were.
+    public var database: DatabaseEdit?
 
     public init(
         id: UUID = UUID(),
@@ -61,7 +65,8 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
         previousTitle: String? = nil,
         previousParentID: UUID? = nil,
         previousSortKey: String? = nil,
-        edit: PageEdit? = nil
+        edit: PageEdit? = nil,
+        database: DatabaseEdit? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -73,6 +78,7 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
         self.createdPageIDs = createdPageIDs
         self.createdBlockIDs = createdBlockIDs
         self.blockID = blockID
+        self.database = database
         self.previous = previous
         self.previousTitle = previousTitle
         self.previousParentID = previousParentID
@@ -113,19 +119,23 @@ public struct AssistantTools {
     public var calendar: Calendar
     /// The pages this answer is editing, as they were before: one card per page.
     public var edits: EditSession
+    /// What a new database's own status and date are called, in the person's language.
+    public var databaseNames: DatabaseNames
 
     public init(
         repository: PageRepository,
         openPageID: UUID? = nil,
         now: Date = .now,
         calendar: Calendar = .current,
-        edits: EditSession = EditSession()
+        edits: EditSession = EditSession(),
+        databaseNames: DatabaseNames = .english
     ) {
         self.repository = repository
         self.openPageID = openPageID
         self.now = now
         self.calendar = calendar
         self.edits = edits
+        self.databaseNames = databaseNames
     }
 
     public struct Outcome {
@@ -155,6 +165,10 @@ public struct AssistantTools {
         case "delete_blocks": deleteBlocks(args)
         case "move_blocks": moveBlocks(args)
         case "replace_text": replaceText(args)
+        case "create_database": createDatabase(args)
+        case "add_rows": addRowsTool(args)
+        case "update_rows": updateRows(args)
+        case "add_property": addPropertyTool(args)
         default: Outcome(response: ["error": .string("Unknown tool \(name).")])
         }
     }
@@ -164,6 +178,13 @@ public struct AssistantTools {
     /// page and moving a page to the Trash do. A call that would fail anyway doesn't ask: it
     /// runs and returns its error.
     public func permission(for name: String, _ args: JSONValue, alwaysAllowed: Set<String> = []) -> AssistantPermissionRequest? {
+        // Changing a database asks, unless it is open or shown in the open page.
+        if Self.databaseTools.contains(name), name != "create_database" {
+            guard let database = findDatabase(args["database"]?.stringValue),
+                  AssistantPermission.needsPermission(tool: name, targetsOpenPage: isInFront(database), alwaysAllowed: alwaysAllowed)
+            else { return nil }
+            return AssistantPermissionRequest(tool: name, action: .editPage, target: database.title)
+        }
         switch AssistantPermission.effect(ofTool: name) {
         case .read, .ask, .create:
             return nil
@@ -239,6 +260,9 @@ public struct AssistantTools {
                 if let key = change.previousSortKey { page.sortKey = key }
             }
             return []
+        case .editedDatabase:
+            undoDatabase(change)
+            return []
         case .createdPage, .addedBlocks, .addedTask:
             break
         }
@@ -296,7 +320,7 @@ public struct AssistantTools {
     /// The function declarations sent to the model, in the Gemini `functionDeclarations` form:
     /// the note tools, then Jot's questions.
     nonisolated public static let declarations: JSONValue = .array(
-        (noteDeclarations.arrayValue ?? []) + [JotDocument.declaration, EditReview.declaration, JotPlan.declaration] + AssistantQuestion.declarations
+        (noteDeclarations.arrayValue ?? []) + databaseDeclarations + [JotDocument.declaration, EditReview.declaration, JotPlan.declaration] + AssistantQuestion.declarations
     )
 
     nonisolated private static let noteDeclarations: JSONValue = [
@@ -1261,12 +1285,12 @@ public struct AssistantTools {
 
     // MARK: - Helpers
 
-    private var openPage: Page? {
+    var openPage: Page? {
         guard let id = openPageID, let page = repository.page(with: id), !page.isTrashed, page.kind != .database else { return nil }
         return page
     }
 
-    private func documentPages() -> [Page] {
+    func documentPages() -> [Page] {
         repository.livePages().filter { $0.kind != .row && !$0.isTrashed }
     }
 
@@ -1296,6 +1320,7 @@ public struct AssistantTools {
     /// The page's blocks as plain lines, the way a person would write them in a text file.
     private func outline(of page: Page, withRefs: Bool = false) -> String {
         if page.kind == .database, let database = page.database {
+            if withRefs { return databaseOutline(page) }
             let rows = repository.outline(of: database)
             return rows.isEmpty ? "[database with no rows]" : rows
         }
@@ -1343,6 +1368,7 @@ public struct AssistantTools {
                 guard let target = block.linkedPageID.flatMap({ repository.page(with: $0) }), let database = target.database else {
                     return "\(indent)[database]"
                 }
+                if withRefs { return "\(indent)[database: \(target.title) · id \(target.uuid.uuidString)]\n" + databaseOutline(target, limit: 40) }
                 let rows = repository.outline(of: database)
                 return "\(indent)[database: \(target.title)]" + (rows.isEmpty ? " (no rows)" : "\n" + rows)
             case .table: return block.table.markdown
@@ -1457,6 +1483,8 @@ public struct AssistantTools {
 public final class EditSession {
     var baselines: [UUID: [PageSnapshot.Item]] = [:]
     var changeIDs: [UUID: UUID] = [:]
+    /// What this answer changed in each database, by the database's page.
+    var databases: [UUID: DatabaseEdit] = [:]
 
     public init() {}
 
@@ -1464,5 +1492,6 @@ public final class EditSession {
     public func forget(_ page: UUID) {
         baselines[page] = nil
         changeIDs[page] = nil
+        databases[page] = nil
     }
 }

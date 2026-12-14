@@ -76,7 +76,8 @@ public enum AssistantPermission {
         switch name {
         case "search_notes", "read_page", "list_tasks", JotDocument.tool: .read
         case AssistantQuestion.choiceTool, AssistantQuestion.formTool, StudyQuiz.tool, EditReview.tool, JotPlan.tool: .ask
-        case "create_page", "create_task": .create
+        case "create_page", "create_task", "create_database": .create
+        case "add_rows", "update_rows", "add_property": .edit
         case "add_blocks": .add
         case "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text": .edit
         case "trash_page": .remove

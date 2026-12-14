@@ -761,14 +761,14 @@ final class AssistantModel {
         }
         let edits = editSession
         func makeTools() -> AssistantTools {
-            AssistantTools(repository: PageRepository(context: context), openPageID: openPageID, edits: edits)
+            AssistantTools(repository: PageRepository(context: context), openPageID: openPageID, edits: edits, databaseNames: .localized)
         }
 
         /// Runs one call and shows what it did: its card, the page it read, its step done.
         /// Shows what a call did: its card, the page it read, its step done.
         func show(_ outcome: AssistantTools.Outcome, of call: JSONValue, stepID: UUID?) -> JSONValue {
             let name = call["name"]?.stringValue ?? ""
-            if let change = outcome.change, change.kind == .editedPage {
+            if let change = outcome.change, change.kind == .editedPage || change.kind == .editedDatabase {
                 // Later edits of the same page in this answer update its one card, wherever it is.
                 for index in messages.indices where messages[index].id != replyID {
                     messages[index].changes.removeAll { $0.id == change.id }
@@ -782,6 +782,7 @@ final class AssistantModel {
                         message.changes.append(change)
                     }
                     message.changes.removeAll { $0.kind == .editedPage && ($0.edit?.isEmpty ?? true) }
+                    message.changes.removeAll { $0.kind == .editedDatabase && ($0.database?.isEmpty ?? true) }
                 }
                 if name == "read_page", let id = outcome.response["id"]?.stringValue.flatMap(UUID.init(uuidString:)), !message.sources.contains(id) {
                     message.sources.append(id)
@@ -1263,7 +1264,8 @@ final class AssistantModel {
         switch call["name"]?.stringValue ?? "" {
         case "search_notes", "read_page", "list_tasks", JotDocument.tool: .reading
         case "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
-             "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text": .creating
+             "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text",
+             "create_database", "add_rows", "update_rows", "add_property": .creating
         default: .thinking
         }
     }
@@ -1284,6 +1286,16 @@ final class AssistantModel {
             return String(localized: "Reading a page")
         case "list_tasks":
             return String(localized: "Checking your to-dos")
+        case "create_database":
+            let database = args["title"]?.stringValue ?? ""
+            return String(localized: "Creating “\(database)”")
+        case "add_rows", "update_rows", "add_property":
+            let database = tools.findDatabase(args["database"]?.stringValue)?.title ?? String(localized: "the database")
+            switch name {
+            case "add_rows": return String(localized: "Adding rows to “\(database)”")
+            case "update_rows": return String(localized: "Updating “\(database)”")
+            default: return String(localized: "Adding “\(args["name"]?.stringValue ?? "")” to “\(database)”")
+            }
         case JotDocument.tool:
             let reference = args["document"]?.stringValue ?? ""
             let name = JotDocument.match(reference, in: documents)?.name ?? tools.documentSource(reference)?.name
@@ -1385,6 +1397,22 @@ final class AssistantModel {
     keep the same depth and quality in the last step as in the first. If you learn something \
     that changes the plan, update it with update_plan instead of quietly doing something else.
     - When it is finished, say in one or two sentences what is ready and where.
+
+    Databases and projects:
+    - A database shows its properties (with their options) and its rows with ids in brackets. \
+    Add items with add_rows, change status, dates or any value with update_rows, and add a \
+    column with add_property; never write rows as text into a page.
+    - For a list of things that each have fields (tasks with dates and status, readings, \
+    exams, contacts), make a database with create_database instead of a bulleted list.
+    - To start a project: if you don't know what it is, its deadline and its main parts, ask \
+    once with ask_form. Then call update_plan, create its page (goal, scope and key dates, \
+    short) and, inside it with in_page, a tasks database: a status (to do, in progress, done), \
+    a date, a priority (select) and a phase (select). Write concrete tasks that start with a \
+    verb, spread over the phases with real dates worked back from the deadline, and add the \
+    milestones as rows too, with the phase "Hito"/"Milestone". Usually 8 to 25 rows.
+    - Write values as the properties expect: days as yyyy-MM-dd (a range as \
+    yyyy-MM-dd/yyyy-MM-dd), and option names exactly as listed. Read the warnings in each \
+    result and fix what wasn't set.
 
     PDFs and photos:
     - Documents attached in the chat are listed below; those in pages show as [PDF: … doc id] \

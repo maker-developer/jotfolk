@@ -250,6 +250,7 @@ struct SavedChange: Codable {
     var previousParentID: UUID?
     var previousSortKey: String?
     var edit: PageEdit?
+    var database: DatabaseEdit?
 }
 
 /// A row in the list of conversations.
@@ -356,6 +357,7 @@ extension SavedChange {
         previousParentID = change.previousParentID
         previousSortKey = change.previousSortKey
         edit = change.edit
+        database = change.database
     }
 
     var change: AssistantChange? {
@@ -375,7 +377,8 @@ extension SavedChange {
             previousTitle: previousTitle,
             previousParentID: previousParentID,
             previousSortKey: previousSortKey,
-            edit: edit
+            edit: edit,
+            database: database
         )
     }
 }
