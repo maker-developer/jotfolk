@@ -181,6 +181,19 @@ public enum Rollup {
     }
 }
 
+/// How a chart draws its groups.
+public enum ChartStyle: String, CaseIterable, Codable, Sendable {
+    case bars, donut
+}
+
+extension RollupFunction {
+    /// What a chart works out per group for a property of `type` (a share is averaged, not
+    /// added up).
+    public static func chartMeasure(for type: PropertyType, isPercent: Bool) -> RollupFunction {
+        isPercent ? .average : .sum
+    }
+}
+
 /// How much time a timeline shows across.
 public enum TimelineScale: String, CaseIterable, Codable, Sendable {
     case week, month, quarter
@@ -413,6 +426,10 @@ public struct ViewConfig: Codable, Equatable, Sendable {
     public var filterGroups: [FilterGroup]?
     /// The template "New" starts from, when it still exists.
     public var defaultTemplate: UUID?
+    /// Charts: bars or a donut (`nil` = bars).
+    public var chartStyle: ChartStyle?
+    /// Charts: the number each group adds up (`nil` = how many rows it has).
+    public var chartValue: UUID?
 
     /// How many conditions the view has, groups included.
     public var filterCount: Int {
@@ -470,6 +487,7 @@ public struct ViewConfig: Codable, Equatable, Sendable {
         if dateProperty == property { dateProperty = nil }
         setCalculation(nil, for: property)
         if endProperty == property { endProperty = nil }
+        if chartValue == property { chartValue = nil }
     }
 }
 

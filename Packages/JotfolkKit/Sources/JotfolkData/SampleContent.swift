@@ -23,6 +23,7 @@ public enum SampleContent {
     static let groupsKey = "jotfolk.didSeedSamples.groups.v1"
     static let roadmapKey = "jotfolk.didSeedSamples.roadmap.v1"
     static let templatesKey = "jotfolk.didSeedSamples.templates.v1"
+    static let chartsKey = "jotfolk.didSeedSamples.charts.v1"
 
     enum IDs {
         static let start = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000101")!
@@ -113,6 +114,11 @@ public enum SampleContent {
         if !defaults.bool(forKey: templatesKey) {
             seedTemplates(using: repository)
             defaults.set(true, forKey: templatesKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: chartsKey) {
+            seedCharts(using: repository)
+            defaults.set(true, forKey: chartsKey)
             changed = true
         }
         if changed { try? context.save() }
@@ -456,6 +462,27 @@ public enum SampleContent {
                 dates.uuid: CellValue(date: day(start), dateEnd: end.map(day)),
                 owner.uuid: CellValue(text: person),
             ])
+        }
+    }
+
+    /// Charts: study hours by status in the study plan, the roadmap's tasks by status.
+    @MainActor
+    static func seedCharts(using repository: PageRepository) {
+        let pages = repository.databasePages()
+        if let topics = pages.first(where: { $0.parent?.uuid == IDs.studyPlan && $0.title == "Temas" })?.database,
+           !topics.orderedViews.contains(where: { $0.type == .chart }),
+           let hours = topics.orderedProperties.first(where: { $0.name == "Horas" && $0.type == .number }) {
+            let view = repository.addView("Horas por estado", type: .chart, to: topics)
+            var config = view.settings
+            config.chartValue = hours.uuid
+            repository.setSettings(config, of: view)
+        }
+        if let tasks = pages.first(where: { $0.parent?.uuid == IDs.roadmap && $0.title == "Tareas" })?.database,
+           !tasks.orderedViews.contains(where: { $0.type == .chart }) {
+            let view = repository.addView("Progreso", type: .chart, to: tasks)
+            var config = view.settings
+            config.chartStyle = .donut
+            repository.setSettings(config, of: view)
         }
     }
 

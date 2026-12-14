@@ -505,7 +505,7 @@ extension PageRepository {
         let view = ViewDefinition(name: name, type: type, sortKey: FractionalIndex.key(after: database.orderedViews.last?.sortKey))
         context.insert(view)
         view.database = database
-        if type == .board {
+        if type == .board || type == .chart {
             var config = view.settings
             config.groupBy = database.orderedProperties.first { $0.type == .status || $0.type == .select }?.uuid
             view.settings = config

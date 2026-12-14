@@ -12,6 +12,7 @@ extension DatabaseViewType {
         case .gallery: "Gallery"
         case .list: "List"
         case .timeline: "Timeline"
+        case .chart: "Chart"
         }
     }
 
@@ -23,6 +24,7 @@ extension DatabaseViewType {
         case .gallery: String(localized: "Gallery")
         case .list: String(localized: "List")
         case .timeline: String(localized: "Timeline")
+        case .chart: String(localized: "Chart")
         }
     }
 
@@ -34,6 +36,7 @@ extension DatabaseViewType {
         case .gallery: .grid
         case .list: .list
         case .timeline: .chartGantt
+        case .chart: .barChart
         }
     }
 }

@@ -35,7 +35,8 @@ struct ViewSettingsSheet: View {
                 Group {
                     filtersSection
                     sortsSection
-                    if [.board, .table, .list].contains(view.type) { groupSection }
+                    if [.board, .table, .list, .chart].contains(view.type) { groupSection }
+                    if view.type == .chart { chartSection }
                     if view.type == .calendar || view.type == .timeline { dateSection }
                     propertiesSection
                 }
@@ -202,12 +203,29 @@ struct ViewSettingsSheet: View {
             }
             if view.type != .board, let property = config.groupBy.flatMap(database.property),
                [.date, .createdTime, .editedTime].contains(property.type) {
-                Picker("By", selection: Binding(get: { config.dateGrouping ?? .week }, set: { value in update { $0.dateGrouping = value } })) {
+                Picker("By", selection: Binding(get: { config.dateGrouping ?? (view.type == .chart ? .month : .week) }, set: { value in update { $0.dateGrouping = value } })) {
                     ForEach(DateGrouping.allCases, id: \.self) { grouping in
                         Text(grouping.title).tag(grouping)
                     }
                 }
             }
+        }
+    }
+
+    // MARK: Chart
+
+    private var chartSection: some View {
+        Section {
+            Picker("Value", selection: Binding(get: { config.chartValue }, set: { id in update { $0.chartValue = id } })) {
+                Text("Count Rows").tag(UUID?.none)
+                ForEach(database.orderedProperties.filter { DatabaseChart.canMeasure($0.type) }) { property in
+                    Text(property.name).tag(UUID?.some(property.uuid))
+                }
+            }
+        } header: {
+            Text("Chart")
+        } footer: {
+            Text("Each group adds up this property, or counts its rows.")
         }
     }
 

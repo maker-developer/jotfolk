@@ -8278,6 +8278,96 @@
           }
         }
       }
+    },
+    "Chart": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gráfico"
+          }
+        }
+      }
+    },
+    "Bars": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barras"
+          }
+        }
+      }
+    },
+    "Donut": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dona"
+          }
+        }
+      }
+    },
+    "Rows": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filas"
+          }
+        }
+      }
+    },
+    "Total": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total"
+          }
+        }
+      }
+    },
+    "Count Rows": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contar filas"
+          }
+        }
+      }
+    },
+    "Nothing to count yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay nada que contar."
+          }
+        }
+      }
+    },
+    "A chart counts rows by a status, select, checkbox or date property.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un gráfico cuenta filas por una propiedad de estado, selección, casilla o fecha."
+          }
+        }
+      }
+    },
+    "Each group adds up this property, or counts its rows.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada grupo suma esta propiedad o cuenta sus filas."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
