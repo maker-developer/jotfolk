@@ -41,11 +41,12 @@ struct JotPagePicker: View {
                     }
                     .buttonStyle(.pressableRow)
                     .foregroundStyle(Theme.ink)
-                    .listRowBackground(Theme.paper)
+                    .listRowBackground(Color.clear)
                     .jfArrival(index)
                 }
             }
-            .jfGroupedBackground()
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .searchable(text: $query, prompt: Text("Search pages"))
             .navigationTitle(Text("Choose a Page"))
             #if os(iOS)
@@ -59,7 +60,8 @@ struct JotPagePicker: View {
                 }
             }
         }
-        .presentationBackground(Theme.page)
+        // The sheet's own Liquid Glass shows through: no paper behind it.
+        .presentationDetents([.medium, .large])
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 480)
         #endif

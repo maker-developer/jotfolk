@@ -250,14 +250,6 @@ struct AssistantPanel: View {
         }
     }
 
-    /// While the person types, Jot's eyes follow the words along the field below it.
-    private var catLook: CGPoint? {
-        guard isFieldFocused else { return nil }
-        let line = draft.split(separator: "\n", omittingEmptySubsequences: false).last.map(String.init) ?? ""
-        let progress = min(1, CGFloat(line.count) / 34)
-        return CGPoint(x: -0.8 + 1.6 * progress, y: 1)
-    }
-
     /// What Jot's face shows: the real step it is on while it works, otherwise resting.
     private var catMood: JotCat.Mood {
         if let activity = assistant.activity {
@@ -325,45 +317,28 @@ struct AssistantPanel: View {
 
     // MARK: - Header
 
-    /// Jot in the middle, lying on a glass capsule with its name, paws and tail hanging over
-    /// the edge, like a contact at the top of a conversation. Tapping it opens the conversation's
-    /// details. On iPhone a button on the left closes Jot; on the right, a new conversation.
-    /// No bar and no fade behind it: the words scroll under the glass and stay readable.
+    /// The conversation's name on a glass capsule in the middle, with what Jot is doing below
+    /// it; tapping it opens the details. On the right, a new conversation. No bar and no fade
+    /// behind it: the words scroll under the glass and stay readable.
     private var header: some View {
-        let catWidth = Self.catWidth * catScale
-        let catHeight = catWidth * Self.catAspect
-        return ZStack(alignment: .top) {
+        HStack(spacing: Theme.Space.m) {
+            // Keeps the capsule centred when the button on the right shows.
+            Color.clear.frame(width: 40, height: 40)
+            Spacer(minLength: 0)
             Button { isShowingDetails = true } label: {
-                VStack(spacing: 0) {
-                    JotCat(mood: catMood, size: Self.catWidth, form: .lying, fill: Theme.page, look: catLook)
-                        .foregroundStyle(Theme.ink2)
-                        .scaleEffect(catScale)
-                        .frame(width: catWidth, height: catHeight)
-                        .zIndex(1)
-                    // As wide as the cat, so it lies on it whole and only paws and tail hang.
-                    nameCapsule(minWidth: catWidth * 0.94)
-                        // The capsule's top is the edge the cat lies on.
-                        .padding(.top, -catHeight * (1 - JotCat.lyingSurface))
-                }
-                .contentShape(.rect)
+                nameCapsule
             }
             .buttonStyle(.pressable)
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text("Details"))
-            .frame(maxWidth: .infinity)
-
-            HStack {
-                if appModel.usesTabs {
-                    headerButton(glyph: .chevronDown, label: "Close") { dismiss() }
-                }
-                Spacer()
+            Spacer(minLength: 0)
+            ZStack {
                 if !assistant.messages.isEmpty {
                     headerButton(glyph: .plus, label: "New Conversation", action: startNewConversation)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
-            // The side buttons line up with the middle of the cat.
-            .frame(height: catHeight)
+            .frame(width: 40, height: 40)
         }
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.m)
@@ -402,14 +377,10 @@ struct AssistantPanel: View {
         }
     }
 
-    private static let catWidth: CGFloat = 92
-    private static let catAspect: CGFloat = 26 / 40
-    private var catScale: CGFloat { assistant.messages.isEmpty ? 1 : 0.8 }
-
-    /// "Jot" (or the conversation's name), and below it what Jot is doing while it works, like
+    /// The conversation's name (or "Jot"), and below it what Jot is doing while it works, like
     /// "typing…" under a contact's name. The capsule grows to make room and shrinks back.
-    private func nameCapsule(minWidth: CGFloat) -> some View {
-        VStack(spacing: Theme.Space.xxs) {
+    private var nameCapsule: some View {
+        VStack(spacing: 1) {
             HStack(spacing: Theme.Space.xxs + 1) {
                 if assistant.isPinned {
                     GlyphIcon(.pin, size: Theme.Icon.xs)
@@ -420,24 +391,28 @@ struct AssistantPanel: View {
                     .font(.jfSecondary.weight(.semibold))
                     .foregroundStyle(Theme.ink)
                     .contentTransition(.opacity)
-            }
-            .frame(maxWidth: 220)
-            if let status = activityTitle {
-                Text(status)
-                    .font(.jfLabel)
+                GlyphIcon(.chevronDown, size: Theme.Icon.xs, weight: 1.8)
                     .foregroundStyle(Theme.graphite)
-                    .contentTransition(.opacity)
-                    .modifier(Shimmer(isActive: !reduceMotion))
-                    .transition(.opacity.combined(with: .offset(y: -4)))
+            }
+            .frame(maxWidth: 230)
+            if let status = activityTitle {
+                HStack(spacing: Theme.Space.xs) {
+                    ThinkingCube(size: 10)
+                        .foregroundStyle(Theme.ink2)
+                    Text(status)
+                        .contentTransition(.opacity)
+                        .modifier(Shimmer(isActive: !reduceMotion))
+                }
+                .font(.jfLabel)
+                .foregroundStyle(Theme.graphite)
+                .transition(.opacity.combined(with: .offset(y: -4)))
             }
         }
         .lineLimit(1)
         .padding(.horizontal, Theme.Space.l)
-        .frame(minWidth: minWidth)
-        // Room at the top for the paws that hang over the edge.
-        .padding(.top, Theme.Space.s + Theme.Space.xxs)
-        .padding(.bottom, Theme.Space.xs + Theme.Space.xxs)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+        .padding(.vertical, Theme.Space.s)
+        .frame(minHeight: 40)
+        .glassEffect(.regular.interactive(), in: .capsule)
         .animation(Theme.Motion.standard, value: assistant.conversationTitle)
         .animation(Theme.Motion.pop, value: assistant.isPinned)
     }
@@ -626,12 +601,15 @@ struct AssistantPanel: View {
                 .padding(.top, Theme.Space.m + 2)
                 .padding(.bottom, Theme.Space.s)
 
+            // One container, so the glass buttons blend and morph together.
+            GlassEffectContainer(spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {
                 Button { isPickingPage = true } label: {
                     GlyphIcon(.plus, size: Theme.Icon.m, weight: 1.8)
                         .foregroundStyle(Theme.ink2)
                         .frame(width: Self.buttonSize, height: Self.buttonSize)
-                        .background(Theme.well.opacity(0.7), in: .circle)
+                        .contentShape(.circle)
+                        .glassEffect(.regular.interactive(), in: .circle)
                 }
                 .accessibilityLabel(Text("Choose a Page for Jot"))
 
@@ -644,6 +622,7 @@ struct AssistantPanel: View {
 
                 micButton
                 sendButton
+            }
             }
             .buttonStyle(.pressable)
             .padding(.horizontal, Self.inset + 2)
@@ -669,13 +648,8 @@ struct AssistantPanel: View {
             .padding(.horizontal, Theme.Space.m)
             .frame(height: Self.buttonSize - 4)
             .frame(maxWidth: 180)
-            .background {
-                Capsule().fill(usesPage ? Theme.accent.opacity(0.10) : Theme.well.opacity(0.6))
-            }
-            .overlay {
-                Capsule().strokeBorder(usesPage ? Theme.accent.opacity(0.25) : .clear, lineWidth: 0.75)
-            }
             .contentShape(.capsule)
+            .glassEffect(usesPage ? .regular.tint(Theme.accent.opacity(0.14)).interactive() : .regular.interactive(), in: .capsule)
         }
         .sensoryFeedback(.jfSelect, trigger: usesPage)
         .accessibilityLabel(Text(page.displayTitle))
@@ -705,7 +679,8 @@ struct AssistantPanel: View {
                 }
             }
             .frame(width: Self.buttonSize, height: Self.buttonSize)
-            .background(dictation.state == .listening ? Theme.accent : Theme.well.opacity(0.7), in: .circle)
+            .contentShape(.circle)
+            .glassEffect(dictation.state == .listening ? .regular.tint(Theme.accent).interactive() : .regular.interactive(), in: .circle)
             .animation(Theme.Motion.pop, value: dictation.state)
         }
         .disabled(assistant.isThinking)

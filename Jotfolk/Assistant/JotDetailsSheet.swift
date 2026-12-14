@@ -39,7 +39,6 @@ struct JotDetailsSheet: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .background(Theme.page)
             .navigationTitle(Text(showsConversation ? "Details" : "Jot"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -61,8 +60,8 @@ struct JotDetailsSheet: View {
             }
             .task { await account.refreshAllowance() }
         }
+        // The sheet's own Liquid Glass shows through: no paper behind it.
         .presentationDetents([.medium, .large])
-        .presentationBackground(Theme.page)
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 520)
         #endif
@@ -73,8 +72,6 @@ struct JotDetailsSheet: View {
     private var conversation: some View {
         VStack(spacing: Theme.Space.l) {
             VStack(spacing: Theme.Space.xs) {
-                JotCat(mood: assistant.isThinking ? .thinking : .idle, size: 44)
-                    .foregroundStyle(Theme.ink2)
                 Text(assistant.conversationTitle ?? String(localized: "New Conversation"))
                     .jfText(.heading3)
                     .foregroundStyle(Theme.ink)
@@ -200,6 +197,6 @@ struct JotDetailsSheet: View {
         content()
             .padding(Theme.Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+            .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
     }
 }

@@ -49,7 +49,6 @@ struct ConversationsSheet: View {
                     .scrollContentBackground(.hidden)
                 }
             }
-            .background(Theme.page)
             .navigationTitle(Text("Conversations"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -62,6 +61,8 @@ struct ConversationsSheet: View {
             }
             #endif
         }
+        // The sheet's own Liquid Glass shows through: no paper behind it.
+        .presentationDetents([.medium, .large])
         #if os(macOS)
         .frame(width: 460, height: 560)
         #endif
