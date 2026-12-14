@@ -2,8 +2,8 @@ import SwiftUI
 import JotfolkCore
 import JotfolkDesign
 
-/// Details of the open conversation with Jot, from tapping its name: the name, with buttons to
-/// rename, pin, start anew and see every conversation; what's left of today's allowance; and how
+/// Details of the open conversation with Jot, from tapping Jot: the name, with buttons to
+/// rename, pin and see every conversation; what's left of today's allowance; and how
 /// much Jot read and wrote. From the account, only the allowance and the usage.
 struct JotDetailsSheet: View {
     /// False when opened from the account, where there is no conversation in view.
@@ -90,10 +90,6 @@ struct JotDetailsSheet: View {
                 action(.pin, assistant.isPinned ? "Unpin" : "Pin",
                        isOn: assistant.isPinned, isEnabled: hasConversation && !assistant.isThinking) {
                     withAnimation(Theme.Motion.pop) { assistant.togglePin() }
-                }
-                action(.plus, "New", isEnabled: hasConversation) {
-                    withAnimation(Theme.Motion.standard) { assistant.startNewConversation() }
-                    dismiss()
                 }
                 action(.clock, "History") {
                     isShowingConversations = true

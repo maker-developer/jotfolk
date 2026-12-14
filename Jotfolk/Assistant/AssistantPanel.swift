@@ -62,7 +62,7 @@ struct AssistantPanel: View {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 if assistant.messages.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                        JotGreeting(mood: catMood, look: catLook)
+                        JotGreeting(mood: catMood)
                         // The sample shows what Jot does until there are real conversations
                         // to come back to.
                         if assistant.conversations.isEmpty {
@@ -167,6 +167,18 @@ struct AssistantPanel: View {
         .sheet(isPresented: $isShowingDetails) {
             JotDetailsSheet()
         }
+        // Presented from the panel itself, not from inside the bar, so they always open.
+        .sheet(isPresented: $isPickingPage) {
+            JotPagePicker(current: chosenPageID ?? pageID) { id in
+                chosenPageID = id == pageID ? nil : id
+                usesPage = true
+            }
+        }
+        .alert("Dictation", isPresented: Binding(get: { dictation.problem != nil }, set: { if !$0 { dictation.problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(dictation.problem ?? "")
+        }
         .sheet(isPresented: $isShowingConversations) {
             ConversationsSheet()
                 .onDisappear { followLatest() }
@@ -212,7 +224,10 @@ struct AssistantPanel: View {
                 withAnimation(Theme.Motion.gentle) { isNapping = true }
             }
         }
-        .onDisappear { lastOpened = Date.now.timeIntervalSince1970 }
+        .onDisappear {
+            lastOpened = Date.now.timeIntervalSince1970
+            dictation.stop()
+        }
     }
 
     private func noteActivity() {
@@ -310,119 +325,55 @@ struct AssistantPanel: View {
 
     // MARK: - Header
 
-    /// A compact bar, like the top of a conversation: on the left a way out (iPhone) or a new
-    /// conversation; in the middle Jot's face and the conversation's name, with what Jot is doing
-    /// below it and its tail peeking up beside the words; on the right more options. Tapping the
-    /// middle opens the conversation's details.
+    /// Jot in the middle, lying on a glass capsule with its name, paws and tail hanging over
+    /// the edge, like a contact at the top of a conversation. Tapping it opens the conversation's
+    /// details. On iPhone a button on the left closes Jot; on the right, a new conversation.
+    /// No bar and no fade behind it: the words scroll under the glass and stay readable.
     private var header: some View {
-        HStack(spacing: Theme.Space.m) {
-            Group {
+        let catWidth = Self.catWidth * catScale
+        let catHeight = catWidth * Self.catAspect
+        return ZStack(alignment: .top) {
+            Button { isShowingDetails = true } label: {
+                VStack(spacing: 0) {
+                    JotCat(mood: catMood, size: Self.catWidth, form: .lying, fill: Theme.page, look: catLook)
+                        .foregroundStyle(Theme.ink2)
+                        .scaleEffect(catScale)
+                        .frame(width: catWidth, height: catHeight)
+                        .zIndex(1)
+                    // As wide as the cat, so it lies on it whole and only paws and tail hang.
+                    nameCapsule(minWidth: catWidth * 0.94)
+                        // The capsule's top is the edge the cat lies on.
+                        .padding(.top, -catHeight * (1 - JotCat.lyingSurface))
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text("Details"))
+            .frame(maxWidth: .infinity)
+
+            HStack {
                 if appModel.usesTabs {
                     headerButton(glyph: .chevronDown, label: "Close") { dismiss() }
-                } else if !assistant.messages.isEmpty {
-                    headerButton(glyph: .plus, label: "New Conversation") { startNewConversation() }
+                }
+                Spacer()
+                if !assistant.messages.isEmpty {
+                    headerButton(glyph: .plus, label: "New Conversation", action: startNewConversation)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
-                } else {
-                    Color.clear.frame(width: Self.headerButtonSize, height: Self.headerButtonSize)
                 }
             }
-            Spacer(minLength: 0)
-            titleButton
-            Spacer(minLength: 0)
-            optionsMenu
+            // The side buttons line up with the middle of the cat.
+            .frame(height: catHeight)
         }
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.m)
         .padding(.bottom, Theme.Space.s)
-        // No bar: the page itself fades in behind the buttons, solid at the top and clear below
-        // them, so words scrolling up melt away instead of showing through.
-        .background {
-            LinearGradient(
-                stops: [
-                    .init(color: Theme.page, location: 0),
-                    .init(color: Theme.page, location: 0.72),
-                    .init(color: Theme.page.opacity(0), location: 1),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .padding(.bottom, -Self.topFadeHeight)
-            .ignoresSafeArea(edges: .top)
-            .allowsHitTesting(false)
-        }
         // In the gap the pulled-down conversation leaves under the header.
         .overlay(alignment: .bottom) {
             pullHint.alignmentGuide(.bottom) { $0[.top] - Theme.Space.s }
         }
         .animation(Theme.Motion.standard, value: assistant.messages.isEmpty)
-        .animation(Theme.Motion.pop, value: assistant.activity)
-    }
-
-    /// Jot's face, the conversation's name and Jot's status, on one glass capsule.
-    private var titleButton: some View {
-        Button { isShowingDetails = true } label: {
-            HStack(spacing: Theme.Space.s) {
-                JotCat(mood: catMood, size: 30, look: catLook)
-                    .foregroundStyle(Theme.ink2)
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: Theme.Space.xxs + 1) {
-                        Text(assistant.conversationTitle ?? String(localized: "New Conversation"))
-                            .font(.jfSecondary.weight(.semibold))
-                            .foregroundStyle(Theme.ink)
-                            .contentTransition(.opacity)
-                        if assistant.isPinned {
-                            GlyphIcon(.pin, size: Theme.Icon.xs)
-                                .foregroundStyle(Theme.accent)
-                                .transition(.scale.combined(with: .opacity))
-                        }
-                        GlyphIcon(.chevronDown, size: Theme.Icon.xs, weight: 1.8)
-                            .foregroundStyle(Theme.graphite)
-                    }
-                    statusLine
-                }
-            }
-            .lineLimit(1)
-            .padding(.leading, Theme.Space.xs + 2)
-            .padding(.trailing, Theme.Space.m)
-            .frame(height: Self.headerButtonSize + 6)
-            .contentShape(.capsule)
-            .glassEffect(.regular.interactive(), in: .capsule)
-        }
-        .buttonStyle(.pressable)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(Text("Details"))
-        .animation(Theme.Motion.standard, value: assistant.conversationTitle)
-        .animation(Theme.Motion.pop, value: assistant.isPinned)
-    }
-
-    /// "Jot" at rest. While it works: its tail, then what it is doing.
-    private var statusLine: some View {
-        HStack(spacing: Theme.Space.xxs) {
-            if let activity = assistant.activity {
-                JotTail(Self.gait(for: activity), size: 13)
-                    .foregroundStyle(Theme.accent)
-                    .transition(.scale(scale: 0.3, anchor: .bottom).combined(with: .opacity))
-                Text(activityTitle ?? "")
-                    .foregroundStyle(Theme.ink2)
-                    .contentTransition(.interpolate)
-                    .modifier(Shimmer(isActive: !reduceMotion))
-                    .transition(.opacity.combined(with: .offset(x: -4)))
-            } else {
-                Text(verbatim: "Jot")
-                    .foregroundStyle(Theme.graphite)
-                    .transition(.opacity)
-            }
-        }
-        .font(.jfLabel)
-        .frame(height: 15)
-    }
-
-    private static func gait(for activity: AssistantModel.Step.Activity) -> JotTail.Gait {
-        switch activity {
-        case .thinking: .thinking
-        case .reading: .reading
-        case .creating, .writing: .writing
-        }
+        .animation(Theme.Motion.quick, value: assistant.activity)
     }
 
     /// While the conversation is pulled down: a chevron that fills in as the pull nears the
@@ -451,6 +402,46 @@ struct AssistantPanel: View {
         }
     }
 
+    private static let catWidth: CGFloat = 92
+    private static let catAspect: CGFloat = 26 / 40
+    private var catScale: CGFloat { assistant.messages.isEmpty ? 1 : 0.8 }
+
+    /// "Jot" (or the conversation's name), and below it what Jot is doing while it works, like
+    /// "typing…" under a contact's name. The capsule grows to make room and shrinks back.
+    private func nameCapsule(minWidth: CGFloat) -> some View {
+        VStack(spacing: Theme.Space.xxs) {
+            HStack(spacing: Theme.Space.xxs + 1) {
+                if assistant.isPinned {
+                    GlyphIcon(.pin, size: Theme.Icon.xs)
+                        .foregroundStyle(Theme.accent)
+                        .transition(.scale.combined(with: .opacity))
+                }
+                Text(assistant.conversationTitle ?? "Jot")
+                    .font(.jfSecondary.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .contentTransition(.opacity)
+            }
+            .frame(maxWidth: 220)
+            if let status = activityTitle {
+                Text(status)
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+                    .contentTransition(.opacity)
+                    .modifier(Shimmer(isActive: !reduceMotion))
+                    .transition(.opacity.combined(with: .offset(y: -4)))
+            }
+        }
+        .lineLimit(1)
+        .padding(.horizontal, Theme.Space.l)
+        .frame(minWidth: minWidth)
+        // Room at the top for the paws that hang over the edge.
+        .padding(.top, Theme.Space.s + Theme.Space.xxs)
+        .padding(.bottom, Theme.Space.xs + Theme.Space.xxs)
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+        .animation(Theme.Motion.standard, value: assistant.conversationTitle)
+        .animation(Theme.Motion.pop, value: assistant.isPinned)
+    }
+
     private var activityTitle: LocalizedStringResource? {
         switch assistant.activity {
         case .thinking: "Thinking"
@@ -460,48 +451,17 @@ struct AssistantPanel: View {
         }
     }
 
-    private var optionsMenu: some View {
-        Menu {
-            Button(action: startNewConversation) {
-                Label("New Conversation", glyph: .plus)
-            }
-            .disabled(assistant.messages.isEmpty)
-            Button {
-                isShowingConversations = true
-            } label: {
-                Label("Conversations", glyph: .clock)
-            }
-            Divider()
-            Button {
-                isShowingDetails = true
-            } label: {
-                Label("Details", glyph: .settings)
-            }
-        } label: {
-            GlyphIcon(.moreHorizontal, size: Theme.Icon.l)
-                .foregroundStyle(Theme.ink2)
-                .frame(width: Self.headerButtonSize, height: Self.headerButtonSize)
-                .contentShape(.circle)
-                .glassEffect(.regular.interactive(), in: .circle)
-        }
-        .menuStyle(.button)
-        .buttonStyle(.pressable)
-        .accessibilityLabel(Text("Jot Options"))
-    }
-
     private func headerButton(glyph: Glyph, label: LocalizedStringResource, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             GlyphIcon(glyph, size: Theme.Icon.l)
                 .foregroundStyle(Theme.ink2)
-                .frame(width: Self.headerButtonSize, height: Self.headerButtonSize)
+                .frame(width: 40, height: 40)
                 .contentShape(.circle)
                 .glassEffect(.regular.interactive(), in: .circle)
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(Text(label))
     }
-
-    private static let headerButtonSize: CGFloat = 40
 
     private func startNewConversation() {
         withAnimation(Theme.Motion.standard) { assistant.startNewConversation() }
@@ -691,18 +651,6 @@ struct AssistantPanel: View {
             .animation(Theme.Motion.pop, value: contextPage?.uuid)
             .animation(Theme.Motion.quick, value: usesPage)
         }
-        .sheet(isPresented: $isPickingPage) {
-            JotPagePicker(current: chosenPageID ?? pageID) { id in
-                chosenPageID = id == pageID ? nil : id
-                usesPage = true
-            }
-        }
-        .alert("Dictation", isPresented: Binding(get: { dictation.problem != nil }, set: { if !$0 { dictation.problem = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(dictation.problem ?? "")
-        }
-        .onDisappear { dictation.stop() }
     }
 
     /// The page Jot will read with the message. A tap turns it off and on.
@@ -801,8 +749,6 @@ struct AssistantPanel: View {
     /// The fade above the field. It sits inside the bar, below the conversation's own bottom
     /// margin, so the last line at rest is never faded.
     private static let fadeHeight: CGFloat = Theme.Space.m
-    /// The fade under the header, hanging below it over the conversation.
-    private static let topFadeHeight: CGFloat = Theme.Space.xxl
 
     private var jumpToLatestButton: some View {
         Button(action: followLatest) {
@@ -1077,14 +1023,8 @@ private struct StepRow: View {
                     InkGlyph(.check, size: Theme.Icon.s, weight: 1.8, delay: 0)
                         .transition(.opacity)
                 } else {
-                    // A phase animator rather than a repeating animation started in onAppear:
-                    // that one also caught the row's layout changes and made it drift.
-                    GlyphIcon(.sparkle, size: Theme.Icon.s)
-                        .phaseAnimator(reduceMotion ? [1.0] : [0.35, 1.0]) { glyph, opacity in
-                            glyph.opacity(opacity)
-                        } animation: { _ in
-                            .easeInOut(duration: 0.8)
-                        }
+                    ThinkingCube(size: 13)
+                        .foregroundStyle(Theme.ink2)
                         .transition(.opacity)
                 }
             }
@@ -1552,7 +1492,6 @@ private struct SourceLinks: View {
 /// The empty page's hello, under Jot's face in the header: what it can do.
 private struct JotGreeting: View {
     let mood: JotCat.Mood
-    var look: CGPoint?
 
     private var detail: LocalizedStringKey {
         mood == .sleeping ? "Write something to wake it up." : "I find things in your notes, make pages and set to-dos."
@@ -1560,10 +1499,6 @@ private struct JotGreeting: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.xxs) {
-            JotCat(mood: mood, size: 104, form: .lying, fill: Theme.page, look: look)
-                .foregroundStyle(Theme.ink2)
-                .padding(.bottom, Theme.Space.s)
-                .accessibilityHidden(true)
             Text(mood == .sleeping ? LocalizedStringKey("Jot is napping") : LocalizedStringKey("Hi, I'm Jot"))
                 .jfText(.heading3)
                 .foregroundStyle(Theme.ink)
