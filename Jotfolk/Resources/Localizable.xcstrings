@@ -8078,6 +8078,176 @@
           }
         }
       }
+    },
+    "Show Rows That Meet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar filas que cumplan"
+          }
+        }
+      }
+    },
+    "Any": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alguno"
+          }
+        }
+      }
+    },
+    "Add a Group": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir un grupo"
+          }
+        }
+      }
+    },
+    "Rows show when they meet at least one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se muestran las filas que cumplen al menos uno."
+          }
+        }
+      }
+    },
+    "Meets": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cumple"
+          }
+        }
+      }
+    },
+    "Delete Group": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar grupo"
+          }
+        }
+      }
+    },
+    "Group": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grupo"
+          }
+        }
+      }
+    },
+    "Counts as one filter: met when any of these is.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta como un solo filtro: se cumple si se cumple alguno de estos."
+          }
+        }
+      }
+    },
+    "Counts as one filter: met when all of these are.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuenta como un solo filtro: se cumple si se cumplen todos estos."
+          }
+        }
+      }
+    },
+    "Empty Row": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fila vacía"
+          }
+        }
+      }
+    },
+    "New Template": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nueva plantilla"
+          }
+        }
+      }
+    },
+    "Manage Templates…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestionar plantillas…"
+          }
+        }
+      }
+    },
+    "“New” in this view starts from the default template.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Nueva» en esta vista parte de la plantilla predeterminada."
+          }
+        }
+      }
+    },
+    "Stop Using as Default": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejar de usar como predeterminada"
+          }
+        }
+      }
+    },
+    "Use as Default": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar como predeterminada"
+          }
+        }
+      }
+    },
+    "Template of %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plantilla de %@"
+          }
+        }
+      }
+    },
+    "Use": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -58,37 +58,92 @@ struct ViewSettingsSheet: View {
     // MARK: Filters
 
     private var filtersSection: some View {
-        Section {
-            ForEach(config.filters) { filter in
-                FilterRow(
-                    filter: filter,
-                    field: field(filter.property),
-                    property: database.property(filter.property),
-                    fields: fields,
-                    onChange: { changed in
-                        update { config in
-                            if let index = config.filters.firstIndex(where: { $0.id == changed.id }) {
-                                config.filters[index] = changed
-                            }
-                        }
-                    }
-                )
-            }
-            .onDelete { offsets in update { $0.filters.remove(atOffsets: offsets) } }
-            Menu {
-                ForEach(fields, id: \.id) { field in
-                    Button(field.name) {
-                        let op = FilterOperator.available(for: field.type).first ?? .isNotEmpty
-                        update { $0.filters.append(ViewFilter(property: field.id, op: op)) }
+        Group {
+            Section {
+                if config.filters.count + (config.filterGroups ?? []).count > 1 {
+                    Picker("Show Rows That Meet", selection: Binding(
+                        get: { config.filterMatch ?? .all },
+                        set: { match in update { $0.filterMatch = match == .all ? nil : match } }
+                    )) {
+                        Text("All").tag(FilterMatch.all)
+                        Text("Any").tag(FilterMatch.any)
                     }
                 }
-            } label: {
-                Label("Add a Filter", glyph: .plus)
+                filterRows(config.filters) { edit in update { edit(&$0.filters) } }
+                HStack(spacing: Theme.Space.l) {
+                    addFilterMenu("Add a Filter") { filter in update { $0.filters.append(filter) } }
+                    addFilterMenu("Add a Group") { filter in
+                        update { $0.filterGroups = ($0.filterGroups ?? []) + [FilterGroup(match: .any, filters: [filter])] }
+                    }
+                }
+                .buttonStyle(.borderless)
+            } header: {
+                Text("Filters")
+            } footer: {
+                if config.filters.count + (config.filterGroups ?? []).count > 1 {
+                    Text(config.filterMatch == .any ? "Rows show when they meet at least one." : "Rows show when they meet every filter.")
+                }
             }
+            ForEach(config.filterGroups ?? []) { group in
+                filterGroupSection(group)
+            }
+        }
+    }
+
+    private func filterGroupSection(_ group: FilterGroup) -> some View {
+        func edit(_ change: (inout FilterGroup) -> Void) {
+            update { config in
+                guard var groups = config.filterGroups, let index = groups.firstIndex(where: { $0.id == group.id }) else { return }
+                change(&groups[index])
+                if groups[index].filters.isEmpty { groups.remove(at: index) }
+                config.filterGroups = groups.isEmpty ? nil : groups
+            }
+        }
+        return Section {
+            Picker("Meets", selection: Binding(get: { group.match }, set: { match in edit { $0.match = match } })) {
+                Text("All").tag(FilterMatch.all)
+                Text("Any").tag(FilterMatch.any)
+            }
+            filterRows(group.filters) { change in edit { change(&$0.filters) } }
+            HStack(spacing: Theme.Space.l) {
+                addFilterMenu("Add a Filter") { filter in edit { $0.filters.append(filter) } }
+                Spacer()
+                Button(role: .destructive) { edit { $0.filters = [] } } label: { Text("Delete Group") }
+            }
+            .buttonStyle(.borderless)
         } header: {
-            Text("Filters")
+            Text("Group")
         } footer: {
-            if config.filters.count > 1 { Text("Rows show when they meet every filter.") }
+            Text(group.match == .any ? "Counts as one filter: met when any of these is." : "Counts as one filter: met when all of these are.")
+        }
+    }
+
+    private func filterRows(_ filters: [ViewFilter], edit: @escaping ((inout [ViewFilter]) -> Void) -> Void) -> some View {
+        ForEach(filters) { filter in
+            FilterRow(
+                filter: filter,
+                field: field(filter.property),
+                property: database.property(filter.property),
+                fields: fields,
+                onChange: { changed in
+                    edit { filters in
+                        if let index = filters.firstIndex(where: { $0.id == changed.id }) { filters[index] = changed }
+                    }
+                }
+            )
+        }
+        .onDelete { offsets in edit { $0.remove(atOffsets: offsets) } }
+    }
+
+    private func addFilterMenu(_ title: LocalizedStringKey, add: @escaping (ViewFilter) -> Void) -> some View {
+        Menu {
+            ForEach(fields, id: \.id) { field in
+                Button(field.name) {
+                    add(ViewFilter(property: field.id, op: FilterOperator.available(for: field.type).first ?? .isNotEmpty))
+                }
+            }
+        } label: {
+            Label(title, glyph: .plus)
         }
     }
 

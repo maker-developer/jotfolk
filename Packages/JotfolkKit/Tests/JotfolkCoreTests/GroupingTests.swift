@@ -46,3 +46,46 @@ struct GroupingTests {
         #expect(ViewConfig.decode(Data("{}".utf8)).calculations == nil)
     }
 }
+
+struct FilterMatchTests {
+    private let status = UUID(), hours = UUID()
+
+    private func filter(_ property: UUID, _ op: FilterOperator, option: String? = nil, number: Double? = nil) -> ViewFilter {
+        var filter = ViewFilter(property: property, op: op)
+        filter.optionID = option
+        filter.number = number
+        return filter
+    }
+
+    private func passes(_ config: ViewConfig, option: String, hours value: Double) -> Bool {
+        config.passes(
+            value: { $0 == self.status ? CellValue(optionIDs: [option]) : CellValue(number: value) },
+            type: { $0 == self.status ? .some(.status) : $0 == self.hours ? .some(.number) : nil }
+        )
+    }
+
+    @Test func allOrAny() {
+        var config = ViewConfig()
+        config.filters = [filter(status, .equals, option: "done"), filter(hours, .greaterThan, number: 5)]
+        #expect(!passes(config, option: "done", hours: 3))
+        config.filterMatch = .any
+        #expect(passes(config, option: "done", hours: 3))
+        #expect(!passes(config, option: "todo", hours: 3))
+    }
+
+    @Test func groupsCountAsOne() {
+        // Hours over 5 and (done or doing).
+        var config = ViewConfig()
+        config.filters = [filter(hours, .greaterThan, number: 5)]
+        config.filterGroups = [FilterGroup(match: .any, filters: [filter(status, .equals, option: "done"), filter(status, .equals, option: "doing")])]
+        #expect(passes(config, option: "doing", hours: 8))
+        #expect(!passes(config, option: "todo", hours: 8))
+        #expect(!passes(config, option: "done", hours: 2))
+        #expect(config.filterCount == 3)
+        // A filter on a property that is gone is skipped.
+        config.filters.append(filter(UUID(), .isEmpty))
+        #expect(passes(config, option: "done", hours: 8))
+        config.forget(status)
+        #expect(config.filterGroups == nil)
+    }
+}

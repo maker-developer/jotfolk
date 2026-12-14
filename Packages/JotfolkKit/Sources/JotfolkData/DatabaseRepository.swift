@@ -18,7 +18,12 @@ extension Database {
 
     /// Rows outside the trash, in their manual order.
     public var liveRows: [Page] {
-        (rows ?? []).filter { $0.trashedAt == nil && !$0.isDeleted }.sorted(by: Page.siblingOrder)
+        (rows ?? []).filter { $0.trashedAt == nil && !$0.isDeleted && !$0.isTemplate }.sorted(by: Page.siblingOrder)
+    }
+
+    /// The row templates "New" can start from: rows marked as templates, never shown as rows.
+    public var templates: [Page] {
+        (rows ?? []).filter { $0.trashedAt == nil && !$0.isDeleted && $0.isTemplate }.sorted(by: Page.siblingOrder)
     }
 
     public func property(_ id: UUID) -> PropertyDefinition? {
@@ -109,7 +114,7 @@ extension PageRepository {
         property.database = database
         if type == .uniqueID {
             // Existing rows are numbered in the order they were made.
-            let rows = (database.rows ?? []).filter { !$0.isDeleted }
+            let rows = (database.rows ?? []).filter { !$0.isDeleted && !$0.isTemplate }
                 .sorted { ($0.createdAt, $0.sortKey) < ($1.createdAt, $1.sortKey) }
             for (index, row) in rows.enumerated() {
                 store(CellValue(number: Double(index + 1)), for: property, in: row)
@@ -261,7 +266,7 @@ extension PageRepository {
         row.rowOf = database
         for property in database.orderedProperties where property.type == .uniqueID {
             let taken = (database.rows ?? []).compactMap { other in
-                other === row ? nil : (other.propertyValues ?? []).first { $0.propertyUUID == property.uuid && !$0.isDeleted }?.number
+                other === row || other.isTemplate ? nil : (other.propertyValues ?? []).first { $0.propertyUUID == property.uuid && !$0.isDeleted }?.number
             }
             store(CellValue(number: (taken.max() ?? 0) + 1), for: property, in: row)
         }
@@ -272,6 +277,53 @@ extension PageRepository {
         }
         touch(database)
         return row
+    }
+
+    // MARK: Templates
+
+    /// Adds a row template: a row that isn't shown, whose title, values, icon and blocks new
+    /// rows can start from.
+    @discardableResult
+    public func addTemplate(to database: Database, title: String = "") -> Page {
+        let template = Page(title: title, kind: .row, sortKey: FractionalIndex.key(after: database.templates.last?.sortKey))
+        template.isTemplate = true
+        context.insert(template)
+        template.rowOf = database
+        touch(database)
+        return template
+    }
+
+    /// A new row made from a template: its title, icon, values (not worked-out ones or IDs) and
+    /// blocks, then `values` on top.
+    @discardableResult
+    public func addRow(from template: Page, to database: Database, values: [UUID: CellValue] = [:]) -> Page {
+        var all: [UUID: CellValue] = [:]
+        for property in database.orderedProperties where !property.type.isComputed && property.type != .uniqueID {
+            let value = storedValue(of: property.uuid, in: template)
+            if !value.isEmpty(for: property.type) || property.type == .relation && !value.related.isEmpty {
+                all[property.uuid] = value
+            }
+        }
+        all.merge(values) { _, new in new }
+        let row = addRow(to: database, title: template.title, values: all)
+        row.icon = template.icon
+        row.pageStyle = template.pageStyle
+        copyBlocks(template.orderedBlocks, into: row, after: nil)
+        return row
+    }
+
+    /// A copy of a template, right after it.
+    @discardableResult
+    public func duplicateTemplate(_ template: Page) -> Page? {
+        guard let database = template.rowOf else { return nil }
+        let copy = addRow(from: template, to: database)
+        copy.isTemplate = true
+        let others = database.templates.filter { $0.uuid != copy.uuid }
+        if let index = others.firstIndex(where: { $0.uuid == template.uuid }) {
+            let upper = index + 1 < others.count ? others[index + 1].sortKey : nil
+            if let key = try? FractionalIndex.key(between: template.sortKey, and: upper) { copy.sortKey = key }
+        }
+        return copy
     }
 
     /// A row's value for a property, or for its title with `DatabaseField.title`. Formulas,
@@ -489,9 +541,8 @@ extension PageRepository {
         func type(of id: UUID) -> PropertyType? { id == DatabaseField.title ? nil : properties[id]?.type }
         func known(_ id: UUID) -> Bool { id == DatabaseField.title || properties[id] != nil }
 
-        let filters = config.filters.filter { known($0.property) }
         var shown = rows.filter { row in
-            filters.allSatisfy { $0.matches(value(of: $0.property, in: row), type: type(of: $0.property)) }
+            config.passes(value: { value(of: $0, in: row) }, type: { known($0) ? .some(type(of: $0)) : nil })
         }
         let sorts = config.sorts.filter { known($0.property) }
         guard !sorts.isEmpty else { return shown }

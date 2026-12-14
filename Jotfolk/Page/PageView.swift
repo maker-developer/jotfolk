@@ -77,6 +77,10 @@ struct PageView: View {
                 .padding(.top, Theme.Space.xs)
                 .animation(Theme.Motion.gentle, value: live?.devices(on: page.uuid))
                 .jfArrival(2, rise: 6)
+                if page.kind == .row, page.isTemplate, let database = page.rowOf {
+                    TemplateBanner(template: page, database: database)
+                        .padding(.top, Theme.Space.m)
+                }
                 if page.kind == .row, let database = page.rowOf {
                     RowProperties(row: page, database: database)
                         .padding(.top, Theme.Space.l)

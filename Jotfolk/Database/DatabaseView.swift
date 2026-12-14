@@ -97,7 +97,7 @@ struct DatabaseView: View {
             }
             if let current {
                 let config = current.settings
-                let active = config.filters.count + config.sorts.count
+                let active = config.filterCount + config.sorts.count
                 Button {
                     isShowingSettings = true
                 } label: {
@@ -114,17 +114,12 @@ struct DatabaseView: View {
                 .buttonStyle(.pressable)
                 .accessibilityLabel(Text("Filter and Sort"))
             }
-            Button {
-                newRow(in: database, view: current)
-            } label: {
-                Text("New")
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.onAccent)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Theme.accent, in: .capsule)
-            }
-            .buttonStyle(.pressable)
+            NewRowButton(
+                database: database,
+                view: current,
+                create: { template in newRow(in: database, view: current, template: .some(template)) },
+                createDefault: { newRow(in: database, view: current) }
+            )
         }
         .padding(.bottom, Theme.Space.xxs)
         .overlay(alignment: .bottom) {
@@ -172,9 +167,13 @@ struct DatabaseView: View {
     }
 
     /// A new row that meets the view's filters where it can, so it doesn't vanish on creation.
-    private func newRow(in database: Database, view: ViewDefinition?) {
+    /// Makes a row that the view shows and opens it. `template`: `nil` = the view's default,
+    /// `.some(nil)` = an empty row.
+    private func newRow(in database: Database, view: ViewDefinition?, template: Page?? = nil) {
         var values: [UUID: CellValue] = [:]
-        for filter in view?.settings.filters ?? [] {
+        // With "any", one filter is enough, so none of them says what a new row must be.
+        let filters = view?.settings.filterMatch == .any ? [] : view?.settings.filters ?? []
+        for filter in filters {
             guard let property = database.property(filter.property) else { continue }
             switch (property.type, filter.op) {
             case (.select, .equals), (.status, .equals), (.multiSelect, .contains):
@@ -185,7 +184,13 @@ struct DatabaseView: View {
                 break
             }
         }
-        let row = withAnimation(Theme.Motion.quick) { repository.addRow(to: database, values: values) }
+        let row = withAnimation(Theme.Motion.quick) {
+            switch template {
+            case .none: repository.newRow(in: database, view: view, values: values)
+            case .some(.some(let template)): repository.addRow(from: template, to: database, values: values)
+            case .some(.none): repository.addRow(to: database, values: values)
+            }
+        }
         appModel.open(row)
     }
 }
@@ -297,7 +302,7 @@ struct DatabaseTable: View {
 
     private func newButton(values: [UUID: CellValue]) -> some View {
         Button {
-            withAnimation(Theme.Motion.quick) { _ = repository.addRow(to: database, values: values) }
+            withAnimation(Theme.Motion.quick) { _ = repository.newRow(in: database, view: view, values: values) }
         } label: {
             Label("New", glyph: .plus)
                 .font(.jfSecondary)
@@ -490,7 +495,7 @@ struct DatabaseBoard: View {
             }
             Button {
                 let values = option.map { [property.uuid: CellValue(optionIDs: [$0.id])] } ?? [:]
-                let row = withAnimation(Theme.Motion.quick) { repository.addRow(to: database, values: values) }
+                let row = withAnimation(Theme.Motion.quick) { repository.newRow(in: database, view: view, values: values) }
                 onOpen(row)
             } label: {
                 Label("New", glyph: .plus)

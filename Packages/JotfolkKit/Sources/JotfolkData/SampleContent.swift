@@ -22,6 +22,7 @@ public enum SampleContent {
     static let studyPlanKey = "jotfolk.didSeedSamples.studyPlan.v1"
     static let groupsKey = "jotfolk.didSeedSamples.groups.v1"
     static let roadmapKey = "jotfolk.didSeedSamples.roadmap.v1"
+    static let templatesKey = "jotfolk.didSeedSamples.templates.v1"
 
     enum IDs {
         static let start = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000101")!
@@ -107,6 +108,11 @@ public enum SampleContent {
                 seedRoadmap(using: repository, today: .now)
             }
             defaults.set(true, forKey: roadmapKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: templatesKey) {
+            seedTemplates(using: repository)
+            defaults.set(true, forKey: templatesKey)
             changed = true
         }
         if changed { try? context.save() }
@@ -450,6 +456,51 @@ public enum SampleContent {
                 dates.uuid: CellValue(date: day(start), dateEnd: end.map(day)),
                 owner.uuid: CellValue(text: person),
             ])
+        }
+    }
+
+    /// A row template and an "and (or)" filter in the roadmap's tasks.
+    @MainActor
+    static func seedTemplates(using repository: PageRepository) {
+        guard let tasks = repository.databasePages().first(where: { $0.parent?.uuid == IDs.roadmap && $0.title == "Tareas" })?.database,
+              tasks.templates.isEmpty,
+              let status = tasks.orderedProperties.first(where: { $0.type == .status }) else { return }
+        let options = status.settings.options
+        func option(_ group: StatusGroup) -> String? { options.first { $0.group == group }?.id }
+
+        let template = repository.addTemplate(to: tasks, title: "Nueva tarea de diseño")
+        template.icon = "pencil"
+        if let todo = option(.toDo) {
+            repository.setValue(CellValue(optionIDs: [todo]), for: status, in: template)
+        }
+        let w = Writer(page: template, repository: repository)
+        w.add(.heading3, "Objetivo")
+        w.add(.paragraph, "")
+        w.add(.heading3, "Hecho cuando")
+        w.add(.todo, "Revisado con el equipo")
+        w.add(.todo, "Probado en iPhone y Mac")
+        w.add(.heading3, "Notas")
+        w.add(.paragraph, "")
+        if let table = tasks.orderedViews.first(where: { $0.type == .table }) {
+            var config = table.settings
+            config.defaultTemplate = template.uuid
+            repository.setSettings(config, of: table)
+        }
+
+        // Lucía's open work: her tasks that haven't started or are under way.
+        if let owner = tasks.orderedProperties.first(where: { $0.name == "Responsable" }),
+           let todo = option(.toDo), let doing = option(.inProgress) {
+            let view = repository.addView("De Lucía", type: .list, to: tasks)
+            var mine = ViewFilter(property: owner.uuid, op: .contains)
+            mine.text = "Lucía"
+            var notStarted = ViewFilter(property: status.uuid, op: .equals)
+            notStarted.optionID = todo
+            var underWay = ViewFilter(property: status.uuid, op: .equals)
+            underWay.optionID = doing
+            var config = view.settings
+            config.filters = [mine]
+            config.filterGroups = [FilterGroup(match: .any, filters: [notStarted, underWay])]
+            repository.setSettings(config, of: view)
         }
     }
 

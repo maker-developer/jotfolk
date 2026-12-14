@@ -315,7 +315,7 @@ struct DatabaseGallery: View {
                 }
             }
             Button {
-                let row = withAnimation(Theme.Motion.quick) { repository.addRow(to: database) }
+                let row = withAnimation(Theme.Motion.quick) { repository.newRow(in: database, view: view) }
                 onOpen(row)
             } label: {
                 VStack(spacing: Theme.Space.xs) {
@@ -428,7 +428,7 @@ struct DatabaseList: View {
 
     private func newButton(values: [UUID: CellValue]) -> some View {
         Button {
-            let row = withAnimation(Theme.Motion.quick) { repository.addRow(to: database, values: values) }
+            let row = withAnimation(Theme.Motion.quick) { repository.newRow(in: database, view: view, values: values) }
             onOpen(row)
         } label: {
             Label("New", glyph: .plus)

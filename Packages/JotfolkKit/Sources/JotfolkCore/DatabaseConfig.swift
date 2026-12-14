@@ -338,7 +338,28 @@ public enum FilterOperator: String, CaseIterable, Codable, Sendable {
     }
 }
 
-/// One condition of a view; a row shows when it meets all of them.
+/// Whether rows must meet every condition or at least one.
+public enum FilterMatch: String, CaseIterable, Codable, Sendable {
+    case all, any
+}
+
+/// Conditions that count as one: "(A or B) and C".
+public struct FilterGroup: Codable, Hashable, Identifiable, Sendable {
+    public var id = UUID()
+    public var match: FilterMatch
+    public var filters: [ViewFilter]
+
+    public init(match: FilterMatch = .any, filters: [ViewFilter] = []) {
+        self.match = match
+        self.filters = filters
+    }
+}
+
+extension Array {
+    var nilIfEmpty: Self? { isEmpty ? nil : self }
+}
+
+/// One condition of a view; a row shows when it meets all of them (or any, as the view says).
 public struct ViewFilter: Codable, Hashable, Identifiable, Sendable {
     public var id = UUID()
     public var property: UUID
@@ -386,6 +407,35 @@ public struct ViewConfig: Codable, Equatable, Sendable {
     public var endProperty: UUID?
     /// Timelines: how zoomed in they are.
     public var timelineScale: TimelineScale?
+    /// Whether rows meet all the filters and groups or any one of them (`nil` = all).
+    public var filterMatch: FilterMatch?
+    /// Filters that count as one condition, with their own all/any.
+    public var filterGroups: [FilterGroup]?
+    /// The template "New" starts from, when it still exists.
+    public var defaultTemplate: UUID?
+
+    /// How many conditions the view has, groups included.
+    public var filterCount: Int {
+        filters.count + (filterGroups ?? []).reduce(0) { $0 + $1.filters.count }
+    }
+
+    /// Whether a row passes the view's filters. `value` reads a property of the row; `type`
+    /// says what a property is (`nil` for the title or a property that is gone, whose filters
+    /// are skipped).
+    public func passes(value: (UUID) -> CellValue, type: (UUID) -> PropertyType??) -> Bool {
+        func check(_ filter: ViewFilter) -> Bool? {
+            guard let kind = type(filter.property) else { return nil }
+            return filter.matches(value(filter.property), type: kind)
+        }
+        var results = filters.compactMap(check)
+        for group in filterGroups ?? [] {
+            let inner = group.filters.compactMap(check)
+            guard !inner.isEmpty else { continue }
+            results.append(group.match == .any ? inner.contains(true) : !inner.contains(false))
+        }
+        guard !results.isEmpty else { return true }
+        return filterMatch == .any ? results.contains(true) : !results.contains(false)
+    }
 
     public func calculation(for property: UUID) -> RollupFunction? {
         calculations?[property.uuidString]
@@ -410,6 +460,10 @@ public struct ViewConfig: Codable, Equatable, Sendable {
     /// Drops everything that points at a property that no longer exists.
     public mutating func forget(_ property: UUID) {
         filters.removeAll { $0.property == property }
+        if var groups = filterGroups {
+            for index in groups.indices { groups[index].filters.removeAll { $0.property == property } }
+            filterGroups = groups.filter { !$0.filters.isEmpty }.nilIfEmpty
+        }
         sorts.removeAll { $0.property == property }
         hidden.removeAll { $0 == property }
         if groupBy == property { groupBy = nil }

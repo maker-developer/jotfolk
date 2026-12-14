@@ -281,7 +281,7 @@ struct DatabaseTimeline: View {
             Button {
                 let today = calendar.startOfDay(for: .now)
                 let row = withAnimation(Theme.Motion.quick) {
-                    repository.addRow(to: database, values: [start.uuid: CellValue(date: today)])
+                    repository.newRow(in: database, view: view, values: [start.uuid: CellValue(date: today)])
                 }
                 onOpen(row)
             } label: {
