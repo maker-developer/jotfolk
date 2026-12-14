@@ -69,6 +69,17 @@ struct HomeView: View {
         .background(Theme.page)
         .navigationTitle("Home")
         .toolbar {
+            // iPhone: the account at the top left. iPad and Mac keep it at the foot of the sidebar.
+            if appModel.usesTabs {
+                ToolbarItem(placement: .navigation) {
+                    Button {
+                        showsAccount = true
+                    } label: {
+                        AccountAvatar(name: accountName, size: 28)
+                    }
+                    .accessibilityLabel(Text("Account"))
+                }
+            }
             if !appModel.usesTabs {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -94,12 +105,6 @@ struct HomeView: View {
                 }
                 .accessibilityLabel(Text("Notifications"))
                 .accessibilityValue(Text("\(NotificationBadge.count(todos: openTodos, store: store))"))
-                Button {
-                    showsAccount = true
-                } label: {
-                    AccountAvatar(name: accountName, size: 28)
-                }
-                .accessibilityLabel(Text("Account"))
                 Button {
                     appModel.newPageRequest += 1
                 } label: {

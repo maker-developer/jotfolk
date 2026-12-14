@@ -31,6 +31,8 @@ struct SidebarView: View {
     @State private var renaming: Page?
     @State private var renameDraft = ""
     @State private var moving: Page?
+    @State private var showsAccount = false
+    @AppStorage("account.name") private var accountName = ""
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
@@ -73,6 +75,14 @@ struct SidebarView: View {
                         .padding(.horizontal, Theme.Space.m)
                         .padding(.bottom, Theme.Space.s)
                 }
+                // The account, at the foot of the sidebar.
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    accountButton
+                }
+                .sheet(isPresented: $showsAccount) {
+                    AccountView().presentationBackground(Theme.page)
+                }
+                .onChange(of: appModel.selection) { showsAccount = false }
                 .navigationTitle("Jotfolk")
         case .tab:
             list
@@ -81,6 +91,28 @@ struct SidebarView: View {
                 .background(Theme.page)
                 .navigationTitle("Pages")
         }
+    }
+
+    private var accountButton: some View {
+        Button {
+            showsAccount = true
+        } label: {
+            HStack(spacing: Theme.Space.s) {
+                AccountAvatar(name: accountName, size: 28)
+                Text(accountName.isEmpty ? String(localized: "Account") : accountName)
+                    .font(.jfBody)
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Theme.Space.s)
+            .padding(.vertical, Theme.Space.xs + 2)
+            .contentShape(.rect(cornerRadius: Theme.Radius.control))
+        }
+        .buttonStyle(.pressableRow)
+        .padding(.horizontal, Theme.Space.s)
+        .padding(.vertical, Theme.Space.s)
+        .accessibilityLabel(Text("Account"))
     }
 
     private var list: some View {
