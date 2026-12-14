@@ -10,6 +10,7 @@ entrada. Las páginas se guardan en el dispositivo.
 |---|---|
 | Auth: correo con código | La entrada a la app: un código por correo (8 cifras, ver abajo), sin contraseña. |
 | Auth: Google y GitHub | La otra forma de entrar: la hoja de inicio de sesión del sistema, con PKCE. Vuelve a la app por `jotfolk://auth-callback`. |
+| Función `delete-account` | Borra la cuenta de quien la llama (pide `{"confirm":"delete"}`): el usuario de Auth y, en cascada, todo lo suyo. Los archivos de Storage se vacían antes (lista `USER_BUCKETS`). |
 | `plans` | Planes y su margen diario de Jot en tokens: gratis 300 000, plus 3 000 000 (invitado 100 000 ya no se usa). Se cambian aquí sin publicar la app. |
 | `profiles` | Un perfil por cuenta (se crea solo). La app solo puede cambiar el nombre; el plan, solo el servidor. |
 | `jot_usage` | Tokens usados por persona y día (UTC). Solo lo escribe la función `jot`. |
@@ -58,5 +59,6 @@ nunca salen del servidor. La clave *publishable* que lleva la app es pública a 
 ## Archivos
 
 - `migrations/`: el esquema, en orden. Ya aplicado en el proyecto.
+- `functions/delete-account/index.ts`: borrar la cuenta desde la app (Cuenta › Borrar cuenta).
 - `functions/jot/index.ts`: la función de Jot (`verify_jwt = false`: comprueba la sesión ella
   misma, como piden las claves nuevas de Supabase).

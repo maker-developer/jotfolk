@@ -20,6 +20,7 @@ struct AccountView: View {
     @Query(filter: #Predicate<Page> { $0.trashedAt == nil }) private var pages: [Page]
     @State private var showsJotSettings = false
     @State private var isConfirmingSignOut = false
+    @State private var showsDeleteAccount = false
     @State private var showsImport = false
     @State private var isRestoring = false
     @State private var notificationsAllowed: Bool?
@@ -59,6 +60,9 @@ struct AccountView: View {
                     }
                     Button(role: .destructive) { isConfirmingSignOut = true } label: {
                         Text("Sign Out")
+                    }
+                    Button(role: .destructive) { showsDeleteAccount = true } label: {
+                        Text("Delete Account")
                     }
                 } footer: {
                     Text("Each account keeps its own pages on this device. Sync across iPhone, iPad and Mac is on its way.")
@@ -139,6 +143,7 @@ struct AccountView: View {
             }
             .sheet(isPresented: $showsJotSettings) { JotSettingsSheet() }
             .sheet(isPresented: $showsImport) { ImportPagesSheet() }
+            .sheet(isPresented: $showsDeleteAccount) { DeleteAccountSheet() }
             .confirmationDialog("Sign out of Jotfolk?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
                 Button("Sign Out", role: .destructive) {
                     dismiss()

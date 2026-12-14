@@ -253,6 +253,14 @@ public enum CloudAuth {
             .replacingOccurrences(of: "=", with: "")
     }
 
+    /// Deletes the account and everything the server keeps for it. The body confirms it, so
+    /// a stray request can't.
+    public static func deleteAccount(_ config: CloudConfig, accessToken: String) -> URLRequest {
+        var request = request(config, config.url.appendingPathComponent("functions/v1/delete-account"), body: ["confirm": "delete"])
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        return request
+    }
+
     /// Ends this device's session on the server.
     public static func signOut(_ config: CloudConfig, accessToken: String) -> URLRequest {
         var request = request(config, config.authURL("logout", query: "scope=local"), body: [:])

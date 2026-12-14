@@ -133,6 +133,15 @@ struct CloudTests {
         #expect(CloudAuth.callbackCode(URL(string: "https://evil.example/?code=abc")!) == .failure(.providerRefused("Unexpected address.")))
     }
 
+    @Test func asksToDeleteTheAccount() throws {
+        let request = CloudAuth.deleteAccount(config, accessToken: "tok")
+        #expect(request.url?.absoluteString == "https://xpwcibtudsdzpactqxzl.supabase.co/functions/v1/delete-account")
+        #expect(request.httpMethod == "POST")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok")
+        let body = try JSONValue(data: try #require(request.httpBody))
+        #expect(body["confirm"]?.stringValue == "delete")
+    }
+
     @Test func encodesBase64URL() {
         #expect(CloudAuth.base64URL(Data([0xfb, 0xff, 0xfe])) == "-__-")
         #expect(CloudAuth.base64URL(Data("a".utf8)) == "YQ")

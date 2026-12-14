@@ -4,3 +4,6 @@ project_id = "jotfolk"
 [functions.jot]
 # The function checks the session itself (getClaims), as the new API keys require.
 verify_jwt = false
+
+[functions.delete-account]
+verify_jwt = false

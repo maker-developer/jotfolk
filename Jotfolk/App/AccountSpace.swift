@@ -56,7 +56,7 @@ final class AccountSpace {
 }
 
 /// Where an account's files and settings are on this device.
-private struct AccountPlace {
+struct AccountPlace {
     /// Device-wide: the account that took over the data from before accounts.
     private static let firstOwnerKey = "jotfolk.accounts.firstOwner"
 
@@ -64,6 +64,35 @@ private struct AccountPlace {
     /// `nil`: SwiftData's own place for the "Jotfolk" store, as before accounts.
     let storeURL: URL?
     let defaults: UserDefaults
+
+    private static func suiteName(_ userID: String) -> String { "com.jotfolk.account.\(userID)" }
+
+    /// Erases everything an account kept on this device: its pages, Jot's conversations, its
+    /// templates and its settings. For the account that took over the data from before
+    /// accounts, only those files and settings go; the rest of the app's folder stays.
+    static func erase(userID: String) {
+        guard let id = UUID(uuidString: userID)?.uuidString.lowercased(),
+              let support = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
+        else { return }
+        let files = FileManager.default
+        let device = UserDefaults.standard
+        if device.string(forKey: firstOwnerKey) == id {
+            let names = (try? files.contentsOfDirectory(atPath: support.path)) ?? []
+            for name in names where name.hasPrefix("Jotfolk.store") || name == ".Jotfolk_SUPPORT"
+                || name == "Jot Conversations" || name == "Templates.json" {
+                try? files.removeItem(at: support.appendingPathComponent(name))
+            }
+            let accountKeys = ["account.", "jot.", "jotfolk.assistant.usage", "jotfolk.didSeedSamples", "marketplace."]
+            for key in device.dictionaryRepresentation().keys where accountKeys.contains(where: key.hasPrefix) {
+                device.removeObject(forKey: key)
+            }
+            // The next account to sign in starts fresh in the same place.
+            device.removeObject(forKey: firstOwnerKey)
+        } else {
+            try? files.removeItem(at: support.appendingPathComponent("Accounts", isDirectory: true).appendingPathComponent(id, isDirectory: true))
+            device.removePersistentDomain(forName: suiteName(id))
+        }
+    }
 
     init(userID: String) throws {
         let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
@@ -83,7 +112,7 @@ private struct AccountPlace {
                 attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
             )
             storeURL = folder.appendingPathComponent("Jotfolk.store")
-            guard let suite = UserDefaults(suiteName: "com.jotfolk.account.\(userID)") else {
+            guard let suite = UserDefaults(suiteName: Self.suiteName(userID)) else {
                 throw CocoaError(.fileWriteUnknown)
             }
             defaults = suite
@@ -121,6 +150,15 @@ final class AccountSpaces {
         } catch {
             failure = error.localizedDescription
         }
+    }
+
+    /// Deletes the signed-in account: on the server first (if that fails, nothing changes
+    /// here), then its space closes and its data on this device is erased.
+    func deleteAccount(_ account: CloudAccount) async throws {
+        guard let userID = account.session?.userID else { return }
+        try await account.deleteAccount()
+        follow(account)
+        AccountPlace.erase(userID: userID)
     }
 
     private func close() {

@@ -6328,6 +6328,56 @@
           }
         }
       }
+    },
+    "DELETE": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BORRAR"
+          }
+        }
+      }
+    },
+    "Delete Account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar cuenta"
+          }
+        }
+      }
+    },
+    "Type %@ to confirm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe %@ para confirmar"
+          }
+        }
+      }
+    },
+    "This deletes your Jotfolk account and everything it keeps: your pages on this device, Jot's conversations, your templates and your daily allowance. It can't be undone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto borra tu cuenta de Jotfolk y todo lo que guarda: tus páginas en este dispositivo, las conversaciones con Jot, tus plantillas y tu margen diario. No se puede deshacer."
+          }
+        }
+      }
+    },
+    "The account couldn't be deleted. Try again in a minute.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo borrar la cuenta. Inténtalo de nuevo en un minuto."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

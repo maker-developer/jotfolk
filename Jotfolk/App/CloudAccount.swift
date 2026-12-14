@@ -130,6 +130,27 @@ final class CloudAccount {
         }
     }
 
+    // MARK: - Deleting the account
+
+    /// Deletes the account on the server, with everything it keeps, then ends the session
+    /// here. The account's data on this device is erased by `AccountSpaces.deleteAccount`.
+    func deleteAccount() async throws {
+        var token = try await accessToken()
+        for attempt in 0..<2 {
+            let (data, response) = try await URLSession.shared.data(for: CloudAuth.deleteAccount(config, accessToken: token))
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if (200..<300).contains(status) { break }
+            if status == 401, attempt == 0 {
+                // The token was turned down: renew it once and ask again.
+                token = try await accessToken(force: true)
+                continue
+            }
+            let message = (try? JSONValue(data: data))?["error"]?["message"]?.stringValue
+            throw CloudFailure.server(message ?? String(localized: "The account couldn't be deleted. Try again in a minute."))
+        }
+        endSession()
+    }
+
     // MARK: - Allowance
 
     /// Asks the server what's left of today's allowance.
