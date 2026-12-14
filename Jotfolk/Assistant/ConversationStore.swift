@@ -29,6 +29,13 @@ final class ConversationStore {
            let saved = try? JSONDecoder().decode([UUID: OutboxEntry].self, from: data) {
             outbox = saved
             revision = saved.values.map(\.revision).max() ?? 0
+        } else {
+            // No outbox yet: conversations saved before sync existed go up once.
+            for conversation in all() {
+                revision += 1
+                outbox[conversation.id] = OutboxEntry(deleted: false, changedAt: conversation.updatedAt, revision: revision)
+            }
+            writeOutbox()
         }
     }
 
