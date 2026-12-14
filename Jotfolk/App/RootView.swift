@@ -12,6 +12,7 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
     @State private var celebration: UUID?
+    @State private var joinFailure: String?
 
     private var usesTabs: Bool {
         #if os(iOS)
@@ -110,6 +111,16 @@ struct RootView: View {
         }
         .onChange(of: usesTabs) { appModel.usesTabs = usesTabs }
         .onChange(of: appModel.pendingPageID) { openPendingPage() }
+        // A link to a shared page (jotfolk://share/<token>): join it and open it.
+        .onOpenURL { url in
+            guard let token = SharingAPI.token(in: url) else { return }
+            Task { joinFailure = await SharingClient.join(token: token, appModel: appModel) }
+        }
+        .alert("Couldn't open the shared page", isPresented: Binding(get: { joinFailure != nil }, set: { if !$0 { joinFailure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(joinFailure ?? "")
+        }
         .onChange(of: appModel.newPageRequest) {
             let page = PageRepository(context: modelContext).createPage()
             appModel.open(page)

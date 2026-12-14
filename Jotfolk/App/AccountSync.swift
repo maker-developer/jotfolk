@@ -28,6 +28,8 @@ final class AccountSync {
     private(set) var savedCount = 0
     /// The live channel: other devices' changes at once, and which page each one shows.
     let live: LiveSync
+    /// The pages this account shares, and those shared with it, as the server last said.
+    private(set) var shares: [ShareInfo] = []
 
     @ObservationIgnored private let engine: SyncEngine
     @ObservationIgnored private let container: ModelContainer
@@ -37,6 +39,8 @@ final class AccountSync {
     @ObservationIgnored private var ticking: Task<Void, Never>?
     @ObservationIgnored private var saveObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var isStopped = false
+    @ObservationIgnored private var claimedInvites = false
+    @ObservationIgnored private let userID: String
 
     /// How long after a change it goes up, so a burst of typing is one sync.
     private static let settle: Duration = .seconds(3)
@@ -47,6 +51,7 @@ final class AccountSync {
 
     init(userID: String, container: ModelContainer, stateURL: URL, conversations: ConversationStore, assistant: AssistantModel) {
         self.container = container
+        self.userID = userID
         live = LiveSync(userID: userID)
         let side = SyncSide(
             kind: .conversation,
@@ -105,7 +110,9 @@ final class AccountSync {
         ticking?.cancel()
         ticking = Task { [weak self] in
             while !Task.isCancelled {
-                let wait = self?.live.isConnected == true ? Self.liveInterval : Self.interval
+                // Changes to pages shared with this account aren't announced yet: it looks more often.
+                let sharedWithMe = self?.shares.contains { !$0.isMine } == true
+                let wait = self?.live.isConnected == true && !sharedWithMe ? Self.liveInterval : Self.interval
                 try? await Task.sleep(for: wait)
                 guard !Task.isCancelled else { return }
                 self?.syncNow()
@@ -160,6 +167,7 @@ final class AccountSync {
     private func run() async {
         if status != .idle, status != .syncing { status = .syncing }
         do {
+            await loadShares()
             let report = try await engine.sync()
             lastSynced = await engine.lastSynced
             if report.sent > 0 { savedCount += 1 }
@@ -174,6 +182,56 @@ final class AccountSync {
         } catch {
             status = .failed(error.localizedDescription)
         }
+    }
+}
+
+// MARK: - Sharing
+
+extension AccountSync {
+    /// Asks the server which pages are shared, and tells the engine. A failed answer changes
+    /// nothing (never "shared with nobody").
+    private func loadShares() async {
+        let config = CloudAccount.shared.config
+        let userID = userID
+        guard let token = try? await CloudAccount.shared.accessToken(for: userID, force: false) else { return }
+        if !claimedInvites {
+            if let (_, response) = try? await URLSession.shared.data(for: SharingAPI.claimInvites(config, accessToken: token)),
+               (response as? HTTPURLResponse)?.statusCode == 200 {
+                claimedInvites = true
+            }
+        }
+        guard let (data, response) = try? await URLSession.shared.data(for: SharingAPI.myShares(config, accessToken: token)),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let list = try? SharingAPI.shares(from: data)
+        else { return }
+        do {
+            try await engine.setShares(list)
+            if list != shares { shares = list }
+        } catch {}
+    }
+
+    /// The shared page a page is in (itself or one above it), if any.
+    func share(of page: Page) -> ShareInfo? {
+        guard !shares.isEmpty else { return nil }
+        var current: Page? = page
+        var hops = 0
+        while let candidate = current, hops < 500 {
+            if let share = shares.first(where: { $0.rootPage == candidate.uuid }) { return share }
+            current = candidate.parent ?? candidate.rowOf?.hostPage
+            hops += 1
+        }
+        return nil
+    }
+
+    /// The pages shared with this account (not its own), by their page.
+    var sharedWithMeRoots: Set<UUID> {
+        Set(shares.filter { !$0.isMine }.map(\.rootPage))
+    }
+
+    /// After a change to sharing: the list again, and a sync (a page just shared goes up whole).
+    func sharingChanged() async {
+        syncNow()
+        await running?.value
     }
 }
 

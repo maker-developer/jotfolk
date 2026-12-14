@@ -67,3 +67,14 @@ nunca salen del servidor. La clave *publishable* que lleva la app es pública a 
 - `functions/delete-account/index.ts`: borrar la cuenta desde la app (Cuenta › Borrar cuenta).
 - `functions/jot/index.ts`: la función de Jot (`verify_jwt = false`: comprueba la sesión ella
   misma, como piden las claves nuevas de Supabase).
+- `functions/share-link/index.ts`: el enlace para compartir una página (`verify_jwt = false`):
+  redirige a `jotfolk://share/<token>` y la app se une con `share_join`.
+
+## Compartir páginas
+
+Una página compartida (y todo lo que tiene dentro) sigue siendo de su dueño: sus registros en
+`sync_records` son del dueño y llevan `share_id`. Las personas invitadas (`share_members`, con
+rol lector, comentarista o editor) los leen por RLS y los editores los escriben con
+`sync_push_v3`, que los guarda como del dueño. Las invitaciones a correos sin cuenta esperan en
+`share_invites` hasta que esa cuenta entra (`share_claim_invites`). Los archivos están en la
+carpeta del dueño: los miembros los leen y los editores suben ahí.

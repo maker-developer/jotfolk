@@ -20,6 +20,7 @@ struct PageView: View {
     @State private var moving: Page?
     @State private var isShowingTemplates = false
     @State private var isShowingHistory = false
+    @State private var isSharing = false
     @State private var isSavingTemplate = false
     @State private var templateName = ""
     /// A PDF or Markdown file of this page, ready to share.
@@ -39,6 +40,12 @@ struct PageView: View {
     private var repository: PageRepository { PageRepository(context: modelContext) }
     /// The account's live channel: which other devices show this page.
     private var live: LiveSync? { AccountSpaces.shared.current?.sync.live }
+    /// The shared page this one is in, if any.
+    private var share: ShareInfo? { AccountSpaces.shared.current?.sync.share(of: page) }
+    /// False in a page shared with this account to look at only.
+    private var canEdit: Bool { share?.role.canEdit ?? true }
+    /// The top of a page someone else shared with this account.
+    private var isSharedWithMeRoot: Bool { share.map { !$0.isMine && $0.rootPage == page.uuid } ?? false }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -60,8 +67,10 @@ struct PageView: View {
                     .padding(.top, page.coverAssetUUID == nil ? Theme.Space.xl : Theme.Space.l)
                     .padding(.bottom, Theme.Space.m)
                     .jfArrival(0, rise: 6)
+                    .disabled(!canEdit)
                 titleField
                     .jfArrival(1, rise: 8, blur: false)
+                    .disabled(!canEdit)
                 HStack(spacing: Theme.Space.s) {
                     Text("Edited \(page.updatedAt, format: .relative(presentation: .named))")
                     if let live, !live.devices(on: page.uuid).isEmpty {
@@ -77,6 +86,11 @@ struct PageView: View {
                 .padding(.top, Theme.Space.xs)
                 .animation(Theme.Motion.gentle, value: live?.devices(on: page.uuid))
                 .jfArrival(2, rise: 6)
+                if let share, !share.role.canEdit {
+                    SharedPageBanner(share: share)
+                        .padding(.top, Theme.Space.m)
+                }
+                Group {
                 if page.kind == .row, page.isTemplate, let database = page.rowOf {
                     TemplateBanner(template: page, database: database)
                         .padding(.top, Theme.Space.m)
@@ -97,6 +111,8 @@ struct PageView: View {
                     subpages
                         .padding(.top, Theme.Space.xxl)
                 }
+                }
+                .disabled(!canEdit)
                 if !backlinks.isEmpty {
                     linkedFrom
                         .padding(.top, Theme.Space.xl)
@@ -193,6 +209,9 @@ struct PageView: View {
         }
         .sheet(isPresented: $isShowingHistory) {
             PageHistorySheet(page: page)
+        }
+        .sheet(isPresented: $isSharing) {
+            SharePageSheet(page: page)
         }
         .alert("Save as Template", isPresented: $isSavingTemplate) {
             TextField("Name", text: $templateName)
@@ -455,10 +474,22 @@ struct PageView: View {
             .tint(appModel.isAssistantPresented && !appModel.usesTabs ? Theme.accent : Theme.graphite)
 
             Menu {
-                Button {
-                    repository.setFavorite(page, !page.isFavorite)
-                } label: {
-                    Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
+                Button { isSharing = true } label: { Label("Share…", glyph: .users) }
+                if !canEdit {
+                    Button { withAnimation(Theme.Motion.quick) { editor.beginFinding() } } label: { Label("Find in Page", glyph: .searchSoft) }
+                    Menu {
+                        Button { export(.pdf) } label: { Label("PDF", glyph: .fileText) }
+                        Button { export(.markdown) } label: { Label("Markdown", glyph: .code) }
+                    } label: {
+                        Label("Export", glyph: .share)
+                    }
+                } else {
+                if !isSharedWithMeRoot {
+                    Button {
+                        repository.setFavorite(page, !page.isFavorite)
+                    } label: {
+                        Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
+                    }
                 }
                 Button {
                     let child = repository.createPage(parent: page)
@@ -521,14 +552,19 @@ struct PageView: View {
                 if page.kind != .database {
                     Button { isShowingHistory = true } label: { Label("Page History", glyph: .clock) }
                 }
-                Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
-                Divider()
-                Button(role: .destructive) {
-                    appModel.leave(pageIDs: page.subtreeIDs)
-                    Sounds.delete()
-                    repository.trash(page)
-                } label: {
-                    Label("Move to Trash", glyph: .trash)
+                // The top of a page shared with this account stays where its owner put it; leaving
+                // it is in Share.
+                if !isSharedWithMeRoot {
+                    Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
+                    Divider()
+                    Button(role: .destructive) {
+                        appModel.leave(pageIDs: page.subtreeIDs)
+                        Sounds.delete()
+                        repository.trash(page)
+                    } label: {
+                        Label("Move to Trash", glyph: .trash)
+                    }
+                }
                 }
             } label: {
                 Label("More", glyph: .moreHorizontal)

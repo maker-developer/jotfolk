@@ -28,7 +28,8 @@ struct SyncTests {
     @Test func pushSendsRecordsAndDevice() throws {
         let record = SyncRecord(kind: .block, id: id, data: ["text": "Hola"], modifiedAt: Date(timeIntervalSince1970: 1_797_242_400))
         let request = SyncAPI.push(config, accessToken: "tok", records: [record, .deletion(.page, id, at: Date(timeIntervalSince1970: 0))], device: "dev-1")
-        #expect(request.url?.absoluteString == "https://xpwcibtudsdzpactqxzl.supabase.co/rest/v1/rpc/sync_push_v2")
+        #expect(request.url?.absoluteString == "https://xpwcibtudsdzpactqxzl.supabase.co/rest/v1/rpc/sync_push_v3")
+        #expect(try JSONValue(data: try #require(request.httpBody))["share"] == .null)
         #expect(request.httpMethod == "POST")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok")
         #expect(request.value(forHTTPHeaderField: "apikey") == config.publishableKey)
@@ -47,7 +48,7 @@ struct SyncTests {
     @Test func pullAsksForWhatCameAfter() {
         let request = SyncAPI.pull(config, accessToken: "tok", after: 42, limit: 100)
         #expect(request.url?.absoluteString ==
-            "https://xpwcibtudsdzpactqxzl.supabase.co/rest/v1/sync_records?select=kind,id,data,deleted,modified_at,device_id,seq&seq=gt.42&order=seq.asc&limit=100")
+            "https://xpwcibtudsdzpactqxzl.supabase.co/rest/v1/sync_records?select=kind,id,data,deleted,modified_at,device_id,seq,share_id&seq=gt.42&order=seq.asc&limit=100")
         #expect(request.httpMethod == "GET")
     }
 

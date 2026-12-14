@@ -70,6 +70,9 @@ public actor SyncEngine: ModelActor {
     private var isRunning = false
     /// Models found in the current pass, by record key.
     private var found: [String: any PersistentModel] = [:]
+    /// Whose folder files go to and come from right now: a shared page's files are its
+    /// owner's. `nil`: this account's.
+    private var fileOwner: String?
 
     /// - Parameters:
     ///   - stateURL: Where the engine keeps its state (in the account's folder).
@@ -141,15 +144,18 @@ public actor SyncEngine: ModelActor {
         let sideRecords = await side?.pending() ?? []
         outgoing += sideRecords
         outgoing += try await leftovers(skipping: Set(outgoing.map { SyncAPI.key($0.kind, $0.id) }))
+        outgoing += try await sharedTrees(for: outgoing)
 
         try await push(outgoing)
+        state.resendRoots = nil
         state.joined = true
         state.historyToken = historyEnd
         saveState()
         if !sideRecords.isEmpty { await side?.sent(sideRecords) }
         forgetHistory(through: historyEnd)
 
-        let received = try await pull()
+        var received = try await pull()
+        received += try await pullShares()
         state.lastSynced = .now
         state.basesReady = true
         saveState()
@@ -165,9 +171,16 @@ public actor SyncEngine: ModelActor {
         var round = 0
         while !queue.isEmpty {
             var conflicts: [(sent: SyncRecord, server: SyncRecord)] = []
-            for batch in SyncAPI.batches(queue.map(withBase)) {
+            var routes: [String: UUID?] = [:]
+            for record in queue { routes[SyncAPI.key(record.kind, record.id)] = route(record) }
+            let editable = Set(sharedPages.values.filter(\.role.canEdit).map(\.id))
+            let groups = ShareRouting.split(queue.map(withBase), share: { routes[SyncAPI.key($0.kind, $0.id)] ?? nil },
+                                            canEdit: { editable.contains($0) })
+            for group in groups {
+            let share = group.share
+            for batch in SyncAPI.batches(group.records.map { placed($0, in: share) }) {
                 let device = state.deviceID
-                let (data, status) = try await send { SyncAPI.push(self.config, accessToken: $0, records: batch, device: device) }
+                let (data, status) = try await send { SyncAPI.push(self.config, accessToken: $0, records: batch, device: device, share: share) }
                 guard (200..<300).contains(status) else { throw SyncFailure.from(status: status, data: data) }
                 let sent = Dictionary(batch.map { (SyncAPI.key($0.kind, $0.id), $0) }, uniquingKeysWith: { $1 })
                 for result in try SyncAPI.pushResults(from: data) {
@@ -181,15 +194,18 @@ public actor SyncEngine: ModelActor {
                     guard record.kind != .conversation else { continue }
                     if record.deleted {
                         state.known[record.kind.rawValue]?.remove(record.id)
+                        state.recordShare?[key] = nil
                         bases[key] = nil
                     } else {
                         state.known[record.kind.rawValue, default: []].insert(record.id)
-                        if result.status == .stored, let seq = result.seq {
-                            bases[key] = SyncBase(seq: seq, data: record.data)
+                        if result.status == .stored {
+                            noteShare(key, share)
+                            if let seq = result.seq { bases[key] = SyncBase(seq: seq, data: record.data) }
                         }
                     }
                 }
                 saveState()
+            }
             }
             round += 1
             guard !conflicts.isEmpty else { break }
@@ -218,7 +234,7 @@ public actor SyncEngine: ModelActor {
         var records: [SyncRecord] = []
         for key in state.leftovers ?? [] where !keys.contains(key) {
             guard let parsed = Self.parse(key), let model = find(parsed.kind, parsed.id),
-                  let record = try await encode(model, modifiedAt: .now)
+                  let record = try await encodeRouted(model, modifiedAt: .now)
             else {
                 state.leftovers?.remove(key)
                 continue
@@ -257,7 +273,9 @@ public actor SyncEngine: ModelActor {
                 bases[key] = nil
                 continue
             }
-            guard let model = find(server.kind, server.id), let here = try await encode(model, modifiedAt: sent.modifiedAt) else { continue }
+            guard let model = find(server.kind, server.id), let here = try await encodeRouted(model, modifiedAt: sent.modifiedAt) else { continue }
+            fileOwner = shareOf(model)?.ownerID
+            defer { fileOwner = nil }
             let hereIsNewer = sent.modifiedAt >= server.modifiedAt
             let outcome = RecordMerge.merge(server.kind, base: bases[key]?.data ?? [:], mine: here.data, theirs: server.data,
                                             mineIsNewer: hereIsNewer)
@@ -304,7 +322,8 @@ public actor SyncEngine: ModelActor {
         var after: Int64 = 0
         while after < end {
             let from = after
-            let (data, status) = try await send { SyncAPI.pull(self.config, accessToken: $0, after: from) }
+            let owner = userID
+            let (data, status) = try await send { SyncAPI.pull(self.config, accessToken: $0, after: from, owner: owner) }
             guard status == 200 else { throw SyncFailure.from(status: status, data: data) }
             for record in try SyncAPI.records(fromPull: data) where (record.seq ?? .max) <= end {
                 noteBase(record)
@@ -348,7 +367,7 @@ public actor SyncEngine: ModelActor {
         }
         var records: [SyncRecord] = []
         for (id, date) in touched {
-            guard let model = model(with: id), let record = try await encode(model, modifiedAt: date) else { continue }
+            guard let model = model(with: id), let record = try await encodeRouted(model, modifiedAt: date) else { continue }
             records.append(record)
         }
         for (kind, date) in deletions {
@@ -367,14 +386,15 @@ public actor SyncEngine: ModelActor {
             + all(Asset.self) + all(Block.self) + all(PageCanvas.self) + all(PropertyValue.self) + all(PDFPageAnnotation.self)
         var records: [SyncRecord] = []
         for model in models {
-            if let record = try await encode(model, modifiedAt: nil) { records.append(record) }
+            if let record = try await encodeRouted(model, modifiedAt: nil) { records.append(record) }
         }
         return records
     }
 
     /// Whether the account has anything on the server yet.
     private func serverHasRecords() async throws -> Bool {
-        let (data, status) = try await send { SyncAPI.anyRecord(self.config, accessToken: $0) }
+        let owner = userID
+        let (data, status) = try await send { SyncAPI.anyRecord(self.config, accessToken: $0, owner: owner) }
         guard status == 200 else { throw SyncFailure.from(status: status, data: data) }
         return !((try? JSONValue(data: data))?.arrayValue?.isEmpty ?? true)
     }
@@ -386,7 +406,8 @@ public actor SyncEngine: ModelActor {
         var received = 0
         while true {
             let after = state.cursor ?? 0
-            let (data, status) = try await send { SyncAPI.pull(self.config, accessToken: $0, after: after) }
+            let owner = userID
+            let (data, status) = try await send { SyncAPI.pull(self.config, accessToken: $0, after: after, owner: owner) }
             guard status == 200 else { throw SyncFailure.from(status: status, data: data) }
             let rows = (try? JSONValue(data: data))?.arrayValue?.count ?? 0
             guard rows > 0, let last = SyncAPI.lastSeq(fromPull: data) else { break }
@@ -395,6 +416,9 @@ public actor SyncEngine: ModelActor {
             // What changed here too keeps its old base: it goes up next, meets this version
             // and is merged with it.
             for record in pulled where !pending.contains(SyncAPI.key(record.kind, record.id)) { noteBase(record) }
+            for record in pulled where record.kind != .conversation {
+                noteShare(SyncAPI.key(record.kind, record.id), record.deleted ? nil : record.shareID)
+            }
             let records = SyncAPI.toApply(pulled, device: state.deviceID, pending: pending)
             let notes = records.filter { $0.kind != .conversation }
             if !notes.isEmpty { try await apply(notes) }
@@ -741,11 +765,12 @@ public actor SyncEngine: ModelActor {
         }
         let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         state.files[key] = hash
-        if !state.uploaded.contains(hash), data.count <= Self.fileLimit {
-            let userID = userID
-            let (answer, status) = try await send { SyncAPI.upload(self.config, accessToken: $0, userID: userID, hash: hash, data: data) }
+        let folder = fileOwner ?? userID
+        let stored = uploadedName(hash, in: folder)
+        if !state.uploaded.contains(stored), data.count <= Self.fileLimit {
+            let (answer, status) = try await send { SyncAPI.upload(self.config, accessToken: $0, userID: folder, hash: hash, data: data) }
             if SyncAPI.uploadSucceeded(status: status, data: answer) {
-                state.uploaded.insert(hash)
+                state.uploaded.insert(stored)
             }
         }
         return .string(hash)
@@ -761,11 +786,11 @@ public actor SyncEngine: ModelActor {
             return .some(nil)
         }
         if state.files[key] == hash { return nil }
-        let userID = userID
-        let (data, status) = try await send { SyncAPI.download(self.config, accessToken: $0, userID: userID, hash: hash) }
+        let folder = fileOwner ?? userID
+        let (data, status) = try await send { SyncAPI.download(self.config, accessToken: $0, userID: folder, hash: hash) }
         if status == 200 {
             state.files[key] = hash
-            state.uploaded.insert(hash)
+            state.uploaded.insert(uploadedName(hash, in: folder))
             return .some(data)
         }
         if status == 400 || status == 404 { return nil }
@@ -971,6 +996,236 @@ public actor SyncEngine: ModelActor {
     }
 }
 
+// MARK: - Sharing
+
+extension SyncEngine {
+    /// The pages this account shares or that are shared with it, as the server lists them now.
+    /// A page someone just shared goes up whole with the share; a page this account was taken
+    /// out of (or left) goes from this device. Call it before `sync()`, only with a list the
+    /// server gave: an empty list means "in no shared page".
+    public func setShares(_ list: [ShareInfo]) throws {
+        let old = state.shares ?? [:]
+        var next: [String: SharedPageState] = [:]
+        for info in list {
+            let id = info.id.uuidString.lowercased()
+            next[id] = SharedPageState(info: info, cursor: old[id]?.cursor)
+            if info.isMine, old[id] == nil, state.recordShare?[SyncAPI.key(.page, info.rootPage)] != info.id {
+                state.resendRoots = (state.resendRoots ?? []).union([info.rootPage])
+            }
+        }
+        state.shares = next.isEmpty ? nil : next
+        for (id, gone) in old where next[id] == nil {
+            if gone.info.isMine {
+                state.recordShare = state.recordShare?.filter { $0.value != gone.info.id }
+            } else {
+                try leave(gone.info)
+            }
+        }
+        saveState()
+    }
+
+    /// The shared pages by share id.
+    var sharedPages: [UUID: ShareInfo] {
+        Dictionary((state.shares ?? [:]).values.map { ($0.info.id, $0.info) }, uniquingKeysWith: { $1 })
+    }
+
+    /// The shared page a model sits in: the nearest shared page above it (or itself).
+    func shareOf(_ model: any PersistentModel) -> ShareInfo? {
+        guard let shares = state.shares, !shares.isEmpty else { return nil }
+        let byRoot = Dictionary(shares.values.map { ($0.info.rootPage, $0.info) }, uniquingKeysWith: { $1 })
+        var page = Self.page(holding: model)
+        var hops = 0
+        while let current = page, hops < 500 {
+            if let share = byRoot[current.uuid] { return share }
+            page = current.parent ?? current.rowOf?.hostPage
+            hops += 1
+        }
+        return nil
+    }
+
+    /// The page a model is part of.
+    static func page(holding model: any PersistentModel) -> Page? {
+        switch model {
+        case let page as Page: page
+        case let block as Block: block.page
+        case let canvas as PageCanvas: canvas.block?.page
+        case let database as Database: database.hostPage
+        case let property as PropertyDefinition: property.database?.hostPage
+        case let view as ViewDefinition: view.database?.hostPage
+        case let value as PropertyValue: value.row
+        case let asset as Asset: asset.blocks?.first?.page
+        case let annotation as PDFPageAnnotation: annotation.asset?.blocks?.first?.page
+        default: nil
+        }
+    }
+
+    /// The share a record goes up with (`nil`: the account's own). Deletions, and files only a
+    /// cover points to, go where they went before.
+    func route(_ record: SyncRecord) -> UUID? {
+        guard record.kind != .conversation else { return nil }
+        let key = SyncAPI.key(record.kind, record.id)
+        let shares = sharedPages
+        if !record.deleted, let model = find(record.kind, record.id) {
+            if let share = shareOf(model) { return share.id }
+            guard record.kind == .asset else { return nil }
+        }
+        guard let id = state.recordShare?[key], shares[id] != nil else { return nil }
+        return id
+    }
+
+    /// A record as it goes up to `share`: a member's version of the shared page's top keeps
+    /// where its owner placed it.
+    func placed(_ record: SyncRecord, in share: UUID?) -> SyncRecord {
+        guard let share, let info = sharedPages[share], !info.isMine,
+              record.kind == .page, record.id == info.rootPage, !record.deleted
+        else { return record }
+        var record = record
+        record.data = ShareRouting.keepingPlacement(record.data, base: bases[SyncAPI.key(.page, record.id)]?.data)
+        return record
+    }
+
+    func noteShare(_ key: String, _ share: UUID?) {
+        if let share {
+            if state.recordShare == nil { state.recordShare = [:] }
+            state.recordShare?[key] = share
+        } else {
+            state.recordShare?[key] = nil
+        }
+    }
+
+    /// Encodes a model, its files going to the folder of the shared page it's in.
+    func encodeRouted(_ model: any PersistentModel, modifiedAt: Date?) async throws -> SyncRecord? {
+        fileOwner = shareOf(model).flatMap { $0.isMine ? nil : $0.ownerID }
+        defer { fileOwner = nil }
+        return try await encode(model, modifiedAt: modifiedAt)
+    }
+
+    /// A file's name in the list of files the server has: the hash, with the folder in front
+    /// when it's another person's (a shared page's).
+    func uploadedName(_ hash: String, in folder: String) -> String {
+        folder == userID ? hash : folder + "/" + hash
+    }
+
+    /// Everything under the pages that just became shared, and under pages that moved into
+    /// (or out of) a shared page, besides what already goes up.
+    func sharedTrees(for outgoing: [SyncRecord]) async throws -> [SyncRecord] {
+        var roots: [Page] = []
+        for id in state.resendRoots ?? [] {
+            if let page = find(.page, id) as? Page { roots.append(page) }
+        }
+        for record in outgoing where record.kind == .page && !record.deleted {
+            guard let page = find(.page, record.id) as? Page else { continue }
+            let before = state.recordShare?[SyncAPI.key(.page, record.id)]
+            let now = shareOf(page)?.id
+            if before != now { roots.append(page) }
+        }
+        guard !roots.isEmpty else { return [] }
+        var keys = Set(outgoing.map { SyncAPI.key($0.kind, $0.id) })
+        var records: [SyncRecord] = []
+        for root in roots {
+            let share = shareOf(root)
+            for model in tree(of: root) {
+                guard let key = Self.key(of: model), keys.insert(key).inserted else { continue }
+                // A file only a cover points to has no page of its own: it goes with the tree.
+                if model is Asset, let share, share.isMine { noteShare(key, share.id) }
+                if let record = try await encodeRouted(model, modifiedAt: nil) { records.append(record) }
+            }
+        }
+        return records
+    }
+
+    /// A page and everything under it.
+    func tree(of root: Page) -> [any PersistentModel] {
+        var models: [any PersistentModel] = []
+        var seen: Set<PersistentIdentifier> = []
+        func add(_ model: any PersistentModel) -> Bool {
+            guard seen.insert(model.persistentModelID).inserted else { return false }
+            models.append(model)
+            return true
+        }
+        func addAsset(_ asset: Asset) {
+            guard add(asset) else { return }
+            for annotation in asset.annotations ?? [] { _ = add(annotation) }
+        }
+        func walk(_ page: Page, depth: Int) {
+            guard depth < 100, add(page) else { return }
+            if let cover = page.coverAssetUUID, let asset = find(.asset, cover) as? Asset { addAsset(asset) }
+            for block in page.blocks ?? [] {
+                _ = add(block)
+                if let canvas = block.canvas { _ = add(canvas) }
+                if let asset = block.asset { addAsset(asset) }
+            }
+            for value in page.propertyValues ?? [] { _ = add(value) }
+            if let database = page.database, add(database) {
+                for property in database.properties ?? [] { _ = add(property) }
+                for view in database.views ?? [] { _ = add(view) }
+                for row in database.rows ?? [] { walk(row, depth: depth + 1) }
+            }
+            for child in page.children ?? [] { walk(child, depth: depth + 1) }
+        }
+        walk(root, depth: 0)
+        return models
+    }
+
+    /// Applies what changed in the pages shared with this account since the last pull of each.
+    func pullShares() async throws -> Int {
+        var received = 0
+        for (id, shared) in state.shares ?? [:] where !shared.info.isMine {
+            let share = shared.info
+            while true {
+                let after = state.shares?[id]?.cursor ?? 0
+                let (data, status) = try await send { SyncAPI.pull(self.config, accessToken: $0, after: after, share: share.id) }
+                guard status == 200 else { throw SyncFailure.from(status: status, data: data) }
+                let rows = (try? JSONValue(data: data))?.arrayValue?.count ?? 0
+                guard rows > 0, let last = SyncAPI.lastSeq(fromPull: data) else { break }
+                let pulled = try SyncAPI.records(fromPull: data).filter { $0.kind != .conversation }
+                let pending = pendingHere()
+                for record in pulled {
+                    let key = SyncAPI.key(record.kind, record.id)
+                    if !pending.contains(key) { noteBase(record) }
+                    noteShare(key, record.deleted ? nil : share.id)
+                }
+                var records = SyncAPI.toApply(pulled, device: state.deviceID, pending: pending)
+                // The shared page sits at the top of this account's pages.
+                for index in records.indices where records[index].kind == .page && records[index].id == share.rootPage {
+                    records[index].data["parent"] = .null
+                    records[index].data["favorite"] = .bool(false)
+                }
+                if !records.isEmpty {
+                    fileOwner = share.ownerID
+                    defer { fileOwner = nil }
+                    try await apply(records)
+                }
+                received += records.count
+                state.shares?[id]?.cursor = last
+                saveBases()
+                saveState()
+                if rows < SyncAPI.pullLimit { break }
+            }
+        }
+        return received
+    }
+
+    /// Removes a page this account no longer has access to from this device (as the engine,
+    /// so it isn't sent as a deletion).
+    func leave(_ share: ShareInfo) throws {
+        var keys = (state.recordShare ?? [:]).filter { $0.value == share.id }.map(\.key)
+        keys.append(SyncAPI.key(.page, share.rootPage))
+        if let root = find(.page, share.rootPage) { modelContext.delete(root) }
+        for key in keys {
+            guard let parsed = Self.parse(key) else { continue }
+            if let model = find(parsed.kind, parsed.id), !model.isDeleted { modelContext.delete(model) }
+            state.known[parsed.kind.rawValue]?.remove(parsed.id)
+            state.recordShare?[key] = nil
+            state.links.removeAll { $0.from == key }
+            bases[key] = nil
+        }
+        found = [:]
+        try modelContext.save()
+        saveBases()
+    }
+}
+
 /// The server's version of a record, as this device last had it.
 struct SyncBase: Codable {
     var seq: Int64
@@ -1002,6 +1257,19 @@ struct SyncState: Codable {
     var basesReady: Bool?
     /// Records merged here that still have to go up.
     var leftovers: Set<String>?
+    /// Shared pages this account owns or is in, by share id, with how far each one's
+    /// changes were pulled (for those shared with it).
+    var shares: [String: SharedPageState]?
+    /// The share each record of a shared page belongs to, by record key (so a deletion goes to
+    /// the right place, and a page that moves into a share takes everything under it along).
+    var recordShare: [String: UUID]?
+    /// Shared pages whose whole tree still has to go up with the share.
+    var resendRoots: Set<UUID>?
+}
+
+struct SharedPageState: Codable {
+    var info: ShareInfo
+    var cursor: Int64?
 }
 
 struct PendingLink: Codable, Hashable {

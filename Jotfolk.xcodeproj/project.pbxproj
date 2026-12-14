@@ -225,6 +225,7 @@
 				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Jotfolk;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Jotfolk uses the camera to add photos of the board, slides or documents to your pages.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate a message to Jot.";
@@ -273,6 +274,7 @@
 				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Jotfolk;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Jotfolk uses the camera to add photos of the board, slides or documents to your pages.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate a message to Jot.";

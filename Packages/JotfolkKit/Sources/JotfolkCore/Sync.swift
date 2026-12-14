@@ -54,6 +54,8 @@ public struct SyncRecord: Equatable, Sendable {
     /// takes the change if that is still its version; otherwise it answers with its own, to
     /// merge (see `RecordMerge`). `nil`: the newer change wins, as before.
     public var baseSeq: Int64?
+    /// The shared page it belongs to (only in pulled records; `nil`: not shared).
+    public var shareID: UUID?
 
     public init(kind: SyncKind, id: UUID, data: [String: JSONValue] = [:], deleted: Bool = false, modifiedAt: Date,
                 deviceID: String? = nil, seq: Int64? = nil) {
@@ -98,6 +100,7 @@ public struct SyncRecord: Equatable, Sendable {
             deviceID: row["device_id"]?.stringValue,
             seq: SyncAPI.seq(row["seq"])
         )
+        shareID = row["share_id"]?.stringValue.flatMap(UUID.init(uuidString:))
     }
 
     /// A rough size, for keeping each push small enough.
@@ -188,12 +191,13 @@ public enum SyncAPI {
     public static let pushBytes = 1_500_000
 
     /// Sends changes. The answer says, record by record, what the server did: see
-    /// `pushResults(from:)`.
-    public static func push(_ config: CloudConfig, accessToken: String, records: [SyncRecord], device: String) -> URLRequest {
-        var request = request(config, accessToken: accessToken, path: "rest/v1/rpc/sync_push_v2", timeout: 60)
+    /// `pushResults(from:)`. `share`: the shared page all these records belong to (they're
+    /// then its owner's records), or `nil` for the account's own.
+    public static func push(_ config: CloudConfig, accessToken: String, records: [SyncRecord], device: String, share: UUID? = nil) -> URLRequest {
+        var request = request(config, accessToken: accessToken, path: "rest/v1/rpc/sync_push_v3", timeout: 60)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        let body: JSONValue = ["records": .array(records.map(\.pushJSON)), "device": .string(device)]
+        let body: JSONValue = ["records": .array(records.map(\.pushJSON)), "device": .string(device), "share": SyncFields.uuid(share)]
         request.httpBody = try? body.data()
         return request
     }
@@ -228,9 +232,13 @@ public enum SyncAPI {
         }
     }
 
-    /// The records that changed after `seq`, oldest first.
-    public static func pull(_ config: CloudConfig, accessToken: String, after seq: Int64, limit: Int = pullLimit) -> URLRequest {
-        let query = "select=kind,id,data,deleted,modified_at,device_id,seq&seq=gt.\(seq)&order=seq.asc&limit=\(limit)"
+    /// The records that changed after `seq`, oldest first: the account's own (`owner`), or
+    /// those of a page shared with it (`share`).
+    public static func pull(_ config: CloudConfig, accessToken: String, after seq: Int64, owner: String? = nil, share: UUID? = nil,
+                            limit: Int = pullLimit) -> URLRequest {
+        var query = "select=kind,id,data,deleted,modified_at,device_id,seq,share_id&seq=gt.\(seq)&order=seq.asc&limit=\(limit)"
+        if let owner { query += "&user_id=eq.\(owner.lowercased())" }
+        if let share { query += "&share_id=eq.\(share.uuidString.lowercased())" }
         return request(config, accessToken: accessToken, path: "rest/v1/sync_records", query: query, timeout: 60)
     }
 
@@ -247,8 +255,8 @@ public enum SyncAPI {
     }
 
     /// Whether the account has anything on the server yet.
-    public static func anyRecord(_ config: CloudConfig, accessToken: String) -> URLRequest {
-        request(config, accessToken: accessToken, path: "rest/v1/sync_records", query: "select=seq&limit=1", timeout: 30)
+    public static func anyRecord(_ config: CloudConfig, accessToken: String, owner: String) -> URLRequest {
+        request(config, accessToken: accessToken, path: "rest/v1/sync_records", query: "select=seq&user_id=eq.\(owner.lowercased())&limit=1", timeout: 30)
     }
 
     /// Where a file is kept: the person's folder, named after the file's SHA-256.

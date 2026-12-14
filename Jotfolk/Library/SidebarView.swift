@@ -1,4 +1,5 @@
 import SwiftUI
+import JotfolkCore
 import SwiftData
 import JotfolkData
 import JotfolkDesign
@@ -36,8 +37,18 @@ struct SidebarView: View {
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
+    /// The pages others shared with this account, shown apart from its own.
+    private var sharedRoots: Set<UUID> { AccountSpaces.shared.current?.sync.sharedWithMeRoots ?? [] }
+
     private var rootPages: [Page] {
-        roots.filter { $0.kind != .row }.sorted(by: Page.siblingOrder)
+        let shared = sharedRoots
+        return roots.filter { $0.kind != .row && !shared.contains($0.uuid) }.sorted(by: Page.siblingOrder)
+    }
+
+    private var sharedPages: [Page] {
+        let shared = sharedRoots
+        guard !shared.isEmpty else { return [] }
+        return livePages.filter { shared.contains($0.uuid) }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
     private var searchResults: [Page] {
@@ -175,6 +186,12 @@ struct SidebarView: View {
                     }
                 }
 
+                if !sharedPages.isEmpty {
+                    Section("Shared with Me") {
+                        PageTree(pages: sharedPages, actions: actions)
+                    }
+                }
+
                 Section {
                     Label {
                         Text("Trash")
@@ -273,18 +290,31 @@ struct PageMenuItems: View {
     let page: Page
     let actions: PageActions
 
+    /// The shared page it's in, if any.
+    private var share: ShareInfo? { AccountSpaces.shared.current?.sync.share(of: page) }
+
     var body: some View {
-        Button { actions.newSubpage(page) } label: { Label("New Subpage", glyph: .plus) }
-        Button { actions.rename(page) } label: { Label("Rename…", glyph: .pencil) }
-        Button { actions.toggleFavorite(page) } label: {
-            Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
+        let share = share
+        let canEdit = share?.role.canEdit ?? true
+        // The top of a page someone shared with this account stays where its owner put it.
+        let isSharedRoot = share.map { !$0.isMine && $0.rootPage == page.uuid } ?? false
+        if canEdit {
+            Button { actions.newSubpage(page) } label: { Label("New Subpage", glyph: .plus) }
+            Button { actions.rename(page) } label: { Label("Rename…", glyph: .pencil) }
         }
-        if page.kind == .document {
+        if !isSharedRoot {
+            Button { actions.toggleFavorite(page) } label: {
+                Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
+            }
+        }
+        if page.kind == .document, canEdit {
             Button { actions.duplicate(page) } label: { Label("Duplicate", glyph: .copy) }
         }
-        Button { actions.move(page) } label: { Label("Move To…", glyph: .arrowRight) }
-        Divider()
-        Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", glyph: .trash) }
+        if canEdit, !isSharedRoot {
+            Button { actions.move(page) } label: { Label("Move To…", glyph: .arrowRight) }
+            Divider()
+            Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", glyph: .trash) }
+        }
     }
 }
 
