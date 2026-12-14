@@ -76,16 +76,16 @@ struct RootView: View {
                 default:
                     break
                 }
-                appModel.isAssistantPresented = true
+                appModel.openJot()
             }
-            // `-tab today|pages|marketplace|search` and `-openPage <title>`: any screen, for
+            // `-tab today|pages|marketplace|jot` and `-openPage <title>`: any screen, for
             // screenshots of the whole app.
             if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count {
                 switch arguments[index + 1] {
                 case "today": appModel.tab = .today
                 case "pages": appModel.tab = .pages
                 case "marketplace" where Features.marketplace: appModel.tab = .marketplace
-                case "search": appModel.tab = .search
+                case "jot": appModel.tab = .jot
                 default: break
                 }
             }
@@ -181,8 +181,8 @@ private struct AppSplitView: View {
 // MARK: - iPhone
 
 #if os(iOS)
-/// Home, Today, Pages and Search, each with its own stack. Above the tab bar sits "Ask Jot",
-/// the way into the assistant; new pages start from + at the top.
+/// Home, Today, Pages (with search) and Jot, each with its own stack. Jot's tab lists the
+/// conversations; one opens full screen. New pages start from + at the top.
 private struct AppTabs: View {
     @Environment(AppModel.self) private var appModel
     @Namespace private var homeZoom
@@ -225,30 +225,16 @@ private struct AppTabs: View {
                 }
             }
 
-            Tab(value: AppTab.search, role: .search) {
-                NavigationStack(path: $appModel.searchPath) {
-                    SearchView().withRoutes()
+            Tab(value: AppTab.jot) {
+                NavigationStack(path: $appModel.jotPath) {
+                    JotChatsView().withRoutes()
                 }
             } label: {
-                Label { Text("Search") } icon: { Glyph.searchSoft.image(size: Theme.Icon.l) }
+                Label { Text("Jot") } icon: { JotCat.image(size: Theme.Icon.l) }
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .askJotAccessory(isEnabled: isAtTabRoot) {
-            Button {
-                appModel.isAssistantPresented = true
-            } label: {
-                HStack(spacing: Theme.Space.s) {
-                    JotCat(mood: jotMood, size: 22)
-                    Text("Ask Jot")
-                    Spacer(minLength: 0)
-                }
-                .foregroundStyle(Theme.graphite)
-                .padding(.horizontal, Theme.Space.l)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.pressable)
-        }
+        // "Ask Jot" on a page: Jot as a sheet over it, looking at that page.
         .sheet(isPresented: $appModel.isAssistantPresented) {
             AssistantPanel(pageID: appModel.visiblePageID)
                 // One size: a single swipe down (on Jot, or at the top of the conversation) closes it,
@@ -256,40 +242,6 @@ private struct AppTabs: View {
                 .presentationDetents([.large])
                 .presentationBackground(Theme.page)
                 .presentationDragIndicator(.hidden)
-        }
-    }
-
-    /// The cat in the bar looks busy while Jot works.
-    private var jotMood: JotCat.Mood {
-        appModel.assistant.isThinking ? .thinking : .idle
-    }
-
-    /// True when the selected tab shows its root screen, not a page pushed on top of it.
-    private var isAtTabRoot: Bool {
-        switch appModel.tab {
-        case .home: appModel.homePath.isEmpty
-        case .today: appModel.todayPath.isEmpty
-        case .pages: appModel.pagesPath.isEmpty
-        case .search: appModel.searchPath.isEmpty
-        case .marketplace: false
-        }
-    }
-}
-
-private extension View {
-    /// The Ask Jot bar above the tab bar, shown only while `isEnabled` is true.
-    ///
-    /// Since iOS 26.1 the plain accessory stays visible even when its content is empty, so
-    /// hiding it needs the `isEnabled:` variant. On older systems the bar is always shown.
-    @ViewBuilder
-    func askJotAccessory<Content: View>(
-        isEnabled: Bool,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        if #available(iOS 26.2, *) {
-            tabViewBottomAccessory(isEnabled: isEnabled, content: content)
-        } else {
-            tabViewBottomAccessory(content: content)
         }
     }
 }
@@ -307,6 +259,13 @@ extension View {
             case .trash:
                 TrashView()
                     .glyphBackButton()
+            case .jotChat:
+                AssistantPanel(pageID: nil, style: .screen)
+                    .navigationBarBackButtonHidden(true)
+                    #if os(iOS)
+                    .toolbar(.hidden, for: .navigationBar)
+                    .toolbar(.hidden, for: .tabBar)
+                    #endif
             }
         }
     }

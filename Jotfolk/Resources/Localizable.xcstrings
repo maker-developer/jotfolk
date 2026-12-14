@@ -8248,6 +8248,36 @@
           }
         }
       }
+    },
+    "Delete Conversation": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar conversación"
+          }
+        }
+      }
+    },
+    "Delete this conversation?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar esta conversación?"
+          }
+        }
+      }
+    },
+    "Ask about your pages, plan your week or study a topic.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta por tus páginas, planifica tu semana o estudia un tema."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

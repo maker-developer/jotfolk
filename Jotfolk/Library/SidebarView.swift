@@ -90,6 +90,8 @@ struct SidebarView: View {
                 .scrollContentBackground(.hidden)
                 .background(Theme.page)
                 .navigationTitle("Pages")
+                // Search lives here on iPhone: titles and text of every page.
+                .searchable(text: $searchText, prompt: Text("Search pages"))
         }
     }
 

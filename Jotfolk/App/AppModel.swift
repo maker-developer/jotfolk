@@ -17,13 +17,15 @@ enum AppTab: Hashable {
     case today
     case pages
     case marketplace
-    case search
+    case jot
 }
 
 /// A screen pushed onto a tab's navigation stack on iPhone.
 enum Route: Hashable {
     case page(UUID)
     case trash
+    /// The open conversation with Jot, full screen (iPhone).
+    case jotChat
 }
 
 /// App-wide UI state shared by the sidebar, the tabs, the detail column and the menu commands.
@@ -56,7 +58,7 @@ final class AppModel {
     var homePath: [Route] = []
     var todayPath: [Route] = []
     var pagesPath: [Route] = []
-    var searchPath: [Route] = []
+    var jotPath: [Route] = []
     /// The Home card the last page was opened from, so it can grow out of it (iPhone).
     var zoomSource: PageZoomSource?
 
@@ -66,6 +68,17 @@ final class AppModel {
             expandedPages.insert(ancestor.uuid)
         }
         show(.page(page.uuid))
+    }
+
+    /// Opens Jot on its current conversation: the Jot tab on iPhone, the side panel elsewhere.
+    func openJot() {
+        if usesTabs {
+            isAssistantPresented = false
+            tab = .jot
+            if jotPath.last != .jotChat { jotPath = [.jotChat] }
+        } else {
+            isAssistantPresented = true
+        }
     }
 
     func show(_ route: Route) {
@@ -79,6 +92,7 @@ final class AppModel {
             switch route {
             case .page(let id): selection = .page(id)
             case .trash: selection = .trash
+            case .jotChat: isAssistantPresented = true
             }
         }
     }
@@ -87,7 +101,7 @@ final class AppModel {
     /// Whether a page is still on screen, or in a navigation stack to go back to.
     func isShowing(pageID id: UUID) -> Bool {
         if usesTabs {
-            return [homePath, todayPath, pagesPath, searchPath].contains { $0.contains(.page(id)) }
+            return [homePath, todayPath, pagesPath, jotPath].contains { $0.contains(.page(id)) }
         }
         return selection == .page(id)
     }
@@ -99,7 +113,7 @@ final class AppModel {
         if let index = homePath.firstIndex(where: isGone) { homePath.removeSubrange(index...) }
         if let index = todayPath.firstIndex(where: isGone) { todayPath.removeSubrange(index...) }
         if let index = pagesPath.firstIndex(where: isGone) { pagesPath.removeSubrange(index...) }
-        if let index = searchPath.firstIndex(where: isGone) { searchPath.removeSubrange(index...) }
+        if let index = jotPath.firstIndex(where: isGone) { jotPath.removeSubrange(index...) }
         if let selected = selectedPageID, ids.contains(selected) {
             selection = .home
         }
@@ -124,7 +138,7 @@ final class AppModel {
             case .home: homePath
             case .today: todayPath
             case .pages: pagesPath
-            case .search: searchPath
+            case .jot: jotPath
             case .marketplace: []
             }
         }
@@ -133,7 +147,7 @@ final class AppModel {
             case .home: homePath = newValue
             case .today: todayPath = newValue
             case .pages: pagesPath = newValue
-            case .search: searchPath = newValue
+            case .jot: jotPath = newValue
             case .marketplace: homePath = newValue
             }
         }

@@ -10,14 +10,24 @@ import AppKit
 #endif
 
 /// Jot's panel: a quiet page of paper with the conversation, cards for what Jot created and
-/// a glass field at the bottom. A side panel on iPad and Mac, a sheet on iPhone.
+/// a glass field at the bottom. A side panel on iPad and Mac; on iPhone, a full screen from the
+/// Jot tab, or a sheet over a page.
 struct AssistantPanel: View {
+    enum Style {
+        /// The iPad and Mac side panel, or the sheet over a page on iPhone.
+        case panel
+        /// A chat pushed from the Jot tab: a back button and its own menu.
+        case screen
+    }
+
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
 
     /// The page the person has open, if any ("this page").
     let pageID: UUID?
+    var style: Style = .panel
+    @State private var isConfirmingDelete = false
 
     @State private var draft = ""
     /// The unsent words, kept when Jot closes so they are there when it opens again.
@@ -70,7 +80,8 @@ struct AssistantPanel: View {
                         // to come back to.
                         if assistant.conversations.isEmpty {
                             ExampleConversation()
-                        } else {
+                        } else if style == .panel {
+                            // Full screen, the list of chats is one step back.
                             recentConversations
                         }
                         suggestions
@@ -133,7 +144,7 @@ struct AssistantPanel: View {
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             max(0, -(geometry.contentOffset.y + geometry.contentInsets.top))
         } action: { _, distance in
-            guard appModel.usesTabs else { return }
+            guard appModel.usesTabs, style == .panel else { return }
             pull = distance
             // Arming only happens under the finger, not while bouncing back.
             if isPersonScrolling, distance >= Self.pullToClose { isPullArmed = true }
@@ -334,8 +345,12 @@ struct AssistantPanel: View {
     /// behind it: the words scroll under the glass and stay readable.
     private var header: some View {
         HStack(spacing: Theme.Space.m) {
-            // Keeps the capsule centred when the button on the right shows.
-            Color.clear.frame(width: 40, height: 40)
+            if style == .screen {
+                headerButton(glyph: .chevronLeft, label: "Back") { dismiss() }
+            } else {
+                // Keeps the capsule centred when the button on the right shows.
+                Color.clear.frame(width: 40, height: 40)
+            }
             Spacer(minLength: 0)
             Button { isShowingDetails = true } label: {
                 nameCapsule
@@ -345,7 +360,9 @@ struct AssistantPanel: View {
             .accessibilityHint(Text("Details"))
             Spacer(minLength: 0)
             ZStack {
-                if !assistant.messages.isEmpty {
+                if style == .screen {
+                    chatMenu
+                } else if !assistant.messages.isEmpty {
                     headerButton(glyph: .plus, label: "New Conversation", action: startNewConversation)
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
@@ -367,7 +384,7 @@ struct AssistantPanel: View {
     /// line, and turns into "Release to close" once letting go would close Jot.
     @ViewBuilder
     private var pullHint: some View {
-        if appModel.usesTabs, pull > 8 {
+        if appModel.usesTabs, style == .panel, pull > 8 {
             let progress = min(1, pull / Self.pullToClose)
             HStack(spacing: Theme.Space.xs) {
                 GlyphIcon(.chevronDown, size: Theme.Icon.s)
@@ -436,6 +453,45 @@ struct AssistantPanel: View {
         case .reading: "Reading"
         case .creating, .writing: "Writing"
         case nil: nil
+        }
+    }
+
+    /// The chat's own menu, full screen: the same glass circle as the other header buttons.
+    private var chatMenu: some View {
+        Menu {
+            Button(action: startNewConversation) { Label("New Conversation", glyph: .plus) }
+            if !assistant.messages.isEmpty {
+                Button {
+                    withAnimation(Theme.Motion.pop) { assistant.togglePin() }
+                } label: {
+                    Label(assistant.isPinned ? "Unpin" : "Pin", glyph: .pin)
+                }
+            }
+            Button { isShowingDetails = true } label: { Label("Details", glyph: .layout) }
+            if !assistant.messages.isEmpty {
+                Divider()
+                Button(role: .destructive) { isConfirmingDelete = true } label: {
+                    Label("Delete Conversation", glyph: .trash)
+                }
+            }
+        } label: {
+            GlyphIcon(.moreHorizontal, size: Theme.Icon.l)
+                .foregroundStyle(Theme.ink2)
+                .frame(width: 40, height: 40)
+                .contentShape(.circle)
+                .glassEffect(.regular.interactive(), in: .circle)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.pressable)
+        .disabled(assistant.isThinking)
+        .accessibilityLabel(Text("More"))
+        .confirmationDialog("Delete this conversation?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+            Button("Delete Conversation", role: .destructive) {
+                Sounds.delete()
+                let id = assistant.conversationID
+                dismiss()
+                withAnimation { assistant.deleteConversation(id) }
+            }
         }
     }
 
@@ -789,7 +845,7 @@ struct AssistantPanel: View {
 
     private func open(_ pageID: UUID) {
         guard let page = PageRepository(context: modelContext).page(with: pageID), !page.isTrashed else { return }
-        if appModel.usesTabs { dismiss() }
+        if appModel.usesTabs, style == .panel { dismiss() }
         appModel.open(page)
     }
 

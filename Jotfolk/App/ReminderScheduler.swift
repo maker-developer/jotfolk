@@ -145,7 +145,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         // Jot's answer, ready while the person was away: open Jot.
         if response.notification.request.content.userInfo[BackgroundAnswer.userInfoKey] != nil {
-            await MainActor.run { appModel?.isAssistantPresented = true }
+            await MainActor.run { appModel?.openJot() }
             return
         }
         let pageID = (response.notification.request.content.userInfo[Self.pageKey] as? String).flatMap(UUID.init(uuidString:))
