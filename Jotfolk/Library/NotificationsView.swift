@@ -26,7 +26,8 @@ struct NotificationsView: View {
             guard let day = block.dueDay, day <= today, let page = block.page, !page.isTrashed else { return nil }
             return (block, page, day)
         }
-        .sorted { $0.day < $1.day }
+        // Same day: by page, then by place in the page, so the order never shuffles.
+        .sorted { ($0.day, $0.page.displayTitle, $0.block.sortKey) < ($1.day, $1.page.displayTitle, $1.block.sortKey) }
     }
 
     /// Reminders set for the next few days.
