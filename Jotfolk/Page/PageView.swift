@@ -10,6 +10,7 @@ struct PageView: View {
     @Bindable var page: Page
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var editor: PageEditor
     @State private var photoItem: PhotosPickerItem?
@@ -254,8 +255,11 @@ struct PageView: View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(rows) { row in
                 BlockRow(block: row.block, number: row.number, editor: editor)
+                    .transition(.jfBlock)
             }
         }
+        // New blocks unfold into place and the ones below slide down to make room.
+        .animation(reduceMotion ? nil : Theme.Motion.standard, value: rows.map(\.id))
         // Tapping below the text keeps writing at the end, like a sheet of paper.
         ZStack(alignment: .topLeading) {
             Color.clear

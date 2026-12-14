@@ -45,7 +45,16 @@ struct SearchView: View {
         .background(Theme.page)
         .overlay {
             if !query.isEmpty && results.isEmpty {
-                ContentUnavailableView.search(text: query)
+                ContentUnavailableView {
+                    Label {
+                        Text("No Results")
+                    } icon: {
+                        InkGlyph(.searchSoft, size: 32, trigger: query.count)
+                    }
+                } description: {
+                    Text("Nothing matches “\(query)”.")
+                }
+                .foregroundStyle(Theme.graphite)
             }
         }
         .navigationTitle("Search")

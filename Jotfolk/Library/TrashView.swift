@@ -28,7 +28,7 @@ struct TrashView: View {
                     Label {
                         Text("The trash is empty")
                     } icon: {
-                        GlyphIcon(.trash, size: 32)
+                        InkGlyph(.trash, size: 32)
                     }
                 } description: {
                     Text("Pages in the trash are deleted after 30 days.")

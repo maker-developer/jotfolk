@@ -325,7 +325,7 @@ struct PageDetail: View {
                 Label {
                     Text("Page not found")
                 } icon: {
-                    GlyphIcon(.file, size: 32)
+                    InkGlyph(.file, size: 32)
                 }
             } description: {
                 Text("It may have been moved to the trash.")

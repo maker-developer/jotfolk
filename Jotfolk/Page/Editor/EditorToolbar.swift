@@ -19,7 +19,7 @@ struct EditorToolbar: View {
                 }
                 bar(for: block)
             }
-            .animation(Theme.Motion.quick, value: editor.slash == nil)
+            .animation(Theme.Motion.pop, value: editor.slash == nil)
         } else if let table = editor.tableBeingEdited, let cell = editor.tableCell {
             HStack(spacing: 0) {
                 TableToolbarItems(block: table, cell: cell, editor: editor)
@@ -37,11 +37,15 @@ struct EditorToolbar: View {
 
     private func bar(for block: Block) -> some View {
             HStack(spacing: 0) {
-                if editor.selectionLength > 0 {
-                    formatting
-                } else {
-                    blockTools(for: block)
+                // Selecting text swaps the block tools for formatting, through a soft blur.
+                Group {
+                    if editor.selectionLength > 0 {
+                        formatting
+                    } else {
+                        blockTools(for: block)
+                    }
                 }
+                .transition(.blurReplace)
                 Spacer(minLength: Theme.Space.xs)
                 button(.keyboard, "Hide Keyboard") { editor.dismissKeyboard() }
             }
@@ -240,12 +244,16 @@ struct EditorToolbar: View {
                 .foregroundStyle(isOn ? Theme.accent : Theme.ink)
                 .background {
                     if isOn {
-                        RoundedRectangle(cornerRadius: 10).fill(Theme.accent.opacity(0.12)).padding(4)
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(Theme.accent.opacity(0.12))
+                            .padding(4)
+                            .transition(.scale(scale: 0.5).combined(with: .opacity))
                     }
                 }
+                .animation(Theme.Motion.pop, value: isOn)
         }
         .buttonStyle(.pressable)
-        .sensoryFeedback(.selection, trigger: isOn)
+        .sensoryFeedback(.jfSelect, trigger: isOn)
         .accessibilityLabel(Text(title))
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }

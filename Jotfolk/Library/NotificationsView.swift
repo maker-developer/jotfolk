@@ -123,18 +123,20 @@ struct NotificationsView: View {
     private var empty: some View {
         VStack(spacing: Theme.Space.m) {
             ZStack {
-                Blob().fill(Theme.accent.opacity(0.12)).frame(width: 150, height: 130)
-                GlyphIcon(.bellClassic, size: 54)
+                Blob().fill(Theme.accent.opacity(0.12)).frame(width: 150, height: 130).jfArrival(0, rise: 0)
+                InkGlyph(.bellClassic, size: 54, delay: 0.2)
                     .foregroundStyle(Theme.ink)
             }
             Text("No New Notifications")
                 .jfText(.heading3)
                 .foregroundStyle(Theme.ink)
+                .jfArrival(1)
             Text("Reminders, to-dos that are due and new templates will show up here.")
                 .font(.jfBody)
                 .foregroundStyle(Theme.graphite)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, Theme.Space.xxl)
+                .jfArrival(2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }

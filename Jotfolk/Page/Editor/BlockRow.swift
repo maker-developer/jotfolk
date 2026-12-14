@@ -126,7 +126,6 @@ struct BlockRow: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.pressable)
-            .sensoryFeedback(.selection, trigger: block.isChecked)
         case .toggle:
             foldButton
         default:
@@ -297,7 +296,7 @@ private struct ConflictCopyLabel: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.s) {
-            GlyphIcon(.sync, size: Theme.Icon.s)
+            InkGlyph(.sync, size: Theme.Icon.s, delay: 0.25)
                 .foregroundStyle(Theme.accent)
             Text("Other version · \(date, format: .relative(presentation: .named))")
                 .lineLimit(1)

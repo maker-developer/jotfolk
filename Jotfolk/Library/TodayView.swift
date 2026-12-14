@@ -85,7 +85,7 @@ struct TodayView: View {
                     Label {
                         Text("Nothing due")
                     } icon: {
-                        GlyphIcon(.calendarCheck, size: 32)
+                        InkGlyph(.calendarCheck, size: 32)
                     }
                 } description: {
                     Text("Give a to-do a date from the ⋯ menu while you write, and it shows up here.")
@@ -162,7 +162,6 @@ private struct TaskRow: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.pressable)
-            .sensoryFeedback(.selection, trigger: isDone)
 
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(taskText)

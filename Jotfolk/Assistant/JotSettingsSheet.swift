@@ -49,6 +49,7 @@ private struct AllowanceSection: View {
                         Text(verbatim: "\(allowance.remaining.formatted()) / \(allowance.limit.formatted())")
                             .monospacedDigit()
                             .foregroundStyle(Theme.graphite)
+                            .contentTransition(.numericText(value: Double(allowance.remaining)))
                     }
                     ProgressView(value: 1 - allowance.fractionUsed)
                         .tint(allowance.fractionUsed > 0.9 ? Theme.overdue : Theme.accent)
@@ -59,6 +60,7 @@ private struct AllowanceSection: View {
                     }
                 }
                 .padding(.vertical, Theme.Space.xs)
+                .animation(Theme.Motion.gentle, value: allowance.remaining)
             } else {
                 LabeledContent("Left Today") {
                     ProgressView()

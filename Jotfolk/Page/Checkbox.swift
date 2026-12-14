@@ -8,6 +8,8 @@ struct Checkbox: View {
     let isChecked: Bool
 
     @State private var progress: CGFloat
+    /// A ring of the accent that spreads out and fades when the task is checked.
+    @State private var ripple: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(isChecked: Bool) {
@@ -18,6 +20,11 @@ struct Checkbox: View {
     var body: some View {
         let fill = min(1, progress * 2.2)
         ZStack {
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(Theme.accent, lineWidth: 1.5)
+                .scaleEffect(1 + ripple * 0.9)
+                .opacity(0.4 * (1 - ripple))
+                .allowsHitTesting(false)
             RoundedRectangle(cornerRadius: 5)
                 .fill(Theme.accent)
                 .scaleEffect(0.55 + 0.45 * fill)
@@ -35,10 +42,13 @@ struct Checkbox: View {
                 progress = checked ? 1 : 0
             } else if checked {
                 withAnimation(.easeOut(duration: 0.34)) { progress = 1 }
+                ripple = 0
+                withAnimation(.easeOut(duration: 0.55).delay(0.12)) { ripple = 1 }
             } else {
                 withAnimation(.easeIn(duration: 0.14)) { progress = 0 }
             }
         }
+        .sensoryFeedback(trigger: isChecked) { _, checked in checked ? .jfDone : .jfSelect }
         .accessibilityElement()
         .accessibilityAddTraits(.isButton)
         .accessibilityValue(isChecked ? Text("Done") : Text("Not done"))

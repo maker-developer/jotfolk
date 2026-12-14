@@ -199,7 +199,7 @@ struct HomeView: View {
             Label {
                 Text("Nothing here yet")
             } icon: {
-                GlyphIcon(.notebookPen, size: 32)
+                InkGlyph(.notebookPen, size: 32)
             }
         } description: {
             Text("Start with a new page.")

@@ -174,6 +174,7 @@ enum SlashFold {
 struct SlashMenu: View {
     let editor: PageEditor
     let request: PageEditor.SlashRequest
+    @Namespace private var highlight
 
     var body: some View {
         let commands = SlashCommand.matching(request.query)
@@ -194,6 +195,7 @@ struct SlashMenu: View {
                                 row(command, isFirst: index == 0)
                             }
                             .buttonStyle(.pressable)
+                            .jfArrival(index, rise: 6)
                         }
                     }
                     .padding(Theme.Space.xs)
@@ -204,8 +206,10 @@ struct SlashMenu: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .glassEffect(.regular, in: .rect(cornerRadius: 24, style: .continuous))
+        // As you type, the list narrows in place and the highlight slides to the new first row.
+        .animation(Theme.Motion.quick, value: commands)
         .padding(.horizontal, Theme.Space.m)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .transition(.jfRise)
     }
 
     private func row(_ command: SlashCommand, isFirst: Bool) -> some View {
@@ -232,7 +236,13 @@ struct SlashMenu: View {
         }
         .padding(.horizontal, Theme.Space.s)
         .padding(.vertical, 6)
-        .background(isFirst ? Theme.ink.opacity(0.05) : Color.clear, in: .rect(cornerRadius: 14))
+        .background {
+            if isFirst {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Theme.ink.opacity(0.05))
+                    .matchedGeometryEffect(id: "first", in: highlight)
+            }
+        }
         .contentShape(.rect)
     }
 }

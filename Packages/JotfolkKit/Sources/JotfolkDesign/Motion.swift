@@ -1,0 +1,121 @@
+import SwiftUI
+
+// Jotfolk's motion beyond the four basic curves (`Theme.Motion`): ink, arrivals one after
+// another, and the same haptics everywhere. Everything here turns into a plain fade (or
+// nothing) with Reduce Motion on.
+
+extension Theme.Motion {
+    /// A pen drawing a stroke: a quick start that slows into the end of the line.
+    public static let ink = Animation.timingCurve(0.32, 0.0, 0.18, 1.0, duration: 0.62)
+    /// Something arriving with a small spring: a pill, a badge, a menu.
+    public static let pop = Animation.spring(duration: 0.36, bounce: 0.24)
+    /// The time between items that arrive one after another.
+    public static let stagger: Double = 0.035
+    /// After this many items, the rest arrive together (a long list shouldn't make you wait).
+    public static let staggerLimit = 10
+}
+
+// MARK: - Ink
+
+/// A Glyphfolk icon drawn the way a pen draws it, stroke by stroke, in the order its lines
+/// were drawn. For empty states, confirmations and things that just arrived.
+public struct InkGlyph: View {
+    private let glyph: Glyph
+    private let size: CGFloat
+    private let weight: CGFloat
+    private let delay: Double
+    private let trigger: Int
+    @State private var progress: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// - Parameters:
+    ///   - delay: Seconds before the pen starts.
+    ///   - trigger: Change it to draw the icon again.
+    public init(_ glyph: Glyph, size: CGFloat = 32, weight: CGFloat = GlyphStroke.weight, delay: Double = 0.1, trigger: Int = 0) {
+        self.glyph = glyph
+        self.size = size
+        self.weight = weight
+        self.delay = delay
+        self.trigger = trigger
+    }
+
+    public var body: some View {
+        GlyphShape(glyph)
+            .trim(from: 0, to: progress)
+            .stroke(style: StrokeStyle(lineWidth: weight * size / 24, lineCap: .round, lineJoin: .round))
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+            .onAppear(perform: draw)
+            .onChange(of: trigger) {
+                progress = 0
+                draw()
+            }
+    }
+
+    private func draw() {
+        if reduceMotion {
+            progress = 1
+        } else {
+            withAnimation(Theme.Motion.ink.delay(delay)) { progress = 1 }
+        }
+    }
+}
+
+// MARK: - Arrivals
+
+extension View {
+    /// Arrives with a short rise and a fade, `index` places after the first item of its group,
+    /// so a screen's parts come in one after another. Once per appearance.
+    public func jfArrival(_ index: Int = 0, rise: CGFloat = 10) -> some View {
+        modifier(Arrival(index: index, rise: rise))
+    }
+}
+
+private struct Arrival: ViewModifier {
+    let index: Int
+    let rise: CGFloat
+    @State private var isIn = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isIn ? 1 : 0)
+            .offset(y: isIn || reduceMotion ? 0 : rise)
+            .blur(radius: isIn || reduceMotion ? 0 : 3)
+            .onAppear {
+                guard !isIn else { return }
+                let step = Double(min(max(index, 0), Theme.Motion.staggerLimit)) * Theme.Motion.stagger
+                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Theme.Motion.standard.delay(step)) { isIn = true }
+            }
+    }
+}
+
+extension AnyTransition {
+    /// A block arriving in the editor: it unfolds from its top edge and fades in; leaving, it
+    /// simply fades, while the blocks below close the gap.
+    public static var jfBlock: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.combined(with: .scale(scale: 0.98, anchor: .topLeading)).combined(with: .offset(y: -4)),
+            removal: .opacity
+        )
+    }
+
+    /// A floating panel (a menu over the keyboard) that grows from its bottom edge.
+    public static var jfRise: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.combined(with: .scale(scale: 0.94, anchor: .bottom)).combined(with: .offset(y: 10)),
+            removal: .opacity.combined(with: .scale(scale: 0.97, anchor: .bottom))
+        )
+    }
+}
+
+// MARK: - Haptics
+
+extension SensoryFeedback {
+    /// Choosing among options: a mark on, a tab, a menu row.
+    public static var jfSelect: SensoryFeedback { .selection }
+    /// Something done: a task checked off, a sync that went through.
+    public static var jfDone: SensoryFeedback { .impact(flexibility: .soft, intensity: 0.75) }
+    /// Something that needs a look: a conflict copy, a failure.
+    public static var jfHeadsUp: SensoryFeedback { .warning }
+}
