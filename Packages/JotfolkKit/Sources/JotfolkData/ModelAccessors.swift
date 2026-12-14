@@ -167,11 +167,31 @@ extension Block {
         var bookmark: Bookmark?
         var toggle: Bool?
         var view: String?
+        /// Set on a block a sync kept as the other version of a conflict (see `SyncConflict`).
+        var syncConflict: ConflictMark?
 
         enum CodingKeys: String, CodingKey {
-            case page, due, remind, table, bookmark, toggle, view
+            case page, due, remind, table, bookmark, toggle, view, syncConflict
             case repeatRule = "repeat"
         }
+    }
+
+    private struct ConflictMark: Codable, Equatable {
+        /// When the copy was made, in seconds since 1970.
+        var at: Double
+    }
+
+    /// When a sync kept this block as the other version of an edit made on two devices at
+    /// once; `nil` for every ordinary block.
+    public var conflictCopyDate: Date? {
+        payloadValue.syncConflict.map { Date(timeIntervalSince1970: $0.at) }
+    }
+
+    /// Keeps a conflict copy as an ordinary block.
+    public func keepConflictCopy() {
+        var value = payloadValue
+        value.syncConflict = nil
+        payloadValue = value
     }
 
     private var payloadValue: Payload {

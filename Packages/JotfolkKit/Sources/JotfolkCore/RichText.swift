@@ -170,7 +170,7 @@ public struct RichText: Codable, Equatable, Sendable {
 
     // MARK: Helpers
 
-    private func expanded(textLength: Int) -> [TextMarks] {
+    func expanded(textLength: Int) -> [TextMarks] {
         var perUnit = [TextMarks](repeating: [], count: max(textLength, 0))
         for run in runs {
             let lower = max(run.location, 0)

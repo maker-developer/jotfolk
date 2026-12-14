@@ -91,7 +91,7 @@ struct AccountPlace {
         if device.string(forKey: firstOwnerKey) == id {
             let names = (try? files.contentsOfDirectory(atPath: support.path)) ?? []
             for name in names where name.hasPrefix("Jotfolk.store") || name == ".Jotfolk_SUPPORT"
-                || name == "Jot Conversations" || name == "Templates.json" || name == syncStateName {
+                || name == "Jot Conversations" || name == "Templates.json" || name == syncStateName || name == SyncEngine.basesName {
                 try? files.removeItem(at: support.appendingPathComponent(name))
             }
             let accountKeys = ["account.", "jot.", "jotfolk.assistant.usage", "jotfolk.didSeedSamples", "marketplace."]

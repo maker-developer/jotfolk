@@ -480,6 +480,12 @@ final class PageEditor {
         repository?.reorderBlocks(in: page, fromOffsets: source, toOffset: destination)
     }
 
+    /// Keeps a block a sync made from an edit on two devices at once as an ordinary block.
+    func keepConflictCopy(_ block: Block) {
+        block.keepConflictCopy()
+        block.updatedAt = .now
+    }
+
     func delete(_ block: Block) {
         if focusedBlockID == block.uuid || tableCell?.blockID == block.uuid { dismissKeyboard() }
         Sounds.delete()

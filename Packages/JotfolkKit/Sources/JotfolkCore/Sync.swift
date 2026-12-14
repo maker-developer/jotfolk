@@ -10,8 +10,10 @@ import FoundationNetworking
 // How it works: every synced thing (a page, a block, a canvas, a conversation...) is one
 // record on the server, its fields as JSON. A device sends what changed here (`push`), then
 // asks for everything that changed after the last record it saw (`pull`, by `seq`).
-// Conflicts are settled record by record: the newer change wins. A page's blocks are records of
-// their own, so two devices editing different paragraphs of the same page both keep their edits.
+// Conflicts: each change carries the version it was made on. If the server has a newer one by
+// then, the two are merged field by field and word by word (`RecordMerge`), like git merges
+// files. A page's blocks are records of their own, so edits to different paragraphs never even
+// meet.
 // Files (drawings, images, PDFs) go to private storage, named after their SHA-256.
 
 /// What a record holds.
@@ -48,6 +50,10 @@ public struct SyncRecord: Equatable, Sendable {
     public var deviceID: String?
     /// Its place in the server's order of changes (only in pulled records).
     public var seq: Int64?
+    /// In a push: the `seq` of the server's version this change was made on. The server only
+    /// takes the change if that is still its version; otherwise it answers with its own, to
+    /// merge (see `RecordMerge`). `nil`: the newer change wins, as before.
+    public var baseSeq: Int64?
 
     public init(kind: SyncKind, id: UUID, data: [String: JSONValue] = [:], deleted: Bool = false, modifiedAt: Date,
                 deviceID: String? = nil, seq: Int64? = nil) {
@@ -66,13 +72,15 @@ public struct SyncRecord: Equatable, Sendable {
 
     /// The form `sync_push` takes.
     var pushJSON: JSONValue {
-        [
+        var json: [String: JSONValue] = [
             "kind": .string(kind.rawValue),
             "id": .string(id.uuidString.lowercased()),
             "data": .object(data),
             "deleted": .bool(deleted),
             "modified_at": .string(SyncDates.string(modifiedAt)),
         ]
+        if let baseSeq { json["base"] = .number(Double(baseSeq)) }
+        return .object(json)
     }
 
     /// Reads one row of `sync_records`. Rows of kinds this version doesn't know are skipped.
@@ -88,13 +96,7 @@ public struct SyncRecord: Equatable, Sendable {
             deleted: row["deleted"]?.boolValue ?? false,
             modifiedAt: modified,
             deviceID: row["device_id"]?.stringValue,
-            seq: row["seq"].flatMap { value -> Int64? in
-                switch value {
-                case .number(let number): Int64(number)
-                case .string(let text): Int64(text)
-                default: nil
-                }
-            }
+            seq: SyncAPI.seq(row["seq"])
         )
     }
 
@@ -156,6 +158,25 @@ public enum SyncFailure: Error, Equatable, Sendable {
     }
 }
 
+/// What the server did with one pushed record.
+public struct PushResult: Equatable, Sendable {
+    public enum Status: Equatable, Sendable {
+        /// Stored, as `seq`.
+        case stored
+        /// Changed elsewhere since its base: the server's version is `current`, to merge with.
+        case conflict
+        /// Older than the server's version (a push without a base); dropped.
+        case lost
+    }
+
+    public var kind: SyncKind
+    public var id: UUID
+    public var status: Status
+    public var seq: Int64?
+    /// The server's version, for a conflict.
+    public var current: SyncRecord?
+}
+
 /// The requests sync uses.
 public enum SyncAPI {
     /// The private bucket for files.
@@ -166,14 +187,45 @@ public enum SyncAPI {
     public static let pushLimit = 200
     public static let pushBytes = 1_500_000
 
-    /// Sends changes. The answer is how many the server kept (older ones lose).
+    /// Sends changes. The answer says, record by record, what the server did: see
+    /// `pushResults(from:)`.
     public static func push(_ config: CloudConfig, accessToken: String, records: [SyncRecord], device: String) -> URLRequest {
-        var request = request(config, accessToken: accessToken, path: "rest/v1/rpc/sync_push", timeout: 60)
+        var request = request(config, accessToken: accessToken, path: "rest/v1/rpc/sync_push_v2", timeout: 60)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body: JSONValue = ["records": .array(records.map(\.pushJSON)), "device": .string(device)]
         request.httpBody = try? body.data()
         return request
+    }
+
+    /// Reads a push's answer.
+    public static func pushResults(from data: Data) throws -> [PushResult] {
+        guard let rows = try JSONValue(data: data).arrayValue else { throw SyncFailure.server(200, "Unexpected answer.") }
+        return rows.compactMap { row in
+            guard let kind = row["kind"]?.stringValue.flatMap(SyncKind.init(rawValue:)),
+                  let id = row["id"]?.stringValue.flatMap(UUID.init(uuidString:))
+            else { return nil }
+            let status: PushResult.Status = switch row["status"]?.stringValue {
+            case "stored": .stored
+            case "conflict": .conflict
+            default: .lost
+            }
+            var current: SyncRecord?
+            if status == .conflict {
+                current = SyncRecord(row: row)
+                if current == nil { return nil }
+            }
+            return PushResult(kind: kind, id: id, status: status, seq: seq(row["seq"]), current: current)
+        }
+    }
+
+    /// A `seq` as the server writes it (a number, or text for big ones).
+    static func seq(_ value: JSONValue?) -> Int64? {
+        switch value {
+        case .number(let number)?: Int64(number)
+        case .string(let text)?: Int64(text)
+        default: nil
+        }
     }
 
     /// The records that changed after `seq`, oldest first.
@@ -191,13 +243,7 @@ public enum SyncAPI {
     /// The highest `seq` in a pull's answer, including rows this version skipped, so the
     /// next pull starts after them.
     public static func lastSeq(fromPull data: Data) -> Int64? {
-        (try? JSONValue(data: data))?.arrayValue?.compactMap { row -> Int64? in
-            switch row["seq"] {
-            case .number(let number)?: Int64(number)
-            case .string(let text)?: Int64(text)
-            default: nil
-            }
-        }.max()
+        (try? JSONValue(data: data))?.arrayValue?.compactMap { seq($0["seq"]) }.max()
     }
 
     /// Whether the account has anything on the server yet.
@@ -255,14 +301,15 @@ public enum SyncAPI {
     }
 
     /// The pulled records this device should apply, in the order to apply them: its own
-    /// changes (already here) are left out, and so is anything older than a change made here
-    /// that hasn't been sent yet. For a record that comes twice, the later one counts.
-    public static func toApply(_ pulled: [SyncRecord], device: String, pending: [String: Date] = [:]) -> [SyncRecord] {
+    /// changes (already here) are left out, and so is anything changed here that hasn't been
+    /// sent yet (`pending`): that one goes up next, meets the server's version and is merged
+    /// with it. For a record that comes twice, the later one counts.
+    public static func toApply(_ pulled: [SyncRecord], device: String, pending: Set<String> = []) -> [SyncRecord] {
         var latest: [String: SyncRecord] = [:]
         var order: [String] = []
         for record in pulled where record.deviceID != device {
             let key = SyncAPI.key(record.kind, record.id)
-            if let pendingAt = pending[key], pendingAt > record.modifiedAt { continue }
+            if pending.contains(key) { continue }
             if latest[key] == nil { order.append(key) }
             latest[key] = record
         }

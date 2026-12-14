@@ -28,7 +28,7 @@ struct SyncTests {
     @Test func pushSendsRecordsAndDevice() throws {
         let record = SyncRecord(kind: .block, id: id, data: ["text": "Hola"], modifiedAt: Date(timeIntervalSince1970: 1_797_242_400))
         let request = SyncAPI.push(config, accessToken: "tok", records: [record, .deletion(.page, id, at: Date(timeIntervalSince1970: 0))], device: "dev-1")
-        #expect(request.url?.absoluteString == "https://xpwcibtudsdzpactqxzl.supabase.co/rest/v1/rpc/sync_push")
+        #expect(request.url?.absoluteString == "https://xpwcibtudsdzpactqxzl.supabase.co/rest/v1/rpc/sync_push_v2")
         #expect(request.httpMethod == "POST")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok")
         #expect(request.value(forHTTPHeaderField: "apikey") == config.publishableKey)
@@ -69,7 +69,7 @@ struct SyncTests {
         #expect(SyncAPI.lastSeq(fromPull: Data(body.utf8)) == 9)
     }
 
-    @Test func appliesOthersChangesParentsFirstAndKeepsNewerLocalEdits() {
+    @Test func appliesOthersChangesParentsFirstAndKeepsLocalEdits() {
         let a = UUID(), b = UUID(), c = UUID(), d = UUID()
         let t0 = Date(timeIntervalSince1970: 100)
         let pulled = [
@@ -79,10 +79,26 @@ struct SyncTests {
             SyncRecord(kind: .block, id: d, modifiedAt: t0, deviceID: "other", seq: 4),
             SyncRecord(kind: .block, id: a, data: ["text": "2"], modifiedAt: t0.addingTimeInterval(1), deviceID: "other", seq: 5),
         ]
-        let pending = [SyncAPI.key(.block, d): t0.addingTimeInterval(5)]
+        let pending: Set = [SyncAPI.key(.block, d)]
         let apply = SyncAPI.toApply(pulled, device: "me", pending: pending)
         #expect(apply.map(\.id) == [b, a])
         #expect(apply[1].data["text"] == "2")
+    }
+
+    @Test func readsPushResults() throws {
+        let a = "6a0f0c1e-0000-4000-8000-000000000101", b = "6a0f0c1e-0000-4000-8000-000000000102"
+        let json = """
+        [{"kind":"block","id":"\(a)","status":"stored","seq":12},
+         {"kind":"block","id":"\(b)","status":"conflict","seq":"9","data":{"text":"Hi"},"deleted":false,
+          "modified_at":"2026-12-14T10:00:00+00:00","device_id":"other"},
+         {"kind":"page","id":"\(a)","status":"lost","seq":3}]
+        """
+        let results = try SyncAPI.pushResults(from: Data(json.utf8))
+        #expect(results.map(\.status) == [.stored, .conflict, .lost])
+        #expect(results[0].seq == 12)
+        #expect(results[1].current?.data["text"] == "Hi")
+        #expect(results[1].current?.seq == 9)
+        #expect(results[1].current?.deviceID == "other")
     }
 
     @Test func splitsPushesBySizeAndCount() {

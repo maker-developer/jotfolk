@@ -13,6 +13,23 @@ struct BlockRow: View {
     private let markerWidth: CGFloat = 22
 
     var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            if let date = block.conflictCopyDate {
+                ConflictCopyLabel(date: date) {
+                    editor.keepConflictCopy(block)
+                } discard: {
+                    editor.delete(block)
+                }
+            }
+            content
+        }
+        .padding(.leading, CGFloat(block.indent) * 24)
+        .padding(.top, BlockStyle.topSpacing(block.type))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .id(block.uuid)
+    }
+
+    private var content: some View {
         Group {
             switch block.type {
             case .divider:
@@ -77,10 +94,6 @@ struct BlockRow: View {
                 text
             }
         }
-        .padding(.leading, CGFloat(block.indent) * 24)
-        .padding(.top, BlockStyle.topSpacing(block.type))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .id(block.uuid)
     }
 
     private var text: some View {
@@ -272,5 +285,35 @@ private struct ImageViewer: View {
             .padding(Theme.Space.l)
             .accessibilityLabel(Text("Close"))
         }
+    }
+}
+
+/// Above a block a sync kept as the other version of an edit made on two devices at once:
+/// what it is, and keeping or discarding it.
+private struct ConflictCopyLabel: View {
+    let date: Date
+    let keep: () -> Void
+    let discard: () -> Void
+
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
+            GlyphIcon(.sync, size: Theme.Icon.s)
+                .foregroundStyle(Theme.accent)
+            Text("Other version · \(date, format: .relative(presentation: .named))")
+                .lineLimit(1)
+            Spacer(minLength: Theme.Space.s)
+            Button("Keep", action: keep)
+                .foregroundStyle(Theme.ink)
+            Button("Discard", action: discard)
+                .foregroundStyle(Theme.graphite)
+        }
+        .buttonStyle(.pressable)
+        .font(.jfSecondary)
+        .foregroundStyle(Theme.graphite)
+        .padding(.horizontal, Theme.Space.s)
+        .padding(.vertical, Theme.Space.xs)
+        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Another device changed the same words at the same time. This is its version."))
     }
 }

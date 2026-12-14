@@ -6468,6 +6468,46 @@
           }
         }
       }
+    },
+    "Keep": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conservar"
+          }
+        }
+      }
+    },
+    "Discard": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar"
+          }
+        }
+      }
+    },
+    "Other version · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra versión · %@"
+          }
+        }
+      }
+    },
+    "Another device changed the same words at the same time. This is its version.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otro dispositivo cambió las mismas palabras a la vez. Esta es su versión."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

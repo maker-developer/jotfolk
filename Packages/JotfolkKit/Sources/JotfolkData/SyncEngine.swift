@@ -7,6 +7,8 @@ import JotfolkCore
 public struct SyncReport: Sendable, Equatable {
     public var sent: Int
     public var received: Int
+    /// Changes made both here and elsewhere, merged.
+    public var merged: Int = 0
 }
 
 /// Records that live outside SwiftData (Jot's conversations), synced alongside the notes.
@@ -37,6 +39,12 @@ public struct SyncSide: Sendable {
 /// Deletions: history says what kind of thing was deleted, not which one, so the engine keeps
 /// the ids both sides know and sends a deletion for each one that's gone.
 ///
+/// Conflicts: the engine keeps, for each record, the server's version this device last had
+/// (its "base", in `Sync Bases.json`). Changes go up with their base; if the server's version
+/// moved on, it answers with it, and the engine merges the three (`RecordMerge`), applies the
+/// result here and sends it again. Text both sides changed in the same words keeps the newer
+/// change, and a block also gets a copy with the other one, marked as a conflict.
+///
 /// Its state (where it is in the server's changes and in history, the known ids, files already
 /// uploaded) is one file in the account's folder, erased with the account.
 public actor SyncEngine: ModelActor {
@@ -47,6 +55,8 @@ public actor SyncEngine: ModelActor {
     public static let author = "sync"
     /// Files bigger than this stay on the device (the bucket's limit).
     static let fileLimit = 50 * 1024 * 1024
+    /// The bases' file, next to the state's.
+    public static let basesName = "Sync Bases.json"
 
     private let config: CloudConfig
     private let userID: String
@@ -54,6 +64,9 @@ public actor SyncEngine: ModelActor {
     private let side: SyncSide?
     private let accessToken: @Sendable (_ force: Bool) async throws -> String
     private var state: SyncState
+    /// The server's version of each record as this device last had it, by key.
+    private var bases: [String: SyncBase]
+    private let basesURL: URL
     private var isRunning = false
     /// Models found in the current pass, by record key.
     private var found: [String: any PersistentModel] = [:]
@@ -76,11 +89,19 @@ public actor SyncEngine: ModelActor {
         self.side = side
         self.accessToken = accessToken
         // A state left by another account (one deleted while a sync ran) doesn't count.
+        var loaded = SyncState(userID: owner)
         if let saved = try? JSONDecoder().decode(SyncState.self, from: Data(contentsOf: stateURL)), saved.userID == owner {
-            state = saved
-        } else {
-            state = SyncState(userID: owner)
+            loaded = saved
         }
+        let basesURL = stateURL.deletingLastPathComponent().appendingPathComponent(Self.basesName)
+        var savedBases: [String: SyncBase]?
+        if loaded.basesReady == true {
+            savedBases = try? JSONDecoder().decode([String: SyncBase].self, from: Data(contentsOf: basesURL))
+        }
+        if savedBases == nil { loaded.basesReady = nil }
+        self.basesURL = basesURL
+        bases = savedBases ?? [:]
+        state = loaded
     }
 
     /// When this device last finished a sync.
@@ -95,10 +116,14 @@ public actor SyncEngine: ModelActor {
     public func sync() async throws -> SyncReport {
         guard !isRunning else { return SyncReport(sent: 0, received: 0) }
         isRunning = true
+        merged = 0
         defer {
             isRunning = false
             found = [:]
         }
+
+        // A device that synced before bases existed learns them once from the server.
+        if state.joined, state.basesReady != true { try await learnBases() }
 
         let history = try transactions(after: state.historyToken)
         let historyEnd = history.last?.token ?? state.historyToken
@@ -115,6 +140,7 @@ public actor SyncEngine: ModelActor {
         }
         let sideRecords = await side?.pending() ?? []
         outgoing += sideRecords
+        outgoing += try await leftovers(skipping: Set(outgoing.map { SyncAPI.key($0.kind, $0.id) }))
 
         try await push(outgoing)
         state.joined = true
@@ -125,26 +151,179 @@ public actor SyncEngine: ModelActor {
 
         let received = try await pull()
         state.lastSynced = .now
+        state.basesReady = true
         saveState()
-        return SyncReport(sent: outgoing.count, received: received)
+        return SyncReport(sent: outgoing.count, received: received, merged: merged)
     }
 
     // MARK: - Sending
 
+    /// Sends records, each with its base. Those another device changed meanwhile come back,
+    /// are merged here and go up again (a few rounds at most; what's left goes next time).
     private func push(_ records: [SyncRecord]) async throws {
-        for batch in SyncAPI.batches(records) {
-            let device = state.deviceID
-            let (data, status) = try await send { SyncAPI.push(self.config, accessToken: $0, records: batch, device: device) }
-            guard (200..<300).contains(status) else { throw SyncFailure.from(status: status, data: data) }
-            for record in batch where record.kind != .conversation {
-                if record.deleted {
-                    state.known[record.kind.rawValue]?.remove(record.id)
-                } else {
-                    state.known[record.kind.rawValue, default: []].insert(record.id)
+        var queue = records
+        var round = 0
+        while !queue.isEmpty {
+            var conflicts: [(sent: SyncRecord, server: SyncRecord)] = []
+            for batch in SyncAPI.batches(queue.map(withBase)) {
+                let device = state.deviceID
+                let (data, status) = try await send { SyncAPI.push(self.config, accessToken: $0, records: batch, device: device) }
+                guard (200..<300).contains(status) else { throw SyncFailure.from(status: status, data: data) }
+                let sent = Dictionary(batch.map { (SyncAPI.key($0.kind, $0.id), $0) }, uniquingKeysWith: { $1 })
+                for result in try SyncAPI.pushResults(from: data) {
+                    let key = SyncAPI.key(result.kind, result.id)
+                    guard let record = sent[key] else { continue }
+                    if result.status == .conflict, let server = result.current {
+                        conflicts.append((record, server))
+                        continue
+                    }
+                    state.leftovers?.remove(key)
+                    guard record.kind != .conversation else { continue }
+                    if record.deleted {
+                        state.known[record.kind.rawValue]?.remove(record.id)
+                        bases[key] = nil
+                    } else {
+                        state.known[record.kind.rawValue, default: []].insert(record.id)
+                        if result.status == .stored, let seq = result.seq {
+                            bases[key] = SyncBase(seq: seq, data: record.data)
+                        }
+                    }
                 }
+                saveState()
             }
-            saveState()
+            round += 1
+            guard !conflicts.isEmpty else { break }
+            queue = try await resolve(conflicts)
+            if round >= 4 {
+                // Still changing elsewhere: the merged versions are here; they go up next time.
+                state.leftovers = (state.leftovers ?? []).union(queue.map { SyncAPI.key($0.kind, $0.id) })
+                break
+            }
         }
+        saveBases()
+        saveState()
+    }
+
+    /// The record with the `seq` of the server's version it was made on.
+    private func withBase(_ record: SyncRecord) -> SyncRecord {
+        var record = record
+        if record.kind != .conversation, !record.deleted {
+            record.baseSeq = bases[SyncAPI.key(record.kind, record.id)]?.seq
+        }
+        return record
+    }
+
+    /// Records merged here that didn't make it up last time.
+    private func leftovers(skipping keys: Set<String>) async throws -> [SyncRecord] {
+        var records: [SyncRecord] = []
+        for key in state.leftovers ?? [] where !keys.contains(key) {
+            guard let parsed = Self.parse(key), let model = find(parsed.kind, parsed.id),
+                  let record = try await encode(model, modifiedAt: .now)
+            else {
+                state.leftovers?.remove(key)
+                continue
+            }
+            records.append(record)
+        }
+        return records
+    }
+
+    // MARK: - Merging
+
+    /// How many records this sync merged.
+    private var merged = 0
+
+    /// Settles records the server had a newer version of: merges each with what's here now
+    /// (it may have changed while the push was on its way), applies the result, and answers
+    /// what has to go up again.
+    private func resolve(_ conflicts: [(sent: SyncRecord, server: SyncRecord)]) async throws -> [SyncRecord] {
+        var again: [SyncRecord] = []
+        var changed = false
+        for (sent, server) in conflicts {
+            let key = SyncAPI.key(server.kind, server.id)
+            if server.kind == .conversation {
+                await side?.apply([server])
+                continue
+            }
+            if server.deleted {
+                // Deleted elsewhere: it goes here too.
+                if let model = find(server.kind, server.id) {
+                    modelContext.delete(model)
+                    found = [:]
+                    changed = true
+                }
+                state.known[server.kind.rawValue]?.remove(server.id)
+                state.links.removeAll { $0.from == key }
+                bases[key] = nil
+                continue
+            }
+            guard let model = find(server.kind, server.id), let here = try await encode(model, modifiedAt: sent.modifiedAt) else { continue }
+            let hereIsNewer = sent.modifiedAt >= server.modifiedAt
+            let outcome = RecordMerge.merge(server.kind, base: bases[key]?.data ?? [:], mine: here.data, theirs: server.data,
+                                            mineIsNewer: hereIsNewer)
+            merged += 1
+            bases[key] = SyncBase(seq: server.seq ?? 0, data: server.data)
+            state.known[server.kind.rawValue, default: []].insert(server.id)
+            if outcome.data != here.data {
+                try await fill(model, from: outcome.data, key: key)
+                changed = true
+            }
+            if outcome.conflicted, let block = model as? Block,
+               let copy = try await conflictCopy(beside: block, data: hereIsNewer ? server.data : here.data) {
+                again.append(copy)
+                changed = true
+            }
+            if outcome.data != server.data {
+                again.append(SyncRecord(kind: server.kind, id: server.id, data: outcome.data,
+                                        modifiedAt: max(sent.modifiedAt, server.modifiedAt)))
+            }
+        }
+        if changed {
+            resolveLinks()
+            try modelContext.save()
+        }
+        return again
+    }
+
+    /// A new block right after `block`, holding the version of it that lost (`data`), marked
+    /// as a conflict so the page shows it with "keep" and "discard".
+    private func conflictCopy(beside block: Block, data: [String: JSONValue]) async throws -> SyncRecord? {
+        guard let page = block.page else { return nil }
+        let next = (page.blocks ?? []).map(\.sortKey).filter { $0 > block.sortKey }.min()
+        guard let sortKey = try? FractionalIndex.key(between: block.sortKey, and: next) else { return nil }
+        let id = UUID()
+        let copy = SyncConflict.copy(of: data, sortKey: sortKey, page: page.uuid, at: .now)
+        let model = create(.block, id)
+        try await fill(model, from: copy, key: SyncAPI.key(.block, id))
+        return SyncRecord(kind: .block, id: id, data: copy, modifiedAt: .now)
+    }
+
+    /// Learns the server's version of every record this device already has, once.
+    private func learnBases() async throws {
+        let end = state.cursor ?? 0
+        var after: Int64 = 0
+        while after < end {
+            let from = after
+            let (data, status) = try await send { SyncAPI.pull(self.config, accessToken: $0, after: from) }
+            guard status == 200 else { throw SyncFailure.from(status: status, data: data) }
+            for record in try SyncAPI.records(fromPull: data) where (record.seq ?? .max) <= end {
+                noteBase(record)
+            }
+            let rows = (try? JSONValue(data: data))?.arrayValue?.count ?? 0
+            guard rows >= SyncAPI.pullLimit, let last = SyncAPI.lastSeq(fromPull: data) else { break }
+            after = last
+        }
+        state.basesReady = true
+        saveBases()
+        saveState()
+    }
+
+    /// Takes a pulled record as the base for its key, unless the base is already newer.
+    private func noteBase(_ record: SyncRecord) {
+        guard record.kind != .conversation, let seq = record.seq else { return }
+        let key = SyncAPI.key(record.kind, record.id)
+        if let base = bases[key], base.seq >= seq { return }
+        bases[key] = record.deleted ? nil : SyncBase(seq: seq, data: record.data)
     }
 
     /// What changed here in these transactions, besides the engine's own.
@@ -211,7 +390,12 @@ public actor SyncEngine: ModelActor {
             guard status == 200 else { throw SyncFailure.from(status: status, data: data) }
             let rows = (try? JSONValue(data: data))?.arrayValue?.count ?? 0
             guard rows > 0, let last = SyncAPI.lastSeq(fromPull: data) else { break }
-            let records = SyncAPI.toApply(try SyncAPI.records(fromPull: data), device: state.deviceID, pending: pendingHere())
+            let pulled = try SyncAPI.records(fromPull: data)
+            let pending = pendingHere()
+            // What changed here too keeps its old base: it goes up next, meets this version
+            // and is merged with it.
+            for record in pulled where !pending.contains(SyncAPI.key(record.kind, record.id)) { noteBase(record) }
+            let records = SyncAPI.toApply(pulled, device: state.deviceID, pending: pending)
             let notes = records.filter { $0.kind != .conversation }
             if !notes.isEmpty { try await apply(notes) }
             if let side {
@@ -220,6 +404,7 @@ public actor SyncEngine: ModelActor {
             }
             received += records.count
             state.cursor = last
+            saveBases()
             saveState()
             if rows < SyncAPI.pullLimit { break }
         }
@@ -228,10 +413,10 @@ public actor SyncEngine: ModelActor {
     }
 
     /// Changes made here after the last push (while this sync ran), by record key: a pulled
-    /// record older than one of these doesn't overwrite it, and it goes up next time.
-    private func pendingHere() -> [String: Date] {
-        guard let history = try? transactions(after: state.historyToken) else { return [:] }
-        var pending: [String: Date] = [:]
+    /// record doesn't overwrite them; they go up next time and are merged with it.
+    private func pendingHere() -> Set<String> {
+        var pending = state.leftovers ?? []
+        guard let history = try? transactions(after: state.historyToken) else { return pending }
         for transaction in history where transaction.author != Self.author {
             for change in transaction.changes {
                 let id: PersistentIdentifier
@@ -241,7 +426,7 @@ public actor SyncEngine: ModelActor {
                 default: continue
                 }
                 if let model = model(with: id), let key = Self.key(of: model) {
-                    pending[key] = transaction.timestamp
+                    pending.insert(key)
                 }
             }
         }
@@ -259,6 +444,7 @@ public actor SyncEngine: ModelActor {
                 }
                 state.known[record.kind.rawValue]?.remove(record.id)
                 state.links.removeAll { $0.from == key }
+                bases[key] = nil
                 continue
             }
             let model = find(record.kind, record.id) ?? create(record.kind, record.id)
@@ -778,6 +964,17 @@ public actor SyncEngine: ModelActor {
         guard let data = try? JSONEncoder().encode(state) else { return }
         try? data.write(to: stateURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
+
+    private func saveBases() {
+        guard let data = try? JSONEncoder().encode(bases) else { return }
+        try? data.write(to: basesURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+}
+
+/// The server's version of a record, as this device last had it.
+struct SyncBase: Codable {
+    var seq: Int64
+    var data: [String: JSONValue]
 }
 
 /// The engine's state, kept between launches.
@@ -801,6 +998,10 @@ struct SyncState: Codable {
     /// Links waiting for what they point to.
     var links: [PendingLink] = []
     var lastSynced: Date?
+    /// Whether `Sync Bases.json` holds the bases (`nil` in states from before bases).
+    var basesReady: Bool?
+    /// Records merged here that still have to go up.
+    var leftovers: Set<String>?
 }
 
 struct PendingLink: Codable, Hashable {
