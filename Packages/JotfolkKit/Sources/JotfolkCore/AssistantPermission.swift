@@ -24,6 +24,8 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
         case updateTask
         /// Move a page (and its subpages) to the Trash.
         case trashPage
+        /// Change, remove, insert or move blocks in a page other than the open one.
+        case editPage
     }
 
     /// The tool that waits, so "always allow" covers the same kind of action.
@@ -62,6 +64,8 @@ public enum AssistantPermission {
         case create
         /// Adds to a page that already exists.
         case add
+        /// Changes the blocks of a page (each answer's edits of a page have one Undo).
+        case edit
         case change
         case remove
     }
@@ -72,6 +76,7 @@ public enum AssistantPermission {
         case AssistantQuestion.choiceTool, AssistantQuestion.formTool, StudyQuiz.tool: .ask
         case "create_page", "create_task": .create
         case "add_blocks": .add
+        case "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text": .edit
         case "trash_page": .remove
         default: .change
         }
@@ -82,7 +87,7 @@ public enum AssistantPermission {
     public static func needsPermission(tool name: String, targetsOpenPage: Bool, alwaysAllowed: Set<String>) -> Bool {
         switch effect(ofTool: name) {
         case .read, .ask, .create: return false
-        case .add: return !targetsOpenPage && !alwaysAllowed.contains(name)
+        case .add, .edit: return !targetsOpenPage && !alwaysAllowed.contains(name)
         case .change: return !alwaysAllowed.contains(name)
         case .remove: return true
         }

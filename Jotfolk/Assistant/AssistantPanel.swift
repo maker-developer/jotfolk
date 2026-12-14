@@ -1557,6 +1557,7 @@ private struct ChangeCard: View {
     var isSample = false
     var onOpen: () -> Void = {}
     var onUndo: () -> Void = {}
+    @State private var isShowingEdit = false
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
@@ -1585,6 +1586,10 @@ private struct ChangeCard: View {
                             Button("Open", action: onOpen)
                                 .foregroundStyle(Theme.accent)
                         }
+                        if change.kind == .editedPage, change.edit != nil {
+                            Button("See Changes") { isShowingEdit = true }
+                                .foregroundStyle(Theme.ink)
+                        }
                         Button("Undo", action: onUndo)
                             .foregroundStyle(Theme.graphite)
                     }
@@ -1598,6 +1603,11 @@ private struct ChangeCard: View {
         }
         .padding(Theme.Space.m)
         .jfCard(radius: Theme.Radius.control)
+        .sheet(isPresented: $isShowingEdit) {
+            if let edit = change.edit {
+                PageEditSheet(title: change.pageTitle, edit: edit)
+            }
+        }
     }
 
     private var glyph: Glyph {
@@ -1608,6 +1618,7 @@ private struct ChangeCard: View {
         case .trashedPage: .trash
         case .renamedPage: .pencil
         case .movedPage: .folder
+        case .editedPage: .pencil
         }
     }
 
@@ -1619,6 +1630,7 @@ private struct ChangeCard: View {
         case .trashedPage: String(localized: "Moved “\(change.pageTitle)” to the Trash")
         case .renamedPage: String(localized: "Renamed “\(change.pageTitle)”")
         case .movedPage: String(localized: "Moved “\(change.pageTitle)”")
+        case .editedPage: String(localized: "Edited “\(change.pageTitle)”")
         }
     }
 
@@ -1636,6 +1648,14 @@ private struct ChangeCard: View {
             return String(localized: "It was “\(change.detail)”")
         case .movedPage:
             return change.detail.isEmpty ? String(localized: "To the top level") : String(localized: "Into “\(change.detail)”")
+        case .editedPage:
+            guard let edit = change.edit else { return "" }
+            var parts: [String] = []
+            if case let count = edit.count(.changed), count > 0 { parts.append(String(localized: "\(count) changed")) }
+            if case let count = edit.count(.added), count > 0 { parts.append(String(localized: "\(count) added")) }
+            if case let count = edit.count(.removed), count > 0 { parts.append(String(localized: "\(count) removed")) }
+            if case let count = edit.count(.moved), count > 0 { parts.append(String(localized: "\(count) moved")) }
+            return parts.joined(separator: " · ")
         case .addedTask, .updatedTask:
             var parts: [String] = []
             if change.kind == .updatedTask { parts.append(String(localized: "Changed")) }

@@ -341,6 +341,9 @@ final class AssistantModel {
     /// The raw turns of the conversation, in the Gemini format, including tool calls and their
     /// results. They're translated for the server on the way out.
     private var history: [JSONValue] = []
+    /// The pages the current answer is editing, as they were: one card (and one Undo) per page.
+    /// A new question starts a new one; an answer that waits for the person keeps it.
+    private var editSession = EditSession()
     private var task: Task<Void, Never>?
     /// The answer in progress, so one that was stopped and replaced can't touch the new one.
     private var answerID = UUID()
@@ -595,7 +598,7 @@ final class AssistantModel {
     /// Removes what a card created. Returns the pages that went away, so they can be left.
     func undo(_ change: AssistantChange, context: ModelContext) -> Set<UUID> {
         guard !undone.contains(change.id) else { return [] }
-        let removed = AssistantTools(repository: PageRepository(context: context)).undo(change)
+        let removed = AssistantTools(repository: PageRepository(context: context), edits: editSession).undo(change)
         try? context.save()
         undone.insert(change.id)
         // Tell the model, so it doesn't speak of the page as if it were still there. While a
@@ -619,7 +622,10 @@ final class AssistantModel {
         var client = client
         var reply = Message(role: .jot, text: "", isLive: true)
         reply.startedAt = .now
-        if case .question = start { reply.steps = [Step(title: String(localized: "Thinking"))] }
+        if case .question = start {
+            reply.steps = [Step(title: String(localized: "Thinking"))]
+            editSession = EditSession()
+        }
         // The reply shows at once, with its first real step, and fills in as the model answers.
         messages.append(reply)
         let replyID = reply.id
@@ -643,16 +649,30 @@ final class AssistantModel {
                 change(&message)
             }
         }
+        let edits = editSession
         func makeTools() -> AssistantTools {
-            AssistantTools(repository: PageRepository(context: context), openPageID: openPageID)
+            AssistantTools(repository: PageRepository(context: context), openPageID: openPageID, edits: edits)
         }
 
         /// Runs one call and shows what it did: its card, the page it read, its step done.
         func perform(_ call: JSONValue, tools: AssistantTools, stepID: UUID?) -> JSONValue {
             let name = call["name"]?.stringValue ?? ""
             let outcome = tools.run(name, call["args"] ?? [:])
+            if let change = outcome.change, change.kind == .editedPage {
+                // Later edits of the same page in this answer update its one card, wherever it is.
+                for index in messages.indices where messages[index].id != replyID {
+                    messages[index].changes.removeAll { $0.id == change.id }
+                }
+            }
             update { message in
-                if let change = outcome.change { message.changes.append(change) }
+                if let change = outcome.change {
+                    if let index = message.changes.firstIndex(where: { $0.id == change.id }) {
+                        message.changes[index] = change
+                    } else {
+                        message.changes.append(change)
+                    }
+                    message.changes.removeAll { $0.kind == .editedPage && ($0.edit?.isEmpty ?? true) }
+                }
                 if name == "read_page", let id = outcome.response["id"]?.stringValue.flatMap(UUID.init(uuidString:)), !message.sources.contains(id) {
                     message.sources.append(id)
                 }
@@ -1001,7 +1021,8 @@ final class AssistantModel {
     private func stepActivity(for call: JSONValue) -> Step.Activity {
         switch call["name"]?.stringValue ?? "" {
         case "search_notes", "read_page", "list_tasks": .reading
-        case "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page": .creating
+        case "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
+             "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text": .creating
         default: .thinking
         }
     }
@@ -1047,6 +1068,16 @@ final class AssistantModel {
         case "move_page":
             if let page = title(args["page"]) { return String(localized: "Moving “\(page)”") }
             return String(localized: "Moving a page")
+        case "edit_block", "insert_blocks", "move_blocks", "replace_text":
+            if let page = title(args["page"]) ?? tools.openPageID.flatMap({ tools.findPage($0.uuidString)?.title }) {
+                return String(localized: "Editing “\(page)”")
+            }
+            return String(localized: "Editing the page")
+        case "delete_blocks":
+            if let page = title(args["page"]) ?? tools.openPageID.flatMap({ tools.findPage($0.uuidString)?.title }) {
+                return String(localized: "Removing from “\(page)”")
+            }
+            return String(localized: "Removing from the page")
         default:
             return String(localized: "Working")
         }
@@ -1080,6 +1111,25 @@ final class AssistantModel {
     say in one line what got in the way.
     - To organize, use rename_page and move_page; create a page first when they want a new \
     subject or folder page to put others in.
+
+    How you edit pages:
+    - Change what is already in a page in place, block by block, with the ids in brackets: \
+    edit_block to rewrite a block, change its type or check a to-do; delete_blocks to remove \
+    blocks; insert_blocks to add in an exact spot (add_blocks only adds at the end); \
+    move_blocks to reorder; replace_text for a word or phrase wherever it appears. Several \
+    blocks: several calls in the same turn.
+    - Never rewrite a whole page, make a new page or add a corrected copy at the end to change \
+    part of it, and never touch blocks they didn't ask about.
+    - To remove a detail (a phrase, a date, a name) inside a block, rewrite that block without \
+    it with edit_block, or use replace_text with an empty replacement; to remove whole \
+    sentences, items or sections, delete those blocks (and what is indented under them, if \
+    the section goes).
+    - "This", "that part", "the second point" mean blocks of the open page: find them there. \
+    For another page, read it first to get its ids.
+    - Each edit's result lists what changed, with ids. Check it matches what they asked; if \
+    not, fix it at once.
+    - Each answer's edits of a page make one card with Undo and "See changes". Pages that \
+    aren't open ask the person first: just call the tool.
 
     How you write:
     - Answer in the language the person writes in (usually Spanish), and only in that language.

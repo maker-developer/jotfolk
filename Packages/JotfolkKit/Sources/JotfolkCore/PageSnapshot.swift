@@ -3,8 +3,8 @@ import Foundation
 /// A page as it was at one moment: its title, icon and blocks, enough to look at it again
 /// and put it back. Drawings travel inside; photos and PDFs are kept by reference (their
 /// files stay in the store after a block is deleted).
-public struct PageSnapshot: Codable, Identifiable, Equatable, Sendable {
-    public struct Item: Codable, Equatable, Sendable {
+public struct PageSnapshot: Codable, Identifiable, Hashable, Sendable {
+    public struct Item: Codable, Hashable, Sendable {
         /// The block's id when the snapshot was taken, to put the same block back in place.
         public var id: UUID
         public var type: String

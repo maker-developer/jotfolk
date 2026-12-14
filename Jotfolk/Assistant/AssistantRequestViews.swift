@@ -1232,6 +1232,7 @@ extension AssistantPermissionRequest {
         case .addToPage: .plus
         case .updateTask: .checkSquare
         case .trashPage: .trash
+        case .editPage: .pencil
         }
     }
 
@@ -1250,13 +1251,15 @@ extension AssistantPermissionRequest {
             return String(localized: "Change the to-do “\(target)”")
         case .trashPage:
             return String(localized: "Move “\(target)” to the Trash")
+        case .editPage:
+            return String(localized: "Edit “\(target)”")
         }
     }
 
     /// The details under the title: each change, and where it happens.
     var details: [String] {
         switch action {
-        case .addToPage:
+        case .addToPage, .editPage:
             return [String(localized: "It's not the page you have open.")]
         case .updateTask:
             var lines: [String] = []

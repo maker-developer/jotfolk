@@ -20,6 +20,8 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
         case renamedPage
         /// A page moved under another page, or to the top level.
         case movedPage
+        /// Blocks of a page changed, removed, inserted or moved (see `edit`).
+        case editedPage
     }
 
     public let id: UUID
@@ -41,6 +43,8 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
     /// For `movedPage`: where the page was (`nil` parent = top level) and its place there.
     public var previousParentID: UUID?
     public var previousSortKey: String?
+    /// For `editedPage`: what changed, to show it and put it back.
+    public var edit: PageEdit?
 
     public init(
         id: UUID = UUID(),
@@ -56,7 +60,8 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
         previous: TaskSnapshot? = nil,
         previousTitle: String? = nil,
         previousParentID: UUID? = nil,
-        previousSortKey: String? = nil
+        previousSortKey: String? = nil,
+        edit: PageEdit? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -72,6 +77,7 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
         self.previousTitle = previousTitle
         self.previousParentID = previousParentID
         self.previousSortKey = previousSortKey
+        self.edit = edit
     }
 }
 
@@ -105,12 +111,21 @@ public struct AssistantTools {
     public var openPageID: UUID?
     public var now: Date
     public var calendar: Calendar
+    /// The pages this answer is editing, as they were before: one card per page.
+    public var edits: EditSession
 
-    public init(repository: PageRepository, openPageID: UUID? = nil, now: Date = .now, calendar: Calendar = .current) {
+    public init(
+        repository: PageRepository,
+        openPageID: UUID? = nil,
+        now: Date = .now,
+        calendar: Calendar = .current,
+        edits: EditSession = EditSession()
+    ) {
         self.repository = repository
         self.openPageID = openPageID
         self.now = now
         self.calendar = calendar
+        self.edits = edits
     }
 
     public struct Outcome {
@@ -135,6 +150,11 @@ public struct AssistantTools {
         case "trash_page": trashPage(args)
         case "rename_page": renamePage(args)
         case "move_page": movePage(args)
+        case "edit_block": editBlock(args)
+        case "insert_blocks": insertBlocks(args)
+        case "delete_blocks": deleteBlocks(args)
+        case "move_blocks": moveBlocks(args)
+        case "replace_text": replaceText(args)
         default: Outcome(response: ["error": .string("Unknown tool \(name).")])
         }
     }
@@ -147,6 +167,11 @@ public struct AssistantTools {
         switch AssistantPermission.effect(ofTool: name) {
         case .read, .ask, .create:
             return nil
+        case .edit:
+            guard let page = findPage(args["page"]?.stringValue) ?? openPage,
+                  AssistantPermission.needsPermission(tool: name, targetsOpenPage: page.uuid == openPage?.uuid, alwaysAllowed: alwaysAllowed)
+            else { return nil }
+            return AssistantPermissionRequest(tool: name, action: .editPage, target: page.title)
         case .add:
             guard let page = findPage(args["page"]?.stringValue) ?? openPage else { return nil }
             let count = min(args["blocks"]?.arrayValue?.count ?? 0, 200)
@@ -201,6 +226,12 @@ public struct AssistantTools {
                 repository.rename(page, to: title)
             }
             return []
+        case .editedPage:
+            if let edit = change.edit, let page = repository.page(with: change.pageID) {
+                repository.revert(edit, in: page)
+            }
+            edits.forget(change.pageID)
+            return []
         case .movedPage:
             if let page = repository.page(with: change.pageID) {
                 let parent = change.previousParentID.flatMap { repository.page(with: $0) }
@@ -230,7 +261,7 @@ public struct AssistantTools {
 
     /// The background the model gets with every message: today's date, the page tree (most
     /// recently edited first) and the open page.
-    public func context(maxPages: Int = 120, maxPageCharacters: Int = 6000) -> String {
+    public func context(maxPages: Int = 120, maxPageCharacters: Int = 9000) -> String {
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
@@ -251,7 +282,8 @@ public struct AssistantTools {
         if let id = openPageID, let page = repository.page(with: id), !page.isTrashed {
             lines.append("")
             lines.append("The person has this page open (\(page.uuid.uuidString) | \(path(of: page))):")
-            lines.append(String(outline(of: page).prefix(maxPageCharacters)))
+            lines.append("Each block starts with its id in brackets, for edit_block, insert_blocks, delete_blocks and move_blocks.")
+            lines.append(String(outline(of: page, withRefs: true).prefix(maxPageCharacters)))
         } else {
             lines.append("")
             lines.append("No page is open.")
@@ -385,6 +417,73 @@ public struct AssistantTools {
                 "required": ["page"],
             ],
         ],
+        [
+            "name": "edit_block",
+            "description": "Changes one existing block of a page: rewrites its words, changes its type, or checks a to-do. Point at it with the id in brackets from the open page or read_page. Text with several lines becomes that block plus new blocks right after it. Defaults to the open page. The person can undo it from its card.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "page": ["type": "string", "description": "Page id; omit for the open page."],
+                    "block": ["type": "string", "description": "The block's id in brackets, like a3f9c."],
+                    "text": ["type": "string", "description": "The block's new words, whole (not only the changed part). **bold**, *italic* and ==highlight== become formatting. For a table block: the whole table in Markdown."],
+                    "type": ["type": "string", "enum": ["paragraph", "heading1", "heading2", "heading3", "bulleted", "numbered", "todo", "toggle", "quote", "callout"]],
+                    "checked": ["type": "boolean", "description": "For a to-do: done or not."],
+                ],
+                "required": ["block"],
+            ],
+        ],
+        [
+            "name": "insert_blocks",
+            "description": "Inserts new blocks right after a given block, or at the top of the page. For the end of a page use add_blocks. Defaults to the open page.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "page": ["type": "string", "description": "Page id; omit for the open page."],
+                    "after": ["type": "string", "description": "The id of the block they go after, or \"top\"."],
+                    "blocks": blocksSchema,
+                ],
+                "required": ["after", "blocks"],
+            ],
+        ],
+        [
+            "name": "delete_blocks",
+            "description": "Removes blocks from a page: sentences, list items, headings, to-dos, photos. What is indented under a heading or toggle stays unless you list it too. Defaults to the open page. The person can undo it from its card.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "page": ["type": "string", "description": "Page id; omit for the open page."],
+                    "blocks": ["type": "array", "items": ["type": "string"], "description": "The ids of the blocks to remove."],
+                ],
+                "required": ["blocks"],
+            ],
+        ],
+        [
+            "name": "move_blocks",
+            "description": "Moves blocks (keeping their order) to right after another block, or to the top. Use it to reorder or regroup a page. Defaults to the open page.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "page": ["type": "string", "description": "Page id; omit for the open page."],
+                    "blocks": ["type": "array", "items": ["type": "string"], "description": "The ids of the blocks to move."],
+                    "after": ["type": "string", "description": "The id of the block they go after, or \"top\"."],
+                ],
+                "required": ["blocks", "after"],
+            ],
+        ],
+        [
+            "name": "replace_text",
+            "description": "Replaces a word or phrase wherever it appears in a page (ignoring case and accents), keeping the rest of each block and its formatting. An empty replacement deletes the words. Good for fixing a name, a term or a repeated mistake. Defaults to the open page.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "page": ["type": "string", "description": "Page id; omit for the open page."],
+                    "find": ["type": "string", "description": "The exact words to find."],
+                    "replace": ["type": "string", "description": "The words to put instead; empty to delete them."],
+                    "all": ["type": "boolean", "description": "Every time it appears (default) or only the first."],
+                ],
+                "required": ["find", "replace"],
+            ],
+        ],
     ]
 
     nonisolated private static let blocksSchema: JSONValue = [
@@ -444,7 +543,7 @@ public struct AssistantTools {
             "id": .string(page.uuid.uuidString),
             "path": .string(path(of: page)),
             "subpages": .array(subpages),
-            "content": .string(String(outline(of: page).prefix(12000))),
+            "content": .string(String(outline(of: page, withRefs: true).prefix(16000))),
         ])
     }
 
@@ -725,6 +824,206 @@ public struct AssistantTools {
     /// The page new to-dos go to when nothing else fits.
     static let tasksPageTitle = "Tareas"
 
+    // MARK: - Editing tools
+
+    /// The kinds of block Jot writes text into.
+    static let textTypes: Set<BlockType> = [.paragraph, .heading1, .heading2, .heading3, .bulleted, .numbered, .todo, .toggle, .quote, .callout]
+
+    func editBlock(_ args: JSONValue) -> Outcome {
+        editing(args) { page in
+            let block = try resolve(args["block"]?.stringValue, in: page)
+            var type = block.type
+            if let name = args["type"]?.stringValue, !name.isEmpty {
+                guard let new = BlockType(rawValue: name), Self.textTypes.contains(new) else {
+                    throw ToolFailure("Type must be one of: \(Self.textTypes.map(\.rawValue).sorted().joined(separator: ", ")).")
+                }
+                guard Self.textTypes.contains(block.type) else { throw ToolFailure("That block isn't text: it can only be moved or deleted.") }
+                type = new
+            }
+            var inserted: [Block] = []
+            if let text = args["text"]?.stringValue {
+                if block.type == .table {
+                    guard let table = TableContent(markdown: text) else { throw ToolFailure("For a table, give the whole table in Markdown.") }
+                    repository.setTable(block, table)
+                } else {
+                    guard Self.textTypes.contains(block.type) else { throw ToolFailure("That block isn't text: it can only be moved or deleted.") }
+                    let lines = MarkdownBlocks.lines(text, as: type).filter { $0.type != .table }
+                    let first = lines.first ?? MarkdownBlocks.Line(type: type, text: "")
+                    // A Markdown mark the model wrote ("## …") says the type, unless it gave one.
+                    if args["type"]?.stringValue == nil, Self.textTypes.contains(first.type) { type = first.type }
+                    repository.setText(block, first.text, rich: first.rich)
+                    if lines.count > 1 {
+                        var cursor: Block? = block
+                        for line in lines.dropFirst().prefix(100) {
+                            let lineType = Self.textTypes.contains(line.type) ? line.type : .paragraph
+                            let new = repository.insertBlock(in: page, after: cursor, type: lineType, text: line.text, indent: block.indent + line.indent)
+                            if !line.rich.isEmpty { repository.setText(new, line.text, rich: line.rich) }
+                            if line.isChecked { repository.setChecked(new, true) }
+                            inserted.append(new)
+                            cursor = new
+                        }
+                    }
+                }
+            }
+            if type != block.type { repository.setType(block, type) }
+            if let checked = args["checked"]?.boolValue, block.type == .todo, checked != block.isChecked {
+                repository.setChecked(block, checked)
+            }
+            return ["edited": .number(Double(1 + inserted.count))]
+        }
+    }
+
+    func insertBlocks(_ args: JSONValue) -> Outcome {
+        editing(args) { page in
+            let anchor = try anchor(args["after"]?.stringValue, in: page)
+            let specs = args["blocks"]?.arrayValue ?? []
+            guard !specs.isEmpty else { throw ToolFailure("No blocks to insert.") }
+            let blocks = write(specs, to: page, at: .after(anchor))
+            return ["inserted": .number(Double(blocks.count))]
+        }
+    }
+
+    func deleteBlocks(_ args: JSONValue) -> Outcome {
+        editing(args) { page in
+            let references = (args["blocks"]?.arrayValue ?? []).compactMap(\.stringValue)
+            guard !references.isEmpty else { throw ToolFailure("Say which blocks: their ids in brackets.") }
+            let blocks = try resolveAll(references, in: page)
+            for block in blocks { repository.deleteBlock(block) }
+            return ["deleted": .number(Double(blocks.count))]
+        }
+    }
+
+    func moveBlocks(_ args: JSONValue) -> Outcome {
+        editing(args) { page in
+            let references = (args["blocks"]?.arrayValue ?? []).compactMap(\.stringValue)
+            guard !references.isEmpty else { throw ToolFailure("Say which blocks: their ids in brackets.") }
+            let moving = try resolveAll(references, in: page)
+            let anchor = try anchor(args["after"]?.stringValue, in: page)
+            if let anchor, moving.contains(where: { $0.uuid == anchor.uuid }) {
+                throw ToolFailure("A block can't go after itself: pick a block outside the ones you move.")
+            }
+            let order = page.orderedBlocks.map(\.uuid)
+            var previous = anchor
+            for block in moving.sorted(by: { (order.firstIndex(of: $0.uuid) ?? 0) < (order.firstIndex(of: $1.uuid) ?? 0) }) {
+                repository.place(block, after: previous)
+                previous = block
+            }
+            return ["moved": .number(Double(moving.count))]
+        }
+    }
+
+    func replaceText(_ args: JSONValue) -> Outcome {
+        editing(args) { page in
+            let find = args["find"]?.stringValue ?? ""
+            guard !find.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ToolFailure("Say what to find.") }
+            let replacement = args["replace"]?.stringValue ?? ""
+            let all = args["all"]?.boolValue ?? true
+            var count = 0
+            for block in page.orderedBlocks where Self.textTypes.contains(block.type) || block.type == .code {
+                var ranges = TextFind.ranges(of: find, in: block.plainText)
+                guard !ranges.isEmpty else { continue }
+                if !all { ranges = [ranges[0]] }
+                let (text, rich) = TextFind.replacing(ranges, in: block.plainText, rich: block.rich, with: replacement)
+                repository.setText(block, text, rich: rich)
+                count += ranges.count
+                if !all { break }
+            }
+            guard count > 0 else {
+                throw ToolFailure("“\(find)” isn't in the page. Read it again for the exact words, or use edit_block.")
+            }
+            return ["replaced": .number(Double(count))]
+        }
+    }
+
+    /// Runs an edit of a page and makes its card: the page's blocks before this answer's first
+    /// edit of it against how they are now. What this call changed goes back to the model, with
+    /// the blocks' ids, so it can check its work.
+    private func editing(_ args: JSONValue, _ work: (Page) throws -> [String: JSONValue]) -> Outcome {
+        let reference = args["page"]?.stringValue ?? ""
+        guard let page = reference.isEmpty ? openPage : findPage(reference) else {
+            return Outcome(response: ["error": .string(reference.isEmpty ? "No page is open; pass a page id." : "No page matches that id or title.")])
+        }
+        guard page.kind != .database else {
+            return Outcome(response: ["error": "That's a database: its rows are pages of their own."])
+        }
+        let before = repository.snapshot(of: page).items
+        let baseline = edits.baselines[page.uuid] ?? before
+        var response: [String: JSONValue]
+        do {
+            response = try work(page)
+        } catch let failure as ToolFailure {
+            return Outcome(response: failure.response)
+        } catch {
+            return Outcome(response: ["error": .string(error.localizedDescription)])
+        }
+        repository.refreshPlainText(of: page)
+        let after = repository.snapshot(of: page).items
+        let now = PageEdit(before: before, after: after)
+        response["page_id"] = .string(page.uuid.uuidString)
+        response["result"] = .string(summary(of: now, in: page))
+        edits.baselines[page.uuid] = baseline
+        let id = edits.changeIDs[page.uuid] ?? UUID()
+        edits.changeIDs[page.uuid] = id
+        let change = AssistantChange(id: id, kind: .editedPage, pageID: page.uuid, pageTitle: page.title, edit: PageEdit(before: baseline, after: after))
+        return Outcome(response: .object(response), change: change)
+    }
+
+    /// What one call changed, as lines with the blocks' ids: "+ [a3f9c] new words".
+    private func summary(of edit: PageEdit, in page: Page) -> String {
+        guard !edit.isEmpty else { return "Nothing changed." }
+        let refs = BlockRefs.refs(for: page.orderedBlocks.map(\.uuid))
+        let lines = edit.lines.prefix(40).map { line -> String in
+            let ref = refs[line.id].map { "[\($0)] " } ?? ""
+            switch line.kind {
+            case .added: return "+ \(ref)\(line.after)"
+            case .removed: return "- \(line.before)"
+            case .changed: return "~ \(ref)\(line.after)"
+            case .moved: return "↕ \(ref)\(line.after)"
+            }
+        }
+        let more = edit.lines.count > 40 ? "\n… and \(edit.lines.count - 40) more." : ""
+        return String(lines.joined(separator: "\n").prefix(4000)) + more
+    }
+
+    /// A block of the page by its short id (or whole id), else by its exact words.
+    private func resolve(_ reference: String?, in page: Page) throws -> Block {
+        let reference = (reference ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !reference.isEmpty else { throw ToolFailure("Say which block: its id in brackets.") }
+        let blocks = page.orderedBlocks
+        if let id = BlockRefs.match(reference, in: blocks.map(\.uuid)), let block = blocks.first(where: { $0.uuid == id }) {
+            return block
+        }
+        let folded = Self.fold(reference)
+        let byText = blocks.filter { !$0.plainText.isEmpty && Self.fold($0.plainText) == folded }
+        if byText.count == 1 { return byText[0] }
+        throw ToolFailure("No block “\(reference)” in this page. Use the ids in brackets from read_page.")
+    }
+
+    /// All the blocks, or an error naming those not found (and nothing is done).
+    private func resolveAll(_ references: [String], in page: Page) throws -> [Block] {
+        var found: [Block] = []
+        var missing: [String] = []
+        for reference in references.prefix(300) {
+            if let block = try? resolve(reference, in: page) {
+                if !found.contains(where: { $0.uuid == block.uuid }) { found.append(block) }
+            } else {
+                missing.append(reference)
+            }
+        }
+        guard missing.isEmpty else {
+            throw ToolFailure("Not found: \(missing.prefix(10).joined(separator: ", ")). Nothing was changed; read the page for the ids.")
+        }
+        return found
+    }
+
+    /// Where blocks go: after a block, or at the top ("top", "start" or nothing).
+    private func anchor(_ reference: String?, in page: Page) throws -> Block? {
+        let reference = (reference ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if reference.isEmpty || ["top", "start", "beginning"].contains(reference.lowercased()) { return nil }
+        if ["end", "bottom"].contains(reference.lowercased()) { return page.orderedBlocks.last }
+        return try resolve(reference, in: page)
+    }
+
     // MARK: - To-dos
 
     struct ToolFailure: Error {
@@ -873,12 +1172,12 @@ public struct AssistantTools {
     }
 
     /// The page's blocks as plain lines, the way a person would write them in a text file.
-    private func outline(of page: Page) -> String {
+    private func outline(of page: Page, withRefs: Bool = false) -> String {
         if page.kind == .database, let database = page.database {
             let rows = repository.outline(of: database)
             return rows.isEmpty ? "[database with no rows]" : rows
         }
-        return page.orderedBlocks.compactMap { block -> String? in
+        let describe: (Block) -> String? = { block in
             let indent = String(repeating: "  ", count: block.indent)
             let text = block.plainText
             switch block.type {
@@ -924,6 +1223,10 @@ public struct AssistantTools {
             case .paragraph: return text.isEmpty ? nil : "\(indent)\(text)"
             }
         }
+        let refs = withRefs ? BlockRefs.refs(for: page.orderedBlocks.map(\.uuid)) : [:]
+        return page.orderedBlocks.compactMap { block in
+            describe(block).map { line in refs[block.uuid].map { "[\($0)] " + line } ?? line }
+        }
         .joined(separator: "\n")
     }
 
@@ -936,15 +1239,36 @@ public struct AssistantTools {
     /// Writes block specs from the model at the end of a page. Unknown types become paragraphs.
     /// Models often write Markdown ("## Title", "- **word**: …", or a whole page in one block):
     /// it becomes real blocks and formatting rather than symbols left in the text.
-    private func write(_ specs: [JSONValue], to page: Page) -> [Block] {
+    private func write(_ specs: [JSONValue], to page: Page, at position: Position = .end) -> [Block] {
         var created: [Block] = []
+        // Where the next block goes: after the last one written.
+        var cursor: Block? = {
+            if case .after(let anchor) = position { return anchor }
+            return page.orderedBlocks.last
+        }()
+        func add(_ type: BlockType, _ text: String, indent: Int = 0, isChecked: Bool = false) -> Block {
+            let block: Block
+            if case .end = position {
+                block = repository.appendBlock(to: page, type: type, text: text, indent: indent, isChecked: isChecked)
+            } else {
+                block = repository.insertBlock(in: page, after: cursor, type: type, text: text, indent: indent)
+                if isChecked { repository.setChecked(block, true) }
+            }
+            cursor = block
+            return block
+        }
+        func addTable(_ table: TableContent) -> Block {
+            let block = repository.insertTable(in: page, after: cursor, content: table)
+            cursor = block
+            return block
+        }
         let allowed: Set<BlockType> = [.paragraph, .heading2, .heading3, .bulleted, .numbered, .todo, .toggle, .quote, .callout, .code]
         for spec in specs.prefix(200) {
             let text = spec["text"]?.stringValue ?? ""
             let typeName = spec["type"]?.stringValue ?? "paragraph"
             // A table, asked for by name or written as Markdown in any block.
             if typeName == "table" || text.hasPrefix("|"), let table = TableContent(markdown: text) {
-                created.append(repository.insertTable(in: page, after: page.orderedBlocks.last, content: table))
+                created.append(addTable(table))
                 continue
             }
             let type = BlockType(rawValue: typeName).flatMap { allowed.contains($0) && $0 != .code ? $0 : nil } ?? .paragraph
@@ -953,11 +1277,11 @@ public struct AssistantTools {
             var specBlock: Block?
             for line in parts.prefix(200) {
                 if line.type == .table, let table = TableContent(markdown: line.text) {
-                    created.append(repository.insertTable(in: page, after: page.orderedBlocks.last, content: table))
+                    created.append(addTable(table))
                     continue
                 }
                 let lineType = allowed.contains(line.type) ? line.type : .paragraph
-                let block = repository.appendBlock(to: page, type: lineType, text: line.text, indent: line.indent, isChecked: line.isChecked)
+                let block = add(lineType, line.text, indent: line.indent, isChecked: line.isChecked)
                 if !line.rich.isEmpty { repository.setText(block, line.text, rich: line.rich) }
                 created.append(block)
                 // The spec's own extras (a due day, a toggle's answer) go to its first block of
@@ -970,7 +1294,7 @@ public struct AssistantTools {
             if type == .toggle, let block = specBlock, let answer = spec["answer"]?.stringValue, !answer.isEmpty {
                 for line in MarkdownBlocks.lines(answer).prefix(50) where line.type != .table {
                     let lineType = allowed.contains(line.type) && line.type != .toggle ? line.type : .paragraph
-                    let child = repository.appendBlock(to: page, type: lineType, text: line.text, indent: 1 + line.indent, isChecked: line.isChecked)
+                    let child = add(lineType, line.text, indent: 1 + line.indent, isChecked: line.isChecked)
                     if !line.rich.isEmpty { repository.setText(child, line.text, rich: line.rich) }
                     created.append(child)
                 }
@@ -978,6 +1302,12 @@ public struct AssistantTools {
             }
         }
         return created
+    }
+
+    /// Where written blocks go: at the end of the page, or right after a block (`nil`: at the top).
+    enum Position {
+        case end
+        case after(Block?)
     }
 
     /// Accepts the stored forms (`weekly-2`) and the plain words the model is told to use.
@@ -992,5 +1322,21 @@ public struct AssistantTools {
     /// Lowercased without accents, for matching "Krebs" with "krebs" and "examen" with "exámen".
     static func fold(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
+    }
+}
+
+/// The pages one answer of Jot edits, as they were before its first edit of each: all its
+/// edits of a page make one card, with one Undo.
+@MainActor
+public final class EditSession {
+    var baselines: [UUID: [PageSnapshot.Item]] = [:]
+    var changeIDs: [UUID: UUID] = [:]
+
+    public init() {}
+
+    /// After an Undo, the next edit of the page starts a new card.
+    public func forget(_ page: UUID) {
+        baselines[page] = nil
+        changeIDs[page] = nil
     }
 }

@@ -45,7 +45,8 @@ struct AssistantToolsTests {
         let block = repository.appendBlock(to: page, type: .todo, text: "Repasar")
         repository.setDue(block, DueDay(year: 2026, month: 12, day: 11))
         let content = tools().run("read_page", ["page": "semana"]).response["content"]?.stringValue
-        #expect(content == "- [ ] Repasar (due 2026-12-11)")
+        let ref = BlockRefs.refs(for: [block.uuid])[block.uuid]!
+        #expect(content == "[\(ref)] - [ ] Repasar (due 2026-12-11)")
         #expect(tools().run("read_page", ["page": "Nope"]).response["error"] != nil)
     }
 
