@@ -97,7 +97,10 @@ struct PageView: View {
         }
         .pullToSync()
         .onAppear { live?.show(page.uuid) }
-        .onDisappear { live?.show(nil, leaving: page.uuid) }
+        .onDisappear {
+            live?.show(nil, leaving: page.uuid)
+            removeIfLeftBlank()
+        }
         .photosPicker(isPresented: $isPickingCoverPhoto, selection: $coverPhotoItem, matching: .images)
         #if os(iOS)
         .sheet(item: $exported) { file in
@@ -269,6 +272,20 @@ struct PageView: View {
             TemplateSuggestions(page: page) { isShowingTemplates = true }
                 .transition(.opacity)
         }
+        }
+    }
+
+    /// A new page left without writing anything is removed, once it's no longer on screen
+    /// or in a stack to go back to (switching tabs keeps it).
+    private func removeIfLeftBlank() {
+        let page = page
+        let context = modelContext
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !page.isDeleted, !appModel.isShowing(pageID: page.uuid) else { return }
+            if PageRepository(context: context).removeIfBlank(page) {
+                appModel.expandedPages.remove(page.uuid)
+            }
         }
     }
 

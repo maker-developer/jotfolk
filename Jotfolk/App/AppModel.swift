@@ -82,6 +82,14 @@ final class AppModel {
     }
 
     /// Leaves a page that is going away (trashed): pops it on iPhone, returns home elsewhere.
+    /// Whether a page is still on screen, or in a navigation stack to go back to.
+    func isShowing(pageID id: UUID) -> Bool {
+        if usesTabs {
+            return [homePath, todayPath, pagesPath, searchPath].contains { $0.contains(.page(id)) }
+        }
+        return selection == .page(id)
+    }
+
     func leave(pageIDs ids: Set<UUID>) {
         let isGone: (Route) -> Bool = { route in
             if case .page(let id) = route { ids.contains(id) } else { false }

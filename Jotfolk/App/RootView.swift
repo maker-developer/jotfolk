@@ -130,26 +130,44 @@ struct RootView: View {
 /// Sidebar with the page tree; the detail column follows the selection.
 private struct AppSplitView: View {
     @Environment(AppModel.self) private var appModel
+    @State private var columns: NavigationSplitViewVisibility = .automatic
 
     var body: some View {
         @Bindable var appModel = appModel
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             SidebarView(mode: .sidebar)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
+                // Its own toggle (below) has the Glyphfolk icon.
+                .toolbar(removing: .sidebarToggle)
         } detail: {
             NavigationStack {
-                switch appModel.selection {
-                case .home, nil:
-                    HomeView()
-                case .today:
-                    TodayView()
-                case .marketplace:
-                    MarketplaceView()
-                case .trash:
-                    TrashView()
-                case .page(let id):
-                    PageDetail(id: id)
-                        .id(id)
+                Group {
+                    switch appModel.selection {
+                    case .home, nil:
+                        HomeView()
+                    case .today:
+                        TodayView()
+                    case .marketplace:
+                        MarketplaceView()
+                    case .trash:
+                        TrashView()
+                    case .page(let id):
+                        PageDetail(id: id)
+                            .id(id)
+                    }
+                }
+                .toolbar {
+                    ToolbarItem(placement: .navigation) {
+                        Button {
+                            withAnimation {
+                                columns = columns == .detailOnly ? .all : .detailOnly
+                            }
+                        } label: {
+                            Glyph.sidebar.image(size: Theme.Icon.l)
+                        }
+                        .tint(Theme.ink)
+                        .accessibilityLabel(columns == .detailOnly ? Text("Show Sidebar") : Text("Hide Sidebar"))
+                    }
                 }
             }
             .inspector(isPresented: $appModel.isAssistantPresented) {

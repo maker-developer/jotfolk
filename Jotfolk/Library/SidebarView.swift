@@ -68,7 +68,11 @@ struct SidebarView: View {
             list
                 .listStyle(.sidebar)
                 .jfGroupedBackground()
-                .searchable(text: $searchText, placement: .sidebar, prompt: Text("Search"))
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    SidebarSearchField(text: $searchText)
+                        .padding(.horizontal, Theme.Space.m)
+                        .padding(.bottom, Theme.Space.s)
+                }
                 .navigationTitle("Jotfolk")
         case .tab:
             list
@@ -241,3 +245,31 @@ struct PageMenuItems: View {
         Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", glyph: .trash) }
     }
 }
+
+/// The sidebar's search field, with the Glyphfolk magnifier (the system's search field
+/// brings its own icons).
+private struct SidebarSearchField: View {
+    @Binding var text: String
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
+            GlyphIcon(.searchSoft, size: Theme.Icon.m)
+                .foregroundStyle(Theme.graphite)
+            TextField("Search", text: $text)
+                .textFieldStyle(.plain)
+                .focused($isFocused)
+                .submitLabel(.search)
+                #if os(iOS)
+                .autocorrectionDisabled()
+                #endif
+        }
+        .padding(.horizontal, Theme.Space.m)
+        .frame(height: 36)
+        .jfWell(radius: Theme.Radius.control)
+        #if os(macOS)
+        .onExitCommand { text = "" }
+        #endif
+    }
+}
+

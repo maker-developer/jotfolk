@@ -182,6 +182,48 @@ public struct PageRepository {
         context.delete(page)
     }
 
+    // MARK: - Blank pages
+
+    /// A page nobody put anything in: no title, icon, cover or subpages, and at most one empty
+    /// line. A "New Page" opened by mistake, and left, is removed (see `removeIfBlank`), so
+    /// blank pages don't pile up.
+    public func isBlank(_ page: Page) -> Bool {
+        guard page.kind == .document, page.trashedAt == nil, !page.isTemplate, !page.isFavorite,
+              page.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              page.icon == nil, page.coverAssetUUID == nil, page.database == nil,
+              (page.children ?? []).isEmpty
+        else { return false }
+        let blocks = page.blocks ?? []
+        return blocks.count <= 1 && blocks.allSatisfy {
+            $0.type == .paragraph && $0.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+
+    /// Deletes `page` for good if it's blank, with any link to it in another page (a subpage
+    /// made with /page and left empty). Answers whether it did.
+    @discardableResult
+    public func removeIfBlank(_ page: Page) -> Bool {
+        guard page.modelContext != nil, !page.isDeleted, isBlank(page) else { return false }
+        let id = page.uuid
+        let descriptor = FetchDescriptor<Block>(predicate: #Predicate { $0.typeRaw == "pageLink" })
+        for block in (try? context.fetch(descriptor)) ?? [] where block.linkedPageID == id {
+            let host = block.page
+            block.page = nil
+            context.delete(block)
+            if let host { host.updatedAt = .now }
+        }
+        context.delete(page)
+        return true
+    }
+
+    /// Removes blank pages made before `date` (left by an earlier launch).
+    public func removeBlankPages(createdBefore date: Date) {
+        let descriptor = FetchDescriptor<Page>(predicate: #Predicate { $0.trashedAt == nil && $0.title == "" })
+        for page in (try? context.fetch(descriptor)) ?? [] where page.createdAt < date {
+            removeIfBlank(page)
+        }
+    }
+
     /// Deletes everything in the trash.
     public func emptyTrash() {
         for page in trashedRoots() {

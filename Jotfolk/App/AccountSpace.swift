@@ -41,6 +41,9 @@ final class AccountSpace {
         // pages can't be undone away).
         context.undoManager = UndoManager()
         PageRepository(context: context).purgeTrash(olderThan: 30)
+        // Blank pages left open when the app last closed (an hour back, so one just made on
+        // another device and still open there stays).
+        PageRepository(context: context).removeBlankPages(createdBefore: .now.addingTimeInterval(-3600))
 
         let conversations = ConversationStore(folder: place.folder.appendingPathComponent("Jot Conversations", isDirectory: true))
         let assistant = AssistantModel(store: conversations, defaults: defaults)
