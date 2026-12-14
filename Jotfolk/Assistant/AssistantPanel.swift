@@ -376,7 +376,7 @@ struct AssistantPanel: View {
                 headerButton(glyph: .chevronLeft, label: "Back") { dismiss() }
             } else {
                 // Keeps the capsule centred when the button on the right shows.
-                Color.clear.frame(width: 40, height: 40)
+                Color.clear.frame(width: Theme.Control.large, height: Theme.Control.large)
             }
             Spacer(minLength: 0)
             Button { isShowingDetails = true } label: {
@@ -394,7 +394,7 @@ struct AssistantPanel: View {
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
-            .frame(width: 40, height: 40)
+            .frame(width: Theme.Control.large, height: Theme.Control.large)
         }
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.m)
@@ -422,8 +422,7 @@ struct AssistantPanel: View {
                 }
             }
             .foregroundStyle(isPullArmed ? Theme.ink : Theme.graphite)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
+            .jfChipPadding()
             .glassEffect(.regular, in: .capsule)
             .opacity(progress)
             .scaleEffect(0.8 + 0.2 * progress)
@@ -504,7 +503,7 @@ struct AssistantPanel: View {
         } label: {
             GlyphIcon(.moreHorizontal, size: Theme.Icon.l)
                 .foregroundStyle(Theme.ink2)
-                .frame(width: 40, height: 40)
+                .frame(width: Theme.Control.large, height: Theme.Control.large)
                 .contentShape(.circle)
                 .glassEffect(.regular.interactive(), in: .circle)
         }
@@ -526,7 +525,7 @@ struct AssistantPanel: View {
         Button(action: action) {
             GlyphIcon(glyph, size: Theme.Icon.l)
                 .foregroundStyle(Theme.ink2)
-                .frame(width: 40, height: 40)
+                .frame(width: Theme.Control.large, height: Theme.Control.large)
                 .contentShape(.circle)
                 .glassEffect(.regular.interactive(), in: .circle)
         }
@@ -902,7 +901,7 @@ struct AssistantPanel: View {
                 Button {
                     assistant.stop()
                 } label: {
-                    RoundedRectangle(cornerRadius: 2.5)
+                    RoundedRectangle(cornerRadius: Theme.Radius.mark)
                         .fill(Theme.ink)
                         .frame(width: 11, height: 11)
                         .frame(width: Self.buttonSize, height: Self.buttonSize)
@@ -1416,7 +1415,7 @@ private struct VoiceBars: View {
             }
             .frame(height: 18)
         }
-        .animation(.easeOut(duration: 0.12), value: level)
+        .animation(Theme.Motion.follow, value: level)
     }
 }
 
@@ -1765,7 +1764,7 @@ private struct CodeBlock: View {
             .padding(.bottom, Theme.Space.xs)
             ScrollView(.horizontal) {
                 Text(verbatim: code)
-                    .font(.system(size: 13, design: .monospaced))
+                    .font(.system(.footnote, design: .monospaced))
                     .foregroundStyle(Theme.ink)
                     .lineSpacing(2)
                     .textSelection(.enabled)

@@ -27,8 +27,8 @@ struct PDFBlockView: View {
                     }
                 }
                 .frame(width: 56, height: 72)
-                .clipShape(.rect(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.line))
+                .clipShape(.rect(cornerRadius: Theme.Radius.tag))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.tag).strokeBorder(Theme.line))
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     Text(block.asset?.filename ?? "PDF")
                         .font(.jfBody.weight(.medium))

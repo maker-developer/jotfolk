@@ -73,7 +73,7 @@ struct MarketplaceItemView: View {
                             Text("#\(tag)")
                                 .font(.jfSecondary)
                                 .foregroundStyle(Theme.graphite)
-                                .padding(.horizontal, 10)
+                                .padding(.horizontal, Theme.Space.row)
                                 .frame(height: 28)
                                 .background(Theme.well, in: .capsule)
                         }

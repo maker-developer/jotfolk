@@ -176,7 +176,7 @@ struct NotificationsView: View {
             HStack(spacing: Theme.Space.m) {
                 GlyphIcon(glyph, size: Theme.Icon.m)
                     .foregroundStyle(tint)
-                    .frame(width: 36, height: 36)
+                    .frame(width: Theme.Control.regular, height: Theme.Control.regular)
                     .background(tint.opacity(0.12), in: .circle)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.jfBody).foregroundStyle(Theme.ink).lineLimit(2)

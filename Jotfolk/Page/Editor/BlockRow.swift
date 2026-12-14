@@ -129,7 +129,7 @@ struct BlockRow: View {
                 editor.toggleChecked(block)
             } label: {
                 Checkbox(isChecked: block.isChecked)
-                    .frame(width: 32, height: 32)
+                    .frame(width: Theme.Control.compact, height: Theme.Control.compact)
                     .contentShape(.rect)
             }
             .buttonStyle(.pressable)
@@ -150,7 +150,7 @@ struct BlockRow: View {
             GlyphIcon(.chevronRight, size: Theme.Icon.s)
                 .foregroundStyle(Theme.graphite)
                 .rotationEffect(.degrees(block.isCollapsed ? 0 : 90))
-                .frame(width: 32, height: 32)
+                .frame(width: Theme.Control.compact, height: Theme.Control.compact)
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -205,7 +205,7 @@ private struct PageLinkRow: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 6)
+            .padding(.vertical, Theme.Space.rowCompact)
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -284,7 +284,7 @@ private struct ImageViewer: View {
             } label: {
                 Glyph.chevronDown.image(size: Theme.Icon.l)
                     .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
+                    .frame(width: Theme.Control.touch, height: Theme.Control.touch)
             }
             .buttonStyle(.pressable)
             .glassEffect(.regular.interactive(), in: .circle)

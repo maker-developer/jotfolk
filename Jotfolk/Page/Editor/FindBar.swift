@@ -85,7 +85,7 @@ struct FindBar: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24, style: .continuous))
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
         .padding(.horizontal, Theme.Space.m)
         .padding(.top, Theme.Space.xs)
         .frame(maxWidth: Theme.readingWidth + 2 * Theme.Space.m)
@@ -124,7 +124,7 @@ struct FindBar: View {
         Button(action: action) {
             GlyphIcon(glyph, size: Theme.Icon.l)
                 .foregroundStyle(isOn ? Theme.accent : Theme.ink)
-                .frame(width: 36, height: 44)
+                .frame(width: Theme.Control.regular, height: Theme.Control.touch)
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)

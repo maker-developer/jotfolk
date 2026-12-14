@@ -71,7 +71,7 @@ struct TemplateCover: View {
                 .padding(8)
             }
         }
-        .clipShape(.rect(cornerRadius: 14))
+        .clipShape(.rect(cornerRadius: Theme.Radius.card))
     }
 }
 
@@ -84,9 +84,9 @@ struct TabletFrame<Content: View>: View {
         content
             .frame(width: max(size.width - 12, 1), height: max(size.height - 12, 1), alignment: .top)
             .background(Color.white)
-            .clipShape(.rect(cornerRadius: 6))
+            .clipShape(.rect(cornerRadius: Theme.Radius.tag))
             .padding(6)
-            .background(Color(white: 0.12), in: .rect(cornerRadius: 12))
+            .background(Color(white: 0.12), in: .rect(cornerRadius: Theme.Radius.control))
             .frame(width: size.width, height: size.height)
     }
 }

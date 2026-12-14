@@ -63,14 +63,13 @@ struct RelatedChip: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            GlyphIcon(.fileText, size: 11)
+            GlyphIcon(.fileText, size: Theme.Icon.xs)
             Text(title.isEmpty ? String(localized: "Untitled") : title)
                 .lineLimit(1)
         }
         .font(.jfLabel)
         .foregroundStyle(Theme.ink2)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 3)
+        .jfTagPadding()
         .background(Theme.paper, in: .capsule)
         .overlay(Capsule().strokeBorder(Theme.line))
     }

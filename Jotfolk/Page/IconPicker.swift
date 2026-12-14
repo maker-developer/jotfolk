@@ -17,7 +17,7 @@ struct IconPicker: View {
                     } label: {
                         GlyphIcon(glyph, size: Theme.Icon.l)
                             .foregroundStyle(selection == glyph.rawValue ? Theme.accent : Theme.ink2)
-                            .frame(width: 40, height: 40)
+                            .frame(width: Theme.Control.large, height: Theme.Control.large)
                             .background(
                                 selection == glyph.rawValue ? Theme.accent.opacity(0.12) : Color.clear,
                                 in: .rect(cornerRadius: Theme.Radius.control)

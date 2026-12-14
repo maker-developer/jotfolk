@@ -110,6 +110,10 @@ struct AccountPlace {
 
     private static func suiteName(_ userID: String) -> String { "com.jotfolk.account.\(userID)" }
 
+    /// The screenshot space's id (debug builds): it never takes over the data from before
+    /// accounts, so it can always be erased on its own.
+    static let screenshotUserID = "00000000-0000-4000-8000-00000000c0de"
+
     /// Erases everything an account kept on this device: its pages, Jot's conversations, its
     /// templates and its settings. For the account that took over the data from before
     /// accounts, only those files and settings go; the rest of the app's folder stays.
@@ -142,6 +146,7 @@ struct AccountPlace {
         let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         let device = UserDefaults.standard
         let firstOwner = device.string(forKey: Self.firstOwnerKey) ?? {
+            guard userID != Self.screenshotUserID else { return "" }
             device.set(userID, forKey: Self.firstOwnerKey)
             return userID
         }()
@@ -178,8 +183,33 @@ final class AccountSpaces {
 
     private init() {}
 
+    #if DEBUG
+    /// A space of its own with the sample pages and no account, for screenshots: it is
+    /// emptied first so every run looks the same, and it never syncs.
+    private(set) var isScreenshotSpace = false
+
+    func openForScreenshots() {
+        let userID = AccountPlace.screenshotUserID
+        AccountPlace.erase(userID: userID)
+        do {
+            let space = try AccountSpace(userID: userID)
+            space.adoptName("Lucía Martín")
+            TemplateStore.shared.use(fileURL: space.templatesURL)
+            PageHistoryStore.shared.use(folder: space.historyFolder)
+            MarketplaceStore.shared.use(defaults: space.defaults)
+            isScreenshotSpace = true
+            current = space
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+    #endif
+
     /// Opens the space of whoever is signed in, closing any other.
     func follow(_ account: CloudAccount) {
+        #if DEBUG
+        if isScreenshotSpace { return }
+        #endif
         let userID = account.isSignedIn ? account.session?.userID : nil
         if let userID, current?.userID == userID { return }
         close()

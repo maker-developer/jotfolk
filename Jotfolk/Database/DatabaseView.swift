@@ -91,7 +91,7 @@ struct DatabaseView: View {
                     } label: {
                         GlyphIcon(.plus, size: Theme.Icon.s)
                             .foregroundStyle(Theme.graphite)
-                            .frame(width: 30, height: 30)
+                            .frame(width: Theme.Control.compact, height: Theme.Control.compact)
                             .contentShape(.rect)
                     }
                     .accessibilityLabel(Text("Add View"))
@@ -140,8 +140,7 @@ struct DatabaseView: View {
                     .lineLimit(1)
             }
             .foregroundStyle(isSelected ? Theme.ink : Theme.graphite)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
+            .jfChipPadding()
             .overlay(alignment: .bottom) {
                 if isSelected {
                     Rectangle().fill(Theme.ink).frame(height: 2).offset(y: 4)
@@ -294,7 +293,7 @@ struct DatabaseTable: View {
             AddPropertyMenu(database: database) {
                 GlyphIcon(.plus, size: Theme.Icon.s)
                     .foregroundStyle(Theme.graphite)
-                    .frame(width: 44, height: 34)
+                    .frame(width: Theme.Control.touch, height: Theme.Control.compact)
                     .contentShape(.rect)
             }
             .accessibilityLabel(Text("Add Property"))
@@ -309,7 +308,7 @@ struct DatabaseTable: View {
             Label("New", glyph: .plus)
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
-                .padding(.vertical, 10)
+                .padding(.vertical, Theme.Space.row)
                 .padding(.horizontal, Theme.Space.xs)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
@@ -503,7 +502,7 @@ struct DatabaseBoard: View {
                 Label("New", glyph: .plus)
                     .font(.jfSecondary)
                     .foregroundStyle(Theme.graphite)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, Theme.Space.rowCompact)
                     .padding(.horizontal, Theme.Space.xxs)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)

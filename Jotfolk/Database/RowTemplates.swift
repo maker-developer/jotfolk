@@ -35,9 +35,9 @@ struct NewRowButton: View {
                 Text("New")
                     .font(.jfLabel)
                     .foregroundStyle(Theme.onAccent)
-                    .padding(.leading, 12)
+                    .padding(.leading, Theme.Space.m)
                     .padding(.trailing, 9)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, Theme.Space.rowCompact)
                     .contentShape(.rect)
             }
             .buttonStyle(.pressable)
@@ -71,7 +71,7 @@ struct NewRowButton: View {
                     .foregroundStyle(Theme.onAccent)
                     .padding(.leading, 6)
                     .padding(.trailing, 9)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, Theme.Space.s)
                     .overlay(alignment: .leading) {
                         Rectangle().fill(Theme.onAccent.opacity(0.35)).frame(width: 1, height: 14)
                     }

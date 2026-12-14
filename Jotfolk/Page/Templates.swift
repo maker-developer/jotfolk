@@ -169,8 +169,8 @@ struct TemplateSuggestions: View {
                             }
                             .font(.jfSecondary)
                             .foregroundStyle(Theme.ink2)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
+                            .padding(.horizontal, Theme.Space.m)
+                            .padding(.vertical, Theme.Space.s)
                             .background(Theme.paper, in: .capsule)
                             .overlay(Capsule().strokeBorder(Theme.line))
                             .contentShape(.capsule)
@@ -181,8 +181,8 @@ struct TemplateSuggestions: View {
                         Text("All…")
                             .font(.jfSecondary)
                             .foregroundStyle(Theme.graphite)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
+                            .padding(.horizontal, Theme.Space.m)
+                            .padding(.vertical, Theme.Space.s)
                             .contentShape(.capsule)
                     }
                     .buttonStyle(.pressable)

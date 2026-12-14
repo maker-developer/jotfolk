@@ -162,7 +162,7 @@ struct ReviewPanel: View {
             HStack(alignment: .top, spacing: Theme.Space.s) {
                 GlyphIcon(isOn ? .checkSquare : .minus, size: Theme.Icon.s)
                     .foregroundStyle(isOn ? Theme.ink : Theme.graphite)
-                    .padding(.top, 2)
+                    .padding(.top, Theme.Space.xxs)
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     if !suggestion.reason.isEmpty || suggestion.after == nil {
                         Text(suggestion.after == nil ? String(localized: "Remove · \(suggestion.reason)") : suggestion.reason)

@@ -424,7 +424,7 @@ struct BlockTextView: View {
         .background {
             // The Mac's text field can't mark words, so a block with a match is tinted.
             if !found.isEmpty {
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.Radius.mark, style: .continuous)
                     .fill(Theme.accent.opacity(current != nil ? 0.22 : 0.1))
                     .padding(-2)
             }

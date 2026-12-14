@@ -167,8 +167,7 @@ struct OptionChip: View {
         }
         .font(.jfLabel)
         .foregroundStyle(option.color.text)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
+        .jfTagPadding()
         .background(option.color.fill, in: .capsule)
     }
 }
@@ -375,9 +374,9 @@ struct PropertyValueEditor: View {
             set { $0.bool.toggle() }
         } label: {
             ZStack {
-                RoundedRectangle(cornerRadius: 5)
+                RoundedRectangle(cornerRadius: Theme.Radius.small)
                     .strokeBorder(value.bool ? Theme.accent : Theme.graphite.opacity(0.6), lineWidth: 1.5)
-                    .background(value.bool ? Theme.accent : .clear, in: .rect(cornerRadius: 5))
+                    .background(value.bool ? Theme.accent : .clear, in: .rect(cornerRadius: Theme.Radius.small))
                 if value.bool {
                     GlyphIcon(.check, size: Theme.Icon.xs).foregroundStyle(Theme.onAccent)
                 }

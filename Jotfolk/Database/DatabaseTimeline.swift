@@ -197,9 +197,9 @@ struct DatabaseTimeline: View {
         let isDragging = drag?.row == row.uuid
         return HStack(spacing: Theme.Space.xs) {
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 7)
+                RoundedRectangle(cornerRadius: Theme.Radius.tag)
                     .fill(option?.color.fill ?? Theme.paper)
-                RoundedRectangle(cornerRadius: 7)
+                RoundedRectangle(cornerRadius: Theme.Radius.tag)
                     .strokeBorder(isDragging ? Theme.accent : Theme.line, lineWidth: isDragging ? 1.5 : 1)
                 if titleInside {
                     title(row, color: option?.color.text ?? Theme.ink)

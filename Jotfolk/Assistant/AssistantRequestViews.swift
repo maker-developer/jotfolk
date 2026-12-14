@@ -576,7 +576,7 @@ private struct QuizPanel: View {
                                 .transition(.opacity.combined(with: .offset(y: 4)))
                         }
                     }
-                    .padding(2)
+                    .padding(Theme.Space.xxs)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                 }
                 .frame(height: min(max(contentHeight, 1), Self.maxHeight))
@@ -946,12 +946,12 @@ private struct FlipCard: View {
             withAnimation(Theme.Motion.quick) { showsBack = flipped }
             return
         }
-        withAnimation(.easeIn(duration: 0.16)) {
+        withAnimation(Theme.Motion.leave) {
             angle = flipped ? 90 : -90
         } completion: {
             showsBack = flipped
             angle = flipped ? -90 : 90
-            withAnimation(.spring(duration: 0.34, bounce: 0.2)) { angle = 0 }
+            withAnimation(Theme.Motion.pop) { angle = 0 }
         }
     }
 }
@@ -1137,7 +1137,7 @@ private struct ScoreRing: View {
             if reduceMotion {
                 drawn = true
             } else {
-                withAnimation(.smooth(duration: 0.9).delay(0.1)) { drawn = true }
+                withAnimation(Theme.Motion.trace.delay(0.1)) { drawn = true }
             }
         }
         .accessibilityHidden(true)

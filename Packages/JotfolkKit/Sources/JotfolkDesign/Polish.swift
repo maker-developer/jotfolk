@@ -19,6 +19,18 @@ extension Theme {
         public static let xl: CGFloat = 28
     }
 
+    /// Sizes of icon buttons and round badges, so a button means the same size everywhere.
+    public enum Control {
+        /// Icon buttons inside dense rows: chevrons, checkboxes, steppers.
+        public static let compact: CGFloat = 32
+        /// Round badges and send buttons in sheets.
+        public static let regular: CGFloat = 36
+        /// Glass buttons in bars and large pickers.
+        public static let large: CGFloat = 40
+        /// The smallest area a finger should have to hit.
+        public static let touch: CGFloat = 44
+    }
+
     /// How things move. Every animation in the app is one of these, so it all feels the same.
     public enum Motion {
         /// Taps, toggles, small things appearing: over before the finger lifts.
@@ -29,6 +41,20 @@ extension Theme {
         public static let gentle = Animation.smooth(duration: 0.48)
         /// A little life, for moments of success.
         public static let lively = Animation.spring(duration: 0.45, bounce: 0.28)
+        /// Values that follow something live, such as a voice level.
+        public static let follow = Animation.easeOut(duration: 0.12)
+        /// Something leaving: quick to start, quicker to finish.
+        public static let leave = Animation.easeIn(duration: 0.15)
+        /// A mark being drawn, like a check or an underline.
+        public static let draw = Animation.easeOut(duration: 0.34)
+        /// A slow stroke the eye follows from start to end.
+        public static let trace = Animation.smooth(duration: 0.9)
+        /// A slow, endless pulse for work in progress.
+        public static let breathe = Animation.easeInOut(duration: 0.9)
+        /// A ring that spreads out from something just done.
+        public static let ripple = Animation.easeOut(duration: 0.55)
+        /// A slow ring calling attention to one place, repeated.
+        public static let beacon = Animation.easeOut(duration: 1.6)
     }
 
     /// Shadows for things that sit above the page. Soft and close, like paper on paper;
@@ -36,6 +62,18 @@ extension Theme {
     public enum Elevation {
         public static let card = Color.dynamicOpacity(light: 0.05, dark: 0)
         public static let raised = Color.dynamicOpacity(light: 0.09, dark: 0)
+    }
+}
+
+extension View {
+    /// Padding for a small tag inside a row: a status, a count.
+    public func jfTagPadding() -> some View {
+        padding(.horizontal, Theme.Space.s).padding(.vertical, 3)
+    }
+
+    /// Padding for a tappable chip or pill.
+    public func jfChipPadding() -> some View {
+        padding(.horizontal, Theme.Space.row).padding(.vertical, Theme.Space.rowCompact)
     }
 }
 

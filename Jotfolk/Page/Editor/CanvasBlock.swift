@@ -96,8 +96,8 @@ struct CanvasBlockView: View {
         } label: {
             GlyphIcon(.moreHorizontal, size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
-                .frame(width: 36, height: 32)
-                .background(Theme.page.opacity(0.85), in: .rect(cornerRadius: 8))
+                .frame(width: Theme.Control.regular, height: Theme.Control.compact)
+                .background(Theme.page.opacity(0.85), in: .rect(cornerRadius: Theme.Radius.tag))
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)

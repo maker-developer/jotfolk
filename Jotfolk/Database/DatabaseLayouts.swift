@@ -138,7 +138,7 @@ struct DatabaseCalendar: View {
         } label: {
             GlyphIcon(glyph, size: Theme.Icon.s)
                 .foregroundStyle(Theme.ink2)
-                .frame(width: 32, height: 32)
+                .frame(width: Theme.Control.compact, height: Theme.Control.compact)
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -181,25 +181,25 @@ struct DatabaseCalendar: View {
                         .background(isToday ? Theme.accent : .clear, in: .circle)
                     ForEach(rows.prefix(2)) { row in
                         Text(row.displayTitle)
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.caption2.weight(.medium))
                             .lineLimit(1)
                             .foregroundStyle(Theme.ink)
                             .padding(.horizontal, 3)
                             .padding(.vertical, 1)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Theme.accent.opacity(0.14), in: .rect(cornerRadius: 3))
+                            .background(Theme.accent.opacity(0.14), in: .rect(cornerRadius: Theme.Radius.mark))
                             .draggable(row.uuid.uuidString)
                     }
                     if rows.count > 2 {
                         Text("+\(rows.count - 2)")
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.caption2.weight(.medium))
                             .foregroundStyle(Theme.graphite)
                     }
                     Spacer(minLength: 0)
                 }
                 .padding(3)
                 .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
-                .background(targetedDay == day ? Theme.accent.opacity(0.12) : Theme.paper.opacity(0.6), in: .rect(cornerRadius: 6))
+                .background(targetedDay == day ? Theme.accent.opacity(0.12) : Theme.paper.opacity(0.6), in: .rect(cornerRadius: Theme.Radius.tag))
                 .contentShape(.rect)
             }
             .buttonStyle(.pressable)
@@ -348,7 +348,7 @@ struct DatabaseGallery: View {
             ZStack(alignment: .topLeading) {
                 Theme.paper
                 Text(text)
-                    .font(.system(size: 9))
+                    .font(.caption2)
                     .foregroundStyle(Theme.graphite)
                     .padding(Theme.Space.s)
             }
@@ -416,7 +416,7 @@ struct DatabaseList: View {
                 }
                 .lineLimit(1)
             }
-            .padding(.vertical, 10)
+            .padding(.vertical, Theme.Space.row)
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -437,7 +437,7 @@ struct DatabaseList: View {
             Label("New", glyph: .plus)
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
-                .padding(.vertical, 10)
+                .padding(.vertical, Theme.Space.row)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
         }

@@ -205,7 +205,7 @@ struct SlashMenu: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .glassEffect(.regular, in: .rect(cornerRadius: 24, style: .continuous))
+        .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
         // As you type, the list narrows in place and the highlight slides to the new first row.
         .animation(Theme.Motion.quick, value: commands)
         .padding(.horizontal, Theme.Space.m)
@@ -216,8 +216,8 @@ struct SlashMenu: View {
         HStack(spacing: Theme.Space.m) {
             GlyphIcon(command.glyph, size: Theme.Icon.m)
                 .foregroundStyle(Theme.ink)
-                .frame(width: 34, height: 34)
-                .jfCard(radius: 9)
+                .frame(width: Theme.Control.regular, height: Theme.Control.regular)
+                .jfCard(radius: Theme.Radius.control)
             VStack(alignment: .leading, spacing: 1) {
                 Text(command.title)
                     .font(.jfBody.weight(.medium))
@@ -235,10 +235,10 @@ struct SlashMenu: View {
             }
         }
         .padding(.horizontal, Theme.Space.s)
-        .padding(.vertical, 6)
+        .padding(.vertical, Theme.Space.rowCompact)
         .background {
             if isFirst {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
                     .fill(Theme.ink.opacity(0.05))
                     .matchedGeometryEffect(id: "first", in: highlight)
             }

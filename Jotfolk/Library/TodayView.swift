@@ -167,7 +167,7 @@ private struct TaskRow: View {
                 toggle(item)
             } label: {
                 Checkbox(isChecked: isDone)
-                    .frame(width: 32, height: 32)
+                    .frame(width: Theme.Control.compact, height: Theme.Control.compact)
                     .contentShape(.rect)
             }
             .buttonStyle(.pressable)
@@ -241,7 +241,7 @@ private struct DayRing: View {
                         .transition(.opacity)
                 }
             }
-            .frame(width: 34, height: 34)
+            .frame(width: Theme.Control.regular, height: Theme.Control.regular)
             .scaleEffect(isComplete && !reduceMotion ? 1.06 : 1)
             VStack(alignment: .leading, spacing: 1) {
                 Group {

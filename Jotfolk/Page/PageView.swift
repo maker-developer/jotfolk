@@ -183,7 +183,7 @@ struct PageView: View {
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: editor.focusedBlockID) {
             guard let id = editor.focusedBlockID else { return }
-            withAnimation(.easeOut(duration: 0.2)) {
+            withAnimation(Theme.Motion.quick) {
                 proxy.scrollTo(id)
             }
         }
@@ -417,7 +417,7 @@ struct PageView: View {
                                 .foregroundStyle(Theme.graphite)
                         }
                         .padding(.horizontal, Theme.Space.m)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, Theme.Space.row)
                         .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
                         .contentShape(.rect)
                     }
@@ -471,7 +471,7 @@ struct PageView: View {
                             .foregroundStyle(Theme.graphite)
                     }
                     .padding(.horizontal, Theme.Space.m)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, Theme.Space.row)
                     .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line))
                     .contentShape(.rect)
                 }
@@ -722,7 +722,7 @@ private struct LivePulse: View {
                         .scaleEffect(spread ? 2.6 : 1)
                         .opacity(spread ? 0 : 0.35)
                 } animation: { spread in
-                    spread ? .easeOut(duration: 1.6) : .linear(duration: 0.01).delay(0.6)
+                    spread ? Theme.Motion.beacon : .linear(duration: 0.01).delay(0.6)
                 }
             }
             Circle().fill(Theme.accent)

@@ -91,7 +91,7 @@ struct SelectionBar: View {
 
     private func icon(_ glyph: Glyph) -> some View {
         GlyphIcon(glyph, size: Theme.Icon.l)
-            .frame(width: 42, height: 44)
+            .frame(width: Theme.Control.touch, height: Theme.Control.touch)
             .contentShape(.rect)
     }
 }

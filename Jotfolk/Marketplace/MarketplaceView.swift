@@ -75,7 +75,7 @@ struct MarketplaceView: View {
                     Label { Text("Saved") } icon: { GlyphIcon(.heart, size: Theme.Icon.s) }
                         .font(.jfSecondary.weight(.medium))
                         .foregroundStyle(shelf == .saved ? Theme.onAccent : Theme.accent)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, Theme.Space.m)
                         .frame(height: 32)
                         .background(shelf == .saved ? Theme.accent : Theme.accent.opacity(0.12), in: .capsule)
                 }
@@ -92,7 +92,7 @@ struct MarketplaceView: View {
             Text(title)
                 .font(.jfBody.weight(isOn ? .semibold : .regular))
                 .foregroundStyle(isOn ? Theme.accent : Theme.graphite)
-                .padding(.vertical, 10)
+                .padding(.vertical, Theme.Space.row)
                 .overlay(alignment: .bottom) {
                     if isOn { Capsule().fill(Theme.accent).frame(height: 2.5) }
                 }
@@ -139,7 +139,7 @@ struct MarketplaceView: View {
         let colors = MarketplacePalette.named(palette)
         return NavigationLink(value: MarketplaceRoute.shelf(target)) {
             VStack(spacing: Theme.Space.s) {
-                GlyphIcon(glyph, size: 30)
+                GlyphIcon(glyph, size: Theme.Icon.xl)
                     .foregroundStyle(colors.deep)
                     .frame(width: 72, height: 72)
                     .background(colors.background, in: .circle)
@@ -159,7 +159,7 @@ struct MarketplaceView: View {
     private func results(_ items: [MarketplaceItem], empty: LocalizedStringKey) -> some View {
         if items.isEmpty {
             VStack(spacing: Theme.Space.m) {
-                GlyphIcon(.searchSoft, size: 30)
+                GlyphIcon(.searchSoft, size: Theme.Icon.xl)
                     .foregroundStyle(Theme.accent)
                     .frame(width: 84, height: 84)
                     .background(Theme.accent.opacity(0.1), in: .circle)
@@ -292,7 +292,7 @@ struct ItemCard: View {
                     JotfolkStudioMark(size: 16)
                     Text(item.creator).font(.jfSecondary).foregroundStyle(Theme.graphite).lineLimit(1)
                 }
-                .padding(.top, 4)
+                .padding(.top, Theme.Space.xs)
                 Text(item.name.value())
                     .font(.jfBody.weight(.medium))
                     .foregroundStyle(Theme.ink)
@@ -309,7 +309,7 @@ struct ItemCard: View {
                     .foregroundStyle(Theme.graphite)
                 }
                 PricePill(item: item)
-                    .padding(.top, 2)
+                    .padding(.top, Theme.Space.xxs)
             }
             .frame(width: width)
             .contentShape(.rect)
@@ -331,7 +331,7 @@ struct PricePill: View {
         }
         .font(.jfSecondary.weight(.semibold))
         .foregroundStyle(owned ? Theme.graphite : Theme.accent)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, Theme.Space.m)
         .frame(height: 28)
         .background(owned ? Theme.well : Theme.accent.opacity(0.12), in: .capsule)
     }
@@ -409,7 +409,7 @@ private struct PickedForYou: View {
         .background {
             LinearGradient(colors: [palette.deep, palette.deep.opacity(0.82)], startPoint: .top, endPoint: .bottom)
                 .environment(\.colorScheme, .light)
-                .clipShape(.rect(cornerRadius: 22))
+                .clipShape(.rect(cornerRadius: Theme.Radius.panel))
         }
     }
 }

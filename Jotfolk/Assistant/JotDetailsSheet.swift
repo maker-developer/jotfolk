@@ -133,7 +133,7 @@ struct JotDetailsSheet: View {
                                     style: StrokeStyle(lineWidth: 4, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                     }
-                    .frame(width: 36, height: 36)
+                    .frame(width: Theme.Control.regular, height: Theme.Control.regular)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Left Today")
                             .font(.jfBody)

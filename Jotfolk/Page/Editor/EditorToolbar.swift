@@ -89,11 +89,11 @@ struct EditorToolbar: View {
                 .font(.system(size: 17, weight: .semibold, design: .serif))
                 .foregroundStyle(current.color?.ink ?? Theme.ink)
                 .frame(width: 22, height: 22)
-                .background(current.background?.fill ?? .clear, in: .rect(cornerRadius: 5))
+                .background(current.background?.fill ?? .clear, in: .rect(cornerRadius: Theme.Radius.small))
                 .overlay(alignment: .bottom) {
                     Capsule().fill(current.color?.ink ?? Theme.accent).frame(width: 14, height: 2.5).offset(y: 2)
                 }
-                .frame(width: 44, height: 44)
+                .frame(width: Theme.Control.touch, height: Theme.Control.touch)
                 .contentShape(.rect)
     }
 
@@ -206,9 +206,9 @@ struct EditorToolbar: View {
                 .foregroundStyle(isOn ? Theme.accent : Theme.ink)
                 .background {
                     if isOn {
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                             .fill(Theme.accent.opacity(0.12))
-                            .padding(4)
+                            .padding(Theme.Space.xs)
                             .transition(.scale(scale: 0.5).combined(with: .opacity))
                     }
                 }
@@ -231,7 +231,7 @@ struct EditorToolbar: View {
 
     private func icon(_ glyph: Glyph) -> some View {
         GlyphIcon(glyph, size: Theme.Icon.l)
-            .frame(width: 42, height: 44)
+            .frame(width: Theme.Control.touch, height: Theme.Control.touch)
             .contentShape(.rect)
     }
 }
@@ -269,8 +269,8 @@ struct ColorMenuItems: View {
         let renderer = ImageRenderer(content:
             ZStack {
                 if filled {
-                    RoundedRectangle(cornerRadius: 5).fill(color)
-                    RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.line)
+                    RoundedRectangle(cornerRadius: Theme.Radius.small).fill(color)
+                    RoundedRectangle(cornerRadius: Theme.Radius.small).strokeBorder(Theme.line)
                 } else {
                     Text("A").font(.system(size: 15, weight: .semibold, design: .serif)).foregroundStyle(color)
                 }

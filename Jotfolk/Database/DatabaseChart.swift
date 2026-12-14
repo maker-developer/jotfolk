@@ -242,7 +242,7 @@ struct DatabaseChart: View {
             VStack(spacing: 0) {
                 ForEach(shown) { slice in
                     HStack(spacing: Theme.Space.s) {
-                        RoundedRectangle(cornerRadius: 2)
+                        RoundedRectangle(cornerRadius: Theme.Radius.mark)
                             .fill(slice.color)
                             .frame(width: 10, height: 10)
                         Text(slice.name)
@@ -258,7 +258,7 @@ struct DatabaseChart: View {
                             .foregroundStyle(Theme.graphite)
                             .frame(minWidth: 40, alignment: .trailing)
                     }
-                    .padding(.vertical, 6)
+                    .padding(.vertical, Theme.Space.rowCompact)
                     .accessibilityElement(children: .combine)
                 }
             }

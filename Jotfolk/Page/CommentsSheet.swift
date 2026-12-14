@@ -309,7 +309,7 @@ struct CommentsSheet: View {
                     } label: {
                         GlyphIcon(.send, size: Theme.Icon.m)
                             .foregroundStyle(canSend ? Theme.onAccent : Theme.graphite)
-                            .frame(width: 36, height: 36)
+                            .frame(width: Theme.Control.regular, height: Theme.Control.regular)
                             .background(canSend ? Theme.accent : Theme.paper, in: Circle())
                     }
                     .buttonStyle(.pressable)

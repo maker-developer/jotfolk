@@ -185,7 +185,7 @@ struct TableToolbarItems: View {
         let table = block.table
         GlyphIcon(.table, size: Theme.Icon.m)
             .foregroundStyle(Theme.graphite)
-            .frame(width: 36, height: 44)
+            .frame(width: Theme.Control.regular, height: Theme.Control.touch)
             .accessibilityHidden(true)
 
         Menu {
@@ -232,7 +232,7 @@ struct TableToolbarItems: View {
         } label: {
             GlyphIcon(.moreHorizontal, size: Theme.Icon.l)
                 .foregroundStyle(Theme.ink)
-                .frame(width: 42, height: 44)
+                .frame(width: Theme.Control.touch, height: Theme.Control.touch)
                 .contentShape(.rect)
         }
         .accessibilityLabel(Text("More"))
@@ -241,7 +241,7 @@ struct TableToolbarItems: View {
     private func label(_ title: LocalizedStringKey) -> some View {
         HStack(spacing: 3) {
             Text(title)
-            GlyphIcon(.chevronDown, size: 11)
+            GlyphIcon(.chevronDown, size: Theme.Icon.xs)
         }
         .font(.jfSecondary.weight(.medium))
         .foregroundStyle(Theme.ink)

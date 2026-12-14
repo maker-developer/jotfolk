@@ -49,11 +49,19 @@ public enum Theme {
         public static let xl: CGFloat = 24
         public static let xxl: CGFloat = 32
         public static let xxxl: CGFloat = 48
+        /// Above and below the text of a list row.
+        public static let row: CGFloat = 10
+        /// Above and below the text of a compact row (menus, tight lists).
+        public static let rowCompact: CGFloat = 6
     }
 
     // MARK: Radius
 
     public enum Radius {
+        /// Bars, highlights and other marks smaller than a word.
+        public static let mark: CGFloat = 3
+        /// Checkboxes, swatches and other small squares.
+        public static let small: CGFloat = 5
         public static let tag: CGFloat = 6
         public static let control: CGFloat = 10
         public static let card: CGFloat = 14

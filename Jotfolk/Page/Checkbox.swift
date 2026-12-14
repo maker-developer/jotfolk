@@ -20,16 +20,16 @@ struct Checkbox: View {
     var body: some View {
         let fill = min(1, progress * 2.2)
         ZStack {
-            RoundedRectangle(cornerRadius: 6)
+            RoundedRectangle(cornerRadius: Theme.Radius.tag)
                 .stroke(Theme.accent, lineWidth: 1.5)
                 .scaleEffect(1 + ripple * 0.9)
                 .opacity(0.4 * (1 - ripple))
                 .allowsHitTesting(false)
-            RoundedRectangle(cornerRadius: 5)
+            RoundedRectangle(cornerRadius: Theme.Radius.small)
                 .fill(Theme.accent)
                 .scaleEffect(0.55 + 0.45 * fill)
                 .opacity(fill)
-            RoundedRectangle(cornerRadius: 5)
+            RoundedRectangle(cornerRadius: Theme.Radius.small)
                 .strokeBorder(isChecked ? Theme.accent : Theme.graphite, lineWidth: 1.5)
             HandCheck()
                 .trim(from: 0, to: max(0, (progress - 0.25) / 0.75))
@@ -41,11 +41,11 @@ struct Checkbox: View {
             if reduceMotion {
                 progress = checked ? 1 : 0
             } else if checked {
-                withAnimation(.easeOut(duration: 0.34)) { progress = 1 }
+                withAnimation(Theme.Motion.draw) { progress = 1 }
                 ripple = 0
-                withAnimation(.easeOut(duration: 0.55).delay(0.12)) { ripple = 1 }
+                withAnimation(Theme.Motion.ripple.delay(0.12)) { ripple = 1 }
             } else {
-                withAnimation(.easeIn(duration: 0.14)) { progress = 0 }
+                withAnimation(Theme.Motion.leave) { progress = 0 }
             }
         }
         .sensoryFeedback(trigger: isChecked) { _, checked in checked ? .jfDone : .jfSelect }
@@ -126,7 +126,7 @@ private struct AnimatedStrike: ViewModifier {
                 if reduceMotion || !on {
                     progress = on ? 1 : 0
                 } else {
-                    withAnimation(.easeOut(duration: 0.32).delay(0.08)) { progress = 1 }
+                    withAnimation(Theme.Motion.draw.delay(0.08)) { progress = 1 }
                 }
             }
     }

@@ -16,6 +16,14 @@ struct JotfolkApp: App {
         // Before launch finishes, so a tap on a reminder that started the app gets through,
         // and the signed-in account's space is open for it.
         ReminderScheduler.shared.prepare()
+        #if DEBUG
+        // `-screenshots`: the sample pages without an account, for screenshots in the
+        // simulator. Nothing syncs.
+        if ProcessInfo.processInfo.arguments.contains("-screenshots") {
+            AccountSpaces.shared.openForScreenshots()
+            return
+        }
+        #endif
         AccountSpaces.shared.follow(CloudAccount.shared)
     }
 

@@ -18,7 +18,7 @@ struct SyncMark: View {
                         .opacity(inhale ? 0.45 : 1)
                         .scaleEffect(inhale ? 0.94 : 1)
                 } animation: { _ in
-                    .easeInOut(duration: 0.9)
+                    Theme.Motion.breathe
                 }
             if done > 0, !isWorking {
                 InkGlyph(.check, size: size * 0.42, weight: 2.6, delay: 0.05, trigger: done)
