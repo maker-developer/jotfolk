@@ -148,7 +148,7 @@ public enum SyncFailure: Error, Equatable, Sendable {
     /// The server's words.
     case server(Int, String)
 
-    static func from(status: Int, data: Data) -> SyncFailure {
+    public static func from(status: Int, data: Data) -> SyncFailure {
         if status == 401 { return .unauthorized }
         let json = try? JSONValue(data: data)
         let message = json?["message"]?.stringValue ?? json?["error"]?.stringValue ?? json?["msg"]?.stringValue ?? "HTTP \(status)"

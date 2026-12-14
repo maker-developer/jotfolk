@@ -190,6 +190,13 @@ public actor SyncEngine: ModelActor {
         return records
     }
 
+    /// Whether the account has anything on the server yet.
+    private func serverHasRecords() async throws -> Bool {
+        let (data, status) = try await send { SyncAPI.anyRecord(self.config, accessToken: $0) }
+        guard status == 200 else { throw SyncFailure.from(status: status, data: data) }
+        return !((try? JSONValue(data: data))?.arrayValue?.isEmpty ?? true)
+    }
+
     // MARK: - Receiving
 
     /// Applies what changed on the server since the last pull. Answers how many records came.
