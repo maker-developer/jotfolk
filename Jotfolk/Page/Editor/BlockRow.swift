@@ -69,7 +69,10 @@ struct BlockRow: View {
                 .padding(Theme.Space.m)
                 .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
             case .code:
-                text
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    CodeBlockHeader(block: block, editor: editor)
+                    text
+                }
                     .padding(Theme.Space.m)
                     .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
             case .bulleted, .numbered, .todo, .toggle:

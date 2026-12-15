@@ -135,6 +135,13 @@ extension PageRepository {
         if changed { touch(block) }
     }
 
+    /// Sets the language a code block is colored as.
+    public func setCodeLanguage(_ block: Block, _ language: CodeLanguage?) {
+        guard block.codeLanguage != language else { return }
+        block.codeLanguage = language
+        touch(block)
+    }
+
     /// Makes a to-do's reminder ring as an alarm, or back as a notification. Only a to-do
     /// with a reminder time can be an alarm.
     public func setAlarm(_ block: Block, _ isAlarm: Bool) {

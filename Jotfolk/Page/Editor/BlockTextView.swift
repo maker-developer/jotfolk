@@ -131,6 +131,7 @@ struct BlockTextView: UIViewRepresentable {
                 let range = NSRange(location: run.location, length: min(run.length, length - run.location))
                 result.setAttributes(attributes(run.marks, base: base), range: range)
             }
+            if block.type == .code { highlight(result) }
             // Words found by the find bar; only the look changes, not the marks.
             for found in parent.found where found.upperBound <= length {
                 let isCurrent = parent.current == found
@@ -141,6 +142,34 @@ struct BlockTextView: UIViewRepresentable {
                 )
             }
             return result
+        }
+
+        /// Colors the code in a code block; text the person colored keeps its color.
+        private func highlight(_ text: NSMutableAttributedString) {
+            let code = text.string
+            for token in CodeHighlighter.tokens(in: code, language: block.effectiveCodeLanguage) where token.range.upperBound <= text.length {
+                let range = NSRange(location: token.range.lowerBound, length: token.range.count)
+                let marks = TextMarks(rawValue: (text.attribute(.jotMarks, at: range.location, effectiveRange: nil) as? Int) ?? 0)
+                guard marks.color == nil else { continue }
+                text.addAttribute(.foregroundColor, value: UIColor(CodeColors.color(token.kind)), range: range)
+            }
+        }
+
+        /// Recolors a code block in place while the person types, keeping the caret and undo.
+        private func rehighlight(_ textView: UITextView) {
+            guard block.type == .code, textView.markedTextRange == nil else { return }
+            let storage = textView.textStorage
+            let whole = NSRange(location: 0, length: storage.length)
+            let base = UIColor(BlockStyle.textColor(.code, isChecked: false))
+            storage.beginEditing()
+            storage.enumerateAttribute(.jotMarks, in: whole) { value, range, _ in
+                let marks = TextMarks(rawValue: (value as? Int) ?? 0)
+                if marks.color == nil { storage.addAttribute(.foregroundColor, value: base, range: range) }
+            }
+            highlight(storage)
+            storage.endEditing()
+            // What is typed next starts plain again.
+            textView.typingAttributes[.foregroundColor] = base
         }
 
         /// What the find bar highlights in this block, so the text restyles when it changes.
@@ -165,9 +194,10 @@ struct BlockTextView: UIViewRepresentable {
             guard let view else { return }
             let type = block.type
             let font = BlockStyle.platformFont(type)
-            let key = "\(type.rawValue)|\(block.isChecked)|\(font.pointSize)|\(findKey)"
+            let language = type == .code ? block.effectiveCodeLanguage.rawValue : ""
+            let key = "\(type.rawValue)|\(block.isChecked)|\(font.pointSize)|\(findKey)|\(language)"
             // Just checked off: draw a line through the words, like crossing out on paper.
-            let justChecked = type == .todo && block.isChecked && styleKey == "\(type.rawValue)|false|\(font.pointSize)|\(findKey)"
+            let justChecked = type == .todo && block.isChecked && styleKey == "\(type.rawValue)|false|\(font.pointSize)|\(findKey)|\(language)"
                 && !block.plainText.isEmpty && !UIAccessibility.isReduceMotionEnabled
             if justChecked { isHoldingStrike = true }
             let rich = block.rich
@@ -330,6 +360,7 @@ struct BlockTextView: UIViewRepresentable {
 
         func textViewDidChange(_ textView: UITextView) {
             editor.textDidChange(block, to: textView.text, rich: currentRich(of: textView))
+            rehighlight(textView)
             view?.updatePlaceholder()
         }
 
@@ -419,8 +450,19 @@ struct BlockTextView: View {
         )
         .textFieldStyle(.plain)
         .font(BlockStyle.font(block.type))
-        .foregroundStyle(BlockStyle.textColor(block.type, isChecked: isChecked))
+        .foregroundStyle(showsHighlight ? Color.clear : BlockStyle.textColor(block.type, isChecked: isChecked))
         .strikethrough(isChecked, color: Theme.graphite)
+        .overlay(alignment: .topLeading) {
+            // The Mac's text field shows one color, so code reads colored while it rests and
+            // plain while it is edited.
+            if showsHighlight {
+                Text(CodeColors.attributed(block.plainText, language: block.effectiveCodeLanguage))
+                    .font(BlockStyle.font(.code))
+                    .foregroundStyle(BlockStyle.textColor(.code, isChecked: false))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .allowsHitTesting(false)
+            }
+        }
         .background {
             // The Mac's text field can't mark words, so a block with a match is tinted.
             if !found.isEmpty {
@@ -455,6 +497,10 @@ struct BlockTextView: View {
             let index = String.Index(utf16Offset: offset, in: text)
             selection = TextSelection(insertionPoint: index)
         }
+    }
+
+    private var showsHighlight: Bool {
+        block.type == .code && !isFocused && !block.plainText.isEmpty && block.effectiveCodeLanguage != .plain
     }
 
     /// The insertion point, or `nil` when a range is selected.

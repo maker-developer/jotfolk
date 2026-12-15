@@ -1072,6 +1072,10 @@ final class PageEditor {
         }
     }
 
+    func setCodeLanguage(_ language: CodeLanguage?, for block: Block) {
+        repository?.setCodeLanguage(block, language)
+    }
+
     /// Makes a to-do's reminder ring as an alarm. The first time asks the person; if they
     /// say no, the reminder still arrives as a notification.
     func setAlarm(_ isAlarm: Bool, for block: Block) {

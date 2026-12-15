@@ -112,6 +112,22 @@ extension Block {
         }
     }
 
+    /// The language a code block is colored as. `nil` until someone picks one: the block then
+    /// reads its code to guess (see `CodeLanguage.detect`).
+    public var codeLanguage: CodeLanguage? {
+        get { payloadValue.lang.flatMap(CodeLanguage.init(rawValue:)) }
+        set {
+            var value = payloadValue
+            value.lang = newValue?.rawValue
+            payloadValue = value
+        }
+    }
+
+    /// The language the block is colored as: the one picked, or a guess from its code.
+    public var effectiveCodeLanguage: CodeLanguage {
+        codeLanguage ?? CodeLanguage.detect(plainText)
+    }
+
     /// How often a dated to-do comes back, kept in the payload (`daily`, `weekly-2`, …).
     public var repeatRule: RepeatRule? {
         get { payloadValue.repeatRule.flatMap(RepeatRule.init(string:)) }
@@ -175,6 +191,7 @@ extension Block {
         var remind: String?
         var repeatRule: String?
         var alarm: Bool?
+        var lang: String?
         var table: TableContent?
         var bookmark: Bookmark?
         var toggle: Bool?
@@ -183,7 +200,7 @@ extension Block {
         var syncConflict: ConflictMark?
 
         enum CodingKeys: String, CodingKey {
-            case page, due, remind, alarm, table, bookmark, toggle, view, syncConflict
+            case page, due, remind, alarm, lang, table, bookmark, toggle, view, syncConflict
             case repeatRule = "repeat"
         }
     }

@@ -886,6 +886,7 @@ public struct AssistantTools {
                     // A Markdown mark the model wrote ("## …") says the type, unless it gave one.
                     if args["type"]?.stringValue == nil, Self.textTypes.contains(first.type) { type = first.type }
                     repository.setText(block, first.text, rich: first.rich)
+                    if block.type == .code || first.type == .code, let language = first.language { repository.setCodeLanguage(block, language) }
                     if lines.count > 1 {
                         var cursor: Block? = block
                         for line in lines.dropFirst().prefix(100) {
@@ -893,6 +894,7 @@ public struct AssistantTools {
                             let new = repository.insertBlock(in: page, after: cursor, type: lineType, text: line.text, indent: block.indent + line.indent)
                             if !line.rich.isEmpty { repository.setText(new, line.text, rich: line.rich) }
                             if line.isChecked { repository.setChecked(new, true) }
+                            if let language = line.language { repository.setCodeLanguage(new, language) }
                             inserted.append(new)
                             cursor = new
                         }
@@ -1344,7 +1346,7 @@ public struct AssistantTools {
             case .toggle: return "\(indent)▸ \(text)"
             case .quote: return "\(indent)> \(text)"
             case .callout: return "\(indent)[note] \(text)"
-            case .code: return "\(indent)```\n\(text)\n```"
+            case .code: return "\(indent)```\(block.effectiveCodeLanguage.fenceName)\n\(text)\n```"
             case .divider: return "\(indent)---"
             case .canvas: return "\(indent)[handwriting canvas]"
             case .image:
@@ -1435,6 +1437,7 @@ public struct AssistantTools {
                 let lineType = allowed.contains(line.type) ? line.type : .paragraph
                 let block = add(lineType, line.text, indent: line.indent, isChecked: line.isChecked)
                 if !line.rich.isEmpty { repository.setText(block, line.text, rich: line.rich) }
+                if lineType == .code, let language = line.language { repository.setCodeLanguage(block, language) }
                 created.append(block)
                 // The spec's own extras (a due day, a toggle's answer) go to its first block of
                 // its own type.

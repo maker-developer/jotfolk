@@ -88,7 +88,7 @@ public struct PageExporter {
                 if let due = block.dueDay { item += " (\(due.string))" }
                 line = item; isList = true
             case .quote, .callout: line = "> " + text
-            case .code: line = "```\n\(block.plainText)\n```"
+            case .code: line = "```\(block.effectiveCodeLanguage.fenceName)\n\(block.plainText)\n```"
             case .divider: line = "---"
             case .table: line = block.table.markdown
             case .canvas: line = "*[\(labels.handwriting)]*"

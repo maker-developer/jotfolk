@@ -42,6 +42,7 @@ extension PageRepository {
                 setText(target, line.text, rich: line.rich)
                 setIndent(target, base + line.indent)
                 if line.type == .todo { setChecked(target, line.isChecked) }
+                if line.type == .code, let language = line.language { setCodeLanguage(target, language) }
                 previous = target
             }
             // Nothing of it was text (a table on its own): the table replaces the block.

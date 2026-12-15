@@ -1744,10 +1744,15 @@ private struct CodeBlock: View {
     let language: String?
     @State private var didCopy = false
 
+    /// The language the fence named, or a guess from the code.
+    private var resolved: CodeLanguage {
+        language.flatMap(CodeLanguage.init(fence:)) ?? CodeLanguage.detect(code)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(verbatim: language ?? "")
+                Text(verbatim: language.flatMap(CodeLanguage.init(fence:))?.displayTitle ?? language ?? "")
                     .font(.jfLabel)
                     .foregroundStyle(Theme.graphite)
                 Spacer()
@@ -1776,7 +1781,7 @@ private struct CodeBlock: View {
             .padding(.top, Theme.Space.s)
             .padding(.bottom, Theme.Space.xs)
             ScrollView(.horizontal) {
-                Text(verbatim: code)
+                Text(CodeColors.attributed(code, language: resolved))
                     .font(.system(.footnote, design: .monospaced))
                     .foregroundStyle(Theme.ink)
                     .lineSpacing(2)

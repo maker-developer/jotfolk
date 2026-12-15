@@ -14,10 +14,13 @@ public enum MarkdownBlocks {
         public var rich: RichText
         public var indent: Int
         public var isChecked: Bool
+        /// The language a code fence named ("```swift"), if any.
+        public var language: CodeLanguage?
         /// Set for a fenced code block: the lines between the fences, as they were.
         public var isCode: Bool { type == .code }
 
-        public init(type: BlockType, text: String, rich: RichText = .empty, indent: Int = 0, isChecked: Bool = false) {
+        public init(type: BlockType, text: String, rich: RichText = .empty, indent: Int = 0, isChecked: Bool = false, language: CodeLanguage? = nil) {
+            self.language = language
             self.type = type
             self.text = text
             self.rich = rich
@@ -33,6 +36,7 @@ public enum MarkdownBlocks {
     public static func lines(_ text: String, as type: BlockType = .paragraph) -> [Line] {
         var result: [Line] = []
         var code: [String]?
+        var codeLanguage: CodeLanguage?
         var table: [String] = []
         var isFirst = true
 
@@ -47,11 +51,12 @@ public enum MarkdownBlocks {
             // Fenced code: kept verbatim in one code block.
             if trimmed.hasPrefix("```") {
                 if let lines = code {
-                    result.append(Line(type: .code, text: lines.joined(separator: "\n")))
+                    result.append(Line(type: .code, text: lines.joined(separator: "\n"), language: codeLanguage))
                     code = nil
                 } else {
                     flushTable()
                     code = []
+                    codeLanguage = CodeLanguage(fence: String(trimmed.dropFirst(3)))
                 }
                 continue
             }
