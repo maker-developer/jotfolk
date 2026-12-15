@@ -1,9 +1,9 @@
 import SwiftUI
 import JotfolkDesign
 
-/// The Jot tab on iPhone: a bar to ask Jot, with the cat lying on it; pinned conversations as
-/// small cards you can swipe through; then every other conversation under when it last moved.
-/// A tap opens one full screen; the bar or + starts a new one; a swipe deletes one.
+/// The Jot tab on iPhone: every conversation as a quiet row on the white page, with a drop of
+/// paint for what it's about. Pinned ones first, then the rest under when they last moved.
+/// A tap opens one full screen; + starts a new one; a swipe deletes one.
 struct JotChatsView: View {
     @Environment(AppModel.self) private var appModel
     @State private var query = ""
@@ -24,7 +24,7 @@ struct JotChatsView: View {
         !query.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
-    /// Pinned conversations, shown as cards above the rest while not searching.
+    /// Pinned conversations, listed above the rest while not searching.
     private var pinned: [ConversationSummary] {
         assistant.conversations.filter(\.isPinned)
     }
@@ -58,74 +58,33 @@ struct JotChatsView: View {
 
     private var list: some View {
         List {
-            if !isSearching {
-                Section {
-                    AskJotBar(isThinking: assistant.isThinking, action: ask)
-                        .listRowInsets(EdgeInsets(top: Theme.Space.xs, leading: 0, bottom: Theme.Space.xs, trailing: 0))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .jfArrival(0)
-                }
-
-                if !pinned.isEmpty {
-                    Section {
-                        pinnedShelf
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                    } header: {
-                        SectionLabel("Pinned Conversations")
-                    }
-                }
-            }
-
             ForEach(groups) { group in
                 Section {
                     ForEach(group.conversations) { conversation in
                         line(conversation, dayIsShown: group.showsDay)
                     }
                 } header: {
-                    SectionLabel(group.title)
+                    ChatSectionHeader(group.title)
                 }
+                .listSectionSeparator(.hidden)
             }
 
             if !isSearching {
-                Section {
-                    Text("Your conversations with Jot stay on this device.")
-                        .font(.jfLabel)
-                        .foregroundStyle(Theme.graphite)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                }
+                Text("Your conversations with Jot stay on this device.")
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Theme.Space.l)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
         }
-        // The same paper cards as Today and Pages.
-        .jfCardList()
+        // Rows straight on the white page, with no cards behind them.
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Theme.page)
         .pullToSync()
-    }
-
-    /// Pinned conversations side by side, like the recent pages on Home.
-    private var pinnedShelf: some View {
-        ScrollView(.horizontal) {
-            LazyHStack(spacing: Theme.Space.m) {
-                ForEach(Array(pinned.enumerated()), id: \.element.id) { index, conversation in
-                    Button { open(conversation.id) } label: {
-                        ChatCard(conversation: conversation, isLive: isLive(conversation))
-                    }
-                    .buttonStyle(.pressableCard)
-                    .disabled(isLocked(conversation))
-                    .contextMenu { menu(for: conversation) }
-                    .jfArrival(1 + index, rise: 14)
-                }
-            }
-            .padding(.vertical, Theme.Space.s)
-            .scrollTargetLayout()
-        }
-        .scrollTargetBehavior(.viewAligned)
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
     }
 
     private func line(_ conversation: ConversationSummary, dayIsShown: Bool) -> some View {
@@ -134,9 +93,9 @@ struct JotChatsView: View {
         }
         .buttonStyle(.pressableRow)
         .disabled(isLocked(conversation))
-        .listRowBackground(Theme.paper)
-        // The separator starts under the title, not under the badge.
-        .alignmentGuide(.listRowSeparatorLeading) { _ in Theme.Control.regular + Theme.Space.m }
+        .listRowBackground(Color.clear)
+        // The line between rows starts under the title, not under the drop.
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 16 + Theme.Space.m }
         .swipeActions {
             Button(role: .destructive) { delete(conversation.id) } label: {
                 Label("Delete", glyph: .trash)
@@ -161,9 +120,12 @@ struct JotChatsView: View {
 
     // MARK: - Empty
 
+    /// Jot on its patch of peach (a tap plays its drop), what it can do, and a button to start.
     private var emptyState: some View {
-        VStack(spacing: Theme.Space.xl) {
+        VStack(spacing: Theme.Space.l) {
             Spacer(minLength: 0)
+            JotInkPortrait(size: 96)
+                .jfArrival(0)
             VStack(spacing: Theme.Space.s) {
                 Text("No conversations yet")
                     .font(.jfHeading3)
@@ -173,22 +135,32 @@ struct JotChatsView: View {
                     .foregroundStyle(Theme.graphite)
                     .multilineTextAlignment(.center)
             }
-            .jfArrival(0)
-            AskJotBar(isThinking: assistant.isThinking, action: ask)
-                .frame(maxWidth: 420)
-                .jfArrival(1)
+            .jfArrival(1)
+            Button { startNew() } label: {
+                Text("New Conversation")
+                    .font(.jfBody.weight(.semibold))
+                    .foregroundStyle(InkPaint.peach.deep)
+                    .padding(.horizontal, Theme.Space.xl)
+                    .frame(minHeight: Theme.Control.touch)
+                    .background(InkPaint.peach.fill.opacity(0.45), in: .capsule)
+                    .overlay(Capsule().strokeBorder(InkPaint.peach.rim.opacity(0.35), lineWidth: 1))
+                    .contentShape(.capsule)
+            }
+            .buttonStyle(.pressable)
+            .disabled(assistant.isThinking)
+            .padding(.top, Theme.Space.xs)
+            .jfArrival(2)
             Spacer(minLength: 0)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, Theme.Space.l)
+        .padding(.horizontal, Theme.Space.xl)
         .frame(maxWidth: .infinity)
     }
 
     // MARK: - Groups
 
-    /// Conversations in the order they're listed, under when they last moved: today,
-    /// yesterday, the last week and earlier (pinned ones are the cards above). Searching
-    /// shows one list of results, pinned ones included.
+    /// Conversations in the order they're listed: pinned first, then under when they last
+    /// moved (today, yesterday, the last week and earlier). Searching shows one list of results.
     private struct ChatGroup: Identifiable {
         let id: String
         let title: LocalizedStringKey
@@ -210,6 +182,7 @@ struct JotChatsView: View {
             else { earlier.append(conversation) }
         }
         return [
+            ChatGroup(id: "pinned", title: "Pinned Conversations", conversations: pinned),
             ChatGroup(id: "today", title: "Today", conversations: today, showsDay: true),
             ChatGroup(id: "yesterday", title: "Yesterday", conversations: yesterday, showsDay: true),
             ChatGroup(id: "week", title: "Previous 7 Days", conversations: week),
@@ -237,15 +210,6 @@ struct JotChatsView: View {
     private func delete(_ id: UUID) {
         Sounds.delete()
         withAnimation(Theme.Motion.standard) { assistant.deleteConversation(id) }
-    }
-
-    /// The ask bar: a new conversation, or the one Jot is answering in.
-    private func ask() {
-        if assistant.isThinking {
-            appModel.jotPath.append(.jotChat)
-        } else {
-            startNew()
-        }
     }
 
     private func startNew() {
