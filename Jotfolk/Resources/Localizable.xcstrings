@@ -8279,6 +8279,16 @@
         }
       }
     },
+    "Jot is answering…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot está respondiendo…"
+          }
+        }
+      }
+    },
     "Chart": {
       "localizations": {
         "es": {
