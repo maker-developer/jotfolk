@@ -179,11 +179,13 @@ private struct PagesTreeRow: View {
         let isSharedRoot = startsShare && share?.isMine == false
         let line: PagesRowLine = showsOwner && node.depth == 0 && isSharedRoot ? .owner(share?.ownerName ?? "") : .edited
         let separatorInset = PagesRowMetrics.textInset(depth: node.depth)
+        // A share that starts at this very page, as the old tree showed it.
+        let ownShare = AccountSpaces.shared.current?.sync.shares.first { $0.rootPage == page.uuid }
 
         PagesRow(page: page, depth: node.depth, line: line) {
             HStack(spacing: Theme.Space.xxs) {
                 // Pages this account shares say so, quietly.
-                if startsShare, share?.isMine == true {
+                if let ownShare, ownShare.isMine {
                     GlyphIcon(.users, size: Theme.Icon.s)
                         .foregroundStyle(Theme.graphite)
                         .accessibilityLabel(Text("Shared"))
