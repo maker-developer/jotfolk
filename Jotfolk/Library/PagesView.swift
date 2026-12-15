@@ -1,0 +1,263 @@
+import SwiftUI
+import SwiftData
+import JotfolkCore
+import JotfolkData
+import JotfolkDesign
+
+/// The Pages tab on iPhone: every page, quietly, like Home.
+///
+/// Favorites sit at the top as tiles on a shelf; then the page tree on one paper card, each
+/// page with its soft color and when it was last edited; then what others shared; then the
+/// trash. Search covers titles and text of every page. Tapping a page pushes it; long-press
+/// for its menu, swipe left to trash it, swipe right to add it to Favorites, drag to reorder.
+///
+/// The iPad and Mac sidebar (`SidebarView` in `.sidebar` mode) keeps the system's own look.
+struct PagesView: View {
+    @Environment(AppModel.self) private var appModel
+    @Environment(\.modelContext) private var modelContext
+
+    @Query(filter: #Predicate<Page> { $0.parent == nil && $0.trashedAt == nil }, sort: \Page.sortKey)
+    private var roots: [Page]
+
+    @Query(filter: #Predicate<Page> { $0.isFavorite && $0.trashedAt == nil }, sort: \Page.title)
+    private var favorites: [Page]
+
+    @Query(filter: #Predicate<Page> { $0.trashedAt == nil })
+    private var livePages: [Page]
+
+    @State private var searchText = ""
+    @State private var renaming: Page?
+    @State private var renameDraft = ""
+    @State private var moving: Page?
+
+    private var repository: PageRepository { PageRepository(context: modelContext) }
+
+    /// The pages others shared with this account, shown apart from its own.
+    private var sharedRoots: Set<UUID> { AccountSpaces.shared.current?.sync.sharedWithMeRoots ?? [] }
+
+    private var rootPages: [Page] {
+        let shared = sharedRoots
+        return roots.filter { $0.kind != .row && !shared.contains($0.uuid) }.sorted(by: Page.siblingOrder)
+    }
+
+    private var sharedPages: [Page] {
+        let shared = sharedRoots
+        guard !shared.isEmpty else { return [] }
+        return livePages.filter { shared.contains($0.uuid) }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    private var favoritePages: [Page] {
+        favorites.filter { $0.kind != .row }
+    }
+
+    private var query: String {
+        searchText.trimmingCharacters(in: .whitespaces)
+    }
+
+    private var searchResults: [Page] {
+        let query = query
+        return livePages
+            .filter { $0.kind != .row }
+            .filter { $0.title.localizedStandardContains(query) || $0.plainTextCache.localizedStandardContains(query) }
+            .sorted { $0.updatedAt > $1.updatedAt }
+    }
+
+    /// Rows push what they stand for; the tab never keeps a selection.
+    private var selection: Binding<SidebarItem?> {
+        Binding(get: { nil }, set: { item in
+            switch item {
+            case .page(let id): appModel.show(.page(id))
+            case .trash: appModel.show(.trash)
+            case .home, .today, .marketplace, nil: break
+            }
+        })
+    }
+
+    var body: some View {
+        List(selection: selection) {
+            if query.isEmpty {
+                library
+            } else {
+                results
+            }
+        }
+        .pullToSync()
+        // Sections as paper cards on the white page, like Today and the account.
+        .jfCardList()
+        .navigationTitle("Pages")
+        // Titles and text of every page.
+        .searchable(text: $searchText, prompt: Text("Search pages"))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    createPage(parent: nil)
+                } label: {
+                    Label("New Page", glyph: .plus, weight: GlyphStroke.bar)
+                }
+            }
+        }
+        .alert("Rename Page", isPresented: isRenaming) {
+            TextField("Untitled", text: $renameDraft)
+            Button("Rename") {
+                if let renaming { repository.rename(renaming, to: renameDraft) }
+                renaming = nil
+            }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        }
+        .sheet(item: $moving) { page in
+            MovePageSheet(page: page)
+        }
+        #if DEBUG
+        // Screenshots: `-search <text>` fills the search field.
+        .onAppear {
+            let arguments = ProcessInfo.processInfo.arguments
+            if let index = arguments.firstIndex(of: "-search"), index + 1 < arguments.count {
+                searchText = arguments[index + 1]
+            }
+        }
+        #endif
+    }
+
+    // MARK: - Library
+
+    @ViewBuilder
+    private var library: some View {
+        let rootPages = rootPages
+        let sharedPages = sharedPages
+        let favoritePages = favoritePages
+
+        if !favoritePages.isEmpty {
+            Section {
+                favoritesShelf(favoritePages)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            } header: {
+                SectionLabel("Favorites")
+            }
+        }
+
+        if rootPages.isEmpty && sharedPages.isEmpty {
+            Section {
+                PagesEmptyState { createPage(parent: nil) }
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+        } else if !rootPages.isEmpty {
+            Section {
+                PagesTree(pages: rootPages, actions: actions, arrival: favoritePages.isEmpty ? 0 : 2)
+            } header: {
+                SectionLabel("Pages")
+            }
+        }
+
+        if !sharedPages.isEmpty {
+            Section {
+                PagesTree(pages: sharedPages, actions: actions, showsOwner: true)
+            } header: {
+                SectionLabel("Shared with Me")
+            }
+        }
+
+        Section {
+            PagesTrashRow()
+                .tag(SidebarItem.trash)
+                .listRowBackground(Theme.paper)
+                .listRowInsets(PagesRowMetrics.insets)
+        }
+    }
+
+    /// Favorites side by side, like the pinned conversations in Jot.
+    private func favoritesShelf(_ pages: [Page]) -> some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: Theme.Space.s) {
+                ForEach(Array(pages.enumerated()), id: \.element.id) { index, page in
+                    Button {
+                        appModel.open(page)
+                    } label: {
+                        PagesFavoriteTile(page: page)
+                    }
+                    .buttonStyle(.pressableCard)
+                    .contextMenu { PageMenuItems(page: page, actions: actions) }
+                    .jfArrival(index, rise: 14)
+                }
+            }
+            .padding(.vertical, Theme.Space.xxs)
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+    }
+
+    // MARK: - Search
+
+    @ViewBuilder
+    private var results: some View {
+        let found = searchResults
+        let separatorInset = PagesRowMetrics.textInset(depth: 0)
+        Section {
+            if found.isEmpty {
+                Text("No results")
+                    .font(.jfSecondary)
+                    .foregroundStyle(Theme.graphite)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Theme.Space.xl)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+            ForEach(found) { page in
+                PagesRow(page: page, line: .path)
+                    .tag(SidebarItem.page(page.uuid))
+                    .contextMenu { PageMenuItems(page: page, actions: actions) }
+                    .listRowBackground(Theme.paper)
+                    .listRowInsets(PagesRowMetrics.insets)
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in separatorInset }
+            }
+        } header: {
+            if !found.isEmpty {
+                SectionLabel("Results")
+            }
+        }
+    }
+
+    // MARK: - Actions
+
+    private var actions: PageActions {
+        PageActions(
+            newSubpage: { createPage(parent: $0) },
+            rename: { page in
+                renameDraft = page.title
+                renaming = page
+            },
+            toggleFavorite: { page in
+                withAnimation(Theme.Motion.quick) { repository.setFavorite(page, !page.isFavorite) }
+            },
+            move: { moving = $0 },
+            duplicate: { page in
+                let copy = repository.duplicate(page, title: String(localized: "\(page.displayTitle) (copy)"))
+                appModel.open(copy)
+            },
+            trash: trash
+        )
+    }
+
+    private var isRenaming: Binding<Bool> {
+        Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })
+    }
+
+    private func createPage(parent: Page?) {
+        let page = repository.createPage(parent: parent)
+        if let parent { appModel.expandedPages.insert(parent.uuid) }
+        appModel.open(page)
+    }
+
+    private func trash(_ page: Page) {
+        // Leave the page if it (or an ancestor of it) is being trashed.
+        appModel.leave(pageIDs: page.subtreeIDs)
+        Sounds.delete()
+        withAnimation {
+            repository.trash(page)
+        }
+    }
+}

@@ -110,21 +110,8 @@ struct SidebarView: View {
                 .onChange(of: appModel.selection) { showsAccount = false }
                 .navigationTitle("Jotfolk")
         case .tab:
-            list
-                // Sections as paper cards, like Today.
-                .jfCardList()
-                .navigationTitle("Pages")
-                // Search lives here on iPhone: titles and text of every page.
-                .searchable(text: $searchText, prompt: Text("Search pages"))
-                #if DEBUG
-                // Screenshots: `-search <text>` fills the search field.
-                .onAppear {
-                    let arguments = ProcessInfo.processInfo.arguments
-                    if let index = arguments.firstIndex(of: "-search"), index + 1 < arguments.count {
-                        searchText = arguments[index + 1]
-                    }
-                }
-                #endif
+            // The iPhone Pages tab has its own screen, in Home's style (`PagesView`).
+            PagesView()
         }
     }
 
