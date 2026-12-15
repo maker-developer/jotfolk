@@ -1092,6 +1092,8 @@ private struct MessageView: View, Equatable {
     var onPractice: (_ onlyMissed: Bool) -> Void = { _ in }
     /// Which of this message's cards were undone.
     var undone: Set<UUID> = []
+    /// Whether the steps of a finished answer are open under it.
+    @State private var showsSteps = false
 
     /// What it shows; the actions never change what is drawn.
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -1100,110 +1102,176 @@ private struct MessageView: View, Equatable {
     }
 
     var body: some View {
-        switch message.role {
-        case .person:
-            VStack(alignment: .trailing, spacing: Theme.Space.xs) {
-                if !message.attachments.isEmpty {
-                    AttachmentStack(attachments: message.attachments)
-                }
-                PersonBubble(text: message.text, onEdit: { onEdit(message) })
+        Group {
+            switch message.role {
+            case .person: person
+            case .jot: jot
             }
-        case .jot:
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                // While Jot works its steps lead; once done they fold into the footer.
-                if !message.steps.isEmpty, message.isLive {
-                    StepsView(steps: message.steps, isLive: true, duration: duration, usage: message.usage)
-                }
-                if let plan = message.plan {
-                    PlanCard(plan: plan, isLive: message.isLive)
-                        .transition(.opacity)
-                }
-                if !message.text.isEmpty {
-                    JotText(text: message.text, isError: message.isError, isLive: message.isLive)
-                }
-                if let request = message.request {
-                    RequestRecord(
-                        request: request,
-                        outcome: message.outcome,
-                        reviewAccepted: message.reviewAccepted,
-                        studyResult: message.studyResult,
-                        studySaved: message.studySaved,
-                        isPractice: message.isPractice,
-                        canPractice: canPractice,
-                        onSaveCards: onSaveCards,
-                        onPractice: onPractice,
-                        onOpen: onOpen
-                    )
-                        .transition(.opacity)
-                }
-                if message.wasCut {
-                    Label {
-                        Text("Jot cut this answer short because it started repeating itself.")
-                    } icon: {
-                        GlyphIcon(.sparkle, size: Theme.Icon.s)
-                    }
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.graphite)
-                }
-                if message.wasStopped || canRetry {
-                    HStack(spacing: Theme.Space.l) {
-                        if message.wasStopped {
-                            Text("Stopped")
-                                .foregroundStyle(Theme.graphite)
-                        }
-                        if canRetry {
-                            Button(action: onRetry) {
-                                HStack(spacing: Theme.Space.xs) {
-                                    GlyphIcon(.sync, size: Theme.Icon.s, weight: 2)
-                                    Text("Try Again")
-                                }
-                                .foregroundStyle(Theme.accent)
-                                .contentShape(.rect)
-                            }
-                            .buttonStyle(.pressable)
-                            .transition(.opacity)
-                        }
-                    }
-                    .font(.jfLabel)
-                }
-                ForEach(message.changes) { change in
-                    ChangeCard(change: change, isUndone: undone.contains(change.id), onOpen: { onOpen(change.pageID) }, onUndo: { onUndo(change) })
-                        .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)).jfMotion())
-                }
-                if !message.sources.isEmpty, !message.isLive {
-                    SourceLinks(ids: message.sources, onOpen: onOpen)
-                        .transition(.opacity)
-                }
-                // One quiet line under the answer: Copy, then how much Jot did, which opens.
-                if !message.isLive, (!message.isError && !message.text.isEmpty) || !message.steps.isEmpty {
-                    HStack(alignment: .bottom, spacing: Theme.Space.l) {
-                        if !message.isError, !message.text.isEmpty {
-                            CopyButton(text: message.text)
-                        }
-                        if canAnswerAgain, !canRetry {
-                            Button(action: onAnswerAgain) {
-                                HStack(spacing: Theme.Space.xs) {
-                                    GlyphIcon(.sync, size: Theme.Icon.s, weight: 2)
-                                    Text("Answer Again")
-                                }
-                                .font(.jfLabel)
-                                .foregroundStyle(Theme.graphite)
-                                .contentShape(.rect)
-                            }
-                            .buttonStyle(.pressable)
-                            .accessibilityHint(Text("Replaces this answer with a new one"))
-                        }
-                        if !message.steps.isEmpty {
-                            StepsView(steps: message.steps, isLive: false, duration: duration, usage: message.usage)
-                        }
-                    }
-                    .transition(.opacity)
-                }
-            }
-            .animation(Theme.Motion.standard, value: message.changes.count)
-            .animation(Theme.Motion.standard, value: message.isLive)
-            .animation(Theme.Motion.quick, value: canRetry)
         }
+        // One comfortable column on wide windows (iPad, Mac); the phone is narrower anyway.
+        .frame(maxWidth: ChatInk.readingWidth, alignment: message.role == .person ? .trailing : .leading)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var person: some View {
+        VStack(alignment: .trailing, spacing: Theme.Space.xs) {
+            if !message.attachments.isEmpty {
+                SentAttachments(attachments: message.attachments)
+            }
+            PersonBubble(text: message.text, onEdit: { onEdit(message) })
+        }
+    }
+
+    private var jot: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            // Started, and nothing to show yet: three drops of ink until the first step or word.
+            if isWaitingForFirstWord {
+                InkDrops()
+                    .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
+            }
+            // While Jot works its steps lead; once done they fold into the line under the answer.
+            if !message.steps.isEmpty, message.isLive {
+                StepsView(steps: message.steps)
+                    .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
+            }
+            if let plan = message.plan {
+                PlanCard(plan: plan, isLive: message.isLive)
+                    .transition(.opacity)
+            }
+            if !message.text.isEmpty {
+                JotText(text: message.text, isError: message.isError, isLive: message.isLive)
+            }
+            if let request = message.request {
+                RequestRecord(
+                    request: request,
+                    outcome: message.outcome,
+                    reviewAccepted: message.reviewAccepted,
+                    studyResult: message.studyResult,
+                    studySaved: message.studySaved,
+                    isPractice: message.isPractice,
+                    canPractice: canPractice,
+                    onSaveCards: onSaveCards,
+                    onPractice: onPractice,
+                    onOpen: onOpen
+                )
+                    .transition(.opacity)
+            }
+            if message.wasCut {
+                Label {
+                    Text("Jot cut this answer short because it started repeating itself.")
+                } icon: {
+                    GlyphIcon(.sparkle, size: Theme.Icon.s)
+                }
+                .font(.jfLabel)
+                .foregroundStyle(Theme.graphite)
+            }
+            if message.wasStopped || canRetry {
+                stopLine
+            }
+            ForEach(message.changes) { change in
+                ChangeCard(
+                    change: change,
+                    isUndone: undone.contains(change.id),
+                    isFresh: message.isLive,
+                    onOpen: { onOpen(change.pageID) },
+                    onUndo: { onUndo(change) }
+                )
+                .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)).combined(with: .offset(y: 6)).jfMotion())
+            }
+            if !message.sources.isEmpty, !message.isLive {
+                SourceLinks(ids: message.sources, onOpen: onOpen)
+                    .transition(.opacity)
+            }
+            if showsFooter {
+                footer
+                    .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
+            }
+        }
+        .animation(Theme.Motion.standard, value: message.changes.count)
+        .animation(Theme.Motion.standard, value: message.isLive)
+        .animation(Theme.Motion.quick, value: isWaitingForFirstWord)
+        .animation(Theme.Motion.quick, value: canRetry)
+    }
+
+    /// Jot has started but has nothing to show yet: no step, plan, word or question.
+    private var isWaitingForFirstWord: Bool {
+        message.isLive && message.text.isEmpty && message.steps.isEmpty && message.plan == nil
+            && message.request == nil && message.changes.isEmpty
+    }
+
+    /// One quiet line under a finished answer.
+    private var showsFooter: Bool {
+        !message.isLive && ((!message.isError && !message.text.isEmpty) || !message.steps.isEmpty)
+    }
+
+    /// "Stopped", and Try Again on the last answer when it can run again.
+    private var stopLine: some View {
+        HStack(spacing: Theme.Space.m) {
+            if message.wasStopped {
+                HStack(spacing: Theme.Space.xs + 2) {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(Theme.graphite)
+                        .frame(width: 9, height: 9)
+                    Text("Stopped")
+                }
+                .foregroundStyle(Theme.graphite)
+                .accessibilityElement(children: .combine)
+            }
+            if canRetry {
+                Button(action: onRetry) {
+                    HStack(spacing: Theme.Space.xs) {
+                        GlyphIcon(.sync, size: Theme.Icon.s, weight: 2)
+                        Text("Try Again")
+                    }
+                    .font(.jfLabel.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, Theme.Space.m)
+                    .frame(height: 28)
+                    .background(Theme.accent.opacity(0.1), in: .capsule)
+                    .contentShape(.capsule)
+                }
+                .buttonStyle(.pressable)
+                .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.9, anchor: .leading)).jfMotion())
+            }
+        }
+        .font(.jfLabel)
+    }
+
+    /// Under the answer: Jot's mark, Copy, Share and Answer Again as quiet icons, and on the
+    /// right how much Jot did, which opens its steps below.
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack(spacing: Theme.Space.xxs) {
+                JotMark()
+                    .padding(.trailing, Theme.Space.xs)
+                if !message.isError, !message.text.isEmpty {
+                    CopyButton(text: message.text)
+                    ShareLink(item: BackgroundAnswer.plainText(of: message.text)) {
+                        AnswerIconLabel(glyph: .share)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(Text("Share"))
+                }
+                if canAnswerAgain, !canRetry {
+                    Button(action: onAnswerAgain) {
+                        AnswerIconLabel(glyph: .sync)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(Text("Answer Again"))
+                    .accessibilityHint(Text("Replaces this answer with a new one"))
+                }
+                Spacer(minLength: Theme.Space.s)
+                if !message.steps.isEmpty {
+                    StepsSummary(steps: message.steps, duration: duration, usage: message.usage, isExpanded: $showsSteps)
+                }
+            }
+            if showsSteps, !message.steps.isEmpty {
+                StepsView(steps: message.steps)
+                    .padding(.top, Theme.Space.xxs)
+                    .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
+            }
+        }
+        .animation(Theme.Motion.quick, value: showsSteps)
     }
 
     /// How long Jot took, once it is done.
@@ -1213,16 +1281,19 @@ private struct MessageView: View, Equatable {
     }
 }
 
-/// Copies an answer as plain text, and says so for a moment.
+/// Copies an answer as plain text: the icon turns into a check drawn in ink, and "Copied"
+/// shows beside it for a moment.
 private struct CopyButton: View {
     let text: String
     @State private var didCopy = false
+    @State private var copies = 0
     @State private var resetTask: Task<Void, Never>?
 
     var body: some View {
         Button {
             Clipboard.copy(BackgroundAnswer.plainText(of: text))
             didCopy = true
+            copies += 1
             resetTask?.cancel()
             resetTask = Task {
                 try? await Task.sleep(for: .seconds(1.6))
@@ -1230,19 +1301,33 @@ private struct CopyButton: View {
                 didCopy = false
             }
         } label: {
-            HStack(spacing: Theme.Space.xs) {
-                GlyphIcon(didCopy ? .check : .copy, size: Theme.Icon.s, weight: 2)
-                    .contentTransition(.opacity)
-                Text(didCopy ? "Copied" : "Copy")
-                    .contentTransition(.opacity)
+            HStack(spacing: Theme.Space.xxs) {
+                ZStack {
+                    if didCopy {
+                        InkGlyph(.check, size: Theme.Icon.s, weight: 2.2, delay: 0, trigger: copies)
+                            .foregroundStyle(InkPaint.sage.rim)
+                            .transition(.opacity)
+                    } else {
+                        GlyphIcon(.copy, size: Theme.Icon.s, weight: 1.9)
+                            .foregroundStyle(Theme.graphite)
+                            .transition(.opacity)
+                    }
+                }
+                .frame(width: 32, height: 32)
+                if didCopy {
+                    Text("Copied")
+                        .font(.jfLabel)
+                        .foregroundStyle(InkPaint.sage.rim)
+                        .padding(.trailing, Theme.Space.s)
+                        .transition(AnyTransition.opacity.combined(with: .offset(x: -4)).jfMotion())
+                }
             }
-            .font(.jfLabel)
-            .foregroundStyle(Theme.graphite)
-            .contentShape(.rect)
+            .contentShape(.capsule)
         }
         .buttonStyle(.pressable)
         .animation(Theme.Motion.quick, value: didCopy)
         .sensoryFeedback(.jfSuccess, trigger: didCopy) { _, copied in copied }
+        .accessibilityLabel(didCopy ? Text("Copied") : Text("Copy"))
     }
 }
 
@@ -1257,47 +1342,65 @@ enum Clipboard {
     }
 }
 
-/// Jot's real steps while it works: thinking (with the headline of its thinking), the tools it
-/// calls, writing. Once the answer is done they fold into one quiet line that opens again.
+/// Jot's real steps: thinking (with the headline of its thinking), the tools it calls, writing.
+/// A thin line ties them together, like a thread down the margin. Shown while Jot works, and
+/// again under a finished answer when its summary is opened.
 private struct StepsView: View {
     let steps: [AssistantModel.Step]
-    let isLive: Bool
-    var duration: Duration?
-    /// Tokens the answer used, when the service said.
-    var usage: TokenUsage?
-    @State private var isExpanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            if isLive || isExpanded {
-                ForEach(steps) { step in
-                    StepRow(step: step)
-                        .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
-                }
+            ForEach(steps) { step in
+                StepRow(step: step)
+                    .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
             }
-            if !isLive {
-                Button {
-                    isExpanded.toggle()
-                } label: {
-                    HStack(spacing: Theme.Space.xs) {
-                        Text(summary)
-                        GlyphIcon(.chevronDown, size: Theme.Icon.s)
-                            .rotationEffect(.degrees(isExpanded ? 180 : 0))
-                    }
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.graphite)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.pressable)
-                .transition(.opacity)
+        }
+        .background(alignment: .topLeading) {
+            if steps.count > 1 {
+                Rectangle()
+                    .fill(Theme.line)
+                    .frame(width: 1)
+                    .padding(.top, 17)
+                    .padding(.bottom, 9)
+                    .padding(.leading, 7.5)
+                    .transition(.opacity)
             }
         }
         .animation(Theme.Motion.quick, value: steps)
-        .animation(Theme.Motion.quick, value: isLive)
-        .animation(Theme.Motion.quick, value: isExpanded)
+    }
+}
+
+/// "2 steps · 4s · 1.2K tokens" on a soft capsule: how much Jot did, how long it took and what
+/// it used. A tap opens the steps under the answer.
+private struct StepsSummary: View {
+    let steps: [AssistantModel.Step]
+    var duration: Duration?
+    /// Tokens the answer used, when the service said.
+    var usage: TokenUsage?
+    @Binding var isExpanded: Bool
+
+    var body: some View {
+        Button {
+            isExpanded.toggle()
+        } label: {
+            HStack(spacing: Theme.Space.xs) {
+                Text(summary)
+                    .lineLimit(1)
+                GlyphIcon(.chevronDown, size: Theme.Icon.xs, weight: 2)
+                    .rotationEffect(.degrees(isExpanded ? 180 : 0))
+            }
+            .font(.jfLabel)
+            .foregroundStyle(Theme.graphite)
+            .padding(.horizontal, Theme.Space.s + 2)
+            .frame(height: 24)
+            .background(ChatInk.bubble, in: .capsule)
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.pressable)
+        .sensoryFeedback(.jfSelect, trigger: isExpanded)
+        .accessibilityValue(isExpanded ? Text("Expanded") : Text("Collapsed"))
     }
 
-    /// "2 steps · 4s · 1.2K tokens": how much Jot did, how long it took and what it used.
     private var summary: String {
         var parts = [steps.count == 1 ? String(localized: "1 step") : String(localized: "\(steps.count) steps")]
         if let duration { parts.append(duration.formatted(.units(allowed: [.minutes, .seconds], width: .narrow))) }
@@ -1311,25 +1414,28 @@ private struct StepRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.s) {
+        HStack(alignment: .top, spacing: Theme.Space.s + 2) {
             ZStack {
                 if step.isDone {
-                    InkGlyph(.check, size: Theme.Icon.s, weight: 1.8, delay: 0)
+                    InkGlyph(.check, size: Theme.Icon.s, weight: 2, delay: 0)
+                        .foregroundStyle(InkPaint.sage.rim)
                         .transition(.opacity)
                 } else {
-                    ThinkingCube(size: 13)
+                    ThinkingCube(size: 11)
                         .foregroundStyle(Theme.ink2)
                         .transition(.opacity)
                 }
             }
             .frame(width: 16, height: 18)
+            // Covers the thread behind it, so the line runs between the marks, not through them.
+            .background(Theme.page)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(step.title)
                     .font(.jfSecondary)
                     .foregroundStyle(step.isDone ? Theme.graphite : Theme.ink2)
                     .lineLimit(1)
                     .modifier(Shimmer(isActive: !step.isDone && !reduceMotion))
-                    .animatedStrikethrough(step.isDone, color: Theme.graphite.opacity(0.6))
+                    .animatedStrikethrough(step.isDone, color: Theme.graphite.opacity(0.5))
                 if let detail = step.detail, !detail.isEmpty, !step.isDone {
                     Text(detail)
                         .font(.jfLabel)
@@ -1432,7 +1538,8 @@ private struct VoiceBars: View {
     }
 }
 
-/// The person's words: a soft gray block on the right.
+/// The person's words: a soft gray bubble on the right, its corner nearest the field a little
+/// tighter.
 private struct PersonBubble: View {
     let text: String
     /// Puts the words back in the field to change and send again. `nil` for the sample.
@@ -1444,11 +1551,12 @@ private struct PersonBubble: View {
             Text(text)
                 .font(.jfBody)
                 .foregroundStyle(Theme.ink)
-                .padding(.horizontal, Theme.Space.m)
+                .lineSpacing(2)
+                .padding(.horizontal, Theme.Space.m + 2)
                 .padding(.vertical, Theme.Space.s + Theme.Space.xxs)
-                .background(Theme.well, in: .rect(cornerRadius: Theme.Radius.card))
+                .background(ChatInk.bubble, in: ChatBubbleShape())
                 #if os(iOS)
-                .contentShape(.contextMenuPreview, .rect(cornerRadius: Theme.Radius.card))
+                .contentShape(.contextMenuPreview, ChatBubbleShape())
                 #endif
                 .contextMenu {
                     if let onEdit {
@@ -1503,9 +1611,12 @@ private struct JotText: View {
             Text(Self.inline(line)).fontWeight(.semibold)
                 .textRenderer(FreshInk(isOn: isFresh))
         case .bullet(let line, let level):
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                Text(verbatim: level == 0 ? "•" : "◦")
-                    .foregroundStyle(Theme.graphite)
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s + 2) {
+                // A round dot of ink, set on the line's baseline by the bullet it stands in for.
+                Text(verbatim: "•")
+                    .hidden()
+                    .overlay { BulletDot(isHollow: level > 0) }
+                    .accessibilityHidden(true)
                 Text(Self.inline(line))
                     .textRenderer(FreshInk(isOn: isFresh))
             }
@@ -1525,8 +1636,9 @@ private struct JotText: View {
             CodeBlock(code: code, language: language)
         case .quote(let line):
             HStack(alignment: .top, spacing: Theme.Space.m) {
+                // A stroke of Jot's peach down the margin.
                 Capsule()
-                    .fill(Theme.line)
+                    .fill(InkPaint.peach.fill.opacity(0.85))
                     .frame(width: 3)
                 Text(Self.inline(line))
                     .foregroundStyle(Theme.ink2)
@@ -1571,9 +1683,9 @@ private struct AnswerTable: View {
                     }
                 }
             }
-            .clipShape(.rect(cornerRadius: Theme.Radius.control))
+            .clipShape(.rect(cornerRadius: Theme.Radius.control + 2, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line, lineWidth: 1)
+                RoundedRectangle(cornerRadius: Theme.Radius.control + 2, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75)
             }
         }
         .scrollIndicators(.hidden)
@@ -1771,7 +1883,7 @@ private struct CodeBlock: View {
                             .contentTransition(.opacity)
                     }
                     .font(.jfLabel)
-                    .foregroundStyle(didCopy ? Theme.accent : Theme.graphite)
+                    .foregroundStyle(didCopy ? InkPaint.sage.rim : Theme.graphite)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.pressable)
@@ -1792,31 +1904,43 @@ private struct CodeBlock: View {
             }
             .scrollIndicators(.hidden)
         }
-        .background(Theme.well.opacity(0.6), in: .rect(cornerRadius: Theme.Radius.control + 2, style: .continuous))
+        .background(ChatInk.bubble.opacity(0.8), in: .rect(cornerRadius: Theme.Radius.control + 2, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.Radius.control + 2, style: .continuous)
+                .strokeBorder(Theme.line, lineWidth: 0.75)
+        }
         .animation(Theme.Motion.quick, value: didCopy)
     }
 }
 
-/// What Jot created, with Open and Undo.
+/// What Jot created, with Open and Undo: its icon on a patch of paint in the color of what it
+/// touched. Arriving while Jot answers, the paint blooms in; undone, it drains to gray.
 private struct ChangeCard: View {
     let change: AssistantChange
     var isUndone = false
     /// The sample card in the example conversation: drawn the same, but does nothing.
     var isSample = false
+    /// Just made, while Jot is still answering.
+    var isFresh = false
     var onOpen: () -> Void = {}
     var onUndo: () -> Void = {}
     @State private var isShowingEdit = false
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
-            GlyphIcon(glyph, size: Theme.Icon.m)
-                .foregroundStyle(Theme.graphite)
-                .padding(.top, 1)
+            InkBadge(
+                paint: change.kind.inkPaint,
+                glyph: glyph,
+                variant: Int(change.pageID.uuid.0) % 3,
+                isFaded: isUndone,
+                isFresh: isFresh
+            )
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(headline)
-                    .font(.jfSecondary.weight(.medium))
+                    .font(.jfSecondary.weight(.semibold))
                     .foregroundStyle(isUndone ? Theme.graphite : Theme.ink)
-                    .strikethrough(isUndone)
+                    .animatedStrikethrough(isUndone)
+                    .fixedSize(horizontal: false, vertical: true)
                 if !subtitle.isEmpty {
                     Text(subtitle)
                         .font(.jfSecondary)
@@ -1824,38 +1948,80 @@ private struct ChangeCard: View {
                         .lineLimit(2)
                 }
                 if isUndone {
-                    Text("Undone")
-                        .font(.jfLabel)
-                        .foregroundStyle(Theme.graphite)
-                        .padding(.top, Theme.Space.xxs)
-                } else {
-                    HStack(spacing: Theme.Space.l) {
-                        if change.kind != .trashedPage {
-                            Button("Open", action: onOpen)
-                                .foregroundStyle(Theme.accent)
-                        }
-                        if change.kind == .editedPage, change.edit != nil {
-                            Button("See Changes") { isShowingEdit = true }
-                                .foregroundStyle(Theme.ink)
-                        }
-                        Button("Undo", action: onUndo)
-                            .foregroundStyle(Theme.graphite)
+                    HStack(spacing: Theme.Space.xs) {
+                        GlyphIcon(.undo, size: Theme.Icon.xs, weight: 2)
+                        Text("Undone")
                     }
-                    .font(.jfSecondary.weight(.medium))
-                    .buttonStyle(.pressable)
-                    .disabled(isSample)
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
                     .padding(.top, Theme.Space.xs)
+                    .transition(AnyTransition.opacity.combined(with: .offset(y: 3)).jfMotion())
+                } else {
+                    // All three side by side when they fit; on a narrow phone Undo keeps only its icon.
+                    ViewThatFits(in: .horizontal) {
+                        actions(compactUndo: false)
+                        actions(compactUndo: true)
+                    }
+                    .padding(.top, Theme.Space.s)
+                    .transition(.opacity)
                 }
             }
+            .padding(.top, 1)
             Spacer(minLength: 0)
         }
         .padding(Theme.Space.m)
-        .jfCard(radius: Theme.Radius.control)
+        .jfCard(radius: Theme.Radius.card)
+        .opacity(isUndone ? 0.85 : 1)
+        .animation(Theme.Motion.standard, value: isUndone)
         .sheet(isPresented: $isShowingEdit) {
             if let edit = change.edit {
                 PageEditSheet(title: change.pageTitle, edit: edit)
             }
         }
+    }
+
+    private func actions(compactUndo: Bool) -> some View {
+        HStack(spacing: Theme.Space.s) {
+            if change.kind != .trashedPage {
+                Button(action: onOpen) {
+                    Text("Open")
+                        .font(.jfSecondary.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .padding(.horizontal, Theme.Space.m + 2)
+                        .frame(height: 30)
+                        .background(Theme.accent.opacity(0.1), in: .capsule)
+                        .contentShape(.capsule)
+                }
+            }
+            if change.kind == .editedPage, change.edit != nil {
+                Button { isShowingEdit = true } label: {
+                    Text("See Changes")
+                        .font(.jfSecondary.weight(.medium))
+                        .foregroundStyle(Theme.ink2)
+                        .padding(.horizontal, Theme.Space.m)
+                        .frame(height: 30)
+                        .overlay(Capsule().strokeBorder(Theme.line, lineWidth: 0.75))
+                        .contentShape(.capsule)
+                }
+            }
+            Button(action: onUndo) {
+                HStack(spacing: Theme.Space.xs) {
+                    GlyphIcon(.undo, size: Theme.Icon.s, weight: 2)
+                    if !compactUndo {
+                        Text("Undo")
+                    }
+                }
+                .font(.jfSecondary.weight(.medium))
+                .foregroundStyle(Theme.graphite)
+                .padding(.horizontal, Theme.Space.s)
+                .frame(height: 30)
+                .contentShape(.capsule)
+            }
+            .accessibilityLabel(Text("Undo"))
+        }
+        .buttonStyle(.pressable)
+        .disabled(isSample)
+        .fixedSize()
     }
 
     private var glyph: Glyph {
@@ -1930,7 +2096,7 @@ private struct ChangeCard: View {
     }
 }
 
-/// The pages Jot read to answer.
+/// The pages Jot read to answer: soft capsules with each page's own icon, that open it.
 private struct SourceLinks: View {
     let ids: [UUID]
     let onOpen: (UUID) -> Void
@@ -1939,25 +2105,33 @@ private struct SourceLinks: View {
     var body: some View {
         let found = ids.compactMap { id in pages.first { $0.uuid == id } }
         if !found.isEmpty {
-            HStack(spacing: Theme.Space.s) {
-                ForEach(found.prefix(3)) { page in
-                    Button {
-                        onOpen(page.uuid)
-                    } label: {
-                        HStack(spacing: Theme.Space.xs) {
-                            GlyphIcon(.fileText, size: Theme.Icon.s)
-                            Text(page.title.isEmpty ? String(localized: "Untitled") : page.title)
-                                .lineLimit(1)
+            ScrollView(.horizontal) {
+                HStack(spacing: Theme.Space.s) {
+                    ForEach(found.prefix(3)) { page in
+                        Button {
+                            onOpen(page.uuid)
+                        } label: {
+                            HStack(spacing: Theme.Space.xs + 2) {
+                                PageIconView(page.icon, size: Theme.Icon.s)
+                                    .foregroundStyle(InkPaint.sky.rim)
+                                Text(page.title.isEmpty ? String(localized: "Untitled") : page.title)
+                                    .lineLimit(1)
+                            }
+                            .font(.jfLabel)
+                            .foregroundStyle(Theme.ink2)
+                            .padding(.horizontal, Theme.Space.s + 2)
+                            .frame(height: 28)
+                            .frame(maxWidth: 200)
+                            .background(ChatInk.bubble, in: .capsule)
+                            .contentShape(.capsule)
                         }
-                        .font(.jfLabel)
-                        .foregroundStyle(Theme.graphite)
-                        .padding(.horizontal, Theme.Space.s)
-                        .padding(.vertical, Theme.Space.xs)
-                        .background(Theme.paper, in: .capsule)
+                        .buttonStyle(.pressable)
                     }
-                    .buttonStyle(.pressable)
                 }
             }
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
     }
 }
@@ -2009,7 +2183,7 @@ private struct ExampleConversation: View {
                 ChangeCard(change: Self.sampleTask, isSample: true)
             }
             VStack(alignment: .trailing, spacing: Theme.Space.xs) {
-                AttachmentStack(attachments: [AssistantModel.Attachment(id: UUID(), name: "Tema 5 · Fisiología renal", kind: .pdf, pages: 42)])
+                SentAttachments(attachments: [AssistantModel.Attachment(id: UUID(), name: "Tema 5 · Fisiología renal", kind: .pdf, pages: 42)])
                 PersonBubble(text: "Hazme una guía de estudio")
             }
             VStack(alignment: .leading, spacing: Theme.Space.m) {
