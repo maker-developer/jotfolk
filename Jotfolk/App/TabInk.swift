@@ -137,22 +137,22 @@ enum TabInkArt {
 
     // MARK: Shapes
 
-    private enum Shape {
+    private enum Mark {
         /// A Glyphfolk outline on the 24 x 24 grid, stroked like the bar's icons.
         case outline(Path)
         /// A drawing that fills the canvas (the cat).
         case picture(CGImage)
     }
 
-    private static func drawingFor(_ tab: AppTab, progress t: CGFloat) -> Shape? {
+    private static func drawingFor(_ tab: AppTab, progress t: CGFloat) -> Mark? {
         switch tab {
-        case .home: return Shape.outline(Glyph.home.outline)
-        case .today: return Shape.outline(Glyph.calendarCheck.outline)
-        case .pages: return Shape.outline(Glyph.fileText.outline)
-        case .marketplace: return Shape.outline(Glyph.store.outline)
+        case .home: return Mark.outline(Glyph.home.outline)
+        case .today: return Mark.outline(Glyph.calendarCheck.outline)
+        case .pages: return Mark.outline(Glyph.fileText.outline)
+        case .marketplace: return Mark.outline(Glyph.store.outline)
         case .jot:
             guard let image = cat(t < 0.55 ? .idle : .happy) else { return nil }
-            return Shape.picture(image)
+            return Mark.picture(image)
         }
     }
 
@@ -278,7 +278,7 @@ enum TabInkArt {
     }
 
     /// Draws the shape filled with `paint`, seen through `mask` (its alpha keeps the ink).
-    private static func layer(_ context: CGContext, shape: Shape, trim: CGFloat = 1,
+    private static func layer(_ context: CGContext, shape: Mark, trim: CGFloat = 1,
                               paint: (CGContext) -> Void, mask: ((CGContext) -> Void)? = nil) {
         guard trim > 0 else { return }
         context.beginTransparencyLayer(auxiliaryInfo: nil)
@@ -295,7 +295,7 @@ enum TabInkArt {
     }
 
     /// The shape in black, so a blend can color it.
-    private static func stamp(_ shape: Shape, in context: CGContext, trim: CGFloat) {
+    private static func stamp(_ shape: Mark, in context: CGContext, trim: CGFloat) {
         switch shape {
         case .outline(let path):
             let drawn = trim >= 1 ? path : path.trimmedPath(from: 0, to: trim)
