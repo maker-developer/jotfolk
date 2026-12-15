@@ -131,6 +131,11 @@ struct RootView: View {
         .onChange(of: appModel.pendingPageID) { openPendingPage() }
         // A link to a shared page (jotfolk://share/<token>): join it and open it.
         .onOpenURL { url in
+            // A page an AI app cited (`jotfolk://page/<id>`, see Connect AI).
+            if let id = AIConnectionsAPI.pageID(in: url) {
+                appModel.pendingPageID = id
+                return
+            }
             guard let token = SharingAPI.token(in: url) else { return }
             Task { joinFailure = await SharingClient.join(token: token, appModel: appModel) }
         }

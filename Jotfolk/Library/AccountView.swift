@@ -21,6 +21,7 @@ struct AccountView: View {
     @State private var isConfirmingSignOut = false
     @State private var showsDeleteAccount = false
     @State private var showsImport = false
+    @State private var showsConnectAI = false
     @State private var isRestoring = false
     @State private var notificationsAllowed: Bool?
     /// The name as last sent to the account.
@@ -51,6 +52,13 @@ struct AccountView: View {
                         Button { showsJotSettings = true } label: {
                             AccountRow(title: Text(verbatim: "Jot"), subtitle: Text("Conversations and usage"), opens: true) {
                                 AccountBadge(.peach) { JotCat.image(size: Theme.Icon.m) }
+                            }
+                        }
+                        .buttonStyle(.pressableRow)
+
+                        Button { showsConnectAI = true } label: {
+                            AccountRow(title: Text("Connect AI"), subtitle: Text("Claude, ChatGPT and other apps"), opens: true) {
+                                AccountBadge(.link, .sky)
                             }
                         }
                         .buttonStyle(.pressableRow)
@@ -181,6 +189,11 @@ struct AccountView: View {
             }
             .sheet(isPresented: $showsJotSettings) { JotDetailsSheet(showsConversation: false) }
             .sheet(isPresented: $showsImport) { ImportPagesSheet() }
+            .sheet(isPresented: $showsConnectAI) { ConnectAISheet() }
+            #if DEBUG
+            // Screenshots: `-aiDemo` opens Connect AI with sample links.
+            .onAppear { if ConnectAISheet.isDemo { showsConnectAI = true } }
+            #endif
             .sheet(isPresented: $showsDeleteAccount) { DeleteAccountSheet() }
             .confirmationDialog("Sign out of Jotfolk?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
                 Button("Sign Out", role: .destructive) {

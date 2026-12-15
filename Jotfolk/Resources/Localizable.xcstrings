@@ -10468,6 +10468,286 @@
           }
         }
       }
+    },
+    "Connect AI": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conectar con IA"
+          }
+        }
+      }
+    },
+    "Claude, ChatGPT and other apps": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude, ChatGPT y otras apps"
+          }
+        }
+      }
+    },
+    "Sign in to connect AI apps to your pages.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión para conectar apps de IA a tus páginas."
+          }
+        }
+      }
+    },
+    "Remove the link for %@?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Quitar el enlace de %@?"
+          }
+        }
+      }
+    },
+    "Remove Link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar enlace"
+          }
+        }
+      }
+    },
+    "The app won't be able to read your pages anymore.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La app ya no podrá leer tus páginas."
+          }
+        }
+      }
+    },
+    "Let Claude, ChatGPT or another AI app search and read your pages and to-dos. It can't change anything.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deja que Claude, ChatGPT u otra app de IA busque y lea tus páginas y tareas. No puede cambiar nada."
+          }
+        }
+      }
+    },
+    "New Link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevo enlace"
+          }
+        }
+      }
+    },
+    "You have %lld links. Remove one to make another.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tienes %lld enlaces. Quita uno para crear otro."
+          }
+        }
+      }
+    },
+    "Your Link for %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu enlace para %@"
+          }
+        }
+      }
+    },
+    "Anyone with this link can read your pages. It's shown only now; if you lose it, make a new one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quien tenga este enlace puede leer tus páginas. Solo se muestra ahora; si lo pierdes, crea otro."
+          }
+        }
+      }
+    },
+    "In %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En %@"
+          }
+        }
+      }
+    },
+    "Links": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlaces"
+          }
+        }
+      }
+    },
+    "Remove %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar %@"
+          }
+        }
+      }
+    },
+    "Not used yet · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin usar todavía · %@"
+          }
+        }
+      }
+    },
+    "Used %@ · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usado %@ · %@"
+          }
+        }
+      }
+    },
+    "Another App": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otra app"
+          }
+        }
+      }
+    },
+    "As a custom connector": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como conector personalizado"
+          }
+        }
+      }
+    },
+    "As a connector, in developer mode": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como conector, en modo desarrollador"
+          }
+        }
+      }
+    },
+    "Any app that takes an MCP server": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquier app que acepte un servidor MCP"
+          }
+        }
+      }
+    },
+    "Open **Settings → Connectors** in Claude.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En Claude, abre **Ajustes → Conectores**."
+          }
+        }
+      }
+    },
+    "Choose **Add custom connector** and give it a name, like Jotfolk.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige **Añadir conector personalizado** y ponle un nombre, como Jotfolk."
+          }
+        }
+      }
+    },
+    "Paste the link as its URL and choose **Add**.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega el enlace como URL y elige **Añadir**."
+          }
+        }
+      }
+    },
+    "Open **Settings → Apps & Connectors → Advanced** in ChatGPT and turn on **Developer mode**.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En ChatGPT, abre **Ajustes → Apps y conectores → Avanzado** y activa el **Modo desarrollador**."
+          }
+        }
+      }
+    },
+    "Back in **Apps & Connectors**, choose **Create**.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De vuelta en **Apps y conectores**, elige **Crear**."
+          }
+        }
+      }
+    },
+    "Paste the link as its URL, choose **No authentication** and create it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega el enlace como URL, elige **Sin autenticación** y créalo."
+          }
+        }
+      }
+    },
+    "Add a remote MCP server in the app.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade un servidor MCP remoto en la app."
+          }
+        }
+      }
+    },
+    "Paste the link as its URL. It uses Streamable HTTP and needs no sign-in.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega el enlace como URL. Usa HTTP transmisible y no pide iniciar sesión."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
