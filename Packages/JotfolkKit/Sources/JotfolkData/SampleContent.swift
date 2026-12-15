@@ -480,6 +480,7 @@ public enum SampleContent {
 
     /// The roadmap's people: three teammates, and the account itself in place of "Equipo"
     /// (so "Mine" has something to show).
+    @MainActor
     private static func samplePeople(me: (id: String, name: String)?) -> [(sample: String, id: String, name: String)] {
         let mine = me.map { (id: People.id($0.id), name: $0.name.trimmingCharacters(in: .whitespaces)) }
         return [
@@ -491,6 +492,7 @@ public enum SampleContent {
     }
 
     /// A list of the rows assigned to whoever looks at it.
+    @MainActor
     private static func addMineView(to tasks: Database, owner: PropertyDefinition, repository: PageRepository) {
         let mine = repository.addView("Mis tareas", type: .list, to: tasks)
         var config = mine.settings
