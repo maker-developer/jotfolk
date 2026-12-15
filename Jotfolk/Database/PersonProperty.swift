@@ -74,7 +74,7 @@ struct PersonAvatar: View {
 
     var body: some View {
         Text(verbatim: People.initials(option.name))
-            .font(.system(size: size * 0.42, weight: .semibold, design: .rounded))
+            .font(.system(size: size * 0.46, weight: .bold, design: .rounded))
             .foregroundStyle(option.color.text)
             .frame(width: size, height: size)
             .background(option.color.fill, in: .circle)
@@ -89,7 +89,7 @@ struct PersonChip: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.xs + 2) {
-            PersonAvatar(option: option, size: compact ? 18 : 22)
+            PersonAvatar(option: option, size: compact ? 20 : 24)
             Text(option.name)
                 .font(compact ? .jfLabel : .jfBody)
                 .foregroundStyle(Theme.ink)
@@ -107,7 +107,7 @@ struct PeopleStack: View {
         if people.count == 1, let only = people.first {
             PersonChip(option: only, compact: compact)
         } else {
-            let size: CGFloat = compact ? 18 : 22
+            let size: CGFloat = compact ? 20 : 24
             HStack(spacing: -size * 0.3) {
                 ForEach(people.prefix(4)) { person in
                     PersonAvatar(option: person, size: size)

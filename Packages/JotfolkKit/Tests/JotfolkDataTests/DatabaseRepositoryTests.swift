@@ -18,6 +18,7 @@ struct DatabaseRepositoryTests {
     /// person property, with a "Mis tareas" view, and the account takes the "Equipo" task.
     @Test func roadmapOwnersBecomePeople() throws {
         SampleContent.seedRoadmap(using: repository, today: .now)
+        SampleContent.seedTemplates(using: repository)
         let page = try #require(repository.page(with: SampleContent.IDs.roadmap))
         let tasks = try #require(page.orderedBlocks.first { $0.type == .databaseEmbed }?.linkedPageID.flatMap(repository.page(with:))?.database)
         let owner = try #require(tasks.orderedProperties.first { $0.name == "Responsable" })
@@ -33,6 +34,11 @@ struct DatabaseRepositoryTests {
             repository.setValue(CellValue(text: name == "Tú" ? "Equipo" : name), for: owner, in: row)
         }
         tasks.orderedViews.filter { $0.name == "Mis tareas" }.forEach(repository.deleteView)
+        let lucia = try #require(tasks.orderedViews.first { $0.name == "De Lucía" })
+        #expect(lucia.settings.filters.first?.optionID == "sample-lucia")
+        var config = lucia.settings
+        config.filters[0].optionID = nil
+        repository.setSettings(config, of: lucia)
 
         SampleContent.seedPeople(using: repository, me: ("ABC-123", "Rosa"))
         #expect(owner.type == .person)
@@ -40,6 +46,11 @@ struct DatabaseRepositoryTests {
         let launch = try #require(tasks.liveRows.first { $0.title == "Lanzamiento" })
         #expect(repository.value(of: owner.uuid, in: launch).optionIDs == ["abc-123"])
         #expect(tasks.orderedViews.contains { $0.name == "Mis tareas" })
+        // "De Lucía" filtered her name as words: now it picks her.
+        #expect(lucia.settings.filters.first?.optionID == "sample-lucia")
+        #expect(repository.rows(of: tasks, in: lucia).allSatisfy { row in
+            repository.value(of: owner.uuid, in: row).optionIDs == ["sample-lucia"]
+        })
     }
 
     /// Someone's own words in the column stop the change: nothing of theirs is rewritten.

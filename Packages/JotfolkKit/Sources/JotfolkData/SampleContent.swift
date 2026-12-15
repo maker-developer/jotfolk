@@ -522,6 +522,19 @@ public enum SampleContent {
         for (row, text) in zip(rows, texts) {
             repository.setValue(CellValue(optionIDs: people.filter { $0.sample == text }.map(\.id)), for: owner, in: row)
         }
+        // Views that filtered the names as words ("De Lucía") now pick the person.
+        for view in tasks.orderedViews {
+            var config = view.settings
+            func pick(_ filter: inout ViewFilter) {
+                guard filter.property == owner.uuid, filter.optionID == nil else { return }
+                filter.optionID = people.first { $0.sample == filter.text.trimmingCharacters(in: .whitespaces) }?.id
+            }
+            for index in config.filters.indices { pick(&config.filters[index]) }
+            for group in (config.filterGroups ?? []).indices {
+                for index in config.filterGroups![group].filters.indices { pick(&config.filterGroups![group].filters[index]) }
+            }
+            if config != view.settings { repository.setSettings(config, of: view) }
+        }
         if !tasks.orderedViews.contains(where: { $0.name == "Mis tareas" }) {
             addMineView(to: tasks, owner: owner, repository: repository)
         }
@@ -582,6 +595,7 @@ public enum SampleContent {
             let view = repository.addView("De Lucía", type: .list, to: tasks)
             var mine = ViewFilter(property: owner.uuid, op: .contains)
             mine.text = "Lucía"
+            if owner.type == .person { mine.optionID = "sample-lucia" }
             var notStarted = ViewFilter(property: status.uuid, op: .equals)
             notStarted.optionID = todo
             var underWay = ViewFilter(property: status.uuid, op: .equals)
