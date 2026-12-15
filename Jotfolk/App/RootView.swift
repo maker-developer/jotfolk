@@ -80,13 +80,12 @@ struct RootView: View {
                 }
                 appModel.openJot()
             }
-            // `-tab today|pages|marketplace|jot` and `-openPage <title>`: any screen, for
+            // `-tab today|pages|jot` and `-openPage <title>`: any screen, for
             // screenshots of the whole app.
             if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count {
                 switch arguments[index + 1] {
                 case "today": appModel.tab = .today
                 case "pages": appModel.tab = .pages
-                case "marketplace" where Features.marketplace: appModel.tab = .marketplace
                 case "jot": appModel.tab = .jot
                 default: break
                 }
@@ -181,8 +180,6 @@ private struct AppSplitView: View {
                         HomeView()
                     case .today:
                         TodayView()
-                    case .marketplace:
-                        MarketplaceView()
                     case .trash:
                         TrashView()
                     case .page(let id):
@@ -251,16 +248,6 @@ private struct AppTabs: View {
                 }
             } label: {
                 Label { Text("Pages") } icon: { ink.icon(for: .pages, current: appModel.tab, dark: colorScheme == .dark) }
-            }
-
-            if Features.marketplace {
-                Tab(value: AppTab.marketplace) {
-                    NavigationStack {
-                        MarketplaceView()
-                    }
-                } label: {
-                    Label { Text("Marketplace") } icon: { ink.icon(for: .marketplace, current: appModel.tab, dark: colorScheme == .dark) }
-                }
             }
 
             Tab(value: AppTab.jot) {

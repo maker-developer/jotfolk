@@ -23,10 +23,9 @@ final class TemplateStore {
         own = (try? Data(contentsOf: fileURL)).flatMap { try? JSONDecoder().decode([PageTemplate].self, from: $0) } ?? []
     }
 
-    /// Built-in templates first, then those from the marketplace, then the person's own,
-    /// newest first.
+    /// Built-in templates first, then the person's own, newest first.
     var all: [PageTemplate] {
-        BuiltInTemplates.all + (Features.marketplace ? MarketplaceStore.shared.ownedTemplates : []) + own
+        BuiltInTemplates.all + own
     }
 
     func add(_ template: PageTemplate) {

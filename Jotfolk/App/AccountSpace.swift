@@ -5,7 +5,7 @@ import JotfolkCore
 import JotfolkData
 
 /// Everything one account keeps on this device: its pages, Jot's conversations and token
-/// counter, its own templates, what it saved in the marketplace, its name and its reminders.
+/// counter, its own templates, its name and its reminders.
 /// Each account has its own space, so signing in with another account never shows the first
 /// one's notes, and signing back in finds everything where it was left.
 ///
@@ -133,7 +133,7 @@ struct AccountPlace {
                 || name == CommentStore.cacheName {
                 try? files.removeItem(at: support.appendingPathComponent(name))
             }
-            let accountKeys = ["account.", "jot.", "jotfolk.assistant.usage", "jotfolk.didSeedSamples", "marketplace."]
+            let accountKeys = ["account.", "jot.", "jotfolk.assistant.usage", "jotfolk.didSeedSamples"]
             for key in device.dictionaryRepresentation().keys where accountKeys.contains(where: key.hasPrefix) {
                 device.removeObject(forKey: key)
             }
@@ -199,7 +199,6 @@ final class AccountSpaces {
             space.adoptName("Lucía Martín")
             TemplateStore.shared.use(fileURL: space.templatesURL)
             PageHistoryStore.shared.use(folder: space.historyFolder)
-            MarketplaceStore.shared.use(defaults: space.defaults)
             isScreenshotSpace = true
             current = space
         } catch {
@@ -222,7 +221,6 @@ final class AccountSpaces {
             space.adoptName(account.session?.displayName)
             TemplateStore.shared.use(fileURL: space.templatesURL)
             PageHistoryStore.shared.use(folder: space.historyFolder)
-            MarketplaceStore.shared.use(defaults: space.defaults)
             ReminderScheduler.shared.start(container: space.container, appModel: space.appModel)
             current = space
             space.sync.start()

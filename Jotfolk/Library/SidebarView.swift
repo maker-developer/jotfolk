@@ -78,7 +78,7 @@ struct SidebarView: View {
                 switch item {
                 case .page(let id): appModel.show(.page(id))
                 case .trash: appModel.show(.trash)
-                case .home, .today, .marketplace, nil: break
+                case .home, .today, nil: break
                 }
             })
         }
@@ -174,14 +174,6 @@ struct SidebarView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityValue(appModel.isAssistantPresented ? Text("Panel Open") : Text(verbatim: ""))
-                        if Features.marketplace {
-                            Label {
-                                Text("Marketplace")
-                            } icon: {
-                                GlyphIcon(.store, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
-                            }
-                            .tag(SidebarItem.marketplace)
-                        }
                     }
                 }
 

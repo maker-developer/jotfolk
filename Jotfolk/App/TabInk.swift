@@ -55,7 +55,7 @@ final class TabInk {
 /// - Home: honey, the menus' sand made warmer. The paint follows the house's shape without
 ///   tracing it, the door stays clear, and at the end a light comes on in the doorway.
 /// - Today: sage, like tasks and lists. Pages: sky, like pages.
-///   Jot: peach, like the cat's badge in Account. Marketplace (hidden for now): mint.
+///   Jot: peach, like the cat's badge in Account.
 ///
 /// When the tab opens, a drop lands in the middle, splashes a few droplets, and the patch grows past
 /// its size and wobbles back while the whole icon squashes and springs (about 0.9 seconds).
@@ -78,7 +78,6 @@ enum TabInkArt {
         case .home: Glyph.home.image(size: size, weight: weight)
         case .today: Glyph.calendarCheck.image(size: size, weight: weight)
         case .pages: Glyph.fileText.image(size: size, weight: weight)
-        case .marketplace: Glyph.store.image(size: size, weight: weight)
         case .jot: JotCat.image(size: size, weight: weight)
         }
     }
@@ -136,10 +135,6 @@ enum TabInkArt {
             Style(fill: (0xA9C2F0, 0x5677B8), rim: (0x5B83CC, 0x9DB9F0),
                   center: CGPoint(x: 12.4, y: 12.6), radii: CGSize(width: 6.6, height: 8.2), squareness: 4,
                   phases: (2.4, 3.3, 0.8), drops: [-2.9, -1.8, -0.3, 1.0, 2.2])
-        case .marketplace:
-            Style(fill: (0x9EDCC9, 0x4C9C86), rim: (0x4FA58C, 0x8FD8C2),
-                  center: CGPoint(x: 12.4, y: 14), radii: CGSize(width: 7.6, height: 6.5), squareness: 3.5,
-                  phases: (3.1, 1.1, 0.3), drops: [-2.5, -1.1, 0.4, 1.5, 2.7])
         case .jot:
             Style(fill: (0xF5BF8E, 0xB9784A), rim: (0xD9894F, 0xEFAE7A),
                   center: CGPoint(x: 12.4, y: 14.4), radii: CGSize(width: 7.2, height: 6.2), squareness: 2.4,
@@ -281,7 +276,6 @@ enum TabInkArt {
         case .home: Glyph.home.outline
         case .today: Glyph.calendarCheck.outline
         case .pages: Glyph.fileText.outline
-        case .marketplace: Glyph.store.outline
         case .jot: Path()
         }
     }

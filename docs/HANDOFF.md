@@ -267,7 +267,7 @@ Markdown tables in Jot's chat answers render as tables.
   (`webAuthenticationSession`, ephemeral, so it asks for the account every time), back through
   `jotfolk://auth-callback` (must be in Supabase's Redirect URLs).
 - One account at a time; each has its own data on the device (`AccountSpace`): SwiftData
-  store, Jot's conversations and token counter, own templates, marketplace saves, name
+  store, Jot's conversations and token counter, own templates, name
   (`@AppStorage` via `.defaultAppStorage`) and reminders. The first account to sign in on a
   device keeps the data from before accounts, in place; others live under
   Application Support/Accounts/<user id> with a `com.jotfolk.account.<user id>` defaults suite.

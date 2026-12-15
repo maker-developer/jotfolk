@@ -471,16 +471,6 @@
         }
       }
     },
-    "New In": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Novedades"
-          }
-        }
-      }
-    },
     "New Option": {
       "localizations": {
         "es": {
@@ -641,16 +631,6 @@
         }
       }
     },
-    "Owned": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tuya"
-          }
-        }
-      }
-    },
     "PDF": {
       "localizations": {
         "es": {
@@ -731,16 +711,6 @@
         }
       }
     },
-    "Remove from Saved": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quitar de guardados"
-          }
-        }
-      }
-    },
     "Rename": {
       "localizations": {
         "es": {
@@ -807,16 +777,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Restaurar"
-          }
-        }
-      }
-    },
-    "Restore Purchases": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Restaurar compras"
           }
         }
       }
@@ -1327,16 +1287,6 @@
         }
       }
     },
-    "This template isn't on sale in the App Store yet. Save it with ♡ and we'll let you know in Notifications.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esta plantilla aún no está a la venta en el App Store. Guárdala con ♡ y te avisaremos en Notificaciones."
-          }
-        }
-      }
-    },
     "To-do": {
       "localizations": {
         "es": {
@@ -1467,32 +1417,12 @@
         }
       }
     },
-    "Take a Look": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Echar un vistazo"
-          }
-        }
-      }
-    },
     "Tap to write a formula": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Toca para escribir una fórmula"
-          }
-        }
-      }
-    },
-    "Tap ♡ on a template to keep it here.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca ♡ en una plantilla para guardarla aquí."
           }
         }
       }
@@ -1513,16 +1443,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Plantillas"
-          }
-        }
-      }
-    },
-    "Templates you get in the marketplace appear here.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aquí aparecen las plantillas que consigas en el Marketplace."
           }
         }
       }
@@ -1603,16 +1523,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Desplegable"
-          }
-        }
-      }
-    },
-    "Buy for %@": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Comprar por %@"
           }
         }
       }
@@ -2347,16 +2257,6 @@
         }
       }
     },
-    "Picked for You": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elegida para ti"
-          }
-        }
-      }
-    },
     "Pink": {
       "localizations": {
         "es": {
@@ -2383,26 +2283,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Texto normal"
-          }
-        }
-      }
-    },
-    "Plan your 2027": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Planifica tu 2027"
-          }
-        }
-      }
-    },
-    "Planners": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agendas"
           }
         }
       }
@@ -2477,26 +2357,6 @@
         }
       }
     },
-    "New template: %@": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nueva plantilla: %@"
-          }
-        }
-      }
-    },
-    "Newest": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Más nuevos"
-          }
-        }
-      }
-    },
     "Next 7 Days": {
       "localizations": {
         "es": {
@@ -2557,32 +2417,12 @@
         }
       }
     },
-    "Free to Start": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gratis para empezar"
-          }
-        }
-      }
-    },
     "Gallery": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Galería"
-          }
-        }
-      }
-    },
-    "Get for Free": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Obtener gratis"
           }
         }
       }
@@ -2657,32 +2497,12 @@
         }
       }
     },
-    "Open Marketplace": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abrir Marketplace"
-          }
-        }
-      }
-    },
     "Open Settings": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Abrir Ajustes"
-          }
-        }
-      }
-    },
-    "No templates match your search.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ninguna plantilla coincide con tu búsqueda."
           }
         }
       }
@@ -2887,26 +2707,6 @@
         }
       }
     },
-    "Life": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vida"
-          }
-        }
-      }
-    },
-    "Life, Organized": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La vida, organizada"
-          }
-        }
-      }
-    },
     "Lined": {
       "localizations": {
         "es": {
@@ -3107,16 +2907,6 @@
         }
       }
     },
-    "Price: Low to High": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Precio: de menor a mayor"
-          }
-        }
-      }
-    },
     "Project": {
       "localizations": {
         "es": {
@@ -3213,26 +3003,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "¿Qué tengo para hoy?"
-          }
-        }
-      }
-    },
-    "What's Inside": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qué incluye"
-          }
-        }
-      }
-    },
-    "What's New": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Novedades"
           }
         }
       }
@@ -3427,32 +3197,12 @@
         }
       }
     },
-    "Coming Soon": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Próximamente"
-          }
-        }
-      }
-    },
     "Coming Up": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Próximamente"
-          }
-        }
-      }
-    },
-    "Coming soon to the App Store.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Muy pronto en el App Store."
           }
         }
       }
@@ -3567,26 +3317,6 @@
         }
       }
     },
-    "You May Also Like": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "También te puede gustar"
-          }
-        }
-      }
-    },
-    "You own this template. Each time you use it, it becomes a new page.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esta plantilla es tuya. Cada vez que la uses se creará una página nueva."
-          }
-        }
-      }
-    },
     "Your Name": {
       "localizations": {
         "es": {
@@ -3677,16 +3407,6 @@
         }
       }
     },
-    "Ace Your Exams": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aprueba tus exámenes"
-          }
-        }
-      }
-    },
     "Add": {
       "localizations": {
         "es": {
@@ -3753,16 +3473,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Markdown"
-          }
-        }
-      }
-    },
-    "Marketplace": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Marketplace"
           }
         }
       }
@@ -3947,16 +3657,6 @@
         }
       }
     },
-    "Purchase Failed": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No se pudo completar la compra"
-          }
-        }
-      }
-    },
     "Purple": {
       "localizations": {
         "es": {
@@ -3993,16 +3693,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Buscar páginas o fechas"
-          }
-        }
-      }
-    },
-    "Search templates": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buscar plantillas"
           }
         }
       }
@@ -4147,16 +3837,6 @@
         }
       }
     },
-    "Work Smarter": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trabaja mejor"
-          }
-        }
-      }
-    },
     "Working": {
       "localizations": {
         "es": {
@@ -4173,16 +3853,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Detenido"
-          }
-        }
-      }
-    },
-    "%lld templates": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld plantillas"
           }
         }
       }
@@ -4417,16 +4087,6 @@
         }
       }
     },
-    "Featured": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Destacados"
-          }
-        }
-      }
-    },
     "Filter and Sort": {
       "localizations": {
         "es": {
@@ -4653,16 +4313,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Por defecto"
-          }
-        }
-      }
-    },
-    "Use Template": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usar plantilla"
           }
         }
       }

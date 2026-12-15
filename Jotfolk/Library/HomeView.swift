@@ -22,7 +22,6 @@ struct HomeView: View {
     @State private var showsNotifications = false
     @State private var showsAccount = false
     @AppStorage("account.name") private var accountName = ""
-    @Environment(MarketplaceStore.self) private var store
     @Query(filter: #Predicate<Block> { $0.typeRaw == "todo" && $0.isChecked == false })
     private var openTodos: [Block]
 
@@ -101,11 +100,11 @@ struct HomeView: View {
             }
             ToolbarItemGroup(placement: .primaryAction) {
                 // The bell swings when tapped; something new lays a drop of paint beside it.
-                InkBellButton(hasNews: NotificationBadge.count(todos: openTodos, store: store) > 0) {
+                InkBellButton(hasNews: NotificationBadge.count(todos: openTodos) > 0) {
                     showsNotifications = true
                 }
                 .accessibilityLabel(Text("Notifications"))
-                .accessibilityValue(Text("\(NotificationBadge.count(todos: openTodos, store: store))"))
+                .accessibilityValue(Text("\(NotificationBadge.count(todos: openTodos))"))
                 InkPlusButton(title: "New Page") {
                     appModel.newPageRequest += 1
                 }

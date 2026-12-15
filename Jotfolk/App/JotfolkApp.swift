@@ -54,7 +54,6 @@ struct SignInGate: View {
             if let space = spaces.current {
                 RootView()
                     .environment(space.appModel)
-                    .environment(MarketplaceStore.shared)
                     .modelContainer(space.container)
                     .defaultAppStorage(space.defaults)
                     // A new account gets fresh screens, not the last one's navigation.

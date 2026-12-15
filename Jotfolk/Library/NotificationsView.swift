@@ -5,15 +5,13 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// The bell: to-dos that are due or late, reminders coming up, and news such as new
-/// templates in the marketplace. Opening it marks the news as seen.
+/// The bell: to-dos that are due or late, reminders coming up, and what people did in shared
+/// pages. Opening it marks that activity as seen.
 struct NotificationsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var appModel
-    @Environment(MarketplaceStore.self) private var store
     @Query(filter: #Predicate<Block> { $0.typeRaw == "todo" && $0.isChecked == false })
     private var openTodos: [Block]
-    @State private var news: [MarketplaceItem] = []
     /// Mentions and answers, as they were when the bell opened (then marked seen).
     @State private var activity: [ActivityItem] = []
     @Environment(\.modelContext) private var modelContext
@@ -45,7 +43,7 @@ struct NotificationsView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if due.isEmpty && upcoming.isEmpty && news.isEmpty && activity.isEmpty {
+                if due.isEmpty && upcoming.isEmpty && activity.isEmpty {
                     NoticeEmptyState()
                 } else {
                     ScrollView {
@@ -85,11 +83,6 @@ struct NotificationsView: View {
                     }
                     await comments.markRead()
                 }
-            }
-            // Keep what was new when the bell opened, then mark it seen.
-            if Features.marketplace {
-                news = store.unseenNews
-                store.markNewsSeen()
             }
         }
         .task {
@@ -191,26 +184,6 @@ struct NotificationsView: View {
             }
             .jfArrival(4)
         }
-
-        if !news.isEmpty {
-            NoticeGroup("What's New") {
-                ForEach(Array(news.enumerated()), id: \.element.id) { index, item in
-                    Button {
-                        dismiss()
-                        appModel.tab = .marketplace
-                        appModel.selection = .marketplace
-                    } label: {
-                        NoticeRow(
-                            badge: NoticeBadge(.honey, glyph: .store, variant: index, isFresh: true),
-                            title: String(localized: "New template: \(item.name.value())"),
-                            subtitle: item.subtitle.value()
-                        )
-                    }
-                    .buttonStyle(.pressableRow)
-                }
-            }
-            .jfArrival(5)
-        }
     }
 
     /// How long ago, short: "20 min ago", "2 hr. ago", "yesterday".
@@ -254,15 +227,15 @@ struct NotificationsView: View {
     }
 }
 
-/// How many things the bell has for the person: due to-dos, unseen news and comment activity.
+/// How many things the bell has for the person: due to-dos and comment activity.
 struct NotificationBadge {
-    static func count(todos: [Block], store: MarketplaceStore) -> Int {
+    static func count(todos: [Block]) -> Int {
         let today = DueDay(.now)
         let due = todos.filter { block in
             guard let day = block.dueDay, day <= today, let page = block.page else { return false }
             return !page.isTrashed
         }.count
         let comments = AccountSpaces.shared.current?.sync.comments.unreadCount ?? 0
-        return due + (Features.marketplace ? store.unseenNews.count : 0) + comments
+        return due + comments
     }
 }

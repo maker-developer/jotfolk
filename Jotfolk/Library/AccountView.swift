@@ -12,7 +12,6 @@ import JotfolkDesign
 struct AccountView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var appModel
-    @Environment(MarketplaceStore.self) private var store
     @AppStorage("account.name") private var name = ""
     // Sounds are the device's, not the account's.
     @AppStorage(Sounds.enabledKey, store: .standard) private var soundsOn = true
@@ -22,12 +21,10 @@ struct AccountView: View {
     @State private var showsDeleteAccount = false
     @State private var showsImport = false
     @State private var showsConnectAI = false
-    @State private var isRestoring = false
     @State private var notificationsAllowed: Bool?
     /// The name as last sent to the account.
     @State private var sentName: String?
 
-    private var owned: [MarketplaceItem] { store.items.filter(store.owns) }
     private var cloud: CloudAccount { CloudAccount.shared }
 
     var body: some View {
@@ -100,44 +97,6 @@ struct AccountView: View {
                         .buttonStyle(.pressableRow)
                     }
                     .jfArrival(3)
-
-                    if Features.marketplace {
-                        AccountGroup("Templates") {
-                            NavigationLink {
-                                OwnedTemplatesList()
-                            } label: {
-                                AccountRow(title: Text("My Templates"), detail: "\(owned.count)", opens: true) {
-                                    AccountBadge(.bag, .mint)
-                                }
-                            }
-                            .buttonStyle(.pressableRow)
-                            Button {
-                                Task {
-                                    isRestoring = true
-                                    await store.restore()
-                                    isRestoring = false
-                                }
-                            } label: {
-                                AccountRow(title: Text("Restore Purchases")) {
-                                    AccountBadge(.sync, .mint)
-                                } trailing: {
-                                    if isRestoring { ProgressView().controlSize(.small) }
-                                }
-                            }
-                            .buttonStyle(.pressableRow)
-                            Button {
-                                dismiss()
-                                appModel.tab = .marketplace
-                                appModel.selection = .marketplace
-                            } label: {
-                                AccountRow(title: Text("Open Marketplace"), opens: true) {
-                                    AccountBadge(.store, .mint)
-                                }
-                            }
-                            .buttonStyle(.pressableRow)
-                        }
-                        .jfArrival(4)
-                    }
 
                     VStack(spacing: Theme.Space.l) {
                         AccountGroup {
@@ -296,43 +255,5 @@ struct AccountAvatar: View {
             }
         }
         .frame(width: size, height: size)
-    }
-}
-
-/// Templates the person owns, to start a page from any of them.
-private struct OwnedTemplatesList: View {
-    @Environment(MarketplaceStore.self) private var store
-    @Environment(AppModel.self) private var appModel
-    @Environment(\.modelContext) private var modelContext
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        let owned = store.items.filter(store.owns)
-        List {
-            if owned.isEmpty {
-                Text("Templates you get in the marketplace appear here.")
-                    .foregroundStyle(Theme.graphite)
-            }
-            ForEach(owned) { item in
-                Button {
-                    let repository = PageRepository(context: modelContext)
-                    let page = repository.createPage()
-                    repository.apply(item.pageTemplate(), to: page)
-                    appModel.open(page)
-                } label: {
-                    HStack(spacing: Theme.Space.m) {
-                        TemplateCover(item: item, showsTitle: false, badge: false)
-                            .frame(width: 64, height: 48)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.name.value()).foregroundStyle(Theme.ink)
-                            Text("Use Template").font(.jfSecondary).foregroundStyle(Theme.accent)
-                        }
-                    }
-                }
-            }
-        }
-        .scrollContentBackground(.hidden)
-        .background(Theme.page)
-        .navigationTitle("My Templates")
     }
 }
