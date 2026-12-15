@@ -110,6 +110,21 @@ struct RootView: View {
                     withAnimation(Theme.Motion.quick) { repository.convertMarkdown(in: page) }
                 }
             }
+            // `-codeDemo`: a page of code blocks in a few languages, one left to guess its own.
+            if arguments.contains("-codeDemo") {
+                let repository = PageRepository(context: modelContext)
+                let page = repository.createPage(title: "Código · demo")
+                let samples: [(String, CodeLanguage?)] = [
+                    ("import SwiftUI\n\n// A row for each task\nstruct TaskRow: View {\n    let title: String\n    var body: some View {\n        Text(\"Hola, \\(title)\")\n            .padding(12)\n    }\n}", .swift),
+                    ("def promedio(notas):\n    \"\"\"Media de las notas.\"\"\"\n    return sum(notas) / len(notas)  # 0–10", nil),
+                    ("SELECT nombre, plan FROM socios\nWHERE activo = true -- solo activos\nORDER BY alta DESC LIMIT 20;", .sql),
+                ]
+                for (code, language) in samples {
+                    let block = repository.insertBlock(in: page, after: page.orderedBlocks.last, type: .code, text: code)
+                    if let language { repository.setCodeLanguage(block, language) }
+                }
+                appModel.open(page)
+            }
             #endif
         }
         .onChange(of: usesTabs) { appModel.usesTabs = usesTabs }
