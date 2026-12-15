@@ -453,7 +453,7 @@ struct AssistantPanel: View {
             .modifier(CappedWidth(max: 230))
             if let status = activityTitle {
                 HStack(spacing: Theme.Space.xs) {
-                    ThinkingCube(size: 10)
+                    InkThinkingCube(size: 12)
                         .foregroundStyle(Theme.ink2)
                     Text(status)
                         .contentTransition(.opacity)
