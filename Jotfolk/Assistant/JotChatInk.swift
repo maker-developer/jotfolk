@@ -5,7 +5,7 @@ import JotfolkDesign
 
 // The small watercolor touches inside a conversation with Jot, in the same paints as the tab
 // bar and the Details sheet (`InkPaint`, `InkPatch`): a patch of color behind what Jot made,
-// three drops of ink while it starts to answer, and the cat on its patch under each answer.
+// Jot's thinking cube in drops of paint, and the cat on its patch under each answer.
 // Drawn with SwiftUI shapes, so they work on iOS and macOS and follow light and dark mode.
 // With Reduce Motion everything is simply there, at rest.
 
@@ -28,6 +28,10 @@ enum ChatInk {
     static let bubble = Color.dynamic(light: 0xF5F5F5, dark: 0x262626)
     /// The widest a conversation's column grows on iPad and Mac, so lines stay easy to read.
     static let readingWidth: CGFloat = 680
+    /// Behind `code` written inline in an answer: a little darker than the bubble.
+    static let inlineCode = Color.dynamic(light: 0xEEEEEE, dark: 0x2C2C2C)
+    /// Under a pointer (Mac, iPad with a trackpad): a breath of ink over what it rests on.
+    static let hover = Color.dynamic(light: 0x111111, dark: 0xEDEDED).opacity(0.06)
 }
 
 extension AssistantChange.Kind {
@@ -119,59 +123,136 @@ struct InkBadge: View {
     }
 }
 
-// MARK: - Drops
+// MARK: - Thinking
 
-/// Three drops of peach ink that rise and fall a little out of step: Jot has started and the
-/// first words are on their way. At rest with Reduce Motion.
-struct InkDrops: View {
+/// Jot's thinking cube (nine dots on a 3 x 3 grid that keep twisting like a Rubik's cube) in
+/// watercolor: each dot a small drop of paint with its own wobbly edge, three of them in the
+/// tab bar's colors (Jot's peach, sky and sage) and the rest a pale wash of ink. The twists are
+/// the same as `ThinkingCube`'s: a corner block of four turns a quarter, now one way, now the
+/// other. Still with Reduce Motion on.
+struct InkThinkingCube: View {
+    var size: CGFloat = 14
+    /// `cells[position]` is the dot at that place on the grid, positions row by row.
+    @State private var cells = Array(0..<9)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Group {
-            if reduceMotion {
-                drops(at: nil)
-            } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
-                    drops(at: timeline.date.timeIntervalSinceReferenceDate)
-                }
+        let pitch = size / 3
+        ZStack(alignment: .topLeading) {
+            ForEach(0..<9, id: \.self) { dot in
+                let place = cells.firstIndex(of: dot) ?? dot
+                drop(dot, side: pitch * 0.78)
+                    .position(x: pitch * (CGFloat(place % 3) + 0.5), y: pitch * (CGFloat(place / 3) + 0.5))
             }
         }
-        .frame(height: 22, alignment: .leading)
-        .accessibilityElement()
-        .accessibilityLabel(Text("Jot is answering…"))
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+        .task {
+            guard !reduceMotion else { return }
+            var step = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(420))
+                guard !Task.isCancelled else { return }
+                withAnimation(.spring(duration: 0.34, bounce: 0.22)) { twist(step) }
+                step += 1
+            }
+        }
     }
 
-    private func drops(at time: TimeInterval?) -> some View {
-        HStack(spacing: 6) {
-            ForEach(0..<3, id: \.self) { index in
-                // One full rise and fall every 1.1 s, each drop 0.15 s after the one before.
-                let wave = time.map { 0.5 + 0.5 * sin(($0 - Double(index) * 0.15) * 2 * .pi / 1.1) } ?? 0.6
-                ZStack {
-                    InkBlob(variant: index).fill(InkPaint.peach.fill)
-                    InkBlob(variant: index).stroke(InkPaint.peach.rim.opacity(0.5), lineWidth: 0.8)
-                }
-                .frame(width: 9, height: 9)
-                .offset(y: -4 * wave)
-                .opacity(0.55 + 0.45 * wave)
+    @ViewBuilder
+    private func drop(_ dot: Int, side: CGFloat) -> some View {
+        if let paint = Self.paint(of: dot) {
+            ZStack {
+                InkBlob(variant: dot).fill(paint.fill)
+                InkBlob(variant: dot).stroke(paint.rim, lineWidth: max(0.6, side * 0.12))
             }
+            .frame(width: side, height: side)
+        } else {
+            InkBlob(variant: dot)
+                .fill(Theme.ink2.opacity(0.3))
+                .frame(width: side * 0.88, height: side * 0.88)
         }
-        .padding(.leading, 2)
+    }
+
+    /// The three painted dots start on a diagonal, so the first twists already move them apart.
+    private static func paint(of dot: Int) -> InkPaint? {
+        switch dot {
+        case 0: .peach
+        case 4: .sky
+        case 8: .sage
+        default: nil
+        }
+    }
+
+    /// The same wandering order of corner turns as `ThinkingCube`, so both move alike.
+    private static let moves: [(corner: Int, clockwise: Bool)] = [
+        (0, true), (3, true), (1, false), (2, true), (3, false), (0, false), (2, false), (1, true),
+    ]
+
+    private func twist(_ step: Int) {
+        let move = Self.moves[step % Self.moves.count]
+        // The block's top-left place: corner 0 top left, 1 top right, 2 bottom left, 3 bottom right.
+        let origin = [0, 1, 3, 4][move.corner]
+        // Around the block: top left, top right, bottom right, bottom left.
+        let ring = [origin, origin + 1, origin + 4, origin + 3]
+        var next = cells
+        for index in 0..<4 {
+            let from = ring[index]
+            let to = ring[(index + (move.clockwise ? 1 : 3)) % 4]
+            next[to] = cells[from]
+        }
+        cells = next
+    }
+}
+
+/// Before Jot's first step or word: its watercolor cube, a little larger, so the answer starts
+/// with the same animation that then sits beside each step.
+struct JotThinking: View {
+    var body: some View {
+        InkThinkingCube(size: 18)
+            .frame(height: 22, alignment: .leading)
+            .padding(.leading, 1)
+            .accessibilityElement()
+            .accessibilityLabel(Text("Jot is answering…"))
     }
 }
 
 // MARK: - Jot's mark
 
 /// The cat on its patch of peach, at the start of the line under each answer: who wrote it,
-/// the way a signature closes a letter.
+/// the way a signature closes a letter. On an answer that has just finished, the patch blooms in
+/// and the cat gives its happy little hop once, then settles.
 struct JotMark: View {
+    @State private var mood: JotCat.Mood
+    @State private var bloom: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(isJustFinished: Bool = false) {
+        _mood = State(initialValue: isJustFinished ? .happy : .idle)
+        _bloom = State(initialValue: isJustFinished ? 0.4 : 1)
+    }
+
     var body: some View {
         ZStack {
             InkPatch(paint: .peach, variant: 1, pooled: false, strength: 0.9)
-            JotCat(mood: .idle, size: 13, isAnimated: false)
+                .scaleEffect(bloom)
+                .opacity(Double(min(1, bloom * 1.4)))
+            JotCat(mood: mood, size: 13, isAnimated: mood != .idle && !reduceMotion)
                 .foregroundStyle(Theme.ink)
         }
         .frame(width: 22, height: 22)
         .accessibilityHidden(true)
+        .task {
+            guard mood == .happy else { return }
+            if reduceMotion {
+                bloom = 1
+                mood = .idle
+                return
+            }
+            withAnimation(Theme.Motion.lively) { bloom = 1 }
+            try? await Task.sleep(for: .seconds(2.4))
+            withAnimation(Theme.Motion.standard) { mood = .idle }
+        }
     }
 }
 
@@ -185,6 +266,7 @@ struct AnswerIconLabel: View {
         GlyphIcon(glyph, size: Theme.Icon.s, weight: 1.9)
             .foregroundStyle(Theme.graphite)
             .frame(width: 32, height: 32)
+            .chatHover(Circle())
             .contentShape(.circle)
     }
 }
@@ -243,5 +325,153 @@ struct BulletDot: View {
             }
         }
         .frame(width: 5, height: 5)
+    }
+}
+
+// MARK: - Tasks in an answer
+
+/// "- [ ] Call Ana" in Jot's answer: the words after the box, and whether it's ticked.
+struct AnswerTaskItem {
+    let text: String
+    let isDone: Bool
+
+    init?(_ line: String) {
+        let marks: [(prefix: String, isDone: Bool)] = [("[ ] ", false), ("[x] ", true), ("[X] ", true)]
+        guard let mark = marks.first(where: { line.hasPrefix($0.prefix) }) else { return nil }
+        text = String(line.dropFirst(mark.prefix.count))
+        isDone = mark.isDone
+    }
+}
+
+/// The box of a to-do in an answer: an outline, or a patch of sage with a check.
+struct AnswerTaskMark: View {
+    let isDone: Bool
+
+    var body: some View {
+        ZStack {
+            if isDone {
+                RoundedRectangle(cornerRadius: Theme.Radius.mark, style: .continuous)
+                    .fill(InkPaint.sage.fill)
+                GlyphIcon(.check, size: 10, weight: 2.4)
+                    .foregroundStyle(InkPaint.sage.deep)
+            } else {
+                RoundedRectangle(cornerRadius: Theme.Radius.mark, style: .continuous)
+                    .strokeBorder(Theme.graphite, lineWidth: 1.2)
+            }
+        }
+        .frame(width: 13, height: 13)
+    }
+}
+
+// MARK: - Headings and rules
+
+/// A short stroke of peach under a heading in Jot's answer, like a pen underlining a title.
+struct HeadingStroke: View {
+    var body: some View {
+        InkStroke()
+            .fill(InkPaint.peach.fill.opacity(0.75))
+            .frame(width: 30, height: 5)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A `---` in Jot's answer: one small brushstroke in the middle of the column, not a full line.
+struct InkRule: View {
+    var body: some View {
+        InkStroke()
+            .fill(Theme.graphite.opacity(0.22))
+            .frame(width: 72, height: 5)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Theme.Space.xs)
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Time while working
+
+/// How long Jot has been at it, beside the step it's on: "12s", then "1m 4s". It shows from the
+/// third second, so a quick answer never flashes a number.
+struct ElapsedTime: View {
+    let since: Date
+
+    var body: some View {
+        TimelineView(.periodic(from: since, by: 1)) { context in
+            let seconds = max(0, Int(context.date.timeIntervalSince(since)))
+            if seconds >= 3 {
+                Text(Duration.seconds(seconds).formatted(.units(allowed: [.minutes, .seconds], width: .narrow)))
+                    .font(.jfLabel)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.graphite.opacity(0.8))
+                    .contentTransition(.numericText(countsDown: false))
+                    .transition(.opacity)
+            }
+        }
+        .fixedSize()
+    }
+}
+
+// MARK: - Arrivals and hover
+
+/// What arrives under an answer the moment it finishes (Jot's mark, Copy, Share, the pages it
+/// read) comes in one after another, a few hundredths of a second apart. Anything drawn later,
+/// like an old answer scrolled back into view, is simply there.
+struct ChatArrival: ViewModifier {
+    private let delay: Double
+    @State private var isShown: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(index: Int, isOn: Bool) {
+        delay = Double(min(index, Theme.Motion.staggerLimit)) * Theme.Motion.stagger * 2
+        _isShown = State(initialValue: !isOn)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isShown ? 1 : 0)
+            .offset(y: isShown || reduceMotion ? 0 : 5)
+            .onAppear {
+                guard !isShown else { return }
+                withAnimation(reduceMotion ? Theme.Motion.quick : Theme.Motion.standard.delay(delay)) {
+                    isShown = true
+                }
+            }
+    }
+}
+
+/// Under a pointer, a button in the chat gets a faint wash in its own shape, so on a Mac or an
+/// iPad with a trackpad it's clear what a click will press.
+struct ChatHover<S: Shape>: ViewModifier {
+    let shape: S
+    /// Over the button's own background (a capsule that already has a fill) instead of under it.
+    var onTop = false
+    @State private var isHovering = false
+
+    func body(content: Content) -> some View {
+        Group {
+            if onTop {
+                content.overlay {
+                    shape.fill(ChatInk.hover).opacity(isHovering ? 1 : 0).allowsHitTesting(false)
+                }
+            } else {
+                content.background {
+                    shape.fill(ChatInk.hover).opacity(isHovering ? 1 : 0)
+                }
+            }
+        }
+        .onHover { hovering in
+            withAnimation(Theme.Motion.quick) { isHovering = hovering }
+        }
+    }
+}
+
+extension View {
+    /// Arrives a moment after the one before it, when `isOn`; see `ChatArrival`.
+    func chatArrival(_ index: Int, isOn: Bool) -> some View {
+        modifier(ChatArrival(index: index, isOn: isOn))
+    }
+
+    /// A faint wash in `shape` under a pointer; see `ChatHover`.
+    func chatHover<S: Shape>(_ shape: S, onTop: Bool = false) -> some View {
+        modifier(ChatHover(shape: shape, onTop: onTop))
     }
 }

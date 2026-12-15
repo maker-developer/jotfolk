@@ -1124,14 +1124,15 @@ private struct MessageView: View, Equatable {
 
     private var jot: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            // Started, and nothing to show yet: three drops of ink until the first step or word.
+            // Started, and nothing to show yet: the thinking cube, in paint, until the first step
+            // or word.
             if isWaitingForFirstWord {
-                InkDrops()
+                JotThinking()
                     .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
             }
             // While Jot works its steps lead; once done they fold into the line under the answer.
             if !message.steps.isEmpty, message.isLive {
-                StepsView(steps: message.steps)
+                StepsView(steps: message.steps, startedAt: message.startedAt)
                     .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
             }
             if let plan = message.plan {
@@ -1140,6 +1141,15 @@ private struct MessageView: View, Equatable {
             }
             if !message.text.isEmpty {
                 JotText(text: message.text, isError: message.isError, isLive: message.isLive)
+                    // Something went wrong: the words sit on a pale wash of peach instead of
+                    // loose on the page, so the answer reads as a note, not as an answer.
+                    .padding(message.isError ? Theme.Space.m : 0)
+                    .background {
+                        if message.isError {
+                            RoundedRectangle(cornerRadius: Theme.Radius.control + 2, style: .continuous)
+                                .fill(InkPaint.peach.fill.opacity(0.16))
+                        }
+                    }
             }
             if let request = message.request {
                 RequestRecord(
@@ -1179,7 +1189,7 @@ private struct MessageView: View, Equatable {
                 .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)).combined(with: .offset(y: 6)).jfMotion())
             }
             if !message.sources.isEmpty, !message.isLive {
-                SourceLinks(ids: message.sources, onOpen: onOpen)
+                SourceLinks(ids: message.sources, onOpen: onOpen, animatesIn: isJustFinished)
                     .transition(.opacity)
             }
             if showsFooter {
@@ -1197,6 +1207,13 @@ private struct MessageView: View, Equatable {
     private var isWaitingForFirstWord: Bool {
         message.isLive && message.text.isEmpty && message.steps.isEmpty && message.plan == nil
             && message.request == nil && message.changes.isEmpty
+    }
+
+    /// The answer finished a moment ago (not one scrolled back into view): what arrives under it
+    /// comes in one by one.
+    private var isJustFinished: Bool {
+        guard !message.isLive, let finished = message.finishedAt else { return false }
+        return Date.now.timeIntervalSince(finished) < 3
     }
 
     /// One quiet line under a finished answer.
@@ -1242,15 +1259,18 @@ private struct MessageView: View, Equatable {
     private var footer: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.xxs) {
-                JotMark()
+                JotMark(isJustFinished: isJustFinished)
                     .padding(.trailing, Theme.Space.xs)
+                    .chatArrival(0, isOn: isJustFinished)
                 if !message.isError, !message.text.isEmpty {
                     CopyButton(text: message.text)
+                        .chatArrival(1, isOn: isJustFinished)
                     ShareLink(item: BackgroundAnswer.plainText(of: message.text)) {
                         AnswerIconLabel(glyph: .share)
                     }
                     .buttonStyle(.pressable)
                     .accessibilityLabel(Text("Share"))
+                    .chatArrival(2, isOn: isJustFinished)
                 }
                 if canAnswerAgain, !canRetry {
                     Button(action: onAnswerAgain) {
@@ -1259,10 +1279,12 @@ private struct MessageView: View, Equatable {
                     .buttonStyle(.pressable)
                     .accessibilityLabel(Text("Answer Again"))
                     .accessibilityHint(Text("Replaces this answer with a new one"))
+                    .chatArrival(3, isOn: isJustFinished)
                 }
                 Spacer(minLength: Theme.Space.s)
                 if !message.steps.isEmpty {
                     StepsSummary(steps: message.steps, duration: duration, usage: message.usage, isExpanded: $showsSteps)
+                        .chatArrival(4, isOn: isJustFinished)
                 }
             }
             if showsSteps, !message.steps.isEmpty {
@@ -1322,6 +1344,7 @@ private struct CopyButton: View {
                         .transition(AnyTransition.opacity.combined(with: .offset(x: -4)).jfMotion())
                 }
             }
+            .chatHover(Capsule())
             .contentShape(.capsule)
         }
         .buttonStyle(.pressable)
@@ -1347,11 +1370,14 @@ enum Clipboard {
 /// again under a finished answer when its summary is opened.
 private struct StepsView: View {
     let steps: [AssistantModel.Step]
+    /// While Jot works: when it started, so the step it's on can show how long it's been.
+    var startedAt: Date?
 
     var body: some View {
+        let current = steps.last { !$0.isDone }?.id
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             ForEach(steps) { step in
-                StepRow(step: step)
+                StepRow(step: step, elapsedSince: step.id == current ? startedAt : nil)
                     .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
             }
         }
@@ -1394,6 +1420,7 @@ private struct StepsSummary: View {
             .padding(.horizontal, Theme.Space.s + 2)
             .frame(height: 24)
             .background(ChatInk.bubble, in: .capsule)
+            .chatHover(Capsule(), onTop: true)
             .contentShape(.capsule)
         }
         .buttonStyle(.pressable)
@@ -1411,6 +1438,8 @@ private struct StepsSummary: View {
 
 private struct StepRow: View {
     let step: AssistantModel.Step
+    /// On the step Jot is on, while it works: when the answer started.
+    var elapsedSince: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -1421,8 +1450,7 @@ private struct StepRow: View {
                         .foregroundStyle(InkPaint.sage.rim)
                         .transition(.opacity)
                 } else {
-                    ThinkingCube(size: 11)
-                        .foregroundStyle(Theme.ink2)
+                    InkThinkingCube(size: 14)
                         .transition(.opacity)
                 }
             }
@@ -1430,12 +1458,18 @@ private struct StepRow: View {
             // Covers the thread behind it, so the line runs between the marks, not through them.
             .background(Theme.page)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(step.title)
-                    .font(.jfSecondary)
-                    .foregroundStyle(step.isDone ? Theme.graphite : Theme.ink2)
-                    .lineLimit(1)
-                    .modifier(Shimmer(isActive: !step.isDone && !reduceMotion))
-                    .animatedStrikethrough(step.isDone, color: Theme.graphite.opacity(0.5))
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                    Text(step.title)
+                        .font(.jfSecondary)
+                        .foregroundStyle(step.isDone ? Theme.graphite : Theme.ink2)
+                        .lineLimit(1)
+                        .modifier(Shimmer(isActive: !step.isDone && !reduceMotion))
+                        .animatedStrikethrough(step.isDone, color: Theme.graphite.opacity(0.5))
+                    if let elapsedSince, !step.isDone {
+                        ElapsedTime(since: elapsedSince)
+                            .transition(.opacity)
+                    }
+                }
                 if let detail = step.detail, !detail.isEmpty, !step.isDone {
                     Text(detail)
                         .font(.jfLabel)
@@ -1544,6 +1578,7 @@ private struct PersonBubble: View {
     let text: String
     /// Puts the words back in the field to change and send again. `nil` for the sample.
     var onEdit: (() -> Void)?
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         HStack {
@@ -1555,6 +1590,12 @@ private struct PersonBubble: View {
                 .padding(.horizontal, Theme.Space.m + 2)
                 .padding(.vertical, Theme.Space.s + Theme.Space.xxs)
                 .background(ChatInk.bubble, in: ChatBubbleShape())
+                // With Increase Contrast the bubble gets an edge, so it doesn't melt into the page.
+                .overlay {
+                    if contrast == .increased {
+                        ChatBubbleShape().stroke(Theme.graphite.opacity(0.5), lineWidth: 1)
+                    }
+                }
                 #if os(iOS)
                 .contentShape(.contextMenuPreview, ChatBubbleShape())
                 #endif
@@ -1598,6 +1639,7 @@ private struct JotText: View {
         .foregroundStyle(isError ? Theme.graphite : Theme.ink)
         .lineSpacing(3)
         .textSelection(.enabled)
+        .tint(Theme.accent)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -1608,17 +1650,34 @@ private struct JotText: View {
             Text(Self.inline(line))
                 .textRenderer(FreshInk(isOn: isFresh))
         case .heading(let line):
-            Text(Self.inline(line)).fontWeight(.semibold)
-                .textRenderer(FreshInk(isOn: isFresh))
+            VStack(alignment: .leading, spacing: 5) {
+                Text(Self.inline(line)).fontWeight(.semibold)
+                    .textRenderer(FreshInk(isOn: isFresh))
+                    .accessibilityAddTraits(.isHeader)
+                HeadingStroke()
+            }
+            .padding(.bottom, 2)
         case .bullet(let line, let level):
+            // "- [ ] Call Ana" is a to-do: a small box instead of the dot, ticked ones faded and
+            // crossed out. Only drawn; nothing is added to the pages.
+            let task = AnswerTaskItem(line)
             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s + 2) {
                 // A round dot of ink, set on the line's baseline by the bullet it stands in for.
                 Text(verbatim: "•")
                     .hidden()
-                    .overlay { BulletDot(isHollow: level > 0) }
+                    .frame(width: task == nil ? nil : 13)
+                    .overlay {
+                        if let task {
+                            AnswerTaskMark(isDone: task.isDone)
+                        } else {
+                            BulletDot(isHollow: level > 0)
+                        }
+                    }
                     .accessibilityHidden(true)
-                Text(Self.inline(line))
+                Text(Self.inline(task?.text ?? line))
+                    .strikethrough(task?.isDone == true, color: Theme.graphite.opacity(0.6))
                     .textRenderer(FreshInk(isOn: isFresh))
+                    .opacity(task?.isDone == true ? 0.6 : 1)
             }
             .padding(.leading, CGFloat(level) * Theme.Space.l)
         case .numbered(let number, let line):
@@ -1634,6 +1693,8 @@ private struct JotText: View {
             AnswerTable(table: table)
         case .code(let code, let language):
             CodeBlock(code: code, language: language)
+        case .rule:
+            InkRule()
         case .quote(let line):
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 // A stroke of Jot's peach down the margin.
@@ -1650,7 +1711,20 @@ private struct JotText: View {
 
     fileprivate static func inline(_ line: String) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        return (try? AttributedString(markdown: line, options: options)) ?? AttributedString(line)
+        var text = (try? AttributedString(markdown: line, options: options)) ?? AttributedString(line)
+        // `code` sits on a soft gray, like a word written on a slip of paper; links are the
+        // accent with a light underline, so they read as links before anyone taps.
+        for run in text.runs {
+            if let intent = run.inlinePresentationIntent, intent.contains(.code) {
+                text[run.range].backgroundColor = ChatInk.inlineCode
+                text[run.range].foregroundColor = Theme.ink2
+            }
+            if run.link != nil {
+                text[run.range].foregroundColor = Theme.accent
+                text[run.range].underlineStyle = Text.LineStyle(pattern: .solid, color: Theme.accent.opacity(0.35))
+            }
+        }
+        return text
     }
 }
 
@@ -1660,19 +1734,27 @@ private struct AnswerTable: View {
     let table: TableContent
 
     var body: some View {
+        let numbers = numericColumns
+        let firstBodyRow = table.hasHeaderRow ? 1 : 0
         ScrollView(.horizontal) {
             Grid(horizontalSpacing: 0, verticalSpacing: 0) {
                 ForEach(0..<table.rowCount, id: \.self) { row in
                     GridRow {
                         ForEach(0..<table.columnCount, id: \.self) { column in
                             let isHeader = table.hasHeaderRow && row == 0
+                            // Columns of numbers line up on the right, digits all the same width.
+                            let isNumber = numbers.contains(column)
+                            // Every other row a breath darker, so a wide row is easy to follow.
+                            let isShaded = !isHeader && (row - firstBodyRow) % 2 == 1
                             Text(JotText.inline(table[row, column]))
                                 .font(isHeader ? .jfSecondary.weight(.semibold) : .jfSecondary)
-                                .frame(minWidth: 72, maxWidth: 220, alignment: .leading)
+                                .monospacedDigit()
+                                .multilineTextAlignment(isNumber ? .trailing : .leading)
+                                .frame(minWidth: 72, maxWidth: 220, alignment: isNumber ? .trailing : .leading)
                                 .padding(.horizontal, Theme.Space.s)
                                 .padding(.vertical, Theme.Space.xs + 2)
-                                .frame(maxHeight: .infinity, alignment: .topLeading)
-                                .background(isHeader ? Theme.paper : Color.clear)
+                                .frame(maxHeight: .infinity, alignment: isNumber ? .topTrailing : .topLeading)
+                                .background(isHeader ? ChatInk.bubble : isShaded ? Theme.paper.opacity(0.5) : Color.clear)
                                 .overlay(alignment: .trailing) {
                                     if column < table.columnCount - 1 { Rectangle().fill(Theme.line).frame(width: 1) }
                                 }
@@ -1691,6 +1773,24 @@ private struct AnswerTable: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
+
+    /// The columns whose every filled cell below the header is a number, an amount or a percent.
+    private var numericColumns: Set<Int> {
+        let first = table.hasHeaderRow ? 1 : 0
+        guard table.rowCount > first else { return [] }
+        var columns: Set<Int> = []
+        for column in 0..<table.columnCount {
+            let cells = (first..<table.rowCount)
+                .map { table[$0, column].trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+            if !cells.isEmpty, cells.allSatisfy(Self.looksLikeNumber) { columns.insert(column) }
+        }
+        return columns
+    }
+
+    private static func looksLikeNumber(_ cell: String) -> Bool {
+        cell.contains(where: \.isNumber) && cell.allSatisfy { $0.isNumber || " .,%+-−$€£¥".contains($0) }
+    }
 }
 
 /// One block of an answer, read from its Markdown line by line (so it works while streaming).
@@ -1704,6 +1804,8 @@ enum AnswerBlock: Equatable {
     case code(String, language: String?)
     /// Lines that start with `>`.
     case quote(String)
+    /// A line of `---`, `***` or `___` between two parts of an answer.
+    case rule
 
     static func parse(_ text: String) -> [AnswerBlock] {
         var blocks: [AnswerBlock] = []
@@ -1770,8 +1872,12 @@ enum AnswerBlock: Equatable {
                 continue
             }
             endTable()
-            if line.isEmpty || line.allSatisfy({ $0 == "-" || $0 == "*" || $0 == "_" }) && line.count >= 3 {
+            if line.isEmpty {
                 endParagraph()
+            } else if line.count >= 3, line.allSatisfy({ $0 == "-" || $0 == "*" || $0 == "_" }) {
+                endParagraph()
+                // Never at the very start, and never two in a row.
+                if let last = blocks.last, last != .rule { blocks.append(.rule) }
             } else if let rest = line.dropPrefix(anyOf: ["- ", "* ", "• ", "+ "]) {
                 endParagraph()
                 blocks.append(.bullet(rest, level: min(indent / 2, 2)))
@@ -1856,6 +1962,13 @@ private struct CodeBlock: View {
     let language: String?
     @State private var didCopy = false
 
+    /// How many lines the code has, not counting an empty one at the very end.
+    private var lineCount: Int {
+        var lines = code.split(separator: "\n", omittingEmptySubsequences: false)
+        if lines.count > 1, lines.last?.isEmpty == true { lines.removeLast() }
+        return max(1, lines.count)
+    }
+
     /// The language the fence named, or a guess from the code.
     private var resolved: CodeLanguage {
         language.flatMap(CodeLanguage.init(fence:)) ?? CodeLanguage.detect(code)
@@ -1892,17 +2005,33 @@ private struct CodeBlock: View {
             .padding(.horizontal, Theme.Space.m)
             .padding(.top, Theme.Space.s)
             .padding(.bottom, Theme.Space.xs)
-            ScrollView(.horizontal) {
-                Text(CodeColors.attributed(code, language: resolved))
-                    .font(.system(.footnote, design: .monospaced))
-                    .foregroundStyle(Theme.ink)
-                    .lineSpacing(2)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.horizontal, Theme.Space.m)
-                    .padding(.bottom, Theme.Space.m)
+            HStack(alignment: .top, spacing: 0) {
+                // From four lines on, faint numbers down the margin; they stay put while the
+                // code scrolls sideways, and Copy leaves them out.
+                if lineCount >= 4 {
+                    Text(verbatim: (1...lineCount).map(String.init).joined(separator: "\n"))
+                        .font(.system(.footnote, design: .monospaced))
+                        .foregroundStyle(Theme.graphite.opacity(0.5))
+                        .lineSpacing(2)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize()
+                        .padding(.leading, Theme.Space.m)
+                        .padding(.bottom, Theme.Space.m)
+                        .accessibilityHidden(true)
+                }
+                ScrollView(.horizontal) {
+                    Text(CodeColors.attributed(code, language: resolved))
+                        .font(.system(.footnote, design: .monospaced))
+                        .foregroundStyle(Theme.ink)
+                        .lineSpacing(2)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.leading, lineCount >= 4 ? Theme.Space.s + 2 : Theme.Space.m)
+                        .padding(.trailing, Theme.Space.m)
+                        .padding(.bottom, Theme.Space.m)
+                }
+                .scrollIndicators(.hidden)
             }
-            .scrollIndicators(.hidden)
         }
         .background(ChatInk.bubble.opacity(0.8), in: .rect(cornerRadius: Theme.Radius.control + 2, style: .continuous))
         .overlay {
@@ -1973,6 +2102,7 @@ private struct ChangeCard: View {
         .jfCard(radius: Theme.Radius.card)
         .opacity(isUndone ? 0.85 : 1)
         .animation(Theme.Motion.standard, value: isUndone)
+        .sensoryFeedback(.jfDone, trigger: isUndone) { old, new in new && !old }
         .sheet(isPresented: $isShowingEdit) {
             if let edit = change.edit {
                 PageEditSheet(title: change.pageTitle, edit: edit)
@@ -2100,6 +2230,8 @@ private struct ChangeCard: View {
 private struct SourceLinks: View {
     let ids: [UUID]
     let onOpen: (UUID) -> Void
+    /// On an answer that just finished, the pages come in one after another.
+    var animatesIn = false
     @Query(filter: #Predicate<Page> { $0.trashedAt == nil }) private var pages: [Page]
 
     var body: some View {
@@ -2107,7 +2239,7 @@ private struct SourceLinks: View {
         if !found.isEmpty {
             ScrollView(.horizontal) {
                 HStack(spacing: Theme.Space.s) {
-                    ForEach(found.prefix(3)) { page in
+                    ForEach(Array(found.prefix(3).enumerated()), id: \.element.id) { index, page in
                         Button {
                             onOpen(page.uuid)
                         } label: {
@@ -2123,9 +2255,11 @@ private struct SourceLinks: View {
                             .frame(height: 28)
                             .frame(maxWidth: 200)
                             .background(ChatInk.bubble, in: .capsule)
+                            .chatHover(Capsule(), onTop: true)
                             .contentShape(.capsule)
                         }
                         .buttonStyle(.pressable)
+                        .chatArrival(index, isOn: animatesIn)
                     }
                 }
             }
