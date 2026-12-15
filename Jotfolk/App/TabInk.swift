@@ -52,7 +52,9 @@ final class TabInk {
 /// already use (Account's badges, Home's tiles, Jot's topics), laid inside the outline by hand: an
 /// uneven watercolor patch a little off the lines, with a darker rim where the paint dried.
 ///
-/// - Home: rose. Today: sage, like tasks and lists. Pages: sky, like pages.
+/// - Home: honey, the menus' sand made warmer. The paint follows the house's shape without
+///   tracing it, the door stays clear, and at the end a light comes on in the doorway.
+/// - Today: sage, like tasks and lists. Pages: sky, like pages.
 ///   Jot: peach, like the cat's badge in Account. Marketplace (hidden for now): mint.
 ///
 /// When the tab opens, a drop lands in the middle, splashes a few droplets, and the patch grows past
@@ -110,14 +112,22 @@ enum TabInkArt {
         var phases: (CGFloat, CGFloat, CGFloat)
         /// The directions the droplets fly, in radians.
         var drops: [CGFloat]
+        /// A patch that follows a shape, in place of the soft rounded one: its corners, measured
+        /// from `center` on the grid and set a little off the lines.
+        var polygon: [CGPoint]? = nil
+        /// A light that comes on in the doorway, light and dark (Home only).
+        var glow: (UInt32, UInt32)? = nil
     }
 
     private static func styleFor(_ tab: AppTab) -> Style {
         switch tab {
         case .home:
-            Style(fill: (0xEFA9BA, 0xB5657A), rim: (0xC9647E, 0xE59AAE),
-                  center: CGPoint(x: 12.6, y: 13.4), radii: CGSize(width: 7.2, height: 6.8), squareness: 2.6,
-                  phases: (0.4, 2.1, 4.0), drops: [-2.2, -0.9, 0.5, 1.7, 2.8])
+            Style(fill: (0xEBCB86, 0xA07C36), rim: (0xB8893A, 0xE6C27A),
+                  center: CGPoint(x: 12.4, y: 14), radii: CGSize(width: 7, height: 6.5), squareness: 2.6,
+                  phases: (0.4, 2.1, 4.0), drops: [-2.2, -0.9, 0.5, 1.7, 2.8],
+                  polygon: [CGPoint(x: 0.1, y: -8.9), CGPoint(x: 7.1, y: -3.1), CGPoint(x: 7.3, y: 5.9),
+                            CGPoint(x: -7.1, y: 6.0), CGPoint(x: -7.3, y: -3.0)],
+                  glow: (0xF4C24F, 0xF7D26A))
         case .today:
             Style(fill: (0xA8CF9E, 0x5E8F62), rim: (0x5E9A62, 0x9ED19A),
                   center: CGPoint(x: 12.5, y: 13.4), radii: CGSize(width: 8.2, height: 7.4), squareness: 4,
@@ -206,6 +216,23 @@ enum TabInkArt {
             context.addPath(patch(pool, grow: pose.grow * 0.55, wobble: pose.wobble * 1.4, drift: pose.drift + 2).cgPath)
             context.setFillColor(rim.copy(alpha: 0.18) ?? rim)
             context.fillPath()
+            if let glow = style.glow {
+                // The doorway stays clear of paint, then a light comes on there, with a flicker.
+                context.saveGState()
+                context.setBlendMode(.clear)
+                context.addPath(doorway.cgPath)
+                context.fillPath()
+                context.restoreGState()
+                let on: CGFloat = t >= 1 ? 1 : min(1, max(0, (t - 0.55) / 0.25))
+                let settle: CGFloat = min(1, max(0, (t - 0.8) / 0.2))
+                let flicker: CGFloat = t >= 1 ? 1 : 1 - 0.35 * max(0, sin(t * 40)) * (1 - settle)
+                if on > 0 {
+                    let light = color(dark ? glow.1 : glow.0)
+                    context.addPath(doorway.cgPath)
+                    context.setFillColor(light.copy(alpha: 0.9 * on * flicker) ?? light)
+                    context.fillPath()
+                }
+            }
         }
 
         if pose.drops < 1 {
@@ -259,32 +286,78 @@ enum TabInkArt {
         }
     }
 
-    /// The patch of paint: a soft rounded shape whose edge waves a little, as if laid by hand.
+    /// Inside Home's door, within its lines.
+    private static let doorway: Path = {
+        var path = Path()
+        path.move(to: CGPoint(x: 9.9, y: 20))
+        path.addLine(to: CGPoint(x: 9.9, y: 16.6))
+        path.addCurve(to: CGPoint(x: 12, y: 14.4), control1: CGPoint(x: 9.9, y: 15.4), control2: CGPoint(x: 10.8, y: 14.4))
+        path.addCurve(to: CGPoint(x: 14.1, y: 16.6), control1: CGPoint(x: 13.2, y: 14.4), control2: CGPoint(x: 14.1, y: 15.4))
+        path.addLine(to: CGPoint(x: 14.1, y: 20))
+        path.closeSubpath()
+        return path
+    }()
+
+    /// The patch of paint: a soft rounded shape (or the style's own shape) whose edge waves a
+    /// little, as if laid by hand.
     private static func patch(_ style: Style, grow: CGFloat, wobble: CGFloat, drift: CGFloat) -> Path {
         let count = 48
         let power = 2 / style.squareness
         var points: [CGPoint] = []
         points.reserveCapacity(count)
-        for index in 0..<count {
-            let angle = CGFloat(index) / CGFloat(count) * 2 * CGFloat.pi
-            let c = cos(angle), s = sin(angle)
-            let waves: CGFloat = 0.6 * sin(3 * angle + style.phases.0 + drift)
+        func waves(_ angle: CGFloat) -> CGFloat {
+            0.6 * sin(3 * angle + style.phases.0 + drift)
                 + 0.4 * sin(5 * angle + style.phases.1 - drift * 1.3)
                 + 0.25 * sin(2 * angle + style.phases.2 + drift * 0.7)
-            let reach = grow * (1 + wobble * waves)
+        }
+        if let polygon = style.polygon, polygon.count > 2 {
+            // Walk the shape's edge in even steps, each step pushed in or out by the waves.
+            for step in along(polygon, count: count) {
+                let reach = grow * (1 + wobble * waves(atan2(step.y, step.x)))
+                points.append(CGPoint(x: style.center.x + step.x * reach, y: style.center.y + step.y * reach))
+            }
+        }
+        for index in 0..<(points.isEmpty ? count : 0) {
+            let angle = CGFloat(index) / CGFloat(count) * 2 * CGFloat.pi
+            let c = cos(angle), s = sin(angle)
+            let reach = grow * (1 + wobble * waves(angle))
             let x = style.center.x + style.radii.width * reach * signed(c, power)
             let y = style.center.y + style.radii.height * reach * signed(s, power)
             points.append(CGPoint(x: x, y: y))
         }
         // A smooth closed curve through the midpoints, bending at each point.
         var path = Path()
+        let total = points.count
+        guard total > 2 else { return path }
         func middle(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
-        path.move(to: middle(points[count - 1], points[0]))
-        for index in 0..<count {
-            path.addQuadCurve(to: middle(points[index], points[(index + 1) % count]), control: points[index])
+        path.move(to: middle(points[total - 1], points[0]))
+        for index in 0..<total {
+            path.addQuadCurve(to: middle(points[index], points[(index + 1) % total]), control: points[index])
         }
         path.closeSubpath()
         return path
+    }
+
+    /// `count` points spaced evenly along a closed shape's edge.
+    private static func along(_ corners: [CGPoint], count: Int) -> [CGPoint] {
+        let sides = corners.indices.map { (corners[$0], corners[($0 + 1) % corners.count]) }
+        let lengths = sides.map { hypot($0.1.x - $0.0.x, $0.1.y - $0.0.y) }
+        let total = lengths.reduce(0, +)
+        guard total > 0 else { return corners }
+        var result: [CGPoint] = []
+        result.reserveCapacity(count)
+        for index in 0..<count {
+            var distance = CGFloat(index) / CGFloat(count) * total
+            for (side, length) in zip(sides, lengths) {
+                if distance <= length, length > 0 {
+                    let f = distance / length
+                    result.append(CGPoint(x: side.0.x + (side.1.x - side.0.x) * f, y: side.0.y + (side.1.y - side.0.y) * f))
+                    break
+                }
+                distance -= length
+            }
+        }
+        return result
     }
 
     /// `value` raised to `power`, keeping its sign.
