@@ -91,7 +91,7 @@ struct PagesView: View {
         .searchable(text: $searchText, prompt: Text("Search pages"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                InkPlusButton(title: "New Page", paint: .sky) {
+                InkPlusButton(title: "New Page") {
                     createPage(parent: nil)
                 }
             }

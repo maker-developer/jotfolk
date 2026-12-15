@@ -44,12 +44,8 @@ struct JotChatsView: View {
         .searchable(text: $query, prompt: Text("Search conversations"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { startNew() } label: {
-                    Glyph.plus.image(size: Theme.Icon.l, weight: GlyphStroke.bar)
-                }
-                .tint(Theme.ink)
-                .disabled(assistant.isThinking)
-                .accessibilityLabel(Text("New Conversation"))
+                InkPlusButton(title: "New Conversation") { startNew() }
+                    .disabled(assistant.isThinking)
             }
         }
     }

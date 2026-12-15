@@ -209,10 +209,9 @@ struct SidebarView: View {
                         Button {
                             createPage(parent: nil)
                         } label: {
-                            GlyphIcon(.plus, size: Theme.Icon.m)
+                            InkPlusMark(size: Theme.Icon.m, weight: GlyphStroke.weight)
                         }
                         .buttonStyle(.pressable)
-                        .foregroundStyle(Theme.graphite)
                         .help(Text("New Page"))
                         .accessibilityLabel(Text("New Page"))
                         }
@@ -257,7 +256,7 @@ struct SidebarView: View {
         .pullToSync()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                InkPlusButton(title: "New Page", paint: .sky) {
+                InkPlusButton(title: "New Page") {
                     createPage(parent: nil)
                 }
             }

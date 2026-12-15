@@ -523,8 +523,15 @@ struct AssistantPanel: View {
 
     private func headerButton(glyph: Glyph, label: LocalizedStringResource, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            GlyphIcon(glyph, size: Theme.Icon.l, weight: GlyphStroke.bar)
-                .foregroundStyle(Theme.ink2)
+            Group {
+                // A + makes something new: the same painted + as every top bar's.
+                if glyph == .plus {
+                    InkPlusMark()
+                } else {
+                    GlyphIcon(glyph, size: Theme.Icon.l, weight: GlyphStroke.bar)
+                        .foregroundStyle(Theme.ink2)
+                }
+            }
                 .frame(width: Theme.Control.large, height: Theme.Control.large)
                 .contentShape(.circle)
                 .glassEffect(.regular.interactive(), in: .circle)

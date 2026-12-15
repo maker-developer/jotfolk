@@ -147,11 +147,31 @@ private struct NewsDrop: View {
 
 // MARK: - The +
 
-/// The + of a top bar: a quarter turn with a bounce, and a patch of `paint` that opens behind
-/// it and dries away. Home's is honey and Pages' sky, the colors of their tabs.
+/// Every + that makes something new looks the same: ink lines on a patch of sky wide enough to
+/// sit behind the whole +, so it reads as one painted button and not as a second icon.
+struct InkPlusMark: View {
+    var size: CGFloat = Theme.Icon.l
+    var weight: CGFloat = GlyphStroke.bar
+
+    var body: some View {
+        GlyphIcon(.plus, size: size, weight: weight)
+            .foregroundStyle(Theme.ink)
+            .background {
+                ZStack {
+                    InkBlob(variant: 0).fill(InkPaint.sky.fill.opacity(0.92))
+                    InkBlob(variant: 0).stroke(InkPaint.sky.rim.opacity(0.5), lineWidth: 0.9)
+                }
+                .frame(width: size * 1.05, height: size)
+                .allowsHitTesting(false)
+            }
+    }
+}
+
+/// The + of a top bar: the painted + (`InkPlusMark`), a quarter turn with a bounce, and a wash
+/// of the same sky that opens behind it and dries away.
 struct InkPlusButton: View {
     let title: LocalizedStringKey
-    var paint: InkPaint = .honey
+    var paint: InkPaint = .sky
     let action: () -> Void
 
     @State private var taps = 0
@@ -177,19 +197,7 @@ struct InkPlusButton: View {
     }
 
     private var mark: some View {
-        GlyphIcon(.plus, size: Theme.Icon.l, weight: GlyphStroke.bar)
-            // At rest, ink lines on a small patch of the tab's paint, like the bell and the open
-            // tab's icon, instead of the bar's blue tint.
-            .foregroundStyle(Theme.ink)
-            .background {
-                ZStack {
-                    InkBlob(variant: 0).fill(paint.fill.opacity(0.92))
-                    InkBlob(variant: 0).stroke(paint.rim.opacity(0.55), lineWidth: 0.9)
-                }
-                .frame(width: Theme.Icon.l * 0.62, height: Theme.Icon.l * 0.58)
-                .offset(x: Theme.Icon.l * 0.04, y: Theme.Icon.l * 0.04)
-                .allowsHitTesting(false)
-            }
+        InkPlusMark()
             .keyframeAnimator(initialValue: Turn(), trigger: taps) { plus, turn in
                 plus
                     .rotationEffect(.degrees(turn.angle))

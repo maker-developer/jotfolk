@@ -106,7 +106,7 @@ struct HomeView: View {
                 }
                 .accessibilityLabel(Text("Notifications"))
                 .accessibilityValue(Text("\(NotificationBadge.count(todos: openTodos, store: store))"))
-                InkPlusButton(title: "New Page", paint: .honey) {
+                InkPlusButton(title: "New Page") {
                     appModel.newPageRequest += 1
                 }
             }
