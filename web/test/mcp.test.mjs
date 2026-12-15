@@ -1,6 +1,7 @@
 // Run with `node test/mcp.test.mjs` from /web.
 import worker from '../src/index.js';
-import { pageMarkdown, blocksMarkdown, groupTasks, decodePayload, databaseMarkdown, TOOLS } from '../src/mcp.js';
+import { pageMarkdown, blocksMarkdown, groupTasks, decodePayload, databaseMarkdown, TOOLS, WRITE_TOOLS } from '../src/mcp.js';
+import { markdownBlocks, taskBlock, inline } from '../src/markdownBlocks.js';
 import assert from 'node:assert/strict';
 
 const KEY = 'a'.repeat(64);
@@ -28,6 +29,7 @@ const PAGE = {
 
 let calls = [];
 let gone = false;
+let canWrite = false;
 globalThis.fetch = async (url, init) => {
   const body = JSON.parse(init.body);
   calls.push({ url, body, headers: init.headers });
@@ -35,6 +37,13 @@ globalThis.fetch = async (url, init) => {
   if (url.endsWith('/mcp_search')) return Response.json([{ id: PAGE.page.id, title: 'Fisiología', snippet: 'Tema 3 corazón', kind: 'document' }]);
   if (url.endsWith('/mcp_recent')) return Response.json([{ id: PAGE.page.id, title: '', kind: 'document', updatedAt: 1797000000 }]);
   if (url.endsWith('/mcp_page')) return Response.json(body.p_id === PAGE.page.id ? PAGE : null);
+  if (url.endsWith('/mcp_key_info')) return Response.json({ can_write: canWrite });
+  if (url.endsWith('/mcp_create_page')) return Response.json({ id: 'n1', title: body.p_title, shared: false });
+  if (url.endsWith('/mcp_append')) {
+    if (body.p_page === '10000000-0000-0000-0000-000000000010') return new Response(JSON.stringify({ code: '42501', message: 'This page is shared with you to view only.' }), { status: 403 });
+    return Response.json({ page: body.p_page, title: 'Fisiología', blocks: body.p_blocks.map((_, i) => `b${i}`) });
+  }
+  if (url.endsWith('/mcp_set_task')) return Response.json({ id: body.p_task, text: 'Repasar', done: body.p_done, page: 'p1', pageTitle: 'Fisiología' });
   if (url.endsWith('/mcp_tasks')) return Response.json([
     { id: 't1', text: 'Sin fecha', payload: null, page: 'p1', pageTitle: 'A' },
     { id: 't2', text: 'Vencida', payload: b64({ due: '2026-12-01' }), page: 'p1', pageTitle: 'A' },
@@ -56,7 +65,7 @@ assert.equal(r.headers.get('access-control-allow-origin'), '*');
 assert.equal(j.result.protocolVersion, '2025-03-26');
 assert.equal(j.result.serverInfo.name, 'jotfolk');
 assert.ok(j.result.capabilities.tools);
-assert.match(j.result.instructions, /read-only/);
+assert.match(j.result.instructions, /only reads/);
 r = await post({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '1999-01-01' } });
 assert.equal((await r.json()).result.protocolVersion, '2025-06-18');
 r = await post({ jsonrpc: '2.0', method: 'notifications/initialized' });
@@ -69,6 +78,55 @@ r = await post({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
 j = await r.json();
 assert.deepEqual(j.result.tools.map((t) => t.name), ['search', 'fetch', 'recent_pages', 'open_tasks']);
 assert.ok(TOOLS.every((t) => t.annotations.readOnlyHint && t.inputSchema.type === 'object'));
+assert.ok(WRITE_TOOLS.every((t) => !t.annotations.readOnlyHint && !t.annotations.destructiveHint));
+canWrite = true;
+r = await post({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
+assert.deepEqual((await r.json()).result.tools.map((t) => t.name).slice(4), ['create_page', 'append_to_page', 'add_task', 'complete_task']);
+
+// Markdown into blocks, as the app reads it.
+const blocks = markdownBlocks('# Ondas\nP, **QRS** y T 🫀 ==ok==\n- uno\n  - dos\n- [x] hecha\n3) paso\n```py\nprint(1)\n```\n| a | b |\n|---|---|\n| 1 | 2 |\n---\n\n> cita');
+assert.deepEqual(blocks.map((b) => b.type), ['heading2', 'paragraph', 'bulleted', 'bulleted', 'todo', 'numbered', 'code', 'table', 'quote']);
+assert.equal(blocks[1].text, 'P, QRS y T 🫀 ok');
+assert.deepEqual(JSON.parse(Buffer.from(blocks[1].rich, 'base64')), { runs: [{ l: 3, n: 3, m: 1 }, { l: 14, n: 2, m: 4 }] });
+assert.equal(blocks[3].indent, 1);
+assert.equal(blocks[4].checked, true);
+assert.deepEqual(decodePayload(blocks[6].payload), { lang: 'python' });
+assert.deepEqual(decodePayload(blocks[7].payload).table, { rows: [['a', 'b'], ['1', '2']], hasHeaderRow: true, hasHeaderColumn: false });
+assert.equal(blocks[7].text, 'a · b\n1 · 2');
+assert.equal(blocks[0].rich, '');
+assert.equal(inline('snake_case_name 2 * 3 * 4').text, 'snake_case_name 2 * 3 * 4');
+assert.equal(inline('[Jotfolk](https://x.y) _it_').text, 'Jotfolk it');
+const task = taskBlock('- [ ] repasar', '2026-12-18');
+assert.equal(task.text, 'repasar');
+assert.deepEqual(decodePayload(task.payload), { due: '2026-12-18' });
+
+// Writing tools
+let written = await call('create_page', { title: '  Resumen ', content: '## A\ntexto' });
+assert.match(written.content[0].text, /Made the page “Resumen” with 2 blocks/);
+let sent = calls.at(-1).body;
+assert.equal(sent.p_title, 'Resumen');
+assert.equal(sent.p_parent, null);
+assert.equal(sent.p_blocks.length, 2);
+assert.equal((await call('create_page', { title: ' ' })).isError, true);
+assert.equal((await call('create_page', { title: 'x', parent: 'nope' })).isError, true);
+written = await call('append_to_page', { page: '10000000-0000-0000-0000-000000000002'.toUpperCase(), content: '- a\n- b' });
+assert.match(written.content[0].text, /Added 2 blocks to the end of “Fisiología”/);
+assert.equal(calls.at(-1).body.p_page, '10000000-0000-0000-0000-000000000002');
+assert.equal((await call('append_to_page', { page: '10000000-0000-0000-0000-000000000002', content: '  ' })).isError, true);
+written = await call('append_to_page', { page: '10000000-0000-0000-0000-000000000010', content: 'x' });
+assert.equal(written.isError, true);
+assert.match(written.content[0].text, /view only/);
+written = await call('add_task', { page: '10000000-0000-0000-0000-000000000002', text: 'Repasar ECG', due: '2026-12-18' });
+assert.match(written.content[0].text, /Added the to-do “Repasar ECG” due 2026-12-18 to “Fisiología” — task id b0/);
+assert.equal(calls.at(-1).body.p_blocks[0].type, 'todo');
+assert.equal((await call('add_task', { page: '10000000-0000-0000-0000-000000000002', text: 'x', due: '2026-02-30' })).isError, true);
+written = await call('complete_task', { task: '20000000-0000-0000-0000-000000000003' });
+assert.match(written.content[0].text, /Checked off “Repasar” in “Fisiología”/);
+assert.equal(calls.at(-1).body.p_done, true);
+written = await call('complete_task', { task: '20000000-0000-0000-0000-000000000003', done: false });
+assert.match(written.content[0].text, /Opened again/);
+assert.equal((await call('complete_task', { task: 't1' })).isError, true);
+canWrite = false;
 
 let result = await call('search', { query: 'fisiología' });
 let parsed = JSON.parse(result.content[0].text);

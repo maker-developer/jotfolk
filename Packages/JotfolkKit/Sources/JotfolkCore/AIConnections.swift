@@ -6,7 +6,9 @@ import FoundationNetworking
 // Connect AI: other AI apps (Claude, ChatGPT, …) read a person's pages through a private
 // link to Jotfolk's MCP server, `<site>/mcp/<key>`. The person makes and removes links in
 // Account; the server keeps only a hash of each key, so a link is shown whole only once, when
-// it is made. See supabase/migrations/20261222120000_mcp_keys.sql and web/src/mcp.js.
+// it is made. A link reads unless it was made to edit, when the app can also add pages and
+// to-dos. See supabase/migrations/20261222120000_mcp_keys.sql, 20261223120000_mcp_write.sql
+// and web/src/mcp.js.
 
 /// One of the account's AI links, as the server lists it (never its key).
 public struct AIConnection: Equatable, Identifiable, Sendable {
@@ -16,13 +18,16 @@ public struct AIConnection: Equatable, Identifiable, Sendable {
     public var hint: String
     public var createdAt: Date
     public var lastUsedAt: Date?
+    /// Whether the app can add pages and to-dos, not only read.
+    public var canWrite: Bool
 
-    public init(id: UUID, name: String, hint: String, createdAt: Date, lastUsedAt: Date? = nil) {
+    public init(id: UUID, name: String, hint: String, createdAt: Date, lastUsedAt: Date? = nil, canWrite: Bool = false) {
         self.id = id
         self.name = name
         self.hint = hint
         self.createdAt = createdAt
         self.lastUsedAt = lastUsedAt
+        self.canWrite = canWrite
     }
 
     init?(row: JSONValue) {
@@ -35,7 +40,8 @@ public struct AIConnection: Equatable, Identifiable, Sendable {
             name: name,
             hint: row["hint"]?.stringValue ?? "",
             createdAt: created,
-            lastUsedAt: row["last_used_at"]?.stringValue.flatMap(AIConnectionsAPI.date)
+            lastUsedAt: row["last_used_at"]?.stringValue.flatMap(AIConnectionsAPI.date),
+            canWrite: row["can_write"]?.boolValue ?? false
         )
     }
 }
@@ -77,8 +83,8 @@ public enum AIConnectionsAPI {
         text.count == 64 && text.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) }
     }
 
-    public static func create(_ config: CloudConfig, accessToken: String, name: String) -> URLRequest {
-        SharingAPI.rpc(config, accessToken: accessToken, "mcp_key_create", ["p_name": .string(name)])
+    public static func create(_ config: CloudConfig, accessToken: String, name: String, canWrite: Bool = false) -> URLRequest {
+        SharingAPI.rpc(config, accessToken: accessToken, "mcp_key_create", ["p_name": .string(name), "p_write": .bool(canWrite)])
     }
 
     /// The new link's id and key, from `create`'s answer.
@@ -95,7 +101,7 @@ public enum AIConnectionsAPI {
     }
 
     public static func list(_ config: CloudConfig, accessToken: String) -> URLRequest {
-        let path = "mcp_keys?select=id,name,hint,created_at,last_used_at&order=created_at.desc"
+        let path = "mcp_keys?select=id,name,hint,created_at,last_used_at,can_write&order=created_at.desc"
         var request = URLRequest(url: URL(string: config.url.appendingPathComponent("rest/v1").absoluteString + "/" + path)!, timeoutInterval: 30)
         request.setValue(config.publishableKey, forHTTPHeaderField: "apikey")
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")

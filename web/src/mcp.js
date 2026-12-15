@@ -7,11 +7,17 @@
 // holds no secret of its own.
 //
 // Transport: Streamable HTTP without sessions. Every request is one POST with a JSON-RPC
-// message (or a batch); answers come back as plain JSON. Nothing here writes.
+// message (or a batch); answers come back as plain JSON.
+//
+// A link made to edit also gets four writing tools (make a page, add to one, add a to-do, check
+// one off), which the functions in 20261223120000_mcp_write.sql carry out. Nothing deletes,
+// moves or rewrites what is already there.
 //
 // The `search` and `fetch` tools follow the shape ChatGPT's connectors and deep research
 // expect (results with id, title, url; a document with id, title, text, url, metadata), and
 // Claude reads them just as well.
+
+import { markdownBlocks, taskBlock } from './markdownBlocks.js';
 
 export const KEY_PATH = /^\/mcp\/([0-9a-f]{64})\/?$/;
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -21,10 +27,15 @@ const MAX_TEXT = 120000;
 const INSTRUCTIONS = `Jotfolk is the person's notes app: pages with subpages, to-dos with due days, and databases.
 Use search to find pages by words in their title or text, then fetch to read one whole (as Markdown, with its subpages and, for a database, its rows).
 recent_pages lists what they edited last; open_tasks lists to-dos not done yet, grouped by due day (pass today's date in their time zone).
-Pages shared with them by others are included. Everything is read-only: to change a page, tell the person what to change.
+Pages shared with them by others are included.
+If the link may edit, create_page, append_to_page, add_task and complete_task change their pages: only when the person asks, and say what you changed. Nothing can be deleted or rewritten.
+Otherwise the link only reads: to change a page, tell the person what to change.
 Answer in the language the person writes in. Each page has a jotfolk:// link that opens it in the app.`;
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const ADDS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const CONTENT = 'Markdown: "## " headings, "- " bullets, "1. " steps, "- [ ] " to-dos, "> " quotes, ``` code, | tables |, and **bold**, *italic*, ==highlight==.';
 
 export const TOOLS = [
   {
@@ -77,6 +88,72 @@ export const TOOLS = [
       additionalProperties: false,
     },
     annotations: READ_ONLY,
+  },
+];
+
+/// Offered only on a link made to edit.
+export const WRITE_TOOLS = [
+  {
+    name: 'create_page',
+    title: 'Create a page',
+    description: 'Makes a new page with a title and content, at the top level or inside another page. Only when the person asks to save or write something in Jotfolk.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'The page title.' },
+        content: { type: 'string', description: `The page body. ${CONTENT}` },
+        parent: { type: 'string', description: 'Optional id of the page to put it in.' },
+      },
+      required: ['title'],
+      additionalProperties: false,
+    },
+    annotations: ADDS,
+  },
+  {
+    name: 'append_to_page',
+    title: 'Add to a page',
+    description: 'Adds content at the end of an existing page. What is already there stays as it is.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        page: { type: 'string', description: 'The page id, from search, recent_pages or fetch.' },
+        content: { type: 'string', description: `What to add. ${CONTENT}` },
+      },
+      required: ['page', 'content'],
+      additionalProperties: false,
+    },
+    annotations: ADDS,
+  },
+  {
+    name: 'add_task',
+    title: 'Add a to-do',
+    description: 'Adds one to-do at the end of a page, optionally with a due day.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        page: { type: 'string', description: 'The page id to add it to.' },
+        text: { type: 'string', description: 'What to do.' },
+        due: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'Optional due day, yyyy-MM-dd.' },
+      },
+      required: ['page', 'text'],
+      additionalProperties: false,
+    },
+    annotations: ADDS,
+  },
+  {
+    name: 'complete_task',
+    title: 'Check off a to-do',
+    description: 'Checks a to-do off, or opens it again with done false. Takes a task id from open_tasks. Repeating to-dos are checked off in the app.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task: { type: 'string', description: 'The to-do id, from open_tasks.' },
+        done: { type: 'boolean', description: 'true to check it off (the default), false to open it again.' },
+      },
+      required: ['task'],
+      additionalProperties: false,
+    },
+    annotations: { ...ADDS, idempotentHint: true },
   },
 ];
 
@@ -147,8 +224,16 @@ async function handleMessage(message, env, key) {
     }
     case 'ping':
       return { jsonrpc: '2.0', id, result: {} };
-    case 'tools/list':
-      return { jsonrpc: '2.0', id, result: { tools: TOOLS } };
+    case 'tools/list': {
+      // The writing tools only for a link made to edit.
+      let canWrite = false;
+      try {
+        canWrite = (await rpc(env, 'mcp_key_info', { p_key: key }))?.can_write === true;
+      } catch (error) {
+        if (error.gone) return GONE;
+      }
+      return { jsonrpc: '2.0', id, result: { tools: canWrite ? [...TOOLS, ...WRITE_TOOLS] : TOOLS } };
+    }
     case 'tools/call':
       return { jsonrpc: '2.0', id, result: await callTool(params?.name, params?.arguments ?? {}, env, key) };
     case 'resources/list':
@@ -169,6 +254,10 @@ async function callTool(name, args, env, key) {
       case 'fetch': return await fetchPage(args, env, key);
       case 'recent_pages': return await recent(args, env, key);
       case 'open_tasks': return await openTasks(args, env, key);
+      case 'create_page': return await createPage(args, env, key);
+      case 'append_to_page': return await appendToPage(args, env, key);
+      case 'add_task': return await addTask(args, env, key);
+      case 'complete_task': return await completeTask(args, env, key);
       default: return toolError(`Unknown tool: ${name}`);
     }
   } catch (error) {
@@ -188,7 +277,7 @@ async function search(args, env, key) {
 
 async function fetchPage(args, env, key) {
   const id = String(args.id ?? '').trim().toLowerCase();
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) {
+  if (!UUID.test(id)) {
     throw invalid('That isn’t a page id. Use one from search, recent_pages or open_tasks.');
   }
   const page = await rpc(env, 'mcp_page', { p_key: key, p_id: id });
@@ -230,7 +319,7 @@ async function openTasks(args, env, key) {
   const parts = [];
   for (const [name, heading] of order) {
     if (!groups[name].length) continue;
-    parts.push(`## ${heading}\n` + groups[name].map((t) => `- [ ] ${t.text}${t.due ? ` (due ${t.due})` : ''} — in “${t.page}” (id ${t.pageId})`).join('\n'));
+    parts.push(`## ${heading}\n` + groups[name].map((t) => `- [ ] ${t.text}${t.due ? ` (due ${t.due})` : ''} — in “${t.page}” (page id ${t.pageId}, task id ${t.id})`).join('\n'));
   }
   return {
     content: [{ type: 'text', text: parts.length ? parts.join('\n\n') : 'Nothing left to do.' }],
@@ -255,6 +344,66 @@ export function groupTasks(rows, today) {
   }
   return groups;
 }
+
+// MARK: - Writing tools
+
+async function createPage(args, env, key) {
+  const title = String(args.title ?? '').trim().slice(0, 200);
+  if (!title) throw invalid('Give the page a title.');
+  const parent = args.parent == null || args.parent === '' ? null : pageID(args.parent);
+  const blocks = markdownBlocks(String(args.content ?? '').slice(0, MAX_TEXT));
+  const made = await rpc(env, 'mcp_create_page', { p_key: key, p_title: title, p_blocks: blocks, p_parent: parent });
+  const result = { id: made.id, title: made.title, url: pageURL(made.id), blocks: blocks.length };
+  return done(`Made the page “${made.title}” with ${blocks.length} block${blocks.length === 1 ? '' : 's'} — id ${made.id}, ${result.url}`, result);
+}
+
+async function appendToPage(args, env, key) {
+  const page = pageID(args.page);
+  const blocks = markdownBlocks(String(args.content ?? '').slice(0, MAX_TEXT));
+  if (!blocks.length) throw invalid('Write something to add.');
+  const added = await rpc(env, 'mcp_append', { p_key: key, p_page: page, p_blocks: blocks });
+  const title = (added.title ?? '').trim() || 'Untitled';
+  const result = { page: added.page, title, url: pageURL(added.page), blocks: added.blocks.length };
+  return done(`Added ${added.blocks.length} block${added.blocks.length === 1 ? '' : 's'} to the end of “${title}”.`, result);
+}
+
+async function addTask(args, env, key) {
+  const page = pageID(args.page);
+  const text = String(args.text ?? '').trim().slice(0, 2000);
+  if (!text) throw invalid('Say what the to-do is.');
+  let due = null;
+  if (args.due != null && args.due !== '') {
+    if (!validDay(args.due)) throw invalid('Give the due day as yyyy-MM-dd.');
+    due = args.due;
+  }
+  const added = await rpc(env, 'mcp_append', { p_key: key, p_page: page, p_blocks: [taskBlock(text, due)] });
+  const title = (added.title ?? '').trim() || 'Untitled';
+  const result = { task: added.blocks[0], page: added.page, title, due };
+  return done(`Added the to-do “${text}”${due ? ` due ${due}` : ''} to “${title}” — task id ${added.blocks[0]}.`, result);
+}
+
+async function completeTask(args, env, key) {
+  const task = String(args.task ?? '').trim().toLowerCase();
+  if (!UUID.test(task)) throw invalid('That isn’t a task id. Use one from open_tasks.');
+  const isDone = args.done !== false;
+  const changed = await rpc(env, 'mcp_set_task', { p_key: key, p_task: task, p_done: isDone });
+  const title = (changed.pageTitle ?? '').trim() || 'Untitled';
+  return done(`${isDone ? 'Checked off' : 'Opened again'} “${changed.text}” in “${title}”.`, changed);
+}
+
+function pageID(value) {
+  const id = String(value ?? '').trim().toLowerCase();
+  if (!UUID.test(id)) throw invalid('That isn’t a page id. Use one from search, recent_pages or fetch.');
+  return id;
+}
+
+function validDay(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T12:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+const done = (text, structuredContent) => ({ content: [{ type: 'text', text }], structuredContent });
 
 // MARK: - Markdown
 
@@ -426,5 +575,9 @@ async function rpc(env, name, body) {
   if (response.ok) return response.json();
   const problem = await response.json().catch(() => ({}));
   if (problem?.code === '28000') throw Object.assign(new Error('gone'), { gone: true });
+  // The writing functions' own refusals, said to the app as they are.
+  if (['42501', '22023', 'P0002', '53400'].includes(problem?.code) && problem.message && !/^permission denied/i.test(problem.message)) {
+    throw invalid(problem.message);
+  }
   throw new Error(`Supabase ${response.status}`);
 }

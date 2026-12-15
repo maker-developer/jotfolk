@@ -10529,16 +10529,6 @@
         }
       }
     },
-    "Let Claude, ChatGPT or another AI app search and read your pages and to-dos. It can't change anything.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deja que Claude, ChatGPT u otra app de IA busque y lea tus páginas y tareas. No puede cambiar nada."
-          }
-        }
-      }
-    },
     "New Link": {
       "localizations": {
         "es": {
@@ -10605,26 +10595,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quitar %@"
-          }
-        }
-      }
-    },
-    "Not used yet · %@": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sin usar todavía · %@"
-          }
-        }
-      }
-    },
-    "Used %@ · %@": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Usado %@ · %@"
           }
         }
       }
@@ -10745,6 +10715,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pega el enlace como URL. Usa HTTP transmisible y no pide iniciar sesión."
+          }
+        }
+      }
+    },
+    "Let Claude, ChatGPT or another AI app search and read your pages and to-dos and, if you allow it, add to them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deja que Claude, ChatGPT u otra app de IA busque y lea tus páginas y tareas y, si lo permites, añada contenido."
+          }
+        }
+      }
+    },
+    "Can Edit": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede editar"
+          }
+        }
+      }
+    },
+    "Add pages and to-dos. Never delete.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade páginas y tareas. Nunca borra."
+          }
+        }
+      }
+    },
+    "Anyone with this link can read your pages and add to them. It's shown only now; if you lose it, make a new one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quien tenga este enlace puede leer tus páginas y añadirles contenido. Solo se muestra ahora; si lo pierdes, crea otro."
+          }
+        }
+      }
+    },
+    "Used %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usado %@"
+          }
+        }
+      }
+    },
+    "Not used yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin usar todavía"
           }
         }
       }

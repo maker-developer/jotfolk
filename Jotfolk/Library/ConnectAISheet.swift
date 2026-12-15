@@ -8,7 +8,8 @@ import AppKit
 #endif
 
 /// Connect AI: private links that let other AI apps (Claude, ChatGPT, any app that speaks MCP)
-/// search and read the person's pages and to-dos. Laid out like Account, under one painted mark
+/// search and read the person's pages and to-dos and, on a link made to edit, add pages and
+/// to-dos and check them off (never delete or rewrite). Laid out like Account, under one painted mark
 /// (`AccountInk.swift`): what a link can do, a new link for each app, and the links there are.
 /// A new link is shown whole only once, with how to add it in that app; later only its name,
 /// when it was last used and the first characters of its key are known, so it can be removed.
@@ -17,7 +18,9 @@ struct ConnectAISheet: View {
     @State private var connections: [AIConnection] = []
     @State private var isLoading = true
     @State private var making: AIApp?
-    @State private var made: (app: AIApp, link: URL)?
+    @State private var made: (app: AIApp, link: URL, canEdit: Bool)?
+    /// Whether the next link may edit; it only reads unless the person turns this on.
+    @State private var canEdit = false
     @State private var copied = false
     @State private var removing: AIConnection?
     @State private var failure: String?
@@ -38,7 +41,7 @@ struct ConnectAISheet: View {
                             .foregroundStyle(Theme.graphite)
                             .jfArrival(1)
                     } else if let made {
-                        newLink(made.app, link: made.link)
+                        newLink(made.app, link: made.link, canEdit: made.canEdit)
                             .jfArrival(1)
                     } else {
                         apps
@@ -106,7 +109,7 @@ struct ConnectAISheet: View {
                     .jfText(.heading1)
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                Text("Let Claude, ChatGPT or another AI app search and read your pages and to-dos. It can't change anything.")
+                Text("Let Claude, ChatGPT or another AI app search and read your pages and to-dos and, if you allow it, add to them.")
                     .font(.jfBody)
                     .foregroundStyle(Theme.ink2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -118,6 +121,15 @@ struct ConnectAISheet: View {
     private var apps: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             AccountGroup("New Link") {
+                AccountRow(title: Text("Can Edit"), subtitle: Text("Add pages and to-dos. Never delete.")) {
+                    AccountBadge(.pencil, .sage)
+                } trailing: {
+                    Toggle(isOn: $canEdit) { Text("Can Edit") }
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .tint(Theme.accent)
+                }
+                .disabled(making != nil)
                 ForEach(AIApp.allCases) { app in
                     Button { make(app) } label: {
                         AccountRow(title: Text(app.title), subtitle: Text(app.subtitle)) {
@@ -144,7 +156,7 @@ struct ConnectAISheet: View {
     }
 
     /// The link just made, shown whole this once, and how to add it in the app.
-    private func newLink(_ app: AIApp, link: URL) -> some View {
+    private func newLink(_ app: AIApp, link: URL, canEdit: Bool) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 SectionLabel("Your Link for \(app.title)")
@@ -168,7 +180,9 @@ struct ConnectAISheet: View {
                 }
                 .padding(AccountRowMetrics.horizontal)
                 .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
-                Text("Anyone with this link can read your pages. It's shown only now; if you lose it, make a new one.")
+                Text(canEdit
+                     ? "Anyone with this link can read your pages and add to them. It's shown only now; if you lose it, make a new one."
+                     : "Anyone with this link can read your pages. It's shown only now; if you lose it, make a new one.")
                     .font(.jfSecondary)
                     .foregroundStyle(Theme.graphite)
                     .padding(.horizontal, Theme.Space.xs)
@@ -217,10 +231,11 @@ struct ConnectAISheet: View {
 
     private func usage(_ connection: AIConnection) -> String {
         let hint = "··\(connection.hint)"
-        guard let used = connection.lastUsedAt else {
-            return String(localized: "Not used yet · \(hint)")
-        }
-        return String(localized: "Used \(used.formatted(.relative(presentation: .named))) · \(hint)")
+        let use = connection.lastUsedAt.map { String(localized: "Used \($0.formatted(.relative(presentation: .named)))") }
+            ?? String(localized: "Not used yet")
+        return [connection.canWrite ? String(localized: "Can edit") : nil, use, hint]
+            .compactMap(\.self)
+            .joined(separator: " · ")
     }
 
     // MARK: - Work
@@ -247,13 +262,15 @@ struct ConnectAISheet: View {
         Task {
             defer { making = nil }
             if Self.isDemo {
-                made = (app, AIConnectionsAPI.link(key: String(repeating: "3f9a", count: 16))!)
+                made = (app, AIConnectionsAPI.link(key: String(repeating: "3f9a", count: 16))!, canEdit)
                 return
             }
             do {
-                let data = try await SharingClient.send { AIConnectionsAPI.create($0, accessToken: $1, name: app.linkName) }
+                let data = try await SharingClient.send { AIConnectionsAPI.create($0, accessToken: $1, name: app.linkName, canWrite: canEdit) }
                 let new = try AIConnectionsAPI.created(from: data)
-                withAnimation(Theme.Motion.quick) { made = (app, new.link) }
+                withAnimation(Theme.Motion.quick) { made = (app, new.link, canEdit) }
+                // The next link reads only again, unless the person turns editing on for it too.
+                canEdit = false
                 await load()
             } catch {
                 failure = SharingClient.message(error)
@@ -304,7 +321,7 @@ struct ConnectAISheet: View {
     private static var demoConnections: [AIConnection] {
         [
             AIConnection(id: UUID(), name: "Claude", hint: "3f9a",
-                         createdAt: .now.addingTimeInterval(-86_400 * 6), lastUsedAt: .now.addingTimeInterval(-60 * 40)),
+                         createdAt: .now.addingTimeInterval(-86_400 * 6), lastUsedAt: .now.addingTimeInterval(-60 * 40), canWrite: true),
             AIConnection(id: UUID(), name: "ChatGPT", hint: "b21e",
                          createdAt: .now.addingTimeInterval(-86_400 * 2)),
         ]

@@ -25,12 +25,13 @@ struct AIConnectionsTests {
     @Test func theListReadsPostgresTimes() throws {
         let data = Data("""
         [{"id":"6a0f0c1e-0000-4000-8000-000000000001","name":"Claude","hint":"ab12","created_at":"2026-12-15T10:00:00.123456+00:00","last_used_at":null},
-         {"id":"6a0f0c1e-0000-4000-8000-000000000002","name":"ChatGPT","hint":"cd34","created_at":"2026-12-14T09:30:00+00:00","last_used_at":"2026-12-15T11:00:00.5+00:00"},
+         {"id":"6a0f0c1e-0000-4000-8000-000000000002","name":"ChatGPT","hint":"cd34","created_at":"2026-12-14T09:30:00+00:00","last_used_at":"2026-12-15T11:00:00.5+00:00","can_write":true},
          {"id":"nope","name":"x","created_at":"2026-12-14T09:30:00+00:00"}]
         """.utf8)
         let list = try AIConnectionsAPI.connections(from: data)
         #expect(list.map(\.name) == ["Claude", "ChatGPT"])
         #expect(list[0].lastUsedAt == nil)
+        #expect(list.map(\.canWrite) == [false, true])
         #expect(abs(list[0].createdAt.timeIntervalSince1970 - 1797328800.123) < 0.01)
         #expect(abs((list[1].lastUsedAt?.timeIntervalSince1970 ?? 0) - 1797332400.5) < 0.01)
     }
@@ -42,6 +43,10 @@ struct AIConnectionsTests {
         let create = AIConnectionsAPI.create(config, accessToken: "t", name: "Claude")
         #expect(create.url?.lastPathComponent == "mcp_key_create")
         #expect(create.httpMethod == "POST")
+        let body = try JSONValue(data: create.httpBody ?? Data())
+        #expect(body["p_write"]?.boolValue == false)
+        let editing = try JSONValue(data: AIConnectionsAPI.create(config, accessToken: "t", name: "Claude", canWrite: true).httpBody ?? Data())
+        #expect(editing["p_write"]?.boolValue == true)
     }
 
     @Test func pageLinksOpenPages() {
