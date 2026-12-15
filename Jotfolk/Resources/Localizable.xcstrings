@@ -281,86 +281,6 @@
         }
       }
     },
-    "%lld left for today": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld left for today"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld left for today"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Te queda %lld tarea hoy"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Te quedan %lld tareas hoy"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld past due": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld past due"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld past due"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld vencida"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld vencidas"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "Drawing": {
       "localizations": {
         "es": {
@@ -397,16 +317,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Buenos días"
-          }
-        }
-      }
-    },
-    "Pick Up Where You Left Off": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sigue donde lo dejaste"
           }
         }
       }

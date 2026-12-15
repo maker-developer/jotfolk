@@ -3,9 +3,8 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-// The pieces of Home (`HomeView`): the line that says how today is going and leads to Today,
-// the card of the page last worked on, the tiles that start something new, the recent pages
-// as small sheets of paper and the favorites as tiles. Pages wear a soft color of their own,
+// The pieces of Home (`HomeView`): the tiles that start something new, the recent pages as
+// small sheets of paper and the favorites as tiles. Pages wear a soft color of their own,
 // like the conversations in Jot's list.
 
 // MARK: - Greeting
@@ -51,13 +50,6 @@ extension Page {
     var homeRowCount: Int {
         (database?.rows ?? []).filter { !$0.isTrashed }.count
     }
-
-    /// The page's own to-dos: how many are done, of how many. `nil` when it has none.
-    var homeTaskCount: (done: Int, total: Int)? {
-        let todos = (blocks ?? []).filter { $0.type == .todo }
-        guard !todos.isEmpty else { return nil }
-        return (todos.filter(\.isChecked).count, todos.count)
-    }
 }
 
 /// A page's icon on its soft color, in a rounded square (Jot's conversations use circles).
@@ -75,168 +67,6 @@ struct PageBadge: View {
                     .foregroundStyle(Theme.ink2)
             }
             .accessibilityHidden(true)
-    }
-}
-
-// MARK: - Today
-
-/// How today is going, read from the dated to-dos: done today, still open for today (late
-/// ones included) and how many of those are late.
-struct HomeDay: Equatable {
-    var done = 0
-    var open = 0
-    var late = 0
-
-    var total: Int { done + open }
-    var progress: Double { total == 0 ? 0 : Double(done) / Double(total) }
-
-    init(todos: [Block], today: DueDay = .today()) {
-        for block in todos {
-            guard let due = block.dueDay, let page = block.page, page.trashedAt == nil else { continue }
-            if block.isChecked {
-                if due == today { done += 1 }
-            } else if due <= today {
-                open += 1
-                if due < today { late += 1 }
-            }
-        }
-    }
-}
-
-/// One line about today, on paper: a small ring of the day's progress, what is left, a tag for
-/// late tasks and a chevron. Tapping it opens Today, where the tasks are.
-struct HomeTodayLink: View {
-    let day: HomeDay
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: Theme.Space.m) {
-                ZStack {
-                    Circle()
-                        .stroke(Theme.well, lineWidth: 3.5)
-                    Circle()
-                        .trim(from: 0, to: day.progress)
-                        .stroke(Theme.accent, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    if day.open == 0 {
-                        GlyphIcon(.check, size: Theme.Icon.xs, weight: GlyphStroke.bar)
-                            .foregroundStyle(Theme.accent)
-                    }
-                }
-                .frame(width: 30, height: 30)
-                .animation(Theme.Motion.gentle, value: day.progress)
-
-                VStack(alignment: .leading, spacing: 1) {
-                    Group {
-                        if day.open > 0 {
-                            Text("\(day.open) left for today")
-                        } else {
-                            Text("All Done for Today")
-                        }
-                    }
-                    .font(.jfSecondary.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    Text("\(day.done) of \(day.total) done")
-                        .font(.jfLabel)
-                        .foregroundStyle(Theme.graphite)
-                        .monospacedDigit()
-                }
-                .lineLimit(1)
-
-                Spacer(minLength: Theme.Space.s)
-
-                if day.late > 0 {
-                    Text("\(day.late) past due")
-                        .font(.jfLabel)
-                        .foregroundStyle(Theme.overdue)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .jfTagPadding()
-                        .background(Theme.overdue.opacity(0.12), in: .capsule)
-                }
-                GlyphIcon(.chevronRight, size: Theme.Icon.xs)
-                    .foregroundStyle(Theme.graphite.opacity(0.6))
-            }
-            .padding(.leading, Theme.Space.m)
-            .padding(.trailing, Theme.Space.l)
-            .padding(.vertical, Theme.Space.s + Theme.Space.xxs)
-            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
-            .contentShape(.rect(cornerRadius: Theme.Radius.card))
-        }
-        .buttonStyle(.pressableCard)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(Text("Today"))
-    }
-}
-
-// MARK: - Continue
-
-/// The page last worked on, large: its badge, title, when it was edited and where it lives,
-/// the first lines written on it, and how far along its to-dos are.
-struct ContinueCard: View {
-    let page: Page
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            HStack(spacing: Theme.Space.m) {
-                PageBadge(page: page, size: 44, radius: 12)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(page.displayTitle)
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
-                    HStack(spacing: Theme.Space.xs) {
-                        Text("Edited \(page.updatedAt, format: .relative(presentation: .named))")
-                        if let parent = page.parent {
-                            Text(verbatim: "·")
-                            Text(parent.displayTitle)
-                        }
-                    }
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.graphite)
-                    .lineLimit(1)
-                }
-            }
-
-            if let preview = page.homePreview(limit: 220) {
-                Text(preview)
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.ink2)
-                    .lineLimit(3)
-                    .lineSpacing(2)
-                    .multilineTextAlignment(.leading)
-            } else if page.kind == .database {
-                Text("\(page.homeRowCount) rows")
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-            }
-
-            if let tasks = page.homeTaskCount {
-                HStack(spacing: Theme.Space.m - Theme.Space.xxs) {
-                    Capsule()
-                        .fill(Theme.well)
-                        .frame(height: 5)
-                        .overlay(alignment: .leading) {
-                            GeometryReader { proxy in
-                                Capsule()
-                                    .fill(Theme.accent)
-                                    .frame(width: proxy.size.width * CGFloat(tasks.done) / CGFloat(max(tasks.total, 1)))
-                            }
-                        }
-                    Text("\(tasks.done) of \(tasks.total) done")
-                        .font(.jfLabel)
-                        .foregroundStyle(Theme.graphite)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                }
-            }
-        }
-        .padding(Theme.Space.l)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .jfCard()
-        .contentShape(.rect(cornerRadius: Theme.Radius.card))
-        .accessibilityElement(children: .combine)
     }
 }
 

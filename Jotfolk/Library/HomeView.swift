@@ -4,8 +4,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// Home: a greeting, how today is going (it leads to Today), the page last worked on, tiles to
-/// start something new, recent pages and favorites. On iPad and Mac a glass jot field sits under
+/// Home: a greeting, tiles to start something new, recent pages and favorites. On iPad and Mac a glass jot field sits under
 /// the greeting and ✦ opens Jot beside it; on iPhone Jot has its own tab and new pages also
 /// start from +.
 struct HomeView: View {
@@ -26,22 +25,13 @@ struct HomeView: View {
     @Environment(MarketplaceStore.self) private var store
     @Query(filter: #Predicate<Block> { $0.typeRaw == "todo" && $0.isChecked == false })
     private var openTodos: [Block]
-    /// Every to-do, done or not, for the line about today.
-    @Query(filter: #Predicate<Block> { $0.typeRaw == "todo" })
-    private var todos: [Block]
 
     private var documents: [Page] {
         pages.filter { $0.kind != .row }
     }
 
-    /// The page last worked on, shown large.
-    private var current: Page? {
-        documents.first
-    }
-
-    /// The pages edited before it, as small cards.
     private var recents: [Page] {
-        Array(documents.dropFirst().prefix(10))
+        Array(documents.prefix(10))
     }
 
     private var favorites: [Page] {
@@ -58,7 +48,6 @@ struct HomeView: View {
     }
 
     var body: some View {
-        let day = HomeDay(todos: todos)
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 // The greeting reads as the title's subtitle; Today shows the date.
@@ -74,14 +63,7 @@ struct HomeView: View {
                         .jfArrival(1)
                 }
 
-                if day.total > 0 {
-                    HomeTodayLink(day: day, action: showToday)
-                        .jfArrival(1)
-                }
-
-                if let current {
-                    continueSection(current)
-                } else {
+                if documents.isEmpty {
                     emptyState
                 }
 
@@ -203,22 +185,6 @@ struct HomeView: View {
 
     // MARK: - Sections
 
-    private func continueSection(_ page: Page) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            SectionLabel("Pick Up Where You Left Off")
-                .jfArrival(2)
-            let card = "continue-\(page.uuid)"
-            Button {
-                open(page, from: card)
-            } label: {
-                ContinueCard(page: page)
-            }
-            .buttonStyle(.pressableCard)
-            .pageZoomSource(card)
-            .jfArrival(3, rise: 14)
-        }
-    }
-
     private var startSection: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             SectionLabel("Start Something")
@@ -319,15 +285,6 @@ struct HomeView: View {
             page = repository.createDatabase(parent: nil, names: .localized)
         }
         open(page, from: source)
-    }
-
-    /// The Today tab on iPhone, Today in the sidebar on iPad and Mac.
-    private func showToday() {
-        if appModel.usesTabs {
-            appModel.tab = .today
-        } else {
-            appModel.selection = .today
-        }
     }
 
     /// Before the first page: a short note above the tiles that start one.
