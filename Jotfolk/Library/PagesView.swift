@@ -6,9 +6,9 @@ import JotfolkDesign
 
 /// The Pages tab on iPhone: every page, quietly, like Home.
 ///
-/// Favorites sit at the top as tiles on a shelf; then the page tree on one paper card, each
-/// page with its soft color and when it was last edited; then what others shared; then the
-/// trash. Search covers titles and text of every page. Tapping a page pushes it; long-press
+/// Favorites sit at the top as tiles on a shelf; then the page tree as quiet rows on the white
+/// page, each page with its soft color and when it was last edited; then what others shared;
+/// then the trash. Search covers titles and text of every page. Tapping a page pushes it; long-press
 /// for its menu, swipe left to trash it, swipe right to add it to Favorites, drag to reorder.
 ///
 /// The iPad and Mac sidebar (`SidebarView` in `.sidebar` mode) keeps the system's own look.
@@ -81,9 +81,11 @@ struct PagesView: View {
                 results
             }
         }
+        // Pages as quiet rows straight on the white page, like Today and Jot's conversations.
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Theme.page)
         .pullToSync()
-        // Sections as paper cards on the white page, like Today and the account.
-        .jfCardList()
         .navigationTitle("Pages")
         // Titles and text of every page.
         .searchable(text: $searchText, prompt: Text("Search pages"))
@@ -133,8 +135,9 @@ struct PagesView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             } header: {
-                SectionLabel("Favorites")
+                InkSectionLabel("Favorites", paint: .sky)
             }
+            .listSectionSeparator(.hidden)
         }
 
         if rootPages.isEmpty && sharedPages.isEmpty {
@@ -147,24 +150,27 @@ struct PagesView: View {
             Section {
                 PagesTree(pages: rootPages, actions: actions, arrival: favoritePages.isEmpty ? 0 : 2)
             } header: {
-                SectionLabel("Pages")
+                InkSectionLabel("Pages", paint: .sky)
             }
+            .listSectionSeparator(.hidden)
         }
 
         if !sharedPages.isEmpty {
             Section {
                 PagesTree(pages: sharedPages, actions: actions, showsOwner: true)
             } header: {
-                SectionLabel("Shared with Me")
+                InkSectionLabel("Shared with Me", paint: .sky)
             }
+            .listSectionSeparator(.hidden)
         }
 
         Section {
             PagesTrashRow()
                 .tag(SidebarItem.trash)
-                .listRowBackground(Theme.paper)
+                .listRowBackground(Color.clear)
                 .listRowInsets(PagesRowMetrics.insets)
         }
+        .listSectionSeparator(.hidden)
     }
 
     /// Favorites side by side, like the pinned conversations in Jot.
@@ -185,6 +191,8 @@ struct PagesView: View {
             .padding(.vertical, Theme.Space.xxs)
             .scrollTargetLayout()
         }
+        // In line with the headers and pages; the tiles still scroll to the screen's edge.
+        .contentMargins(.horizontal, Theme.Space.l, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
@@ -210,13 +218,13 @@ struct PagesView: View {
                 PagesRow(page: page, line: .path)
                     .tag(SidebarItem.page(page.uuid))
                     .contextMenu { PageMenuItems(page: page, actions: actions) }
-                    .listRowBackground(Theme.paper)
+                    .listRowBackground(Color.clear)
                     .listRowInsets(PagesRowMetrics.insets)
                     .alignmentGuide(.listRowSeparatorLeading) { _ in separatorInset }
             }
         } header: {
             if !found.isEmpty {
-                SectionLabel("Results")
+                InkSectionLabel("Results", paint: .sky)
             }
         }
     }

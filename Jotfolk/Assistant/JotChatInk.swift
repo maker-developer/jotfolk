@@ -378,6 +378,30 @@ struct HeadingStroke: View {
     }
 }
 
+/// A list section's name over a short stroke of its tab's paint, as written (not in capitals),
+/// like the sections of Jot's conversations.
+struct InkSectionLabel: View {
+    let title: LocalizedStringKey
+    var paint: InkPaint = .peach
+
+    init(_ title: LocalizedStringKey, paint: InkPaint = .peach) {
+        self.title = title
+        self.paint = paint
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.jfLabel.weight(.semibold))
+                .foregroundStyle(Theme.graphite)
+                .textCase(nil)
+            HeadingStroke(paint: paint)
+        }
+        .padding(.top, Theme.Space.s)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// A `---` in Jot's answer: one small brushstroke in the middle of the column, not a full line.
 struct InkRule: View {
     var body: some View {

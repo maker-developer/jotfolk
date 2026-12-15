@@ -213,7 +213,7 @@ private struct PagesTreeRow: View {
         }
         .jfArrival(arrival)
         .tag(SidebarItem.page(page.uuid))
-        .listRowBackground(Theme.paper)
+        .listRowBackground(Color.clear)
         .listRowInsets(PagesRowMetrics.insets)
         .alignmentGuide(.listRowSeparatorLeading) { _ in separatorInset }
         .contextMenu { PageMenuItems(page: page, actions: actions) }
@@ -259,7 +259,7 @@ struct PagesFavoriteTile: View {
 
 // MARK: - Trash
 
-/// The trash, at the foot of the list, on its own card.
+/// The trash, at the foot of the list.
 struct PagesTrashRow: View {
     var body: some View {
         HStack(spacing: Theme.Space.m) {
