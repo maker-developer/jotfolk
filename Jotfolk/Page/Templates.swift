@@ -203,6 +203,7 @@ struct TemplatesSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                Section { InkSheetHeader(ink: .lavender, glyph: .layout, title: page.displayTitle) }
                 Group {
                     Section("Built In") {
                         ForEach(BuiltInTemplates.all) { row($0) }

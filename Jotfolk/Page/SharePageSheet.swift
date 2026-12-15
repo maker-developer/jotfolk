@@ -124,6 +124,7 @@ struct SharePageSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                Section { InkSheetHeader(ink: .sky, glyph: .users, title: page.displayTitle) }
                 if !isSignedIn {
                     Section { Text("Sign in to share pages.").foregroundStyle(Theme.graphite) }
                 } else {

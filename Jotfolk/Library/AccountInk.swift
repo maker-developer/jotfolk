@@ -126,6 +126,31 @@ extension InkMark where Mark == AnyView {
     }
 }
 
+// MARK: - A sheet's header
+
+/// The top of a sheet about one page: the sheet's mark colored in, and the page it is about.
+/// Goes in its own section at the top of the sheet's list, on the bare page.
+struct InkSheetHeader: View {
+    let ink: AccountInk
+    let glyph: Glyph
+    let title: String
+
+    var body: some View {
+        HStack(spacing: Theme.Space.m) {
+            InkMark(ink, glyph: glyph, size: 36)
+            Text(verbatim: title)
+                .font(.jfHeading3)
+                .foregroundStyle(Theme.ink)
+                .lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, Theme.Space.xs)
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets(top: 0, leading: Theme.Space.xs, bottom: 0, trailing: Theme.Space.xs))
+        .listRowSeparator(.hidden)
+    }
+}
+
 // MARK: - A number on a dot of paint
 
 /// A step's number on a small round dab of paint, for lists of steps.

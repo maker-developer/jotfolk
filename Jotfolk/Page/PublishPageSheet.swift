@@ -26,6 +26,7 @@ struct PublishPageSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                Section { InkSheetHeader(ink: .sage, glyph: .globe, title: page.displayTitle) }
                 if !CloudAccount.shared.isSignedIn {
                     Section { Text("Sign in to publish pages.").foregroundStyle(Theme.graphite) }
                 } else {

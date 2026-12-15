@@ -55,6 +55,7 @@ struct PageHistorySheet: View {
 
     private func list(_ versions: [PageSnapshot]) -> some View {
         List {
+            Section { InkSheetHeader(ink: .honey, glyph: .clock, title: page.displayTitle) }
             Section {
                 ForEach(versions) { version in
                     NavigationLink(value: version.id) {

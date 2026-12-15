@@ -21,6 +21,7 @@ struct MovePageSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                Section { InkSheetHeader(ink: .sky, glyph: .arrowRight, title: page.displayTitle) }
                 Group {
                     if page.parent != nil {
                         Button {
