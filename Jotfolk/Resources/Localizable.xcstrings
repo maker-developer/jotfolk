@@ -6289,6 +6289,16 @@
         }
       }
     },
+    "Deleting…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrando…"
+          }
+        }
+      }
+    },
     "Type %@ to confirm": {
       "localizations": {
         "es": {

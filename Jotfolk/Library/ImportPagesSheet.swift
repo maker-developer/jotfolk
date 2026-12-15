@@ -10,6 +10,8 @@ import JotfolkDesign
 /// (with Open and Undo). Reading happens away from the screen; pages are created in small
 /// batches so the app keeps drawing, even for thousands of pages.
 /// Kept discreet, in Account, and without naming any other app.
+/// Each moment has one painted mark on top (`AccountInk.swift`): an arrow in honey to begin, a
+/// page filling with ink while it works, a check in sage when the pages are in.
 struct ImportPagesSheet: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
@@ -88,65 +90,73 @@ struct ImportPagesSheet: View {
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                GlyphIcon(.arrowDown, size: Theme.Icon.xl)
-                    .foregroundStyle(Theme.accent)
-                Text("Bring your pages")
-                    .jfText(.heading1)
-                    .foregroundStyle(Theme.ink)
-                Text("From an export in Markdown & CSV, with subpages, databases and files.")
-                    .font(.jfBody)
-                    .foregroundStyle(Theme.ink2)
-            }
-
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                ImportStep(number: 1, text: "Export your pages as **Markdown & CSV**, with subpages.")
-                ImportStep(number: 2, text: "Save the .zip in Files.")
-            }
-
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                Button {
-                    isPicking = true
-                } label: {
-                    Text("Choose the .zip File")
-                        .frame(maxWidth: .infinity)
+                InkMark(.honey, glyph: .arrowDown)
+                    .padding(.bottom, Theme.Space.xs)
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    Text("Bring your pages")
+                        .jfText(.heading1)
+                        .foregroundStyle(Theme.ink)
+                    Text("From an export in Markdown & CSV, with subpages, databases and files.")
+                        .font(.jfBody)
+                        .foregroundStyle(Theme.ink2)
                 }
-                .buttonStyle(.glassProminent)
-                .controlSize(.large)
             }
+            .jfArrival(0)
+
+            AccountGroup {
+                ImportStep(number: 1, ink: .sky, text: "Export your pages as **Markdown & CSV**, with subpages.")
+                ImportStep(number: 2, ink: .sage, text: "Save the .zip in Files.")
+            }
+            .jfArrival(1)
+
+            Button {
+                isPicking = true
+            } label: {
+                Text("Choose the .zip File")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.glassProminent)
+            .controlSize(.large)
+            .jfArrival(2)
         }
     }
 
+    /// The page fills with ink as the pages are made, in place of a bar and a percentage.
+    /// VoiceOver still hears how far it is.
     private func working(_ title: String, progress: Double?) -> some View {
         VStack(spacing: Theme.Space.l) {
-            JotCat(mood: .reading, size: 96)
+            PageInk(progress: progress)
                 .padding(.top, Theme.Space.xxl)
-            Text(title)
-                .jfText(.heading3)
-                .foregroundStyle(Theme.ink)
-            if let progress {
-                ProgressView(value: progress)
-                    .tint(Theme.accent)
-                    .frame(maxWidth: 280)
-                Text(progress.formatted(.percent.precision(.fractionLength(0))))
-                    .font(.jfLabel)
+                .padding(.bottom, Theme.Space.xs)
+            VStack(spacing: Theme.Space.xs) {
+                Text(title)
+                    .jfText(.heading3)
+                    .foregroundStyle(Theme.ink)
+                Text("Keep Jotfolk open.")
+                    .font(.jfSecondary)
                     .foregroundStyle(Theme.graphite)
-                    .monospacedDigit()
-            } else {
-                ProgressView()
             }
-            Text("Keep Jotfolk open.")
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
-                .multilineTextAlignment(.center)
+            .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(progress.map { Text($0.formatted(.percent.precision(.fractionLength(0)))) } ?? Text(verbatim: ""))
     }
 
     private func done(_ summary: NotionImporter.Summary) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                JotCat(mood: wasUndone ? .idle : .happy, size: 72)
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                // A fresh mark (and drop) when the import is undone.
+                Group {
+                    if wasUndone {
+                        InkMark(.mist, glyph: .undo, splashes: false)
+                    } else {
+                        InkMark(.sage, glyph: .check)
+                    }
+                }
+                .id(wasUndone)
+                .padding(.bottom, Theme.Space.xs)
                 Text(wasUndone ? "Import undone" : "Your pages are here")
                     .jfText(.heading1)
                     .foregroundStyle(Theme.ink)
@@ -158,13 +168,14 @@ struct ImportPagesSheet: View {
             }
 
             if !wasUndone {
-                VStack(spacing: 0) {
-                    SummaryRow(glyph: .fileText, title: "Pages", value: summary.pages)
-                    SummaryRow(glyph: .layoutList, title: "Databases", value: summary.databases)
-                    SummaryRow(glyph: .list, title: "Database rows", value: summary.rows)
-                    SummaryRow(glyph: .image, title: "Pictures and files", value: summary.files)
+                // What came in, in Account's rows, each with its menu color.
+                AccountGroup {
+                    SummaryRow(glyph: .fileText, tint: .sky, title: "Pages", value: summary.pages)
+                    SummaryRow(glyph: .table, tint: .sage, title: "Databases", value: summary.databases)
+                    SummaryRow(glyph: .list, tint: .lavender, title: "Database rows", value: summary.rows)
+                    SummaryRow(glyph: .image, tint: .peach, title: "Pictures and files", value: summary.files)
                 }
-                .jfCard(radius: Theme.Radius.card)
+                .jfArrival(1)
 
                 if summary.missingFiles > 0 {
                     Text("\(summary.missingFiles) pictures or files weren't in the export, so their names were kept instead.")
@@ -195,7 +206,11 @@ struct ImportPagesSheet: View {
 
     private func failed(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            JotCat(mood: .sad, size: 72)
+            // The cat, a little sad, on a dab of peach like its badge in Account. No splash.
+            InkMark(.peach, splashes: false) {
+                JotCat(mood: .sad, size: 64)
+            }
+            .padding(.bottom, Theme.Space.xs)
             Text("That didn't work")
                 .jfText(.heading1)
                 .foregroundStyle(Theme.ink)
@@ -272,44 +287,40 @@ struct ImportPagesSheet: View {
     }
 }
 
+/// A step, as a row of Account's: its number on a dab of paint, then what to do.
 private struct ImportStep: View {
     let number: Int
+    let ink: AccountInk
     let text: LocalizedStringKey
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.m) {
-            Text(number, format: .number)
-                .font(.jfLabel)
-                .foregroundStyle(Theme.accent)
-                .frame(width: 22, height: 22)
-                .background(Theme.paper, in: .circle)
+        HStack(spacing: Theme.Space.m) {
+            InkDot(ink: ink, number: number)
+                .accessibilityHidden(true)
             Text(text)
                 .font(.jfBody)
                 .foregroundStyle(Theme.ink2)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.horizontal, AccountRowMetrics.horizontal)
+        .padding(.vertical, Theme.Space.row)
+        .frame(minHeight: 52)
+        .accessibilityElement(children: .combine)
     }
 }
 
+/// One kind of thing that came in, as a row of Account's: its glyph on its soft color and how many.
 private struct SummaryRow: View {
     let glyph: Glyph
+    let tint: TagColor
     let title: LocalizedStringKey
     let value: Int
 
     var body: some View {
-        HStack(spacing: Theme.Space.m) {
-            GlyphIcon(glyph, size: Theme.Icon.m)
-                .foregroundStyle(Theme.graphite)
-                .frame(width: 22)
-            Text(title)
-                .foregroundStyle(Theme.ink)
-            Spacer()
-            Text(value, format: .number)
-                .foregroundStyle(Theme.graphite)
-                .monospacedDigit()
+        AccountRow(title: Text(title), detail: value.formatted()) {
+            AccountBadge(glyph, tint)
         }
-        .font(.jfBody)
-        .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, Theme.Space.m)
+        .accessibilityElement(children: .combine)
     }
 }
