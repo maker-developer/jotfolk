@@ -32,6 +32,10 @@ struct InkBellButton: View {
             action()
         } label: {
             GlyphIcon(.bellClassic, size: Theme.Icon.l, weight: GlyphStroke.bar)
+                // Lines in ink on a patch of Home's honey, like the open tab's icon, instead of
+                // the bar's blue tint.
+                .foregroundStyle(Theme.ink)
+                .background { BellPaint().allowsHitTesting(false) }
                 // The bell hangs from its loop, so it swings from there.
                 .keyframeAnimator(initialValue: 0.0, trigger: rings) { bell, angle in
                     bell.rotationEffect(.degrees(angle), anchor: UnitPoint(x: 0.5, y: 3.0 / 24))
@@ -63,6 +67,28 @@ struct InkBellButton: View {
             drops += 1
             rings += 1
         }
+    }
+}
+
+/// The patch of honey under the bell, as the tab bar paints its open icon: uneven paint a
+/// little off the lines, a rim where it dried and a darker pool off center.
+private struct BellPaint: View {
+    var body: some View {
+        let paint = InkPaint.honey
+        ZStack {
+            InkBlob(variant: 1)
+                .fill(paint.fill.opacity(0.92))
+            InkBlob(variant: 1)
+                .stroke(paint.rim.opacity(0.55), lineWidth: 0.9)
+            InkBlob(variant: 2)
+                .fill(paint.rim.opacity(0.18))
+                .frame(width: Theme.Icon.l * 0.34, height: Theme.Icon.l * 0.3)
+                .offset(x: -Theme.Icon.l * 0.06, y: -Theme.Icon.l * 0.05)
+        }
+        // The bell's body sits a little low in its square, so the paint does too.
+        .frame(width: Theme.Icon.l * 0.66, height: Theme.Icon.l * 0.6)
+        .offset(x: Theme.Icon.l * 0.02, y: Theme.Icon.l * 0.06)
+        .accessibilityHidden(true)
     }
 }
 
