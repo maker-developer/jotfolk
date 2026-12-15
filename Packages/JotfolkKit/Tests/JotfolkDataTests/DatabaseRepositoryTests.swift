@@ -36,9 +36,9 @@ struct DatabaseRepositoryTests {
         tasks.orderedViews.filter { $0.name == "Mis tareas" }.forEach(repository.deleteView)
         let lucia = try #require(tasks.orderedViews.first { $0.name == "De Lucía" })
         #expect(lucia.settings.filters.first?.optionID == "sample-lucia")
-        var config = lucia.settings
-        config.filters[0].optionID = nil
-        repository.setSettings(config, of: lucia)
+        var filters = lucia.settings
+        filters.filters[0].optionID = nil
+        repository.setSettings(filters, of: lucia)
 
         SampleContent.seedPeople(using: repository, me: ("ABC-123", "Rosa"))
         #expect(owner.type == .person)
