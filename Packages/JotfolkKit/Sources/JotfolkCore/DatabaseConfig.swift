@@ -430,6 +430,13 @@ public struct ViewConfig: Codable, Equatable, Sendable {
     public var chartStyle: ChartStyle?
     /// Charts: the number each group adds up (`nil` = how many rows it has).
     public var chartValue: UUID?
+    /// Forms: the note under the form's name, what it's for.
+    public var formDescription: String?
+    /// Forms: the question that fills the row's title ("Your name"); `nil` = "Name".
+    public var formTitleQuestion: String?
+    /// Forms: the questions that must be answered, by property id (`DatabaseField.title` for
+    /// the title).
+    public var formRequired: [UUID]?
 
     /// How many conditions the view has, groups included.
     public var filterCount: Int {

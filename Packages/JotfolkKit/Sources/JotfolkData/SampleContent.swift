@@ -25,6 +25,7 @@ public enum SampleContent {
     static let templatesKey = "jotfolk.didSeedSamples.templates.v1"
     static let chartsKey = "jotfolk.didSeedSamples.charts.v1"
     static let peopleKey = "jotfolk.didSeedSamples.people.v1"
+    static let formsKey = "jotfolk.didSeedSamples.forms.v1"
 
     enum IDs {
         static let start = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000101")!
@@ -129,7 +130,68 @@ public enum SampleContent {
             defaults.set(true, forKey: chartsKey)
             changed = true
         }
+        if !defaults.bool(forKey: formsKey) {
+            seedForms(using: repository, today: .now)
+            defaults.set(true, forKey: formsKey)
+            changed = true
+        }
         if changed { try? context.save() }
+    }
+
+    /// A form: days off a team asks for, under "Trabajo". Its first view is the form; the
+    /// answers land in the table, where the team sets their status.
+    @MainActor
+    static func seedForms(using repository: PageRepository, today: Date, calendar: Calendar = .current) {
+        guard let work = repository.page(with: IDs.work), work.trashedAt == nil,
+              !repository.databasePages().contains(where: { $0.title == "Solicitudes de días libres" }) else { return }
+        let names = DatabaseNames(
+            status: "Estado", notStarted: "Pendiente", inProgress: "En revisión", done: "Aprobada",
+            date: "Desde", table: "Solicitudes", board: "Por estado"
+        )
+        let page = repository.createDatabase(title: "Solicitudes de días libres", parent: work, names: names)
+        guard let database = page.database,
+              let status = database.orderedProperties.first(where: { $0.type == .status }),
+              let from = database.orderedProperties.first(where: { $0.type == .date }) else { return }
+        let to = repository.addProperty("Hasta", type: .date, to: database)
+        let kind = repository.addProperty("Motivo", type: .select, to: database)
+        kind.settings = PropertyConfig(options: [
+            PropertyOption(id: "sample-vacation", name: "Vacaciones", color: .green),
+            PropertyOption(id: "sample-personal", name: "Asuntos propios", color: .blue),
+            PropertyOption(id: "sample-medical", name: "Médico", color: .orange),
+        ])
+        let notes = repository.addProperty("Comentarios", type: .text, to: database)
+        let told = repository.addProperty("He avisado a mi equipo", type: .checkbox, to: database)
+
+        let form = repository.addView("Pedir días", type: .form, to: database)
+        form.sortKey = FractionalIndex.key(before: database.orderedViews.first?.sortKey)
+        var config = form.settings
+        config.formTitleQuestion = "Tu nombre"
+        config.formDescription = "Cuéntanos qué días necesitas. Te responderemos en un par de días."
+        config.formRequired = [DatabaseField.title, from.uuid, to.uuid, kind.uuid]
+        repository.setSettings(config, of: form)
+
+        func day(_ offset: Int) -> Date {
+            calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: today)) ?? today
+        }
+        let options = status.settings.options
+        let pending = options.first { $0.group == .toDo }?.id
+        let approved = options.first { $0.group == .done }?.id
+        let answers: [(String, Int, Int, String, String, Bool, String?)] = [
+            ("Lucía", 14, 18, "sample-vacation", "Viaje familiar, ya tengo los billetes.", true, approved),
+            ("Marcos", 3, 3, "sample-medical", "", true, pending),
+        ]
+        for (name, start, end, reason, comment, didTell, state) in answers {
+            var values: [UUID: CellValue] = [
+                from.uuid: CellValue(date: day(start)),
+                to.uuid: CellValue(date: day(end)),
+                kind.uuid: CellValue(optionIDs: [reason]),
+                told.uuid: CellValue(bool: didTell),
+            ]
+            if !comment.isEmpty { values[notes.uuid] = CellValue(text: comment) }
+            if let state { values[status.uuid] = CellValue(optionIDs: [state]) }
+            repository.addRow(to: database, title: name, values: values)
+        }
+        Writer(page: work, repository: repository).link(page)
     }
 
     @MainActor

@@ -33,12 +33,16 @@ struct ViewSettingsSheet: View {
         NavigationStack {
             Form {
                 Group {
-                    filtersSection
-                    sortsSection
-                    if [.board, .table, .list, .chart].contains(view.type) { groupSection }
-                    if view.type == .chart { chartSection }
-                    if view.type == .calendar || view.type == .timeline { dateSection }
-                    propertiesSection
+                    if view.type == .form {
+                        formSections
+                    } else {
+                        filtersSection
+                        sortsSection
+                        if [.board, .table, .list, .chart].contains(view.type) { groupSection }
+                        if view.type == .chart { chartSection }
+                        if view.type == .calendar || view.type == .timeline { dateSection }
+                        propertiesSection
+                    }
                 }
                 .listRowBackground(Theme.paper)
             }
@@ -54,6 +58,71 @@ struct ViewSettingsSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    // MARK: Form
+
+    /// How a form asks a question.
+    private enum Ask: Hashable { case hidden, optional, required }
+
+    private func ask(_ id: UUID) -> Ask {
+        if id != DatabaseField.title, config.hidden.contains(id) { return .hidden }
+        return (config.formRequired ?? []).contains(id) ? .required : .optional
+    }
+
+    private func setAsk(_ ask: Ask, for id: UUID) {
+        update { config in
+            config.hidden.removeAll { $0 == id }
+            var required = config.formRequired ?? []
+            required.removeAll { $0 == id }
+            switch ask {
+            case .hidden: config.hidden.append(id)
+            case .optional: break
+            case .required: required.append(id)
+            }
+            config.formRequired = required.isEmpty ? nil : required
+        }
+    }
+
+    private func askPicker(_ name: String, id: UUID, canHide: Bool) -> some View {
+        Picker(selection: Binding(get: { ask(id) }, set: { setAsk($0, for: id) })) {
+            if canHide { Text("Not Asked").tag(Ask.hidden) }
+            Text("Optional").tag(Ask.optional)
+            Text("Required").tag(Ask.required)
+        } label: {
+            Text(verbatim: name)
+        }
+        .pickerStyle(.menu)
+    }
+
+    private var formSections: some View {
+        Group {
+            Section {
+                TextField("First Question", text: Binding(
+                    get: { config.formTitleQuestion ?? "" },
+                    set: { text in update { $0.formTitleQuestion = text.isEmpty ? nil : text } }
+                ), prompt: Text("Name"))
+                TextField("Description", text: Binding(
+                    get: { config.formDescription ?? "" },
+                    set: { text in update { $0.formDescription = text.isEmpty ? nil : text } }
+                ), prompt: Text("What the form is for"), axis: .vertical)
+                .lineLimit(1...4)
+            } header: {
+                Text("Form")
+            } footer: {
+                Text("The first question becomes the row's name.")
+            }
+            Section {
+                askPicker(config.formTitleQuestion ?? String(localized: "Name"), id: DatabaseField.title, canHide: false)
+                ForEach(database.orderedProperties.filter { DatabaseForm.asks($0.type) }) { property in
+                    askPicker(property.name, id: property.uuid, canHide: true)
+                }
+            } header: {
+                Text("Questions")
+            } footer: {
+                Text("Answers land as new rows. Formulas, relations and people are filled in by the team.")
+            }
+        }
     }
 
     // MARK: Filters

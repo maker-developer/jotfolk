@@ -68,6 +68,52 @@ struct DatabaseRepositoryTests {
     }
 
     /// "Assigned to You": dated rows given to the person, not done, soonest first.
+    @Test func formsAskWhatAPersonCanAnswer() throws {
+        let parent = repository.createPage(title: "Equipo")
+        let (_, page) = repository.insertDatabase(in: parent, after: nil)
+        let database = try #require(page.database)
+        let status = try #require(database.orderedProperties.first { $0.type == .status })
+        let date = try #require(database.orderedProperties.first { $0.type == .date })
+        let hours = repository.addProperty("Horas", type: .number, to: database)
+        let double = repository.addProperty("Doble", type: .formula, to: database)
+        let owner = repository.addProperty("Responsable", type: .person, to: database)
+
+        // A new form asks for the name and what a person can answer; status is the team's.
+        let form = repository.addView("Pedir", type: .form, to: database)
+        let asked = repository.formQuestions(of: form, in: database).map(\.uuid)
+        #expect(asked == [date.uuid, hours.uuid])
+        #expect(form.settings.formRequired == [DatabaseField.title])
+        #expect(form.settings.hidden.contains(status.uuid))
+
+        // Answers to questions the form doesn't ask are left out of the row.
+        let row = repository.submitForm(form, to: database, title: "  Lucía ", values: [
+            hours.uuid: CellValue(number: 6),
+            status.uuid: CellValue(optionIDs: [status.settings.options[0].id]),
+            double.uuid: CellValue(number: 99),
+            owner.uuid: CellValue(optionIDs: ["someone"]),
+        ])
+        #expect(row.title == "Lucía")
+        #expect(row.rowOf === database)
+        #expect(repository.value(of: hours.uuid, in: row).number == 6)
+        #expect(repository.value(of: status.uuid, in: row).optionIDs.isEmpty)
+        #expect(repository.value(of: owner.uuid, in: row).optionIDs.isEmpty)
+        #expect(database.liveRows.contains(row))
+    }
+
+    @Test func formSampleLandsUnderWork() throws {
+        SampleContent.seed(using: repository)
+        SampleContent.seedForms(using: repository, today: .now)
+        let page = try #require(repository.databasePages().first { $0.title == "Solicitudes de días libres" })
+        let database = try #require(page.database)
+        let form = try #require(database.orderedViews.first)
+        #expect(form.type == .form)
+        #expect((form.settings.formRequired ?? []).count == 4)
+        #expect(database.liveRows.count == 2)
+        // Seeding again adds nothing.
+        SampleContent.seedForms(using: repository, today: .now)
+        #expect(repository.databasePages().filter { $0.title == "Solicitudes de días libres" }.count == 1)
+    }
+
     @Test func assignedRowsAreDatedAndOpen() throws {
         let parent = repository.createPage(title: "Estudio")
         let (_, page) = repository.insertDatabase(in: parent, after: nil)

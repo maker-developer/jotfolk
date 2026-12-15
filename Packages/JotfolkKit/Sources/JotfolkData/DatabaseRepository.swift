@@ -545,8 +545,34 @@ extension PageRepository {
             config.groupBy = database.orderedProperties.first { $0.type == .status || $0.type == .select }?.uuid
             view.settings = config
         }
+        if type == .form {
+            // A new form asks for the name and every property a person can answer, except
+            // the row's status, which is the team's to set.
+            var config = view.settings
+            config.hidden = database.orderedProperties
+                .filter { !DatabaseForm.asks($0.type) || DatabaseForm.hiddenByDefault($0.type) }
+                .map(\.uuid)
+            config.formRequired = [DatabaseField.title]
+            view.settings = config
+        }
         touch(database)
         return view
+    }
+
+    /// The questions a form asks, in the database's order: properties it can ask and doesn't
+    /// hide. The title (the first question) isn't among them.
+    public func formQuestions(of view: ViewDefinition, in database: Database) -> [PropertyDefinition] {
+        let hidden = Set(view.settings.hidden)
+        return database.orderedProperties.filter { DatabaseForm.asks($0.type) && !hidden.contains($0.uuid) }
+    }
+
+    /// Adds the row a form's answers make: its title, and the values of the questions the
+    /// form asks (anything else given is left out).
+    @discardableResult
+    public func submitForm(_ view: ViewDefinition, to database: Database, title: String, values: [UUID: CellValue]) -> Page {
+        let asked = Set(formQuestions(of: view, in: database).map(\.uuid))
+        let kept = values.filter { asked.contains($0.key) }
+        return addRow(to: database, title: title.trimmingCharacters(in: .whitespacesAndNewlines), values: kept)
     }
 
     public func renameView(_ view: ViewDefinition, to name: String) {

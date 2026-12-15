@@ -25,7 +25,9 @@ struct DatabaseView: View {
             let rows = repository.rows(of: database, in: view)
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 header(database: database, views: views, current: view)
-                if let view, view.type == .board {
+                if let view, view.type == .form {
+                    DatabaseFormView(database: database, view: view, onOpen: open)
+                } else if let view, view.type == .board {
                     DatabaseBoard(database: database, view: view, rows: rows, onOpen: open)
                 } else if let view, view.type == .calendar {
                     DatabaseCalendar(database: database, view: view, rows: rows, onOpen: open)
@@ -136,8 +138,8 @@ struct DatabaseView: View {
                     isShowingSettings = true
                 } label: {
                     HStack(spacing: Theme.Space.xs) {
-                        GlyphIcon(.filter, size: Theme.Icon.s)
-                        if active > 0 {
+                        GlyphIcon(current.type == .form ? .settings : .filter, size: Theme.Icon.s)
+                        if active > 0, current.type != .form {
                             Text("\(active)").font(.jfLabel).monospacedDigit()
                         }
                     }
@@ -146,7 +148,7 @@ struct DatabaseView: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel(Text("Filter and Sort"))
+                .accessibilityLabel(Text(current.type == .form ? "Form Settings" : "Filter and Sort"))
             }
             NewRowButton(
                 database: database,

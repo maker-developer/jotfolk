@@ -116,6 +116,8 @@ public enum DatabaseViewType: String, CaseIterable, Codable, Sendable {
     case list
     case timeline
     case chart
+    /// Questions that add a row when answered. Older builds show it as a table.
+    case form
 }
 
 /// The paper drawn behind a handwriting canvas.

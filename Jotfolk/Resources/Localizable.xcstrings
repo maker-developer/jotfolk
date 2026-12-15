@@ -10058,6 +10058,166 @@
           }
         }
       }
+    },
+    "Form": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formulario"
+          }
+        }
+      }
+    },
+    "Required": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obligatoria"
+          }
+        }
+      }
+    },
+    "Not Asked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pregunta"
+          }
+        }
+      }
+    },
+    "Answer the questions marked to send it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Responde las preguntas marcadas para enviarlo."
+          }
+        }
+      }
+    },
+    "Write a number.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un número."
+          }
+        }
+      }
+    },
+    "Clear Date": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar fecha"
+          }
+        }
+      }
+    },
+    "Pick a Date": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir fecha"
+          }
+        }
+      }
+    },
+    "Your answer was added to %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu respuesta se añadió a %@."
+          }
+        }
+      }
+    },
+    "Send Another": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar otra"
+          }
+        }
+      }
+    },
+    "Open Answer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir respuesta"
+          }
+        }
+      }
+    },
+    "Form Settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes del formulario"
+          }
+        }
+      }
+    },
+    "First Question": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primera pregunta"
+          }
+        }
+      }
+    },
+    "Description": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descripción"
+          }
+        }
+      }
+    },
+    "What the form is for": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para qué es el formulario"
+          }
+        }
+      }
+    },
+    "The first question becomes the row's name.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La primera pregunta se convierte en el nombre de la fila."
+          }
+        }
+      }
+    },
+    "Answers land as new rows. Formulas, relations and people are filled in by the team.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada respuesta llega como una fila nueva. Las fórmulas, relaciones y personas las rellena el equipo."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

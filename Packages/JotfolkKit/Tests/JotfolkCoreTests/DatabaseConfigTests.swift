@@ -67,3 +67,46 @@ struct TextColorTests {
         #expect(pieces[2].marks.styles.isEmpty && pieces[2].marks.color == .red)
     }
 }
+
+struct DatabaseFormTests {
+    @Test func asksWhatAPersonCanAnswer() {
+        #expect(DatabaseForm.asks(.text))
+        #expect(DatabaseForm.asks(.multiSelect))
+        #expect(DatabaseForm.asks(.checkbox))
+        #expect(!DatabaseForm.asks(.formula))
+        #expect(!DatabaseForm.asks(.relation))
+        #expect(!DatabaseForm.asks(.person))
+        #expect(!DatabaseForm.asks(.createdTime))
+        #expect(DatabaseForm.hiddenByDefault(.status))
+    }
+
+    @Test func findsUnansweredRequiredQuestions() {
+        let date = UUID(), agree = UUID(), kind = UUID(), sum = UUID()
+        let types: [UUID: PropertyType] = [date: .date, agree: .checkbox, kind: .select, sum: .formula]
+        let required = [DatabaseField.title, date, agree, kind, sum]
+        // Nothing answered: everything a person could answer is missing, never the formula.
+        #expect(DatabaseForm.missing(required: required, title: "  ", values: [:], types: types) == [DatabaseField.title, date, agree, kind])
+        let answered: [UUID: CellValue] = [date: CellValue(date: .now), agree: CellValue(bool: true), kind: CellValue(optionIDs: ["a"])]
+        #expect(DatabaseForm.missing(required: required, title: "Ana", values: answered, types: types).isEmpty)
+        // An unticked box doesn't count as agreeing.
+        var unticked = answered
+        unticked[agree] = CellValue(bool: false)
+        #expect(DatabaseForm.missing(required: required, title: "Ana", values: unticked, types: types) == [agree])
+    }
+
+    @Test func readsNumbersAsTyped() {
+        #expect(DatabaseForm.number("1.5") == 1.5)
+        #expect(DatabaseForm.number("1,5") == 1.5)
+        #expect(DatabaseForm.number("1 200") == 1200)
+        #expect(DatabaseForm.number("") == nil)
+        #expect(DatabaseForm.number("doce") == nil)
+        #expect(DatabaseForm.number("1,2,3") == nil)
+    }
+
+    @Test func checksLinks() {
+        #expect(DatabaseForm.isLink("jotfolk.app"))
+        #expect(DatabaseForm.isLink("https://example.com/x"))
+        #expect(!DatabaseForm.isLink("hola"))
+        #expect(!DatabaseForm.isLink("no es un enlace.com"))
+    }
+}
