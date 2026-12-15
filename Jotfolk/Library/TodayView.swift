@@ -7,10 +7,8 @@ import JotfolkDesign
 
 /// Every dated to-do from every page, under the day it is due.
 ///
-/// At the top, the day card: a ring of today's progress around Jot's cat, what is left, and the
-/// coming week (a day takes the list to its tasks). Below it, the dated rows of databases given
-/// to the person ("Assigned to You") as small cards, then the tasks: overdue, today, tomorrow,
-/// each of the next five days, and later.
+/// At the top, the dated rows of databases given to the person ("Assigned to You") as small
+/// cards; then the tasks: overdue, today, tomorrow, each of the next five days, and later.
 ///
 /// Tasks done today stay in the list, crossed out, so the day's progress shows. Tapping a
 /// task opens its page; swiping left postpones it by a day, swiping right checks it off.
@@ -64,7 +62,6 @@ struct TodayView: View {
             }
         }
 
-        /// The id the list scrolls to.
         var key: String {
             switch self {
             case .overdue: "overdue"
@@ -88,79 +85,48 @@ struct TodayView: View {
         }
     }
 
-    private func summary(of items: [Item]) -> DaySummary {
-        var summary = DaySummary()
-        for item in items {
-            if item.due > today {
-                if summary.next == nil, !item.block.isChecked {
-                    summary.next = DueFormat.label(for: item.due, today: today)
-                }
-                continue
-            }
-            if item.block.isChecked {
-                summary.done += 1
-            } else {
-                summary.open += 1
-                if item.due < today { summary.overdue += 1 }
-            }
-        }
-        return summary
-    }
-
-    /// Open tasks and rows given to the person on each of the next seven days.
-    private func week(of items: [Item]) -> [WeekDayCount] {
-        (0..<7).map { offset in
-            let day = today.adding(days: offset)
-            let tasks = items.filter { !$0.block.isChecked && $0.due == day }.count
-            let rows = assigned.filter { DueDay($0.date) == day }.count
-            return WeekDayCount(offset: offset, day: day, count: tasks + rows)
-        }
-    }
-
     var body: some View {
         let all = items
         let shown = groups(of: all)
         let order = Dictionary(shown.flatMap(\.items).enumerated().map { ($1.id, $0) }) { first, _ in first }
-        ScrollViewReader { proxy in
-            List {
+        List {
+            if !assigned.isEmpty {
                 Section {
-                    TodayDayCard(
-                        summary: summary(of: all),
-                        week: week(of: all),
-                        select: { offset in scroll(proxy, to: .day(offset), in: shown) },
-                        showOverdue: { scroll(proxy, to: .overdue, in: shown) }
-                    )
-                    .listRowInsets(EdgeInsets(top: Theme.Space.xs, leading: 0, bottom: Theme.Space.xs, trailing: 0))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .jfArrival(0)
-                }
-
-                if !assigned.isEmpty {
-                    Section {
-                        assignedShelf
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                    } header: {
-                        header("Assigned to You", count: assigned.count)
-                    }
-                }
-
-                ForEach(shown) { group in
-                    Section {
-                        ForEach(group.items) { item in
-                            row(item, in: group.bucket, arrival: 1 + (order[item.id] ?? 0))
-                        }
-                    } header: {
-                        header(for: group)
-                    }
-                    .id(group.id)
+                    assignedShelf
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                } header: {
+                    header("Assigned to You", count: assigned.count)
                 }
             }
-            .pullToSync()
-            // Each day is one card, like a paper list: calmer than lines from edge to edge.
-            .jfCardList()
+
+            ForEach(shown) { group in
+                Section {
+                    ForEach(group.items) { item in
+                        row(item, in: group.bucket, arrival: order[item.id] ?? 0)
+                    }
+                } header: {
+                    header(for: group)
+                }
+            }
+        }
+        .pullToSync()
+        // Each day is one card, like a paper list: calmer than lines from edge to edge.
+        .jfCardList()
+        .overlay {
+            if shown.isEmpty && assigned.isEmpty {
+                ContentUnavailableView {
+                    Label {
+                        Text("Nothing due")
+                    } icon: {
+                        InkGlyph(.calendarCheck, size: Theme.Icon.empty)
+                    }
+                } description: {
+                    Text("Give a to-do a date from the ⋯ menu while you write, and it shows up here.")
+                }
+                .foregroundStyle(Theme.graphite)
+            }
         }
         .animation(Theme.Motion.quick, value: all.map(\.id))
         .navigationTitle("Today")
@@ -283,12 +249,6 @@ struct TodayView: View {
         case .later:
             header("Later", count: group.items.count)
         }
-    }
-
-    /// Takes the list to a group's tasks, if it has any.
-    private func scroll(_ proxy: ScrollViewProxy, to bucket: Bucket, in groups: [DayGroup]) {
-        guard groups.contains(where: { $0.bucket == bucket }) else { return }
-        withAnimation(Theme.Motion.standard) { proxy.scrollTo(bucket.key, anchor: .top) }
     }
 
     // MARK: - Actions
