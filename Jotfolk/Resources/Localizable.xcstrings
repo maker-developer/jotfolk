@@ -10458,6 +10458,16 @@
           }
         }
       }
+    },
+    "Selected": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleccionada"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

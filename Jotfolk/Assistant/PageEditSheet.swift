@@ -74,7 +74,8 @@ struct PageEditSheet: View {
                 part.strikethroughStyle = .single
             case .added:
                 part.foregroundColor = Theme.ink
-                part.backgroundColor = Theme.paper
+                // Marked in Jot's peach, like a highlighter.
+                part.backgroundColor = InkPaint.peach.fill.opacity(0.45)
                 part.font = .jfBody.weight(.semibold)
             }
             result += part

@@ -29,15 +29,22 @@ struct JotPagePicker: View {
                         pick(page.uuid)
                         dismiss()
                     } label: {
-                        HStack(spacing: Theme.Space.s) {
-                            PageRowLabel(page: page, showsPath: true)
-                            Spacer(minLength: Theme.Space.s)
+                        // Pages as in the Pages tab; the one Jot reads now has its check on a
+                        // dab of Jot's peach.
+                        PagesRow(page: page, line: .path) {
                             if page.uuid == current {
-                                GlyphIcon(.check, size: Theme.Icon.m, weight: 1.8)
-                                    .foregroundStyle(Theme.accent)
+                                GlyphIcon(.check, size: Theme.Icon.s, weight: 1.8)
+                                    .foregroundStyle(Theme.ink)
+                                    .frame(width: 24, height: 24)
+                                    .background {
+                                        ZStack {
+                                            InkBlob(variant: 1).fill(InkPaint.peach.fill.opacity(0.92))
+                                            InkBlob(variant: 1).stroke(InkPaint.peach.rim.opacity(0.55), lineWidth: 0.8)
+                                        }
+                                    }
+                                    .accessibilityLabel(Text("Selected"))
                             }
                         }
-                        .contentShape(.rect)
                     }
                     .buttonStyle(.pressableRow)
                     .foregroundStyle(Theme.ink)

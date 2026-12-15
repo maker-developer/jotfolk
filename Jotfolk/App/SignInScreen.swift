@@ -32,8 +32,12 @@ struct SignInScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                JotCat(mood: catMood, size: 72)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Jot's cat colored in with its peach, the first drop of paint someone sees.
+                InkMark(.peach, size: 72) {
+                    JotCat(mood: catMood, size: 72)
+                        .foregroundStyle(Theme.ink)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 header
                 switch step {
                 case .email: emailStep

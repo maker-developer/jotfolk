@@ -29,8 +29,13 @@ struct PendingAttachmentChip: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.xs) {
-            GlyphIcon(attachment.kind == .pdf ? .fileText : .image, size: Theme.Icon.s)
-                .foregroundStyle(Theme.graphite)
+            if attachment.kind == .pdf, !attachment.isReady, !attachment.failed {
+                // While Jot reads it, the page fills with its peach from the foot.
+                PageInk(progress: readShare, ink: .peach, size: Theme.Icon.m)
+            } else {
+                GlyphIcon(attachment.kind == .pdf ? .fileText : .image, size: Theme.Icon.s)
+                    .foregroundStyle(Theme.graphite)
+            }
             VStack(alignment: .leading, spacing: 0) {
                 Text(attachment.name)
                     .font(.jfLabel.weight(.medium))
@@ -60,6 +65,12 @@ struct PendingAttachmentChip: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// How much of the PDF has been read, once that is known.
+    private var readShare: Double? {
+        guard let progress = attachment.progress, progress.total > 0 else { return nil }
+        return Double(progress.done) / Double(progress.total)
+    }
+
     private var status: String {
         if attachment.failed { return String(localized: "No text found") }
         if let document = attachment.document {
@@ -80,8 +91,17 @@ struct AttachmentStack: View {
         VStack(alignment: .trailing, spacing: Theme.Space.xs) {
             ForEach(attachments) { attachment in
                 HStack(spacing: Theme.Space.s) {
+                    // Read by Jot: its icon in ink on a dab of Jot's peach.
                     GlyphIcon(attachment.kind == .pdf ? .fileText : .image, size: Theme.Icon.m)
-                        .foregroundStyle(Theme.graphite)
+                        .foregroundStyle(Theme.ink)
+                        .background {
+                            ZStack {
+                                InkBlob(variant: 2).fill(InkPaint.peach.fill.opacity(0.85))
+                                InkBlob(variant: 2).stroke(InkPaint.peach.rim.opacity(0.5), lineWidth: 0.8)
+                            }
+                            .frame(width: Theme.Icon.m * 0.8, height: Theme.Icon.m * 0.75)
+                            .offset(y: Theme.Icon.m * 0.06)
+                        }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(attachment.name)
                             .font(.jfSecondary.weight(.medium))
