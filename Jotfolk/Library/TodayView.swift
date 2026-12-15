@@ -5,11 +5,15 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// Every dated to-do from every page: overdue, today, tomorrow, the next days and later.
-/// Above them, the dated rows of databases given to the person ("Assigned to You").
+/// Every dated to-do from every page, under the day it is due.
+///
+/// At the top, the day card: a ring of today's progress around Jot's cat, what is left, and the
+/// coming week (a day takes the list to its tasks). Below it, the dated rows of databases given
+/// to the person ("Assigned to You") as small cards, then the tasks: overdue, today, tomorrow,
+/// each of the next five days, and later.
 ///
 /// Tasks done today stay in the list, crossed out, so the day's progress shows. Tapping a
-/// task opens its page; swiping postpones it by a day.
+/// task opens its page; swiping left postpones it by a day, swiping right checks it off.
 struct TodayView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
@@ -45,90 +49,120 @@ struct TodayView: View {
             }
     }
 
-    struct DaySection: Identifiable {
-        let section: DueSection
-        let items: [Item]
-        var id: DueSection { section }
+    /// Where a task is listed: late, one of the next seven days (0 is today), or later.
+    enum Bucket: Hashable, Comparable {
+        case overdue
+        case day(Int)
+        case later
+
+        init(due: DueDay, today: DueDay) {
+            let days = today.days(to: due)
+            switch days {
+            case ..<0: self = .overdue
+            case 0...6: self = .day(days)
+            default: self = .later
+            }
+        }
+
+        /// The id the list scrolls to.
+        var key: String {
+            switch self {
+            case .overdue: "overdue"
+            case .day(let offset): "day-\(offset)"
+            case .later: "later"
+            }
+        }
     }
 
-    private var sections: [DaySection] {
-        let grouped = Dictionary(grouping: items) { DueSection(due: $0.due, today: today) }
-        return DueSection.allCases.compactMap { section in
-            guard let items = grouped[section], !items.isEmpty else { return nil }
-            return DaySection(section: section, items: items)
+    struct DayGroup: Identifiable {
+        let bucket: Bucket
+        let items: [Item]
+        var id: String { bucket.key }
+    }
+
+    private func groups(of items: [Item]) -> [DayGroup] {
+        let grouped = Dictionary(grouping: items) { Bucket(due: $0.due, today: today) }
+        return grouped.keys.sorted().compactMap { bucket in
+            guard let items = grouped[bucket], !items.isEmpty else { return nil }
+            return DayGroup(bucket: bucket, items: items)
+        }
+    }
+
+    private func summary(of items: [Item]) -> DaySummary {
+        var summary = DaySummary()
+        for item in items {
+            if item.due > today {
+                if summary.next == nil, !item.block.isChecked {
+                    summary.next = DueFormat.label(for: item.due, today: today)
+                }
+                continue
+            }
+            if item.block.isChecked {
+                summary.done += 1
+            } else {
+                summary.open += 1
+                if item.due < today { summary.overdue += 1 }
+            }
+        }
+        return summary
+    }
+
+    /// Open tasks and rows given to the person on each of the next seven days.
+    private func week(of items: [Item]) -> [WeekDayCount] {
+        (0..<7).map { offset in
+            let day = today.adding(days: offset)
+            let tasks = items.filter { !$0.block.isChecked && $0.due == day }.count
+            let rows = assigned.filter { DueDay($0.date) == day }.count
+            return WeekDayCount(offset: offset, day: day, count: tasks + rows)
         }
     }
 
     var body: some View {
-        let sections = sections
-        let order = Dictionary(sections.flatMap(\.items).enumerated().map { ($1.id, $0) }) { first, _ in first }
-        List {
-            if !assigned.isEmpty {
+        let all = items
+        let shown = groups(of: all)
+        let order = Dictionary(shown.flatMap(\.items).enumerated().map { ($1.id, $0) }) { first, _ in first }
+        ScrollViewReader { proxy in
+            List {
                 Section {
-                    ForEach(assigned) { item in
-                        AssignedRowView(item: item, today: today)
-                            .listRowBackground(Theme.paper)
-                            .listRowInsets(EdgeInsets(top: Theme.Space.s, leading: Theme.Space.s, bottom: Theme.Space.s, trailing: Theme.Space.l))
-                            .alignmentGuide(.listRowSeparatorLeading) { _ in Theme.Control.compact + Theme.Space.l }
-                            .onTapGesture { appModel.open(item.row) }
+                    TodayDayCard(
+                        summary: summary(of: all),
+                        week: week(of: all),
+                        select: { offset in scroll(proxy, to: .day(offset), in: shown) },
+                        showOverdue: { scroll(proxy, to: .overdue, in: shown) }
+                    )
+                    .listRowInsets(EdgeInsets(top: Theme.Space.xs, leading: 0, bottom: Theme.Space.xs, trailing: 0))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .jfArrival(0)
+                }
+
+                if !assigned.isEmpty {
+                    Section {
+                        assignedShelf
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    } header: {
+                        header("Assigned to You", count: assigned.count)
                     }
-                } header: {
-                    HStack(spacing: Theme.Space.xs) {
-                        Text("Assigned to You")
-                        Text(verbatim: "\(assigned.count)")
-                            .monospacedDigit()
-                            .opacity(0.6)
+                }
+
+                ForEach(shown) { group in
+                    Section {
+                        ForEach(group.items) { item in
+                            row(item, in: group.bucket, arrival: 1 + (order[item.id] ?? 0))
+                        }
+                    } header: {
+                        header(for: group)
                     }
-                    .jfText(.sectionLabel)
-                    .foregroundStyle(Theme.graphite)
+                    .id(group.id)
                 }
             }
-            ForEach(sections) { group in
-                Section {
-                    ForEach(group.items) { item in
-                        TaskRow(item: item, section: group.section, today: today, toggle: toggle, open: open)
-                            .jfArrival(order[item.id] ?? 0)
-                            .listRowBackground(Theme.paper)
-                            .listRowInsets(EdgeInsets(top: Theme.Space.s, leading: Theme.Space.s, bottom: Theme.Space.s, trailing: Theme.Space.l))
-                            .alignmentGuide(.listRowSeparatorLeading) { _ in Theme.Control.compact + Theme.Space.l }
-                            .swipeActions(edge: .trailing) {
-                                if !item.block.isChecked {
-                                    Button { postpone(item) } label: { Label("Postpone", glyph: .arrowRight) }
-                                        .tint(Theme.accent)
-                                }
-                            }
-                    }
-                } header: {
-                    // Overdue is the one section that needs a look, so only its title is tinted.
-                    HStack(spacing: Theme.Space.xs) {
-                        Text(title(of: group.section))
-                        Text(verbatim: "\(group.items.count)")
-                            .monospacedDigit()
-                            .opacity(0.6)
-                    }
-                    .jfText(.sectionLabel)
-                    .foregroundStyle(group.section == .overdue ? Theme.overdue : Theme.graphite)
-                }
-            }
+            .pullToSync()
+            // Each day is one card, like a paper list: calmer than lines from edge to edge.
+            .jfCardList()
         }
-        .pullToSync()
-        // Each day is one card, like a paper list: calmer than lines from edge to edge.
-        .jfCardList()
-        .overlay {
-            if sections.isEmpty && assigned.isEmpty {
-                ContentUnavailableView {
-                    Label {
-                        Text("Nothing due")
-                    } icon: {
-                        InkGlyph(.calendarCheck, size: Theme.Icon.empty)
-                    }
-                } description: {
-                    Text("Give a to-do a date from the ⋯ menu while you write, and it shows up here.")
-                }
-                .foregroundStyle(Theme.graphite)
-            }
-        }
-        .animation(Theme.Motion.quick, value: items.map(\.id))
+        .animation(Theme.Motion.quick, value: all.map(\.id))
         .navigationTitle("Today")
         .onAppear {
             today = .today()
@@ -146,14 +180,115 @@ struct TodayView: View {
         }
     }
 
-    private func title(of section: DueSection) -> LocalizedStringKey {
-        switch section {
-        case .overdue: "Overdue"
-        case .today: "Today"
-        case .tomorrow: "Tomorrow"
-        case .nextDays: "Next 7 Days"
-        case .later: "Later"
+    // MARK: - Parts
+
+    /// Rows given to the person, side by side like the pinned conversations in Jot.
+    private var assignedShelf: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: Theme.Space.m) {
+                ForEach(Array(assigned.enumerated()), id: \.element.id) { index, item in
+                    Button { appModel.open(item.row) } label: {
+                        AssignedCard(item: item, today: today)
+                    }
+                    .buttonStyle(.pressableCard)
+                    .jfArrival(1 + index, rise: 14)
+                }
+            }
+            .padding(.vertical, Theme.Space.s)
+            .scrollTargetLayout()
         }
+        .scrollTargetBehavior(.viewAligned)
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+    }
+
+    private func row(_ item: Item, in bucket: Bucket, arrival: Int) -> some View {
+        let showsDay = bucket == .overdue || bucket == .later
+        return TodayTaskRow(
+            block: item.block,
+            page: item.page,
+            due: item.due,
+            today: today,
+            showsDay: showsDay,
+            toggle: { toggle(item) }
+        )
+        .onTapGesture { open(item) }
+        .jfArrival(arrival)
+        .listRowBackground(Theme.paper)
+        .listRowInsets(EdgeInsets(top: Theme.Space.s, leading: Theme.Space.s, bottom: Theme.Space.s, trailing: Theme.Space.l))
+        .alignmentGuide(.listRowSeparatorLeading) { _ in Theme.Control.compact + Theme.Space.l }
+        .swipeActions(edge: .trailing) {
+            if !item.block.isChecked {
+                Button { postpone(item) } label: { Label("Postpone", glyph: .arrowRight) }
+                    .tint(Theme.accent)
+            }
+        }
+        .swipeActions(edge: .leading) {
+            Button { toggle(item) } label: {
+                if item.block.isChecked {
+                    Label("Mark as not done", glyph: .undo)
+                } else {
+                    Label("Mark as done", glyph: .check)
+                }
+            }
+            .tint(Theme.accent)
+        }
+        .contextMenu {
+            Button { toggle(item) } label: {
+                if item.block.isChecked {
+                    Label("Mark as not done", glyph: .undo)
+                } else {
+                    Label("Mark as done", glyph: .check)
+                }
+            }
+            if !item.block.isChecked {
+                Button { postpone(item) } label: { Label("Postpone", glyph: .arrowRight) }
+            }
+            Divider()
+            Button { open(item) } label: { Label("Open", glyph: .fileText) }
+        }
+    }
+
+    private func header(_ title: LocalizedStringKey, count: Int, color: Color = Theme.graphite) -> some View {
+        HStack(spacing: Theme.Space.xs) {
+            Text(title)
+            Text(verbatim: "\(count)")
+                .monospacedDigit()
+                .opacity(0.6)
+        }
+        .jfText(.sectionLabel)
+        .foregroundStyle(color)
+    }
+
+    /// Overdue is the one section that needs a look, so only its title is tinted. The next
+    /// days are named by weekday and date ("Thursday 17").
+    @ViewBuilder
+    private func header(for group: DayGroup) -> some View {
+        switch group.bucket {
+        case .overdue:
+            header("Overdue", count: group.items.count, color: Theme.overdue)
+        case .day(0):
+            header("Today", count: group.items.count)
+        case .day(1):
+            header("Tomorrow", count: group.items.count)
+        case .day(let offset):
+            HStack(spacing: Theme.Space.xs) {
+                Text(today.adding(days: offset).date(), format: .dateTime.weekday(.wide).day())
+                Text(verbatim: "\(group.items.count)")
+                    .monospacedDigit()
+                    .opacity(0.6)
+            }
+            .jfText(.sectionLabel)
+            .foregroundStyle(Theme.graphite)
+        case .later:
+            header("Later", count: group.items.count)
+        }
+    }
+
+    /// Takes the list to a group's tasks, if it has any.
+    private func scroll(_ proxy: ScrollViewProxy, to bucket: Bucket, in groups: [DayGroup]) {
+        guard groups.contains(where: { $0.bucket == bucket }) else { return }
+        withAnimation(Theme.Motion.standard) { proxy.scrollTo(bucket.key, anchor: .top) }
     }
 
     // MARK: - Actions
@@ -184,112 +319,5 @@ struct TodayView: View {
         let from = max(item.due, today)
         repository.setDue(item.block, from.adding(days: 1))
         if item.block.reminderTime != nil { ReminderScheduler.shared.refreshSoon() }
-    }
-}
-
-/// One task: its checkbox, its text, and the page it lives in (with its day when that is
-/// not already the section's, its reminder time and a repeat mark).
-private struct TaskRow: View {
-    let item: TodayView.Item
-    let section: DueSection
-    let today: DueDay
-    let toggle: (TodayView.Item) -> Void
-    let open: (TodayView.Item) -> Void
-
-    private var isDone: Bool { item.block.isChecked }
-
-    private var showsDay: Bool {
-        section == .overdue || section == .nextDays || section == .later
-    }
-
-    var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.s) {
-            Button {
-                toggle(item)
-            } label: {
-                Checkbox(isChecked: isDone)
-                    .frame(width: Theme.Control.compact, height: Theme.Control.compact)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.pressable)
-
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(taskText)
-                    .font(.jfBody)
-                    .foregroundStyle(isDone ? Theme.graphite : Theme.ink)
-                    .animatedStrikethrough(isDone)
-                    .lineLimit(3)
-                HStack(spacing: Theme.Space.xs) {
-                    PageIconView(item.page.icon, size: Theme.Icon.xs)
-                    Text(item.page.displayTitle)
-                        .lineLimit(1)
-                    if showsDay {
-                        Text(verbatim: "·")
-                        Text(DueFormat.label(for: item.due, today: today))
-                            .foregroundStyle(section == .overdue && !isDone ? Theme.overdue : Theme.graphite)
-                            .lineLimit(1)
-                    }
-                    if let time = item.block.reminderTime {
-                        Text(verbatim: "·")
-                        GlyphIcon(ReminderFormat.glyph(for: item.block), size: Theme.Icon.xs)
-                        Text(verbatim: ReminderFormat.label(for: time))
-                            .lineLimit(1)
-                    }
-                    if let rule = item.block.repeatRule {
-                        GlyphIcon(.sync, size: Theme.Icon.xs)
-                            .accessibilityLabel(Text(verbatim: RepeatFormat.label(for: rule)))
-                    }
-                }
-                .font(.jfLabel)
-                .foregroundStyle(Theme.graphite)
-            }
-            .padding(.top, 5)
-
-            Spacer(minLength: 0)
-        }
-        .contentShape(.rect)
-        .onTapGesture { open(item) }
-    }
-
-    private var taskText: String {
-        let text = item.block.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? String(localized: "Untitled task") : text
-    }
-}
-
-/// A database row given to the person: its title, and its database and day below.
-private struct AssignedRowView: View {
-    let item: AssignedRow
-    let today: DueDay
-
-    private var due: DueDay { DueDay(item.date) }
-
-    var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.s) {
-            GlyphIcon(.user, size: Theme.Icon.m)
-                .foregroundStyle(Theme.accent)
-                .frame(width: Theme.Control.compact, height: Theme.Control.compact)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(item.row.displayTitle)
-                    .font(.jfBody)
-                    .foregroundStyle(item.row.title.isEmpty ? Theme.graphite : Theme.ink)
-                    .lineLimit(2)
-                HStack(spacing: Theme.Space.xs) {
-                    PageIconView(item.database.icon, size: Theme.Icon.xs)
-                    Text(item.database.displayTitle)
-                        .lineLimit(1)
-                    Text(verbatim: "·")
-                    Text(DueFormat.label(for: due, today: today))
-                        .foregroundStyle(due < today ? Theme.overdue : Theme.graphite)
-                        .lineLimit(1)
-                }
-                .font(.jfLabel)
-                .foregroundStyle(Theme.graphite)
-            }
-            .padding(.top, 5)
-            Spacer(minLength: 0)
-        }
-        .contentShape(.rect)
     }
 }
