@@ -5,10 +5,10 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// The person's profile and everything that belongs to them: name, sign-in, templates they
-/// own, Jot, notifications and what is stored on this device.
-///
-/// The signed-in account, how its sync is going, and signing out or deleting it.
+/// The person's profile and everything that belongs to them: their name at the top, to edit in
+/// place, and who they signed in as; how sync is going; Jot, sounds and notifications; what is
+/// in the library; and, at the foot, signing out and, quieter, deleting the account.
+/// The rows are quiet groups on paper (`AccountParts.swift`), like Home and Jot's list.
 struct AccountView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var appModel
@@ -31,114 +31,144 @@ struct AccountView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Group {
-                    Section {
-                        VStack(spacing: Theme.Space.m) {
-                            AccountAvatar(name: name, size: 84)
-                            TextField("Your Name", text: $name)
-                                .jfText(.heading2)
-                                .multilineTextAlignment(.center)
-                                .textFieldStyle(.plain)
-                                #if os(iOS)
-                                .textContentType(.name)
-                                #endif
-                                .submitLabel(.done)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, Theme.Space.m)
-                        .listRowBackground(Color.clear)
-                    }
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                    AccountHeader(
+                        name: $name,
+                        email: cloud.email ?? cloud.session?.displayName ?? "",
+                        provider: cloud.isSignedIn ? cloud.providerName : ""
+                    )
+                    .jfArrival(0)
 
-                    Section {
-                        HStack(spacing: Theme.Space.m) {
-                            GlyphIcon(.user, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: cloud.email ?? cloud.session?.displayName ?? "").foregroundStyle(Theme.ink).lineLimit(1)
-                                Text("Signed in with \(cloud.providerName)").font(.jfLabel).foregroundStyle(Theme.graphite)
-                            }
-                        }
-                        if let sync = AccountSpaces.shared.current?.sync {
+                    if let sync = AccountSpaces.shared.current?.sync {
+                        AccountGroup {
                             SyncStatusRow(sync: sync)
                         }
-                        Button(role: .destructive) { isConfirmingSignOut = true } label: {
-                            Text("Sign Out")
-                        }
-                        Button(role: .destructive) { showsDeleteAccount = true } label: {
-                            Text("Delete Account")
-                        }
+                        .jfArrival(1)
                     }
+
+                    AccountGroup("App") {
+                        Button { showsJotSettings = true } label: {
+                            AccountRow(title: Text(verbatim: "Jot"), subtitle: Text("Conversations and usage"), opens: true) {
+                                AccountBadge(.peach) { JotCat.image(size: Theme.Icon.m) }
+                            }
+                        }
+                        .buttonStyle(.pressableRow)
+
+                        AccountRow(title: Text("Sounds")) {
+                            AccountBadge(.sparkle, .lavender)
+                        } trailing: {
+                            Toggle(isOn: $soundsOn) { Text("Sounds") }
+                                .labelsHidden()
+                                .toggleStyle(.switch)
+                                .tint(Theme.accent)
+                        }
+
+                        Button { openNotificationSettings() } label: {
+                            AccountRow(
+                                title: Text("Notifications"),
+                                detail: notificationsAllowed.map { $0 ? String(localized: "On") : String(localized: "Off") },
+                                opens: true
+                            ) {
+                                AccountBadge(.bellClassic, .rose)
+                            }
+                        }
+                        .buttonStyle(.pressableRow)
+                    }
+                    .jfArrival(2)
+
+                    AccountGroup("Library") {
+                        AccountRow(title: Text("Pages"), detail: "\(pages.filter { $0.kind != .row }.count)") {
+                            AccountBadge(.fileText, .sky)
+                        }
+                        AccountRow(title: Text("Databases"), detail: "\(pages.filter { $0.kind == .database }.count)") {
+                            AccountBadge(.table, .sage)
+                        }
+                        Button { showsImport = true } label: {
+                            AccountRow(title: Text("Import Pages"), opens: true) {
+                                AccountBadge(.arrowDown, .sand)
+                            }
+                        }
+                        .buttonStyle(.pressableRow)
+                    }
+                    .jfArrival(3)
 
                     if Features.marketplace {
-                    Section {
-                        NavigationLink {
-                            OwnedTemplatesList()
-                        } label: {
-                            row(.bag, "My Templates", detail: "\(owned.count)")
-                        }
-                        Button {
-                            Task {
-                                isRestoring = true
-                                await store.restore()
-                                isRestoring = false
+                        AccountGroup("Templates") {
+                            NavigationLink {
+                                OwnedTemplatesList()
+                            } label: {
+                                AccountRow(title: Text("My Templates"), detail: "\(owned.count)", opens: true) {
+                                    AccountBadge(.bag, .mint)
+                                }
                             }
-                        } label: {
-                            HStack {
-                                row(.sync, "Restore Purchases", detail: nil)
-                                if isRestoring { ProgressView() }
+                            .buttonStyle(.pressableRow)
+                            Button {
+                                Task {
+                                    isRestoring = true
+                                    await store.restore()
+                                    isRestoring = false
+                                }
+                            } label: {
+                                AccountRow(title: Text("Restore Purchases")) {
+                                    AccountBadge(.sync, .mint)
+                                } trailing: {
+                                    if isRestoring { ProgressView().controlSize(.small) }
+                                }
                             }
-                        }
-                        Button {
-                            dismiss()
-                            appModel.tab = .marketplace
-                            appModel.selection = .marketplace
-                        } label: {
-                            row(.store, "Open Marketplace", detail: nil)
-                        }
-                    } header: {
-                        SectionLabel("Templates")
-                    }
-                    }
-
-                    Section {
-                        Button { showsJotSettings = true } label: {
-                            HStack(spacing: Theme.Space.m) {
-                                JotCat.image(size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
-                                Text(verbatim: "Jot").foregroundStyle(Theme.ink)
-                                Spacer()
+                            .buttonStyle(.pressableRow)
+                            Button {
+                                dismiss()
+                                appModel.tab = .marketplace
+                                appModel.selection = .marketplace
+                            } label: {
+                                AccountRow(title: Text("Open Marketplace"), opens: true) {
+                                    AccountBadge(.store, .mint)
+                                }
                             }
+                            .buttonStyle(.pressableRow)
                         }
-                        Toggle(isOn: $soundsOn) {
-                            HStack(spacing: Theme.Space.m) {
-                                GlyphIcon(.sparkle, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
-                                Text("Sounds").foregroundStyle(Theme.ink)
-                            }
-                        }
-                        .tint(Theme.accent)
-                        Button { openNotificationSettings() } label: {
-                            row(.bellClassic, "Notifications", detail: notificationsAllowed.map { $0 ? String(localized: "On") : String(localized: "Off") })
-                        }
-                    } header: {
-                        SectionLabel("App")
+                        .jfArrival(4)
                     }
 
-                    Section {
-                        row(.fileText, "Pages", detail: "\(pages.filter { $0.kind != .row }.count)")
-                        row(.layoutList, "Databases", detail: "\(pages.filter { $0.kind == .database }.count)")
-                        Button { showsImport = true } label: {
-                            row(.arrowDown, "Import Pages", detail: nil)
+                    VStack(spacing: Theme.Space.l) {
+                        AccountGroup {
+                            Button { isConfirmingSignOut = true } label: {
+                                AccountRow(title: Text("Sign Out")) {
+                                    AccountBadge(.logOut, .mist)
+                                }
+                            }
+                            .buttonStyle(.pressableRow)
                         }
-                    } header: {
-                        SectionLabel("Library")
-                    } footer: {
+
+                        // Deleting is quiet text, away from everything else, so it isn't hit by a slip.
+                        Button { showsDeleteAccount = true } label: {
+                            Text("Delete Account")
+                                .font(.jfSecondary)
+                                .foregroundStyle(Theme.overdue)
+                                .frame(maxWidth: .infinity)
+                                .frame(minHeight: Theme.Control.touch)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.pressable)
+
                         Text(verbatim: "Jotfolk \(Self.version)")
+                            .font(.caption)
+                            .foregroundStyle(Theme.graphite.opacity(0.85))
                             .frame(maxWidth: .infinity)
-                            .padding(.top, Theme.Space.xl)
                     }
+                    .padding(.top, Theme.Space.s)
+                    .jfArrival(5)
                 }
-                .listRowBackground(Theme.paper)
+                .frame(maxWidth: 560)
+                .padding(.horizontal, Theme.Space.l)
+                .padding(.top, Theme.Space.s)
+                .padding(.bottom, Theme.Space.xxl)
+                .frame(maxWidth: .infinity)
             }
-            .jfGroupedBackground()
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .background(Theme.page)
             .navigationTitle("Account")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -175,15 +205,9 @@ struct AccountView: View {
                 notificationsAllowed = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
             }
         }
-    }
-
-    private func row(_ glyph: Glyph, _ title: LocalizedStringKey, detail: String?) -> some View {
-        HStack(spacing: Theme.Space.m) {
-            GlyphIcon(glyph, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: 22)
-            Text(title).foregroundStyle(Theme.ink)
-            Spacer()
-            if let detail { Text(detail).foregroundStyle(Theme.graphite) }
-        }
+        #if os(macOS)
+        .frame(minWidth: 440, minHeight: 600)
+        #endif
     }
 
     private func openNotificationSettings() {
@@ -207,19 +231,16 @@ private struct SyncStatusRow: View {
 
     var body: some View {
         Button { sync.syncNow() } label: {
-            HStack(spacing: Theme.Space.m) {
-                SyncMark(isWorking: sync.isWorking, done: syncedCount)
-                    .foregroundStyle(Theme.graphite)
-                    .frame(width: 22)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Sync").foregroundStyle(Theme.ink)
-                    TimelineView(.periodic(from: .now, by: 30)) { _ in
-                        Text(detail).font(.jfLabel).foregroundStyle(Theme.graphite)
+            // "Synced 2 minutes ago" keeps up while the sheet is open.
+            TimelineView(.periodic(from: .now, by: 30)) { _ in
+                AccountRow(title: Text("Sync"), subtitle: Text(detail)) {
+                    AccountBadge(.sky) {
+                        SyncMark(isWorking: sync.isWorking, done: syncedCount, size: Theme.Icon.s + 2)
                     }
                 }
-                Spacer()
             }
         }
+        .buttonStyle(.pressableRow)
         // Each sync that ends well draws the check again.
         .onChange(of: sync.isWorking) { _, working in
             if !working, sync.status == .idle { syncedCount += 1 }

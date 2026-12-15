@@ -3497,6 +3497,16 @@
         }
       }
     },
+    "Conversations and usage": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversaciones y uso"
+          }
+        }
+      }
+    },
     "Copied": {
       "localizations": {
         "es": {
