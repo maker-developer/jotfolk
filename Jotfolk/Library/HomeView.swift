@@ -1,10 +1,11 @@
 import SwiftUI
 import SwiftData
+import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// Home: today's date, recent pages and favorites. On iPad and Mac a glass jot field sits on
-/// top and ✦ opens Jot beside it; on iPhone Jot lives in the bar above the tabs and new pages
+/// Home: a greeting, tiles to start something new, recent pages and favorites. On iPad and Mac a glass jot field sits under
+/// the greeting and ✦ opens Jot beside it; on iPhone Jot has its own tab and new pages also
 /// start from +.
 struct HomeView: View {
     @Environment(AppModel.self) private var appModel
@@ -48,13 +49,13 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Theme.Space.xxl) {
-                // The date reads as the title's subtitle, not as one more section label.
-                Text(Date.now, format: .dateTime.weekday(.wide).day().month(.wide))
+            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                // The greeting reads as the title's subtitle; Today shows the date.
+                Text(verbatim: HomeGreeting.line(name: accountName))
                     .font(.jfSecondary)
                     .foregroundStyle(Theme.graphite)
                     .padding(.top, -Theme.Space.s)
-                    .padding(.bottom, -Theme.Space.s)
+                    .padding(.bottom, -Theme.Space.m)
                     .jfArrival(0)
 
                 if !appModel.usesTabs {
@@ -64,11 +65,15 @@ struct HomeView: View {
 
                 if documents.isEmpty {
                     emptyState
-                } else {
+                }
+
+                startSection
+
+                if !recents.isEmpty {
                     recentSection
-                    if !favorites.isEmpty {
-                        favoritesSection
-                    }
+                }
+                if !favorites.isEmpty {
+                    favoritesSection
                 }
             }
             .frame(maxWidth: Theme.readingWidth, alignment: .leading)
@@ -145,6 +150,7 @@ struct HomeView: View {
         }
     }
 
+
     // MARK: - Jot
 
     private var jotField: some View {
@@ -179,10 +185,40 @@ struct HomeView: View {
 
     // MARK: - Sections
 
+    private var startSection: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            SectionLabel("Start Something")
+                .jfArrival(4)
+            HStack(spacing: Theme.Space.s) {
+                ForEach(Array(HomeStart.allCases.enumerated()), id: \.element) { index, start in
+                    let tile = "start-\(start.rawValue)"
+                    Button {
+                        begin(start, from: tile)
+                    } label: {
+                        HomeStartTile(start: start)
+                    }
+                    .buttonStyle(.pressableCard)
+                    .pageZoomSource(tile)
+                    .jfArrival(5 + index)
+                }
+            }
+        }
+    }
+
     private var recentSection: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            SectionLabel("Recent")
-                .jfArrival(2)
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack(alignment: .firstTextBaseline) {
+                SectionLabel("Recent")
+                Spacer(minLength: Theme.Space.s)
+                // iPad and Mac show every page in the sidebar already.
+                if appModel.usesTabs {
+                    Button("See All") { appModel.tab = .pages }
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.accent)
+                        .buttonStyle(.pressable)
+                }
+            }
+            .jfArrival(8)
             ScrollView(.horizontal) {
                 LazyHStack(spacing: Theme.Space.m) {
                     ForEach(Array(recents.enumerated()), id: \.element.id) { index, page in
@@ -190,13 +226,14 @@ struct HomeView: View {
                         Button {
                             open(page, from: card)
                         } label: {
-                            PageCard(page: page)
+                            HomePageCard(page: page)
                         }
                         .buttonStyle(.pressableCard)
                         .pageZoomSource(card)
-                        .jfArrival(3 + index, rise: 14)
+                        .jfArrival(9 + index, rise: 14)
                     }
                 }
+                .padding(.vertical, Theme.Space.xs)
                 .scrollTargetLayout()
             }
             .scrollTargetBehavior(.viewAligned)
@@ -208,58 +245,64 @@ struct HomeView: View {
     private var favoritesSection: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             SectionLabel("Favorites")
-                .jfArrival(6)
-            VStack(spacing: 0) {
+                .jfArrival(12)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
                 ForEach(Array(favorites.enumerated()), id: \.element.id) { index, page in
-                    let line = "favorite-\(page.uuid)"
-                    if index > 0 {
-                        Rectangle()
-                            .fill(Theme.line)
-                            .frame(height: 0.5)
-                            .padding(.leading, Theme.Space.l + Theme.Icon.m + Theme.Space.m)
-                    }
+                    let tile = "favorite-\(page.uuid)"
                     Button {
-                        open(page, from: line)
+                        open(page, from: tile)
                     } label: {
-                        PageLine(page: page)
-                            .padding(.horizontal, Theme.Space.l)
+                        HomeFavoriteTile(page: page)
                     }
-                    .buttonStyle(.pressableRow)
-                    .pageZoomSource(line)
-                    .jfArrival(7 + index)
+                    .buttonStyle(.pressableCard)
+                    .pageZoomSource(tile)
+                    .jfArrival(13 + index)
                 }
             }
-            // Favorites sit on one paper card, the same as the lists in Today and Pages.
-            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
-            .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
         }
     }
 
-    /// Opens a page; on iPhone it grows out of the card or line it was opened from.
+    /// Opens a page; on iPhone it grows out of the card or tile it was opened from.
     private func open(_ page: Page, from source: String) {
         appModel.zoomSource = PageZoomSource(id: source, page: page.uuid)
         appModel.open(page)
     }
 
-    private var emptyState: some View {
-        ContentUnavailableView {
-            Label {
-                Text("Nothing here yet")
-            } icon: {
-                InkGlyph(.notebookPen, size: Theme.Icon.empty)
-            }
-        } description: {
-            Text("Start with a new page.")
-        } actions: {
-            // The gray below is for the words; the button keeps its own white label.
-            Button("New Page") { appModel.newPageRequest += 1 }
-                .buttonStyle(.glassProminent)
-                .foregroundStyle(Theme.onAccent)
+    /// Starts a new page of the tile's kind and opens it, growing out of the tile.
+    private func begin(_ start: HomeStart, from source: String) {
+        let repository = PageRepository(context: modelContext)
+        let page: Page
+        switch start {
+        case .page:
+            page = repository.createPage()
+        case .list:
+            page = repository.createPage()
+            repository.appendBlock(to: page, type: .todo)
+        case .drawing:
+            page = repository.createPage()
+            repository.insertCanvas(in: page, after: nil)
+        case .table:
+            page = repository.createDatabase(parent: nil, names: .localized)
         }
-        .foregroundStyle(Theme.graphite)
+        open(page, from: source)
+    }
+
+    /// Before the first page: a short note above the tiles that start one.
+    private var emptyState: some View {
+        VStack(spacing: Theme.Space.s) {
+            InkGlyph(.notebookPen, size: Theme.Icon.empty)
+                .foregroundStyle(Theme.graphite)
+                .padding(.bottom, Theme.Space.xs)
+            Text("Nothing here yet")
+                .font(.jfHeading3)
+                .foregroundStyle(Theme.ink)
+            Text("Start with a new page.")
+                .font(.jfSecondary)
+                .foregroundStyle(Theme.graphite)
+        }
         .frame(maxWidth: .infinity)
-        .padding(.top, Theme.Space.xxxl)
-        .jfArrival(1)
+        .padding(.vertical, Theme.Space.xl)
+        .jfArrival(2)
     }
 }
 
@@ -275,71 +318,6 @@ struct SectionLabel: View {
         Text(title)
             .jfText(.sectionLabel)
             .foregroundStyle(Theme.graphite)
-    }
-}
-
-/// A recent page as a small sheet of paper: icon, title, the first words written on it, and
-/// when it was edited. No color.
-private struct PageCard: View {
-    let page: Page
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            PageIconView(page.icon, size: 22)
-                .foregroundStyle(Theme.ink2)
-                .padding(.bottom, Theme.Space.m)
-            Text(page.displayTitle)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-            if let preview {
-                Text(preview)
-                    .font(.caption)
-                    .foregroundStyle(Theme.graphite)
-                    .lineLimit(3)
-                    .multilineTextAlignment(.leading)
-                    .padding(.top, Theme.Space.xxs)
-            } else if page.kind == .database {
-                Text("\(rowCount) rows")
-                    .font(.caption)
-                    .foregroundStyle(Theme.graphite)
-                    .padding(.top, Theme.Space.xxs)
-            }
-            Spacer(minLength: Theme.Space.s)
-            Text(page.updatedAt, format: .relative(presentation: .named))
-                .font(.caption2)
-                .foregroundStyle(Theme.graphite.opacity(0.8))
-                .lineLimit(1)
-        }
-        .padding(Theme.Space.l)
-        .frame(width: 164, height: 176, alignment: .topLeading)
-        .background {
-            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .fill(Theme.card)
-                .shadow(color: Theme.Elevation.card, radius: 1, y: 1)
-                .shadow(color: Theme.Elevation.card, radius: 14, y: 6)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .strokeBorder(Theme.line, lineWidth: 0.5)
-        }
-        .contentShape(.rect(cornerRadius: Theme.Radius.card))
-    }
-
-    private var rowCount: Int {
-        (page.database?.rows ?? []).filter { !$0.isTrashed }.count
-    }
-
-    /// The first words of the page, on one line, without repeating the title.
-    private var preview: String? {
-        let lines = page.plainTextCache
-            .split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-        let body = lines.first == page.title ? Array(lines.dropFirst()) : lines
-        let text = body.prefix(4).joined(separator: " ")
-        return text.isEmpty ? nil : String(text.prefix(140))
     }
 }
 
