@@ -142,15 +142,12 @@ struct InkPlusButton: View {
             if !reduceMotion { taps += 1 }
             action()
         } label: {
-            Label {
-                Text(title)
-            } icon: {
-                mark
-            }
-            // The bar would show the words beside a drawn icon; only the + belongs there.
-            // VoiceOver still reads the title.
-            .labelStyle(.iconOnly)
+            // Only the + in the bar: given a drawn icon in a label, the bar shows the words
+            // instead. VoiceOver and the pointer's tip still say what it does.
+            mark
         }
+        .accessibilityLabel(Text(title))
+        .help(Text(title))
     }
 
     private var mark: some View {
