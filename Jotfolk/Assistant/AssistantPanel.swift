@@ -1449,7 +1449,7 @@ private struct StepRow: View {
                         .foregroundStyle(InkPaint.sage.rim)
                         .transition(.opacity)
                 } else {
-                    ThinkingCube(size: 11)
+                    ThinkingCube(size: 13)
                         .foregroundStyle(Theme.ink2)
                         .transition(.opacity)
                 }
