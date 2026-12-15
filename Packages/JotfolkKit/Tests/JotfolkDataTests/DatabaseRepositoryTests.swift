@@ -67,6 +67,34 @@ struct DatabaseRepositoryTests {
         #expect(repository.value(of: owner.uuid, in: row).text == "Mi jefa")
     }
 
+    /// "Assigned to You": dated rows given to the person, not done, soonest first.
+    @Test func assignedRowsAreDatedAndOpen() throws {
+        let parent = repository.createPage(title: "Estudio")
+        let (_, page) = repository.insertDatabase(in: parent, after: nil)
+        let database = try #require(page.database)
+        let status = try #require(database.orderedProperties.first { $0.type == .status })
+        let dates = try #require(database.orderedProperties.first { $0.type == .date })
+        let owner = repository.addProperty("Responsable", type: .person, to: database)
+        repository.addPeople([("me", "Yo"), ("other", "Ana")], to: owner)
+        let done = try #require(status.settings.options.first { $0.group == .done })
+        let day = Calendar.current.startOfDay(for: .now)
+        func add(_ title: String, _ people: [String], in days: Int?, done isDone: Bool = false) {
+            var values: [UUID: CellValue] = [owner.uuid: CellValue(optionIDs: people)]
+            if let days { values[dates.uuid] = CellValue(date: Calendar.current.date(byAdding: .day, value: days, to: day)) }
+            if isDone { values[status.uuid] = CellValue(optionIDs: [done.id]) }
+            repository.addRow(to: database, title: title, values: values)
+        }
+        add("Logo", ["me"], in: 3)
+        add("Tarjetas", ["other", "me"], in: -1)
+        add("Sin fecha", ["me"], in: nil)
+        add("Hecha", ["me"], in: 1, done: true)
+        add("De Ana", ["other"], in: 0)
+        #expect(repository.assignedRows(to: "ME").map(\.row.title) == ["Tarjetas", "Logo"])
+        #expect(repository.assignedRows(to: "me").first?.database.uuid == page.uuid)
+        repository.trash(parent)
+        #expect(repository.assignedRows(to: "me").isEmpty)
+    }
+
     @Test func newDatabasesHaveStatusDateAndTwoViews() throws {
         let parent = repository.createPage(title: "Curso")
         let (block, page) = repository.insertDatabase(in: parent, after: nil)

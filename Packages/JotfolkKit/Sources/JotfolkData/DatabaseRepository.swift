@@ -235,6 +235,32 @@ extension PageRepository {
         return option
     }
 
+    /// Rows of every database given to `person` (an account id) that have a date and aren't
+    /// done, soonest first. The date is the database's first date property; "done" is a status
+    /// in the done group. Rows of trashed databases are left out.
+    public func assignedRows(to person: String) -> [AssignedRow] {
+        let type = PropertyType.person.rawValue
+        let properties = (try? context.fetch(FetchDescriptor<PropertyDefinition>(predicate: #Predicate { $0.typeRaw == type }))) ?? []
+        let id = People.id(person)
+        var seen: Set<UUID> = []
+        var found: [AssignedRow] = []
+        for property in properties {
+            guard let database = property.database, database.orderedProperties.contains(where: { $0.uuid == property.uuid }),
+                  let host = database.hostPage, !host.isTrashed,
+                  let dates = database.orderedProperties.first(where: { $0.type == .date }) else { continue }
+            let status = database.orderedProperties.first { $0.type == .status }
+            for row in database.liveRows where !seen.contains(row.uuid) {
+                guard value(of: property.uuid, in: row).optionIDs.contains(id),
+                      let date = value(of: dates.uuid, in: row).date else { continue }
+                if let status, let option = status.settings.option(value(of: status.uuid, in: row).optionIDs.first),
+                   option.group == .done { continue }
+                seen.insert(row.uuid)
+                found.append(AssignedRow(row: row, database: host, date: date))
+            }
+        }
+        return found.sorted { ($0.date, $0.row.title) < ($1.date, $1.row.title) }
+    }
+
     /// Adds people to a person property's choices (account id and name), or renames the ones
     /// it already has. Nothing is saved when nothing changed.
     public func addPeople(_ people: [(id: String, name: String)], to property: PropertyDefinition) {
@@ -668,4 +694,12 @@ extension PageRepository {
     private func touch(_ database: Database) {
         database.hostPage?.updatedAt = .now
     }
+}
+
+/// A row given to someone, with its database and its date.
+public struct AssignedRow: Identifiable {
+    public let row: Page
+    public let database: Page
+    public let date: Date
+    public var id: UUID { row.uuid }
 }

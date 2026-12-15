@@ -58,9 +58,26 @@ struct NotificationsView: View {
                                     }
                                 }
                             }
-                            if !activity.isEmpty {
+                            let assigned = activity.filter { $0.kind == .assigned }
+                            let comments = activity.filter { $0.kind != .assigned }
+                            if !assigned.isEmpty {
                                 Section {
-                                    ForEach(activity.prefix(20)) { item in
+                                    ForEach(assigned) { item in
+                                        row(glyph: .user,
+                                            tint: item.isUnread ? Theme.accent : Theme.graphite,
+                                            title: activityTitle(item),
+                                            detail: (item.excerpt.isEmpty ? "" : item.excerpt + " · ")
+                                                + item.createdAt.formatted(.relative(presentation: .named))) {
+                                            openRow(item)
+                                        }
+                                    }
+                                } header: {
+                                    SectionLabel("Assigned to You")
+                                }
+                            }
+                            if !comments.isEmpty {
+                                Section {
+                                    ForEach(comments) { item in
                                         row(glyph: item.kind == .mention ? .atSign : item.kind == .reply ? .reply : .message,
                                             tint: item.isUnread ? Theme.accent : Theme.graphite,
                                             title: activityTitle(item),
@@ -197,7 +214,14 @@ struct NotificationsView: View {
         case .mention: return String(localized: "\(who) mentioned you in \(page)")
         case .reply: return String(localized: "\(who) replied in \(page)")
         case .comment: return String(localized: "\(who) commented on \(page)")
+        case .assigned: return String(localized: "\(who) assigned you \(page)")
         }
+    }
+
+    /// Opens the row someone gave the person.
+    private func openRow(_ item: ActivityItem) {
+        guard let row = PageRepository(context: modelContext).page(with: item.page), !row.isTrashed else { return }
+        open(row)
     }
 
     /// Opens the page of a comment, with its comments.

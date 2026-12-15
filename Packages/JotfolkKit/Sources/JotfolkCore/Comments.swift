@@ -89,15 +89,19 @@ public struct CommentThread: Equatable, Sendable, Identifiable {
     }
 }
 
-/// Something that happened to someone: they were named, answered, or their page got a comment.
+/// Something that happened to someone: they were named, answered, their page got a comment,
+/// or they were given a row of a shared database.
 public struct ActivityItem: Equatable, Codable, Sendable, Identifiable {
     public enum Kind: String, Codable, Sendable {
         case mention, reply, comment
+        /// Assigned a row: `page` is the row, `pageTitle` its title, `excerpt` its database.
+        case assigned
     }
 
     public var id: UUID
     public var kind: Kind
-    public var comment: UUID
+    /// The comment it is about; none for an assignment.
+    public var comment: UUID?
     public var page: UUID
     public var pageTitle: String
     public var actorName: String
@@ -107,7 +111,7 @@ public struct ActivityItem: Equatable, Codable, Sendable, Identifiable {
 
     public var isUnread: Bool { readAt == nil }
 
-    public init(id: UUID, kind: Kind, comment: UUID, page: UUID, pageTitle: String, actorName: String, excerpt: String,
+    public init(id: UUID, kind: Kind, comment: UUID?, page: UUID, pageTitle: String, actorName: String, excerpt: String,
                 createdAt: Date, readAt: Date? = nil) {
         self.id = id
         self.kind = kind
@@ -121,9 +125,10 @@ public struct ActivityItem: Equatable, Codable, Sendable, Identifiable {
     }
 
     init?(row: JSONValue) {
+        let comment = row["comment_id"]?.stringValue.flatMap(UUID.init(uuidString:))
         guard let id = row["id"]?.stringValue.flatMap(UUID.init(uuidString:)),
               let kind = row["kind"]?.stringValue.flatMap(Kind.init(rawValue:)),
-              let comment = row["comment_id"]?.stringValue.flatMap(UUID.init(uuidString:)),
+              comment != nil || kind == .assigned,
               let page = row["page"]?.stringValue.flatMap(UUID.init(uuidString:)),
               let created = row["created_at"]?.stringValue.flatMap(SyncDates.date)
         else { return nil }
@@ -231,6 +236,16 @@ public enum CommentsAPI {
     public static func activity(from data: Data) throws -> [ActivityItem] {
         guard let rows = try JSONValue(data: data).arrayValue else { throw SyncFailure.server(200, "Unexpected answer.") }
         return rows.compactMap(ActivityItem.init(row:))
+    }
+
+    /// Tells people of a shared page they were given a row of one of its databases. The server
+    /// tells only people in the share, never the caller.
+    public static func assign(_ config: CloudConfig, accessToken: String, share: UUID, row: UUID, rowTitle: String,
+                              databaseTitle: String, people: [String]) -> URLRequest {
+        SharingAPI.rpc(config, accessToken: accessToken, "assign_notify", [
+            "p_share": SyncFields.uuid(share), "p_row": SyncFields.uuid(row), "p_row_title": .string(rowTitle),
+            "p_database_title": .string(databaseTitle), "p_people": .array(people.map { .string($0.lowercased()) }),
+        ])
     }
 
     /// Marks activity seen: these, or all with `nil`.

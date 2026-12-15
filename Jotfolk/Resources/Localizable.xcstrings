@@ -9968,6 +9968,26 @@
           }
         }
       }
+    },
+    "Assigned to You": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asignado a ti"
+          }
+        }
+      }
+    },
+    "%@ assigned you %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ te asignó %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -6,6 +6,7 @@ import JotfolkData
 import JotfolkDesign
 
 /// Every dated to-do from every page: overdue, today, tomorrow, the next days and later.
+/// Above them, the dated rows of databases given to the person ("Assigned to You").
 ///
 /// Tasks done today stay in the list, crossed out, so the day's progress shows. Tapping a
 /// task opens its page; swiping postpones it by a day.
@@ -15,7 +16,10 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @Query private var todos: [Block]
+    /// Person properties: when one changes (someone is added to a row), the rows are read again.
+    @Query(filter: #Predicate<PropertyDefinition> { $0.typeRaw == "person" }) private var personProperties: [PropertyDefinition]
     @State private var today = DueDay.today()
+    @State private var assigned: [AssignedRow] = []
 
     init() {
         let todo = BlockType.todo.rawValue
@@ -59,6 +63,26 @@ struct TodayView: View {
         let sections = sections
         let order = Dictionary(sections.flatMap(\.items).enumerated().map { ($1.id, $0) }) { first, _ in first }
         List {
+            if !assigned.isEmpty {
+                Section {
+                    ForEach(assigned) { item in
+                        AssignedRowView(item: item, today: today)
+                            .listRowBackground(Theme.paper)
+                            .listRowInsets(EdgeInsets(top: Theme.Space.s, leading: Theme.Space.s, bottom: Theme.Space.s, trailing: Theme.Space.l))
+                            .alignmentGuide(.listRowSeparatorLeading) { _ in Theme.Control.compact + Theme.Space.l }
+                            .onTapGesture { appModel.open(item.row) }
+                    }
+                } header: {
+                    HStack(spacing: Theme.Space.xs) {
+                        Text("Assigned to You")
+                        Text(verbatim: "\(assigned.count)")
+                            .monospacedDigit()
+                            .opacity(0.6)
+                    }
+                    .jfText(.sectionLabel)
+                    .foregroundStyle(Theme.graphite)
+                }
+            }
             ForEach(sections) { group in
                 Section {
                     ForEach(group.items) { item in
@@ -91,7 +115,7 @@ struct TodayView: View {
         // Each day is one card, like a paper list: calmer than lines from edge to edge.
         .jfCardList()
         .overlay {
-            if sections.isEmpty {
+            if sections.isEmpty && assigned.isEmpty {
                 ContentUnavailableView {
                     Label {
                         Text("Nothing due")
@@ -106,10 +130,17 @@ struct TodayView: View {
         }
         .animation(Theme.Motion.quick, value: items.map(\.id))
         .navigationTitle("Today")
-        .onAppear { today = .today() }
-        .onChange(of: scenePhase) {
-            if scenePhase == .active { today = .today() }
+        .onAppear {
+            today = .today()
+            readAssigned()
         }
+        .onChange(of: scenePhase) {
+            if scenePhase == .active {
+                today = .today()
+                readAssigned()
+            }
+        }
+        .onChange(of: personProperties.map(\.config)) { readAssigned() }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
             today = .today()
         }
@@ -128,6 +159,14 @@ struct TodayView: View {
     // MARK: - Actions
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
+
+    private func readAssigned() {
+        guard let me = People.currentID else {
+            assigned = []
+            return
+        }
+        withAnimation(Theme.Motion.quick) { assigned = repository.assignedRows(to: me) }
+    }
 
     private func toggle(_ item: Item) {
         let wasOpen = DayProgress.isOpenToday(item.block, today: today)
@@ -215,5 +254,42 @@ private struct TaskRow: View {
     private var taskText: String {
         let text = item.block.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
         return text.isEmpty ? String(localized: "Untitled task") : text
+    }
+}
+
+/// A database row given to the person: its title, and its database and day below.
+private struct AssignedRowView: View {
+    let item: AssignedRow
+    let today: DueDay
+
+    private var due: DueDay { DueDay(item.date) }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.Space.s) {
+            GlyphIcon(.user, size: Theme.Icon.m)
+                .foregroundStyle(Theme.accent)
+                .frame(width: Theme.Control.compact, height: Theme.Control.compact)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(item.row.displayTitle)
+                    .font(.jfBody)
+                    .foregroundStyle(item.row.title.isEmpty ? Theme.graphite : Theme.ink)
+                    .lineLimit(2)
+                HStack(spacing: Theme.Space.xs) {
+                    PageIconView(item.database.icon, size: Theme.Icon.xs)
+                    Text(item.database.displayTitle)
+                        .lineLimit(1)
+                    Text(verbatim: "·")
+                    Text(DueFormat.label(for: due, today: today))
+                        .foregroundStyle(due < today ? Theme.overdue : Theme.graphite)
+                        .lineLimit(1)
+                }
+                .font(.jfLabel)
+                .foregroundStyle(Theme.graphite)
+            }
+            .padding(.top, 5)
+            Spacer(minLength: 0)
+        }
+        .contentShape(.rect)
     }
 }

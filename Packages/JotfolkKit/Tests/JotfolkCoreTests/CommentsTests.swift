@@ -47,6 +47,25 @@ struct CommentsTests {
         #expect(items.count == 1 && items[0].kind == .mention && items[0].isUnread && items[0].pageTitle == "Anatomía")
     }
 
+    /// An assignment has no comment; any other kind without one is skipped.
+    @Test func readsAssignments() throws {
+        let activity = """
+        [{"id":"6a0f0c1e-0000-4000-8000-000000000a02","kind":"assigned","comment_id":null,
+          "page":"6a0f0c1e-0000-4000-8000-0000000005a3","page_title":"Logo cliente","actor_name":"Luis","excerpt":"Encargos",
+          "created_at":"2026-12-14T10:00:00+00:00","read_at":null},
+         {"id":"6a0f0c1e-0000-4000-8000-000000000a03","kind":"reply","comment_id":null,
+          "page":"6a0f0c1e-0000-4000-8000-0000000005a3","created_at":"2026-12-14T10:00:00+00:00"}]
+        """
+        let items = try CommentsAPI.activity(from: Data(activity.utf8))
+        #expect(items.count == 1)
+        #expect(items[0].kind == .assigned && items[0].comment == nil && items[0].excerpt == "Encargos")
+        let request = CommentsAPI.assign(.jotfolk, accessToken: "t", share: page, row: page, rowTitle: "Logo",
+                                         databaseTitle: "Encargos", people: ["ABC"])
+        #expect(request.url?.path == "/rest/v1/rpc/assign_notify")
+        let body = try JSONValue(data: try #require(request.httpBody))
+        #expect(body["p_people"] == ["abc"] && body["p_row_title"] == "Logo" && body["p_database_title"] == "Encargos")
+    }
+
     @Test func addsWithMentions() throws {
         let request = CommentsAPI.add(.jotfolk, accessToken: "t", share: nil, page: page, pageTitle: "P", block: nil, quote: "",
                                       parent: nil, body: "Hola", mentions: ["ABC"])

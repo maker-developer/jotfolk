@@ -569,8 +569,12 @@ struct DatabaseBoard: View {
             guard let text = items.first, let uuid = UUID(uuidString: text),
                   let row = database.liveRows.first(where: { $0.uuid == uuid }) else { return false }
             var value = repository.value(of: property.uuid, in: row)
+            let before = value.optionIDs
             value.optionIDs = option.map { [$0.id] } ?? []
             withAnimation(Theme.Motion.quick) { repository.setValue(value, for: property, in: row) }
+            if property.type == .person {
+                Assignments.tell(value.optionIDs.filter { !before.contains($0) }, row: row, in: property)
+            }
             return true
         } isTargeted: { isTargeted in
             if isTargeted { targetedColumn = id } else if targetedColumn == id { targetedColumn = nil }

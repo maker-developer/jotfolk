@@ -65,6 +65,29 @@ final class PeopleDirectory {
     }
 }
 
+// MARK: - Telling people
+
+/// Tells people they were given a row, when its database is in a shared page: the server puts
+/// it in their bell. Nobody is told about rows of pages that aren't shared, nor about
+/// themselves. If it can't reach the server the row is still theirs; only the notice is lost.
+@MainActor
+enum Assignments {
+    static func tell(_ ids: [String], row: Page, in property: PropertyDefinition) {
+        guard let database = property.database, let share = PeopleDirectory.shared.share(of: database),
+              share.role.canEdit else { return }
+        let people = ids.filter { $0 != People.currentID }
+        guard !people.isEmpty else { return }
+        let rowTitle = row.displayTitle
+        let databaseTitle = database.hostPage?.displayTitle ?? ""
+        Task {
+            _ = try? await SharingClient.send {
+                CommentsAPI.assign($0, accessToken: $1, share: share.id, row: row.uuid, rowTitle: rowTitle,
+                                   databaseTitle: databaseTitle, people: people)
+            }
+        }
+    }
+}
+
 // MARK: - Avatars
 
 /// A person's initials in a circle of their colour.
@@ -225,6 +248,7 @@ struct PersonCell: View {
         } else {
             repository.addPeople([(person.id, person.name)], to: property)
             ids.append(person.id)
+            Assignments.tell([person.id], row: row, in: property)
         }
         set(ids)
     }
