@@ -8699,6 +8699,16 @@
         }
       }
     },
+    "Shared by %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartida por %@"
+          }
+        }
+      }
+    },
     "Couldn't open the shared page": {
       "localizations": {
         "es": {
