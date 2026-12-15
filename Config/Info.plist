@@ -13,5 +13,7 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Jotfolk rings the to-dos you set as alarms at their time.</string>
 </dict>
 </plist>
