@@ -147,6 +147,9 @@ struct InkPlusButton: View {
             } icon: {
                 mark
             }
+            // The bar would show the words beside a drawn icon; only the + belongs there.
+            // VoiceOver still reads the title.
+            .labelStyle(.iconOnly)
         }
     }
 
