@@ -27,8 +27,19 @@ full product plan and `brand/identity.html` for the visual identity.
   - Chosen: bell = `bell-classic`, search = `search-soft`.
   - No SF Symbols anywhere visible. The back button is `Glyph.chevronLeft` (see `BackButton.swift`).
   - In toolbars use `Glyph.x.image(size:)`, not a custom view (toolbars then show the title text).
-- Liquid Glass for floating chrome (tab bar, jot bar, editor toolbar); content stays on paper.
-- Blue accent only for what is active or important. No colored card headers.
+- Liquid Glass for floating chrome (tab bar, editor toolbar, Jot's header and composer);
+  content sits on one white page (`Theme.page`) everywhere, with neutral grays.
+- Accent: fountain-pen **ink blue** (`#2F5B8C` light, `#8FB4E0` dark), only for what is
+  active or important. Overdue dates in brick red (`Theme.overdue`). No colored card headers.
+- **Ink and watercolor** (the December 15 design pass): each tab has its paint (Home honey,
+  Today sage, Pages sky, Jot peach). Icons are colored in from inside with a watercolor patch
+  when active, section titles sit over a short brush stroke of their tab's paint
+  (`HeadingStroke`), lists are quiet rows straight on the page (no gray cards), and every +
+  that makes something new is one painted sky button. Use it sparingly and keep Reduce Motion
+  (everything goes through `jfMotion`; haptics through named tokens).
+- Two glyph stroke weights: 1.3 inside content, `GlyphStroke.bar` (1.75) for bars and tabs.
+- Design tokens live in `Polish.swift` / `Motion.swift` (sizes, radii, paddings, animations):
+  use them, not raw numbers.
 
 ## Architecture in one breath
 
@@ -60,10 +71,20 @@ Package tests: in `Packages/JotfolkKit`,
 Device builds use `com.jotfolk.app.dev` so the real id `com.jotfolk.app` is not tied to the
 free account. Uninstalling the app wipes its data; first launch seeds the samples.
 
-**State of the Mac copy (12 Dec):** detached at `fb9048b`, with uncommitted edits that equal
-commits `6afe72a`, `dd0de3f` and `9839cf9` (toolbar import, sample pages, chart fix), plus an
-untracked `Jotfolk/Jotfolk.xcodeproj/` (Xcode window state, harmless). To move it to a newer
-commit, discard those edits first. The iPad still has an old build (`684f6a1`).
+**State of the Mac copy (15 Dec):** `~/Developer/jotfolk` on branch
+`claude/kind-meitner-rr7lvl` at `3f02814`, clean. The Mac joins cloud sessions through the
+Claude desktop app's Remote Control (folder `~/Developer`); the Claude Code login on the Mac
+must be the same Claude account as the session, or the attach is refused
+(`claude_code_other_account`).
+
+**Branches:** the owner moved to another Claude account on 15 Dec. All work up to then is in
+`claude/kind-meitner-rr7lvl`, which contains every other `claude/*` branch (the redesign
+branches were merged into it). Work continues on `claude/great-gauss-ld6swl`, started from it.
+
+**Debug launch arguments** (debug builds, for screenshots without tapping): `-screenshots`
+(local space with samples, no account), `-tab`, `-openPage`, `-openJot`, `-openTrash`,
+`-search`, `-homeSheet`, `-pageSheet <name>`, `-dbView <type>`, `-dbSettings`, `-sampleChats`,
+`-shareDemo`, `-aiDemo`, `-codeDemo`, `-markdownDemo`.
 
 ## Done so far
 
@@ -273,6 +294,79 @@ Markdown tables in Jot's chat answers render as tables.
   Application Support/Accounts/<user id> with a `com.jotfolk.account.<user id>` defaults suite.
   `AccountSpaces` closes one and opens the other when the signed-in user changes.
 
+## Sync (December 2026)
+
+- Every page, block, canvas, database piece, file and Jot conversation is a row in
+  `sync_records`. A device pushes what changed (read from SwiftData's history, skipping its own
+  sync saves) and pulls what came after the last `seq` it saw. Files go to the private
+  `user-files` bucket, named by SHA-256.
+- Conflicts: each change carries the server version it was made on; if another device changed
+  the record meanwhile the app merges field by field, block text word by word and formatting
+  letter by letter. Where both changed the same words, the other version stays as a block right
+  after it with Keep / Discard.
+- Live: a private Realtime channel per account (`user:<id>`) says when to pull, and shares which
+  page each device shows ("also open on your iPad"). Pull to refresh on every list.
+- `/reset` to Jot zeroes today's usage for developer accounts (`profiles.is_developer`).
+  **Provisional: remove before launch.**
+
+## Collaboration (December 2026)
+
+- **Sharing:** a page (and everything inside) stays its owner's; members (viewer, commenter,
+  editor, admin) read it by RLS and editors write with `sync_push_v3`. Invites by email wait
+  until that account signs in; links via the `share-link` function → `jotfolk://share/<token>`.
+  Admins look after people and the link; only the owner makes admins or stops sharing.
+  "Shared with Me" in Pages, view-only banner, "Lucía is here" presence on shared pages.
+- **Comments and mentions:** threads on a page or a block, resolve, edit, @mentions of the
+  page's people; mentions, answers and assignments land in the bell (`activity`).
+- **Person property** in databases (people kept as the property's options, so no schema
+  change), "Me" filter, and **Assigned to You** in Today and the bell.
+- **Publish to Web:** the app uploads an HTML copy to the public `published` bucket and the
+  Worker in `web/` serves it at `/p/<slug>` with a policy that runs nothing.
+- **Forms:** a database view that asks questions and adds a row per answer; a form can get a
+  public link (`/f/<slug>` on the Worker), answers wait on the server until the owner's app
+  turns them into rows.
+
+## Connect AI: Jotfolk as an MCP server (December 2026)
+
+Other AI apps (Claude, ChatGPT, anything that speaks MCP) can use a person's notes.
+- In the app: Account › App › **Connect AI** makes a private link
+  `https://jotfolk-web.flow-api.workers.dev/mcp/<64 hex key>` (`AIConnectionsAPI`), shown
+  once with the steps to add it; the list shows and removes links. A **Can Edit** switch (off
+  by default) makes a link that writes. `jotfolk://page/<id>` (how the AIs cite pages) opens
+  the page.
+- Server: Supabase keeps only a hash of each key (`mcp_keys.sql`, `mcp_write.sql`); its read
+  functions answer only what the owner can read in the app (no trash, no templates).
+- Worker (`web/src/mcp.js`): stateless Streamable HTTP, one POST per JSON-RPC message, plain
+  JSON answers; GET answers 405 (allowed by the spec: no server stream). Read tools: `search`,
+  `fetch` (pages as Markdown, databases as tables), `recent_pages`, `open_tasks`. Edit links
+  add `create_page`, `append_to_page`, `add_task`, `complete_task`: nothing deletes, moves or
+  rewrites, databases, trash and repeating to-dos are refused, 30 writes a minute. Writes go
+  into `sync_records` with a new seq, so devices show them at once.
+- A POST to the site's root (an AI app given the bare address) answers a JSON-RPC error that
+  points to Connect AI instead of a bare 405.
+- Tests: `node web/test/index.test.mjs` and `node web/test/mcp.test.mjs`. Deploy from `web/`
+  with `npx wrangler deploy` (Cloudflare account of the owner).
+
+## Other work from 13–15 December, in short
+
+- **Notion import** (Account › On This Device › Import Pages): Markdown & CSV export, ZIP or
+  folder, pages, databases, pictures, files; batches with progress, stop and undo.
+- **Pages:** duplicate with subpages, select several blocks, find and replace, page history
+  (versions on the device), keyboard menus; blank pages are deleted when left; code blocks with
+  languages and syntax highlighting; alarms on to-dos (AlarmKit, "Ring as Alarm").
+- **Databases:** formulas (engine in Core), relations, rollups, created/edited time, IDs,
+  grouping and column calculations, timeline and chart views, date ranges, row templates,
+  and/or filter groups, forms.
+- **Jot:** edits pages in place (`edit_block`, `insert_blocks`, `delete_blocks`,
+  `move_blocks`, `replace_text`) with one undoable card per page; visible plans
+  (`update_plan`); reviews to accept one by one (`suggest_edits`); conversation memory; reads
+  PDFs and photos (`read_document`, text taken on the device); creates and edits databases and
+  starts projects; quizzes with flip cards and practice rounds on the device; names its
+  conversations. On iPhone, Jot is a tab of conversations; on iPad and Mac a sidebar row and
+  ⌘J. The Search tab is gone: Pages has its own search.
+- **Removed:** the template marketplace (15 Dec, the owner's call; built-in templates stay)
+  and people's own AI keys (Jot only talks to Jotfolk's server).
+
 ## Next
 
 - An "expand" icon is missing from the Glyphfolk subset: ask the owner if wanted.
@@ -280,8 +374,10 @@ Markdown tables in Jot's chat answers render as tables.
   Split View / Stage Manager, drag and drop, trackpad hover and reading width, PDF notes.
 - Canvas follow-ups: handwriting search (`recognizedText`), thumbnails for the Mac.
 - Possible follow-ups for reminders: "Done" and "Snooze" buttons on the notification.
-- **Package B, rest:** page progress, tasks per person.
+- **Package B, rest:** page progress (tasks per person is done: person property, Assigned to You).
 - Then D (weekly schedule + exam countdown), E (flashcards from toggles + spaced repetition),
-  F (share to Jotfolk). C (databases) and templates are done; iCloud sync waits for the paid
-  developer account.
-- Excluded by the owner: widget and Siri.
+  F (share to Jotfolk). C (databases), templates and sync (Supabase, not iCloud) are done.
+- Excluded by the owner: widget, Siri and a template marketplace.
+- Before launch: remove `/reset`, own SMTP for sign-in emails, check that every migration in
+  `supabase/migrations` is applied on the project, and turn `Features.ownTemplates` on once
+  own templates sync.
