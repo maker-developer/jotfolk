@@ -178,6 +178,18 @@ struct InkPlusButton: View {
 
     private var mark: some View {
         GlyphIcon(.plus, size: Theme.Icon.l, weight: GlyphStroke.bar)
+            // At rest, ink lines on a small patch of the tab's paint, like the bell and the open
+            // tab's icon, instead of the bar's blue tint.
+            .foregroundStyle(Theme.ink)
+            .background {
+                ZStack {
+                    InkBlob(variant: 0).fill(paint.fill.opacity(0.92))
+                    InkBlob(variant: 0).stroke(paint.rim.opacity(0.55), lineWidth: 0.9)
+                }
+                .frame(width: Theme.Icon.l * 0.62, height: Theme.Icon.l * 0.58)
+                .offset(x: Theme.Icon.l * 0.04, y: Theme.Icon.l * 0.04)
+                .allowsHitTesting(false)
+            }
             .keyframeAnimator(initialValue: Turn(), trigger: taps) { plus, turn in
                 plus
                     .rotationEffect(.degrees(turn.angle))

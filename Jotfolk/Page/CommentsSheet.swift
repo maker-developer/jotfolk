@@ -77,8 +77,8 @@ struct CommentsSheet: View {
     private var content: some View {
         if threads.isEmpty {
             VStack(spacing: Theme.Space.s) {
-                GlyphIcon(.message, size: Theme.Icon.xl)
-                    .foregroundStyle(Theme.graphite)
+                InkMark(.sky, glyph: .message, size: 48, splashes: false)
+                    .padding(.bottom, Theme.Space.xs)
                 Text("No comments yet")
                     .font(.jfBody)
                     .foregroundStyle(Theme.ink)
@@ -127,7 +127,8 @@ struct CommentsSheet: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             if !thread.root.quote.isEmpty {
                 HStack(spacing: Theme.Space.s) {
-                    RoundedRectangle(cornerRadius: 1).fill(Theme.line).frame(width: 2)
+                    // The words it is about, marked with a stroke of Pages' sky.
+                    RoundedRectangle(cornerRadius: 1.5).fill(InkPaint.sky.fill).frame(width: 3)
                     Text(thread.root.quote)
                         .font(.jfSecondary)
                         .foregroundStyle(Theme.graphite)
