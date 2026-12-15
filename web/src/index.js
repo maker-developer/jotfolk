@@ -66,7 +66,10 @@ export default {
     // Other AI apps reading a person's pages through their private link (see mcp.js).
     const mcp = url.pathname.match(KEY_PATH);
     if (mcp) return handleMCP(request, env, mcp[1]);
-    if (url.pathname === '/mcp' || url.pathname.startsWith('/mcp/')) {
+    // An AI app given the site's address instead of the private link posts to the root: tell it
+    // what to use rather than a bare 405, so the person sees why the connector doesn't work.
+    const postedToRoot = request.method === 'POST' && url.pathname === '/';
+    if (postedToRoot || url.pathname === '/mcp' || url.pathname.startsWith('/mcp/')) {
       return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'This isn’t a Jotfolk link. Make one in Jotfolk → Account → Connect AI.' } }, { status: 404 });
     }
     const form = url.pathname.match(FORM);

@@ -23,6 +23,9 @@ calls = [];
 r = await get('/p/../../secret'); assert.equal(r.status, 404); assert.equal(calls.length, 0);
 r = await get('/p/AAAAAAAAAAAAAAAAAAAA'); assert.equal(r.status, 404); assert.equal(calls.length, 0);
 r = await worker.fetch(new Request('https://w.dev/p/aaaaaaaaaaaaaaaaaaaa', { method: 'POST', body: 'x' }), env); assert.equal(r.status, 405);
+// An AI app given the site's address instead of the private link hears what to use.
+r = await worker.fetch(new Request('https://w.dev/', { method: 'POST', body: '{"jsonrpc":"2.0","id":1,"method":"initialize"}' }), env);
+assert.equal(r.status, 404); assert.match((await r.json()).error.message, /Connect AI/);
 assert.equal(clean('<SCRIPT >x</script >ok<iframe src=x></iframe><base href=x>'), 'ok');
 assert.equal(titleOf('<p>x</p>'), 'Jotfolk');
 assert.equal(language('en').lang, 'en');
