@@ -46,97 +46,19 @@ struct NotificationsView: View {
         NavigationStack {
             Group {
                 if due.isEmpty && upcoming.isEmpty && news.isEmpty && activity.isEmpty {
-                    empty
+                    NoticeEmptyState()
                 } else {
-                    List {
-                        Group {
-                            if !notificationsAllowed {
-                                Section {
-                                    Button { openSettings() } label: {
-                                        Label("Turn on notifications to get reminders on time", glyph: .bellClassic)
-                                            .foregroundStyle(Theme.accent)
-                                    }
-                                }
-                            }
-                            let assigned = activity.filter { $0.kind == .assigned }
-                            let comments = activity.filter { $0.kind != .assigned }
-                            if !assigned.isEmpty {
-                                Section {
-                                    ForEach(assigned) { item in
-                                        row(glyph: .user,
-                                            tint: item.isUnread ? Theme.accent : Theme.graphite,
-                                            title: activityTitle(item),
-                                            detail: (item.excerpt.isEmpty ? "" : item.excerpt + " · ")
-                                                + item.createdAt.formatted(.relative(presentation: .named))) {
-                                            openRow(item)
-                                        }
-                                    }
-                                } header: {
-                                    SectionLabel("Assigned to You")
-                                }
-                            }
-                            if !comments.isEmpty {
-                                Section {
-                                    ForEach(comments) { item in
-                                        row(glyph: item.kind == .mention ? .atSign : item.kind == .reply ? .reply : .message,
-                                            tint: item.isUnread ? Theme.accent : Theme.graphite,
-                                            title: activityTitle(item),
-                                            detail: (item.excerpt.isEmpty ? "" : "“\(item.excerpt)” · ")
-                                                + item.createdAt.formatted(.relative(presentation: .named))) {
-                                            openComments(item)
-                                        }
-                                    }
-                                } header: {
-                                    SectionLabel("Comments")
-                                }
-                            }
-                            if !due.isEmpty {
-                                Section {
-                                    ForEach(Array(due.enumerated()), id: \.element.block.uuid) { index, entry in
-                                        row(glyph: .calendarCheck, tint: entry.day < DueDay(.now) ? Theme.overdue : Theme.accent,
-                                            title: entry.block.plainText.isEmpty ? String(localized: "To-do") : entry.block.plainText,
-                                            detail: entry.page.displayTitle + " · " + DueFormat.label(for: entry.day, today: DueDay(.now))) {
-                                            open(entry.page)
-                                        }
-                                        .jfArrival(index)
-                                    }
-                                } header: {
-                                    SectionLabel("Due Today and Late")
-                                }
-                            }
-                            if !upcoming.isEmpty {
-                                Section {
-                                    ForEach(Array(upcoming.enumerated()), id: \.element.block.uuid) { index, entry in
-                                        row(glyph: .bellClassic, tint: Theme.graphite,
-                                            title: entry.block.plainText.isEmpty ? String(localized: "To-do") : entry.block.plainText,
-                                            detail: DueFormat.label(for: entry.day, today: DueDay(.now)) + " · " + ReminderFormat.label(for: entry.time)) {
-                                            open(entry.page)
-                                        }
-                                        .jfArrival(due.count + index)
-                                    }
-                                } header: {
-                                    SectionLabel("Coming Up")
-                                }
-                            }
-                            if !news.isEmpty {
-                                Section {
-                                    ForEach(news) { item in
-                                        row(glyph: .store, tint: MarketplacePalette.named(item.palette).deep,
-                                            title: String(localized: "New template: \(item.name.value())"),
-                                            detail: item.subtitle.value()) {
-                                            dismiss()
-                                            appModel.tab = .marketplace
-                                            appModel.selection = .marketplace
-                                        }
-                                    }
-                                } header: {
-                                    SectionLabel("What's New")
-                                }
-                            }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                            sections
                         }
-                        .listRowBackground(Theme.paper)
+                        .frame(maxWidth: 560)
+                        .padding(.horizontal, Theme.Space.l)
+                        .padding(.top, Theme.Space.s)
+                        .padding(.bottom, Theme.Space.xxl)
+                        .frame(maxWidth: .infinity)
                     }
-                    .jfGroupedBackground()
+                    .scrollIndicators(.hidden)
                 }
             }
             .background(Theme.page)
@@ -176,35 +98,124 @@ struct NotificationsView: View {
         }
     }
 
-    /// The same empty state as every other screen: a drawing, a title and one line.
-    private var empty: some View {
-        ContentUnavailableView {
-            Label {
-                Text("No New Notifications")
-            } icon: {
-                InkGlyph(.bellClassic, size: Theme.Icon.empty, delay: 0.2)
-            }
-        } description: {
-            Text("Reminders, to-dos that are due and new templates will show up here.")
-        }
-        .foregroundStyle(Theme.graphite)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
+    // MARK: - Sections
 
-    private func row(glyph: Glyph, tint: Color, title: String, detail: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: Theme.Space.m) {
-                GlyphIcon(glyph, size: Theme.Icon.m)
-                    .foregroundStyle(tint)
-                    .frame(width: Theme.Control.regular, height: Theme.Control.regular)
-                    .background(tint.opacity(0.12), in: .circle)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.jfBody).foregroundStyle(Theme.ink).lineLimit(2)
-                    Text(detail).font(.jfSecondary).foregroundStyle(Theme.graphite).lineLimit(1)
+    /// The groups in their order: what someone gave the person, comments, what is due, what
+    /// is coming up and what is new. Each arrives a moment after the one above it.
+    @ViewBuilder
+    private var sections: some View {
+        let today = DueDay(.now)
+        let assigned = activity.filter { $0.kind == .assigned }
+        let comments = activity.filter { $0.kind != .assigned }
+
+        if !notificationsAllowed {
+            Button { openSettings() } label: {
+                NoticePermissionCard()
+            }
+            .buttonStyle(.pressableRow)
+            .jfArrival(0)
+        }
+
+        if !assigned.isEmpty {
+            NoticeGroup("Assigned to You") {
+                ForEach(Array(assigned.enumerated()), id: \.element.id) { index, item in
+                    Button { openRow(item) } label: {
+                        NoticeRow(
+                            badge: NoticeBadge(.lavender, glyph: .user, variant: index,
+                                               isQuiet: !item.isUnread, isFresh: item.isUnread),
+                            title: activityTitle(item),
+                            subtitle: item.excerpt,
+                            when: since(item.createdAt),
+                            isUnread: item.isUnread
+                        )
+                    }
+                    .buttonStyle(.pressableRow)
                 }
             }
+            .jfArrival(1)
         }
-        .listRowBackground(Theme.paper)
+
+        if !comments.isEmpty {
+            NoticeGroup("Comments") {
+                ForEach(Array(comments.enumerated()), id: \.element.id) { index, item in
+                    Button { openComments(item) } label: {
+                        NoticeRow(
+                            badge: NoticeBadge(item.kind == .mention ? .peach : .sky,
+                                               glyph: item.kind == .mention ? .atSign : item.kind == .reply ? .reply : .message,
+                                               variant: index + 1, isQuiet: !item.isUnread, isFresh: item.isUnread),
+                            title: activityTitle(item),
+                            subtitle: item.excerpt.isEmpty ? nil : "“\(item.excerpt)”",
+                            when: since(item.createdAt),
+                            isUnread: item.isUnread
+                        )
+                    }
+                    .buttonStyle(.pressableRow)
+                }
+            }
+            .jfArrival(2)
+        }
+
+        if !due.isEmpty {
+            NoticeGroup("Due Today and Late") {
+                ForEach(Array(due.enumerated()), id: \.element.block.uuid) { index, entry in
+                    let isLate = entry.day < today
+                    Button { open(entry.page) } label: {
+                        NoticeRow(
+                            badge: NoticeBadge(isLate ? .rose : .honey, glyph: .calendarCheck, variant: index),
+                            title: entry.block.plainText.isEmpty ? String(localized: "To-do") : entry.block.plainText,
+                            subtitle: entry.page.displayTitle,
+                            when: DueFormat.label(for: entry.day, today: today),
+                            whenColor: isLate ? Theme.overdue : Theme.graphite
+                        )
+                    }
+                    .buttonStyle(.pressableRow)
+                }
+            }
+            .jfArrival(3)
+        }
+
+        if !upcoming.isEmpty {
+            NoticeGroup("Coming Up") {
+                ForEach(Array(upcoming.enumerated()), id: \.element.block.uuid) { index, entry in
+                    Button { open(entry.page) } label: {
+                        NoticeRow(
+                            badge: NoticeBadge(.sage, glyph: .bellClassic, variant: index + 2),
+                            title: entry.block.plainText.isEmpty ? String(localized: "To-do") : entry.block.plainText,
+                            subtitle: entry.page.displayTitle,
+                            when: DueFormat.label(for: entry.day, today: today),
+                            time: ReminderFormat.label(for: entry.time)
+                        )
+                    }
+                    .buttonStyle(.pressableRow)
+                }
+            }
+            .jfArrival(4)
+        }
+
+        if !news.isEmpty {
+            NoticeGroup("What's New") {
+                ForEach(Array(news.enumerated()), id: \.element.id) { index, item in
+                    Button {
+                        dismiss()
+                        appModel.tab = .marketplace
+                        appModel.selection = .marketplace
+                    } label: {
+                        NoticeRow(
+                            badge: NoticeBadge(.honey, glyph: .store, variant: index, isFresh: true),
+                            title: String(localized: "New template: \(item.name.value())"),
+                            subtitle: item.subtitle.value()
+                        )
+                    }
+                    .buttonStyle(.pressableRow)
+                }
+            }
+            .jfArrival(5)
+        }
+    }
+
+    /// How long ago, short: "20 min ago", "2 hr. ago", "yesterday".
+    private func since(_ date: Date) -> String {
+        date.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
     }
 
     private func activityTitle(_ item: ActivityItem) -> String {

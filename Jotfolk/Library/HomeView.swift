@@ -100,24 +100,14 @@ struct HomeView: View {
                 }
             }
             ToolbarItemGroup(placement: .primaryAction) {
-                Button {
+                // The bell swings when tapped; something new lays a drop of paint beside it.
+                InkBellButton(hasNews: NotificationBadge.count(todos: openTodos, store: store) > 0) {
                     showsNotifications = true
-                } label: {
-                    GlyphIcon(.bellClassic, size: Theme.Icon.l, weight: GlyphStroke.bar)
-                            .overlay(alignment: .topTrailing) {
-                                if NotificationBadge.count(todos: openTodos, store: store) > 0 {
-                                    Circle().fill(Theme.overdue)
-                                        .frame(width: 8, height: 8)
-                                        .offset(x: 2, y: -1)
-                                }
-                            }
                 }
                 .accessibilityLabel(Text("Notifications"))
                 .accessibilityValue(Text("\(NotificationBadge.count(todos: openTodos, store: store))"))
-                Button {
+                InkPlusButton(title: "New Page", paint: .honey) {
                     appModel.newPageRequest += 1
-                } label: {
-                    Label("New Page", glyph: .plus, weight: GlyphStroke.bar)
                 }
             }
         }
