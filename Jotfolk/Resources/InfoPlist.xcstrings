@@ -1,6 +1,24 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "NSAlarmKitUsageDescription": {
+      "comment": "Alarm permission prompt",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Jotfolk rings the to-dos you set as alarms at their time."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk hace sonar a su hora las tareas que pones como alarma."
+          }
+        }
+      }
+    },
     "NSCameraUsageDescription": {
       "comment": "Camera permission prompt",
       "extractionState": "extracted_with_value",

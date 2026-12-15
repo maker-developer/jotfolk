@@ -4,8 +4,9 @@ import UserNotifications
 import JotfolkCore
 import JotfolkData
 
-/// Turns the reminders on to-dos into local notifications, and opens the to-do's page when
-/// one is tapped.
+/// Turns the reminders on to-dos into local notifications, or system alarms for the ones set
+/// to ring as alarms (see `AlarmRinger`), and opens the to-do's page when a notification is
+/// tapped.
 ///
 /// The store is the source of truth: every refresh replaces Jotfolk's pending notifications
 /// with the soonest open reminders (iOS keeps at most 64 per app). Refreshes run at launch,
@@ -46,6 +47,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         pendingRefresh?.cancel()
         container = nil
         appModel = nil
+        AlarmRinger.cancelAll()
         Task {
             let ours = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.identifierPrefix) }
             // Another account opened meanwhile: its own refresh replaces these.
@@ -98,6 +100,18 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         }
         let alarms = ReminderPlan.upcoming(entries, now: now, calendar: calendar)
 
+        // To-dos set to ring as alarms ring that way once alarms are allowed; every other
+        // reminder, and any alarm the system can't take, arrives as a notification.
+        var rung = Set<UUID>()
+        if AlarmRinger.isAvailable, await AlarmRinger.ensureAuthorization(ask: false), isCurrent() {
+            let requests = alarms.compactMap { alarm -> AlarmRinger.Request? in
+                guard let block = byID[alarm.id], block.isAlarm else { return nil }
+                return AlarmRinger.Request(id: alarm.id, date: alarm.date, title: Self.title(of: block))
+            }
+            rung = await AlarmRinger.replace(with: requests)
+            guard isCurrent() else { return }
+        }
+
         let pending = await center.pendingNotificationRequests()
         guard isCurrent() else { return }
         let ours = pending.map(\.identifier).filter { $0.hasPrefix(Self.identifierPrefix) }
@@ -105,13 +119,13 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
 
         // Schedules only once the person has said yes, which they are asked when they first
         // set a reminder (sample reminders don't ask on their own).
-        guard !alarms.isEmpty, await ensureAuthorization(ask: false), isCurrent() else { return }
-        for alarm in alarms {
+        let notified = alarms.filter { !rung.contains($0.id) }
+        guard !notified.isEmpty, await ensureAuthorization(ask: false), isCurrent() else { return }
+        for alarm in notified {
             guard isCurrent() else { return }
             guard let block = byID[alarm.id], let page = block.page else { continue }
             let content = UNMutableNotificationContent()
-            let title = block.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
-            content.title = title.isEmpty ? String(localized: "Untitled task") : title
+            content.title = Self.title(of: block)
             content.body = page.displayTitle
             content.sound = Sounds.isEnabled ? UNNotificationSound(named: UNNotificationSoundName("reminder.caf")) : .default
             content.threadIdentifier = page.uuid.uuidString
@@ -121,6 +135,11 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             let request = UNNotificationRequest(identifier: Self.identifierPrefix + alarm.id.uuidString, content: content, trigger: trigger)
             try? await center.add(request)
         }
+    }
+
+    private static func title(of block: Block) -> String {
+        let title = block.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return title.isEmpty ? String(localized: "Untitled task") : title
     }
 
     /// Open to-dos with a reminder, on pages outside the trash.

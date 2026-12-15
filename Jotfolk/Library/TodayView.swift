@@ -231,7 +231,7 @@ private struct TaskRow: View {
                     }
                     if let time = item.block.reminderTime {
                         Text(verbatim: "·")
-                        GlyphIcon(.bellClassic, size: Theme.Icon.xs)
+                        GlyphIcon(ReminderFormat.glyph(for: item.block), size: Theme.Icon.xs)
                         Text(verbatim: ReminderFormat.label(for: time))
                             .lineLimit(1)
                     }

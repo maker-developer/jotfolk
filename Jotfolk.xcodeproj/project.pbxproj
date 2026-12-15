@@ -227,6 +227,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Jotfolk;
+				INFOPLIST_KEY_NSAlarmKitUsageDescription = "Jotfolk rings the to-dos you set as alarms at their time.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Jotfolk uses the camera to add photos of the board, slides or documents to your pages.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate a message to Jot.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Jotfolk turns what you dictate to Jot into text.";
@@ -276,6 +277,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Jotfolk;
+				INFOPLIST_KEY_NSAlarmKitUsageDescription = "Jotfolk rings the to-dos you set as alarms at their time.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Jotfolk uses the camera to add photos of the board, slides or documents to your pages.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate a message to Jot.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Jotfolk turns what you dictate to Jot into text.";

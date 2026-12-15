@@ -643,6 +643,18 @@ private struct EditorSheets: ViewModifier {
             } message: {
                 Text("Turn on notifications for Jotfolk in Settings to get reminders.")
             }
+            .alert("Alarms Are Off", isPresented: $editor.showsAlarmsOff) {
+                #if os(iOS)
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        openURL(url)
+                    }
+                }
+                #endif
+                Button("Not Now", role: .cancel) {}
+            } message: {
+                Text("Turn on alarms for Jotfolk in Settings to ring to-dos as alarms. Until then, they arrive as notifications.")
+            }
             .fileImporter(isPresented: $editor.isPickingPDF, allowedContentTypes: [.pdf]) { result in
                 guard case .success(let url) = result else { return }
                 let isScoped = url.startAccessingSecurityScopedResource()

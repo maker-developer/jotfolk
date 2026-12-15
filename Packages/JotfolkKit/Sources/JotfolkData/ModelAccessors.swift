@@ -101,6 +101,17 @@ extension Block {
         }
     }
 
+    /// Whether the to-do's reminder rings as a full alarm (iPhone and iPad) instead of a
+    /// notification. Only meaningful with a `reminderTime`.
+    public var isAlarm: Bool {
+        get { payloadValue.alarm ?? false }
+        set {
+            var value = payloadValue
+            value.alarm = newValue ? true : nil
+            payloadValue = value
+        }
+    }
+
     /// How often a dated to-do comes back, kept in the payload (`daily`, `weekly-2`, …).
     public var repeatRule: RepeatRule? {
         get { payloadValue.repeatRule.flatMap(RepeatRule.init(string:)) }
@@ -163,6 +174,7 @@ extension Block {
         var due: String?
         var remind: String?
         var repeatRule: String?
+        var alarm: Bool?
         var table: TableContent?
         var bookmark: Bookmark?
         var toggle: Bool?
@@ -171,7 +183,7 @@ extension Block {
         var syncConflict: ConflictMark?
 
         enum CodingKeys: String, CodingKey {
-            case page, due, remind, table, bookmark, toggle, view, syncConflict
+            case page, due, remind, alarm, table, bookmark, toggle, view, syncConflict
             case repeatRule = "repeat"
         }
     }

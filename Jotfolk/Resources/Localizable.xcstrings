@@ -9988,6 +9988,36 @@
           }
         }
       }
+    },
+    "Ring as Alarm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonar como alarma"
+          }
+        }
+      }
+    },
+    "Alarms Are Off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las alarmas están desactivadas"
+          }
+        }
+      }
+    },
+    "Turn on alarms for Jotfolk in Settings to ring to-dos as alarms. Until then, they arrive as notifications.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa las alarmas de Jotfolk en Ajustes para que las tareas suenen como alarma. Mientras tanto, llegan como notificación."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

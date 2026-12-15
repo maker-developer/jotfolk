@@ -82,6 +82,8 @@ final class PageEditor {
     var reminderRequest: ReminderRequest?
     /// Set when a reminder was added but notifications are turned off for the app.
     var showsNotificationsOff = false
+    /// Set when a to-do was made an alarm but alarms are turned off for the app.
+    var showsAlarmsOff = false
     /// A canvas just inserted, to open full screen where there is no Apple Pencil.
     var canvasToOpen: UUID?
     /// An equation just inserted, to open its editor.
@@ -1066,6 +1068,21 @@ final class PageEditor {
                 ReminderScheduler.shared.refreshSoon(after: .zero)
             } else {
                 showsNotificationsOff = true
+            }
+        }
+    }
+
+    /// Makes a to-do's reminder ring as an alarm. The first time asks the person; if they
+    /// say no, the reminder still arrives as a notification.
+    func setAlarm(_ isAlarm: Bool, for block: Block) {
+        repository?.setAlarm(block, isAlarm)
+        ReminderScheduler.shared.refreshSoon()
+        guard isAlarm else { return }
+        Task {
+            if await AlarmRinger.ensureAuthorization(ask: true) {
+                ReminderScheduler.shared.refreshSoon(after: .zero)
+            } else {
+                showsAlarmsOff = true
             }
         }
     }

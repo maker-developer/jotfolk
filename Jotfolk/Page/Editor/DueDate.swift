@@ -33,6 +33,12 @@ enum ReminderFormat {
     static func label(for time: ReminderTime) -> String {
         time.date(on: .today()).formatted(date: .omitted, time: .shortened)
     }
+
+    /// A clock for a reminder that rings as an alarm here, a bell for a notification.
+    @MainActor
+    static func glyph(for block: Block) -> Glyph {
+        block.isAlarm && AlarmRinger.isAvailable ? .clock : .bellClassic
+    }
 }
 
 /// The quick reminder choices, shared by the editor's More menu and the chip's menu.
@@ -52,6 +58,12 @@ struct ReminderMenuItems: View {
             Label("Pick a Time…", glyph: .clock)
         }
         if block.reminderTime != nil {
+            if AlarmRinger.isAvailable {
+                Divider()
+                Button { editor.setAlarm(!block.isAlarm, for: block) } label: {
+                    Label("Ring as Alarm", glyph: block.isAlarm ? .check : .clock)
+                }
+            }
             Divider()
             Button(role: .destructive) { editor.setReminder(nil, for: block) } label: { Label("Remove Reminder", glyph: .minus) }
         }
@@ -176,7 +188,7 @@ struct DueChip: View {
                 GlyphIcon(.calendar, size: Theme.Icon.s)
                 Text(label)
                 if let reminder {
-                    GlyphIcon(.bellClassic, size: Theme.Icon.s)
+                    GlyphIcon(ReminderFormat.glyph(for: block), size: Theme.Icon.s)
                         .padding(.leading, Theme.Space.xs)
                     Text(verbatim: reminder)
                 }

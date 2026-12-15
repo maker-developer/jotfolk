@@ -276,7 +276,9 @@ public enum SampleContent {
         w.task("Repasar las tarjetas de Bioquímica", due: day(1), remind: .morning)
         w.task("Llamar al médico para pedir la cita", due: day(2), remind: .afternoon)
         w.task("Sacar la basura", due: day(3), remind: ReminderTime(hour: 20))
+        w.task("Ir al gimnasio antes de clase", due: day(1), remind: ReminderTime(hour: 6, minute: 30), alarm: true)
         w.add(.paragraph, "Para ponerle un recordatorio a otra tarea, elige Recordatorio en el menú … o toca su fecha.", marks: [("Recordatorio", .bold)])
+        w.add(.paragraph, "La del gimnasio suena como una alarma, aunque el iPhone esté en silencio. En Recordatorio, elige Sonar como alarma.", marks: [("Sonar como alarma", .bold)])
     }
 
     // MARK: - Repeats
@@ -948,10 +950,11 @@ private struct Writer {
     /// A to-do with a due date and, optionally, a reminder and a repeat (weekly and monthly
     /// repeats take the due day's weekday or day of the month).
     @discardableResult
-    func task(_ text: String, due: DueDay, remind: ReminderTime? = nil, repeats: RepeatRule? = nil, checked: Bool = false) -> Block {
+    func task(_ text: String, due: DueDay, remind: ReminderTime? = nil, alarm: Bool = false, repeats: RepeatRule? = nil, checked: Bool = false) -> Block {
         let block = add(.todo, text, checked: checked)
         repository.setDue(block, due)
         if let remind { repository.setReminder(block, remind) }
+        if alarm { repository.setAlarm(block, true) }
         if let repeats { repository.setRepeat(block, repeats) }
         return block
     }
