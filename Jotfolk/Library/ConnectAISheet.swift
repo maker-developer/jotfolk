@@ -121,7 +121,7 @@ struct ConnectAISheet: View {
     private var apps: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             AccountGroup("New Link") {
-                AccountRow(title: Text("Can Edit"), subtitle: Text("Add pages and to-dos. Never delete.")) {
+                AccountRow(title: Text("Can Edit"), subtitle: Text("Adds, never deletes")) {
                     AccountBadge(.pencil, .sage)
                 } trailing: {
                     Toggle(isOn: $canEdit) { Text("Can Edit") }
@@ -231,7 +231,7 @@ struct ConnectAISheet: View {
 
     private func usage(_ connection: AIConnection) -> String {
         let hint = "··\(connection.hint)"
-        let use = connection.lastUsedAt.map { String(localized: "Used \($0.formatted(.relative(presentation: .named)))") }
+        let use = connection.lastUsedAt.map { String(localized: "Used \($0.formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))") }
             ?? String(localized: "Not used yet")
         return [connection.canWrite ? String(localized: "Can edit") : nil, use, hint]
             .compactMap(\.self)

@@ -10739,16 +10739,6 @@
         }
       }
     },
-    "Add pages and to-dos. Never delete.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añade páginas y tareas. Nunca borra."
-          }
-        }
-      }
-    },
     "Anyone with this link can read your pages and add to them. It's shown only now; if you lose it, make a new one.": {
       "localizations": {
         "es": {
@@ -10775,6 +10765,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sin usar todavía"
+          }
+        }
+      }
+    },
+    "Adds, never deletes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade, nunca borra"
           }
         }
       }
