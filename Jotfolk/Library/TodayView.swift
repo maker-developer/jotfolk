@@ -166,6 +166,8 @@ struct TodayView: View {
             .padding(.vertical, Theme.Space.s)
             .scrollTargetLayout()
         }
+        // In line with the headers and tasks; the cards still scroll to the screen's edge.
+        .contentMargins(.horizontal, Theme.Space.l, for: .scrollContent)
         .scrollTargetBehavior(.viewAligned)
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
