@@ -52,6 +52,21 @@ extension Page {
     }
 }
 
+extension TagColor {
+    /// The paint of this soft color, for a mark colored in from inside.
+    var ink: AccountInk {
+        switch self {
+        case .sand: .honey
+        case .sage, .mint: .sage
+        case .sky: .sky
+        case .lavender: .lavender
+        case .rose: .rose
+        case .peach: .peach
+        case .mist: .mist
+        }
+    }
+}
+
 /// A page's icon on its soft color, in a rounded square (Jot's conversations use circles).
 struct PageBadge: View {
     let page: Page

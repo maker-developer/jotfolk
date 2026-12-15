@@ -310,16 +310,21 @@ struct PageView: View {
         Button {
             isPickingIcon = true
         } label: {
-            PageIconView(page.icon, size: 34)
-                .foregroundStyle(Theme.ink2)
-                .frame(width: 44, height: 44, alignment: .leading)
-                .contentShape(.rect)
+            // The page's mark: its icon in ink, colored in from inside with the page's own soft
+            // color, as the open tab's icon is. The drop lands quietly each time it opens.
+            InkMark(page.homeTint.ink, size: 40, splashes: false) {
+                PageIconView(page.icon, size: 40)
+                    .foregroundStyle(Theme.ink)
+            }
+            .id(page.icon)
+            .frame(width: 48, height: 48, alignment: .leading)
+            .contentShape(.rect)
         }
         .buttonStyle(.pressable)
         .help(Text("Change Icon"))
         .accessibilityLabel(Text("Change Icon"))
         .popover(isPresented: $isPickingIcon) {
-            IconPicker(selection: page.icon) { icon in
+            IconPicker(selection: page.icon, ink: page.homeTint.ink) { icon in
                 repository.setIcon(page, to: icon)
                 isPickingIcon = false
             }
@@ -415,29 +420,9 @@ struct PageView: View {
         let children = page.visibleChildren.filter { !embedded.contains($0.uuid) }
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             if !children.isEmpty {
-                Text("Subpages")
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.graphite)
-                ForEach(children) { child in
-                    Button {
-                        appModel.open(child)
-                    } label: {
-                        HStack(spacing: Theme.Space.m) {
-                            PageIconView(child.icon, size: 18)
-                                .foregroundStyle(Theme.graphite)
-                            Text(child.displayTitle)
-                                .foregroundStyle(Theme.ink)
-                            Spacer()
-                            GlyphIcon(.chevronRight, size: Theme.Icon.s)
-                                .foregroundStyle(Theme.graphite)
-                        }
-                        .padding(.horizontal, Theme.Space.m)
-                        .padding(.vertical, Theme.Space.row)
-                        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.pressable)
-                }
+                // Quiet lines on the page, as in Pages, not cards.
+                InkSectionLabel("Subpages", paint: .sky)
+                PageLines(pages: children) { appModel.open($0) }
             }
             Button {
                 let child = repository.createPage(parent: page)
@@ -466,32 +451,8 @@ struct PageView: View {
     /// Every page that links to this one, to go back the way a link came.
     private var linkedFrom: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text("Linked from")
-                .font(.jfLabel)
-                .foregroundStyle(Theme.graphite)
-            ForEach(backlinks) { source in
-                Button {
-                    appModel.open(source)
-                } label: {
-                    HStack(spacing: Theme.Space.m) {
-                        GlyphIcon(.link, size: Theme.Icon.s)
-                            .foregroundStyle(Theme.graphite)
-                        PageIconView(source.icon, size: 18)
-                            .foregroundStyle(Theme.graphite)
-                        Text(source.displayTitle)
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                        Spacer()
-                        GlyphIcon(.chevronRight, size: Theme.Icon.s)
-                            .foregroundStyle(Theme.graphite)
-                    }
-                    .padding(.horizontal, Theme.Space.m)
-                    .padding(.vertical, Theme.Space.row)
-                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line))
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.pressable)
-            }
+            InkSectionLabel("Linked from", paint: .sky)
+            PageLines(pages: backlinks) { appModel.open($0) }
         }
     }
 
@@ -686,6 +647,36 @@ private struct EditorSheets: ViewModifier {
     }
 }
 
+
+/// Pages as quiet lines on the page, like the Pages tab: each one's badge, title and when it
+/// was edited, with a hairline between them that starts where the words do.
+private struct PageLines: View {
+    let pages: [Page]
+    let open: (Page) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(pages) { page in
+                Button {
+                    open(page)
+                } label: {
+                    PagesRow(page: page) {
+                        GlyphIcon(.chevronRight, size: Theme.Icon.s)
+                            .foregroundStyle(Theme.graphite.opacity(0.6))
+                    }
+                    .padding(.vertical, Theme.Space.xs + 2)
+                }
+                .buttonStyle(.pressable)
+                if page.id != pages.last?.id {
+                    Rectangle()
+                        .fill(Theme.line)
+                        .frame(height: 0.5)
+                        .padding(.leading, PagesRowMetrics.textInset(depth: 0))
+                }
+            }
+        }
+    }
+}
 
 /// "Also open on your iPad": the account's other devices that show this page now.
 private struct AlsoOpen: View {
