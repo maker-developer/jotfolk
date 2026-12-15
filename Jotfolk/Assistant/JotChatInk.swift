@@ -366,10 +366,13 @@ struct AnswerTaskMark: View {
 // MARK: - Headings and rules
 
 /// A short stroke of peach under a heading in Jot's answer, like a pen underlining a title.
+/// Other places give it their own paint (Today's sage).
 struct HeadingStroke: View {
+    var paint: InkPaint = .peach
+
     var body: some View {
         InkStroke()
-            .fill(InkPaint.peach.fill.opacity(0.75))
+            .fill(paint.fill.opacity(0.75))
             .frame(width: 30, height: 5)
             .accessibilityHidden(true)
     }

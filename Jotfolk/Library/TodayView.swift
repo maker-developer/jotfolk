@@ -109,11 +109,14 @@ struct TodayView: View {
                 } header: {
                     header(for: group)
                 }
+                .listSectionSeparator(.hidden)
             }
         }
+        // Tasks as quiet rows straight on the white page, like Jot's conversations.
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Theme.page)
         .pullToSync()
-        // Each day is one card, like a paper list: calmer than lines from edge to edge.
-        .jfCardList()
         .overlay {
             if shown.isEmpty && assigned.isEmpty {
                 ContentUnavailableView {
@@ -180,7 +183,7 @@ struct TodayView: View {
         )
         .onTapGesture { open(item) }
         .jfArrival(arrival)
-        .listRowBackground(Theme.paper)
+        .listRowBackground(Color.clear)
         .listRowInsets(EdgeInsets(top: Theme.Space.s, leading: Theme.Space.s, bottom: Theme.Space.s, trailing: Theme.Space.l))
         .alignmentGuide(.listRowSeparatorLeading) { _ in Theme.Control.compact + Theme.Space.l }
         .swipeActions(edge: .trailing) {
@@ -216,14 +219,27 @@ struct TodayView: View {
     }
 
     private func header(_ title: LocalizedStringKey, count: Int, color: Color = Theme.graphite) -> some View {
-        HStack(spacing: Theme.Space.xs) {
-            Text(title)
-            Text(verbatim: "\(count)")
-                .monospacedDigit()
-                .opacity(0.6)
+        header(Text(title), count: count, color: color)
+    }
+
+    /// A section's name and count over a short stroke of Today's sage, like the sections of
+    /// Jot's conversations.
+    private func header(_ title: Text, count: Int, color: Color = Theme.graphite) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: Theme.Space.xs) {
+                title
+                Text(verbatim: "\(count)")
+                    .monospacedDigit()
+                    .opacity(0.6)
+            }
+            .font(.jfLabel.weight(.semibold))
+            .foregroundStyle(color)
+            // As written, not in the capitals a list gives its headers.
+            .textCase(nil)
+            HeadingStroke(paint: .sage)
         }
-        .jfText(.sectionLabel)
-        .foregroundStyle(color)
+        .padding(.top, Theme.Space.s)
+        .accessibilityAddTraits(.isHeader)
     }
 
     /// Overdue is the one section that needs a look, so only its title is tinted. The next
@@ -238,14 +254,7 @@ struct TodayView: View {
         case .day(1):
             header("Tomorrow", count: group.items.count)
         case .day(let offset):
-            HStack(spacing: Theme.Space.xs) {
-                Text(today.adding(days: offset).date(), format: .dateTime.weekday(.wide).day())
-                Text(verbatim: "\(group.items.count)")
-                    .monospacedDigit()
-                    .opacity(0.6)
-            }
-            .jfText(.sectionLabel)
-            .foregroundStyle(Theme.graphite)
+            header(Text(today.adding(days: offset).date(), format: .dateTime.weekday(.wide).day()), count: group.items.count)
         case .later:
             header("Later", count: group.items.count)
         }
