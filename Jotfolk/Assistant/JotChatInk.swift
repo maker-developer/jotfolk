@@ -28,6 +28,10 @@ enum ChatInk {
     static let bubble = Color.dynamic(light: 0xF5F5F5, dark: 0x262626)
     /// The widest a conversation's column grows on iPad and Mac, so lines stay easy to read.
     static let readingWidth: CGFloat = 680
+    /// Behind `code` written inline in an answer: a little darker than the bubble.
+    static let inlineCode = Color.dynamic(light: 0xEEEEEE, dark: 0x2C2C2C)
+    /// Under a pointer (Mac, iPad with a trackpad): a breath of ink over what it rests on.
+    static let hover = Color.dynamic(light: 0x111111, dark: 0xEDEDED).opacity(0.06)
 }
 
 extension AssistantChange.Kind {
@@ -162,16 +166,39 @@ struct InkDrops: View {
 // MARK: - Jot's mark
 
 /// The cat on its patch of peach, at the start of the line under each answer: who wrote it,
-/// the way a signature closes a letter.
+/// the way a signature closes a letter. On an answer that has just finished, the patch blooms in
+/// and the cat gives its happy little hop once, then settles.
 struct JotMark: View {
+    @State private var mood: JotCat.Mood
+    @State private var bloom: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(isJustFinished: Bool = false) {
+        _mood = State(initialValue: isJustFinished ? .happy : .idle)
+        _bloom = State(initialValue: isJustFinished ? 0.4 : 1)
+    }
+
     var body: some View {
         ZStack {
             InkPatch(paint: .peach, variant: 1, pooled: false, strength: 0.9)
-            JotCat(mood: .idle, size: 13, isAnimated: false)
+                .scaleEffect(bloom)
+                .opacity(Double(min(1, bloom * 1.4)))
+            JotCat(mood: mood, size: 13, isAnimated: mood != .idle && !reduceMotion)
                 .foregroundStyle(Theme.ink)
         }
         .frame(width: 22, height: 22)
         .accessibilityHidden(true)
+        .task {
+            guard mood == .happy else { return }
+            if reduceMotion {
+                bloom = 1
+                mood = .idle
+                return
+            }
+            withAnimation(Theme.Motion.lively) { bloom = 1 }
+            try? await Task.sleep(for: .seconds(2.4))
+            withAnimation(Theme.Motion.standard) { mood = .idle }
+        }
     }
 }
 
@@ -185,6 +212,7 @@ struct AnswerIconLabel: View {
         GlyphIcon(glyph, size: Theme.Icon.s, weight: 1.9)
             .foregroundStyle(Theme.graphite)
             .frame(width: 32, height: 32)
+            .chatHover(Circle())
             .contentShape(.circle)
     }
 }
@@ -243,5 +271,153 @@ struct BulletDot: View {
             }
         }
         .frame(width: 5, height: 5)
+    }
+}
+
+// MARK: - Tasks in an answer
+
+/// "- [ ] Call Ana" in Jot's answer: the words after the box, and whether it's ticked.
+struct AnswerTaskItem {
+    let text: String
+    let isDone: Bool
+
+    init?(_ line: String) {
+        let marks: [(prefix: String, isDone: Bool)] = [("[ ] ", false), ("[x] ", true), ("[X] ", true)]
+        guard let mark = marks.first(where: { line.hasPrefix($0.prefix) }) else { return nil }
+        text = String(line.dropFirst(mark.prefix.count))
+        isDone = mark.isDone
+    }
+}
+
+/// The box of a to-do in an answer: an outline, or a patch of sage with a check.
+struct AnswerTaskMark: View {
+    let isDone: Bool
+
+    var body: some View {
+        ZStack {
+            if isDone {
+                RoundedRectangle(cornerRadius: Theme.Radius.mark, style: .continuous)
+                    .fill(InkPaint.sage.fill)
+                GlyphIcon(.check, size: 10, weight: 2.4)
+                    .foregroundStyle(InkPaint.sage.deep)
+            } else {
+                RoundedRectangle(cornerRadius: Theme.Radius.mark, style: .continuous)
+                    .strokeBorder(Theme.graphite, lineWidth: 1.2)
+            }
+        }
+        .frame(width: 13, height: 13)
+    }
+}
+
+// MARK: - Headings and rules
+
+/// A short stroke of peach under a heading in Jot's answer, like a pen underlining a title.
+struct HeadingStroke: View {
+    var body: some View {
+        InkStroke()
+            .fill(InkPaint.peach.fill.opacity(0.75))
+            .frame(width: 30, height: 5)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A `---` in Jot's answer: one small brushstroke in the middle of the column, not a full line.
+struct InkRule: View {
+    var body: some View {
+        InkStroke()
+            .fill(Theme.graphite.opacity(0.22))
+            .frame(width: 72, height: 5)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, Theme.Space.xs)
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Time while working
+
+/// How long Jot has been at it, beside the step it's on: "12s", then "1m 4s". It shows from the
+/// third second, so a quick answer never flashes a number.
+struct ElapsedTime: View {
+    let since: Date
+
+    var body: some View {
+        TimelineView(.periodic(from: since, by: 1)) { context in
+            let seconds = max(0, Int(context.date.timeIntervalSince(since)))
+            if seconds >= 3 {
+                Text(Duration.seconds(seconds).formatted(.units(allowed: [.minutes, .seconds], width: .narrow)))
+                    .font(.jfLabel)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.graphite.opacity(0.8))
+                    .contentTransition(.numericText(countsDown: false))
+                    .transition(.opacity)
+            }
+        }
+        .fixedSize()
+    }
+}
+
+// MARK: - Arrivals and hover
+
+/// What arrives under an answer the moment it finishes (Jot's mark, Copy, Share, the pages it
+/// read) comes in one after another, a few hundredths of a second apart. Anything drawn later,
+/// like an old answer scrolled back into view, is simply there.
+struct ChatArrival: ViewModifier {
+    private let delay: Double
+    @State private var isShown: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(index: Int, isOn: Bool) {
+        delay = Double(min(index, Theme.Motion.staggerLimit)) * Theme.Motion.stagger * 2
+        _isShown = State(initialValue: !isOn)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isShown ? 1 : 0)
+            .offset(y: isShown || reduceMotion ? 0 : 5)
+            .onAppear {
+                guard !isShown else { return }
+                withAnimation(reduceMotion ? Theme.Motion.quick : Theme.Motion.standard.delay(delay)) {
+                    isShown = true
+                }
+            }
+    }
+}
+
+/// Under a pointer, a button in the chat gets a faint wash in its own shape, so on a Mac or an
+/// iPad with a trackpad it's clear what a click will press.
+struct ChatHover<S: Shape>: ViewModifier {
+    let shape: S
+    /// Over the button's own background (a capsule that already has a fill) instead of under it.
+    var onTop = false
+    @State private var isHovering = false
+
+    func body(content: Content) -> some View {
+        Group {
+            if onTop {
+                content.overlay {
+                    shape.fill(ChatInk.hover).opacity(isHovering ? 1 : 0).allowsHitTesting(false)
+                }
+            } else {
+                content.background {
+                    shape.fill(ChatInk.hover).opacity(isHovering ? 1 : 0)
+                }
+            }
+        }
+        .onHover { hovering in
+            withAnimation(Theme.Motion.quick) { isHovering = hovering }
+        }
+    }
+}
+
+extension View {
+    /// Arrives a moment after the one before it, when `isOn`; see `ChatArrival`.
+    func chatArrival(_ index: Int, isOn: Bool) -> some View {
+        modifier(ChatArrival(index: index, isOn: isOn))
+    }
+
+    /// A faint wash in `shape` under a pointer; see `ChatHover`.
+    func chatHover<S: Shape>(_ shape: S, onTop: Bool = false) -> some View {
+        modifier(ChatHover(shape: shape, onTop: onTop))
     }
 }
