@@ -214,7 +214,11 @@ private struct AppSplitView: View {
 /// conversations; one opens full screen. New pages start from + at the top.
 private struct AppTabs: View {
     @Environment(AppModel.self) private var appModel
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var homeZoom
+    /// Each tab's icon in its own ink when open (TabInk.swift).
+    @State private var ink = TabInk()
 
     var body: some View {
         @Bindable var appModel = appModel
@@ -225,7 +229,7 @@ private struct AppTabs: View {
                 }
                 .environment(\.pageZoom, homeZoom)
             } label: {
-                Label { Text("Home") } icon: { Glyph.home.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
+                Label { Text("Home") } icon: { ink.icon(for: .home, current: appModel.tab, dark: colorScheme == .dark) }
             }
 
             Tab(value: AppTab.today) {
@@ -233,7 +237,7 @@ private struct AppTabs: View {
                     TodayView().withRoutes()
                 }
             } label: {
-                Label { Text("Today") } icon: { Glyph.calendarCheck.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
+                Label { Text("Today") } icon: { ink.icon(for: .today, current: appModel.tab, dark: colorScheme == .dark) }
             }
 
             Tab(value: AppTab.pages) {
@@ -241,7 +245,7 @@ private struct AppTabs: View {
                     SidebarView(mode: .tab).withRoutes()
                 }
             } label: {
-                Label { Text("Pages") } icon: { Glyph.fileText.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
+                Label { Text("Pages") } icon: { ink.icon(for: .pages, current: appModel.tab, dark: colorScheme == .dark) }
             }
 
             if Features.marketplace {
@@ -250,7 +254,7 @@ private struct AppTabs: View {
                         MarketplaceView()
                     }
                 } label: {
-                    Label { Text("Marketplace") } icon: { Glyph.store.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
+                    Label { Text("Marketplace") } icon: { ink.icon(for: .marketplace, current: appModel.tab, dark: colorScheme == .dark) }
                 }
             }
 
@@ -259,10 +263,13 @@ private struct AppTabs: View {
                     JotChatsView().withRoutes()
                 }
             } label: {
-                Label { Text("Jot") } icon: { JotCat.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
+                Label { Text("Jot") } icon: { ink.icon(for: .jot, current: appModel.tab, dark: colorScheme == .dark) }
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .onChange(of: appModel.tab, initial: true) { _, tab in
+            ink.play(tab, animated: !reduceMotion)
+        }
     }
 }
 #endif
