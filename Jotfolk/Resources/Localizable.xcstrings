@@ -10348,6 +10348,106 @@
           }
         }
       }
+    },
+    "Admin": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Admin"
+          }
+        }
+      }
+    },
+    "Admins edit, invite and remove people, and manage the link. Only you make admins.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los admins editan, invitan y quitan personas, y gestionan el enlace. Solo tú nombras admins."
+          }
+        }
+      }
+    },
+    "Only the page's owner and admins can invite people.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el dueño de la página y los admins pueden invitar personas."
+          }
+        }
+      }
+    },
+    "Only the page's owner and admins can change roles.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el dueño de la página y los admins pueden cambiar roles."
+          }
+        }
+      }
+    },
+    "Only the page's owner and admins can remove people.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el dueño de la página y los admins pueden quitar personas."
+          }
+        }
+      }
+    },
+    "Only the page's owner and admins can change its link.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el dueño de la página y los admins pueden cambiar su enlace."
+          }
+        }
+      }
+    },
+    "Only the page's owner can make admins.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el dueño de la página puede nombrar admins."
+          }
+        }
+      }
+    },
+    "Only the page's owner can make or change admins.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el dueño de la página puede nombrar o cambiar admins."
+          }
+        }
+      }
+    },
+    "Only the page's owner can remove an admin.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo el dueño de la página puede quitar a un admin."
+          }
+        }
+      }
+    },
+    "They own this page.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa persona es la dueña de la página."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

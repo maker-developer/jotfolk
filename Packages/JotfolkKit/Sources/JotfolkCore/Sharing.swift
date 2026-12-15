@@ -10,20 +10,43 @@ import FoundationNetworking
 
 /// What someone can do in a shared page.
 public enum ShareRole: String, CaseIterable, Codable, Sendable, Comparable {
-    case viewer, commenter, editor, owner
+    case viewer, commenter, editor, admin, owner
 
     /// Whether they can change the page.
-    public var canEdit: Bool { self == .editor || self == .owner }
+    public var canEdit: Bool { self >= .editor }
 
-    /// The roles an owner gives.
+    /// Whether they look after the people in it: invite, change roles, remove, and the link.
+    public var canManage: Bool { self >= .admin }
+
+    /// The roles a link gives (a link never makes admins).
     public static let given: [ShareRole] = [.viewer, .commenter, .editor]
+
+    /// The roles this role gives people: the owner also makes admins.
+    public var gives: [ShareRole] {
+        switch self {
+        case .owner: [.viewer, .commenter, .editor, .admin]
+        case .admin: ShareRole.given
+        default: []
+        }
+    }
+
+    /// Whether this role changes (or removes) someone with that role: the owner anyone but
+    /// themselves, an admin anyone below admin.
+    public func canChange(_ other: ShareRole) -> Bool {
+        switch self {
+        case .owner: other != .owner
+        case .admin: other < .admin
+        default: false
+        }
+    }
 
     private var rank: Int {
         switch self {
         case .viewer: 0
         case .commenter: 1
         case .editor: 2
-        case .owner: 3
+        case .admin: 3
+        case .owner: 4
         }
     }
 
@@ -42,7 +65,7 @@ public struct ShareInfo: Equatable, Codable, Sendable, Identifiable {
     public var role: ShareRole
     /// How many people it's shared with, besides the owner.
     public var people: Int
-    /// The link, if it's on (only the owner sees it).
+    /// The link, if it's on (only the owner and admins see it).
     public var linkToken: String?
     public var linkRole: ShareRole?
 

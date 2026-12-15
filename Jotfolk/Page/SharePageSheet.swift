@@ -35,6 +35,14 @@ enum SharingClient {
         "Only the page's owner can remove people.": String(localized: "Only the page's owner can remove people."),
         "Only the page's owner can change its link.": String(localized: "Only the page's owner can change its link."),
         "Only the page's owner can stop sharing it.": String(localized: "Only the page's owner can stop sharing it."),
+        "Only the page's owner and admins can invite people.": String(localized: "Only the page's owner and admins can invite people."),
+        "Only the page's owner and admins can change roles.": String(localized: "Only the page's owner and admins can change roles."),
+        "Only the page's owner and admins can remove people.": String(localized: "Only the page's owner and admins can remove people."),
+        "Only the page's owner and admins can change its link.": String(localized: "Only the page's owner and admins can change its link."),
+        "Only the page's owner can make admins.": String(localized: "Only the page's owner can make admins."),
+        "Only the page's owner can make or change admins.": String(localized: "Only the page's owner can make or change admins."),
+        "Only the page's owner can remove an admin.": String(localized: "Only the page's owner can remove an admin."),
+        "They own this page.": String(localized: "They own this page."),
         "That email doesn't look right.": String(localized: "That email doesn't look right."),
         "That's you.": String(localized: "That's your own email."),
         "This page isn't shared with you.": String(localized: "This page isn't shared with you."),
@@ -71,6 +79,7 @@ extension ShareRole {
         case .viewer: "Can view"
         case .commenter: "Can comment"
         case .editor: "Can edit"
+        case .admin: "Admin"
         case .owner: "Owner"
         }
     }
@@ -96,14 +105,26 @@ struct SharePageSheet: View {
     private var sync: AccountSync? { AccountSpaces.shared.current?.sync }
     /// The share this page is in: its own, or one of a page above it.
     private var share: ShareInfo? { sync?.share(of: page) }
-    private var isOwner: Bool { share?.isMine ?? true }
+    /// The caller's role here: a page not shared yet is theirs.
+    private var myRole: ShareRole {
+        #if DEBUG
+        if Self.isDemo { return .owner }
+        #endif
+        return share?.role ?? .owner
+    }
+    private var isSignedIn: Bool {
+        #if DEBUG
+        if Self.isDemo { return true }
+        #endif
+        return CloudAccount.shared.isSignedIn
+    }
     /// Shared through a page above this one: managed there.
     private var sharedFromAbove: Bool { share.map { $0.rootPage != page.uuid } ?? false }
 
     var body: some View {
         NavigationStack {
             List {
-                if !CloudAccount.shared.isSignedIn {
+                if !isSignedIn {
                     Section { Text("Sign in to share pages.").foregroundStyle(Theme.graphite) }
                 } else {
                     if sharedFromAbove, let share {
@@ -115,9 +136,9 @@ struct SharePageSheet: View {
                             }
                         }
                     }
-                    if isOwner { inviteSection }
+                    if myRole.canManage { inviteSection }
                     peopleSection
-                    if isOwner, !sharedFromAbove, share != nil { linkSection }
+                    if myRole.canManage, !sharedFromAbove, share != nil { linkSection }
                     endSection
                 }
             }
@@ -174,6 +195,8 @@ struct SharePageSheet: View {
                 Text(failure).foregroundStyle(Theme.overdue)
             } else if let note {
                 Text(note)
+            } else if role == .admin {
+                Text("Admins edit, invite and remove people, and manage the link. Only you make admins.")
             }
         }
     }
@@ -252,14 +275,15 @@ struct SharePageSheet: View {
                 }
             }
             Spacer(minLength: 0)
-            if person.role == .owner || !isOwner || sharedFromAbove {
+            if sharedFromAbove || person.pending == false && person.userID == CloudAccount.shared.session?.userID
+                || !myRole.canChange(person.role) {
                 Text(person.role.title)
                     .font(.jfSecondary)
                     .foregroundStyle(Theme.graphite)
             } else {
                 Menu {
                     Picker(selection: Binding(get: { person.role }, set: { new in Task { await setRole(person, new) } })) {
-                        ForEach(ShareRole.given, id: \.self) { Text($0.title).tag($0) }
+                        ForEach(myRole.gives, id: \.self) { Text($0.title).tag($0) }
                     } label: { EmptyView() }
                     .pickerStyle(.inline)
                     Divider()
@@ -283,7 +307,7 @@ struct SharePageSheet: View {
     private func rolePicker(_ selection: Binding<ShareRole>) -> some View {
         Menu {
             Picker(selection: selection) {
-                ForEach(ShareRole.given, id: \.self) { Text($0.title).tag($0) }
+                ForEach(myRole.gives, id: \.self) { Text($0.title).tag($0) }
             } label: { EmptyView() }
             .pickerStyle(.inline)
         } label: {
@@ -317,6 +341,12 @@ struct SharePageSheet: View {
     // MARK: - Actions
 
     private func loadPeople() async {
+        #if DEBUG
+        if Self.isDemo {
+            people = Self.demoTeam
+            return
+        }
+        #endif
         guard let share else {
             people = []
             return
@@ -384,6 +414,9 @@ struct SharePageSheet: View {
 
     /// Runs a change, then takes the new state from the server.
     private func work(_ change: () async throws -> Void) async {
+        #if DEBUG
+        if Self.isDemo { return }
+        #endif
         isWorking = true
         failure = nil
         defer { isWorking = false }
@@ -397,6 +430,23 @@ struct SharePageSheet: View {
         await loadPeople()
     }
 }
+
+#if DEBUG
+extension SharePageSheet {
+    /// `-shareDemo`: the sheet as the owner of a design team's space, with no account and no
+    /// server, for screenshots.
+    static var isDemo: Bool { ProcessInfo.processInfo.arguments.contains("-shareDemo") }
+
+    static let demoTeam: [SharePerson] = [
+        SharePerson(userID: "a", name: "Lucía Martín", email: "lucia@estudio.com", role: .owner, pending: false),
+        SharePerson(userID: "b", name: "Andrés Gil", email: "andres@estudio.com", role: .admin, pending: false),
+        SharePerson(userID: "c", name: "Marta Ruiz", email: "marta@estudio.com", role: .editor, pending: false),
+        SharePerson(userID: "d", name: "Pablo Soto", email: "pablo@estudio.com", role: .editor, pending: false),
+        SharePerson(userID: "e", name: "Clara Vidal", email: "clara@cliente.com", role: .commenter, pending: false),
+        SharePerson(userID: nil, name: "", email: "nuevo@estudio.com", role: .viewer, pending: true),
+    ]
+}
+#endif
 
 /// Above a page shared with this account that it can only look at.
 struct SharedPageBanner: View {

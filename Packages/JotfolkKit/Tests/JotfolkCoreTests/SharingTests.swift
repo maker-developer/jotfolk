@@ -15,6 +15,19 @@ struct SharingTests {
         #expect(ShareRole.given == [.viewer, .commenter, .editor])
     }
 
+    @Test func adminsLookAfterPeopleButNotAdmins() {
+        #expect(ShareRole.editor < .admin && ShareRole.admin < .owner)
+        #expect(ShareRole.admin.canEdit && ShareRole.admin.canManage)
+        #expect(!ShareRole.editor.canManage && ShareRole.owner.canManage)
+        #expect(ShareRole.owner.gives == [.viewer, .commenter, .editor, .admin])
+        #expect(ShareRole.admin.gives == [.viewer, .commenter, .editor])
+        #expect(ShareRole.editor.gives.isEmpty)
+        #expect(ShareRole.owner.canChange(.admin) && !ShareRole.owner.canChange(.owner))
+        #expect(ShareRole.admin.canChange(.editor) && !ShareRole.admin.canChange(.admin) && !ShareRole.admin.canChange(.owner))
+        #expect(!ShareRole.editor.canChange(.viewer))
+        #expect(ShareRole(rawValue: "admin") == .admin)
+    }
+
     @Test func readsMyShares() throws {
         let body = """
         [{"id":"6a0f0c1e-0000-4000-8000-0000000005a1","root_page":"6a0f0c1e-0000-4000-8000-0000000005a2","title":"Anatomía",
