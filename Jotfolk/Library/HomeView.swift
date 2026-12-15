@@ -177,7 +177,7 @@ struct HomeView: View {
 
     private var startSection: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            SectionLabel("Start Something")
+            InkSectionLabel("Start Something", paint: .honey)
                 .jfArrival(4)
             HStack(spacing: Theme.Space.s) {
                 ForEach(Array(HomeStart.allCases.enumerated()), id: \.element) { index, start in
@@ -198,7 +198,7 @@ struct HomeView: View {
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(alignment: .firstTextBaseline) {
-                SectionLabel("Recent")
+                InkSectionLabel("Recent", paint: .honey)
                 Spacer(minLength: Theme.Space.s)
                 // iPad and Mac show every page in the sidebar already.
                 if appModel.usesTabs {
@@ -234,7 +234,7 @@ struct HomeView: View {
 
     private var favoritesSection: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            SectionLabel("Favorites")
+            InkSectionLabel("Favorites", paint: .honey)
                 .jfArrival(12)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
                 ForEach(Array(favorites.enumerated()), id: \.element.id) { index, page in

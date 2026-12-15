@@ -40,15 +40,10 @@ struct SidebarView: View {
     /// On iPhone rows sit on paper cards; the sidebar keeps the system's own look.
     private var rowBackground: Color? { mode == .tab ? Theme.paper : nil }
 
-    /// On iPhone the list's section titles match Home's and Today's; the iPad and Mac sidebar
-    /// keeps the system's, which fold their section away.
-    @ViewBuilder
+    /// Section titles as written over a short stroke of Pages' sky, like the Pages tab on iPhone.
+    /// The sidebar still folds a section away from its title.
     private func sectionTitle(_ title: LocalizedStringKey) -> some View {
-        if mode == .tab {
-            SectionLabel(title)
-        } else {
-            Text(title)
-        }
+        InkSectionLabel(title, paint: .sky)
     }
 
     /// The pages others shared with this account, shown apart from its own.
@@ -142,16 +137,21 @@ struct SidebarView: View {
             if searchText.isEmpty {
                 if mode == .sidebar {
                     Section {
+                        // The open place shows its icon painted, like the open tab on iPhone.
                         Label {
                             Text("Home")
                         } icon: {
-                            GlyphIcon(.home, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
+                            SidebarInkIcon(paint: .honey, isOpen: appModel.selection == .home) {
+                                GlyphIcon(.home, size: Theme.Icon.m)
+                            }
                         }
                         .tag(SidebarItem.home)
                         Label {
                             Text("Today")
                         } icon: {
-                            GlyphIcon(.calendarCheck, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
+                            SidebarInkIcon(paint: .sage, isOpen: appModel.selection == .today) {
+                                GlyphIcon(.calendarCheck, size: Theme.Icon.m)
+                            }
                         }
                         .tag(SidebarItem.today)
                         // Jot opens beside whatever is selected, so it doesn't take the selection.
@@ -167,8 +167,9 @@ struct SidebarView: View {
                                         .foregroundStyle(Theme.graphite)
                                 }
                             } icon: {
-                                JotCat.image(size: Theme.Icon.m)
-                                    .foregroundStyle(appModel.isAssistantPresented ? Theme.accent : Theme.graphite)
+                                SidebarInkIcon(paint: .peach, isOpen: appModel.isAssistantPresented) {
+                                    JotCat.image(size: Theme.Icon.m)
+                                }
                             }
                         }
                         .buttonStyle(.plain)
@@ -353,6 +354,33 @@ struct PageMenuItems: View {
             Divider()
             Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", glyph: .trash) }
         }
+    }
+}
+
+/// A place's icon in the sidebar: gray at rest; when it is open, ink lines on a patch of its
+/// paint that blooms in, as the tab bar paints its open tab.
+private struct SidebarInkIcon<Icon: View>: View {
+    let paint: InkPaint
+    let isOpen: Bool
+    @ViewBuilder let icon: Icon
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        icon
+            .foregroundStyle(isOpen ? Theme.ink : Theme.graphite)
+            .background {
+                if isOpen {
+                    ZStack {
+                        InkBlob(variant: 1).fill(paint.fill.opacity(0.92))
+                        InkBlob(variant: 1).stroke(paint.rim.opacity(0.55), lineWidth: 0.8)
+                    }
+                    .frame(width: Theme.Icon.m * 0.8, height: Theme.Icon.m * 0.72)
+                    .offset(x: Theme.Icon.m * 0.03, y: Theme.Icon.m * 0.08)
+                    .transition(.scale(scale: 0.3).combined(with: .opacity))
+                }
+            }
+            .animation(reduceMotion ? nil : Theme.Motion.lively, value: isOpen)
     }
 }
 
