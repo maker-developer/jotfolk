@@ -5,8 +5,9 @@ import JotfolkDesign
 
 // MARK: - Ink in the tab bar
 
-/// The tab bar's icons, each with an ink of its own. The open tab shows its icon in color, after a
-/// short gesture of its own when it opens; the other tabs keep the plain template the bar grays.
+/// The tab bar's icons, each filled from inside with a color of its own. The open tab shows its icon
+/// colored in, after a drop lands, splashes and the icon bounces; the other tabs keep the plain
+/// template the bar grays.
 ///
 /// The system tab bar only takes an `Image`, so each gesture is a run of frames, drawn once and
 /// kept, that the label swaps about 30 times a second for under a second. Then the icon rests in
@@ -47,22 +48,21 @@ final class TabInk {
 
 // MARK: - Drawing
 
-/// Draws the colored icons and their gestures. Each tab has its own pair of tones, taken from the
-/// app's colors, and its own way of taking the ink:
+/// Draws the colored icons and their gestures. Each tab takes one of the soft colors the menus
+/// already use (Account's badges, Home's tiles, Jot's topics), laid inside the outline by hand: an
+/// uneven watercolor patch a little off the lines, with a darker rim where the paint dried.
 ///
-/// - Home, "late light": apricot to cinnamon, rising from the floor like ink soaking into paper,
-///   while the house lifts a little.
-/// - Today, "ink that writes": the green of Done to a blue green; a pen traces the calendar and
-///   ends on the check, which hops.
-/// - Pages, "paper shine": the ink blue to sky; the sheet straightens, the blue crosses it on the
-///   diagonal and a glint follows.
-/// - Jot, "the cat smiles": the blue of the logo to lavender, blooming from the middle while the
-///   cat squashes, springs back and smiles with its eyes.
-/// - Marketplace (hidden for now): rose to peach, blooming from the middle.
+/// - Home: rose. Today: sage, like tasks and lists. Pages: sky, like pages.
+///   Jot: peach, like the cat's badge in Account. Marketplace (hidden for now): mint.
+///
+/// When the tab opens, a drop lands in the middle, splashes a few droplets, and the patch grows past
+/// its size and wobbles back while the whole icon squashes and springs (about 0.9 seconds).
 enum TabInkArt {
-    static let frameCount = 23
+    static let frameCount = 27
     static var lastFrame: Int { frameCount - 1 }
     static let frameDuration: Duration = .milliseconds(33)
+    /// The length of the gesture, in seconds, for the spring's numbers.
+    private static let seconds: CGFloat = 0.9
 
     private static let size = Theme.Icon.l
     private static let weight = GlyphStroke.bar
@@ -96,64 +96,200 @@ enum TabInkArt {
 
     // MARK: Styles
 
-    private enum Gesture {
-        case rise, write, sweep, bloom
-    }
-
     private struct Style {
-        /// Two tones for light mode and two for dark, where they are lighter to read on the glass.
-        var light: (UInt32, UInt32)
-        var dark: (UInt32, UInt32)
-        /// The line the tones run along, on the 24 x 24 grid.
-        var from: CGPoint
-        var to: CGPoint
-        var gesture: Gesture
+        /// The paint, light and dark (deeper in dark mode, so it holds on the dark glass).
+        var fill: (UInt32, UInt32)
+        /// The rim where the paint dried, light and dark.
+        var rim: (UInt32, UInt32)
+        /// The patch on the 24 x 24 grid: its middle, its half width and height, and how square
+        /// it is (2 is an ellipse, 4 a soft rounded square).
+        var center: CGPoint
+        var radii: CGSize
+        var squareness: CGFloat
+        /// Where the patch's waves sit, so each icon's edge is its own.
+        var phases: (CGFloat, CGFloat, CGFloat)
+        /// The directions the droplets fly, in radians.
+        var drops: [CGFloat]
     }
 
     private static func styleFor(_ tab: AppTab) -> Style {
         switch tab {
         case .home:
-            Style(light: (0xE39B5F, 0xA0532F), dark: (0xF6C08F, 0xE08C5C),
-                  from: CGPoint(x: 0, y: 0), to: CGPoint(x: 0, y: 24), gesture: .rise)
+            Style(fill: (0xEFA9BA, 0xB5657A), rim: (0xC9647E, 0xE59AAE),
+                  center: CGPoint(x: 12.6, y: 13.4), radii: CGSize(width: 7.2, height: 6.8), squareness: 2.6,
+                  phases: (0.4, 2.1, 4.0), drops: [-2.2, -0.9, 0.5, 1.7, 2.8])
         case .today:
-            Style(light: (0x45B37C, 0x1F7A74), dark: (0x74D9A3, 0x4DBDB2),
-                  from: CGPoint(x: 3, y: 3), to: CGPoint(x: 21, y: 21), gesture: .write)
+            Style(fill: (0xA8CF9E, 0x5E8F62), rim: (0x5E9A62, 0x9ED19A),
+                  center: CGPoint(x: 12.5, y: 13.4), radii: CGSize(width: 8.2, height: 7.4), squareness: 4,
+                  phases: (1.3, 0.2, 2.9), drops: [-2.6, -1.4, 0.2, 1.2, 2.4])
         case .pages:
-            Style(light: (0x2F5B8C, 0x5E95D8), dark: (0x8FB4E0, 0xC8DBF7),
-                  from: CGPoint(x: 4, y: 3), to: CGPoint(x: 20, y: 21), gesture: .sweep)
+            Style(fill: (0xA9C2F0, 0x5677B8), rim: (0x5B83CC, 0x9DB9F0),
+                  center: CGPoint(x: 12.4, y: 12.6), radii: CGSize(width: 6.6, height: 8.2), squareness: 4,
+                  phases: (2.4, 3.3, 0.8), drops: [-2.9, -1.8, -0.3, 1.0, 2.2])
         case .marketplace:
-            Style(light: (0xC25B7A, 0xE0905C), dark: (0xF0A0B8, 0xF6C08F),
-                  from: CGPoint(x: 3, y: 3), to: CGPoint(x: 21, y: 21), gesture: .bloom)
+            Style(fill: (0x9EDCC9, 0x4C9C86), rim: (0x4FA58C, 0x8FD8C2),
+                  center: CGPoint(x: 12.4, y: 14), radii: CGSize(width: 7.6, height: 6.5), squareness: 3.5,
+                  phases: (3.1, 1.1, 0.3), drops: [-2.5, -1.1, 0.4, 1.5, 2.7])
         case .jot:
-            Style(light: (0x2B3BFF, 0x8B6FD0), dark: (0x8E98FF, 0xC9B0F8),
-                  from: CGPoint(x: 4, y: 4), to: CGPoint(x: 20, y: 20), gesture: .bloom)
+            Style(fill: (0xF5BF8E, 0xB9784A), rim: (0xD9894F, 0xEFAE7A),
+                  center: CGPoint(x: 12.4, y: 14.4), radii: CGSize(width: 7.2, height: 6.2), squareness: 2.4,
+                  phases: (0.9, 1.7, 3.6), drops: [-2.4, -1.2, 0, 1.4, 2.6])
         }
     }
 
-    /// The color of the parts the ink has not reached yet, close to the bar's own icon color.
-    private static func neutral(dark: Bool) -> CGColor {
+    /// The lines, close to the bar's own icon color.
+    private static func line(dark: Bool) -> CGColor {
         color(dark ? 0xEEEEEE : 0x1A1A1A)
     }
 
-    // MARK: Shapes
+    // MARK: Motion
 
-    private enum Mark {
-        /// A Glyphfolk outline on the 24 x 24 grid, stroked like the bar's icons.
-        case outline(Path)
-        /// A drawing that fills the canvas (the cat).
-        case picture(CGImage)
+    /// Where the gesture is at a moment: the patch's size and wobble, the icon's squash, and how
+    /// far the droplets have flown (1 is gone).
+    private struct Pose {
+        var grow: CGFloat = 1
+        var wobble: CGFloat = 0.05
+        var drift: CGFloat = 0
+        var squashX: CGFloat = 1
+        var squashY: CGFloat = 1
+        var drops: CGFloat = 1
     }
 
-    private static func drawingFor(_ tab: AppTab, progress t: CGFloat) -> Mark? {
-        switch tab {
-        case .home: return Mark.outline(Glyph.home.outline)
-        case .today: return Mark.outline(Glyph.calendarCheck.outline)
-        case .pages: return Mark.outline(Glyph.fileText.outline)
-        case .marketplace: return Mark.outline(Glyph.store.outline)
-        case .jot:
-            guard let image = cat(t < 0.55 ? .idle : .happy) else { return nil }
-            return Mark.picture(image)
+    private static func poseAt(_ t: CGFloat) -> Pose {
+        guard t < 1 else { return Pose() }
+        let u = t * seconds
+        let decay = exp(-5 * u)
+        let spring = decay * sin(14 * u)
+        return Pose(grow: 1 - exp(-6 * u) * cos(12 * u),
+                    wobble: 0.05 + 0.13 * decay,
+                    drift: u * 7,
+                    squashX: 1 + 0.10 * spring,
+                    squashY: 1 - 0.14 * spring,
+                    drops: min(1, t / 0.6))
+    }
+
+    // MARK: Frames
+
+    private static func draw(_ tab: AppTab, progress t: CGFloat, dark: Bool) -> CGImage? {
+        let style = styleFor(tab)
+        let pixels = Int((size * scale).rounded(.up))
+        guard pixels > 0,
+              let context = CGContext(
+                data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        // Draw on the 24 x 24 grid with the origin at the top left, like the outlines.
+        let unit = CGFloat(pixels) / 24
+        context.translateBy(x: 0, y: CGFloat(pixels))
+        context.scaleBy(x: unit, y: -unit)
+
+        let pose = poseAt(t)
+        let paint = color(dark ? style.fill.1 : style.fill.0)
+        let rim = color(dark ? style.rim.1 : style.rim.0)
+
+        // The whole icon squashes and springs from its foot.
+        context.translateBy(x: 12, y: 21)
+        context.scaleBy(x: pose.squashX, y: pose.squashY)
+        context.translateBy(x: -12, y: -21)
+
+        if pose.grow > 0.01 {
+            // The patch, with its dried rim.
+            context.addPath(patch(style, grow: pose.grow, wobble: pose.wobble, drift: pose.drift).cgPath)
+            context.setFillColor(paint.copy(alpha: 0.92) ?? paint)
+            context.setStrokeColor(rim.copy(alpha: 0.55) ?? rim)
+            context.setLineWidth(0.9)
+            context.drawPath(using: .fillStroke)
+            // A darker pool off center, so the color is uneven like real paint.
+            var pool = style
+            pool.center = CGPoint(x: style.center.x - 1.2, y: style.center.y - 1)
+            context.addPath(patch(pool, grow: pose.grow * 0.55, wobble: pose.wobble * 1.4, drift: pose.drift + 2).cgPath)
+            context.setFillColor(rim.copy(alpha: 0.18) ?? rim)
+            context.fillPath()
         }
+
+        if pose.drops < 1 {
+            // Droplets fly out of the splash, rise a little and fade.
+            let flight = easeOut(pose.drops)
+            for (index, angle) in style.drops.enumerated() {
+                let distance: CGFloat = 3 + 9 * flight * (0.8 + 0.1 * CGFloat(index % 3))
+                let x = style.center.x + cos(angle) * distance
+                let y = style.center.y + sin(angle) * distance * 0.9 - 2 * sin(CGFloat.pi * pose.drops)
+                let radius: CGFloat = 0.2 + 0.9 * (1 - pose.drops)
+                context.setFillColor(paint.copy(alpha: 1 - pose.drops) ?? paint)
+                context.fillEllipse(in: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2))
+            }
+        }
+
+        // The lines on top, as the bar draws them.
+        switch tab {
+        case .jot:
+            // The cat opens its eyes into a smile as the paint lands.
+            guard let face = cat(t < 0.45 ? .idle : .happy) else { return nil }
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            context.saveGState()
+            context.translateBy(x: 0, y: 24)
+            context.scaleBy(x: 1, y: -1)
+            context.draw(face, in: CGRect(x: 0, y: 0, width: 24, height: 24))
+            context.restoreGState()
+            context.saveGState()
+            context.setBlendMode(.sourceIn)
+            context.setFillColor(line(dark: dark))
+            context.fill(CGRect(x: -8, y: -8, width: 40, height: 40))
+            context.restoreGState()
+            context.endTransparencyLayer()
+        default:
+            context.addPath(outline(tab).cgPath)
+            context.setLineWidth(weight)
+            context.setLineCap(.round)
+            context.setLineJoin(.round)
+            context.setStrokeColor(line(dark: dark))
+            context.strokePath()
+        }
+        return context.makeImage()
+    }
+
+    private static func outline(_ tab: AppTab) -> Path {
+        switch tab {
+        case .home: Glyph.home.outline
+        case .today: Glyph.calendarCheck.outline
+        case .pages: Glyph.fileText.outline
+        case .marketplace: Glyph.store.outline
+        case .jot: Path()
+        }
+    }
+
+    /// The patch of paint: a soft rounded shape whose edge waves a little, as if laid by hand.
+    private static func patch(_ style: Style, grow: CGFloat, wobble: CGFloat, drift: CGFloat) -> Path {
+        let count = 48
+        let power = 2 / style.squareness
+        var points: [CGPoint] = []
+        points.reserveCapacity(count)
+        for index in 0..<count {
+            let angle = CGFloat(index) / CGFloat(count) * 2 * CGFloat.pi
+            let c = cos(angle), s = sin(angle)
+            let waves: CGFloat = 0.6 * sin(3 * angle + style.phases.0 + drift)
+                + 0.4 * sin(5 * angle + style.phases.1 - drift * 1.3)
+                + 0.25 * sin(2 * angle + style.phases.2 + drift * 0.7)
+            let reach = grow * (1 + wobble * waves)
+            let x = style.center.x + style.radii.width * reach * signed(c, power)
+            let y = style.center.y + style.radii.height * reach * signed(s, power)
+            points.append(CGPoint(x: x, y: y))
+        }
+        // A smooth closed curve through the midpoints, bending at each point.
+        var path = Path()
+        func middle(_ a: CGPoint, _ b: CGPoint) -> CGPoint { CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2) }
+        path.move(to: middle(points[count - 1], points[0]))
+        for index in 0..<count {
+            path.addQuadCurve(to: middle(points[index], points[(index + 1) % count]), control: points[index])
+        }
+        path.closeSubpath()
+        return path
+    }
+
+    /// `value` raised to `power`, keeping its sign.
+    private static func signed(_ value: CGFloat, _ power: CGFloat) -> CGFloat {
+        value < 0 ? -pow(-value, power) : pow(value, power)
     }
 
     /// The cat in a mood, resting, in black on clear, to be colored.
@@ -168,160 +304,7 @@ enum TabInkArt {
         return image
     }
 
-    // MARK: Frames
-
-    private static func draw(_ tab: AppTab, progress t: CGFloat, dark: Bool) -> CGImage? {
-        guard let shape = drawingFor(tab, progress: t) else { return nil }
-        let style = styleFor(tab)
-        let pixels = Int((size * scale).rounded(.up))
-        guard pixels > 0,
-              let context = CGContext(
-                data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return nil }
-        // Draw on the 24 x 24 grid with the origin at the top left, like the outlines.
-        let unit = CGFloat(pixels) / 24
-        context.translateBy(x: 0, y: CGFloat(pixels))
-        context.scaleBy(x: unit, y: -unit)
-
-        let tones = dark ? style.dark : style.light
-        let ink: (CGContext) -> Void = { context in
-            guard let tint = makeGradient([color(tones.0), color(tones.1)]) else { return }
-            context.drawLinearGradient(tint, start: style.from, end: style.to,
-                                       options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-        }
-        let plain: (CGContext) -> Void = { context in
-            context.setFillColor(neutral(dark: dark))
-            context.fill(CGRect(x: -8, y: -8, width: 40, height: 40))
-        }
-        let resting = t >= 1
-
-        switch style.gesture {
-        case .rise:
-            // The ink climbs from below the floor to above the roof; the house lifts and settles.
-            let level: CGFloat = 26 - 30 * easeOut(t)
-            let lift: CGFloat = -1.3 * sin(CGFloat.pi * t)
-            context.translateBy(x: 0, y: lift)
-            if !resting { layer(context, shape: shape, paint: plain) }
-            var reveal: ((CGContext) -> Void)?
-            if !resting {
-                reveal = { context in
-                    guard let fade = alphaGradient([0, 1]) else { return }
-                    context.drawLinearGradient(fade, start: CGPoint(x: 0, y: level - 5), end: CGPoint(x: 0, y: level),
-                                               options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-                }
-            }
-            layer(context, shape: shape, paint: ink, mask: reveal)
-
-        case .write:
-            // A pen traces the outline in its drawing order (the calendar, its rings, the check),
-            // then the whole icon hops once.
-            let traced = easeInOut(min(1, t / 0.82))
-            let hop: CGFloat = min(1, max(0, (t - 0.78) / 0.22))
-            let pop: CGFloat = 1 + 0.1 * sin(CGFloat.pi * hop)
-            pivot(context, at: CGPoint(x: 12, y: 12), scaleX: pop, scaleY: pop)
-            if !resting { layer(context, shape: shape, paint: plain) }
-            layer(context, shape: shape, trim: traced, paint: ink)
-
-        case .sweep:
-            // The sheet straightens with a small sway, the blue crosses it corner to corner, and a
-            // glint follows.
-            let turn = easeOut(min(1, t / 0.7))
-            let sway: CGFloat = (1 - turn) * cos(turn * 4)
-            let angle: CGFloat = -9 * sway * CGFloat.pi / 180
-            context.translateBy(x: 12, y: 21)
-            context.rotate(by: angle)
-            context.translateBy(x: -12, y: -21)
-            let front = -6 + 40 * turn
-            if !resting { layer(context, shape: shape, paint: plain) }
-            var reveal: ((CGContext) -> Void)?
-            if !resting {
-                reveal = { context in
-                    guard let fade = alphaGradient([1, 0]) else { return }
-                    context.drawLinearGradient(fade, start: CGPoint(x: front - 6, y: front - 6), end: CGPoint(x: front, y: front),
-                                               options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-                }
-            }
-            layer(context, shape: shape, paint: ink, mask: reveal)
-            let glint = min(1, max(0, (t - 0.45) / 0.55))
-            if glint > 0, glint < 1 {
-                let at = -8 + 40 * easeOut(glint)
-                let strength: CGFloat = dark ? 0.55 : 0.75
-                layer(context, shape: shape, paint: { context in
-                    let white = { (alpha: CGFloat) in CGColor(srgbRed: 1, green: 1, blue: 1, alpha: alpha) }
-                    guard let shine = makeGradient([white(0), white(strength), white(0)], locations: [0, 0.5, 1]) else { return }
-                    context.drawLinearGradient(shine, start: CGPoint(x: at - 4, y: at - 4), end: CGPoint(x: at + 4, y: at + 4),
-                                               options: [])
-                })
-            }
-
-        case .bloom:
-            // The color opens from the middle while the drawing squashes and springs back.
-            let radius = -1 + 26 * easeOut(t)
-            let spring: CGFloat = sin(t * 2 * CGFloat.pi) * (1 - t)
-            pivot(context, at: CGPoint(x: 12, y: 20.4), scaleX: 1 + 0.08 * spring, scaleY: 1 - 0.1 * spring)
-            if !resting { layer(context, shape: shape, paint: plain) }
-            var reveal: ((CGContext) -> Void)?
-            if !resting {
-                reveal = { context in
-                    guard let fade = alphaGradient([1, 0]) else { return }
-                    let center = CGPoint(x: 12, y: 13)
-                    context.drawRadialGradient(fade, startCenter: center, startRadius: max(0, radius - 5),
-                                               endCenter: center, endRadius: max(radius, 0.01),
-                                               options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-                }
-            }
-            layer(context, shape: shape, paint: ink, mask: reveal)
-        }
-        return context.makeImage()
-    }
-
-    /// Draws the shape filled with `paint`, seen through `mask` (its alpha keeps the ink).
-    private static func layer(_ context: CGContext, shape: Mark, trim: CGFloat = 1,
-                              paint: (CGContext) -> Void, mask: ((CGContext) -> Void)? = nil) {
-        guard trim > 0 else { return }
-        context.beginTransparencyLayer(auxiliaryInfo: nil)
-        context.saveGState()
-        stamp(shape, in: context, trim: trim)
-        context.setBlendMode(.sourceIn)
-        paint(context)
-        if let mask {
-            context.setBlendMode(.destinationIn)
-            mask(context)
-        }
-        context.restoreGState()
-        context.endTransparencyLayer()
-    }
-
-    /// The shape in black, so a blend can color it.
-    private static func stamp(_ shape: Mark, in context: CGContext, trim: CGFloat) {
-        switch shape {
-        case .outline(let path):
-            let drawn = trim >= 1 ? path : path.trimmedPath(from: 0, to: trim)
-            context.addPath(drawn.cgPath)
-            context.setLineWidth(weight)
-            context.setLineCap(.round)
-            context.setLineJoin(.round)
-            context.setStrokeColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1))
-            context.strokePath()
-        case .picture(let image):
-            // The grid is flipped, so the picture is flipped back to stand upright.
-            context.saveGState()
-            context.translateBy(x: 0, y: 24)
-            context.scaleBy(x: 1, y: -1)
-            context.draw(image, in: CGRect(x: 0, y: 0, width: 24, height: 24))
-            context.restoreGState()
-        }
-    }
-
     // MARK: Helpers
-
-    private static func pivot(_ context: CGContext, at point: CGPoint, scaleX: CGFloat, scaleY: CGFloat) {
-        context.translateBy(x: point.x, y: point.y)
-        context.scaleBy(x: scaleX, y: scaleY)
-        context.translateBy(x: -point.x, y: -point.y)
-    }
 
     private static func color(_ hex: UInt32) -> CGColor {
         CGColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
@@ -330,23 +313,8 @@ enum TabInkArt {
                 alpha: 1)
     }
 
-    private static func makeGradient(_ colors: [CGColor], locations: [CGFloat] = [0, 1]) -> CGGradient? {
-        CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors as CFArray,
-                   locations: locations)
-    }
-
-    /// A fade in alpha only, for masks.
-    private static func alphaGradient(_ alphas: [CGFloat]) -> CGGradient? {
-        makeGradient(alphas.map { CGColor(srgbRed: 0, green: 0, blue: 0, alpha: $0) })
-    }
-
     private static func easeOut(_ t: CGFloat) -> CGFloat {
         1 - pow(1 - min(max(t, 0), 1), 3)
-    }
-
-    private static func easeInOut(_ t: CGFloat) -> CGFloat {
-        let t = min(max(t, 0), 1)
-        return t < 0.5 ? 4 * t * t * t : 1 - pow(-2 * t + 2, 3) / 2
     }
 }
 
