@@ -24,6 +24,7 @@ public enum SampleContent {
     static let roadmapKey = "jotfolk.didSeedSamples.roadmap.v1"
     static let templatesKey = "jotfolk.didSeedSamples.templates.v1"
     static let chartsKey = "jotfolk.didSeedSamples.charts.v1"
+    static let peopleKey = "jotfolk.didSeedSamples.people.v1"
 
     enum IDs {
         static let start = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000101")!
@@ -46,7 +47,8 @@ public enum SampleContent {
     /// Creates the sample pages once per install, then any add-on samples this install
     /// hasn't received yet.
     @MainActor
-    public static func seedIfNeeded(in context: ModelContext, defaults: UserDefaults = .standard) {
+    /// `me`: the signed-in account (id and name), so the samples can assign it tasks.
+    public static func seedIfNeeded(in context: ModelContext, defaults: UserDefaults = .standard, me: (id: String, name: String)? = nil) {
         let repository = PageRepository(context: context)
         var changed = false
         if !defaults.bool(forKey: seededKey) {
@@ -106,9 +108,15 @@ public enum SampleContent {
         }
         if !defaults.bool(forKey: roadmapKey) {
             if repository.page(with: IDs.roadmap) == nil {
-                seedRoadmap(using: repository, today: .now)
+                seedRoadmap(using: repository, today: .now, me: me)
+                defaults.set(true, forKey: peopleKey)
             }
             defaults.set(true, forKey: roadmapKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: peopleKey) {
+            seedPeople(using: repository, me: me)
+            defaults.set(true, forKey: peopleKey)
             changed = true
         }
         if !defaults.bool(forKey: templatesKey) {
@@ -426,7 +434,7 @@ public enum SampleContent {
 
     /// A work project's roadmap: tasks with date ranges, shown first as a timeline.
     @MainActor
-    static func seedRoadmap(using repository: PageRepository, today: Date, calendar: Calendar = .current) {
+    static func seedRoadmap(using repository: PageRepository, today: Date, calendar: Calendar = .current, me: (id: String, name: String)? = nil) {
         let page = repository.createPage(title: "Hoja de ruta · Rediseño web", icon: "chart-gantt", uuid: IDs.roadmap)
         let names = DatabaseNames(
             status: "Estado", notStarted: "Sin empezar", inProgress: "En curso", done: "Hecho",
@@ -439,7 +447,7 @@ public enum SampleContent {
         guard let tasks = tasksPage.database,
               let status = tasks.orderedProperties.first(where: { $0.type == .status }),
               let dates = tasks.orderedProperties.first(where: { $0.type == .date }) else { return }
-        let owner = repository.addProperty("Responsable", type: .text, to: tasks)
+        let owner = repository.addProperty("Responsable", type: .person, to: tasks)
         let timeline = repository.addView("Cronograma", type: .timeline, to: tasks)
         timeline.sortKey = FractionalIndex.key(before: tasks.orderedViews.first?.sortKey)
         var config = timeline.settings
@@ -458,12 +466,62 @@ public enum SampleContent {
             ("Pruebas con usuarios", 13, 17, .toDo, "Ana"),
             ("Lanzamiento", 21, nil, .toDo, "Equipo"),
         ]
+        let people = samplePeople(me: me)
+        repository.addPeople(people.map { ($0.id, $0.name) }, to: owner)
         for (title, start, end, group, person) in rows {
             repository.addRow(to: tasks, title: title, values: [
                 status.uuid: CellValue(optionIDs: options.first { $0.group == group }.map { [$0.id] } ?? []),
                 dates.uuid: CellValue(date: day(start), dateEnd: end.map(day)),
-                owner.uuid: CellValue(text: person),
+                owner.uuid: CellValue(optionIDs: people.filter { $0.sample == person }.map(\.id)),
             ])
+        }
+        addMineView(to: tasks, owner: owner, repository: repository)
+    }
+
+    /// The roadmap's people: three teammates, and the account itself in place of "Equipo"
+    /// (so "Mine" has something to show).
+    private static func samplePeople(me: (id: String, name: String)?) -> [(sample: String, id: String, name: String)] {
+        let mine = me.map { (id: People.id($0.id), name: $0.name.trimmingCharacters(in: .whitespaces)) }
+        return [
+            ("Lucía", "sample-lucia", "Lucía"),
+            ("Marcos", "sample-marcos", "Marcos"),
+            ("Ana", "sample-ana", "Ana"),
+            ("Equipo", mine?.id ?? "sample-me", (mine?.name).flatMap { $0.isEmpty ? nil : $0 } ?? "Tú"),
+        ]
+    }
+
+    /// A list of the rows assigned to whoever looks at it.
+    private static func addMineView(to tasks: Database, owner: PropertyDefinition, repository: PageRepository) {
+        let mine = repository.addView("Mis tareas", type: .list, to: tasks)
+        var config = mine.settings
+        var filter = ViewFilter(property: owner.uuid, op: .contains)
+        filter.optionID = People.me
+        config.filters = [filter]
+        mine.settings = config
+    }
+
+    /// Installs that have the roadmap from before people: its "Responsable" becomes a person
+    /// property, but only while it still holds the sample's names (never someone's own words).
+    @MainActor
+    static func seedPeople(using repository: PageRepository, me: (id: String, name: String)?) {
+        guard let page = repository.page(with: IDs.roadmap), page.trashedAt == nil,
+              let tasks = page.orderedBlocks
+                .filter({ $0.type == .databaseEmbed })
+                .compactMap({ $0.linkedPageID.flatMap(repository.page(with:)) })
+                .first(where: { $0.trashedAt == nil })?.database,
+              let owner = tasks.orderedProperties.first(where: { $0.name == "Responsable" && $0.type == .text }) else { return }
+        let people = samplePeople(me: me)
+        let samples = Set(people.map(\.sample))
+        let rows = tasks.liveRows
+        let texts = rows.map { repository.value(of: owner.uuid, in: $0).text.trimmingCharacters(in: .whitespaces) }
+        guard texts.allSatisfy({ $0.isEmpty || samples.contains($0) }) else { return }
+        owner.type = .person
+        repository.addPeople(people.map { ($0.id, $0.name) }, to: owner)
+        for (row, text) in zip(rows, texts) {
+            repository.setValue(CellValue(optionIDs: people.filter { $0.sample == text }.map(\.id)), for: owner, in: row)
+        }
+        if !tasks.orderedViews.contains(where: { $0.name == "Mis tareas" }) {
+            addMineView(to: tasks, owner: owner, repository: repository)
         }
     }
 

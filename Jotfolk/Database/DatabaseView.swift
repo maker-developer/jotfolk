@@ -211,6 +211,14 @@ struct DatabaseView: View {
             switch (property.type, filter.op) {
             case (.select, .equals), (.status, .equals), (.multiSelect, .contains):
                 if let id = filter.optionID { values[property.uuid] = CellValue(optionIDs: [id]) }
+            case (.person, .contains):
+                // "Me": the new row is the person's own, and they become one of its people.
+                if filter.optionID == People.me, let me = PeopleDirectory.shared.me {
+                    repository.addPeople([(me.id, me.name)], to: property)
+                    values[property.uuid] = CellValue(optionIDs: [me.id])
+                } else if let id = filter.optionID {
+                    values[property.uuid] = CellValue(optionIDs: [id])
+                }
             case (.checkbox, .checked):
                 values[property.uuid] = CellValue(bool: true)
             default:
@@ -460,7 +468,7 @@ struct DatabaseBoard: View {
     private static let noneID = "none"
 
     var body: some View {
-        if let property = view.settings.groupBy.flatMap(database.property), property.type == .status || property.type == .select {
+        if let property = view.settings.groupBy.flatMap(database.property), DatabaseBoard.canGroup(by: property.type) {
             let groups = repository.groups(of: rows, by: property)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: Theme.Space.m) {
@@ -475,10 +483,10 @@ struct DatabaseBoard: View {
             }
         } else {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                Text("A board groups rows by a status or select property.")
+                Text("A board groups rows by a status, select or person property.")
                     .font(.jfSecondary)
                     .foregroundStyle(Theme.graphite)
-                let candidates = database.orderedProperties.filter { $0.type == .status || $0.type == .select }
+                let candidates = database.orderedProperties.filter { DatabaseBoard.canGroup(by: $0.type) }
                 if candidates.isEmpty {
                     Button {
                         let status = repository.addProperty(String(localized: "Status"), type: .status, to: database, names: .localized)
@@ -496,6 +504,11 @@ struct DatabaseBoard: View {
         }
     }
 
+    /// The properties whose options can be a board's columns.
+    static func canGroup(by type: PropertyType) -> Bool {
+        type == .status || type == .select || type == .person
+    }
+
     private func group(by property: PropertyDefinition) {
         var config = view.settings
         config.groupBy = property.uuid
@@ -507,7 +520,7 @@ struct DatabaseBoard: View {
         return VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.xs) {
                 if let option {
-                    OptionChip(option: option, isStatus: property.type == .status)
+                    OptionChip(option: option, isStatus: property.type == .status, isPerson: property.type == .person)
                 } else {
                     Text("No \(property.name)")
                         .font(.jfLabel)
@@ -609,6 +622,9 @@ struct CardValue: View {
             HStack(spacing: 4) {
                 ForEach(options) { OptionChip(option: $0, isStatus: property.type == .status) }
             }
+        case .person:
+            let people = value.optionIDs.compactMap { property.settings.option($0) }
+            if !people.isEmpty { PeopleStack(people: people) }
         case .formula, .rollup:
             if case .bool(let yes)? = value.result {
                 if yes {

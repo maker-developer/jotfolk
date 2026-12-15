@@ -287,9 +287,9 @@ public enum GroupKey: Hashable, Sendable {
 /// Grouping rows of a table or list by a property.
 public enum DatabaseGrouping {
     /// The property types rows can be grouped by in tables and lists (boards take status and
-    /// select only).
+    /// select only, and people).
     public static func canGroup(by type: PropertyType) -> Bool {
-        [.status, .select, .checkbox, .date, .createdTime, .editedTime].contains(type)
+        [.status, .select, .person, .checkbox, .date, .createdTime, .editedTime].contains(type)
     }
 
     public static func key(of value: CellValue, type: PropertyType, dates: DateGrouping, calendar: Calendar = .current) -> GroupKey {
@@ -332,7 +332,7 @@ public enum FilterOperator: String, CaseIterable, Codable, Sendable {
         case nil, .text, .url: [.contains, .doesNotContain, .isEmpty, .isNotEmpty]
         case .number: [.equals, .greaterThan, .lessThan, .isEmpty, .isNotEmpty]
         case .select, .status: [.equals, .notEquals, .isEmpty, .isNotEmpty]
-        case .multiSelect: [.contains, .doesNotContain, .isEmpty, .isNotEmpty]
+        case .multiSelect, .person: [.contains, .doesNotContain, .isEmpty, .isNotEmpty]
         case .date: [.equals, .before, .after, .isEmpty, .isNotEmpty]
         case .checkbox: [.checked, .unchecked]
         case .relation: [.isEmpty, .isNotEmpty]
@@ -544,7 +544,7 @@ public struct CellValue: Equatable, Sendable {
         case .checkbox: return .bool(bool)
         case .select, .status:
             return optionIDs.first.flatMap { id in options.first { $0.id == id } }.map { .text($0.name) } ?? .empty
-        case .multiSelect:
+        case .multiSelect, .person:
             return .list(optionIDs.compactMap { id in options.first { $0.id == id } }.map { .text($0.name) })
         case .relation, .formula, .rollup:
             return result ?? .empty
@@ -559,7 +559,7 @@ public struct CellValue: Equatable, Sendable {
         case .number: number == nil
         case .date: date == nil
         case .checkbox: !bool
-        case .select, .status, .multiSelect: optionIDs.isEmpty
+        case .select, .status, .multiSelect, .person: optionIDs.isEmpty
         case .relation: related.isEmpty
         case .formula, .rollup: (result ?? .empty).isEmpty
         case .createdTime, .editedTime: date == nil
@@ -579,7 +579,7 @@ public struct CellValue: Equatable, Sendable {
             guard let dateEnd else { return start }
             return start + " → " + dateEnd.formatted(date: .abbreviated, time: .omitted)
         case .checkbox: return bool ? "✓" : ""
-        case .select, .status, .multiSelect:
+        case .select, .status, .multiSelect, .person:
             return optionIDs.compactMap { id in options.first { $0.id == id }?.name }.joined(separator: ", ")
         case .relation, .formula, .rollup, .uniqueID:
             return text
@@ -623,6 +623,12 @@ extension ViewFilter {
         case .multiSelect:
             guard let optionID else { return true }
             let hit = value.optionIDs.contains(optionID)
+            return op == .doesNotContain ? !hit : hit
+        case .person:
+            guard let optionID else { return true }
+            // "Me" is whoever is looking; with nobody signed in it matches no one.
+            let wanted = optionID == People.me ? People.currentID : optionID
+            let hit = wanted.map(value.optionIDs.contains) ?? false
             return op == .doesNotContain ? !hit : hit
         case .date, .createdTime, .editedTime:
             guard let date else { return true }
@@ -689,6 +695,12 @@ extension CellValue {
                 return options.firstIndex { $0.id == first } ?? Int.max
             }
             return order(rank(a), rank(b))
+        case .person:
+            // By the first person's name; the same name orders by who comes next.
+            func names(_ value: CellValue) -> String {
+                value.optionIDs.compactMap { id in options.first { $0.id == id }?.name }.joined(separator: "\u{1}")
+            }
+            return names(a).localizedStandardCompare(names(b))
         }
     }
 

@@ -38,8 +38,11 @@ final class AccountSpace {
         templatesURL = place.folder.appendingPathComponent("Templates.json")
         historyFolder = place.folder.appendingPathComponent(AccountPlace.historyName, isDirectory: true)
 
+        // Filters on "me" and the people picker know who is looking.
+        People.currentID = id
         let context = container.mainContext
-        SampleContent.seedIfNeeded(in: context, defaults: defaults)
+        let name = defaults.string(forKey: AccountSpace.nameKey) ?? ""
+        SampleContent.seedIfNeeded(in: context, defaults: defaults, me: (id, name))
         // Undo and redo for edits made in the app (registered after seeding, so the welcome
         // pages can't be undone away).
         context.undoManager = UndoManager()
@@ -245,6 +248,8 @@ final class AccountSpaces {
         space.sync.stop()
         ReminderScheduler.shared.stop()
         PageHistoryStore.shared.use(folder: nil)
+        People.currentID = nil
+        PeopleDirectory.shared.forget()
         current = nil
     }
 }

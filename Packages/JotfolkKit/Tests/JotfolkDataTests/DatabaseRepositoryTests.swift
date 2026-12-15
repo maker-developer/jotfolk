@@ -14,6 +14,48 @@ struct DatabaseRepositoryTests {
         repository = PageRepository(context: container.mainContext)
     }
 
+    /// An install with the roadmap from before people: its sample "Responsable" becomes a
+    /// person property, with a "Mis tareas" view, and the account takes the "Equipo" task.
+    @Test func roadmapOwnersBecomePeople() throws {
+        SampleContent.seedRoadmap(using: repository, today: .now)
+        let page = try #require(repository.page(with: SampleContent.IDs.roadmap))
+        let tasks = try #require(page.orderedBlocks.first { $0.type == .databaseEmbed }?.linkedPageID.flatMap(repository.page(with:))?.database)
+        let owner = try #require(tasks.orderedProperties.first { $0.name == "Responsable" })
+        // Back to how older installs have it: plain names.
+        let names = tasks.liveRows.map { row in
+            owner.settings.option(repository.value(of: owner.uuid, in: row).optionIDs.first)?.name ?? ""
+        }
+        owner.type = .text
+        var config = owner.settings
+        config.options = []
+        owner.settings = config
+        for (row, name) in zip(tasks.liveRows, names) {
+            repository.setValue(CellValue(text: name == "Tú" ? "Equipo" : name), for: owner, in: row)
+        }
+        tasks.orderedViews.filter { $0.name == "Mis tareas" }.forEach(repository.deleteView)
+
+        SampleContent.seedPeople(using: repository, me: ("ABC-123", "Rosa"))
+        #expect(owner.type == .person)
+        #expect(Set(owner.settings.options.map(\.name)) == ["Lucía", "Marcos", "Ana", "Rosa"])
+        let launch = try #require(tasks.liveRows.first { $0.title == "Lanzamiento" })
+        #expect(repository.value(of: owner.uuid, in: launch).optionIDs == ["abc-123"])
+        #expect(tasks.orderedViews.contains { $0.name == "Mis tareas" })
+    }
+
+    /// Someone's own words in the column stop the change: nothing of theirs is rewritten.
+    @Test func ownOwnersStayText() throws {
+        SampleContent.seedRoadmap(using: repository, today: .now)
+        let page = try #require(repository.page(with: SampleContent.IDs.roadmap))
+        let tasks = try #require(page.orderedBlocks.first { $0.type == .databaseEmbed }?.linkedPageID.flatMap(repository.page(with:))?.database)
+        let owner = try #require(tasks.orderedProperties.first { $0.name == "Responsable" })
+        owner.type = .text
+        let row = try #require(tasks.liveRows.first)
+        repository.setValue(CellValue(text: "Mi jefa"), for: owner, in: row)
+        SampleContent.seedPeople(using: repository, me: nil)
+        #expect(owner.type == .text)
+        #expect(repository.value(of: owner.uuid, in: row).text == "Mi jefa")
+    }
+
     @Test func newDatabasesHaveStatusDateAndTwoViews() throws {
         let parent = repository.createPage(title: "Curso")
         let (block, page) = repository.insertDatabase(in: parent, after: nil)

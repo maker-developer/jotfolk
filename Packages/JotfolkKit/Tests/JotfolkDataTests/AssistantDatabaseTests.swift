@@ -98,4 +98,25 @@ struct AssistantDatabaseTests {
         #expect(outcome.change?.database?.addedProperties.count == 1)
         #expect(tools.run("add_property", ["database": "Tareas", "name": "responsable", "type": "text"]).response["error"] != nil)
     }
+
+    /// Jot assigns only people the property already knows, never names it makes up.
+    @Test func assignsOnlyKnownPeople() throws {
+        let page = makeDatabase()
+        let database = try #require(page.database)
+        _ = tools.run("add_property", ["name": "Responsable", "type": "person", "options": ["Inventada"]])
+        let owner = try #require(database.orderedProperties.first { $0.name == "Responsable" })
+        #expect(owner.type == .person)
+        #expect(owner.settings.options.isEmpty)
+        repository.addPeople([("ID-ANA", "Ana"), ("id-luis", "Luis")], to: owner)
+        _ = tools.run("update_rows", ["rows": [
+            ["row": "Reservar sala", "values": ["Responsable": ["ana", "Pedro"]]],
+            ["row": "Enviar invitaciones", "values": ["Responsable": "Pedro"]],
+        ]])
+        let first = try #require(database.liveRows.first { $0.title == "Reservar sala" })
+        let second = try #require(database.liveRows.first { $0.title == "Enviar invitaciones" })
+        #expect(repository.value(of: owner.uuid, in: first).optionIDs == ["id-ana"])
+        #expect(repository.value(of: owner.uuid, in: second).optionIDs.isEmpty)
+        #expect(owner.settings.options.map(\.name) == ["Ana", "Luis"])
+        #expect(tools.context().contains("Responsable (person: Ana | Luis)"))
+    }
 }

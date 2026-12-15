@@ -17,7 +17,9 @@ extension AssistantTools {
         let properties = database.orderedProperties
         let schema = properties.map { property -> String in
             var line = "\(property.name) (\(property.type.rawValue)"
-            let options = property.settings.options.map(\.name)
+            let options = property.settings.options.map { option in
+                property.type == .person && option.id == People.currentID ? option.name + " [the person you talk to]" : option.name
+            }
             if !options.isEmpty { line += ": " + options.joined(separator: " | ") }
             return line + ")"
         }
@@ -133,7 +135,10 @@ extension AssistantTools {
             guard !database.orderedProperties.contains(where: { Self.fold($0.name) == Self.fold(name) }) else { continue }
             let property = repository.addProperty(name, type: type, to: database, names: databaseNames)
             claimed.insert(property.uuid)
-            for option in options.prefix(30) { repository.addOption(option, to: property) }
+            // People come from who is in the page, never from names alone.
+            if type != .person {
+                for option in options.prefix(30) { repository.addOption(option, to: property) }
+            }
         }
         var edit = DatabaseEdit()
         warnings += addRows(args["rows"]?.arrayValue ?? [], to: database, edit: &edit)
@@ -223,14 +228,14 @@ extension AssistantTools {
         }
         let name = (args["name"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, let type = JotCell.propertyType(args["type"]?.stringValue ?? "text") else {
-            return Outcome(response: ["error": "A property needs a name and one of these types: text, number, date, status, select, multi_select, checkbox, url."])
+            return Outcome(response: ["error": "A property needs a name and one of these types: text, number, date, status, select, multi_select, checkbox, url, person."])
         }
         if let existing = database.orderedProperties.first(where: { Self.fold($0.name) == Self.fold(name) }) {
             return Outcome(response: ["error": .string("“\(existing.name)” is already a property (\(existing.type.rawValue)).")])
         }
         return changingDatabase(page) { edit in
             let property = repository.addProperty(name, type: type, to: database, names: databaseNames)
-            for option in (args["options"]?.arrayValue ?? []).compactMap(\.stringValue).prefix(30) {
+            for option in (args["options"]?.arrayValue ?? []).compactMap(\.stringValue).prefix(30) where type != .person {
                 repository.addOption(option, to: property)
             }
             edit.addedProperties.append(property.uuid)
@@ -294,11 +299,16 @@ extension AssistantTools {
                     } else if property.type == .status {
                         let choices = property.settings.options.map(\.name).joined(separator: ", ")
                         warnings.append("“\(optionName)” isn't a status of “\(property.name)”: use one of \(choices).")
+                    } else if property.type == .person {
+                        let choices = property.settings.options.map(\.name).joined(separator: ", ")
+                        warnings.append(choices.isEmpty
+                            ? "“\(property.name)” has nobody to choose yet: the person picks people in the app first."
+                            : "“\(optionName)” isn't one of the people of “\(property.name)”: use one of \(choices).")
                     } else {
                         value.optionIDs.append(repository.addOption(optionName, to: property).id)
                     }
                 }
-                if value.optionIDs.isEmpty, property.type == .status { continue }
+                if value.optionIDs.isEmpty, property.type == .status || property.type == .person { continue }
             }
             repository.setValue(value, for: property, in: row)
         }
@@ -367,7 +377,7 @@ extension AssistantTools {
                             "type": "object",
                             "properties": [
                                 "name": ["type": "string"],
-                                "type": ["type": "string", "enum": ["text", "number", "date", "status", "select", "multi_select", "checkbox", "url"]],
+                                "type": ["type": "string", "enum": ["text", "number", "date", "status", "select", "multi_select", "checkbox", "url", "person"]],
                                 "options": ["type": "array", "items": ["type": "string"], "description": "For select, multi_select and status (status: to do, in progress, done, in that order)."],
                             ],
                             "required": ["name", "type"],
@@ -421,7 +431,7 @@ extension AssistantTools {
                 "properties": [
                     "database": ["type": "string", "description": "Database id or title. Omit for the open one."],
                     "name": ["type": "string"],
-                    "type": ["type": "string", "enum": ["text", "number", "date", "status", "select", "multi_select", "checkbox", "url"]],
+                    "type": ["type": "string", "enum": ["text", "number", "date", "status", "select", "multi_select", "checkbox", "url", "person"]],
                     "options": ["type": "array", "items": ["type": "string"]],
                 ],
                 "required": ["name", "type"],
@@ -431,7 +441,7 @@ extension AssistantTools {
 
     nonisolated private static let valuesSchema: JSONValue = [
         "type": "object",
-        "description": "Property name → value: text; a number; a day yyyy-MM-dd or a range yyyy-MM-dd/yyyy-MM-dd; true or false; an option's name (select, status) or a list of names (multi_select).",
+        "description": "Property name → value: text; a number; a day yyyy-MM-dd or a range yyyy-MM-dd/yyyy-MM-dd; true or false; an option's name (select, status) or a list of names (multi_select); for person, names of the people listed in that property (you can't add others: people are added from who the page is shared with).",
     ]
 
     nonisolated private static let rowsSchema: JSONValue = [

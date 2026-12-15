@@ -63,7 +63,7 @@ struct GroupHeader: View {
         switch key {
         case .option(let id):
             if let option = property.settings.options.first(where: { $0.id == id }) {
-                OptionChip(option: option, isStatus: property.type == .status)
+                OptionChip(option: option, isStatus: property.type == .status, isPerson: property.type == .person)
             }
         case .checked(let checked):
             Label {

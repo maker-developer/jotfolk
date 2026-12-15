@@ -193,7 +193,7 @@ struct ViewSettingsSheet: View {
     private var groupSection: some View {
         Section("Group By") {
             let candidates = database.orderedProperties.filter {
-                view.type == .board ? ($0.type == .status || $0.type == .select) : DatabaseGrouping.canGroup(by: $0.type)
+                view.type == .board ? DatabaseBoard.canGroup(by: $0.type) : DatabaseGrouping.canGroup(by: $0.type)
             }
             Picker(view.type == .board ? "Columns" : "Groups", selection: Binding(get: { config.groupBy }, set: { id in update { $0.groupBy = id } })) {
                 Text("None").tag(UUID?.none)
@@ -329,6 +329,14 @@ private struct FilterRow: View {
         case .select, .status, .multiSelect:
             Picker("Option", selection: Binding(get: { filter.optionID }, set: { id in change { $0.optionID = id } })) {
                 Text("Choose…").tag(String?.none)
+                ForEach(property?.settings.options ?? []) { option in
+                    Text(option.name).tag(String?.some(option.id))
+                }
+            }
+        case .person:
+            Picker("Person", selection: Binding(get: { filter.optionID }, set: { id in change { $0.optionID = id } })) {
+                Text("Choose…").tag(String?.none)
+                Text("Me").tag(String?.some(People.me))
                 ForEach(property?.settings.options ?? []) { option in
                     Text(option.name).tag(String?.some(option.id))
                 }

@@ -45,7 +45,7 @@ public enum JotCell {
         case .select, .status:
             guard let name = value.arrayValue?.first?.stringValue ?? value.stringValue else { return nil }
             return .options([name.trimmingCharacters(in: .whitespacesAndNewlines)])
-        case .multiSelect:
+        case .multiSelect, .person:
             let names = value.arrayValue?.compactMap(\.stringValue)
                 ?? (value.stringValue ?? "").split(separator: ",").map(String.init)
             let cleaned = names.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
@@ -112,6 +112,7 @@ public enum JotCell {
         case "select": .select
         case "multiselect", "tags": .multiSelect
         case "checkbox": .checkbox
+        case "person", "people", "assignee", "assignees", "owner": .person
         case "url", "link": .url
         default: nil
         }

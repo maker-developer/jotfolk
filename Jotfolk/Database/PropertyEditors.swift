@@ -20,7 +20,7 @@ extension DatabaseNames {
 
 extension PropertyType {
     /// The types offered when adding a property.
-    static let offered: [PropertyType] = [.text, .number, .status, .select, .multiSelect, .date, .checkbox, .url]
+    static let offered: [PropertyType] = [.text, .number, .status, .select, .multiSelect, .person, .date, .checkbox, .url]
     /// Types worked out by the app, offered in their own section.
     static let advanced: [PropertyType] = [.relation, .formula, .rollup, .createdTime, .editedTime, .uniqueID]
 
@@ -38,6 +38,7 @@ extension PropertyType {
         case .checkbox: "Checkbox"
         case .relation: "Relation"
         case .url: "URL"
+        case .person: "Person"
         case .formula: "Formula"
         case .rollup: "Rollup"
         case .createdTime: "Created Time"
@@ -57,6 +58,7 @@ extension PropertyType {
         case .checkbox: String(localized: "Checkbox")
         case .relation: String(localized: "Relation")
         case .url: String(localized: "URL")
+        case .person: String(localized: "Assignee")
         case .formula: String(localized: "Formula")
         case .rollup: String(localized: "Rollup")
         case .createdTime: String(localized: "Created")
@@ -76,6 +78,7 @@ extension PropertyType {
         case .checkbox: .checkSquare
         case .relation: .arrowRight
         case .url: .link
+        case .person: .user
         case .formula: .function
         case .rollup: .sigma
         case .createdTime: .clock
@@ -91,6 +94,7 @@ extension PropertyType {
         case .number, .uniqueID: 110
         case .relation, .formula: 190
         case .text, .url, .multiSelect: 190
+        case .person: 170
         default: 150
         }
     }
@@ -154,8 +158,18 @@ extension OptionColor {
 struct OptionChip: View {
     let option: PropertyOption
     var isStatus = false
+    /// A person: their avatar and name instead of a coloured tag.
+    var isPerson = false
 
     var body: some View {
+        if isPerson {
+            PersonChip(option: option, compact: true)
+        } else {
+            tag
+        }
+    }
+
+    private var tag: some View {
         HStack(spacing: 5) {
             if isStatus {
                 Circle()
@@ -203,6 +217,7 @@ struct PropertyValueEditor: View {
             case .checkbox: checkbox
             case .status, .select: singleSelect
             case .multiSelect: multiSelect
+            case .person: PersonCell(property: property, row: row, compact: compact)
             case .relation: RelationCell(property: property, row: row, compact: compact)
             case .formula, .rollup: ComputedCell(property: property, value: value, compact: compact)
             case .createdTime, .editedTime:

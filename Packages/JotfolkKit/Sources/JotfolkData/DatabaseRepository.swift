@@ -235,6 +235,15 @@ extension PageRepository {
         return option
     }
 
+    /// Adds people to a person property's choices (account id and name), or renames the ones
+    /// it already has. Nothing is saved when nothing changed.
+    public func addPeople(_ people: [(id: String, name: String)], to property: PropertyDefinition) {
+        var config = property.settings
+        guard People.merge(people, into: &config) else { return }
+        property.settings = config
+        property.database.map(touch)
+    }
+
     public func updateOption(_ option: PropertyOption, in property: PropertyDefinition) {
         var config = property.settings
         guard let index = config.options.firstIndex(where: { $0.id == option.id }) else { return }

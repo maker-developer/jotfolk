@@ -79,6 +79,9 @@ public enum PropertyType: String, CaseIterable, Codable, Sendable {
     case checkbox
     case relation
     case url
+    /// People the row is about or assigned to: account ids, kept as the property's options so
+    /// names and colours travel with the database.
+    case person
     /// Worked out from the row's other properties.
     case formula
     /// A summary of a property of the rows a relation points to.
