@@ -1,10 +1,13 @@
-// Jotfolk on the web: shows pages people published from the app, and forms anyone can
-// answer (/f/<slug>, see supabase/migrations/20261220120000_public_forms.sql).
+// Jotfolk on the web: shows pages people published from the app, forms anyone can answer
+// (/f/<slug>, see supabase/migrations/20261220120000_public_forms.sql), and the MCP server
+// other AI apps read a person's pages through (/mcp/<key>, see mcp.js).
 //
 // The app keeps each published page as a piece of HTML in Supabase Storage (public bucket
 // `published`, `<slug>.html`). This Worker reads it and serves it in a page of its own, with
 // a policy that lets nothing run: no scripts, no frames, no forms. See
 // supabase/migrations/20261218120000_publishing.sql.
+
+import { handleMCP, KEY_PATH } from './mcp.js';
 
 const SLUG = /^\/p\/([0-9a-f]{20})\/?$/;
 const FORM = /^\/f\/([0-9a-f]{20})\/?$/;
@@ -60,6 +63,12 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const words = language(request.headers.get('Accept-Language'));
+    // Other AI apps reading a person's pages through their private link (see mcp.js).
+    const mcp = url.pathname.match(KEY_PATH);
+    if (mcp) return handleMCP(request, env, mcp[1]);
+    if (url.pathname === '/mcp' || url.pathname.startsWith('/mcp/')) {
+      return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'This isn’t a Jotfolk link. Make one in Jotfolk → Account → Connect AI.' } }, { status: 404 });
+    }
     const form = url.pathname.match(FORM);
     if (form) return answerForm(request, env, form[1], words);
     if (request.method !== 'GET' && request.method !== 'HEAD') {
