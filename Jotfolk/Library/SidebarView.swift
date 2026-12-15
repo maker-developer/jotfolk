@@ -256,10 +256,8 @@ struct SidebarView: View {
         .pullToSync()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
+                InkPlusButton(title: "New Page", paint: .sky) {
                     createPage(parent: nil)
-                } label: {
-                    Label("New Page", glyph: .plus, weight: GlyphStroke.bar)
                 }
             }
         }
