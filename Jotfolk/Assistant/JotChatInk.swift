@@ -5,7 +5,7 @@ import JotfolkDesign
 
 // The small watercolor touches inside a conversation with Jot, in the same paints as the tab
 // bar and the Details sheet (`InkPaint`, `InkPatch`): a patch of color behind what Jot made,
-// three drops of ink while it starts to answer, and the cat on its patch under each answer.
+// Jot's thinking cube in drops of paint, and the cat on its patch under each answer.
 // Drawn with SwiftUI shapes, so they work on iOS and macOS and follow light and dark mode.
 // With Reduce Motion everything is simply there, at rest.
 
@@ -123,43 +123,97 @@ struct InkBadge: View {
     }
 }
 
-// MARK: - Drops
+// MARK: - Thinking
 
-/// Three drops of peach ink that rise and fall a little out of step: Jot has started and the
-/// first words are on their way. At rest with Reduce Motion.
-struct InkDrops: View {
+/// Jot's thinking cube (nine dots on a 3 x 3 grid that keep twisting like a Rubik's cube) in
+/// watercolor: each dot a small drop of paint with its own wobbly edge, three of them in the
+/// tab bar's colors (Jot's peach, sky and sage) and the rest a pale wash of ink. The twists are
+/// the same as `ThinkingCube`'s: a corner block of four turns a quarter, now one way, now the
+/// other. Still with Reduce Motion on.
+struct InkThinkingCube: View {
+    var size: CGFloat = 14
+    /// `cells[position]` is the dot at that place on the grid, positions row by row.
+    @State private var cells = Array(0..<9)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Group {
-            if reduceMotion {
-                drops(at: nil)
-            } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
-                    drops(at: timeline.date.timeIntervalSinceReferenceDate)
-                }
+        let pitch = size / 3
+        ZStack(alignment: .topLeading) {
+            ForEach(0..<9, id: \.self) { dot in
+                let place = cells.firstIndex(of: dot) ?? dot
+                drop(dot, side: pitch * 0.78)
+                    .position(x: pitch * (CGFloat(place % 3) + 0.5), y: pitch * (CGFloat(place / 3) + 0.5))
             }
         }
-        .frame(height: 22, alignment: .leading)
-        .accessibilityElement()
-        .accessibilityLabel(Text("Jot is answering…"))
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+        .task {
+            guard !reduceMotion else { return }
+            var step = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(420))
+                guard !Task.isCancelled else { return }
+                withAnimation(.spring(duration: 0.34, bounce: 0.22)) { twist(step) }
+                step += 1
+            }
+        }
     }
 
-    private func drops(at time: TimeInterval?) -> some View {
-        HStack(spacing: 6) {
-            ForEach(0..<3, id: \.self) { index in
-                // One full rise and fall every 1.1 s, each drop 0.15 s after the one before.
-                let wave = time.map { 0.5 + 0.5 * sin(($0 - Double(index) * 0.15) * 2 * .pi / 1.1) } ?? 0.6
-                ZStack {
-                    InkBlob(variant: index).fill(InkPaint.peach.fill)
-                    InkBlob(variant: index).stroke(InkPaint.peach.rim.opacity(0.5), lineWidth: 0.8)
-                }
-                .frame(width: 9, height: 9)
-                .offset(y: -4 * wave)
-                .opacity(0.55 + 0.45 * wave)
+    @ViewBuilder
+    private func drop(_ dot: Int, side: CGFloat) -> some View {
+        if let paint = Self.paint(of: dot) {
+            ZStack {
+                InkBlob(variant: dot).fill(paint.fill)
+                InkBlob(variant: dot).stroke(paint.rim, lineWidth: max(0.6, side * 0.12))
             }
+            .frame(width: side, height: side)
+        } else {
+            InkBlob(variant: dot)
+                .fill(Theme.ink2.opacity(0.3))
+                .frame(width: side * 0.88, height: side * 0.88)
         }
-        .padding(.leading, 2)
+    }
+
+    /// The three painted dots start on a diagonal, so the first twists already move them apart.
+    private static func paint(of dot: Int) -> InkPaint? {
+        switch dot {
+        case 0: .peach
+        case 4: .sky
+        case 8: .sage
+        default: nil
+        }
+    }
+
+    /// The same wandering order of corner turns as `ThinkingCube`, so both move alike.
+    private static let moves: [(corner: Int, clockwise: Bool)] = [
+        (0, true), (3, true), (1, false), (2, true), (3, false), (0, false), (2, false), (1, true),
+    ]
+
+    private func twist(_ step: Int) {
+        let move = Self.moves[step % Self.moves.count]
+        // The block's top-left place: corner 0 top left, 1 top right, 2 bottom left, 3 bottom right.
+        let origin = [0, 1, 3, 4][move.corner]
+        // Around the block: top left, top right, bottom right, bottom left.
+        let ring = [origin, origin + 1, origin + 4, origin + 3]
+        var next = cells
+        for index in 0..<4 {
+            let from = ring[index]
+            let to = ring[(index + (move.clockwise ? 1 : 3)) % 4]
+            next[to] = cells[from]
+        }
+        cells = next
+    }
+}
+
+/// Before Jot's first step or word: its watercolor cube, a little larger, so the answer starts
+/// with the same animation that then sits beside each step.
+struct JotThinking: View {
+    var body: some View {
+        InkThinkingCube(size: 18)
+            .frame(height: 22, alignment: .leading)
+            .padding(.leading, 1)
+            .accessibilityElement()
+            .accessibilityLabel(Text("Jot is answering…"))
     }
 }
 

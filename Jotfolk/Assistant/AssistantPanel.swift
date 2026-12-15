@@ -1124,9 +1124,10 @@ private struct MessageView: View, Equatable {
 
     private var jot: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            // Started, and nothing to show yet: three drops of ink until the first step or word.
+            // Started, and nothing to show yet: the thinking cube, in paint, until the first step
+            // or word.
             if isWaitingForFirstWord {
-                InkDrops()
+                JotThinking()
                     .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
             }
             // While Jot works its steps lead; once done they fold into the line under the answer.
@@ -1449,8 +1450,7 @@ private struct StepRow: View {
                         .foregroundStyle(InkPaint.sage.rim)
                         .transition(.opacity)
                 } else {
-                    ThinkingCube(size: 13)
-                        .foregroundStyle(Theme.ink2)
+                    InkThinkingCube(size: 14)
                         .transition(.opacity)
                 }
             }
