@@ -2,9 +2,10 @@ import SwiftUI
 import JotfolkCore
 import JotfolkDesign
 
-/// Details of the open conversation with Jot, from tapping Jot: the name, with buttons to
-/// rename, pin and see every conversation; what's left of today's allowance; and how
-/// much Jot read and wrote. From the account, only the allowance and the usage.
+/// Details of the open conversation with Jot, from tapping Jot: Jot on a patch of peach paint,
+/// the conversation's name, buttons to rename, pin and see every conversation, a brush stroke for
+/// what's left of today's allowance, and how much Jot read and wrote. From the account, only Jot,
+/// the allowance and the usage. The watercolor touches are in `JotDetailsInk.swift`.
 struct JotDetailsSheet: View {
     /// False when opened from the account, where there is no conversation in view.
     var showsConversation = true
@@ -23,22 +24,24 @@ struct JotDetailsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
+                    header
+                        .jfArrival(0)
                     if showsConversation {
-                        conversation
-                            .jfArrival(0)
+                        actions
+                            .jfArrival(1)
                     }
-                    allowanceCard
-                        .jfArrival(1)
-                    usageCard
+                    allowanceGroup
                         .jfArrival(2)
+                    usageGroup
+                        .jfArrival(3)
                 }
                 .padding(.horizontal, Theme.Space.l)
-                .padding(.top, Theme.Space.s)
                 .padding(.bottom, Theme.Space.xxl)
                 .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .background(Theme.page)
             .navigationTitle(Text(showsConversation ? "Details" : "Jot"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -60,123 +63,112 @@ struct JotDetailsSheet: View {
             }
             .task { await account.refreshAllowance() }
         }
-        // The sheet's own Liquid Glass shows through: no paper behind it.
         .presentationDetents([.medium, .large])
         #if os(macOS)
-        .frame(minWidth: 440, minHeight: 520)
+        .frame(minWidth: 440, minHeight: 560)
         #endif
     }
 
-    // MARK: - Conversation
+    // MARK: - Header
 
-    private var conversation: some View {
-        VStack(spacing: Theme.Space.l) {
-            VStack(spacing: Theme.Space.xs) {
+    /// Jot on its patch of paint and, with a conversation in view, the conversation's name.
+    private var header: some View {
+        VStack(spacing: Theme.Space.xs) {
+            JotInkPortrait(size: showsConversation ? 104 : 96)
+            if showsConversation {
                 Text(assistant.conversationTitle ?? String(localized: "New Conversation"))
                     .jfText(.heading3)
                     .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .contentTransition(.opacity)
-            }
-            HStack(alignment: .top, spacing: Theme.Space.l) {
-                action(.pencil, "Rename", isEnabled: hasConversation && !assistant.isThinking) {
-                    nameDraft = assistant.customTitle ?? assistant.conversationTitle ?? ""
-                    isRenaming = true
-                }
-                action(.pin, assistant.isPinned ? "Unpin" : "Pin",
-                       isOn: assistant.isPinned, isEnabled: hasConversation && !assistant.isThinking) {
-                    withAnimation(Theme.Motion.pop) { assistant.togglePin() }
-                }
-                action(.clock, "History") {
-                    isShowingConversations = true
-                }
+                    .padding(.horizontal, Theme.Space.l)
             }
         }
+        .frame(maxWidth: .infinity)
         .animation(Theme.Motion.standard, value: assistant.conversationTitle)
     }
 
-    /// A round glass button with its name below, like the actions under a contact.
-    private func action(_ glyph: Glyph, _ title: LocalizedStringKey, isOn: Bool = false, isEnabled: Bool = true,
-                        perform: @escaping () -> Void) -> some View {
-        Button(action: perform) {
-            VStack(spacing: Theme.Space.xs) {
-                GlyphIcon(glyph, size: Theme.Icon.m)
-                    .foregroundStyle(isOn ? Theme.accent : Theme.ink)
-                    .frame(width: 52, height: 52)
-                    .contentShape(.circle)
-                    .glassEffect(isOn ? .regular.tint(Theme.accent.opacity(0.18)).interactive() : .regular.interactive(), in: .circle)
-                Text(title)
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.graphite)
-                    .contentTransition(.opacity)
+    // MARK: - Actions
+
+    /// Rename in honey, pin in sky (filled in while pinned), history in sage.
+    private var actions: some View {
+        HStack(alignment: .top, spacing: Theme.Space.l) {
+            InkActionButton(glyph: .pencil, title: "Rename", paint: .honey, variant: 1,
+                            isEnabled: hasConversation && !assistant.isThinking) {
+                nameDraft = assistant.customTitle ?? assistant.conversationTitle ?? ""
+                isRenaming = true
             }
-            .frame(minWidth: 60)
+            InkActionButton(glyph: .pin, title: assistant.isPinned ? "Unpin" : "Pin", paint: .sky,
+                            isOn: assistant.isPinned, isEnabled: hasConversation && !assistant.isThinking) {
+                withAnimation(Theme.Motion.pop) { assistant.togglePin() }
+            }
+            InkActionButton(glyph: .clock, title: "History", paint: .sage, variant: 2) {
+                isShowingConversations = true
+            }
         }
-        .buttonStyle(.pressable)
-        .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.4)
-        .sensoryFeedback(.jfSelect, trigger: isOn)
     }
 
     // MARK: - Allowance
 
-    private var allowanceCard: some View {
-        card {
-            if let allowance = account.allowance {
-                HStack(spacing: Theme.Space.m) {
-                    ZStack {
-                        Circle().stroke(Theme.well, lineWidth: 4)
-                        Circle()
-                            .trim(from: 0, to: 1 - allowance.fractionUsed)
-                            .stroke(allowance.fractionUsed > 0.9 ? Theme.overdue : Theme.accent,
-                                    style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                    }
-                    .frame(width: Theme.Control.regular, height: Theme.Control.regular)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Left Today")
-                            .font(.jfBody)
-                            .foregroundStyle(Theme.ink)
-                        if let resets = allowance.resetsAt {
-                            Text("Renews at \(resets.formatted(date: .omitted, time: .shortened)).")
-                                .font(.jfLabel)
-                                .foregroundStyle(Theme.graphite)
-                        }
-                    }
-                    Spacer(minLength: Theme.Space.s)
-                    Text(verbatim: "\(Int(((1 - allowance.fractionUsed) * 100).rounded()))%")
-                        .font(.jfBody.weight(.medium))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.ink)
-                        .contentTransition(.numericText(value: allowance.fractionUsed))
-                }
-                .animation(Theme.Motion.gentle, value: allowance.remaining)
-            } else {
-                HStack {
-                    Text("Left Today").foregroundStyle(Theme.ink)
-                    Spacer()
-                    ProgressView()
-                }
+    /// What's left today as a brush stroke, with when it renews. No ring and no count: the stroke
+    /// says how much, and VoiceOver reads the share.
+    private var allowanceGroup: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            Text("Left Today")
                 .font(.jfBody)
+                .foregroundStyle(Theme.ink)
+            if let allowance = account.allowance {
+                let remaining = max(0, min(1, 1 - allowance.fractionUsed))
+                InkAllowanceStroke(remaining: remaining, isLow: allowance.fractionUsed > 0.9)
+                if let resets = allowance.resetsAt {
+                    Text("Renews at \(resets.formatted(date: .omitted, time: .shortened)).")
+                        .font(.jfLabel)
+                        .foregroundStyle(allowance.fractionUsed >= 1 ? Theme.overdue : Theme.graphite)
+                }
+            } else {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
             }
         }
+        .padding(Theme.Space.l)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(allowanceValue)
+    }
+
+    private var allowanceValue: Text {
+        guard let allowance = account.allowance else { return Text(verbatim: "") }
+        return Text(verbatim: "\(Int(((1 - allowance.fractionUsed) * 100).rounded()))%")
     }
 
     // MARK: - Usage
 
-    private var usageCard: some View {
-        card {
+    /// How much Jot read and wrote, as quiet rows on paper under a small label.
+    private var usageGroup: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            SectionLabel("Usage")
+                .padding(.leading, Theme.Space.xs)
             VStack(spacing: 0) {
                 if showsConversation {
                     usageRow("This Conversation", assistant.conversationUsage)
-                    Divider().overlay(Theme.line).padding(.vertical, Theme.Space.m)
+                    hairline
                 }
                 usageRow("Today", assistant.usageToday)
-                Divider().overlay(Theme.line).padding(.vertical, Theme.Space.m)
+                hairline
                 usageRow("Last 7 Days", assistant.usageThisWeek)
             }
+            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
         }
+    }
+
+    private var hairline: some View {
+        Rectangle()
+            .fill(Theme.line)
+            .frame(height: 0.5)
+            .padding(.leading, Theme.Space.l)
     }
 
     private func usageRow(_ title: LocalizedStringKey, _ usage: TokenUsage) -> some View {
@@ -191,12 +183,7 @@ struct JotDetailsSheet: View {
                 .foregroundStyle(Theme.graphite)
                 .contentTransition(.numericText(value: Double(usage.total)))
         }
-    }
-
-    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        content()
-            .padding(Theme.Space.l)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+        .padding(.horizontal, Theme.Space.l)
+        .frame(minHeight: 48)
     }
 }
