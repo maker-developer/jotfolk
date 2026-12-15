@@ -70,6 +70,11 @@ struct DatabaseView: View {
                 if arguments.contains("-dbSettings") { isShowingSettings = true }
             }
             #endif
+            // Answers sent through a form's link become rows when its database is opened.
+            .task(id: page.uuid) {
+                guard database.orderedViews.contains(where: { $0.type == .form }) else { return }
+                await AccountSpaces.shared.current?.sync.forms.importAnswers()
+            }
             .sheet(isPresented: $isShowingSettings) {
                 if let view {
                     ViewSettingsSheet(database: database, view: view)
@@ -150,12 +155,15 @@ struct DatabaseView: View {
                 .buttonStyle(.pressable)
                 .accessibilityLabel(Text(current.type == .form ? "Form Settings" : "Filter and Sort"))
             }
-            NewRowButton(
-                database: database,
-                view: current,
-                create: { template in newRow(in: database, view: current, template: .some(template)) },
-                createDefault: { newRow(in: database, view: current) }
-            )
+            // A form adds rows by being answered.
+            if current?.type != .form {
+                NewRowButton(
+                    database: database,
+                    view: current,
+                    create: { template in newRow(in: database, view: current, template: .some(template)) },
+                    createDefault: { newRow(in: database, view: current) }
+                )
+            }
         }
         .padding(.bottom, Theme.Space.xxs)
         .overlay(alignment: .bottom) {

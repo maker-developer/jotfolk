@@ -301,3 +301,80 @@ struct DatabaseFormView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+/// The form's public link in its settings: anyone with it can answer, without an account.
+struct FormLinkSection: View {
+    let view: ViewDefinition
+    @Environment(\.openURL) private var openURL
+    @State private var isWorking = false
+    @State private var failure: String?
+    @State private var copied = false
+
+    private var store: FormLinkStore? { AccountSpaces.shared.current?.sync.forms }
+    private var link: URL? { store?.link(of: view.uuid) }
+
+    var body: some View {
+        Section {
+            if !CloudAccount.shared.isSignedIn {
+                Text("Sign in to share forms with a link.")
+                    .foregroundStyle(Theme.graphite)
+            } else {
+                Toggle(isOn: Binding(get: { link != nil }, set: { on in Task { await set(on) } })) {
+                    Label("Public Link", glyph: .globe)
+                }
+                .tint(Theme.accent)
+                .disabled(isWorking)
+                if let link {
+                    Text(link.absoluteString)
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.graphite)
+                        .textSelection(.enabled)
+                        .lineLimit(2)
+                    Button {
+                        Clipboard.copy(link.absoluteString)
+                        copied = true
+                        Task {
+                            try? await Task.sleep(for: .seconds(1.6))
+                            copied = false
+                        }
+                    } label: {
+                        Label(copied ? "Copied" : "Copy Link", glyph: copied ? .check : .copy)
+                    }
+                    ShareLink(item: link) {
+                        Label("Send Link", glyph: .share)
+                    }
+                    Button { openURL(link) } label: {
+                        Label("Open", glyph: .externalLink)
+                    }
+                }
+            }
+        } header: {
+            Text("Share")
+        } footer: {
+            if let failure {
+                Text(failure).foregroundStyle(Theme.overdue)
+            } else if link != nil {
+                Text("Anyone with the link can answer, without an account. Answers arrive as rows the next time the app opens.")
+            } else {
+                Text("Anyone with the link could answer, without an account. They see the questions, never the rows.")
+            }
+        }
+        .task { await store?.refresh(force: true) }
+    }
+
+    private func set(_ on: Bool) async {
+        guard let store, !isWorking else { return }
+        isWorking = true
+        failure = nil
+        defer { isWorking = false }
+        do {
+            if on {
+                try await store.open(view)
+            } else {
+                try await store.close(view.uuid)
+            }
+        } catch {
+            failure = SharingClient.message(error)
+        }
+    }
+}

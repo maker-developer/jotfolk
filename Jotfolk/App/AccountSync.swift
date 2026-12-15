@@ -34,6 +34,8 @@ final class AccountSync {
     let comments: CommentStore
     /// The account's pages published to the web.
     let published = PublishStore()
+    /// The account's public form links, and the answers sent through them.
+    let forms: FormLinkStore
 
     @ObservationIgnored private let engine: SyncEngine
     @ObservationIgnored private let container: ModelContainer
@@ -63,6 +65,7 @@ final class AccountSync {
     init(userID: String, container: ModelContainer, stateURL: URL, conversations: ConversationStore, assistant: AssistantModel) {
         self.container = container
         self.userID = userID
+        forms = FormLinkStore(container: container)
         live = LiveSync(userID: userID)
         let comments = CommentStore(userID: userID, folder: stateURL.deletingLastPathComponent())
         self.comments = comments
@@ -133,10 +136,11 @@ final class AccountSync {
     func resume() {
         guard !isStopped else { return }
         syncNow()
-        Task { [comments, published] in
+        Task { [comments, published, forms] in
             await comments.refreshActivity()
             await comments.refreshCounts()
             await published.refresh()
+            await forms.importAnswers()
         }
         Task {
             let device = await engine.deviceID

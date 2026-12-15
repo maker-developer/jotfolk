@@ -118,11 +118,14 @@ struct ViewSettingsSheet: View {
                     askPicker(property.name, id: property.uuid, canHide: true)
                 }
             } header: {
-                Text("Questions")
+                Text("Form Questions")
             } footer: {
                 Text("Answers land as new rows. Formulas, relations and people are filled in by the team.")
             }
+            FormLinkSection(view: view)
         }
+        // An open link shows the questions as they are now.
+        .onDisappear { AccountSpaces.shared.current?.sync.forms.formChanged(view) }
     }
 
     // MARK: Filters

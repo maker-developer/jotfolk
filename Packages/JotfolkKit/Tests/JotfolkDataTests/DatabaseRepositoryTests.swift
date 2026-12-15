@@ -100,6 +100,35 @@ struct DatabaseRepositoryTests {
         #expect(database.liveRows.contains(row))
     }
 
+    @Test func publicAnswersBecomeOneRowEach() throws {
+        let parent = repository.createPage(title: "Gimnasio")
+        let (_, page) = repository.insertDatabase(in: parent, after: nil)
+        let database = try #require(page.database)
+        let hours = repository.addProperty("Horas", type: .number, to: database)
+        let form = repository.addView("Apúntate", type: .form, to: database)
+        var config = form.settings
+        config.formTitleQuestion = "Tu nombre"
+        repository.setSettings(config, of: form)
+
+        let questions = repository.publicQuestions(of: form, in: database)
+        #expect(questions.first?.id == PublicForm.titleID)
+        #expect(questions.first?.name == "Tu nombre")
+        #expect(questions.first?.isRequired == true)
+        #expect(questions.contains { $0.id == hours.uuid.uuidString && $0.kind == .number })
+        #expect(repository.view(with: form.uuid) === form)
+
+        let id = UUID()
+        let answers = JSONValue.object(["title": .string(" Carla "), hours.uuid.uuidString: .number(3)])
+        let row = try #require(repository.importFormAnswer(id, answers: answers, view: form))
+        #expect(row.uuid == id)
+        #expect(row.title == "Carla")
+        #expect(repository.value(of: hours.uuid, in: row).number == 3)
+        // The same answer fetched again (by another device, or after a failed take) adds nothing.
+        let before = database.liveRows.count
+        #expect(repository.importFormAnswer(id, answers: answers, view: form) == nil)
+        #expect(database.liveRows.count == before)
+    }
+
     @Test func formSampleLandsUnderWork() throws {
         SampleContent.seed(using: repository)
         SampleContent.seedForms(using: repository, today: .now)

@@ -566,6 +566,50 @@ extension PageRepository {
         return database.orderedProperties.filter { DatabaseForm.asks($0.type) && !hidden.contains($0.uuid) }
     }
 
+    public func view(with uuid: UUID) -> ViewDefinition? {
+        var descriptor = FetchDescriptor<ViewDefinition>(predicate: #Predicate { $0.uuid == uuid })
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    /// What a form asks, as its public link shows it: the first question for the title, then
+    /// each question with its choices.
+    public func publicQuestions(of view: ViewDefinition, in database: Database) -> [PublicForm.Question] {
+        let config = view.settings
+        let required = Set(config.formRequired ?? [])
+        let titleName = config.formTitleQuestion.flatMap { $0.isEmpty ? nil : $0 }
+        var questions = [PublicForm.Question(
+            id: PublicForm.titleID,
+            name: titleName ?? "",
+            kind: .text,
+            isRequired: required.contains(DatabaseField.title)
+        )]
+        for property in formQuestions(of: view, in: database) {
+            guard let kind = PublicForm.kind(for: property.type) else { continue }
+            questions.append(PublicForm.Question(
+                id: property.uuid.uuidString,
+                name: property.name,
+                kind: kind,
+                isRequired: required.contains(property.uuid),
+                options: property.settings.options.map { ($0.id, $0.name) }
+            ))
+        }
+        return questions
+    }
+
+    /// Makes the row of an answer sent from a form's public link. The row takes the answer's
+    /// id, so an answer two devices both fetched becomes one row, not two. `nil` when the row
+    /// is already here.
+    @discardableResult
+    public func importFormAnswer(_ id: UUID, answers: JSONValue, view: ViewDefinition, calendar: Calendar = .current) -> Page? {
+        guard page(with: id) == nil, let database = view.database else { return nil }
+        let questions = publicQuestions(of: view, in: database)
+        let (title, values) = PublicForm.row(from: answers, questions: questions, calendar: calendar)
+        let row = submitForm(view, to: database, title: title, values: values)
+        row.uuid = id
+        return row
+    }
+
     /// Adds the row a form's answers make: its title, and the values of the questions the
     /// form asks (anything else given is left out).
     @discardableResult

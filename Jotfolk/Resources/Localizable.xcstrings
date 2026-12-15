@@ -10218,6 +10218,56 @@
           }
         }
       }
+    },
+    "Form Questions": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntas"
+          }
+        }
+      }
+    },
+    "Sign in to share forms with a link.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión para compartir formularios con un enlace."
+          }
+        }
+      }
+    },
+    "Public Link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlace público"
+          }
+        }
+      }
+    },
+    "Anyone with the link can answer, without an account. Answers arrive as rows the next time the app opens.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquiera con el enlace puede responder, sin cuenta. Las respuestas llegan como filas la próxima vez que abras la app."
+          }
+        }
+      }
+    },
+    "Anyone with the link could answer, without an account. They see the questions, never the rows.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquiera con el enlace podría responder, sin cuenta. Ve las preguntas, nunca las filas."
+          }
+        }
+      }
     }
   },
   "version": "1.0"
