@@ -626,6 +626,11 @@ final class AssistantModel {
         let id = UUID()
         answerID = id
         task = Task {
+            // Provisional, for development: past three quarters of today's allowance, a
+            // developer account quietly starts the count again first (refused for others).
+            if let allowance = CloudAccount.shared.allowance, !allowance.isUnlimited, allowance.fractionUsed > 0.75 {
+                try? await CloudAccount.shared.resetJotUsage()
+            }
             await answer(start, openPageID: openPageID, context: context, client: client)
             // Another conversation took over while this one was being stopped: leave it be.
             guard answerID == id else { return }
@@ -1099,6 +1104,19 @@ final class AssistantModel {
                     for try await part in client.stream(system: system, contents: history, tools: AssistantTools.declarations) {
                         handle(part, showThoughts: true)
                         // Leaving the loop cancels the request.
+                        if runaway != .fine { break }
+                    }
+                } catch AssistantFailure.allowanceUsed where turn.parts.isEmpty {
+                    // Provisional, for development: a developer account starts today's count
+                    // again and the question goes on, so the limit never stops the work. For
+                    // anyone else the reset is refused and the limit shows as before.
+                    do {
+                        try await CloudAccount.shared.resetJotUsage()
+                    } catch {
+                        throw AssistantFailure.allowanceUsed
+                    }
+                    for try await part in client.stream(system: system, contents: history, tools: AssistantTools.declarations) {
+                        handle(part, showThoughts: client.includeThoughts)
                         if runaway != .fine { break }
                     }
                 } catch let failure as AssistantFailure where failure.isAboutThinking && client.includeThoughts && turn.parts.isEmpty {
