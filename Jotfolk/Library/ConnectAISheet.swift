@@ -400,7 +400,7 @@ private struct ConnectStep: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, AccountRowMetrics.horizontal)
+        .padding(.horizontal, AccountRowMetrics.row)
         .padding(.vertical, Theme.Space.row)
         .frame(minHeight: 52)
         .accessibilityElement(children: .combine)

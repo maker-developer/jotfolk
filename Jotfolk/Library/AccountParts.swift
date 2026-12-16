@@ -1,55 +1,42 @@
 import SwiftUI
 import JotfolkDesign
 
-// The pieces of the account sheet (`AccountView`): quiet groups of rows on paper, each row with
-// its glyph on a soft color, like the pages on Home and the conversations in Jot's list.
+// The pieces of the account sheet (`AccountView`) and the settings screens: quiet groups of rows
+// straight on the white page under plain gray headings, like Pages, Today and the assistant's
+// drawer. Account's rows carry an outline Apple symbol on paper (`AccountIcon`); a few sheets keep
+// a soft color where it tells kinds apart (`AccountBadge`).
 
 // MARK: - Group
 
-/// A group of rows under a small label, on one paper card, with a hairline between rows.
+/// A group of rows under a small plain heading, with a footer under it if it needs one.
 struct AccountGroup<Content: View>: View {
     private let title: LocalizedStringKey?
     private let footer: Text?
-    private let lineInset: CGFloat
     private let content: Content
 
-    /// - `lineInset`: where the hairlines between rows start; past the badge by default, at the
-    ///   words' edge for rows without one (`SettingsRow`).
-    init(_ title: LocalizedStringKey? = nil, footer: Text? = nil, lineInset: CGFloat = AccountRowMetrics.textInset,
-         @ViewBuilder content: () -> Content) {
+    init(_ title: LocalizedStringKey? = nil, footer: Text? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.footer = footer
-        self.lineInset = lineInset
         self.content = content()
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
             if let title {
-                SectionLabel(title)
-                    .padding(.leading, Theme.Space.xs)
+                Text(title)
+                    .font(.jfSecondary)
+                    .foregroundStyle(Theme.graphite)
+                    .accessibilityAddTraits(.isHeader)
             }
             VStack(spacing: 0) {
-                Group(subviews: content) { rows in
-                    ForEach(rows) { row in
-                        row
-                        if row.id != rows.last?.id {
-                            Rectangle()
-                                .fill(Theme.line)
-                                .frame(height: 0.5)
-                                // Lines start where the words do, past the badge.
-                                .padding(.leading, lineInset)
-                        }
-                    }
-                }
+                content
             }
-            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
             if let footer {
                 footer
                     .font(.footnote)
                     .foregroundStyle(Theme.graphite)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, Theme.Space.xs)
+                    .padding(.top, Theme.Space.xxs)
             }
         }
     }
@@ -57,9 +44,46 @@ struct AccountGroup<Content: View>: View {
 
 enum AccountRowMetrics {
     static let badge: CGFloat = 30
+    /// The padding inside a card that still sits on paper (a link to copy, a field to type in).
     static let horizontal: CGFloat = Theme.Space.m + Theme.Space.xxs
-    /// Where a row's words start: the padding, the badge and the space after it.
-    static var textInset: CGFloat { horizontal + badge + Theme.Space.m }
+    /// Rows sit at the page's own margin, as in Pages.
+    static let row: CGFloat = 0
+    /// Where a row's words start: the badge and the space after it.
+    static var textInset: CGFloat { row + badge + Theme.Space.m }
+}
+
+// MARK: - Icon
+
+/// An Account row's outline Apple symbol on paper, in a rounded square like the pages in Pages.
+struct AccountIcon<Mark: View>: View {
+    private let mark: Mark
+
+    init(@ViewBuilder mark: () -> Mark) {
+        self.mark = mark()
+    }
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 9, style: .continuous)
+            .fill(Theme.paper)
+            .frame(width: AccountRowMetrics.badge, height: AccountRowMetrics.badge)
+            .overlay { mark.foregroundStyle(Theme.ink2) }
+            .accessibilityHidden(true)
+    }
+}
+
+extension AccountIcon where Mark == AccountSymbol {
+    init(_ systemName: String) {
+        self.init { AccountSymbol(name: systemName) }
+    }
+}
+
+struct AccountSymbol: View {
+    let name: String
+
+    var body: some View {
+        Image(systemName: name)
+            .font(.system(size: 14, weight: .regular))
+    }
 }
 
 // MARK: - Badge
@@ -129,7 +153,7 @@ struct AccountRow<Badge: View, Trailing: View>: View {
             Spacer(minLength: Theme.Space.s)
             trailing
         }
-        .padding(.horizontal, AccountRowMetrics.horizontal)
+        .padding(.horizontal, AccountRowMetrics.row)
         .padding(.vertical, Theme.Space.row)
         .frame(minHeight: 52)
         .contentShape(.rect)
@@ -166,8 +190,9 @@ struct AccountRowEnd: View {
                     .monospacedDigit()
             }
             if opens {
-                GlyphIcon(.chevronRight, size: Theme.Icon.s)
-                    .foregroundStyle(Theme.graphite.opacity(0.6))
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.graphite.opacity(0.5))
             }
         }
     }
@@ -175,16 +200,37 @@ struct AccountRowEnd: View {
 
 // MARK: - Header
 
-/// Who is signed in: the avatar, the name to edit in place, the email and how they signed in.
+/// Who is signed in: the avatar in a fine ring of the app's watercolors that draws itself in,
+/// the name to edit in place, the email and how they signed in.
 struct AccountHeader: View {
     @Binding var name: String
     let email: String
     let provider: String
 
+    @State private var drawn: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let ring = AngularGradient(colors: AssistantRing.paintColors + [AssistantRing.paintColors[0]], center: .center)
+
     var body: some View {
         VStack(spacing: Theme.Space.s) {
             AccountAvatar(name: name, size: 76)
+                .padding(6)
+                .overlay {
+                    Circle()
+                        .trim(from: 0, to: drawn)
+                        .stroke(Self.ring, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
                 .padding(.bottom, Theme.Space.xs)
+                .onAppear {
+                    guard drawn == 0 else { return }
+                    if reduceMotion {
+                        drawn = 1
+                    } else {
+                        withAnimation(.easeInOut(duration: 1.1).delay(0.2)) { drawn = 1 }
+                    }
+                }
             TextField("Your Name", text: $name)
                 .jfText(.heading2)
                 .foregroundStyle(Theme.ink)

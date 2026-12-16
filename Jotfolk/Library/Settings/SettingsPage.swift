@@ -2,7 +2,7 @@ import SwiftUI
 import JotfolkDesign
 
 // The pieces every settings screen is made of (Account › Settings › …): a mark colored in at
-// the top with the screen's name and one line about it, then quiet groups of rows on paper.
+// the top with the screen's name and one line about it, then quiet groups of rows on the page.
 // Rows inside settings carry no colored badge: the color is the screen's mark, once.
 
 /// A settings screen: its painted mark, title and line, then its groups.
@@ -62,7 +62,7 @@ struct SettingsPage<Content: View>: View {
     }
 }
 
-/// A group of settings rows: no badges, so the lines between them start at the words.
+/// A group of settings rows, without badges.
 struct SettingsGroup<Content: View>: View {
     private let title: LocalizedStringKey?
     private let footer: Text?
@@ -75,7 +75,7 @@ struct SettingsGroup<Content: View>: View {
     }
 
     var body: some View {
-        AccountGroup(title, footer: footer, lineInset: AccountRowMetrics.horizontal) { content }
+        AccountGroup(title, footer: footer) { content }
     }
 }
 
@@ -107,7 +107,7 @@ struct SettingsRow<Trailing: View>: View {
             Spacer(minLength: Theme.Space.s)
             trailing
         }
-        .padding(.horizontal, AccountRowMetrics.horizontal)
+        .padding(.horizontal, AccountRowMetrics.row)
         .padding(.vertical, Theme.Space.row)
         .frame(minHeight: 52)
         .contentShape(.rect)

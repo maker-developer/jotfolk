@@ -12468,6 +12468,96 @@
           }
         }
       }
+    },
+    "Your Activity": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu actividad"
+          }
+        }
+      }
+    },
+    "Less": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menos"
+          }
+        }
+      }
+    },
+    "day in a row": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "día seguido"
+          }
+        }
+      }
+    },
+    "days in a row": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "días seguidos"
+          }
+        }
+      }
+    },
+    "page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "página"
+          }
+        }
+      }
+    },
+    "task done this month": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tarea hecha este mes"
+          }
+        }
+      }
+    },
+    "tasks done this month": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tareas hechas este mes"
+          }
+        }
+      }
+    },
+    "Activity over the last %lld weeks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actividad de las últimas %lld semanas"
+          }
+        }
+      }
+    },
+    "%lld days with writing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld días con escritura"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
