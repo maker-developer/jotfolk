@@ -11518,6 +11518,136 @@
           }
         }
       }
+    },
+    "Start a project": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empieza un proyecto"
+          }
+        }
+      }
+    },
+    "Set a reminder": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pon un recordatorio"
+          }
+        }
+      }
+    },
+    "Make a study plan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haz un plan de estudio"
+          }
+        }
+      }
+    },
+    "Help me make a study plan for my next exam. Ask me what I need first.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayúdame a hacer un plan de estudio para mi próximo examen. Pregúntame primero lo que necesites."
+          }
+        }
+      }
+    },
+    "Catch up on what's late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponte al día"
+          }
+        }
+      }
+    },
+    "Help me catch up: what's late, and a plan to get it done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayúdame a ponerme al día: qué tengo atrasado y un plan para sacarlo."
+          }
+        }
+      }
+    },
+    "Summarize “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume «%@»"
+          }
+        }
+      }
+    },
+    "Summarize my page “%@”: the key ideas, short and clear.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume mi página «%@»: las ideas clave, breve y claro."
+          }
+        }
+      }
+    },
+    "Quiz me on “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregúntame sobre «%@»"
+          }
+        }
+      }
+    },
+    "Quiz me on my page “%@”.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hazme un cuestionario sobre mi página «%@»."
+          }
+        }
+      }
+    },
+    "Plan for “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planifica «%@»"
+          }
+        }
+      }
+    },
+    "Make me a plan to get “%@” done in time, as to-dos with dates.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hazme un plan para tener «%@» a tiempo, con tareas y fechas."
+          }
+        }
+      }
+    },
+    "Help me set a reminder. Ask me what and when.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayúdame a poner un recordatorio. Pregúntame qué y cuándo."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

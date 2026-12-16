@@ -32,10 +32,6 @@ struct SignInScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                // The assistant's ring, waiting.
-                AssistantRing(AssistantRing.State(catMood), size: 60)
-                    .foregroundStyle(Theme.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
                 header
                 switch step {
                 case .email: emailStep
@@ -62,12 +58,6 @@ struct SignInScreen: View {
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 560)
         #endif
-    }
-
-    private var catMood: JotCat.Mood {
-        if isWorking { return .thinking }
-        if error != nil { return .sad }
-        return step == .code ? .reading : .idle
     }
 
     private var header: some View {

@@ -16,13 +16,15 @@ struct AboutJotfolk: View {
         ScrollView {
             VStack(spacing: Theme.Space.xl) {
                 Button(action: pet) {
-                    // The assistant's ring: a tap sets it celebrating for a moment.
-                    AssistantRing(isHappy ? .celebrating : .idle, size: 76)
+                    // The notebook: a tap opens it for a moment.
+                    Image(systemName: isHappy ? "book" : "book.closed")
+                        .font(.system(size: 64, weight: .ultraLight))
                         .foregroundStyle(Theme.ink)
+                        .contentTransition(.symbolEffect(.replace))
                         .frame(height: 140)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("Assistant"))
+                .accessibilityLabel(Text(verbatim: "Jotfolk"))
                 .jfFeedback(.jfDone, trigger: pets)
                 .jfArrival(0)
 

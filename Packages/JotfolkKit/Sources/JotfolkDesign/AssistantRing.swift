@@ -267,6 +267,44 @@ public struct AssistantRing: View {
         Color(red: 0.77, green: 0.60, blue: 0.62),  // rose
     ]
 
+    // MARK: - Colour
+
+    /// The ring's own colour: watercolour tones going round it, sky through lavender, rose,
+    /// sand and sage, and back to sky so the seam doesn't show. Soft, never loud.
+    public static let paint = AngularGradient(
+        colors: [
+            Color(red: 0.40, green: 0.57, blue: 0.82),  // sky
+            Color(red: 0.58, green: 0.50, blue: 0.80),  // lavender
+            Color(red: 0.86, green: 0.52, blue: 0.60),  // rose
+            Color(red: 0.90, green: 0.68, blue: 0.42),  // sand
+            Color(red: 0.45, green: 0.70, blue: 0.56),  // sage
+            Color(red: 0.40, green: 0.57, blue: 0.82),  // sky again
+        ],
+        center: .center,
+        startAngle: .degrees(-90),
+        endAngle: .degrees(270)
+    )
+
+    /// The resting ring in its colour, for the tab bar: drawn once and kept.
+    @MainActor
+    public static func colorImage(size: CGFloat = 24, weight: CGFloat? = nil) -> CGImage? {
+        let key = "color/\(size)/\(weight ?? -1)"
+        if let cached = imageCache[key] { return cached }
+        let ring = AssistantRing(.idle, size: size, isAnimated: false, weight: weight)
+        let renderer = ImageRenderer(content: ring.foregroundStyle(paint))
+        renderer.scale = 3
+        guard let cgImage = renderer.cgImage else { return nil }
+        imageCache[key] = cgImage
+        return cgImage
+    }
+
+    /// The coloured ring as an image drawn as it is, for lists and sidebars.
+    @MainActor
+    public static func colorIcon(size: CGFloat = 24, weight: CGFloat? = nil) -> Image {
+        guard let cgImage = colorImage(size: size, weight: weight) else { return image(size: size, weight: weight) }
+        return Image(decorative: cgImage, scale: 3).renderingMode(.original)
+    }
+
     // MARK: - Image
 
     /// The resting ring as a template image, for places that only take an `Image` (the tab

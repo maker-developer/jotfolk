@@ -84,21 +84,28 @@ struct AssistantPanel: View {
             LazyVStack(alignment: .leading, spacing: Theme.Space.xl) {
                 if assistant.messages.isEmpty {
                     VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                        JotGreeting(mood: catMood)
-                        // The sample shows what Jot does until there are real conversations
-                        // to come back to.
+                        // The greeting and the suggestions, centred in the space above the
+                        // field. No mark: the words and the choices are enough.
+                        VStack(spacing: Theme.Space.xl) {
+                            JotGreeting(mood: catMood)
+                            // With a page, the quick actions over the field stand in for these.
+                            if contextPageID == nil {
+                                suggestions
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .containerRelativeFrame(.vertical, alignment: .center) { length, _ in length * 0.82 }
+                        // The sample shows what the assistant does until there are real
+                        // conversations to come back to.
                         if assistant.conversations.isEmpty {
                             ExampleConversation()
                         } else if style == .panel {
                             // Full screen, the list of chats is one step back.
                             recentConversations
                         }
-                        // With a page, the quick actions over the field stand in for these.
-                        if contextPageID == nil {
-                            suggestions
-                        }
                     }
                     .transition(.opacity)
+                    .onAppear { assistant.refreshSuggestions(context: modelContext) }
                 } else {
                     ForEach(assistant.messages) { message in
                         MessageView(
@@ -608,33 +615,17 @@ struct AssistantPanel: View {
 
     // MARK: - Suggestions
 
-    /// A few things to ask, depending on where the person is. Jot stays quiet otherwise.
+    /// Four things to ask, from what the person keeps: kept from the last study, made here
+    /// until there is one, or the general ones for someone just starting. Two by two, centred.
     private var suggestions: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text("Try")
-                .font(.jfLabel)
-                .foregroundStyle(Theme.graphite)
-                .textCase(.uppercase)
-            ForEach(Array(suggestionKeys.enumerated()), id: \.offset) { _, key in
-                Button {
-                    send(String(localized: key))
-                } label: {
-                    Text(key)
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.ink2)
-                        .multilineTextAlignment(.leading)
-                        .padding(.horizontal, Theme.Space.m)
-                        .padding(.vertical, Theme.Space.s)
-                        .background(Theme.card, in: .capsule)
-                        .overlay(Capsule().strokeBorder(Theme.line))
-                }
-                .buttonStyle(.pressable)
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Space.s), GridItem(.flexible(), spacing: Theme.Space.s)],
+                  spacing: Theme.Space.s) {
+            ForEach(assistant.suggestions) { suggestion in
+                SuggestionCard(suggestion: suggestion) { send(suggestion.prompt) }
             }
         }
-    }
-
-    private var suggestionKeys: [LocalizedStringResource] {
-        ["What do I have today?", "Help me start a project", "Remind me to review Krebs on Thursday at 9"]
+        .frame(maxWidth: 520)
+        .animation(Theme.Motion.standard, value: assistant.suggestions)
     }
 
     // MARK: - Quick actions
@@ -1285,9 +1276,6 @@ private struct MessageView: View, Equatable {
     private var footer: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.xxs) {
-                JotMark(isJustFinished: isJustFinished)
-                    .padding(.trailing, Theme.Space.xs)
-                    .chatArrival(0, isOn: isJustFinished)
                 if !message.isError, !message.text.isEmpty {
                     CopyButton(text: message.text)
                         .chatArrival(1, isOn: isJustFinished)
@@ -2299,6 +2287,38 @@ private struct SourceLinks: View {
 // MARK: - Samples
 
 /// The empty page's hello: Jot's face, its name and what it can do, centered.
+/// One suggestion: its symbol in the accent, and two lines of words, on a quiet card.
+private struct SuggestionCard: View {
+    let suggestion: AssistantSuggestion
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                Image(systemName: suggestion.symbol)
+                    .font(.body.weight(.regular))
+                    .foregroundStyle(Theme.accent)
+                    .frame(height: 22)
+                Spacer(minLength: 0)
+                Text(suggestion.title)
+                    .font(.jfSecondary.weight(.medium))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(Theme.Space.m)
+            .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+            .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line, lineWidth: 0.5))
+            .contentShape(.rect(cornerRadius: Theme.Radius.card))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityHint(Text(suggestion.prompt))
+        .transition(.opacity)
+    }
+}
+
 private struct JotGreeting: View {
     let mood: JotCat.Mood
 
@@ -2308,13 +2328,8 @@ private struct JotGreeting: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.xxs) {
-            // Its face shows what it is doing, like everywhere else Jot appears.
-            AssistantRing(AssistantRing.State(mood), size: 64)
-                .foregroundStyle(Theme.ink)
-                .padding(.bottom, Theme.Space.m)
-                .accessibilityHidden(true)
             Text(mood == .sleeping ? LocalizedStringKey("Resting") : LocalizedStringKey("How can I help?"))
-                .jfText(.heading3)
+                .jfText(.heading1)
                 .foregroundStyle(Theme.ink)
                 .contentTransition(.opacity)
             Text(detail)

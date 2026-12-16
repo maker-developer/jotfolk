@@ -233,7 +233,7 @@ struct JotInkPortrait: View {
             }
 
             AssistantRing(landed ? .done : .idle, size: size * 0.52)
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(AssistantRing.paint)
                 .scaleEffect(x: 1 + 0.10 * spring, y: 1 - 0.14 * spring, anchor: .bottom)
         }
     }

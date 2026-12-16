@@ -338,7 +338,7 @@ final class AssistantModel {
         defaults.removeObject(forKey: Self.usageKey)
     }
 
-    private func record(_ usage: TokenUsage) {
+    func record(_ usage: TokenUsage) {
         conversationUsage += usage
         usageLedger.add(usage, service: Self.usageService, on: .today())
         if let data = try? JSONEncoder().encode(usageLedger) {
@@ -413,6 +413,11 @@ final class AssistantModel {
     private let background = BackgroundAnswer()
     private let store: ConversationStore
     private let defaults: UserDefaults
+    /// The empty conversation's suggestions, from the person's own pages: see
+    /// `AssistantSuggestions`.
+    var suggestions: [AssistantSuggestion] = AssistantSuggestions.general
+    @ObservationIgnored var suggestionStudy: Task<Void, Never>?
+    var suggestionDefaults: UserDefaults { defaults }
     /// True when the open conversation changed since it was last saved, so opening and closing
     /// one without touching it doesn't move it to the top of the list.
     private var hasUnsavedChanges = false

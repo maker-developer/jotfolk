@@ -241,7 +241,7 @@ struct QuickOpen: View {
         case .place(.today): GlyphIcon(.calendarCheck, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .place(.trash): GlyphIcon(.trash, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .place(.page): GlyphIcon(.file, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
-        case .jot: AssistantRing.image(size: Theme.Icon.m).foregroundStyle(Theme.graphite)
+        case .jot: AssistantRing.colorIcon(size: Theme.Icon.m)
         case .page(let page): PageIconView(page.icon, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .newPage: GlyphIcon(.plus, size: Theme.Icon.m).foregroundStyle(Theme.accent)
         }

@@ -168,7 +168,7 @@ struct SidebarView: View {
                                 }
                             } icon: {
                                 SidebarInkIcon(paint: .peach, isOpen: appModel.isAssistantPresented) {
-                                    AssistantRing.image(size: Theme.Icon.m)
+                                    AssistantRing.colorIcon(size: Theme.Icon.m)
                                 }
                             }
                         }

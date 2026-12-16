@@ -206,10 +206,11 @@ struct ImportPagesSheet: View {
 
     private func failed(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            // The ring, opened: something stopped.
-            AssistantRing(.stopped, size: 52)
-                .foregroundStyle(Theme.ink)
-            .padding(.bottom, Theme.Space.xs)
+            Image(systemName: "exclamationmark.circle")
+                .font(.system(size: 44, weight: .light))
+                .foregroundStyle(Theme.graphite)
+                .padding(.bottom, Theme.Space.xs)
+                .accessibilityHidden(true)
             Text("That didn't work")
                 .jfText(.heading1)
                 .foregroundStyle(Theme.ink)

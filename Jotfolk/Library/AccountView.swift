@@ -83,7 +83,7 @@ struct AccountView: View {
                     AccountGroup("Assistant and Your Data") {
                         Button { showsJotSettings = true } label: {
                             AccountRow(title: Text("Assistant"), subtitle: Text("Conversations and usage"), opens: true) {
-                                AccountBadge(.peach) { AssistantRing.image(size: Theme.Icon.m) }
+                                AccountBadge(.message, .peach)
                             }
                         }
                         .buttonStyle(.pressableRow)
