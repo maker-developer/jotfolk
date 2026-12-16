@@ -15,7 +15,7 @@ struct CreateSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var path: [Step] = CreateSheet.debugStep.map { [$0] } ?? []
+    @State private var path: [Step]
     /// Screenshots: a form already open (`-create todo` or `-create reminder`).
     static var debugStep: Step?
     @State private var showsImport = false
@@ -25,6 +25,11 @@ struct CreateSheet: View {
     @State private var chosen: String?
 
     enum Step: Hashable { case todo(withReminder: Bool) }
+
+    /// Opened at the menu, or straight at a form (Today's New Task and New Reminder).
+    init(start: Step? = nil) {
+        _path = State(initialValue: (start ?? CreateSheet.debugStep).map { [$0] } ?? [])
+    }
 
     /// The headings the rows sit under.
     enum Group: CaseIterable {

@@ -39,6 +39,12 @@ enum ReminderFormat {
     static func glyph(for block: Block) -> Glyph {
         block.isAlarm && AlarmRinger.isAvailable ? .clock : .bellClassic
     }
+
+    /// The same, as an outline Apple symbol: an alarm clock or a bell.
+    @MainActor
+    static func symbol(for block: Block) -> String {
+        block.isAlarm && AlarmRinger.isAvailable ? "alarm" : "bell"
+    }
 }
 
 /// The quick reminder choices, shared by the editor's More menu and the chip's menu.
