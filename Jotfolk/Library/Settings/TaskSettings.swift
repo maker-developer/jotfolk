@@ -50,7 +50,7 @@ enum DayLine {
         case 12..<15: "Around midday, between one thing and another."
         case 15..<19: "In the afternoon, while there’s still time."
         case 19..<23: "In the evening, to close the day."
-        default: "At night. Jot will be awake."
+        default: "At night. The assistant will be awake."
         }
     }
 }

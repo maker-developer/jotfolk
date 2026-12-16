@@ -20,17 +20,17 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .empty:
-            String(localized: "Jot's answer came back empty. Try again.")
+            String(localized: "The answer came back empty. Try again.")
         case .wrongLanguage:
-            String(localized: "Jot answered in another language. Try again.")
+            String(localized: "The answer came in another language. Try again.")
         case .offline:
-            String(localized: "Jot needs an internet connection.")
+            String(localized: "The assistant needs an internet connection.")
         case .allowanceUsed:
-            String(localized: "You've used today's Jot allowance. It renews at \(Self.nextUTCMidnight).")
+            String(localized: "You've used today's assistant allowance. It renews at \(Self.nextUTCMidnight).")
         case .unavailable:
-            String(localized: "Jot isn't available right now. Try again in a minute.")
+            String(localized: "The assistant isn't available right now. Try again in a minute.")
         case .tooLong:
-            String(localized: "This conversation is too long for Jot. Start a new one.")
+            String(localized: "This conversation is too long. Start a new one.")
         case .server(let message):
             message
         }

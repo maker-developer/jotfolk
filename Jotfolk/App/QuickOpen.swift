@@ -241,7 +241,7 @@ struct QuickOpen: View {
         case .place(.today): GlyphIcon(.calendarCheck, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .place(.trash): GlyphIcon(.trash, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .place(.page): GlyphIcon(.file, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
-        case .jot: JotCat.image(size: Theme.Icon.m)
+        case .jot: AssistantRing.image(size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .page(let page): PageIconView(page.icon, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .newPage: GlyphIcon(.plus, size: Theme.Icon.m).foregroundStyle(Theme.accent)
         }
@@ -253,7 +253,7 @@ struct QuickOpen: View {
         case .place(.today): String(localized: "Today")
         case .place(.trash): String(localized: "Trash")
         case .place(.page): ""
-        case .jot: "Jot"
+        case .jot: String(localized: "Assistant")
         case .page(let page): page.displayTitle
         case .newPage(let title): String(localized: "New Page “\(title)”")
         }

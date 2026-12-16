@@ -143,6 +143,14 @@ struct RootView: View {
             }
             #endif
         }
+        #if DEBUG
+        // `-ringGallery`: every state of the assistant's ring, large, for design review.
+        .overlay {
+            if ProcessInfo.processInfo.arguments.contains("-ringGallery") {
+                RingGallery()
+            }
+        }
+        #endif
         .onChange(of: usesTabs) { appModel.usesTabs = usesTabs }
         .onChange(of: appModel.pendingPageID) { openPendingPage() }
         // A link to a shared page (jotfolk://share/<token>): join it and open it.
@@ -211,7 +219,7 @@ private struct AppSplitView: View {
                                 columns = columns == .detailOnly ? .all : .detailOnly
                             }
                         } label: {
-                            Glyph.sidebar.image(size: Theme.Icon.l, weight: GlyphStroke.bar)
+                            Image(systemName: "sidebar.left")
                         }
                         .tint(Theme.ink)
                         .accessibilityLabel(columns == .detailOnly ? Text("Show Sidebar") : Text("Hide Sidebar"))
@@ -220,14 +228,14 @@ private struct AppSplitView: View {
                     // Back and forward through the places this window has shown (⌘[ ⌘]).
                     ToolbarItemGroup(placement: .navigation) {
                         Button { appModel.goBack() } label: {
-                            Glyph.chevronLeft.image(size: Theme.Icon.l, weight: GlyphStroke.bar)
+                            Image(systemName: "chevron.left")
                         }
                         .tint(Theme.ink)
                         .disabled(!appModel.canGoBack)
                         .help(Text("Back"))
                         .accessibilityLabel(Text("Back"))
                         Button { appModel.goForward() } label: {
-                            Glyph.chevronRight.image(size: Theme.Icon.l, weight: GlyphStroke.bar)
+                            Image(systemName: "chevron.right")
                         }
                         .tint(Theme.ink)
                         .disabled(!appModel.canGoForward)
@@ -248,26 +256,42 @@ private struct AppSplitView: View {
 // MARK: - iPhone
 
 #if os(iOS)
-/// Home, Today, Pages (with search) and Jot, each with its own stack. Jot's tab lists the
-/// conversations; one opens full screen. New pages start from + at the top.
+/// The bar along the bottom: Home, Today, Pages and Jot together, and + (a new page)
+/// apart at its end. Each place has its own stack. The icons are Apple's own, in
+/// outline even when open.
 private struct AppTabs: View {
     @Environment(AppModel.self) private var appModel
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var homeZoom
-    /// Each tab's icon in its own ink when open (TabInk.swift).
-    @State private var ink = TabInk()
+
+    /// The + : a new page, opened on the tab in front (Home when Jot is in front).
+    private var selection: Binding<AppTab> {
+        Binding(get: { appModel.tab }, set: { tab in
+            guard tab == .create else {
+                appModel.tab = tab
+                return
+            }
+            if appModel.tab == .jot { appModel.tab = .home }
+            appModel.newPageRequest += 1
+        })
+    }
+
+    /// The + stands apart in the system's prominent style where there is one.
+    private var createRole: TabRole? {
+        if #available(iOS 27.0, *) { .prominent } else { nil }
+    }
 
     var body: some View {
         @Bindable var appModel = appModel
-        TabView(selection: $appModel.tab) {
+        TabView(selection: selection) {
             Tab(value: AppTab.home) {
                 NavigationStack(path: $appModel.homePath) {
                     HomeView().withRoutes()
                 }
                 .environment(\.pageZoom, homeZoom)
             } label: {
-                Label { Text("Home") } icon: { ink.icon(for: .home, current: appModel.tab, dark: colorScheme == .dark) }
+                // Apple Music's house, in outline (HomeTabIcon).
+                HomeTabIcon.image(size: 27, weight: 1.5)
+                    .accessibilityLabel(Text("Home"))
             }
 
             Tab(value: AppTab.today) {
@@ -275,7 +299,7 @@ private struct AppTabs: View {
                     TodayView().withRoutes()
                 }
             } label: {
-                Label { Text("Today") } icon: { ink.icon(for: .today, current: appModel.tab, dark: colorScheme == .dark) }
+                OutlineTabLabel("Today", symbol: "calendar")
             }
 
             Tab(value: AppTab.pages) {
@@ -283,7 +307,7 @@ private struct AppTabs: View {
                     SidebarView(mode: .tab).withRoutes()
                 }
             } label: {
-                Label { Text("Pages") } icon: { ink.icon(for: .pages, current: appModel.tab, dark: colorScheme == .dark) }
+                OutlineTabLabel("Pages", symbol: "doc.text")
             }
 
             Tab(value: AppTab.jot) {
@@ -291,13 +315,42 @@ private struct AppTabs: View {
                     JotChatsView().withRoutes()
                 }
             } label: {
-                Label { Text("Jot") } icon: { ink.icon(for: .jot, current: appModel.tab, dark: colorScheme == .dark) }
+                // The assistant's ring, on the symbols' grid and at their line weight.
+                AssistantRing.image(size: 27, weight: 1.5)
+                    .accessibilityLabel(Text("Assistant"))
+            }
+
+            Tab(value: AppTab.create, role: createRole) {
+                Color.clear
+            } label: {
+                OutlineTabLabel("New Page", symbol: "plus")
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .onChange(of: appModel.tab, initial: true) { _, tab in
-            ink.play(tab, animated: !reduceMotion)
+    }
+}
+
+/// A tab's Apple icon, with its name for VoiceOver. The icon goes in as a plain image, so the bar keeps it in
+/// outline instead of filling it when its tab is open.
+private struct OutlineTabLabel: View {
+    let title: LocalizedStringKey
+    let symbol: String
+
+    init(_ title: LocalizedStringKey, symbol: String) {
+        self.title = title
+        self.symbol = symbol
+    }
+
+    // Icons only: the name is for VoiceOver, not shown under the icon.
+    var body: some View {
+        icon.accessibilityLabel(Text(title))
+    }
+
+    private var icon: Image {
+        if let image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(weight: .regular)) {
+            return Image(uiImage: image.withRenderingMode(.alwaysTemplate))
         }
+        return Image(systemName: symbol)
     }
 }
 #endif

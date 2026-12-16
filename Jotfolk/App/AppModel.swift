@@ -10,12 +10,14 @@ enum SidebarItem: Hashable {
     case page(UUID)
 }
 
-/// The iPhone tabs.
+/// The iPhone tabs. `create` is the + at the bar's end: it makes a page and is never the
+/// open tab.
 enum AppTab: Hashable {
     case home
     case today
     case pages
     case jot
+    case create
 }
 
 /// A screen pushed onto a tab's navigation stack on iPhone.
@@ -213,6 +215,7 @@ final class AppModel {
             case .today: todayPath
             case .pages: pagesPath
             case .jot: jotPath
+            case .create: []
             }
         }
         set {
@@ -221,6 +224,7 @@ final class AppModel {
             case .today: todayPath = newValue
             case .pages: pagesPath = newValue
             case .jot: jotPath = newValue
+            case .create: break
             }
         }
     }

@@ -105,8 +105,11 @@ struct HomeView: View {
                 }
                 .accessibilityLabel(Text("Notifications"))
                 .accessibilityValue(Text("\(NotificationBadge.count(todos: openTodos))"))
-                InkPlusButton(title: "New Page") {
-                    appModel.newPageRequest += 1
+                // On iPhone the + lives in the tab bar; iPad and Mac keep it here.
+                if !appModel.usesTabs {
+                    InkPlusButton(title: "New Page") {
+                        appModel.newPageRequest += 1
+                    }
                 }
             }
         }
@@ -157,7 +160,7 @@ struct HomeView: View {
                 }
                 .buttonStyle(.pressable)
                 .foregroundStyle(Theme.accent)
-                .accessibilityLabel(Text("Jot"))
+                .accessibilityLabel(Text("Save"))
             }
         }
         .padding(.horizontal, Theme.Space.l)

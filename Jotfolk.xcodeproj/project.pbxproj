@@ -228,8 +228,8 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Jotfolk;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Jotfolk uses the camera to add photos of the board, slides or documents to your pages.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate a message to Jot.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Jotfolk turns what you dictate to Jot into text.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate a message to the assistant.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Jotfolk turns what you dictate to the assistant into text.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Jotfolk";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -277,8 +277,8 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Jotfolk;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Jotfolk uses the camera to add photos of the board, slides or documents to your pages.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate a message to Jot.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Jotfolk turns what you dictate to Jot into text.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate a message to the assistant.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Jotfolk turns what you dictate to the assistant into text.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Jotfolk";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;

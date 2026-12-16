@@ -236,7 +236,7 @@ struct DueDatePicker: View {
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
+                        Button(role: .close) { dismiss() }
                             .accessibilityLabel(Text("Cancel"))
                     }
                     ToolbarItem(placement: .confirmationAction) {
@@ -284,7 +284,7 @@ struct ReminderPicker: View {
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
+                        Button(role: .close) { dismiss() }
                             .accessibilityLabel(Text("Cancel"))
                     }
                     ToolbarItem(placement: .confirmationAction) {

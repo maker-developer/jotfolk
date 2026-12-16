@@ -32,7 +32,7 @@ struct DeleteAccountSheet: View {
                                 .jfText(.heading1)
                                 .foregroundStyle(Theme.ink)
                                 .accessibilityAddTraits(.isHeader)
-                            Text("This deletes your account and everything in it: your pages, Jot's conversations and your templates. It can't be undone.")
+                            Text("This deletes your account and everything in it: your pages, your conversations with the assistant and your templates. It can't be undone.")
                                 .font(.jfBody)
                                 .foregroundStyle(Theme.ink2)
                                 .fixedSize(horizontal: false, vertical: true)

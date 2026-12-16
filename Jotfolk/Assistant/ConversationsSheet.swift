@@ -26,9 +26,9 @@ struct ConversationsSheet: View {
             Group {
                 if assistant.conversations.isEmpty {
                     ContentUnavailableView {
-                        Label { Text("No conversations yet") } icon: { JotCat.image(size: 40) }
+                        Label { Text("No conversations yet") } icon: { AssistantRing.image(size: 40) }
                     } description: {
-                        Text("Your conversations with Jot stay on this device.")
+                        Text("Your conversations stay on this device.")
                     }
                 } else if shown.isEmpty {
                     ContentUnavailableView.search(text: query)
@@ -53,7 +53,7 @@ struct ConversationsSheet: View {
                                 }
                         }
                         if query.isEmpty {
-                            Text("Your conversations with Jot stay on this device.")
+                            Text("Your conversations stay on this device.")
                                 .font(.jfLabel)
                                 .foregroundStyle(Theme.graphite)
                                 .listRowBackground(Color.clear)

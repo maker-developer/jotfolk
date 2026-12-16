@@ -44,13 +44,13 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Jotfolk uses the microphone when you dictate a message to Jot."
+            "value": "Jotfolk uses the microphone when you dictate a message to the assistant."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jotfolk usa el micrófono cuando le dictas un mensaje a Jot."
+            "value": "Jotfolk usa el micrófono cuando le dictas un mensaje al asistente."
           }
         }
       }
@@ -62,13 +62,13 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Jotfolk turns what you dictate to Jot into text."
+            "value": "Jotfolk turns what you dictate to the assistant into text."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jotfolk convierte en texto lo que le dictas a Jot."
+            "value": "Jotfolk convierte en texto lo que le dictas al asistente."
           }
         }
       }

@@ -565,7 +565,7 @@ struct PageView: View {
                 }
                 }
             } label: {
-                Label("More", glyph: .moreHorizontal, weight: GlyphStroke.bar)
+                Label("More", systemImage: "ellipsis")
             }
             // In ink, like the back button: the bar's blue is kept for what is active.
             .tint(Theme.ink)

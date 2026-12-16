@@ -213,7 +213,7 @@ struct JotThinking: View {
             .frame(height: 22, alignment: .leading)
             .padding(.leading, 1)
             .accessibilityElement()
-            .accessibilityLabel(Text("Jot is answering…"))
+            .accessibilityLabel(Text("Answering…"))
     }
 }
 
@@ -234,10 +234,8 @@ struct JotMark: View {
 
     var body: some View {
         ZStack {
-            InkPatch(paint: .peach, variant: 1, pooled: false, strength: 0.9)
-                .scaleEffect(bloom)
-                .opacity(Double(min(1, bloom * 1.4)))
-            JotCat(mood: mood, size: 13, isAnimated: mood != .idle && !reduceMotion)
+            // The assistant's ring, alone: no paint behind it, no face.
+            AssistantRing(AssistantRing.State(mood), size: 18, isAnimated: mood != .idle && !reduceMotion)
                 .foregroundStyle(Theme.ink)
         }
         .frame(width: 22, height: 22)

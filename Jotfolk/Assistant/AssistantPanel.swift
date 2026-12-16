@@ -432,7 +432,7 @@ struct AssistantPanel: View {
         }
     }
 
-    /// The conversation's name (or "Jot"), and below it what Jot is doing while it works, like
+    /// The conversation's name (or "Assistant"), and below it what the assistant is doing while it works, like
     /// "typing…" under a contact's name. The capsule grows to make room and shrinks back.
     private var nameCapsule: some View {
         VStack(spacing: 1) {
@@ -442,7 +442,7 @@ struct AssistantPanel: View {
                         .foregroundStyle(Theme.accent)
                         .transition(AnyTransition.scale.combined(with: .opacity).jfMotion())
                 }
-                Text(assistant.conversationTitle ?? "Jot")
+                Text(assistant.conversationTitle ?? String(localized: "Assistant"))
                     .font(.jfSecondary.weight(.semibold))
                     .foregroundStyle(Theme.ink)
                     .contentTransition(.opacity)
@@ -501,8 +501,9 @@ struct AssistantPanel: View {
                 }
             }
         } label: {
-            GlyphIcon(.moreHorizontal, size: Theme.Icon.l, weight: GlyphStroke.bar)
-                .foregroundStyle(Theme.ink2)
+            Image(systemName: "ellipsis")
+                .font(.body.weight(.medium))
+                .foregroundStyle(Theme.ink)
                 .frame(width: Theme.Control.large, height: Theme.Control.large)
                 .contentShape(.circle)
                 .glassEffect(.regular.interactive(), in: .circle)
@@ -523,21 +524,26 @@ struct AssistantPanel: View {
 
     private func headerButton(glyph: Glyph, label: LocalizedStringResource, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Group {
-                // A + makes something new: the same painted + as every top bar's.
-                if glyph == .plus {
-                    InkPlusMark()
-                } else {
-                    GlyphIcon(glyph, size: Theme.Icon.l, weight: GlyphStroke.bar)
-                        .foregroundStyle(Theme.ink2)
-                }
-            }
+            // Apple's own icons, at the bar's size, like every top bar.
+            Image(systemName: Self.systemSymbol(for: glyph))
+                .font(.body.weight(.medium))
+                .foregroundStyle(Theme.ink)
                 .frame(width: Theme.Control.large, height: Theme.Control.large)
                 .contentShape(.circle)
                 .glassEffect(.regular.interactive(), in: .circle)
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(Text(label))
+    }
+
+    private static func systemSymbol(for glyph: Glyph) -> String {
+        switch glyph {
+        case .chevronLeft: "chevron.left"
+        case .chevronDown: "chevron.down"
+        case .close: "xmark"
+        case .plus: "plus"
+        default: "ellipsis"
+        }
     }
 
     private func startNewConversation() {
@@ -755,10 +761,10 @@ struct AssistantPanel: View {
     private var fieldPrompt: LocalizedStringKey {
         switch assistant.openRequest {
         case .question: "Or write your answer"
-        case .permission: "Or tell Jot something else"
+        case .permission: "Or ask for something else"
         case .quiz: "Or write to end the quiz"
-        case .review: "Or tell Jot something else"
-        case nil: "Ask Jot"
+        case .review: "Or ask for something else"
+        case nil: "Ask anything"
         }
     }
 
@@ -880,7 +886,7 @@ struct AssistantPanel: View {
         }
         .jfFeedback(.jfSelect, trigger: usesPage)
         .accessibilityLabel(Text(page.displayTitle))
-        .accessibilityValue(usesPage ? Text("Jot reads it") : Text("Off"))
+        .accessibilityValue(usesPage ? Text("Read by the assistant") : Text("Off"))
     }
 
     /// Dictation: a microphone at rest; while listening, bars that move with your voice.
@@ -1175,7 +1181,7 @@ private struct MessageView: View, Equatable {
             }
             if message.wasCut {
                 Label {
-                    Text("Jot cut this answer short because it started repeating itself.")
+                    Text("This answer was cut short because it started repeating itself.")
                 } icon: {
                     GlyphIcon(.sparkle, size: Theme.Icon.s)
                 }
@@ -2290,10 +2296,11 @@ private struct JotGreeting: View {
     var body: some View {
         VStack(spacing: Theme.Space.xxs) {
             // Its face shows what it is doing, like everywhere else Jot appears.
-            JotCat(mood: mood, size: Theme.Control.touch)
-                .padding(.bottom, Theme.Space.s)
+            AssistantRing(AssistantRing.State(mood), size: 64)
+                .foregroundStyle(Theme.ink)
+                .padding(.bottom, Theme.Space.m)
                 .accessibilityHidden(true)
-            Text(mood == .sleeping ? LocalizedStringKey("Jot is napping") : LocalizedStringKey("Hi, I'm Jot"))
+            Text(mood == .sleeping ? LocalizedStringKey("Resting") : LocalizedStringKey("How can I help?"))
                 .jfText(.heading3)
                 .foregroundStyle(Theme.ink)
                 .contentTransition(.opacity)

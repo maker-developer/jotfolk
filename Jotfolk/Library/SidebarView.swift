@@ -160,7 +160,7 @@ struct SidebarView: View {
                         } label: {
                             Label {
                                 HStack {
-                                    Text("Jot")
+                                    Text("Assistant")
                                     Spacer(minLength: Theme.Space.s)
                                     Text(verbatim: "⌘J")
                                         .font(.jfLabel)
@@ -168,7 +168,7 @@ struct SidebarView: View {
                                 }
                             } icon: {
                                 SidebarInkIcon(paint: .peach, isOpen: appModel.isAssistantPresented) {
-                                    JotCat.image(size: Theme.Icon.m)
+                                    AssistantRing.image(size: Theme.Icon.m)
                                 }
                             }
                         }

@@ -114,7 +114,7 @@ struct PDFScreen: View {
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
+                        Button(role: .close) { dismiss() }
                             .accessibilityLabel(Text("Done"))
                     }
                     #if os(iOS)
@@ -122,7 +122,7 @@ struct PDFScreen: View {
                         Button {
                             isWriting.toggle()
                         } label: {
-                            Label(isWriting ? "Done Writing" : "Write", glyph: .penNib, weight: GlyphStroke.bar)
+                            Label(isWriting ? "Done Writing" : "Write", systemImage: "pencil.tip")
                         }
                         .tint(isWriting ? Theme.accent : Theme.ink)
                     }

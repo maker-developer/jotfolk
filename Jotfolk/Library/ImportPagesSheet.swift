@@ -65,7 +65,7 @@ struct ImportPagesSheet: View {
                     if isBusy {
                         Button("Stop") { work?.cancel() }
                     } else {
-                        Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
+                        Button(role: .close) { dismiss() }
                             .accessibilityLabel(Text("Close"))
                     }
                 }
@@ -206,10 +206,9 @@ struct ImportPagesSheet: View {
 
     private func failed(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            // The cat, a little sad, on a dab of peach like its badge in Account. No splash.
-            InkMark(.peach, splashes: false) {
-                JotCat(mood: .sad, size: 64)
-            }
+            // The ring, opened: something stopped.
+            AssistantRing(.stopped, size: 52)
+                .foregroundStyle(Theme.ink)
             .padding(.bottom, Theme.Space.xs)
             Text("That didn't work")
                 .jfText(.heading1)

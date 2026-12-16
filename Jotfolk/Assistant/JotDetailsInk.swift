@@ -232,7 +232,7 @@ struct JotInkPortrait: View {
                     .opacity(Double(min(1, fall * 4)))
             }
 
-            JotCat(mood: landed ? .happy : .idle, size: size * 0.52)
+            AssistantRing(landed ? .done : .idle, size: size * 0.52)
                 .foregroundStyle(Theme.ink)
                 .scaleEffect(x: 1 + 0.10 * spring, y: 1 - 0.14 * spring, anchor: .bottom)
         }

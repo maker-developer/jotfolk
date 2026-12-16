@@ -80,10 +80,10 @@ struct AccountView: View {
                     }
                     .jfArrival(2)
 
-                    AccountGroup("Jot and Your Data") {
+                    AccountGroup("Assistant and Your Data") {
                         Button { showsJotSettings = true } label: {
-                            AccountRow(title: Text(verbatim: "Jot"), subtitle: Text("Conversations and usage"), opens: true) {
-                                AccountBadge(.peach) { JotCat.image(size: Theme.Icon.m) }
+                            AccountRow(title: Text("Assistant"), subtitle: Text("Conversations and usage"), opens: true) {
+                                AccountBadge(.peach) { AssistantRing.image(size: Theme.Icon.m) }
                             }
                         }
                         .buttonStyle(.pressableRow)
@@ -158,7 +158,7 @@ struct AccountView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Glyph.chevronDown.image(size: Theme.Icon.l, weight: GlyphStroke.bar) }
+                    Button(role: .close) { dismiss() }
                         .accessibilityLabel(Text("Close"))
                 }
             }

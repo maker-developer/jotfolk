@@ -31,31 +31,11 @@ struct InkBellButton: View {
             if !reduceMotion { rings += 1 }
             action()
         } label: {
-            GlyphIcon(.bellClassic, size: Theme.Icon.l, weight: GlyphStroke.bar)
-                // Lines in ink on a patch of Home's honey, like the open tab's icon, instead of
-                // the bar's blue tint.
-                .foregroundStyle(Theme.ink)
-                .background { BellPaint().allowsHitTesting(false) }
-                // The bell hangs from its loop, so it swings from there.
-                .keyframeAnimator(initialValue: 0.0, trigger: rings) { bell, angle in
-                    bell.rotationEffect(.degrees(angle), anchor: UnitPoint(x: 0.5, y: 3.0 / 24))
-                } keyframes: { _ in
-                    KeyframeTrack {
-                        CubicKeyframe(-16, duration: 0.09)
-                        CubicKeyframe(12, duration: 0.12)
-                        CubicKeyframe(-7, duration: 0.12)
-                        CubicKeyframe(3, duration: 0.11)
-                        SpringKeyframe(0, duration: 0.2)
-                    }
-                }
-                .overlay(alignment: .topTrailing) {
-                    if hasNews {
-                        NewsDrop(trigger: drops)
-                            .offset(x: 3, y: -2)
-                            .transition(.scale(scale: 0.2).combined(with: .opacity))
-                    }
-                }
-                .animation(Theme.Motion.quick, value: hasNews)
+            // Apple's own bell at the bar's size; with something new, the bell with its badge.
+            // It gives a small wiggle when tapped or when something comes in.
+            Image(systemName: hasNews ? "bell.badge" : "bell")
+                .symbolEffect(.wiggle, value: rings)
+                .contentTransition(.symbolEffect(.replace))
         }
         .onAppear {
             // Home opening with something already new: the drop falls once.
@@ -174,57 +154,13 @@ struct InkPlusButton: View {
     var paint: InkPaint = .sky
     let action: () -> Void
 
-    @State private var taps = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private struct Turn {
-        var angle: Double = 0
-        var dab: CGFloat = 0.3
-        var wet: Double = 0
-    }
-
+    // Apple's own plus, at the bar's size.
     var body: some View {
-        Button {
-            if !reduceMotion { taps += 1 }
-            action()
-        } label: {
-            // Only the + in the bar: given a drawn icon in a label, the bar shows the words
-            // instead. VoiceOver and the pointer's tip still say what it does.
-            mark
+        Button(action: action) {
+            Image(systemName: "plus")
         }
         .accessibilityLabel(Text(title))
         .help(Text(title))
-    }
-
-    private var mark: some View {
-        InkPlusMark()
-            .keyframeAnimator(initialValue: Turn(), trigger: taps) { plus, turn in
-                plus
-                    .rotationEffect(.degrees(turn.angle))
-                    .background {
-                        InkBlob(variant: 2)
-                            .fill(paint.fill)
-                            .overlay { InkBlob(variant: 2).stroke(paint.rim.opacity(0.5), lineWidth: 1) }
-                            .frame(width: 30, height: 30)
-                            .scaleEffect(turn.dab)
-                            .opacity(turn.wet)
-                            .allowsHitTesting(false)
-                    }
-            } keyframes: { _ in
-                // A + looks the same a quarter turn on, so it can end there.
-                KeyframeTrack(\.angle) {
-                    CubicKeyframe(100, duration: 0.27)
-                    SpringKeyframe(90, duration: 0.2)
-                }
-                KeyframeTrack(\.dab) {
-                    CubicKeyframe(1.15, duration: 0.2)
-                    CubicKeyframe(1.25, duration: 0.4)
-                }
-                KeyframeTrack(\.wet) {
-                    CubicKeyframe(0.9, duration: 0.2)
-                    CubicKeyframe(0, duration: 0.4)
-                }
-            }
     }
 }
 

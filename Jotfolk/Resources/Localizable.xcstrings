@@ -391,16 +391,6 @@
         }
       }
     },
-    "Jot": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot"
-          }
-        }
-      }
-    },
     "Jot something down…": {
       "localizations": {
         "es": {
@@ -2817,16 +2807,6 @@
         }
       }
     },
-    "Ask Jot": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pregúntale a Jot"
-          }
-        }
-      }
-    },
     "New": {
       "localizations": {
         "es": {
@@ -2843,16 +2823,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nueva conversación"
-          }
-        }
-      }
-    },
-    "Jot Options": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opciones de Jot"
           }
         }
       }
@@ -3327,16 +3297,6 @@
         }
       }
     },
-    "Your conversations with Jot stay on this device.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus conversaciones con Jot se guardan solo en este dispositivo."
-          }
-        }
-      }
-    },
     "contains": {
       "localizations": {
         "es": {
@@ -3603,16 +3563,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Guardar"
-          }
-        }
-      }
-    },
-    "Jot needs an internet connection.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot necesita conexión a internet."
           }
         }
       }
@@ -3917,36 +3867,6 @@
         }
       }
     },
-    "Jot's Moods": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Caras de Jot"
-          }
-        }
-      }
-    },
-    "Jot is napping": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot está durmiendo"
-          }
-        }
-      }
-    },
-    "Hi, I'm Jot": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hola, soy Jot"
-          }
-        }
-      }
-    },
     "I find things in your notes, make pages and set to-dos.": {
       "localizations": {
         "es": {
@@ -4237,16 +4157,6 @@
         }
       }
     },
-    "Jot Settings": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajustes de Jot"
-          }
-        }
-      }
-    },
     "Looks around, with its spark, while it thinks.": {
       "localizations": {
         "es": {
@@ -4467,16 +4377,6 @@
         }
       }
     },
-    "Or tell Jot something else": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O dile otra cosa a Jot"
-          }
-        }
-      }
-    },
     "Moved “%@” to the Trash": {
       "localizations": {
         "es": {
@@ -4583,16 +4483,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Permitir siempre"
-          }
-        }
-      }
-    },
-    "Jot won't ask again for this kind of change in this conversation.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot no volverá a preguntar por este tipo de cambio en esta conversación."
           }
         }
       }
@@ -5309,16 +5199,6 @@
         }
       }
     },
-    "Jot cut this answer short because it started repeating itself.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot cortó esta respuesta porque empezó a repetirse."
-          }
-        }
-      }
-    },
     "Fix Markdown Formatting": {
       "localizations": {
         "es": {
@@ -5609,36 +5489,6 @@
         }
       }
     },
-    "Jot isn't available right now. Try again in a minute.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot no está disponible ahora mismo. Vuelve a probar en un minuto."
-          }
-        }
-      }
-    },
-    "You've used today's Jot allowance. It renews at %@.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ya usaste el margen de Jot de hoy. Se renueva a las %@."
-          }
-        }
-      }
-    },
-    "This conversation is too long for Jot. Start a new one.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esta conversación es demasiado larga para Jot. Empieza una nueva."
-          }
-        }
-      }
-    },
     "Left Today": {
       "localizations": {
         "es": {
@@ -5799,42 +5649,12 @@
         }
       }
     },
-    "Jot's answer came back empty. Try again.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La respuesta de Jot llegó vacía. Inténtalo de nuevo."
-          }
-        }
-      }
-    },
-    "Jot answered in another language. Try again.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot respondió en otro idioma. Inténtalo de nuevo."
-          }
-        }
-      }
-    },
     "Dozes off when nothing happens for a while.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Se queda dormido cuando no pasa nada durante un rato."
-          }
-        }
-      }
-    },
-    "Tokens are what Jot reads (your notes and the conversation) and what it writes, thinking included. Counted on this device only.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los tokens son lo que Jot lee (tus notas y la conversación) y lo que escribe, incluido lo que piensa. Se cuentan solo en este dispositivo."
           }
         }
       }
@@ -6129,16 +5949,6 @@
         }
       }
     },
-    "This deletes your account and everything in it: your pages, Jot's conversations and your templates. It can't be undone.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esto elimina tu cuenta y todo lo que contiene: tus páginas, las conversaciones con Jot y tus plantillas. No se puede deshacer."
-          }
-        }
-      }
-    },
     "Version from another edit made at the same time.": {
       "localizations": {
         "es": {
@@ -6299,16 +6109,6 @@
         }
       }
     },
-    "Jot reads it": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot la lee"
-          }
-        }
-      }
-    },
     "Pinned": {
       "localizations": {
         "es": {
@@ -6335,16 +6135,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dictar"
-          }
-        }
-      }
-    },
-    "Choose a Page for Jot": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elegir una página para Jot"
           }
         }
       }
@@ -7995,16 +7785,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pregunta por tus páginas, planifica tu semana o estudia un tema."
-          }
-        }
-      }
-    },
-    "Jot is answering…": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot está respondiendo…"
           }
         }
       }
@@ -10559,16 +10339,6 @@
         }
       }
     },
-    "At night. Jot will be awake.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De madrugada. Jot estará despierto."
-          }
-        }
-      }
-    },
     "Bring In": {
       "localizations": {
         "es": {
@@ -10585,16 +10355,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Los calendarios, las líneas de tiempo y los selectores de fecha empiezan la semana este día."
-          }
-        }
-      }
-    },
-    "Checking off a task, Jot answering, a new page.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Al completar una tarea, cuando Jot responde, una página nueva."
           }
         }
       }
@@ -10775,36 +10535,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "En tu cuenta"
-          }
-        }
-      }
-    },
-    "Jot and Your Data": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot y tus datos"
-          }
-        }
-      }
-    },
-    "Jot Answers": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot responde"
-          }
-        }
-      }
-    },
-    "Jot Wakes Up": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot se despierta"
           }
         }
       }
@@ -11525,6 +11255,266 @@
           "stringUnit": {
             "state": "translated",
             "value": "Inicia sesión para ver tus ajustes"
+          }
+        }
+      }
+    },
+    "Assistant": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asistente"
+          }
+        }
+      }
+    },
+    "Ask anything": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta lo que quieras"
+          }
+        }
+      }
+    },
+    "Assistant Options": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opciones del asistente"
+          }
+        }
+      }
+    },
+    "Your conversations stay on this device.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus conversaciones se guardan solo en este dispositivo."
+          }
+        }
+      }
+    },
+    "The assistant needs an internet connection.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El asistente necesita conexión a internet."
+          }
+        }
+      }
+    },
+    "Assistant States": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estados del asistente"
+          }
+        }
+      }
+    },
+    "Resting": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En reposo"
+          }
+        }
+      }
+    },
+    "How can I help?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿En qué te ayudo?"
+          }
+        }
+      }
+    },
+    "Assistant Settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes del asistente"
+          }
+        }
+      }
+    },
+    "Or ask for something else": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O pide otra cosa"
+          }
+        }
+      }
+    },
+    "It won't ask again for this kind of change in this conversation.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No volverá a preguntar por este tipo de cambio en esta conversación."
+          }
+        }
+      }
+    },
+    "This answer was cut short because it started repeating itself.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta respuesta se cortó porque empezó a repetirse."
+          }
+        }
+      }
+    },
+    "The assistant isn't available right now. Try again in a minute.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El asistente no está disponible ahora mismo. Vuelve a probar en un minuto."
+          }
+        }
+      }
+    },
+    "You've used today's assistant allowance. It renews at %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya usaste el margen del asistente de hoy. Se renueva a las %@."
+          }
+        }
+      }
+    },
+    "This conversation is too long. Start a new one.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta conversación es demasiado larga. Empieza una nueva."
+          }
+        }
+      }
+    },
+    "The answer came back empty. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La respuesta llegó vacía. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "The answer came in another language. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La respuesta llegó en otro idioma. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Tokens are what the assistant reads (your notes and the conversation) and what it writes, thinking included. Counted on this device only.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los tokens son lo que el asistente lee (tus notas y la conversación) y lo que escribe, incluido lo que piensa. Se cuentan solo en este dispositivo."
+          }
+        }
+      }
+    },
+    "This deletes your account and everything in it: your pages, your conversations with the assistant and your templates. It can't be undone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esto elimina tu cuenta y todo lo que contiene: tus páginas, tus conversaciones con el asistente y tus plantillas. No se puede deshacer."
+          }
+        }
+      }
+    },
+    "Read by the assistant": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La lee el asistente"
+          }
+        }
+      }
+    },
+    "Answering…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Respondiendo…"
+          }
+        }
+      }
+    },
+    "At night. The assistant will be awake.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De madrugada. El asistente estará despierto."
+          }
+        }
+      }
+    },
+    "Checking off a task, an answer arriving, a new page.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al completar una tarea, al llegar una respuesta, una página nueva."
+          }
+        }
+      }
+    },
+    "Assistant and Your Data": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asistente y tus datos"
+          }
+        }
+      }
+    },
+    "An Answer Arrives": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llega una respuesta"
+          }
+        }
+      }
+    },
+    "The Assistant Wakes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El asistente se activa"
           }
         }
       }

@@ -167,7 +167,7 @@ struct ChatLine: View {
                     ChatTime(date: conversation.updatedAt, dayIsShown: dayIsShown)
                 }
                 if isLive {
-                    Text("Jot is answering…")
+                    Text("Answering…")
                         .font(.jfSecondary)
                         .foregroundStyle(InkPaint.peach.deep)
                         .lineLimit(1)

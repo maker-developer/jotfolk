@@ -42,15 +42,13 @@ struct JotDetailsSheet: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Theme.page)
-            .navigationTitle(Text(showsConversation ? "Details" : "Jot"))
+            .navigationTitle(Text(showsConversation ? "Details" : "Assistant"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: {
-                        Label("Done", glyph: .chevronDown, weight: GlyphStroke.bar)
-                    }
+                    Button(role: .close) { dismiss() }
                 }
             }
             .alert("Rename Conversation", isPresented: $isRenaming) {

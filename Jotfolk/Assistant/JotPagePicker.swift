@@ -61,9 +61,7 @@ struct JotPagePicker: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: {
-                        Label("Cancel", glyph: .chevronDown, weight: GlyphStroke.bar)
-                    }
+                    Button(role: .close) { dismiss() }
                 }
             }
         }

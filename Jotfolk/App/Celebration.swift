@@ -15,9 +15,9 @@ struct DayDoneCelebration: View {
                     .allowsHitTesting(false)
             }
             VStack(spacing: 0) {
-                JotCat(mood: .celebrating, size: 110, form: .lying, fill: Theme.page)
-                    .foregroundStyle(Theme.ink2)
-                    .zIndex(1)
+                AssistantRing(.celebrating, size: 84)
+                    .foregroundStyle(Theme.ink)
+                    .padding(.bottom, Theme.Space.m)
                 VStack(spacing: 2) {
                     Text("All Done for Today")
                         .jfText(.heading3)
@@ -30,7 +30,6 @@ struct DayDoneCelebration: View {
                 .padding(.vertical, Theme.Space.m)
                 .frame(minWidth: 220)
                 .glassEffect(.regular, in: .capsule)
-                .padding(.top, -110 * 26 / 40 * (1 - JotCat.lyingSurface))
             }
             .scaleEffect(isShown ? 1 : 0.85)
             .opacity(isShown ? 1 : 0)

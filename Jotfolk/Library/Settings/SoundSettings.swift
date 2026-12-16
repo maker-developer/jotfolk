@@ -12,7 +12,7 @@ struct SoundSettings: View {
     var body: some View {
         SettingsPage("Sounds and Vibration", summary: "Small sounds made for Jotfolk, and a light touch under your finger.", ink: .lavender, glyph: .sparkle) {
             SettingsGroup(footer: Text("Only on this device. Sounds stay quiet with the iPhone in silent mode.")) {
-                SettingsToggle(Text("Sounds"), subtitle: Text("Checking off a task, Jot answering, a new page."), isOn: $sounds)
+                SettingsToggle(Text("Sounds"), subtitle: Text("Checking off a task, an answer arriving, a new page."), isOn: $sounds)
                 #if os(iOS)
                 SettingsToggle(Text("Vibration"), subtitle: Text("Choosing, finishing, sending."), isOn: $haptics)
                 #endif
@@ -50,8 +50,8 @@ struct SoundSettings: View {
     private static let samples: [Sample] = [
         Sample(effect: .done, name: "A Task Done"),
         Sample(effect: .dayDone, name: "The Whole Day Done"),
-        Sample(effect: .reply, name: "Jot Answers"),
+        Sample(effect: .reply, name: "An Answer Arrives"),
         Sample(effect: .newPage, name: "A New Page"),
-        Sample(effect: .wake, name: "Jot Wakes Up"),
+        Sample(effect: .wake, name: "The Assistant Wakes"),
     ]
 }

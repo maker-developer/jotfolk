@@ -40,7 +40,7 @@ struct JotChatsView: View {
             }
         }
         .background(Theme.page)
-        .navigationTitle("Jot")
+        .navigationTitle("Assistant")
         .searchable(text: $query, prompt: Text("Search conversations"))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -66,7 +66,7 @@ struct JotChatsView: View {
             }
 
             if !isSearching {
-                Text("Your conversations with Jot stay on this device.")
+                Text("Your conversations stay on this device.")
                     .font(.jfLabel)
                     .foregroundStyle(Theme.graphite)
                     .multilineTextAlignment(.center)

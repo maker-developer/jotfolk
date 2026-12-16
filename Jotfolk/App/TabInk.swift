@@ -79,6 +79,7 @@ enum TabInkArt {
         case .today: Glyph.calendarCheck.image(size: size, weight: weight)
         case .pages: Glyph.fileText.image(size: size, weight: weight)
         case .jot: JotCat.image(size: size, weight: weight)
+        case .create: Glyph.plus.image(size: size, weight: weight)
         }
     }
 
@@ -120,7 +121,7 @@ enum TabInkArt {
 
     private static func styleFor(_ tab: AppTab) -> Style {
         switch tab {
-        case .home:
+        case .home, .create:
             Style(fill: (0xEBCB86, 0xA07C36), rim: (0xB8893A, 0xE6C27A),
                   center: CGPoint(x: 12.4, y: 14), radii: CGSize(width: 7, height: 6.5), squareness: 2.6,
                   phases: (0.4, 2.1, 4.0), drops: [-2.2, -0.9, 0.5, 1.7, 2.8],
@@ -276,7 +277,7 @@ enum TabInkArt {
         case .home: Glyph.home.outline
         case .today: Glyph.calendarCheck.outline
         case .pages: Glyph.fileText.outline
-        case .jot: Path()
+        case .jot, .create: Path()
         }
     }
 

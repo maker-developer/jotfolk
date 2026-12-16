@@ -256,7 +256,7 @@ private struct PermissionPanel: View {
                         .font(.jfLabel)
                         .foregroundStyle(Theme.graphite)
                         .buttonStyle(.pressable)
-                        .accessibilityHint(Text("Jot won't ask again for this kind of change in this conversation."))
+                        .accessibilityHint(Text("It won't ask again for this kind of change in this conversation."))
                 }
                 Spacer()
                 Button("Don't Allow") { onReply(.decline) }
