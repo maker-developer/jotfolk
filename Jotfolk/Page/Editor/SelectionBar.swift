@@ -17,6 +17,7 @@ struct SelectionBar: View {
                 .foregroundStyle(isEmpty ? Theme.graphite : Theme.ink)
                 .contentTransition(.numericText())
                 .lineLimit(1)
+                .fixedSize()
                 .padding(.leading, Theme.Space.m)
                 .animation(Theme.Motion.quick, value: count)
             Spacer(minLength: Theme.Space.xs)
@@ -40,6 +41,9 @@ struct SelectionBar: View {
                     Button { editor.moveSelection(by: 1) } label: { Label("Move Down", glyph: .arrowDown) }
                     Button { editor.duplicateSelection() } label: { Label("Duplicate", glyph: .copy) }
                     Button { editor.copySelection() } label: { Label("Copy as Text", glyph: .clipboardList) }
+                    Button { editor.selectAll() } label: {
+                        Label(editor.allSelected ? "Select None" : "Select All", systemImage: editor.allSelected ? "circle.dashed" : "checkmark.circle")
+                    }
                     Menu {
                         ColorMenuItems { editor.colorSelection($0, background: $1) }
                     } label: {
@@ -53,16 +57,20 @@ struct SelectionBar: View {
                 .accessibilityLabel(Text("More"))
             }
             .disabled(isEmpty)
-            button(.checkSquare, editor.allSelected ? "Select None" : "Select All", isOn: editor.allSelected) {
-                editor.selectAll()
-            }
-            .keyboardShortcut("a", modifiers: .command)
+            // ⌘A still picks every block; on the bar it lives in ⋯, so the count and Done have room.
+            Button { editor.selectAll() } label: { EmptyView() }
+                .keyboardShortcut("a", modifiers: .command)
+                .frame(width: 0, height: 0)
+                .opacity(0)
+                .accessibilityHidden(true)
             Button {
                 editor.endSelecting()
             } label: {
                 Text("Done")
                     .font(.jfBody.weight(.semibold))
                     .foregroundStyle(Theme.accent)
+                    .lineLimit(1)
+                    .fixedSize()
                     .padding(.horizontal, Theme.Space.m)
                     .frame(height: 44)
                     .contentShape(.rect)
@@ -91,7 +99,7 @@ struct SelectionBar: View {
 
     private func icon(_ glyph: Glyph) -> some View {
         ControlSymbol(glyph, size: Theme.Icon.l)
-            .frame(width: Theme.Control.touch, height: Theme.Control.touch)
+            .frame(width: 40, height: Theme.Control.touch)
             .contentShape(.rect)
     }
 }
@@ -108,26 +116,22 @@ struct SelectableBlock: ViewModifier {
         content
             .background {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                        .fill(Theme.accent.opacity(0.1))
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Theme.accent.opacity(0.09))
                         .padding(.horizontal, -Theme.Space.s)
-                        .padding(.vertical, -2)
-                        .transition(.opacity)
+                        .padding(.vertical, -3)
+                        .transition(.opacity.combined(with: .scale(scale: 0.985)))
                 }
             }
             .overlay(alignment: .topLeading) {
                 if isSelecting {
-                    ZStack {
-                        Circle()
-                            .strokeBorder(isSelected ? Theme.accent : Theme.line, lineWidth: 1.5)
-                        if isSelected {
-                            Circle().fill(Theme.accent)
-                            ControlSymbol(.check, size: 10)
-                                .foregroundStyle(.white)
-                        }
-                    }
-                    .frame(width: 16, height: 16)
-                    .offset(x: -20 - Theme.Space.xs, y: 4)
+                    // Apple's own circle, which turns into a filled check, as in Mail and Photos.
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 18, weight: .regular))
+                        .foregroundStyle(isSelected ? Theme.accent : Theme.graphite.opacity(0.5))
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 20, height: 20)
+                        .offset(x: -24 - Theme.Space.xs, y: 2)
                     .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity).jfMotion())
                     .accessibilityHidden(true)
                 }

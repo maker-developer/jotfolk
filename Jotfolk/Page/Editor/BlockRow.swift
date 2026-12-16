@@ -24,6 +24,8 @@ struct BlockRow: View {
             content
         }
         .padding(.leading, CGFloat(block.indent) * 24)
+        // Indenting slides the block in or out instead of jumping.
+        .animation(Theme.Motion.quick, value: block.indent)
         .padding(.top, BlockStyle.topSpacing(block.type))
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(SelectableBlock(block: block, editor: editor))
@@ -166,10 +168,7 @@ struct BlockRow: View {
     }
 
     private var divider: some View {
-        Rectangle()
-            .fill(Theme.line)
-            .frame(height: 1)
-            .frame(maxWidth: .infinity)
+        DrawnRule(isNew: Date.now.timeIntervalSince(block.createdAt) < 3)
             .frame(height: 24)
             .contentShape(.rect)
             .contextMenu {
@@ -178,6 +177,30 @@ struct BlockRow: View {
                 } label: {
                     Label("Delete", glyph: .trash)
                 }
+            }
+    }
+}
+
+/// The line between sections. One just made is drawn in from the left, like a pen stroke.
+private struct DrawnRule: View {
+    let isNew: Bool
+    @State private var drawn: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(isNew: Bool) {
+        self.isNew = isNew
+        _drawn = State(initialValue: isNew ? 0 : 1)
+    }
+
+    var body: some View {
+        Rectangle()
+            .fill(Theme.line)
+            .frame(height: 1)
+            .scaleEffect(x: drawn, anchor: .leading)
+            .frame(maxWidth: .infinity)
+            .onAppear {
+                guard drawn < 1 else { return }
+                if reduceMotion { drawn = 1 } else { withAnimation(Theme.Motion.draw) { drawn = 1 } }
             }
     }
 }

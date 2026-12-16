@@ -26,9 +26,11 @@ struct PDFBlockView: View {
                         Theme.paper.overlay { ControlSymbol(.fileText, size: Theme.Icon.l).foregroundStyle(Theme.graphite) }
                     }
                 }
-                .frame(width: 56, height: 72)
-                .clipShape(.rect(cornerRadius: Theme.Radius.tag))
-                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.tag).strokeBorder(Theme.line))
+                // The first page itself, like a sheet laid on the page: no card around it.
+                .frame(width: 50, height: 64)
+                .clipShape(.rect(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
+                .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     Text(block.asset?.filename ?? "PDF")
                         .font(.jfBody.weight(.medium))
@@ -47,11 +49,11 @@ struct PDFBlockView: View {
                     .foregroundStyle(Theme.graphite)
                 }
                 Spacer(minLength: 0)
-                ControlSymbol(.chevronRight, size: Theme.Icon.s)
-                    .foregroundStyle(Theme.graphite)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.graphite.opacity(0.6))
             }
-            .padding(Theme.Space.s)
-            .jfCard(radius: Theme.Radius.card)
+            .padding(.vertical, Theme.Space.xs)
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)

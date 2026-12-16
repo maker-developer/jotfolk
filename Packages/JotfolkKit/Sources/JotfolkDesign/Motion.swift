@@ -129,7 +129,7 @@ extension AnyTransition {
     public static var jfBlock: AnyTransition {
         AnyTransition.asymmetric(
             insertion: .opacity.combined(with: .scale(scale: 0.98, anchor: .topLeading)).combined(with: .offset(y: -4)),
-            removal: .opacity
+            removal: .opacity.combined(with: .scale(scale: 0.97, anchor: .topLeading))
         ).jfMotion()
     }
 

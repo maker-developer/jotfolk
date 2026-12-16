@@ -23,6 +23,15 @@ struct TableBlockView: View {
         var column: Int
     }
 
+    /// The bars that add a row or a column show while the table is being written in; read,
+    /// it spans the text's width like any block. VoiceOver always has them.
+    private var showsAddBars: Bool {
+        isEditingHere || voiceOver
+    }
+
+    private var isEditingHere: Bool { editor.tableBeingEdited?.uuid == block.uuid }
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
     var body: some View {
         let table = block.table
         VStack(alignment: .leading, spacing: Self.gap) {
@@ -33,20 +42,27 @@ struct TableBlockView: View {
                 .scrollIndicators(.hidden)
                 .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 .scrollClipDisabled(false)
-                addBar(vertical: true) {
-                    editor.addTableColumn(to: block)
+                if showsAddBars {
+                    addBar(vertical: true) {
+                        editor.addTableColumn(to: block)
+                    }
+                    .disabled(table.columnCount >= TableContent.maxColumns)
+                    .accessibilityLabel(Text("Add Column"))
+                    .transition(.opacity.combined(with: .move(edge: .trailing)))
                 }
-                .disabled(table.columnCount >= TableContent.maxColumns)
-                .accessibilityLabel(Text("Add Column"))
             }
             .fixedSize(horizontal: false, vertical: true)
-            addBar(vertical: false) {
-                editor.addTableRow(to: block)
+            if showsAddBars {
+                addBar(vertical: false) {
+                    editor.addTableRow(to: block)
+                }
+                .padding(.trailing, Self.addBarThickness + Self.gap)
+                .disabled(table.rowCount >= TableContent.maxRows)
+                .accessibilityLabel(Text("Add Row"))
+                .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            .padding(.trailing, Self.addBarThickness + Self.gap)
-            .disabled(table.rowCount >= TableContent.maxRows)
-            .accessibilityLabel(Text("Add Row"))
         }
+        .animation(Theme.Motion.gentle, value: showsAddBars)
         .padding(.vertical, Theme.Space.xs)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: focus) { _, cell in
@@ -67,7 +83,7 @@ struct TableBlockView: View {
 
     /// Columns share the page's width; past a few, they keep a readable width and scroll.
     private func columnWidth(for table: TableContent) -> CGFloat {
-        let available = width - Self.addBarThickness - Self.gap
+        let available = width - (showsAddBars ? Self.addBarThickness + Self.gap : 0)
         guard available > 0, table.columnCount > 0 else { return Self.minColumnWidth }
         return max(Self.minColumnWidth, (available / CGFloat(table.columnCount)).rounded(.down))
     }
@@ -85,9 +101,9 @@ struct TableBlockView: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .clipShape(.rect(cornerRadius: Theme.Radius.control))
+        .clipShape(.rect(cornerRadius: 12, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: Theme.Radius.control)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Theme.line, lineWidth: 1)
         }
     }
@@ -120,10 +136,13 @@ struct TableBlockView: View {
             .overlay {
                 if isFocused {
                     Rectangle()
-                        .strokeBorder(Theme.accent, lineWidth: 1.5)
+                        .fill(Theme.accent.opacity(0.05))
+                        .overlay { Rectangle().strokeBorder(Theme.accent, lineWidth: 1.5) }
                         .allowsHitTesting(false)
+                        .transition(.opacity)
                 }
             }
+            .animation(Theme.Motion.quick, value: isFocused)
             .contentShape(.rect)
             .onTapGesture { focus = cell }
             .accessibilityLabel(Text("Row \(row + 1), column \(column + 1)"))
@@ -163,9 +182,13 @@ struct TableBlockView: View {
     /// A thin bar beside or under the table with a plus, to add a column or a row.
     private func addBar(vertical: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            RoundedRectangle(cornerRadius: Theme.Radius.control)
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(Theme.paper)
-                .overlay { ControlSymbol(.plus, size: Theme.Icon.xs).foregroundStyle(Theme.graphite) }
+                .overlay {
+                    Image(systemName: "plus")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Theme.graphite)
+                }
                 .frame(width: vertical ? Self.addBarThickness : nil, height: vertical ? nil : Self.addBarThickness)
                 .frame(maxWidth: vertical ? nil : .infinity, maxHeight: vertical ? .infinity : nil)
                 .contentShape(.rect)

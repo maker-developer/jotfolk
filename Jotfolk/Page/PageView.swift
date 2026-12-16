@@ -277,6 +277,16 @@ struct PageView: View {
                 }
             }
         }
+        // `-pageSelect`: picking blocks, with the second and third picked.
+        if arguments.contains("-pageSelect") {
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                let blocks = editor.blocks
+                guard blocks.count > 2 else { return }
+                editor.beginSelecting(with: blocks[1])
+                editor.toggleSelected(blocks[2])
+            }
+        }
         guard let index = arguments.firstIndex(of: "-pageSheet"), index + 1 < arguments.count else { return }
         switch arguments[index + 1] {
         case "templates": isShowingTemplates = true
@@ -416,6 +426,10 @@ struct PageView: View {
         }
         // New blocks unfold into place and the ones below slide down to make room.
         .animation(reduceMotion ? nil : Theme.Motion.standard, value: rows.map(\.id))
+        // While picking blocks, the text steps aside to give the circles their own column,
+        // as a list does in Mail.
+        .padding(.leading, editor.isSelecting ? 30 : 0)
+        .animation(Theme.Motion.standard, value: editor.isSelecting)
         // Tapping below the text keeps writing at the end, like a sheet of paper.
         ZStack(alignment: .topLeading) {
             Color.clear

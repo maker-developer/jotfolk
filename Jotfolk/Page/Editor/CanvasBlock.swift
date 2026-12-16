@@ -94,14 +94,16 @@ struct CanvasBlockView: View {
             Divider()
             Button(role: .destructive) { editor.delete(block) } label: { Label("Delete", glyph: .trash) }
         } label: {
-            ControlSymbol(.moreHorizontal, size: Theme.Icon.m)
-                .foregroundStyle(Theme.graphite)
-                .frame(width: Theme.Control.regular, height: Theme.Control.compact)
-                .background(Theme.page.opacity(0.85), in: .rect(cornerRadius: Theme.Radius.tag))
-                .contentShape(.rect)
+            // A small drop of glass over the paper, like the controls of the bars.
+            Image(systemName: "ellipsis")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Theme.ink2)
+                .frame(width: Theme.Control.compact, height: Theme.Control.compact)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .contentShape(.circle)
         }
         .buttonStyle(.pressable)
-        .padding(Theme.Space.xs)
+        .padding(Theme.Space.s)
         .accessibilityLabel(Text("Canvas Options"))
     }
 

@@ -135,6 +135,25 @@ struct RootView: View {
                     withAnimation(Theme.Motion.quick) { repository.convertMarkdown(in: page) }
                 }
             }
+            // `-blocksDemo`: a page with a table, a quote, a toggle, a divider and a formula,
+            // for reviewing how they sit among the text.
+            if arguments.contains("-blocksDemo") {
+                let repository = PageRepository(context: modelContext)
+                let page = repository.createPage(title: "Bloques · demo")
+                var last = repository.insertBlock(in: page, after: nil, type: .paragraph, text: "Valores normales en reposo, para repasar antes del examen.")
+                last = repository.insertTable(in: page, after: last, content: TableContent(rows: [
+                    ["Parámetro", "Valor", "Unidad"],
+                    ["Frecuencia cardíaca", "60–100", "lpm"],
+                    ["Volumen sistólico", "70", "ml"],
+                    ["Gasto cardíaco", "5", "l/min"],
+                ]))
+                last = repository.insertBlock(in: page, after: last, type: .quote, text: "El corazón late unas cien mil veces al día.")
+                last = repository.insertBlock(in: page, after: last, type: .toggle, text: "¿Qué válvulas se cierran en el primer ruido?")
+                last = repository.insertBlock(in: page, after: last, type: .divider, text: "")
+                last = repository.insertBlock(in: page, after: last, type: .equation, text: "Q = FC \\times VS")
+                last = repository.insertBlock(in: page, after: last, type: .todo, text: "Repasar la tabla")
+                appModel.open(page)
+            }
             // `-codeDemo`: a page of code blocks in a few languages, one left to guess its own.
             if arguments.contains("-codeDemo") {
                 let repository = PageRepository(context: modelContext)
