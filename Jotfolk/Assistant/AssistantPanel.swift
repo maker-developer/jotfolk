@@ -29,6 +29,9 @@ struct AssistantPanel: View {
     /// The page the person has open, if any ("this page").
     let pageID: UUID?
     var style: Style = .panel
+    /// The chat is the assistant tab itself (iPhone), with its conversations in the drawer
+    /// behind it, rather than pushed from somewhere else with a back button.
+    var isRoot = false
     @State private var isConfirmingDelete = false
 
     @State private var draft = ""
@@ -137,6 +140,12 @@ struct AssistantPanel: View {
                         .id(message.id)
                         .transition((message.role == .person ? Self.personTransition : Self.jotTransition).jfMotion())
                     }
+                    if !followUps.isEmpty {
+                        FollowUpsList(items: followUps) { send($0) }
+                            .frame(maxWidth: ChatInk.readingWidth, alignment: .leading)
+                            .frame(maxWidth: .infinity)
+                            .transition(AnyTransition.opacity.combined(with: .offset(y: 6)).jfMotion())
+                    }
                 }
             }
             .padding(.horizontal, Theme.Space.l)
@@ -171,13 +180,20 @@ struct AssistantPanel: View {
         }
         .toolbar {
             if style == .screen {
+                if isRoot {
+                    ToolbarItem(placement: .navigation) { drawerButton }
+                }
                 ToolbarItem(placement: .principal) {
                     Button { isShowingDetails = true } label: { nameContent }
                         .buttonStyle(.plain)
                         .accessibilityElement(children: .combine)
                         .accessibilityHint(Text("Details"))
                 }
-                ToolbarItem(placement: .primaryAction) { chatMenu }
+                // As the tab, new conversations, pinning and deleting are in the drawer; pushed
+                // from elsewhere, the chat keeps its own menu.
+                if !isRoot {
+                    ToolbarItem(placement: .primaryAction) { chatMenu }
+                }
             }
         }
         .safeAreaBar(edge: .bottom, spacing: 0) { inputBar }
@@ -406,8 +422,15 @@ struct AssistantPanel: View {
             if style == .screen {
                 headerButton(glyph: .chevronLeft, label: "Back") { dismiss() }
             } else {
-                // Keeps the capsule centred when the button on the right shows.
-                Color.clear.frame(width: Theme.Control.large, height: Theme.Control.large)
+                // The conversations, in the drawer behind the chat.
+                Button { appModel.isAssistantDrawerOpen.toggle() } label: {
+                    Image(systemName: "text.alignleft")
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
+                .tint(Theme.ink)
+                .accessibilityLabel(Text("Conversations"))
             }
             Spacer(minLength: 0)
             Button { isShowingDetails = true } label: {
@@ -518,6 +541,14 @@ struct AssistantPanel: View {
         }
     }
 
+    /// ☰: the conversations, in the drawer behind the chat. A bar button, at the system's size.
+    private var drawerButton: some View {
+        Button { appModel.isAssistantDrawerOpen.toggle() } label: {
+            Label("Conversations", systemImage: "text.alignleft")
+        }
+        .accessibilityLabel(Text("Conversations"))
+    }
+
     /// The chat's own menu, full screen: the same glass circle as the other header buttons.
     private var chatMenu: some View {
         Menu {
@@ -580,6 +611,13 @@ struct AssistantPanel: View {
         editingID = nil
         chosenPageID = nil
         usesPage = true
+    }
+
+    /// The next steps under the last answer, once it's done and nothing waits for the person.
+    private var followUps: [String] {
+        guard let last = assistant.messages.last, last.role == .jot, !last.isLive, !last.isError,
+              !assistant.isThinking, assistant.openRequest == nil else { return [] }
+        return FollowUps.split(last.text).followUps
     }
 
     // MARK: - Recent conversations
@@ -655,54 +693,6 @@ struct AssistantPanel: View {
         ("Develop", "Develop the topics of the attached document in writing, well structured and clear. If you need to know what it's for or how long, ask me first."),
     ]
 
-    private var quickActionSet: [(label: LocalizedStringResource, prompt: LocalizedStringResource)] {
-        attachments.isEmpty ? Self.quickActions : Self.documentActions
-    }
-
-    private var showsQuickActions: Bool {
-        let hasSubject = !attachments.isEmpty ? attachments.contains(where: \.isReady) : contextPageID != nil
-        return hasSubject && draft.isEmpty && editingID == nil && !isReadingAttachments
-            && !assistant.isThinking && assistant.openRequest == nil
-    }
-
-    /// Small glass capsules over the field while Jot looks at a page and nothing is typed.
-    private var quickActionsRow: some View {
-        ScrollView(.horizontal) {
-            GlassEffectContainer(spacing: Theme.Space.s) {
-                HStack(spacing: Theme.Space.s) {
-                    ForEach(Array(quickActionSet.enumerated()), id: \.offset) { _, action in
-                        Button {
-                            send(String(localized: action.prompt))
-                        } label: {
-                            Text(action.label)
-                                .font(.jfLabel.weight(.medium))
-                                .foregroundStyle(Theme.ink2)
-                                .padding(.horizontal, Theme.Space.m)
-                                .frame(height: Theme.Control.compact)
-                                .contentShape(.capsule)
-                                .glassEffect(.regular.interactive(), in: .capsule)
-                        }
-                        .buttonStyle(.pressable)
-                    }
-                }
-                .padding(.horizontal, Theme.Space.m)
-                // Room for the glass to show above and below without being clipped.
-                .padding(.vertical, Theme.Space.xs)
-            }
-        }
-        .scrollIndicators(.hidden)
-        // Actions that don't fit fade at the edges instead of being cut mid-word.
-        .mask {
-            HStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: Theme.Space.m)
-                Color.black
-                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: Theme.Space.l)
-            }
-        }
-        .padding(.vertical, -Theme.Space.xs)
-    }
 
     // MARK: - Input
 
@@ -720,14 +710,7 @@ struct AssistantPanel: View {
     /// put, so the field looks like it transforms rather than gaining a panel. The field stays
     /// usable, so the person can always answer in their own words instead.
     private var inputBar: some View {
-        VStack(spacing: Theme.Space.s) {
-            if showsQuickActions {
-                quickActionsRow
-                    .transition(AnyTransition.opacity.combined(with: .move(edge: .bottom)).jfMotion())
-            }
-            glassBar
-        }
-        .animation(Theme.Motion.standard, value: showsQuickActions)
+        glassBar
         .padding(.top, Self.fadeHeight)
         // Full screen the bar sits just above the home indicator, like other iPhone bars.
         .padding(.bottom, style == .screen ? Theme.Space.xs : Theme.Space.m)
@@ -762,9 +745,14 @@ struct AssistantPanel: View {
             }
             field
         }
+        // One white card lifted off the page by a soft shadow and a hairline: calm, like paper.
+        .background(Theme.card, in: .rect(cornerRadius: Self.barRadius, style: .continuous))
         .clipShape(.rect(cornerRadius: Self.barRadius, style: .continuous))
-        // Interactive only as a plain field: a tall bar full of options shouldn't wobble on taps.
-        .glassEffect(.regular.interactive(assistant.openRequest == nil), in: .rect(cornerRadius: Self.barRadius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Self.barRadius, style: .continuous)
+                .strokeBorder(Theme.line, lineWidth: 1)
+        }
+        .shadow(color: .black.opacity(0.07), radius: 18, y: 6)
         .animation(Theme.Motion.standard, value: assistant.openRequest)
         .padding(.horizontal, Theme.Space.m)
     }
@@ -776,7 +764,7 @@ struct AssistantPanel: View {
         case .permission: "Or ask for something else"
         case .quiz: "Or write to end the quiz"
         case .review: "Or ask for something else"
-        case nil: "Ask anything"
+        case nil: "Ask, create or research anything…"
         }
     }
 
@@ -792,7 +780,8 @@ struct AssistantPanel: View {
         return page
     }
 
-    /// The words on top; below them +, the page Jot will look at, the microphone and send.
+    /// The words on top; below them +, the model, quick actions, the page the assistant will
+    /// look at, and one ink circle that is the microphone, send or stop, as fits the moment.
     private var field: some View {
         VStack(alignment: .leading, spacing: 0) {
             if editingID != nil {
@@ -820,48 +809,48 @@ struct AssistantPanel: View {
                 .focused($isFieldFocused)
                 .onSubmit { send(draft) }
                 .padding(.horizontal, Theme.Space.l)
-                .padding(.top, Theme.Space.m + 2)
-                .padding(.bottom, Theme.Space.s)
+                .padding(.top, Theme.Space.l)
+                .padding(.bottom, Theme.Space.m)
 
-            // One container, so the glass buttons blend and morph together.
-            GlassEffectContainer(spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {
-                Menu {
-                    Button { isPickingPage = true } label: { Label("Choose a Page", glyph: .fileText) }
-                    Button { isImportingPDF = true } label: { Label("Attach PDF", glyph: .paperclip) }
-                    Button { isPickingPhotos = true } label: { Label("Attach Photos", glyph: .image) }
-                } label: {
-                    GlyphIcon(.plus, size: Theme.Icon.m, weight: 1.8)
-                        .foregroundStyle(Theme.ink2)
-                        .frame(width: Self.buttonSize, height: Self.buttonSize)
-                        .contentShape(.circle)
-                        .glassEffect(.regular.interactive(), in: .circle)
-                }
-                .menuStyle(.button)
-                .menuIndicator(.hidden)
-                .accessibilityLabel(Text("Add"))
-
+                addMenu
+                modelMenu
+                actionsMenu
                 if let page = contextPage {
                     pageChip(page)
                         .transition(AnyTransition.scale(scale: 0.85, anchor: .leading).combined(with: .opacity).jfMotion())
                 }
-
                 Spacer(minLength: 0)
-
-                modelMenu
-                micButton
-                sendButton
-            }
+                primaryButton
             }
             .buttonStyle(.pressable)
-            .padding(.horizontal, Self.inset + 2)
-            .padding(.bottom, Self.inset + 2)
+            .padding(.horizontal, Self.inset + 4)
+            .padding(.bottom, Self.inset + 4)
             .animation(Theme.Motion.pop, value: contextPage?.uuid)
             .animation(Theme.Motion.quick, value: usesPage)
         }
     }
 
-    /// Which model answers: Jotfolk's, or one of OpenAI's with the owner's key.
+    /// + : a page to look at, a PDF or photos.
+    private var addMenu: some View {
+        Menu {
+            Button { isPickingPage = true } label: { Label("Choose a Page", glyph: .fileText) }
+            Button { isImportingPDF = true } label: { Label("Attach PDF", glyph: .paperclip) }
+            Button { isPickingPhotos = true } label: { Label("Attach Photos", glyph: .image) }
+        } label: {
+            GlyphIcon(.plus, size: Theme.Icon.m, weight: 1.7)
+                .foregroundStyle(Theme.ink2)
+                .frame(width: Self.buttonSize, height: Self.buttonSize)
+                .background(Theme.paper, in: .circle)
+                .contentShape(.circle)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .accessibilityLabel(Text("Add"))
+    }
+
+    /// Which model answers: Jotfolk's, or one of OpenAI's with the owner's key. A small dot
+    /// says when it isn't Jotfolk's own.
     private var modelMenu: some View {
         Menu {
             Picker(selection: $modelChoice) {
@@ -876,21 +865,61 @@ struct AssistantPanel: View {
                 Label(openAIModels.isEmpty ? "Add OpenAI Key…" : "OpenAI Key…", systemImage: "key")
             }
         } label: {
-            HStack(spacing: 3) {
-                Text(verbatim: modelChoice.isEmpty ? "Jotfolk" : modelChoice)
-                    .lineLimit(1)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
-            }
-            .font(.jfLabel.weight(.medium))
-            .foregroundStyle(Theme.ink2)
-            .padding(.horizontal, Theme.Space.m)
-            .frame(height: Self.buttonSize)
-            .glassEffect(.regular.interactive(), in: .capsule)
+            GlyphIcon(.brain, size: Theme.Icon.m, weight: 1.6)
+                .foregroundStyle(Theme.ink2)
+                .frame(width: Self.buttonSize, height: Self.buttonSize)
+                .background(Theme.paper, in: .circle)
+                .overlay(alignment: .topTrailing) {
+                    if !modelChoice.isEmpty {
+                        Circle().fill(Theme.accent).frame(width: 8, height: 8)
+                            .overlay(Circle().strokeBorder(Theme.page, lineWidth: 1.5))
+                    }
+                }
+                .contentShape(.circle)
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .accessibilityLabel(Text("Model"))
+        .accessibilityValue(Text(verbatim: modelChoice.isEmpty ? "Jotfolk" : modelChoice))
+    }
+
+    /// ⚡ : one tap for what people most often ask: about the attached document or the open
+    /// page, and the suggestions made from their notes.
+    private var actionsMenu: some View {
+        Menu {
+            if attachments.contains(where: \.isReady) {
+                Section("Attached Document") {
+                    ForEach(Array(Self.documentActions.enumerated()), id: \.offset) { _, action in
+                        Button(String(localized: action.label)) { send(String(localized: action.prompt)) }
+                    }
+                }
+            } else if let page = contextPageID.flatMap({ _ in contextPage }) {
+                Section(page.displayTitle) {
+                    ForEach(Array(Self.quickActions.enumerated()), id: \.offset) { _, action in
+                        Button(String(localized: action.label)) { send(String(localized: action.prompt)) }
+                    }
+                }
+            }
+            if !assistant.suggestions.isEmpty {
+                Section("Suggestions") {
+                    ForEach(assistant.suggestions) { suggestion in
+                        Button { send(suggestion.prompt) } label: {
+                            Label(suggestion.title, systemImage: suggestion.symbol)
+                        }
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "bolt")
+                .font(.system(size: 18, weight: .regular))
+                .foregroundStyle(Theme.ink2)
+                .frame(width: Self.buttonSize, height: Self.buttonSize)
+                .contentShape(.circle)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .disabled(assistant.isThinking || isReadingAttachments || assistant.openRequest != nil)
+        .accessibilityLabel(Text("Quick Actions"))
     }
 
     /// Over the words while the last question is being changed: sending replaces it and the
@@ -910,7 +939,7 @@ struct AssistantPanel: View {
         .padding(.top, Theme.Space.m)
     }
 
-    /// The page Jot will read with the message. A tap turns it off and on.
+    /// The page the assistant will read with the message. A tap turns it off and on.
     private func pageChip(_ page: Page) -> some View {
         Button {
             usesPage.toggle()
@@ -922,81 +951,81 @@ struct AssistantPanel: View {
                     .lineLimit(1)
                     .strikethrough(!usesPage, color: Theme.graphite)
             }
-            .foregroundStyle(usesPage ? Theme.ink2 : Theme.graphite)
+            .foregroundStyle(usesPage ? Theme.accent : Theme.graphite)
             .padding(.horizontal, Theme.Space.m)
             .frame(height: Self.buttonSize - 4)
-            .frame(maxWidth: 180)
+            .frame(maxWidth: 140)
+            .background(usesPage ? Theme.accent.opacity(0.09) : Theme.paper, in: .capsule)
             .contentShape(.capsule)
-            .glassEffect(usesPage ? .regular.tint(Theme.accent.opacity(0.14)).interactive() : .regular.interactive(), in: .capsule)
         }
         .jfFeedback(.jfSelect, trigger: usesPage)
         .accessibilityLabel(Text(page.displayTitle))
         .accessibilityValue(usesPage ? Text("Read by the assistant") : Text("Off"))
     }
 
-    /// Dictation: a microphone at rest; while listening, bars that move with your voice.
-    private var micButton: some View {
+    /// What the ink circle does now.
+    private enum Primary: Equatable { case stop, listening, send, dictate }
+
+    private var primary: Primary {
+        if assistant.isThinking { return .stop }
+        if dictation.state == .listening { return .listening }
+        if !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .send }
+        return .dictate
+    }
+
+    /// One ink circle: the microphone while nothing is typed, send once there are words, the
+    /// moving bars of your voice while listening, and stop while an answer comes.
+    private var primaryButton: some View {
         Button {
-            if dictation.isActive {
-                dictation.stop()
-            } else {
+            switch primary {
+            case .stop: assistant.stop()
+            case .listening: dictation.stop()
+            case .send: send(draft)
+            case .dictate:
                 let base = draft
                 Task { await dictation.start(after: base) { draft = $0 } }
             }
         } label: {
             ZStack {
-                if dictation.state == .listening {
-                    VoiceBars(level: dictation.level)
-                        .foregroundStyle(Theme.onAccent)
+                switch primary {
+                case .stop:
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(Theme.page)
+                        .frame(width: 12, height: 12)
                         .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
-                } else {
-                    GlyphIcon(.mic, size: Theme.Icon.m, weight: 1.8)
-                        .foregroundStyle(Theme.ink2)
-                        .opacity(dictation.state == .starting ? 0.4 : 1)
+                case .listening:
+                    VoiceBars(level: dictation.level)
+                        .foregroundStyle(Theme.page)
+                        .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
+                case .send:
+                    GlyphIcon(.arrowUp, size: Theme.Icon.m, weight: 2.2)
+                        .foregroundStyle(Theme.page)
+                        .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
+                case .dictate:
+                    GlyphIcon(.mic, size: Theme.Icon.m, weight: 1.9)
+                        .foregroundStyle(Theme.page)
+                        .opacity(dictation.state == .starting ? 0.5 : 1)
                         .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
                 }
             }
-            .frame(width: Self.buttonSize, height: Self.buttonSize)
+            .frame(width: Self.primarySize, height: Self.primarySize)
+            .background(Theme.ink.opacity(primary == .send && !canSend ? 0.35 : 1), in: .circle)
             .contentShape(.circle)
-            .glassEffect(dictation.state == .listening ? .regular.tint(Theme.accent).interactive() : .regular.interactive(), in: .circle)
-            .animation(Theme.Motion.pop, value: dictation.state)
+            .animation(Theme.Motion.pop, value: primary)
         }
-        .disabled(assistant.isThinking)
+        .disabled(primary == .send && !canSend)
+        .keyboardShortcut(.return, modifiers: .command)
         .jfFeedback(.jfSelect, trigger: dictation.state == .listening)
-        .accessibilityLabel(dictation.isActive ? Text("Stop Dictation") : Text("Dictate"))
+        .accessibilityLabel(primaryLabel)
     }
 
-    private var sendButton: some View {
-        ZStack {
-            if assistant.isThinking {
-                Button {
-                    assistant.stop()
-                } label: {
-                    RoundedRectangle(cornerRadius: Theme.Radius.mark)
-                        .fill(Theme.ink)
-                        .frame(width: 11, height: 11)
-                        .frame(width: Self.buttonSize, height: Self.buttonSize)
-                        .background(Theme.well, in: .circle)
-                }
-                .accessibilityLabel(Text("Stop"))
-                .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity).jfMotion())
-            } else {
-                Button {
-                    send(draft)
-                } label: {
-                    GlyphIcon(.arrowUp, size: Theme.Icon.m, weight: 2)
-                        .foregroundStyle(canSend ? Theme.onAccent : Theme.graphite)
-                        .frame(width: Self.buttonSize, height: Self.buttonSize)
-                        .background(canSend ? Theme.accent : Theme.well, in: .circle)
-                }
-                .disabled(!canSend)
-                .keyboardShortcut(.return, modifiers: .command)
-                .accessibilityLabel(Text("Send"))
-                .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity).jfMotion())
-            }
+    private var primaryLabel: Text {
+        switch primary {
+        case .stop: Text("Stop")
+        case .listening: Text("Stop Dictation")
+        case .send: Text("Send")
+        case .dictate: Text("Dictate")
         }
-        .animation(Theme.Motion.quick, value: assistant.isThinking)
-        .animation(Theme.Motion.pop, value: canSend)
     }
 
     /// The fade above the field. It sits inside the bar, below the conversation's own bottom
@@ -1017,9 +1046,10 @@ struct AssistantPanel: View {
     }
 
     private static let buttonSize: CGFloat = 36
+    private static let primarySize: CGFloat = 40
     private static let inset: CGFloat = 6
-    /// The bar's corners: the buttons' circles sit in them with the same margin all round.
-    private static let barRadius: CGFloat = buttonSize / 2 + inset + 2
+    /// The card's corners: the ink circle sits in them with the same margin all round.
+    private static let barRadius: CGFloat = primarySize / 2 + inset + 4
 
     // MARK: - Actions
 
@@ -1150,8 +1180,10 @@ private struct MessageView: View, Equatable {
     var onPractice: (_ onlyMissed: Bool) -> Void = { _ in }
     /// Which of this message's cards were undone.
     var undone: Set<UUID> = []
-    /// Whether the steps of a finished answer are open under it.
+    /// Whether the steps of a finished answer are open under its header.
     @State private var showsSteps = false
+    /// Whether the pages it read are open under its header.
+    @State private var showsSources = false
 
     /// What it shows; the actions never change what is drawn.
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -1193,12 +1225,17 @@ private struct MessageView: View, Equatable {
                 StepsView(steps: message.steps, startedAt: message.startedAt)
                     .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
             }
+            // Done: a quiet header, "Answer ▸ | Sources 3", that opens what it did and read.
+            if showsHeader {
+                answerHeader
+                    .transition(.opacity)
+            }
             if let plan = message.plan {
                 PlanCard(plan: plan, isLive: message.isLive)
                     .transition(.opacity)
             }
             if !message.text.isEmpty {
-                JotText(text: message.text, isError: message.isError, isLive: message.isLive)
+                JotText(text: FollowUps.visible(message.text), isError: message.isError, isLive: message.isLive)
                     // Something went wrong: the words sit on a pale wash of peach instead of
                     // loose on the page, so the answer reads as a note, not as an answer.
                     .padding(message.isError ? Theme.Space.m : 0)
@@ -1245,10 +1282,6 @@ private struct MessageView: View, Equatable {
                     onUndo: { onUndo(change) }
                 )
                 .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)).combined(with: .offset(y: 6)).jfMotion())
-            }
-            if !message.sources.isEmpty, !message.isLive {
-                SourceLinks(ids: message.sources, onOpen: onOpen, animatesIn: isJustFinished)
-                    .transition(.opacity)
             }
             if showsFooter {
                 footer
@@ -1337,24 +1370,133 @@ private struct MessageView: View, Equatable {
                     .chatArrival(3, isOn: isJustFinished)
                 }
                 Spacer(minLength: Theme.Space.s)
+            }
+        }
+    }
+
+    private var showsHeader: Bool {
+        !message.isLive && (!message.steps.isEmpty || !message.sources.isEmpty)
+    }
+
+    /// "Answer ▸" opens the steps it took (with how long and how much); "Sources 3" opens the
+    /// pages it read. Closed, it's one quiet line over the words.
+    private var answerHeader: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack(spacing: Theme.Space.m) {
                 if !message.steps.isEmpty {
-                    StepsSummary(steps: message.steps, duration: duration, usage: message.usage, isExpanded: $showsSteps)
-                        .chatArrival(4, isOn: isJustFinished)
+                    Button { showsSteps.toggle() } label: {
+                        HStack(spacing: Theme.Space.xs) {
+                            Text("Answer")
+                                .font(.jfSecondary.weight(.semibold))
+                                .foregroundStyle(Theme.ink)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(Theme.graphite)
+                                .rotationEffect(.degrees(showsSteps ? 90 : 0))
+                        }
+                        .frame(minHeight: 28)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityValue(showsSteps ? Text("Expanded") : Text("Collapsed"))
+                }
+                if !message.steps.isEmpty, !message.sources.isEmpty {
+                    Rectangle().fill(Theme.line).frame(width: 1, height: 18)
+                }
+                if !message.sources.isEmpty {
+                    Button { showsSources.toggle() } label: {
+                        HStack(spacing: Theme.Space.xs) {
+                            Image(systemName: "doc.text.magnifyingglass")
+                                .font(.system(size: 13))
+                            Text("Sources")
+                                .font(.jfSecondary)
+                            Text(verbatim: "\(message.sources.count)")
+                                .font(.jfLabel.monospacedDigit())
+                                .padding(.horizontal, 5)
+                                .background(Theme.paper, in: .rect(cornerRadius: 4))
+                        }
+                        .foregroundStyle(showsSources ? Theme.ink : Theme.graphite)
+                        .frame(minHeight: 28)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityValue(showsSources ? Text("Expanded") : Text("Collapsed"))
                 }
             }
             if showsSteps, !message.steps.isEmpty {
-                StepsView(steps: message.steps)
-                    .padding(.top, Theme.Space.xxs)
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    Text(stepsLine)
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                    StepsView(steps: message.steps)
+                }
+                .padding(.bottom, Theme.Space.xs)
+                .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
+            }
+            if showsSources {
+                SourceLinks(ids: message.sources, onOpen: onOpen, animatesIn: true)
                     .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
             }
         }
         .animation(Theme.Motion.quick, value: showsSteps)
+        .animation(Theme.Motion.quick, value: showsSources)
+        .jfFeedback(.jfSelect, trigger: showsSteps)
+        .jfFeedback(.jfSelect, trigger: showsSources)
+    }
+
+    /// "3 steps · 4s · 1.2K tokens".
+    private var stepsLine: String {
+        var parts = [message.steps.count == 1 ? String(localized: "1 step") : String(localized: "\(message.steps.count) steps")]
+        if let duration { parts.append(duration.formatted(.units(allowed: [.minutes, .seconds], width: .narrow))) }
+        if let usage = message.usage, !usage.isEmpty { parts.append(usage.shortDescription) }
+        return parts.joined(separator: " · ")
     }
 
     /// How long Jot took, once it is done.
     private var duration: Duration? {
         guard let start = message.startedAt, let end = message.finishedAt else { return nil }
         return .seconds(max(1, Int(end.timeIntervalSince(start).rounded())))
+    }
+}
+
+/// "For you to continue": the next things to ask, as quiet rows with hairlines between them.
+/// A tap sends one.
+private struct FollowUpsList: View {
+    let items: [String]
+    let onSend: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Theme.Space.s) {
+                Image(systemName: "arrow.turn.down.right")
+                    .font(.system(size: 13, weight: .medium))
+                Text("For you to continue")
+                    .font(.jfSecondary)
+            }
+            .foregroundStyle(Theme.graphite)
+            .padding(.bottom, Theme.Space.s)
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                if index > 0 {
+                    Rectangle().fill(Theme.line).frame(height: 1)
+                }
+                Button { onSend(item) } label: {
+                    HStack(spacing: Theme.Space.s) {
+                        Text(item)
+                            .font(.jfBody)
+                            .foregroundStyle(Theme.ink)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: Theme.Space.s)
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Theme.graphite.opacity(0.7))
+                    }
+                    .padding(.vertical, Theme.Space.m)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.pressableRow)
+            }
+        }
+        .padding(.top, Theme.Space.m)
     }
 }
 

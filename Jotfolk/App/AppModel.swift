@@ -79,6 +79,8 @@ final class AppModel {
     var todayPath: [Route] = []
     var pagesPath: [Route] = []
     var jotPath: [Route] = []
+    /// The assistant's drawer of conversations, behind the chat.
+    var isAssistantDrawerOpen = false
     /// The Home card the last page was opened from, so it can grow out of it (iPhone).
     var zoomSource: PageZoomSource?
 
@@ -95,7 +97,9 @@ final class AppModel {
         if usesTabs {
             isAssistantPresented = false
             tab = .jot
-            if jotPath.last != .jotChat { jotPath = [.jotChat] }
+            // The chat is the tab itself: nothing pushed over it.
+            jotPath = []
+            isAssistantDrawerOpen = false
         } else {
             isAssistantPresented = true
         }

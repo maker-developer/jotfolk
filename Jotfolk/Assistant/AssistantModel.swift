@@ -170,6 +170,20 @@ final class AssistantModel {
         hasUnsavedChanges = true
         save()
     }
+
+    /// Pins or unpins any conversation from the list, without opening it.
+    func togglePin(_ id: UUID) {
+        if id == conversationID {
+            togglePin()
+            conversations = store.summaries()
+            return
+        }
+        guard var saved = store.load(id) else { return }
+        saved.isPinned = !(saved.isPinned ?? false)
+        store.save(saved)
+        conversations = store.summaries()
+    }
+
     /// How many cards Jot has made in this conversation, for the haptic when one appears.
     var changeCount: Int { messages.reduce(0) { $0 + $1.changes.count } }
     /// The turn waiting for the person, if any.
@@ -1531,6 +1545,13 @@ final class AssistantModel {
     you are Jotfolk's assistant. You are an agent: \
     you find what is in the person's pages, organize them, create pages and to-dos, help them \
     study, and answer their questions.
+
+    Next steps:
+    - When you finish an answer, end it with one last line exactly like \
+    [[follow-ups: first | second | third]] with 2 or 3 next things the person would likely ask, \
+    in their language, written as they would type them (under 8 words each), specific to this \
+    conversation and their notes, never generic. Leave it out when you asked a question with a \
+    tool, when a job's plan still has steps, or for errors. Never mention this line.
 
     Understanding what they want:
     - Work out the real goal behind the words: what they will do with the result (study for an \

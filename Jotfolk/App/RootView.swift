@@ -246,8 +246,10 @@ private struct AppSplitView: View {
                 }
             }
             .inspector(isPresented: $appModel.isAssistantPresented) {
-                AssistantPanel(pageID: appModel.visiblePageID)
-                    .inspectorColumnWidth(min: 300, ideal: 360, max: 480)
+                AssistantDrawerHost {
+                    AssistantPanel(pageID: appModel.visiblePageID)
+                }
+                .inspectorColumnWidth(min: 300, ideal: 360, max: 480)
             }
         }
     }
@@ -311,8 +313,18 @@ private struct AppTabs: View {
             }
 
             Tab(value: AppTab.jot) {
-                NavigationStack(path: $appModel.jotPath) {
-                    JotChatsView().withRoutes()
+                // The chat is the tab; its conversations are in the drawer behind it.
+                AssistantDrawerHost(canOpen: appModel.jotPath.isEmpty, fullScreen: true) {
+                    NavigationStack(path: $appModel.jotPath) {
+                        AssistantPanel(pageID: appModel.lastPageID, style: .screen, isRoot: true)
+                            #if os(iOS)
+                            .navigationBarTitleDisplayMode(.inline)
+                            // The drawer takes the whole screen, like a sheet pulled back.
+                            .toolbar(appModel.isAssistantDrawerOpen ? .hidden : .automatic, for: .tabBar)
+                            .animation(Theme.Motion.standard, value: appModel.isAssistantDrawerOpen)
+                            #endif
+                            .withRoutes()
+                    }
                 }
             } label: {
                 // The assistant's ring in its own colour, on the symbols' grid and at their
