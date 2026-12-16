@@ -1470,9 +1470,9 @@ final class AssistantModel {
 
     private func stepActivity(for call: JSONValue) -> Step.Activity {
         switch call["name"]?.stringValue ?? "" {
-        case "search_notes", "read_page", "list_tasks", JotDocument.tool: .reading
+        case "search_notes", "read_page", "list_tasks", "project_tree", "read_file", JotDocument.tool: .reading
         case "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
-             "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page",
+             "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file",
              "create_database", "add_rows", "update_rows", "add_property": .creating
         default: .thinking
         }
@@ -1494,6 +1494,15 @@ final class AssistantModel {
             return String(localized: "Reading a page")
         case "list_tasks":
             return String(localized: "Checking your to-dos")
+        case "project_tree":
+            if let project = title(args["project"]) { return String(localized: "Looking over “\(project)”") }
+            return String(localized: "Looking over the project")
+        case "read_file":
+            let path = args["path"]?.stringValue ?? ""
+            return String(localized: "Reading \(path)")
+        case "write_file":
+            let path = args["path"]?.stringValue ?? ""
+            return String(localized: "Writing \(path)")
         case "create_database":
             let database = args["title"]?.stringValue ?? ""
             return String(localized: "Creating “\(database)”")
@@ -1556,7 +1565,7 @@ final class AssistantModel {
     /// model still can't loop forever.
     private static let maxRounds = 16
     /// Tools that write a page's content anew: refused on a piece already checked complete.
-    private static let rewritingTools: Set<String> = ["write_page", "add_blocks", "insert_blocks"]
+    private static let rewritingTools: Set<String> = ["write_page", "add_blocks", "insert_blocks", "write_file"]
     /// With a plan, for long jobs done step by step.
     private static let maxPlannedRounds = 40
 
@@ -1630,6 +1639,21 @@ final class AssistantModel {
     Don't judge by eye that a file "is still incomplete".
     - Link each step to its page: once a piece's page exists, pass its id as the step's page in \
     update_plan. Make sure the names each piece uses exist where they are defined.
+
+    Code projects:
+    - A code project is a page whose subpages are named like files (ContentView.swift, \
+    index.html, README.md); subpages without an extension are its folders. Work on it by path: \
+    project_tree first (every file with its size, and a map of what each declares and uses: \
+    read the map instead of opening every file), read_file to read one file, write_file to \
+    create or rewrite a file whole; folders are made for you. Never put code in a page that \
+    isn't named like a file, and never write a file as blocks with create_page or add_blocks.
+    - To start a project: create its page with create_page (no blocks), call update_plan with \
+    its id as project and one step per file, then write_file each file in order, the ones \
+    others depend on first. Write README.md last: what each file does and how to open it.
+    - For a SwiftUI app, keep it runnable as a Swift Playgrounds app: a Package.swift made \
+    with AppleProductTypes (.iOSApplication, an executableTarget at path "."), one file with \
+    @main, and the rest as plain .swift files; the person exports it from the project with \
+    Export › Swift Playgrounds and runs it.
     - A job has one budget of steps and tokens for all its answers, not one per answer. Write \
     each piece once and well rather than in many small additions. If the budget runs out, say \
     what is done and what is left.

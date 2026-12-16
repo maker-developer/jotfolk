@@ -197,7 +197,16 @@ struct ShareSheet: UIViewControllerRepresentable {
 
 /// A file to save with the Mac's save panel.
 struct ExportDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.pdf, .plainText] }
+    static var readableContentTypes: [UTType] { [.pdf, .plainText, .zip] }
+
+    /// What the save panel saves the file as: a PDF, a ZIP, or text.
+    static func contentType(for url: URL?) -> UTType {
+        switch url?.pathExtension.lowercased() {
+        case "pdf": .pdf
+        case "zip": .zip
+        default: .plainText
+        }
+    }
     let url: URL
 
     init(url: URL) {

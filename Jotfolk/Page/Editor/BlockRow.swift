@@ -8,6 +8,9 @@ struct BlockRow: View {
     @Bindable var block: Block
     let number: Int?
     let editor: PageEditor
+    /// In a code file the page itself is the file: its code goes without its own card and
+    /// language bar, with line numbers.
+    @Environment(\.isCodeFile) private var isCodeFile
 
     /// Width of the marker column, so list text lines up.
     private let markerWidth: CGFloat = 22
@@ -73,6 +76,8 @@ struct BlockRow: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
                 .background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
+            case .code where isCodeFile:
+                text
             case .code:
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
                     CodeBlockHeader(block: block, editor: editor)

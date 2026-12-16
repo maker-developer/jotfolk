@@ -1,0 +1,103 @@
+import Foundation
+import SwiftData
+import JotfolkCore
+import Testing
+@testable import JotfolkData
+
+/// The assistant works on code projects by path: it reads the map, reads one file, and writes
+/// files whole, in place, inside the job's project.
+@MainActor
+struct AssistantProjectToolsTests {
+    let container: ModelContainer
+    let repository: PageRepository
+
+    init() throws {
+        container = try Persistence.makeContainer(inMemory: true)
+        repository = PageRepository(context: container.mainContext)
+    }
+
+    private func tools(open: Page? = nil, project: Page? = nil) -> AssistantTools {
+        AssistantTools(repository: repository, openPageID: open?.uuid, project: project?.uuid)
+    }
+
+    @Test func writesANewProjectFileByFile() throws {
+        let root = repository.createPage(title: "Calculadora v3")
+        let tools = tools(project: root)
+        let model = tools.run("write_file", ["path": "Model/Calculator.swift", "content": "```swift\nstruct Calculator {\n    func add(_ a: Int, _ b: Int) -> Int { a + b }\n}\n```"])
+        #expect(model.response["check"]?["complete"]?.boolValue == true)
+        #expect(model.response["created_page_id"] != nil)
+        #expect(model.change?.kind == .createdPage)
+        #expect(model.change?.createdPageIDs.count == 2) // the folder and the file
+
+        let view = tools.run("write_file", ["path": "ContentView.swift", "content": "struct ContentView {\n    let calculator = Calculator()\n}\n"])
+        #expect(view.response["check"]?["complete"]?.boolValue == true)
+
+        let tree = tools.run("project_tree", [:])
+        #expect(tree.response["project_id"]?.stringValue == root.uuid.uuidString)
+        let map = tree.response["map"]?.stringValue ?? ""
+        #expect(map.contains("Model/Calculator.swift — 3 lines: struct Calculator (L1), func add (L2)"))
+        #expect(map.contains("ContentView.swift — 3 lines: struct ContentView (L1) · uses Model/Calculator.swift"))
+        #expect(tree.response["files"]?.arrayValue?.count == 3)
+    }
+
+    @Test func rewritingAFileChangesItInPlaceWithUndo() throws {
+        let root = repository.createProject(from: .python, named: "Script")
+        let tools = tools(project: root)
+        let outcome = tools.run("write_file", ["path": "main.py", "content": "def main():\n    print(\"hola\")\n"])
+        #expect(outcome.response["page_id"] != nil)
+        #expect(outcome.change?.kind == .editedPage)
+        #expect(outcome.response["check"]?["complete"]?.boolValue == true)
+        #expect(repository.projectFiles(root).filter { $0.path == "main.py" }.count == 1)
+
+        let read = tools.run("read_file", ["path": "main.py"])
+        #expect(read.response["content"]?.stringValue == "def main():\n    print(\"hola\")\n")
+        #expect(read.response["declares"]?.stringValue == "def main (L1)")
+
+        if let change = outcome.change { tools.undo(change) }
+        let page = try #require(repository.page(atPath: "main.py", in: root))
+        #expect(repository.text(ofFile: page).contains("argparse"))
+    }
+
+    @Test func aBrokenFileIsReportedNotJudgedByEye() {
+        let root = repository.createPage(title: "App")
+        let outcome = tools(project: root).run("write_file", ["path": "App.swift", "content": "struct App {\n    func run() {\n"])
+        #expect(outcome.response["check"]?["complete"]?.boolValue == false)
+    }
+
+    @Test func readsPartsOfALongFile() throws {
+        let root = repository.createPage(title: "Long")
+        let text = (1...10).map { "line \($0)" }.joined(separator: "\n")
+        try repository.writeFile(at: "notes.txt", text: text, in: root)
+        let read = tools(project: root).run("read_file", ["path": "notes.txt", "from_line": 3, "to_line": 4])
+        #expect(read.response["content"]?.stringValue == "line 3\nline 4")
+        #expect(read.response["range"]?.stringValue == "lines 3–4")
+        let missing = tools(project: root).run("read_file", ["path": "nope.swift"])
+        #expect(missing.response["error"]?.stringValue?.contains("notes.txt") == true)
+    }
+
+    @Test func writesStayInsideTheJobsProject() {
+        let mine = repository.createPage(title: "Mine")
+        let other = repository.createProject(from: .web, named: "Other")
+        let outcome = tools(project: mine).run("write_file", ["project": .string(other.uuid.uuidString), "path": "index.html", "content": "<p>hi</p>"])
+        #expect(outcome.response["error"]?.stringValue?.contains("outside this job's project") == true)
+    }
+
+    @Test func rewritingSomeoneElsesFileAsks() {
+        let root = repository.createProject(from: .web, named: "Web")
+        let tools = tools()
+        let ask = tools.permission(for: "write_file", ["project": .string(root.uuid.uuidString), "path": "index.html", "content": "<p></p>"])
+        #expect(ask?.action == AssistantPermissionRequest.Action.editPage)
+        let create = tools.permission(for: "write_file", ["project": .string(root.uuid.uuidString), "path": "about.html", "content": "<p></p>"])
+        #expect(create == nil)
+    }
+
+    @Test func theOpenFileTellsTheModelItsProject() throws {
+        let root = repository.createProject(from: .swiftUIApp, named: "Calc")
+        let file = try #require(repository.page(atPath: "Views/ContentView.swift", in: root))
+        let context = tools(open: file).context()
+        #expect(context.contains("part of the code project “Calc”"))
+        // Without naming a project, the open file's project is used.
+        let tree = tools(open: file).run("project_tree", [:])
+        #expect(tree.response["title"]?.stringValue == "Calc")
+    }
+}

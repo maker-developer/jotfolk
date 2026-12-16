@@ -1067,7 +1067,7 @@ struct AssistantPanel: View {
             usesPage = false
         } label: {
             HStack(spacing: Theme.Space.xs) {
-                PageIconView(page.icon, size: Theme.Icon.s)
+                PageGlyph(page: page, size: Theme.Icon.s)
                 Text(page.displayTitle)
                     .font(.jfLabel.weight(.medium))
                     .lineLimit(1)
@@ -2787,7 +2787,7 @@ private struct SourceLinks: View {
                             onOpen(page.uuid)
                         } label: {
                             HStack(spacing: Theme.Space.xs + 2) {
-                                PageIconView(page.icon, size: Theme.Icon.s)
+                                PageGlyph(page: page, size: Theme.Icon.s)
                                     .foregroundStyle(InkPaint.sky.rim)
                                 Text(page.title.isEmpty ? String(localized: "Untitled") : page.title)
                                     .lineLimit(1)

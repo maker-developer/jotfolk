@@ -36,6 +36,7 @@ struct BlockTextView: UIViewRepresentable {
             coordinator?.backspaceAtStart()
         }
         context.coordinator.view = view
+        view.showsLineNumbers = context.environment.isCodeFile && block.type == .code
         context.coordinator.apply()
         editor.register(context.coordinator, for: block.uuid)
         return view
@@ -43,6 +44,7 @@ struct BlockTextView: UIViewRepresentable {
 
     func updateUIView(_ view: BlockUITextView, context: Context) {
         context.coordinator.parent = self
+        view.showsLineNumbers = context.environment.isCodeFile && block.type == .code
         context.coordinator.apply()
     }
 
@@ -74,12 +76,19 @@ struct BlockTextView: UIViewRepresentable {
 
         // MARK: Styling
 
+        /// The block's font; a code file's a size smaller, so more of each line fits.
+        private var blockFont: UIFont {
+            let base = BlockStyle.platformFont(block.type)
+            guard block.type == .code, view?.showsLineNumbers == true else { return base }
+            return base.withSize((base.pointSize * 0.87).rounded())
+        }
+
         /// The attributes for plain text in this block, before any inline marks.
         private func baseAttributes() -> [NSAttributedString.Key: Any] {
             let type = block.type
             let isChecked = type == .todo && block.isChecked
             var attributes: [NSAttributedString.Key: Any] = [
-                .font: BlockStyle.platformFont(type),
+                .font: blockFont,
                 .foregroundColor: UIColor(BlockStyle.textColor(type, isChecked: isChecked)),
             ]
             let kern = BlockStyle.kern(type)
@@ -144,15 +153,60 @@ struct BlockTextView: UIViewRepresentable {
             return result
         }
 
-        /// Colors the code in a code block; text the person colored keeps its color.
+        /// Colors the code in a code block; text the person colored keeps its color. A long line
+        /// that wraps goes on under its own indentation, a little further in, as in Xcode.
         private func highlight(_ text: NSMutableAttributedString) {
             let code = text.string
+            hangIndents(text)
             for token in CodeHighlighter.tokens(in: code, language: block.effectiveCodeLanguage) where token.range.upperBound <= text.length {
                 let range = NSRange(location: token.range.lowerBound, length: token.range.count)
                 let marks = TextMarks(rawValue: (text.attribute(.jotMarks, at: range.location, effectiveRange: nil) as? Int) ?? 0)
                 guard marks.color == nil else { continue }
                 text.addAttribute(.foregroundColor, value: UIColor(CodeColors.color(token.kind)), range: range)
             }
+        }
+
+        /// Each line's wrapped part starts under the line's own indentation plus two spaces.
+        private func hangIndents(_ text: NSMutableAttributedString) {
+            let string = text.string as NSString
+            guard string.length > 0 else { return }
+            let font = blockFont
+            let space = (" " as NSString).size(withAttributes: [.font: font]).width
+            var location = 0
+            while location < string.length {
+                let line = string.lineRange(for: NSRange(location: location, length: 0))
+                var lead = 0
+                var index = line.location
+                while index < NSMaxRange(line) {
+                    let character = string.character(at: index)
+                    if character == 0x20 { lead += 1 } else if character == 0x09 { lead += 4 } else { break }
+                    index += 1
+                }
+                let style = NSMutableParagraphStyle()
+                style.headIndent = CGFloat(min(lead, 24) + 2) * space
+                // Break where the words do, without pushing words down to balance the lines.
+                style.lineBreakStrategy = []
+                // Text can't break before a period or a comma, even after a space, so a line
+                // like `[.digit(7), .digit(8)]` has nowhere to break but after its indentation,
+                // which would leave an empty row: those lines break at any character instead.
+                if !Self.hasWordBreak(string, in: NSRange(location: index, length: NSMaxRange(line) - index)) {
+                    style.lineBreakMode = .byCharWrapping
+                }
+                text.addAttribute(.paragraphStyle, value: style, range: line)
+                location = NSMaxRange(line)
+            }
+        }
+
+        /// A space followed by something a line can start with: somewhere to wrap a line.
+        private static func hasWordBreak(_ string: NSString, in range: NSRange) -> Bool {
+            let noStart = Set(" .,;:)]}!?/\t\n".utf16)
+            var index = range.location
+            let end = NSMaxRange(range) - 1
+            while index < end {
+                if string.character(at: index) == 0x20, !noStart.contains(string.character(at: index + 1)) { return true }
+                index += 1
+            }
+            return false
         }
 
         /// Recolors a code block in place while the person types, keeping the caret and undo.
@@ -193,7 +247,7 @@ struct BlockTextView: UIViewRepresentable {
         func apply() {
             guard let view else { return }
             let type = block.type
-            let font = BlockStyle.platformFont(type)
+            let font = blockFont
             let language = type == .code ? block.effectiveCodeLanguage.rawValue : ""
             let key = "\(type.rawValue)|\(block.isChecked)|\(font.pointSize)|\(findKey)|\(language)"
             // Just checked off: draw a line through the words, like crossing out on paper.
@@ -214,10 +268,12 @@ struct BlockTextView: UIViewRepresentable {
                 }
                 styleKey = key
             }
-            view.placeholderLabel.text = BlockStyle.placeholder(type)
+            view.placeholderLabel.text = view.showsLineNumbers ? nil : BlockStyle.placeholder(type)
             view.placeholderLabel.font = font
             view.showsPlaceholderWhenIdle = type != .paragraph
             view.updatePlaceholder()
+            view.typesCode = type == .code
+            view.refreshGutter()
             if justChecked { drawStrike(in: view, font: font) }
         }
 
@@ -326,13 +382,14 @@ struct BlockTextView: UIViewRepresentable {
         }
 
         func backspaceAtStart() {
+            guard view?.showsLineNumbers != true else { return }
             editor.backspaceAtStart(of: block)
         }
 
         // MARK: UITextViewDelegate
 
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
-            if text == "@" {
+            if text == "@", block.type != .code {
                 // Only at the start of a word, so e-mail addresses don't trigger it.
                 let current = textView.text as NSString
                 let atWordStart = range.location == 0
@@ -362,6 +419,7 @@ struct BlockTextView: UIViewRepresentable {
             editor.textDidChange(block, to: textView.text, rich: currentRich(of: textView))
             rehighlight(textView)
             view?.updatePlaceholder()
+            view?.refreshGutter()
         }
 
         func textViewDidChangeSelection(_ textView: UITextView) {
@@ -370,16 +428,19 @@ struct BlockTextView: UIViewRepresentable {
                 ? currentRich(of: textView).marks(at: range.location)
                 : TextMarks(rawValue: (textView.typingAttributes[.jotMarks] as? Int) ?? 0)
             editor.selectionDidChange(in: block, length: range.length, marks: marks)
+            view?.refreshGutter()
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) {
             editor.didBeginEditing(block)
             view?.updatePlaceholder()
+            view?.refreshGutter()
         }
 
         func textViewDidEndEditing(_ textView: UITextView) {
             editor.didEndEditing(block)
             view?.updatePlaceholder()
+            view?.refreshGutter()
         }
     }
 }
@@ -419,11 +480,198 @@ final class BlockUITextView: UITextView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        placeholderLabel.frame = CGRect(x: 0, y: 0, width: bounds.width, height: placeholderLabel.font.lineHeight)
+        let left = textContainerInset.left
+        placeholderLabel.frame = CGRect(x: left, y: 0, width: max(0, bounds.width - left), height: placeholderLabel.font.lineHeight)
+        if showsLineNumbers, gutter.bounds.width != left || gutter.bounds.height != bounds.height || lastLaidOutWidth != bounds.width {
+            lastLaidOutWidth = bounds.width
+            refreshGutter()
+        }
     }
 
     func updatePlaceholder() {
         placeholderLabel.isHidden = !text.isEmpty || !(isFirstResponder || showsPlaceholderWhenIdle)
+    }
+
+    // MARK: Code
+
+    /// Code is typed exactly as written: no autocorrect, capitals, curly quotes or long dashes.
+    var typesCode = false {
+        didSet {
+            guard typesCode != oldValue else { return }
+            let off = typesCode
+            autocorrectionType = off ? .no : .default
+            autocapitalizationType = off ? .none : .sentences
+            spellCheckingType = off ? .no : .default
+            smartQuotesType = off ? .no : .default
+            smartDashesType = off ? .no : .default
+            smartInsertDeleteType = off ? .no : .default
+            if isFirstResponder { reloadInputViews() }
+        }
+    }
+
+    /// A file's code: its line numbers in a quiet column at the left, the caret's line a shade
+    /// darker, with a faint band behind it that glides from line to line.
+    var showsLineNumbers = false {
+        didSet {
+            guard showsLineNumbers != oldValue else { return }
+            if showsLineNumbers {
+                insertSubview(currentLineBand, at: 0)
+                addSubview(gutter)
+            } else {
+                gutter.removeFromSuperview()
+                currentLineBand.removeFromSuperview()
+                textContainerInset.left = 0
+            }
+            refreshGutter()
+        }
+    }
+
+    private let gutter = LineNumberGutter()
+    private let currentLineBand: UIView = {
+        let band = UIView()
+        band.isUserInteractionEnabled = false
+        band.backgroundColor = UIColor(Theme.accent).withAlphaComponent(0.07)
+        band.layer.cornerRadius = 5
+        band.layer.cornerCurve = .continuous
+        band.alpha = 0
+        return band
+    }()
+    private var lastLaidOutWidth: CGFloat = 0
+    private var isRefreshingGutter = false
+    private var lastBandLine = 0
+
+    /// Where each line starts, measured from the laid-out text, so wrapped lines keep one number.
+    func refreshGutter() {
+        guard showsLineNumbers, !isRefreshingGutter else { return }
+        isRefreshingGutter = true
+        defer { isRefreshingGutter = false }
+        let codeFont = font ?? UIFont.monospacedSystemFont(ofSize: 15, weight: .regular)
+        let numberFont = UIFont.monospacedDigitSystemFont(ofSize: max(10, codeFont.pointSize * 0.78), weight: .regular)
+        let string = text as NSString
+        let lineCount = text.reduce(1) { $1 == "\n" ? $0 + 1 : $0 }
+        let digitWidth = ("0" as NSString).size(withAttributes: [.font: numberFont]).width
+        let width = ceil(CGFloat(max(2, String(lineCount).count)) * digitWidth + 18)
+        if textContainerInset.left != width {
+            textContainerInset.left = width
+            invalidateIntrinsicContentSize()
+        }
+
+        // The caret's line, while writing.
+        var caretLine = 0
+        if isFirstResponder, selectedRange.length == 0 {
+            let upTo = string.substring(to: min(selectedRange.location, string.length))
+            caretLine = upTo.reduce(1) { $1 == "\n" ? $0 + 1 : $0 }
+        }
+
+        var baselines: [CGFloat] = []
+        var bandRect: CGRect?
+        let top = textContainerInset.top
+        if let layout = textLayoutManager, let range = layout.textContentManager?.documentRange, string.length > 0 {
+            var lastLine: NSTextLineFragment?
+            var lastOrigin = CGPoint.zero
+            layout.enumerateTextLayoutFragments(from: range.location, options: [.ensuresLayout]) { fragment in
+                let frame = fragment.layoutFragmentFrame
+                guard let first = fragment.textLineFragments.first else { return true }
+                baselines.append(top + frame.minY + first.typographicBounds.minY + first.glyphOrigin.y)
+                if baselines.count == caretLine {
+                    // A wrapped line's band covers all of it; the empty line after a final
+                    // return isn't part of this one.
+                    let rows = fragment.textLineFragments.filter { $0.characterRange.length > 0 || fragment.textLineFragments.count == 1 }
+                    let height = rows.reduce(0) { $0 + $1.typographicBounds.height }
+                    bandRect = CGRect(x: 0, y: top + frame.minY + first.typographicBounds.minY, width: 0, height: max(height, first.typographicBounds.height))
+                }
+                lastLine = fragment.textLineFragments.last
+                lastOrigin = frame.origin
+                return true
+            }
+            // The empty line after a final return is drawn as an extra line of the last paragraph.
+            if baselines.count < lineCount, let line = lastLine {
+                baselines.append(top + lastOrigin.y + line.typographicBounds.minY + line.glyphOrigin.y)
+                if baselines.count == caretLine {
+                    bandRect = CGRect(x: 0, y: top + lastOrigin.y + line.typographicBounds.minY, width: 0, height: line.typographicBounds.height)
+                }
+            }
+        }
+        if baselines.isEmpty {
+            baselines = [top + codeFont.ascender]
+            if caretLine == 1 { bandRect = CGRect(x: 0, y: top, width: 0, height: codeFont.lineHeight) }
+        }
+
+        gutter.frame = CGRect(x: 0, y: 0, width: width, height: max(bounds.height, (baselines.last ?? 0) + codeFont.lineHeight))
+        gutter.update(baselines: baselines, current: caretLine, font: numberFont, inset: 10)
+
+        if let rect = bandRect {
+            let frame = CGRect(x: -6, y: rect.minY - 1, width: bounds.width + 12, height: rect.height + 2)
+            let moved = currentLineBand.alpha > 0 && lastBandLine != caretLine
+            let apply = { self.currentLineBand.frame = frame; self.currentLineBand.alpha = 1 }
+            if moved, !UIAccessibility.isReduceMotionEnabled {
+                UIView.animate(withDuration: 0.16, delay: 0, options: [.curveEaseOut, .beginFromCurrentState], animations: apply)
+            } else if currentLineBand.alpha == 0, !UIAccessibility.isReduceMotionEnabled {
+                currentLineBand.frame = frame
+                UIView.animate(withDuration: 0.2) { self.currentLineBand.alpha = 1 }
+            } else {
+                apply()
+            }
+            lastBandLine = caretLine
+        } else if currentLineBand.alpha > 0 {
+            UIView.animate(withDuration: 0.2) { self.currentLineBand.alpha = 0 }
+            lastBandLine = 0
+        }
+    }
+}
+
+/// The numbers beside a file's code, right-aligned, the caret's line in ink.
+final class LineNumberGutter: UIView {
+    private var baselines: [CGFloat] = []
+    private var current = 0
+    private var numberFont = UIFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+    private var trailing: CGFloat = 10
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        isOpaque = false
+        backgroundColor = .clear
+        contentMode = .redraw
+        isAccessibilityElement = false
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (gutter: LineNumberGutter, _: UITraitCollection) in
+            gutter.setNeedsDisplay()
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    func update(baselines: [CGFloat], current: Int, font: UIFont, inset: CGFloat) {
+        guard baselines != self.baselines || current != self.current || font != numberFont || inset != trailing else { return }
+        self.baselines = baselines
+        self.current = current
+        numberFont = font
+        trailing = inset
+        setNeedsDisplay()
+    }
+
+    override func draw(_ rect: CGRect) {
+        let quiet = UIColor(Theme.graphite).withAlphaComponent(0.42)
+        let lit = UIColor(Theme.ink).withAlphaComponent(0.78)
+        let style = NSMutableParagraphStyle()
+        style.alignment = .right
+        for (index, baseline) in baselines.enumerated() {
+            let top = baseline - numberFont.ascender
+            guard top < rect.maxY, top + numberFont.lineHeight > rect.minY else { continue }
+            let number = index + 1
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: numberFont,
+                .foregroundColor: number == current ? lit : quiet,
+                .paragraphStyle: style,
+            ]
+            ("\(number)" as NSString).draw(
+                in: CGRect(x: 0, y: top, width: bounds.width - trailing, height: numberFont.lineHeight),
+                withAttributes: attributes
+            )
+        }
     }
 }
 

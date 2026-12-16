@@ -24,7 +24,10 @@ struct CreateSheet: View {
     /// The last row tapped, for the tap in the hand.
     @State private var chosen: String?
 
-    enum Step: Hashable { case todo(withReminder: Bool) }
+    enum Step: Hashable {
+        case todo(withReminder: Bool)
+        case project
+    }
 
     /// Opened at the menu, or straight at a form (Today's New Task and New Reminder).
     init(start: Step? = nil) {
@@ -59,6 +62,7 @@ struct CreateSheet: View {
         Action(id: "list", title: "Checklist", detail: "Starts with boxes to tick", symbol: "checklist.unchecked", group: .pages),
         Action(id: "drawing", title: "Drawing", detail: "A canvas to draw by hand", symbol: "pencil.and.scribble", group: .pages),
         Action(id: "table", title: "Database", detail: "A table with views and filters", symbol: "tablecells", group: .pages),
+        Action(id: "project", title: "Code Project", detail: "An app, a website or a script, with its files", symbol: "chevron.left.forwardslash.chevron.right", group: .pages),
         Action(id: "todo", title: "To-do", detail: "With a date if you like", symbol: "checkmark.circle", group: .todos),
         Action(id: "reminder", title: "Reminder", detail: "Rings at the time you choose", symbol: "bell", group: .todos),
         Action(id: "ask", title: "Ask the Assistant", detail: "A new conversation", symbol: "bubble.left", group: .more),
@@ -76,6 +80,13 @@ struct CreateSheet: View {
                     case .todo(let withReminder):
                         NewTodoForm(text: "", withReminder: withReminder) { text, due, reminder in
                             makeTodo(text, due: due, reminder: reminder)
+                        }
+                    case .project:
+                        NewProjectForm { project in
+                            dismiss()
+                            if appModel.tab == .jot { appModel.tab = .home }
+                            Sounds.play(.create)
+                            appModel.open(project)
                         }
                     }
                 }
@@ -171,6 +182,7 @@ struct CreateSheet: View {
             if appModel.tab == .jot { appModel.tab = .home }
             appModel.newPageRequest += 1
         case "list", "drawing", "table": start(action.id)
+        case "project": withAnimation(Theme.Motion.standard) { path.append(.project) }
         case "todo": withAnimation(Theme.Motion.standard) { path.append(.todo(withReminder: false)) }
         case "reminder": withAnimation(Theme.Motion.standard) { path.append(.todo(withReminder: true)) }
         case "ask":

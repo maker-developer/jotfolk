@@ -193,6 +193,9 @@ public struct AssistantTools {
         case "add_rows": addRowsTool(args)
         case "update_rows": updateRows(args)
         case "add_property": addPropertyTool(args)
+        case "project_tree": projectTree(args)
+        case "read_file": readFile(args)
+        case "write_file": writeFile(args)
         default: Outcome(response: ["error": .string("Unknown tool \(name).")])
         }
     }
@@ -208,6 +211,13 @@ public struct AssistantTools {
                   AssistantPermission.needsPermission(tool: name, targetsOpenPage: isInFront(database), alwaysAllowed: alwaysAllowed)
             else { return nil }
             return AssistantPermissionRequest(tool: name, action: .editPage, target: database.title)
+        }
+        // Writing a new file creates; rewriting one the person has asks, like editing a page.
+        if name == "write_file" {
+            guard let page = existingFile(args), !ownPages.contains(page.uuid),
+                  AssistantPermission.needsPermission(tool: name, targetsOpenPage: page.uuid == openPage?.uuid, alwaysAllowed: alwaysAllowed)
+            else { return nil }
+            return AssistantPermissionRequest(tool: name, action: .editPage, target: page.title)
         }
         switch AssistantPermission.effect(ofTool: name) {
         case .read, .ask, .create:
@@ -338,6 +348,7 @@ public struct AssistantTools {
             lines.append("The person has this page open (\(page.uuid.uuidString) | \(path(of: page))):")
             lines.append("Each block starts with its id in brackets, for edit_block, insert_blocks, delete_blocks and move_blocks.")
             lines.append(String(outline(of: page, withRefs: true).prefix(maxPageCharacters)))
+            if let project = projectContextLine() { lines.append(project) }
         } else {
             lines.append("")
             lines.append("No page is open.")
@@ -350,7 +361,7 @@ public struct AssistantTools {
     /// The function declarations sent to the model, in the Gemini `functionDeclarations` form:
     /// the note tools, then Jot's questions.
     nonisolated public static let declarations: JSONValue = .array(
-        (noteDeclarations.arrayValue ?? []) + databaseDeclarations + [JotDocument.declaration, EditReview.declaration, JotPlan.declaration] + AssistantQuestion.declarations
+        (noteDeclarations.arrayValue ?? []) + projectDeclarations + databaseDeclarations + [JotDocument.declaration, EditReview.declaration, JotPlan.declaration] + AssistantQuestion.declarations
     )
 
     nonisolated private static let noteDeclarations: JSONValue = [
@@ -1045,7 +1056,7 @@ public struct AssistantTools {
     /// Runs an edit of a page and makes its card: the page's blocks before this answer's first
     /// edit of it against how they are now. What this call changed goes back to the model, with
     /// the blocks' ids, so it can check its work.
-    private func editing(_ args: JSONValue, _ work: (Page) throws -> [String: JSONValue]) -> Outcome {
+    func editing(_ args: JSONValue, _ work: (Page) throws -> [String: JSONValue]) -> Outcome {
         let reference = args["page"]?.stringValue ?? ""
         guard let page = reference.isEmpty ? openPage : findPage(reference) else {
             return Outcome(response: ["error": .string(reference.isEmpty ? "No page is open; pass a page id." : "No page matches that id or title.")])
@@ -1375,7 +1386,7 @@ public struct AssistantTools {
     /// The tools that change the person's pages.
     public static let writingTools: Set<String> = Set<String>([
         "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
-        "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page",
+        "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file",
     ]).union(databaseTools)
 
     var projectPage: Page? {
@@ -1394,6 +1405,8 @@ public struct AssistantTools {
         switch name {
         case "create_page":
             return findPage(args["parent"]?.stringValue)
+        case "write_file":
+            return existingFile(args) ?? resolveProject(args)
         case "update_task":
             if case .success(let block) = findTask(args["task"]?.stringValue, page: args["page"]?.stringValue) { return block.page }
             return nil

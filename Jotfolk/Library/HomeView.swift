@@ -464,7 +464,7 @@ struct PageLine: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
-            PageIconView(page.icon, size: Theme.Icon.m)
+            PageGlyph(page: page, size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
                 .frame(width: Theme.Icon.m)
             Text(page.displayTitle)

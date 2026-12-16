@@ -90,7 +90,7 @@ struct PageView: View {
         .fileExporter(
             isPresented: $isSavingExport,
             document: exported.map { ExportDocument(url: $0.url) },
-            contentType: exported?.url.pathExtension == "pdf" ? .pdf : .plainText,
+            contentType: ExportDocument.contentType(for: exported?.url),
             defaultFilename: exported?.url.lastPathComponent
         ) { _ in exported = nil }
         #endif
@@ -191,6 +191,12 @@ struct PageView: View {
         .task(id: page.uuid) {
             backlinks = repository.backlinks(to: page)
         }
+        .task(id: projectPlace.fileMode) {
+            prepareFile(projectPlace)
+        }
+        .task(id: projectPlace.isCode) {
+            editor.isCodeFile = projectPlace.isCode
+        }
     }
 
     /// Everything that scrolls: cover, header, blocks, subpages and links here.
@@ -221,6 +227,19 @@ struct PageView: View {
                 }
             metaLine
                 .jfArrival(2, rise: 6)
+            let place = projectPlace
+            if place.isFolder, let root = place.root, page.kind == .document {
+                ProjectPanel(root: root, folder: page) { share($0) }
+                    .padding(.top, Theme.Space.xl)
+                    .disabled(!canEdit)
+            }
+            if let mode = place.fileMode {
+                ProjectFileHeader(page: page, mode: mode, isSplit: place.isSplit) {
+                    withAnimation(Theme.Motion.standard) { repository.mergeIntoOneFile(page) }
+                }
+                .padding(.top, Theme.Space.xl)
+                .jfArrival(3, rise: 6)
+            }
             if let share, !share.role.canEdit {
                 SharedPageBanner(share: share)
                     .padding(.top, Theme.Space.m)
@@ -238,11 +257,13 @@ struct PageView: View {
                 DatabaseView(page: page)
                     .padding(.top, Theme.Space.xl)
             } else {
-                content
-                    .padding(.top, Theme.Space.xl)
+                content(place)
+                    .codeFileSheet(place.isCode)
+                    .padding(.top, place.fileMode != nil ? Theme.Space.s : (place.isFolder ? Theme.Space.l : Theme.Space.xl))
                     .jfArrival(3, rise: 12, blur: false)
             }
-            if page.kind == .document {
+            // A project's files are its panel; a file has no subpages.
+            if page.kind == .document, !place.isFolder, place.fileMode == nil {
                 subpages
                     .padding(.top, Theme.Space.xxl)
             }
@@ -365,7 +386,7 @@ struct PageView: View {
             // The page's mark: its icon in ink, colored in from inside with the page's own soft
             // color, as the open tab's icon is. The drop lands quietly each time it opens.
             InkMark(page.homeTint.ink, size: 40, splashes: false) {
-                PageIconView(page.icon, size: 40)
+                PageGlyph(page: page, size: 40)
                     .foregroundStyle(Theme.ink)
             }
             .id(page.icon)
@@ -415,7 +436,7 @@ struct PageView: View {
     // MARK: - Content
 
     @ViewBuilder
-    private var content: some View {
+    private func content(_ place: ProjectPlace) -> some View {
         let rows = editor.visibleRows
         VStack(alignment: .leading, spacing: 0) {
         VStack(alignment: .leading, spacing: 4) {
@@ -433,20 +454,102 @@ struct PageView: View {
         // Tapping below the text keeps writing at the end, like a sheet of paper.
         ZStack(alignment: .topLeading) {
             Color.clear
-            if rows.isEmpty {
-                Text("Start writing, or type # for a heading")
-                    .font(.jfBody)
-                    .foregroundStyle(Theme.graphite.opacity(0.7))
+            if rows.isEmpty, !place.isCode {
+                Group {
+                    if place.isFolder {
+                        Text("Notes about this project")
+                    } else {
+                        Text("Start writing, or type # for a heading")
+                    }
+                }
+                .font(.jfBody)
+                .foregroundStyle(Theme.graphite.opacity(0.7))
             }
         }
-        .frame(maxWidth: .infinity, minHeight: rows.isEmpty ? 120 : 80)
+        .frame(maxWidth: .infinity, minHeight: place.isCode ? 28 : (rows.isEmpty ? (place.isFolder ? 60 : 120) : 80))
         .contentShape(.rect)
-        .onTapGesture { if !editor.isSelecting { editor.continueAtEnd() } }
-        if isBlank, page.kind == .document {
+        .onTapGesture {
+            guard !editor.isSelecting else { return }
+            // In a code file a tap below the code goes on writing at its end.
+            if place.isCode, let code = editor.blocks.last(where: { $0.type == .code }) {
+                editor.focus(code, caret: code.plainText.utf16.count)
+            } else {
+                editor.continueAtEnd()
+            }
+        }
+        if isBlank, page.kind == .document, place.root == nil, place.fileMode == nil {
             TemplateSuggestions(page: page) { isShowingTemplates = true }
                 .transition(.opacity)
         }
         }
+    }
+
+    /// Where the page sits among code projects: the project itself or one of its folders (the
+    /// panel shows), or a file (its code is the page).
+    struct ProjectPlace {
+        var root: Page?
+        var isFolder = false
+        var fileMode: PageFileMode?
+        var isSplit = false
+
+        var isCode: Bool {
+            if case .code = fileMode, !isSplit { return true }
+            return false
+        }
+    }
+
+    private var projectPlace: ProjectPlace {
+        guard page.kind == .document, !page.isTrashed else { return ProjectPlace() }
+        let repository = repository
+        let root = repository.projectRoot(of: page)
+        var place = ProjectPlace(root: root)
+        if let type = repository.fileType(of: page) {
+            switch type.kind {
+            case .markdown:
+                place.fileMode = .document(type)
+            case .image:
+                break
+            case .code, .text:
+                // Outside a project, a page named like a file is a file only while it's just code.
+                if root != nil || repository.isSingleFile(page) {
+                    place.fileMode = .code(type)
+                    place.isSplit = !repository.isSingleFile(page)
+                }
+            }
+        } else if let root, root.uuid == page.uuid || !page.visibleChildren.isEmpty {
+            place.isFolder = true
+        }
+        return place
+    }
+
+    /// An empty code file starts as one code block in its language, ready to type into.
+    private func prepareFile(_ place: ProjectPlace) {
+        guard case .code(let type)? = place.fileMode, canEdit, place.root != nil || place.isCode || place.isSplit else { return }
+        var blocks = page.orderedBlocks
+        // Empty lines left under the code (a tap below it, before files were files) go away.
+        let code = blocks.filter { $0.type == .code }
+        if code.count == 1, blocks.count > 1, blocks.allSatisfy({ $0.type == .code || ($0.type == .paragraph && $0.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }) {
+            for block in blocks where block.type != .code { repository.deleteBlock(block) }
+            blocks = code
+        }
+        if blocks.isEmpty || repository.hasNoContent(page) {
+            repository.setText(ofFile: page, "")
+        } else if blocks.count == 1, blocks[0].type == .code, blocks[0].codeLanguage == nil, let language = type.language {
+            repository.setCodeLanguage(blocks[0], language)
+        }
+    }
+
+    /// A project's ZIP or Swift Playgrounds package, ready to share or save.
+    private func share(_ archive: ProjectArchive) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Export-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(archive.filename)
+        guard (try? archive.data.write(to: url)) != nil else { return }
+        exported = ExportedFile(url: url)
+        Sounds.play(.create)
+        #if os(macOS)
+        isSavingExport = true
+        #endif
     }
 
     /// A new page left without writing anything is removed, once it's no longer on screen

@@ -1112,9 +1112,17 @@ final class PageEditor {
         repository?.setCollapsed(block, !block.isCollapsed)
     }
 
+    /// True while the page is a code file: its one code block is the file, so writing at the
+    /// end goes on in the code instead of starting a paragraph under it.
+    var isCodeFile = false
+
     /// A tap below the last block: keep writing at the end of the page.
     func continueAtEnd() {
         guard let repository else { return }
+        if isCodeFile, let code = blocks.last(where: { $0.type == .code }) {
+            focus(code, caret: code.plainText.utf16.count)
+            return
+        }
         if let last = blocks.last, last.type == .paragraph, last.plainText.isEmpty {
             focus(last)
         } else {

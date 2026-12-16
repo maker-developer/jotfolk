@@ -33,7 +33,9 @@ public enum MarkdownBlocks {
     /// plain lines stay bulleted); a heading spec gives its type to the first line only.
     /// Tables are left whole: lines starting with "|" come back as one paragraph line each run,
     /// joined, for the caller to read as a table.
-    public static func lines(_ text: String, as type: BlockType = .paragraph) -> [Line] {
+    /// With `exactHeadings`, "#" is a large heading (a Markdown file's own title), as in
+    /// `line(_:exactHeadings:)`.
+    public static func lines(_ text: String, as type: BlockType = .paragraph, exactHeadings: Bool = false) -> [Line] {
         var result: [Line] = []
         var code: [String]?
         var codeLanguage: CodeLanguage?
@@ -74,7 +76,7 @@ public enum MarkdownBlocks {
             if trimmed.count >= 3, Set(trimmed).isSubset(of: ["-", "*", "_", " "]), Set(trimmed).count <= 2 { continue }
 
             let indent = min(leadingIndent(raw), BlockEditing.maxIndent)
-            var line = parseLine(trimmed)
+            var line = parseLine(trimmed, exactHeadings: exactHeadings)
             if line.type == .paragraph, !line.hasMarker {
                 if type.isHeading {
                     if isFirst { line.type = type }

@@ -81,7 +81,7 @@ struct PageBadge: View {
             .fill(plain ? Theme.paper : page.homeTint.background)
             .frame(width: size, height: size)
             .overlay {
-                PageIconView(page.icon, size: size * 0.5)
+                PageGlyph(page: page, size: size * 0.5)
                     .foregroundStyle(Theme.ink2)
             }
             .accessibilityHidden(true)
@@ -172,7 +172,7 @@ struct HomePageThumb: View {
     private var sheet: some View {
         let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
         return VStack(alignment: .leading, spacing: 5) {
-            PageIconView(page.icon, size: 13)
+            PageGlyph(page: page, size: 13)
                 .foregroundStyle(Theme.graphite)
             Text(page.displayTitle)
                 .font(.system(size: 8.5, weight: .bold))

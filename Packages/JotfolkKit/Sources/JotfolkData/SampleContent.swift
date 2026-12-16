@@ -42,6 +42,7 @@ public enum SampleContent {
         static let studyPlan = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010B")!
         static let roadmap = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010C")!
         static let macGuide = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010D")!
+        static let project = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010E")!
 
         /// Every sample that starts a tree of pages.
         static let all = [start, medicine, work, week, classTasks, launchTasks, reminders, repeats, handNotes, assistant, studyPlan, roadmap]
@@ -142,6 +143,13 @@ public enum SampleContent {
                 seedMacGuide(using: repository)
             }
             defaults.set(true, forKey: macGuideKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: projectKey) {
+            if repository.page(with: IDs.project) == nil {
+                seedProject(using: repository)
+            }
+            defaults.set(true, forKey: projectKey)
             changed = true
         }
         if changed { try? context.save() }

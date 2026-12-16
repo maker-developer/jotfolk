@@ -122,6 +122,7 @@ struct RootView: View {
             if let index = arguments.firstIndex(of: "-create") {
                 let next = index + 1 < arguments.count ? arguments[index + 1] : ""
                 if next == "todo" || next == "reminder" { CreateSheet.debugStep = .todo(withReminder: next == "reminder") }
+                if next == "project" { CreateSheet.debugStep = .project }
                 appModel.isCreating = true
             }
             // `-markdownDemo`: a page written as Markdown, converted three seconds later.

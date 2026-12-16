@@ -64,7 +64,7 @@ struct PageRowLabel: View {
                 }
             }
         } icon: {
-            PageIconView(page.icon, size: Theme.Icon.m)
+            PageGlyph(page: page, size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
         }
     }
