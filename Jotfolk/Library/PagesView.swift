@@ -6,11 +6,15 @@ import JotfolkDesign
 
 /// The Pages tab on iPhone: every page, quietly, like Home.
 ///
-/// Like Jot's conversations drawer: plain gray headings and quiet rows, one line each, straight
-/// on the white page. Favorites first, then the page tree, then what others shared, then the
-/// trash. New pages come from the + in the tab bar. Search covers titles and text of every page.
-/// Tapping a page pushes it; long-press for its menu, swipe left to trash it, swipe right to add
-/// it to Favorites, drag to reorder.
+/// Like the assistant's drawer: plain gray headings and quiet rows, one line each, straight on
+/// the white page, with no lines between them. Under the title, how many pages there are; the
+/// search field is always there and covers titles and text, with the words found set in ink.
+/// Favorites first, then every page as a tree whose subpages hang from fine ink guides, then
+/// what others shared, then the trash with how much is in it. The menu at the top orders the
+/// pages (by hand, by name or by last edit) and opens or folds every page at once. New pages
+/// come from the + in the tab bar. Tapping a page pushes it; a long press peeks at it with its
+/// menu, a swipe left trashes it, a swipe right adds it to Favorites, and in the manual order
+/// rows are dragged to reorder.
 ///
 /// The iPad and Mac sidebar (`SidebarView` in `.sidebar` mode) keeps the system's own look.
 struct PagesView: View {
@@ -26,6 +30,11 @@ struct PagesView: View {
     @Query(filter: #Predicate<Page> { $0.trashedAt == nil })
     private var livePages: [Page]
 
+    @Query(filter: #Predicate<Page> { $0.trashedAt != nil })
+    private var trashedPages: [Page]
+
+    @AppStorage("pages.sort") private var sort: PagesSort = .manual
+
     @State private var searchText = ""
     @State private var renaming: Page?
     @State private var renameDraft = ""
@@ -38,7 +47,7 @@ struct PagesView: View {
 
     private var rootPages: [Page] {
         let shared = sharedRoots
-        return roots.filter { $0.kind != .row && !shared.contains($0.uuid) }.sorted(by: Page.siblingOrder)
+        return sort.sorted(roots.filter { $0.kind != .row && !shared.contains($0.uuid) })
     }
 
     private var sharedPages: [Page] {
@@ -49,6 +58,16 @@ struct PagesView: View {
 
     private var favoritePages: [Page] {
         favorites.filter { $0.kind != .row }
+    }
+
+    /// Every page of this account's own, for the count under the title.
+    private var pageCount: Int {
+        livePages.count { $0.kind != .row }
+    }
+
+    /// What the trash holds: pages thrown away, not the subpages that went with them.
+    private var trashCount: Int {
+        trashedPages.count { $0.kind != .row && $0.parent?.trashedAt == nil }
     }
 
     private var query: String {
@@ -84,12 +103,25 @@ struct PagesView: View {
         }
         // Pages as quiet rows straight on the white page, like Today and Jot's conversations.
         .listStyle(.plain)
+        #if os(iOS)
+        .listSectionSpacing(Theme.Space.s)
+        #endif
         .scrollContentBackground(.hidden)
         .background(Theme.page)
         .pullToSync()
         .navigationTitle("Pages")
-        // Titles and text of every page.
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.large)
+        .navigationSubtitle(Text("\(pageCount) pages"))
+        // Titles and text of every page, always at hand under the title.
+        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text("Search pages"))
+        #else
         .searchable(text: $searchText, prompt: Text("Search pages"))
+        #endif
+        .animation(Theme.Motion.standard, value: query.isEmpty)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { menu }
+        }
         // No + here: the one in the tab bar opens Create.
         .alert("Rename Page", isPresented: isRenaming) {
             TextField("Untitled", text: $renameDraft)
@@ -109,6 +141,8 @@ struct PagesView: View {
             if let index = arguments.firstIndex(of: "-search"), index + 1 < arguments.count {
                 searchText = arguments[index + 1]
             }
+            // `-expandPages`: every page open, for the tree's guides.
+            if arguments.contains("-expandPages") { setAllOpen(true) }
         }
         #endif
     }
@@ -130,11 +164,11 @@ struct PagesView: View {
                         .tag(SidebarItem.page(page.uuid))
                         .listRowBackground(Color.clear)
                         .listRowInsets(PagesRowMetrics.insets)
-                        .alignmentGuide(.listRowSeparatorLeading) { _ in PagesRowMetrics.textInset(depth: 0) }
-                        .contextMenu { PageMenuItems(page: page, actions: actions) }
+                        .listRowSeparator(.hidden)
+                        .contextMenu { PageMenuItems(page: page, actions: actions) } preview: { PagePeek(page: page) }
                         .swipeActions(edge: .leading) {
                             Button { actions.toggleFavorite(page) } label: {
-                                Label("Remove from Favorites", glyph: .star)
+                                Label("Remove from Favorites", systemImage: "star.slash")
                             }
                             .tint(Theme.accent)
                         }
@@ -153,16 +187,16 @@ struct PagesView: View {
             }
         } else if !rootPages.isEmpty {
             Section {
-                PagesTree(pages: rootPages, actions: actions, arrival: favoritePages.count)
+                PagesTree(pages: rootPages, actions: actions, sort: sort, arrival: favoritePages.count)
             } header: {
-                PagesSectionLabel("Pages")
+                PagesSectionLabel("All Pages")
             }
             .listSectionSeparator(.hidden)
         }
 
         if !sharedPages.isEmpty {
             Section {
-                PagesTree(pages: sharedPages, actions: actions, showsOwner: true)
+                PagesTree(pages: sharedPages, actions: actions, sort: sort, showsOwner: true)
             } header: {
                 PagesSectionLabel("Shared with Me")
             }
@@ -170,10 +204,11 @@ struct PagesView: View {
         }
 
         Section {
-            PagesTrashRow()
+            PagesTrashRow(count: trashCount)
                 .tag(SidebarItem.trash)
                 .listRowBackground(Color.clear)
                 .listRowInsets(PagesRowMetrics.insets)
+                .listRowSeparator(.hidden)
         }
         .listSectionSeparator(.hidden)
     }
@@ -183,7 +218,7 @@ struct PagesView: View {
     @ViewBuilder
     private var results: some View {
         let found = searchResults
-        let separatorInset = PagesRowMetrics.textInset(depth: 0)
+        let query = query
         Section {
             if found.isEmpty {
                 // The same picture and words as the drawer's search.
@@ -202,17 +237,54 @@ struct PagesView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             }
-            ForEach(found) { page in
-                PagesRow(page: page, line: .path)
+            ForEach(Array(found.prefix(60).enumerated()), id: \.element.id) { index, page in
+                // Found in the title: where it lives. Found only in the text: the words around it.
+                let inTitle = page.displayTitle.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+                let line: PagesRowLine = inTitle ? .path : SearchHighlight.snippet(page.plainTextCache, query: query).map { .snippet($0) } ?? .path
+                PagesRow(page: page, line: line, highlight: query)
+                    .jfArrival(index, rise: 6)
                     .tag(SidebarItem.page(page.uuid))
-                    .contextMenu { PageMenuItems(page: page, actions: actions) }
+                    .contextMenu { PageMenuItems(page: page, actions: actions) } preview: { PagePeek(page: page) }
                     .listRowBackground(Color.clear)
                     .listRowInsets(PagesRowMetrics.insets)
-                    .alignmentGuide(.listRowSeparatorLeading) { _ in separatorInset }
+                    .listRowSeparator(.hidden)
             }
         } header: {
             if !found.isEmpty {
-                PagesSectionLabel("Results")
+                PagesSectionLabel(Text("\(found.count) results"))
+            }
+        }
+    }
+
+    // MARK: - Menu
+
+    /// The order of the pages, and every page opened or folded at once.
+    private var menu: some View {
+        Menu {
+            Picker(selection: $sort.animation(Theme.Motion.standard)) {
+                ForEach(PagesSort.allCases) { option in
+                    Label(option.title, systemImage: option.symbol).tag(option)
+                }
+            } label: {
+                Label("Sort By", systemImage: "arrow.up.arrow.down")
+            }
+            .pickerStyle(.menu)
+            Section {
+                Button { setAllOpen(true) } label: { Label("Expand All", systemImage: "list.bullet.indent") }
+                Button { setAllOpen(false) } label: { Label("Collapse All", systemImage: "list.bullet") }
+            }
+        } label: {
+            Label("More", systemImage: "ellipsis")
+        }
+    }
+
+    private func setAllOpen(_ open: Bool) {
+        let parents = livePages.filter { $0.kind != .row && !$0.visibleChildren.isEmpty }.map(\.uuid)
+        withAnimation(Theme.Motion.standard) {
+            if open {
+                appModel.expandedPages.formUnion(parents)
+            } else {
+                appModel.expandedPages.subtract(parents)
             }
         }
     }

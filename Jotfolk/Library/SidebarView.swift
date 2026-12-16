@@ -333,26 +333,26 @@ struct PageMenuItems: View {
         let isSharedRoot = share.map { !$0.isMine && $0.rootPage == page.uuid } ?? false
         if supportsMultipleWindows {
             Button { openWindow(value: WindowTarget(pageID: page.uuid)) } label: {
-                Label("Open in New Window", glyph: .externalLink)
+                Label("Open in New Window", systemImage: "macwindow.badge.plus")
             }
             Divider()
         }
         if canEdit {
-            Button { actions.newSubpage(page) } label: { Label("New Subpage", glyph: .plus) }
-            Button { actions.rename(page) } label: { Label("Rename…", glyph: .pencil) }
+            Button { actions.newSubpage(page) } label: { Label("New Subpage", systemImage: "plus") }
+            Button { actions.rename(page) } label: { Label("Rename…", systemImage: "pencil") }
         }
         if !isSharedRoot {
             Button { actions.toggleFavorite(page) } label: {
-                Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
+                Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: page.isFavorite ? "star.slash" : "star")
             }
         }
         if page.kind == .document, canEdit {
-            Button { actions.duplicate(page) } label: { Label("Duplicate", glyph: .copy) }
+            Button { actions.duplicate(page) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
         }
         if canEdit, !isSharedRoot {
-            Button { actions.move(page) } label: { Label("Move To…", glyph: .arrowRight) }
+            Button { actions.move(page) } label: { Label("Move To…", systemImage: "folder") }
             Divider()
-            Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", glyph: .trash) }
+            Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", systemImage: "trash") }
         }
     }
 }
