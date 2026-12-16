@@ -6,7 +6,8 @@ import JotfolkDesign
 /// What + offers (iPhone): a page, a to-do, a reminder, a question for the assistant, or an
 /// import, each a calm row with a soft patch of paint. The search field at the top filters
 /// them, and what is typed there can become the thing itself: a page with that title, a
-/// to-do for today, or a question for the assistant.
+/// to-do for today, or a question for the assistant. It has no close button: the system's
+/// grabber sits on top, and a swipe down closes it.
 struct CreateSheet: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
@@ -79,11 +80,6 @@ struct CreateSheet: View {
                 // Return: the first thing it could be.
                 if let first = shown.first, typed.isEmpty { run(first) } else if !typed.isEmpty { makePage(titled: typed) }
             }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) { dismiss() }
-                }
-            }
             .navigationDestination(for: Step.self) { step in
                 switch step {
                 case .todo(let withReminder):
@@ -93,6 +89,8 @@ struct CreateSheet: View {
                 }
             }
         }
+        // No close button: the system's grabber on top, and a swipe down puts it away.
+        .presentationDragIndicator(.visible)
         .sheet(isPresented: $showsImport, onDismiss: { dismiss() }) { ImportPagesSheet() }
     }
 
