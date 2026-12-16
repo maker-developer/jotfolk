@@ -79,7 +79,7 @@ public enum AssistantPermission {
         case "create_page", "create_task", "create_database": .create
         case "add_rows", "update_rows", "add_property": .edit
         case "add_blocks": .add
-        case "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text": .edit
+        case "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page": .edit
         case "trash_page": .remove
         default: .change
         }

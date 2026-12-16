@@ -121,6 +121,11 @@ public struct AssistantTools {
     public var edits: EditSession
     /// What a new database's own status and date are called, in the person's language.
     public var databaseNames: DatabaseNames
+    /// The job's project page, from its plan: writes outside it are refused, and new pages
+    /// go into it by default.
+    public var project: UUID?
+    /// Pages the assistant itself created in this conversation: changing them doesn't ask.
+    public var ownPages: Set<UUID> = []
 
     public init(
         repository: PageRepository,
@@ -128,7 +133,8 @@ public struct AssistantTools {
         now: Date = .now,
         calendar: Calendar = .current,
         edits: EditSession = EditSession(),
-        databaseNames: DatabaseNames = .english
+        databaseNames: DatabaseNames = .english,
+        project: UUID? = nil
     ) {
         self.repository = repository
         self.openPageID = openPageID
@@ -136,12 +142,18 @@ public struct AssistantTools {
         self.calendar = calendar
         self.edits = edits
         self.databaseNames = databaseNames
+        self.project = project
     }
 
     public struct Outcome {
         /// What goes back to the model as the function's result.
         public var response: JSONValue
         public var change: AssistantChange?
+
+        public init(response: JSONValue, change: AssistantChange? = nil) {
+            self.response = response
+            self.change = change
+        }
     }
 
     private var today: DueDay { DueDay(now, calendar: calendar) }
@@ -149,7 +161,18 @@ public struct AssistantTools {
     // MARK: - Running
 
     public func run(_ name: String, _ args: JSONValue) -> Outcome {
-        switch name {
+        var args = args
+        if let projectPage {
+            // New pages go into the project unless the call names a place.
+            if name == "create_page", (args["parent"]?.stringValue ?? "").isEmpty, case .object(var object) = args {
+                object["parent"] = .string(projectPage.uuid.uuidString)
+                args = .object(object)
+            }
+            if let refusal = scopeRefusal(name, args, project: projectPage) {
+                return Outcome(response: ["error": .string(refusal)])
+            }
+        }
+        return switch name {
         case "search_notes": Outcome(response: searchNotes(args["query"]?.stringValue ?? ""))
         case "read_page": readPage(args["page"]?.stringValue)
         case "list_tasks": Outcome(response: listTasks(args))
@@ -165,6 +188,7 @@ public struct AssistantTools {
         case "delete_blocks": deleteBlocks(args)
         case "move_blocks": moveBlocks(args)
         case "replace_text": replaceText(args)
+        case "write_page": writePage(args)
         case "create_database": createDatabase(args)
         case "add_rows": addRowsTool(args)
         case "update_rows": updateRows(args)
@@ -190,11 +214,12 @@ public struct AssistantTools {
             return nil
         case .edit:
             guard let page = findPage(args["page"]?.stringValue) ?? openPage,
+                  !ownPages.contains(page.uuid),
                   AssistantPermission.needsPermission(tool: name, targetsOpenPage: page.uuid == openPage?.uuid, alwaysAllowed: alwaysAllowed)
             else { return nil }
             return AssistantPermissionRequest(tool: name, action: .editPage, target: page.title)
         case .add:
-            guard let page = findPage(args["page"]?.stringValue) ?? openPage else { return nil }
+            guard let page = findPage(args["page"]?.stringValue) ?? openPage, !ownPages.contains(page.uuid) else { return nil }
             let count = min(args["blocks"]?.arrayValue?.count ?? 0, 200)
             guard count > 0,
                   AssistantPermission.needsPermission(tool: name, targetsOpenPage: page.uuid == openPage?.uuid, alwaysAllowed: alwaysAllowed)
@@ -296,7 +321,12 @@ public struct AssistantTools {
             "",
             "Pages (id | path), most recently edited first:",
         ]
-        let pages = documentPages().sorted { $0.updatedAt > $1.updatedAt }
+        var pages = documentPages().sorted { $0.updatedAt > $1.updatedAt }
+        if let projectPage {
+            // Working in a project: its pages are all that matter, and the list stays short.
+            pages = pages.filter { isInProject($0, project: projectPage) }
+            lines[2] = "This job's project is “\(projectPage.title)” (\(projectPage.uuid.uuidString)). Every write must land inside it. Its pages (id | path):"
+        }
         for page in pages.prefix(maxPages) {
             lines.append("\(page.uuid.uuidString) | \(path(of: page))")
         }
@@ -445,7 +475,7 @@ public struct AssistantTools {
         ],
         [
             "name": "edit_block",
-            "description": "Changes one existing block of a page: rewrites its words, changes its type, or checks a to-do. Point at it with the id in brackets from the open page or read_page. Text with several lines becomes that block plus new blocks right after it. Defaults to the open page. The person can undo it from its card.",
+            "description": "Changes one existing block of a page: rewrites its words (a code block's code, whole), changes its type, or checks a to-do. Point at it with the id in brackets from the open page or read_page. Text with several lines becomes that block plus new blocks right after it. Defaults to the open page. The person can undo it from its card.",
             "parameters": [
                 "type": "object",
                 "properties": [
@@ -454,6 +484,7 @@ public struct AssistantTools {
                     "text": ["type": "string", "description": "The block's new words, whole (not only the changed part). **bold**, *italic* and ==highlight== become formatting. For a table block: the whole table in Markdown."],
                     "type": ["type": "string", "enum": ["paragraph", "heading1", "heading2", "heading3", "bulleted", "numbered", "todo", "toggle", "quote", "callout"]],
                     "checked": ["type": "boolean", "description": "For a to-do: done or not."],
+                    "language": ["type": "string", "description": "For a code block: its language."],
                 ],
                 "required": ["block"],
             ],
@@ -497,6 +528,18 @@ public struct AssistantTools {
             ],
         ],
         [
+            "name": "write_page",
+            "description": "Rewrites a page's whole content, in place, with the blocks you give. Use it to fix or finish a file or document you wrote: never create a second copy or add a corrected version below. Defaults to the open page. The person can undo it from its card.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "page": ["type": "string", "description": "Page id; omit for the open page."],
+                    "blocks": blocksSchema,
+                ],
+                "required": ["blocks"],
+            ],
+        ],
+        [
             "name": "replace_text",
             "description": "Replaces a word or phrase wherever it appears in a page (ignoring case and accents), keeping the rest of each block and its formatting. An empty replacement deletes the words. Good for fixing a name, a term or a repeated mistake. Defaults to the open page.",
             "parameters": [
@@ -520,8 +563,9 @@ public struct AssistantTools {
             "properties": [
                 "type": [
                     "type": "string",
-                    "enum": ["paragraph", "heading2", "heading3", "bulleted", "numbered", "todo", "toggle", "quote", "callout", "table"],
+                    "enum": ["paragraph", "heading2", "heading3", "bulleted", "numbered", "todo", "toggle", "quote", "callout", "table", "code"],
                 ],
+                "language": ["type": "string", "description": "For code: swift, python, javascript, json, shell… The text is then the code itself, whole, without ``` fences."],
                 "text": ["type": "string", "description": "One block's words, without a leading \"- \" or \"## \" (the type says that). **bold**, *italic* and ==highlight== become formatting. For table: the whole table in Markdown, one `| a | b |` line per row, the first row the header, then a `|---|---|` line."],
                 "answer": ["type": "string", "description": "For toggle: the text hidden inside (for example the answer to a study question)."],
                 "due": ["type": "string", "description": "For todo: due day, yyyy-MM-dd."],
@@ -616,6 +660,15 @@ public struct AssistantTools {
                 return Outcome(response: ["error": "No parent page matches that id or title."])
             }
             parent = found
+        }
+        // Never a second page of the same name in the same place: the model is sent to the one
+        // that exists, to change it.
+        let siblings = parent?.visibleChildren ?? documentPages().filter { $0.parent == nil }
+        if let existing = siblings.first(where: { Self.fold($0.title) == Self.fold(title) }) {
+            return Outcome(response: [
+                "error": .string("A page called “\(existing.title)” already exists here. Don't make another: read_page it, then change it with edit_block, or rewrite it whole with write_page."),
+                "existing_page_id": .string(existing.uuid.uuidString),
+            ])
         }
         let page = repository.createPage(title: title, icon: "file-text", parent: parent)
         let blocks = write(args["blocks"]?.arrayValue ?? [], to: page)
@@ -876,7 +929,11 @@ public struct AssistantTools {
             }
             var inserted: [Block] = []
             if let text = args["text"]?.stringValue {
-                if block.type == .table {
+                if block.type == .code {
+                    // Code is replaced whole, as written: no Markdown, no splitting into lines.
+                    repository.setText(block, Self.unfenced(text))
+                    if let language = args["language"]?.stringValue.flatMap(CodeLanguage.init(fence:)) { repository.setCodeLanguage(block, language) }
+                } else if block.type == .table {
                     guard let table = TableContent(markdown: text) else { throw ToolFailure("For a table, give the whole table in Markdown.") }
                     repository.setTable(block, table)
                 } else {
@@ -945,6 +1002,18 @@ public struct AssistantTools {
                 previous = block
             }
             return ["moved": .number(Double(moving.count))]
+        }
+    }
+
+    /// Replaces a page's whole content with new blocks: rewriting a file or a document, in
+    /// place, as one edit with Undo.
+    func writePage(_ args: JSONValue) -> Outcome {
+        editing(args) { page in
+            let specs = args["blocks"]?.arrayValue ?? []
+            guard !specs.isEmpty else { throw ToolFailure("Give the page's new blocks, whole.") }
+            for block in page.orderedBlocks { repository.deleteBlock(block) }
+            let blocks = write(specs, to: page)
+            return ["written": .string(written(blocks, in: page)), "blocks": .number(Double(blocks.count))]
         }
     }
 
@@ -1285,6 +1354,57 @@ public struct AssistantTools {
         if let page = block.page { repository.refreshPlainText(of: page) }
     }
 
+    // MARK: - Project
+
+    /// The tools that change the person's pages.
+    public static let writingTools: Set<String> = Set<String>([
+        "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
+        "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page",
+    ]).union(databaseTools)
+
+    var projectPage: Page? {
+        guard let project, let page = repository.page(with: project), !page.isTrashed else { return nil }
+        return page
+    }
+
+    /// True when the page is the project or inside it.
+    func isInProject(_ page: Page, project: Page) -> Bool {
+        page.uuid == project.uuid || page.ancestors.contains { $0.uuid == project.uuid }
+    }
+
+    /// The page a writing call lands in, as the person would see it: for a new page, its
+    /// parent; for a to-do change, the to-do's page.
+    public func target(of name: String, _ args: JSONValue) -> Page? {
+        switch name {
+        case "create_page":
+            return findPage(args["parent"]?.stringValue)
+        case "update_task":
+            if case .success(let block) = findTask(args["task"]?.stringValue, page: args["page"]?.stringValue) { return block.page }
+            return nil
+        case _ where Self.databaseTools.contains(name):
+            return name == "create_database" ? (findPage(args["page"]?.stringValue) ?? findPage(args["parent"]?.stringValue) ?? openPage)
+                : findDatabase(args["database"]?.stringValue)
+        default:
+            return findPage(args["page"]?.stringValue) ?? openPage
+        }
+    }
+
+    /// Why a writing call is refused while the job has a project, or nil when it may go on.
+    func scopeRefusal(_ name: String, _ args: JSONValue, project: Page) -> String? {
+        guard Self.writingTools.contains(name) else { return nil }
+        let outside = "is outside this job's project “\(project.title)” (\(project.uuid.uuidString)). Work only inside it: read its pages with read_page and change those. If the person asked for something elsewhere, call update_plan with that page as the project first."
+        if let page = target(of: name, args), !isInProject(page, project: project) {
+            return "“\(page.title)” " + outside
+        }
+        if name == "move_page", let parent = findPage(args["parent"]?.stringValue), !isInProject(parent, project: project) {
+            return "“\(parent.title)” " + outside
+        }
+        if name == "create_page", project.uuid.uuidString != args["parent"]?.stringValue, findPage(args["parent"]?.stringValue) == nil {
+            return "The parent page doesn't exist. Use the project's id or one of its pages."
+        }
+        return nil
+    }
+
     // MARK: - Helpers
 
     var openPage: Page? {
@@ -1310,9 +1430,12 @@ public struct AssistantTools {
             return nil
         }
         let folded = Self.fold(reference)
-        return documentPages()
-            .filter { Self.fold($0.title) == folded }
-            .max { $0.updatedAt < $1.updatedAt }
+        let matches = documentPages().filter { Self.fold($0.title) == folded }
+        // Within a project, a title means the project's page of that name, never one elsewhere.
+        if let projectPage {
+            return matches.filter { isInProject($0, project: projectPage) }.max { $0.updatedAt < $1.updatedAt }
+        }
+        return matches.max { $0.updatedAt < $1.updatedAt }
     }
 
     private func path(of page: Page) -> String {
@@ -1425,6 +1548,14 @@ public struct AssistantTools {
                 created.append(addTable(table))
                 continue
             }
+            // Code, whole, in one block: its lines are never read as Markdown.
+            if typeName == "code" {
+                let block = add(.code, Self.unfenced(text))
+                let language = spec["language"]?.stringValue.flatMap(CodeLanguage.init(fence:)) ?? Self.fenceLanguage(text)
+                if let language { repository.setCodeLanguage(block, language) }
+                created.append(block)
+                continue
+            }
             let type = BlockType(rawValue: typeName).flatMap { allowed.contains($0) && $0 != .code ? $0 : nil } ?? .paragraph
             let lines = MarkdownBlocks.lines(text, as: type)
             let parts = lines.isEmpty ? [MarkdownBlocks.Line(type: type, text: "")] : lines
@@ -1472,6 +1603,21 @@ public struct AssistantTools {
         case "monthly": .monthly(day: 1)
         default: RepeatRule(string: text.lowercased())
         }
+    }
+
+    /// Code without the ``` fences a model may put round it.
+    static func unfenced(_ text: String) -> String {
+        var lines = text.components(separatedBy: "\n")
+        guard let first = lines.first?.trimmingCharacters(in: .whitespaces), first.hasPrefix("```") else { return text }
+        lines.removeFirst()
+        if let last = lines.last?.trimmingCharacters(in: .whitespaces), last == "```" { lines.removeLast() }
+        return lines.joined(separator: "\n")
+    }
+
+    /// The language named on a ``` fence, if the text has one.
+    static func fenceLanguage(_ text: String) -> CodeLanguage? {
+        guard let first = text.components(separatedBy: "\n").first?.trimmingCharacters(in: .whitespaces), first.hasPrefix("```") else { return nil }
+        return CodeLanguage(fence: String(first.dropFirst(3)).trimmingCharacters(in: .whitespaces))
     }
 
     /// Lowercased without accents, for matching "Krebs" with "krebs" and "examen" with "exámen".

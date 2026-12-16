@@ -203,6 +203,9 @@ struct SavedConversation: Codable, Identifiable {
     var brief: String?
     /// The text of the PDFs and photos attached in the chat.
     var documents: [JotDocument]?
+    /// The job under way: its plan (with its project) and the answer that shows it.
+    var plan: JotPlan? = nil
+    var planMessageID: UUID? = nil
 }
 
 struct SavedMessage: Codable {

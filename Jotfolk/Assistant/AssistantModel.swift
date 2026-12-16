@@ -702,6 +702,7 @@ final class AssistantModel {
         titleTask = nil
         isPinned = false
         isThinking = false
+        activePlan = nil
         conversationID = UUID()
         hasUnsavedChanges = false
     }
@@ -723,7 +724,9 @@ final class AssistantModel {
             isPinned: isPinned ? true : nil,
             autoTitle: autoTitle,
             brief: brief,
-            documents: documents.isEmpty ? nil : documents
+            documents: documents.isEmpty ? nil : documents,
+            plan: activePlan?.plan,
+            planMessageID: activePlan?.messageID
         ))
         conversations = store.summaries()
     }
@@ -741,6 +744,12 @@ final class AssistantModel {
         customTitle = saved.customTitle
         autoTitle = saved.autoTitle
         isPinned = saved.isPinned ?? false
+        // A job with steps left comes back with its plan and its project.
+        if let plan = saved.plan, let holder = saved.planMessageID ?? messages.last(where: { $0.plan != nil })?.id {
+            activePlan = (holder, plan)
+        } else {
+            activePlan = nil
+        }
         // The app closed before Jot answered: show it as stopped, so it can be asked again.
         if messages.last?.role == .person {
             var stopped = Message(role: .jot, text: "")
@@ -783,7 +792,9 @@ final class AssistantModel {
         if case .question = start {
             reply.steps = [Step(title: String(localized: "Thinking"))]
             editSession = EditSession()
-            activePlan = nil
+            // A finished plan ends with its answer; one with steps left carries on, so "continue"
+            // picks the job up where it stopped.
+            if activePlan?.plan.isFinished ?? false { activePlan = nil }
         }
         // The reply shows at once, with its first real step, and fills in as the model answers.
         messages.append(reply)
@@ -809,8 +820,15 @@ final class AssistantModel {
             }
         }
         let edits = editSession
+        // The brakes on this answer, counted here, not by the model.
+        var budget = JotBudget()
+        // How many times the model tried to end with steps of its plan still to do.
+        var unfinishedNudges = 0
         func makeTools() -> AssistantTools {
-            AssistantTools(repository: PageRepository(context: context), openPageID: openPageID, edits: edits, databaseNames: .localized)
+            var tools = AssistantTools(repository: PageRepository(context: context), openPageID: openPageID, edits: edits,
+                                       databaseNames: .localized, project: activePlan?.plan.project)
+            tools.ownPages = Set(messages.flatMap { $0.changes.filter { !undone.contains($0.id) }.flatMap(\.createdPageIDs) })
+            return tools
         }
 
         /// Runs one call and shows what it did: its card, the page it read, its step done.
@@ -849,7 +867,12 @@ final class AssistantModel {
 
         func perform(_ call: JSONValue, tools: AssistantTools, stepID: UUID?) -> JSONValue {
             let name = call["name"]?.stringValue ?? ""
-            return show(tools.run(name, call["args"] ?? [:]), of: call, stepID: stepID)
+            let args = call["args"] ?? [:]
+            let target = AssistantTools.writingTools.contains(name) ? tools.target(of: name, args)?.uuid.uuidString : nil
+            if let refusal = budget.admit(name, args: args, target: target) {
+                return show(AssistantTools.Outcome(response: ["error": .string(refusal)]), of: call, stepID: stepID)
+            }
+            return show(tools.run(name, args), of: call, stepID: stepID)
         }
 
         /// Reads, before the calls run, the PDFs and photos in pages that they ask for and that
@@ -901,9 +924,18 @@ final class AssistantModel {
                     continue
                 }
                 if name == JotPlan.tool {
-                    guard let plan = JotPlan(args: args) else {
+                    guard var plan = JotPlan(args: args) else {
                         turn.results[index] = Self.result(of: call, ["error": "A plan needs steps, each with its text."])
                         continue
+                    }
+                    if let project = plan.project {
+                        guard let page = tools.findPage(project.uuidString), page.kind == .document else {
+                            turn.results[index] = Self.result(of: call, ["error": "The project must be an existing page's id: create the project page first."])
+                            continue
+                        }
+                    } else {
+                        // Once set, the project stays for the rest of the job.
+                        plan.project = activePlan?.plan.project
                     }
                     let holder = activePlan?.messageID ?? replyID
                     activePlan = (holder, plan)
@@ -1036,6 +1068,8 @@ final class AssistantModel {
                 round += 1
                 // A job with a plan may take more rounds; it still ends.
                 guard round < (activePlan == nil ? Self.maxRounds : Self.maxPlannedRounds) else { break }
+                // Spent: one last round with no tools, to say what is done and what is left.
+                let isLastWord = budget.isSpent
                 try Task.checkCancellation()
                 let tools = makeTools()
                 var system = Self.instructions + "\n\n" + tools.context()
@@ -1050,6 +1084,10 @@ final class AssistantModel {
                     system += "\n\nYour plan for this job (call update_plan as steps get done):\n" + plan.outline
                 }
                 if languageRetried { system += "\n\n" + Self.languageReminder }
+                if isLastWord {
+                    system += "\n\nThis answer's budget is used up (\(budget.steps) steps, \(budget.tokens) tokens): no tools now. In two or three short sentences, say what is done and what is left, and that the person can say “continue”."
+                }
+                let offered: JSONValue = isLastWord ? .array([]) : AssistantTools.declarations
                 if messages.first(where: { $0.id == replyID })?.steps.isEmpty ?? true {
                     begin(String(localized: "Thinking"))
                 } else if round > 0 || resumed {
@@ -1068,6 +1106,7 @@ final class AssistantModel {
                     if let usage = TokenUsage(part: part) {
                         update { message in message.usage = (message.usage ?? .zero) + usage }
                         record(usage)
+                        budget.add(tokens: usage.total)
                         return
                     }
                     turn.add(part)
@@ -1101,7 +1140,7 @@ final class AssistantModel {
                     }
                 }
                 do {
-                    for try await part in client.stream(system: system, contents: history, tools: AssistantTools.declarations) {
+                    for try await part in client.stream(system: system, contents: history, tools: offered) {
                         handle(part, showThoughts: true)
                         // Leaving the loop cancels the request.
                         if runaway != .fine { break }
@@ -1115,7 +1154,7 @@ final class AssistantModel {
                     } catch {
                         throw AssistantFailure.allowanceUsed
                     }
-                    for try await part in client.stream(system: system, contents: history, tools: AssistantTools.declarations) {
+                    for try await part in client.stream(system: system, contents: history, tools: offered) {
                         handle(part, showThoughts: client.includeThoughts)
                         if runaway != .fine { break }
                     }
@@ -1123,7 +1162,7 @@ final class AssistantModel {
                     // This model can't share its thinking: ask again without it.
                     noThoughts = true
                     client.includeThoughts = false
-                    for try await part in client.stream(system: system, contents: history, tools: AssistantTools.declarations) {
+                    for try await part in client.stream(system: system, contents: history, tools: offered) {
                         handle(part, showThoughts: false)
                         if runaway != .fine { break }
                     }
@@ -1160,7 +1199,16 @@ final class AssistantModel {
                 if !turn.text.isEmpty {
                     spoken += (spoken.isEmpty ? "" : "\n\n") + turn.text
                 }
-                if calls.isEmpty {
+                // Ending with steps of the plan still to do isn't finishing: back to work, twice at
+                // most, while the budget lasts.
+                if calls.isEmpty, !isLastWord, let plan = activePlan?.plan, !plan.isFinished, unfinishedNudges < 2 {
+                    unfinishedNudges += 1
+                    appendUser([["text": .string("[Jotfolk] Not finished: your plan still has steps to do: \(plan.pendingList). Do the next one now with the tools, or mark a step skipped with update_plan and say why.")]])
+                    continue
+                }
+                if calls.isEmpty || isLastWord {
+                    // No call may stay without its result in the history.
+                    if !calls.isEmpty, !turn.parts.isEmpty { history.removeLast() }
                     let fallback = changes(of: replyID).isEmpty
                         ? String(localized: "I don't have an answer for that.") : String(localized: "Done.")
                     let final = spoken.isEmpty ? fallback : spoken
@@ -1326,7 +1374,7 @@ final class AssistantModel {
         switch call["name"]?.stringValue ?? "" {
         case "search_notes", "read_page", "list_tasks", JotDocument.tool: .reading
         case "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
-             "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text",
+             "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page",
              "create_database", "add_rows", "update_rows", "add_property": .creating
         default: .thinking
         }
@@ -1391,7 +1439,7 @@ final class AssistantModel {
         case "move_page":
             if let page = title(args["page"]) { return String(localized: "Moving “\(page)”") }
             return String(localized: "Moving a page")
-        case "edit_block", "insert_blocks", "move_blocks", "replace_text":
+        case "edit_block", "insert_blocks", "move_blocks", "replace_text", "write_page":
             if let page = title(args["page"]) ?? tools.openPageID.flatMap({ tools.findPage($0.uuidString)?.title }) {
                 return String(localized: "Editing “\(page)”")
             }
@@ -1461,6 +1509,17 @@ final class AssistantModel {
     keep the same depth and quality in the last step as in the first. If you learn something \
     that changes the plan, update it with update_plan instead of quietly doing something else.
     - When it is finished, say in one or two sentences what is ready and where.
+    - Work that makes several pages (a code project, a course, a report) lives in one project \
+    page: create it first, then call update_plan with its id as project. Every write must land \
+    inside it; new pages go into it by default.
+    - One page per piece, made once. To fix or finish a page you wrote, read_page it and change \
+    it with edit_block, or rewrite it whole with write_page: never add a corrected copy below it \
+    or make a second page with the same name. Code goes in code blocks (type code, with its \
+    language), each file whole in one block; to change code, edit that block.
+    - Before marking a piece done, read it back with read_page and check it is complete and \
+    consistent with the others (the names each piece uses exist where they are defined).
+    - Each answer has a budget of steps and tokens. Write each piece once and well rather than in \
+    many small additions. If the budget runs out, say what is done and what is left.
 
     Databases and projects:
     - A database shows its properties (with their options) and its rows with ids in brackets. \

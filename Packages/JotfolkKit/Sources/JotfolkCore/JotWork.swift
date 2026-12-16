@@ -24,9 +24,13 @@ public struct JotPlan: Codable, Hashable, Sendable {
     }
 
     public var steps: [Step]
+    /// The job's project: the page its work lives in. While it is set, every write must land
+    /// inside it, and new pages go into it by default.
+    public var project: UUID?
 
-    public init(steps: [Step]) {
+    public init(steps: [Step], project: UUID? = nil) {
         self.steps = steps
+        self.project = project
     }
 
     public static let tool = "update_plan"
@@ -46,6 +50,12 @@ public struct JotPlan: Codable, Hashable, Sendable {
         }
         guard !steps.isEmpty else { return nil }
         self.steps = steps
+        project = args["project"]?.stringValue.flatMap { UUID(uuidString: $0.trimmingCharacters(in: .whitespaces)) }
+    }
+
+    /// The steps still to do, as one line for a refusal.
+    public var pendingList: String {
+        steps.filter { $0.status == .pending || $0.status == .doing }.map(\.text).joined(separator: "; ")
     }
 
     /// The step being done, else the first one still to do.
@@ -102,10 +112,74 @@ public struct JotPlan: Codable, Hashable, Sendable {
                         "required": ["text", "status"],
                     ],
                 ],
+                "project": [
+                    "type": "string",
+                    "description": "For work that makes several pages (a code project, a course, a report): the id of the one page the work lives in. Create that page first, then call update_plan with its id. From then on every write must land inside it, and new pages go into it by default.",
+                ],
             ],
             "required": ["steps"],
         ],
     ]
+}
+
+/// The brakes on one answer, counted by the app, not by the model: how many tool calls it
+/// made and how many tokens it used, and the calls it already made, so it can't repeat one or
+/// keep appending to the same page instead of fixing what it wrote.
+public struct JotBudget: Sendable {
+    public static let maxSteps = 15
+    public static let maxTokens = 150_000
+
+    public private(set) var steps = 0
+    public private(set) var tokens = 0
+    private var seen: Set<String> = []
+    private var appended: Set<String> = []
+
+    public init() {}
+
+    public var isSpent: Bool { steps >= Self.maxSteps || tokens >= Self.maxTokens }
+
+    public mutating func add(tokens count: Int) { tokens += max(0, count) }
+
+    /// Tools that don't change anything and plan bookkeeping don't count as steps.
+    public static let freeTools: Set<String> = ["update_plan"]
+    /// Tools that add new content to a page: twice to the same page in one answer means it is
+    /// adding a corrected copy instead of editing.
+    public static let appendingTools: Set<String> = ["add_blocks", "insert_blocks"]
+
+    /// Counts a call, or says why it is refused. `target` is the page it writes to, if any.
+    public mutating func admit(_ name: String, args: JSONValue, target: String?) -> String? {
+        if Self.freeTools.contains(name) { return nil }
+        guard !isSpent else {
+            return "This answer's budget is used up (\(steps) steps, \(tokens) tokens). Make no more calls: say in two or three sentences what is done and what is left, so the person can say “continue”."
+        }
+        let key = name + "|" + Self.canonical(args)
+        if seen.contains(key) {
+            return "You already made exactly this call in this answer; its result is above. Don't repeat it: read the page to check, and fix it with edit_block or write_page."
+        }
+        if Self.appendingTools.contains(name), let target {
+            if appended.contains(name + "|" + target) {
+                return "You already added to this page in this answer. To correct or finish it, read_page and then use edit_block, or write_page to rewrite it whole: don't add another copy."
+            }
+            appended.insert(name + "|" + target)
+        }
+        seen.insert(key)
+        steps += 1
+        return nil
+    }
+
+    /// The arguments with their keys in a fixed order, so the same call reads the same.
+    static func canonical(_ value: JSONValue) -> String {
+        switch value {
+        case .object(let object):
+            return "{" + object.keys.sorted().map { "\($0):" + canonical(object[$0]!) }.joined(separator: ",") + "}"
+        case .array(let array):
+            return "[" + array.map(canonical).joined(separator: ",") + "]"
+        case .string(let text):
+            return "\"" + text + "\""
+        default:
+            return "\(value)"
+        }
+    }
 }
 
 /// Changes Jot proposes for a page, for the person to accept or discard one by one. Only the
