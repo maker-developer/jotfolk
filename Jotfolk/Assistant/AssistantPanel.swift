@@ -1410,6 +1410,26 @@ private struct MessageView: View, Equatable {
                 PlanCard(plan: plan, isLive: message.isLive)
                     .transition(.opacity)
             }
+            // What it made, one card each as it goes, close together. Its words come after
+            // them, so what it says (above all its last words) is always at the end, by the
+            // field, and never lost between the cards.
+            if !message.changes.isEmpty || !message.projectReviews.isEmpty {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    ForEach(message.changes) { change in
+                        ChangeCard(
+                            change: change,
+                            isUndone: undone.contains(change.id),
+                            isFresh: message.isLive,
+                            onOpen: { onOpen(change.pageID) },
+                            onUndo: { onUndo(change) }
+                        )
+                        .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)).combined(with: .offset(y: 6)).jfMotion())
+                    }
+                    ForEach(message.projectReviews) { review in
+                        ProjectReviewCard(review: review, messageID: message.id, isLive: message.isLive)
+                    }
+                }
+            }
             if !message.text.isEmpty {
                 JotText(text: FollowUps.visible(message.text), isError: message.isError, isLive: message.isLive)
                     // Something went wrong: the words sit on a pale wash of peach instead of
@@ -1448,19 +1468,6 @@ private struct MessageView: View, Equatable {
             }
             if message.wasStopped || canRetry {
                 stopLine
-            }
-            ForEach(message.changes) { change in
-                ChangeCard(
-                    change: change,
-                    isUndone: undone.contains(change.id),
-                    isFresh: message.isLive,
-                    onOpen: { onOpen(change.pageID) },
-                    onUndo: { onUndo(change) }
-                )
-                .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)).combined(with: .offset(y: 6)).jfMotion())
-            }
-            ForEach(message.projectReviews) { review in
-                ProjectReviewCard(review: review, messageID: message.id, isLive: message.isLive)
             }
             if showsFooter {
                 footer
@@ -2613,61 +2620,85 @@ private struct ChangeCard: View {
     @State private var isShowingEdit = false
 
     @Environment(\.modelContext) private var modelContext
+    @State private var opens = 0
+
+    /// A page in the Trash has nothing to open; Undo brings it back.
+    private var canOpen: Bool { change.kind != .trashedPage && !isUndone && !isSample }
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.m) {
+        HStack(alignment: .center, spacing: Theme.Space.m) {
             // What it is (the page's icon, the file's symbol, the table, the task) with the sign
             // of what happened on its corner.
             ElementIcon(
                 mark: ElementMark.of(change, context: modelContext),
                 badge: change.kind.badgeSymbol,
-                size: 24,
+                size: 22,
                 ground: ChatInk.bubble,
                 isFaded: isUndone,
                 isFresh: isFresh
             )
-            .padding(.top, 1)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 1) {
                 name
                     .font(.jfBody.weight(.medium))
-                    .lineLimit(2)
+                    .lineLimit(1)
                     .animatedStrikethrough(isUndone)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(subtitleLine)
+                Text(isUndone ? String(localized: "Undone") : subtitleLine)
                     .font(.jfSecondary)
                     .foregroundStyle(Theme.graphite)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                if isUndone {
-                    HStack(spacing: Theme.Space.xs) {
-                        ChatSymbol("arrow.uturn.backward", size: Theme.Icon.xs, weight: .medium)
-                        Text("Undone")
+                    .contentTransition(.opacity)
+                if change.kind == .editedPage, change.edit != nil, !isUndone {
+                    Button { isShowingEdit = true } label: {
+                        Text("See Changes")
+                            .font(.jfSecondary.weight(.medium))
+                            .foregroundStyle(Theme.accent)
+                            .padding(.vertical, 2)
+                            .contentShape(.rect)
                     }
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.graphite)
-                    .padding(.top, Theme.Space.xs)
-                    .transition(AnyTransition.opacity.combined(with: .offset(y: 3)).jfMotion())
-                } else {
-                    // All three side by side when they fit; on a narrow phone Undo keeps only its icon.
-                    ViewThatFits(in: .horizontal) {
-                        actions(compactUndo: false)
-                        actions(compactUndo: true)
-                    }
-                    .padding(.top, Theme.Space.s)
-                    .transition(.opacity)
+                    .buttonStyle(.pressable)
+                    .disabled(isSample)
                 }
             }
-            Spacer(minLength: 0)
+            Spacer(minLength: Theme.Space.s)
+            if !isUndone {
+                Button(action: onUndo) {
+                    ChatSymbol("arrow.uturn.backward", size: 20, weight: .regular)
+                        .foregroundStyle(Theme.graphite)
+                        .frame(width: 34, height: 34)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.pressable)
+                .disabled(isSample)
+                .accessibilityLabel(Text("Undo"))
+                .transition(.opacity)
+            }
+            if canOpen {
+                ChatSymbol("chevron.right", size: Theme.Icon.xs, weight: .medium)
+                    .foregroundStyle(Theme.graphite.opacity(0.7))
+                    .accessibilityHidden(true)
+            }
         }
-        .padding(.horizontal, Theme.Space.m + 2)
-        .padding(.vertical, Theme.Space.m)
+        .padding(.leading, Theme.Space.m + 2)
+        .padding(.trailing, Theme.Space.m)
+        .padding(.vertical, Theme.Space.s + 2)
         // A soft well like the person's words: no edge, no shadow, nothing floating.
         .background(ChatInk.bubble, in: .rect(cornerRadius: Self.radius, style: .continuous))
+        .contentShape(.rect(cornerRadius: Self.radius, style: .continuous))
+        // The whole card opens what it made; Undo and See Changes keep their own taps.
+        .onTapGesture {
+            guard canOpen else { return }
+            opens += 1
+            onOpen()
+        }
+        .chatHover(RoundedRectangle(cornerRadius: Self.radius, style: .continuous), onTop: true)
         .opacity(isUndone ? 0.85 : 1)
         .animation(Theme.Motion.standard, value: isUndone)
+        .jfFeedback(.jfSelect, trigger: opens)
         .jfFeedback(.jfDone, trigger: isUndone) { old, new in new && !old }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(headline))
+        .accessibilityAction(named: Text("Open")) { if canOpen { onOpen() } }
         .sheet(isPresented: $isShowingEdit) {
             if let edit = change.edit {
                 PageEditSheet(title: change.pageTitle, edit: edit)
@@ -2675,7 +2706,7 @@ private struct ChangeCard: View {
         }
     }
 
-    private static let radius: CGFloat = 18
+    private static let radius: CGFloat = 16
 
     /// The thing's own name: a file's with its extension set back in gray, a task's words.
     @ViewBuilder
@@ -2696,63 +2727,6 @@ private struct ChangeCard: View {
     /// What happened first, then its details: "Created · 38 blocks".
     private var subtitleLine: String {
         [change.kind.actionTitle, subtitle].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    private func actions(compactUndo: Bool) -> some View {
-        HStack(spacing: Theme.Space.s) {
-            if change.kind != .trashedPage {
-                Button(action: onOpen) {
-                    Text("Open")
-                        .font(.jfSecondary.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
-                        .padding(.horizontal, Theme.Space.m + 2)
-                        .frame(height: 30)
-                        .background(Theme.accent.opacity(0.1), in: .capsule)
-                        .contentShape(.capsule)
-                }
-            }
-            if change.kind == .editedPage, change.edit != nil {
-                Button { isShowingEdit = true } label: {
-                    Text("See Changes")
-                        .font(.jfSecondary.weight(.medium))
-                        .foregroundStyle(Theme.ink2)
-                        .padding(.horizontal, Theme.Space.m)
-                        .frame(height: 30)
-                        .background(Theme.page, in: .capsule)
-                        .contentShape(.capsule)
-                }
-            }
-            Button(action: onUndo) {
-                HStack(spacing: Theme.Space.xs) {
-                    ChatSymbol("arrow.uturn.backward", size: Theme.Icon.s, weight: .medium)
-                    if !compactUndo {
-                        Text("Undo")
-                    }
-                }
-                .font(.jfSecondary.weight(.medium))
-                .foregroundStyle(Theme.graphite)
-                .padding(.horizontal, Theme.Space.s)
-                .frame(height: 30)
-                .contentShape(.capsule)
-            }
-            .accessibilityLabel(Text("Undo"))
-        }
-        .buttonStyle(.pressable)
-        .disabled(isSample)
-        .fixedSize()
-    }
-
-    private var glyph: Glyph {
-        switch change.kind {
-        case .createdPage: .fileText
-        case .addedBlocks: .plus
-        case .addedTask, .updatedTask: .checkSquare
-        case .trashedPage: .trash
-        case .renamedPage: .pencil
-        case .movedPage: .folder
-        case .editedPage: .pencil
-        case .editedDatabase: .layoutList
-        }
     }
 
     private var headline: String {
@@ -2996,21 +2970,21 @@ private struct ExampleConversation: View {
                 .foregroundStyle(Theme.graphite)
             PersonBubble(text: "Ponme repasar Krebs el jueves a las 9")
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                JotText(text: "Listo. Lo puse en **Mi semana** con aviso a las 9:00.")
                 ChangeCard(change: Self.sampleTask, isSample: true)
+                JotText(text: "Listo. Lo puse en **Mi semana** con aviso a las 9:00.")
             }
             VStack(alignment: .trailing, spacing: Theme.Space.xs) {
                 SentAttachments(attachments: [AssistantModel.Attachment(id: UUID(), name: "Tema 5 · Fisiología renal", kind: .pdf, pages: 42)])
                 PersonBubble(text: "Hazme una guía de estudio")
             }
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                JotText(text: "Leí las 42 páginas. La guía tiene **6 apartados**, los términos clave en negrita y **12 preguntas** para repasar, con la página del PDF en cada idea.")
                 ChangeCard(change: Self.sampleGuide, isSample: true)
+                JotText(text: "Leí las 42 páginas. La guía tiene **6 apartados**, los términos clave en negrita y **12 preguntas** para repasar, con la página del PDF en cada idea.")
             }
             PersonBubble(text: "Anota el examen de Anatomía el 3 de febrero")
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                JotText(text: "Añadido a **Exámenes** con estado *Pendiente*.")
                 ChangeCard(change: Self.sampleRow, isSample: true)
+                JotText(text: "Añadido a **Exámenes** con estado *Pendiente*.")
             }
         }
         .opacity(0.85)
