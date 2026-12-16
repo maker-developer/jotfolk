@@ -18,6 +18,9 @@ nonisolated struct JotClient: Sendable {
     var onAllowance: @Sendable (JotAllowance) -> Void
     /// Stream the model's reasoning, shown as Jot's "Thinking" step.
     var includeThoughts = true
+    /// When the owner picked an OpenAI model: straight to OpenAI with their own key, instead
+    /// of Jotfolk's server.
+    var openAI: (key: String, model: String)?
 
     /// The client for this app: the server in `CloudConfig.jotfolk`, with the signed-in session.
     static func live(includeThoughts: Bool) -> JotClient {
@@ -25,7 +28,8 @@ nonisolated struct JotClient: Sendable {
             config: .jotfolk,
             token: { renew in try await CloudAccount.shared.accessToken(force: renew) },
             onAllowance: { allowance in Task { @MainActor in CloudAccount.shared.allowance = allowance } },
-            includeThoughts: includeThoughts
+            includeThoughts: includeThoughts,
+            openAI: AssistantModelChoice.openAIConnection
         )
     }
 
@@ -38,7 +42,7 @@ nonisolated struct JotClient: Sendable {
                     var request = try await makeRequest(system: system, contents: contents, tools: tools, maxTokens: maxTokens, renewToken: false)
                     var (bytes, response) = try await URLSession.shared.bytes(for: request)
                     var status = (response as? HTTPURLResponse)?.statusCode ?? 0
-                    if status == 401 {
+                    if status == 401, openAI == nil {
                         // The session was turned down: renew it once and ask again.
                         request = try await makeRequest(system: system, contents: contents, tools: tools, maxTokens: maxTokens, renewToken: true)
                         (bytes, response) = try await URLSession.shared.bytes(for: request)
@@ -53,6 +57,10 @@ nonisolated struct JotClient: Sendable {
                         for try await byte in bytes {
                             data.append(byte)
                             if data.count > 64_000 { break }
+                        }
+                        if openAI != nil {
+                            // OpenAI's own words: a wrong key, no credit, an unknown model…
+                            throw AssistantFailure.server("OpenAI: " + (AssistantFailure.message(in: try? JSONValue(data: data)) ?? "HTTP \(status)"))
                         }
                         throw AssistantFailure.from(status: status, data: data)
                     }
@@ -92,6 +100,26 @@ nonisolated struct JotClient: Sendable {
     }
 
     private func makeRequest(system: String, contents: [JSONValue], tools: JSONValue, maxTokens: Int, renewToken: Bool) async throws -> URLRequest {
+        if let openAI {
+            var body: [String: JSONValue] = [
+                "model": .string(openAI.model),
+                "messages": .array(ChatCompletions.messages(system: system, contents: contents)),
+                "stream": true,
+                "stream_options": ["include_usage": true],
+                "max_completion_tokens": .number(Double(maxTokens)),
+            ]
+            if tools.arrayValue?.isEmpty == false {
+                body["tools"] = ChatCompletions.tools(tools)
+                body["tool_choice"] = "auto"
+            }
+            var request = URLRequest(url: AssistantModelChoice.openAIChat, timeoutInterval: 120)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+            request.setValue("Bearer \(openAI.key)", forHTTPHeaderField: "Authorization")
+            request.httpBody = try JSONValue.object(body).data()
+            return request
+        }
         // The server picks the model and the settings that suit it; the app only says whether
         // it wants thinking (off after a model refused the setting).
         var body: [String: JSONValue] = [

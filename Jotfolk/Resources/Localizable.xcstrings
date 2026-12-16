@@ -11658,6 +11658,86 @@
           }
         }
       }
+    },
+    "Add OpenAI Key…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir clave de OpenAI…"
+          }
+        }
+      }
+    },
+    "OpenAI Key…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clave de OpenAI…"
+          }
+        }
+      }
+    },
+    "OpenAI Key": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clave de OpenAI"
+          }
+        }
+      }
+    },
+    "Model": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelo"
+          }
+        }
+      }
+    },
+    "Paste your OpenAI API key": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega tu clave de la API de OpenAI"
+          }
+        }
+      }
+    },
+    "It stays in this device's Keychain. Answers from OpenAI's models use your OpenAI account, not Jotfolk's.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se guarda en el llavero de este dispositivo. Las respuestas de los modelos de OpenAI usan tu cuenta de OpenAI, no la de Jotfolk."
+          }
+        }
+      }
+    },
+    "Remove Key": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar clave"
+          }
+        }
+      }
+    },
+    "This key has no chat models.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta clave no tiene modelos de chat."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

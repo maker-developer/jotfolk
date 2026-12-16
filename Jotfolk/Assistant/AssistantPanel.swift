@@ -46,6 +46,11 @@ struct AssistantPanel: View {
     @State private var attachments: [PendingAttachment] = []
     @State private var isImportingPDF = false
     @State private var isPickingPhotos = false
+    /// The OpenAI model that answers, or empty for Jotfolk's own.
+    @AppStorage(AssistantModelChoice.choiceKey) private var modelChoice = ""
+    /// The OpenAI models the owner's key can use, one per line.
+    @AppStorage(AssistantModelChoice.modelsKey) private var openAIModels = ""
+    @State private var isEnteringOpenAIKey = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var isPickingPage = false
     @State private var isShowingConversations = false
@@ -225,6 +230,9 @@ struct AssistantPanel: View {
             JotDetailsSheet()
         }
         // Presented from the panel itself, not from inside the bar, so they always open.
+        .sheet(isPresented: $isEnteringOpenAIKey) {
+            OpenAIKeySheet(models: $openAIModels, choice: $modelChoice)
+        }
         .sheet(isPresented: $isPickingPage) {
             JotPagePicker(current: chosenPageID ?? pageID) { id in
                 chosenPageID = id == pageID ? nil : id
@@ -840,6 +848,7 @@ struct AssistantPanel: View {
 
                 Spacer(minLength: 0)
 
+                modelMenu
                 micButton
                 sendButton
             }
@@ -850,6 +859,38 @@ struct AssistantPanel: View {
             .animation(Theme.Motion.pop, value: contextPage?.uuid)
             .animation(Theme.Motion.quick, value: usesPage)
         }
+    }
+
+    /// Which model answers: Jotfolk's, or one of OpenAI's with the owner's key.
+    private var modelMenu: some View {
+        Menu {
+            Picker(selection: $modelChoice) {
+                Text(verbatim: "Jotfolk").tag("")
+                ForEach(openAIModels.split(separator: "\n").map(String.init), id: \.self) { model in
+                    Text(verbatim: model).tag(model)
+                }
+            } label: { EmptyView() }
+            .pickerStyle(.inline)
+            Divider()
+            Button { isEnteringOpenAIKey = true } label: {
+                Label(openAIModels.isEmpty ? "Add OpenAI Key…" : "OpenAI Key…", systemImage: "key")
+            }
+        } label: {
+            HStack(spacing: 3) {
+                Text(verbatim: modelChoice.isEmpty ? "Jotfolk" : modelChoice)
+                    .lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+            }
+            .font(.jfLabel.weight(.medium))
+            .foregroundStyle(Theme.ink2)
+            .padding(.horizontal, Theme.Space.m)
+            .frame(height: Self.buttonSize)
+            .glassEffect(.regular.interactive(), in: .capsule)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .accessibilityLabel(Text("Model"))
     }
 
     /// Over the words while the last question is being changed: sending replaces it and the

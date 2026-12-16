@@ -24,6 +24,14 @@ enum KeychainStore {
         return setValue(String(decoding: data, as: UTF8.self), account: sessionAccount, service: cloudService)
     }
 
+    /// The owner's own OpenAI key, to try OpenAI's models next to Jotfolk's. On this device only.
+    private static let openAIService = "com.jotfolk.openai"
+
+    static func openAIKey() -> String? { value(account: "key", service: openAIService) }
+
+    @discardableResult
+    static func setOpenAIKey(_ key: String?) -> Bool { setValue(key ?? "", account: "key", service: openAIService) }
+
     /// Removes the API keys and account ID that older versions let people save for Jot.
     /// Jot now talks only to Jotfolk's server, which keeps its own key.
     static func removeOldAssistantKeys() {
