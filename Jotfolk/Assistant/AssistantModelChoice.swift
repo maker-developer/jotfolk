@@ -9,6 +9,12 @@ nonisolated enum AssistantModelChoice {
     static let choiceKey = "jotfolk.assistant.modelChoice.v1"
     static let modelsKey = "jotfolk.assistant.openAIModels.v1"
 
+    /// Models that took tools only with their reasoning off, learned from their answers.
+    nonisolated(unsafe) static var reasoningOff: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: "jotfolk.assistant.openAIReasoningOff") ?? []) }
+        set { UserDefaults.standard.set(Array(newValue), forKey: "jotfolk.assistant.openAIReasoningOff") }
+    }
+
     static let openAIChat = URL(string: "https://api.openai.com/v1/chat/completions")!
     static let openAIModels = URL(string: "https://api.openai.com/v1/models")!
 

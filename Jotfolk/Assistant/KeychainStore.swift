@@ -25,9 +25,9 @@ enum KeychainStore {
     }
 
     /// The owner's own OpenAI key, to try OpenAI's models next to Jotfolk's. On this device only.
-    private static let openAIService = "com.jotfolk.openai"
+    nonisolated private static let openAIService = "com.jotfolk.openai"
 
-    static func openAIKey() -> String? { value(account: "key", service: openAIService) }
+    nonisolated static func openAIKey() -> String? { value(account: "key", service: openAIService) }
 
     @discardableResult
     static func setOpenAIKey(_ key: String?) -> Bool { setValue(key ?? "", account: "key", service: openAIService) }
@@ -41,7 +41,7 @@ enum KeychainStore {
         ] as CFDictionary)
     }
 
-    private static func value(account: String, service: String) -> String? {
+    nonisolated private static func value(account: String, service: String) -> String? {
         var query = baseQuery(account, service: service)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -63,7 +63,7 @@ enum KeychainStore {
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
-    private static func baseQuery(_ account: String, service: String) -> [String: Any] {
+    nonisolated private static func baseQuery(_ account: String, service: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
