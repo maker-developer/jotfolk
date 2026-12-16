@@ -683,6 +683,7 @@ public struct AssistantTools {
             "created_page_id": .string(page.uuid.uuidString),
             "blocks": .number(Double(blocks.count)),
             "written": .string(written(blocks, in: page)),
+            "check": Self.check(page).response,
         ], change: change)
     }
 
@@ -704,6 +705,7 @@ public struct AssistantTools {
             "page_id": .string(page.uuid.uuidString),
             "added": .number(Double(blocks.count)),
             "written": .string(written(blocks, in: page)),
+            "check": Self.check(page).response,
         ], change: change)
     }
 
@@ -1066,11 +1068,25 @@ public struct AssistantTools {
         let now = PageEdit(before: before, after: after)
         response["page_id"] = .string(page.uuid.uuidString)
         response["result"] = .string(summary(of: now, in: page))
+        response["check"] = Self.check(page).response
         edits.baselines[page.uuid] = baseline
         let id = edits.changeIDs[page.uuid] ?? UUID()
         edits.changeIDs[page.uuid] = id
         let change = AssistantChange(id: id, kind: .editedPage, pageID: page.uuid, pageTitle: page.title, edit: PageEdit(before: baseline, after: after))
         return Outcome(response: .object(response), change: change)
+    }
+
+    /// The objective check of a page after a write: its code blocks checked as code, with no AI.
+    /// A page with no code is complete when it has something written on it.
+    public static func check(_ page: Page) -> CodeCheck {
+        let blocks = page.orderedBlocks
+        let code = blocks.filter { $0.type == .code }
+        if !code.isEmpty {
+            return CodeCheck.check(blocks: code.map { ($0.plainText, $0.codeLanguage ?? .plain) })
+        }
+        let words = blocks.map(\.plainText).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        let lines = blocks.filter { !$0.plainText.trimmingCharacters(in: .whitespaces).isEmpty }.count
+        return CodeCheck(lines: lines, problems: words.isEmpty ? ["The page is empty."] : [])
     }
 
     /// The blocks a call wrote, as the page shows them with their ids, so the model can check

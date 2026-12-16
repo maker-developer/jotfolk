@@ -15,11 +15,14 @@ public struct JotPlan: Codable, Hashable, Sendable {
         public var id: Int
         public var text: String
         public var status: Status
+        /// The page this step writes, once known: the step is done when that page checks complete.
+        public var page: UUID?
 
-        public init(id: Int, text: String, status: Status = .pending) {
+        public init(id: Int, text: String, status: Status = .pending, page: UUID? = nil) {
             self.id = id
             self.text = text
             self.status = status
+            self.page = page
         }
     }
 
@@ -28,9 +31,96 @@ public struct JotPlan: Codable, Hashable, Sendable {
     /// inside it, and new pages go into it by default.
     public var project: UUID?
 
+    // The job's own state, kept with the plan, so it lasts across answers and goes with the
+    // saved conversation (and its sync) instead of starting over each time the person writes.
+    // Optional, so plans saved before them still open.
+
+    /// Tool calls made for this job, across all its answers.
+    public var spentSteps: Int?
+    /// Tokens used by this job, across all its answers.
+    public var spentTokens: Int?
+    /// How many times the person gave the job more room after its budget ran out.
+    public var extensions: Int?
+    /// Pages of this job that the app checked complete: written, so not to be written again.
+    public var verified: [UUID]?
+
     public init(steps: [Step], project: UUID? = nil) {
         self.steps = steps
         self.project = project
+    }
+
+    // MARK: - The job's budget
+
+    /// The whole job's budget: every answer of it counts against the same one.
+    public static let jobSteps = 20
+    public static let jobTokens = 200_000
+    /// The room the person's next message gives once, after the budget ran out.
+    public static let extensionSteps = 10
+    public static let extensionTokens = 100_000
+    public static let maxExtensions = 1
+
+    public var stepAllowance: Int { Self.jobSteps + (extensions ?? 0) * Self.extensionSteps }
+    public var tokenAllowance: Int { Self.jobTokens + (extensions ?? 0) * Self.extensionTokens }
+    public var isSpent: Bool { (spentSteps ?? 0) >= stepAllowance || (spentTokens ?? 0) >= tokenAllowance }
+
+    public mutating func spend(steps: Int = 0, tokens: Int = 0) {
+        spentSteps = (spentSteps ?? 0) + max(0, steps)
+        spentTokens = (spentTokens ?? 0) + max(0, tokens)
+    }
+
+    /// More room, when the budget ran out and the person wrote again. False when the job
+    /// already had its extension: then it ends.
+    public mutating func grantExtension() -> Bool {
+        guard isSpent, (extensions ?? 0) < Self.maxExtensions else { return false }
+        extensions = (extensions ?? 0) + 1
+        return true
+    }
+
+    /// The job's spend as words for a refusal or the last word.
+    public var spendLine: String {
+        "\(spentSteps ?? 0) of \(stepAllowance) steps, \(spentTokens ?? 0) of \(tokenAllowance) tokens"
+    }
+
+    // MARK: - Verified pieces
+
+    public func isVerified(_ page: UUID) -> Bool { verified?.contains(page) ?? false }
+
+    /// Records a page the app checked complete, and marks done the step that writes it: the
+    /// step linked to that page, else the first open step that names its title. Returns the
+    /// step it marked, if any.
+    @discardableResult
+    public mutating func markVerified(page: UUID, title: String) -> Step? {
+        if !isVerified(page) { verified = (verified ?? []) + [page] }
+        let name = Self.fold(title)
+        let open: (Step) -> Bool = { $0.status == .pending || $0.status == .doing }
+        let index = steps.firstIndex { open($0) && $0.page == page }
+            ?? (name.count >= 3 ? steps.firstIndex { open($0) && $0.page == nil && Self.fold($0.text).contains(name) } : nil)
+        guard let index else { return nil }
+        steps[index].status = .done
+        steps[index].page = page
+        return steps[index]
+    }
+
+    /// A new list from update_plan, carrying the job over: its spend, its verified pages, the
+    /// pages its steps were linked to, and its project. Steps whose page is verified stay done,
+    /// so the model can't send itself back to a piece that is finished.
+    public mutating func carryOver(from old: JotPlan) {
+        project = project ?? old.project
+        spentSteps = old.spentSteps
+        spentTokens = old.spentTokens
+        extensions = old.extensions
+        verified = old.verified
+        for index in steps.indices {
+            if steps[index].page == nil,
+               let match = old.steps.first(where: { $0.page != nil && Self.fold($0.text) == Self.fold(steps[index].text) }) {
+                steps[index].page = match.page
+            }
+            if let page = steps[index].page, isVerified(page) { steps[index].status = .done }
+        }
+    }
+
+    static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
     }
 
     public static let tool = "update_plan"
@@ -45,7 +135,8 @@ public struct JotPlan: Codable, Hashable, Sendable {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { continue }
             let status = value["status"]?.stringValue.flatMap { Status(rawValue: $0.lowercased()) } ?? .pending
-            steps.append(Step(id: steps.count, text: String(text.prefix(140)), status: status))
+            let page = value["page"]?.stringValue.flatMap { UUID(uuidString: $0.trimmingCharacters(in: .whitespaces)) }
+            steps.append(Step(id: steps.count, text: String(text.prefix(140)), status: status, page: page))
             if steps.count == Self.maxSteps { break }
         }
         guard !steps.isEmpty else { return nil }
@@ -76,7 +167,8 @@ public struct JotPlan: Codable, Hashable, Sendable {
             "ok": true,
             "now": .string(current.text),
             "steps_left": .number(Double(left)),
-            "note": "Do this step now with the tools. Call update_plan again when a step is done.",
+            "note": "Do this step now with the tools. A piece whose write comes back with check.complete true is done and marked done for you: don't write it again.",
+            "job_budget": .string(spendLine),
         ]
     }
 
@@ -108,6 +200,7 @@ public struct JotPlan: Codable, Hashable, Sendable {
                         "properties": [
                             "text": ["type": "string"],
                             "status": ["type": "string", "enum": ["pending", "doing", "done", "skipped"]],
+                            "page": ["type": "string", "description": "The id of the page this step writes, once it exists."],
                         ],
                         "required": ["text", "status"],
                     ],

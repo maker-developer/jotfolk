@@ -795,6 +795,16 @@ final class AssistantModel {
             // A finished plan ends with its answer; one with steps left carries on, so "continue"
             // picks the job up where it stopped.
             if activePlan?.plan.isFinished ?? false { activePlan = nil }
+            // A job whose budget ran out gets more room once when the person writes again;
+            // after that it ends, so a loop can't keep going on their pushes.
+            if var job = activePlan, job.plan.isSpent {
+                if job.plan.grantExtension() {
+                    activePlan = job
+                    if let at = messages.firstIndex(where: { $0.id == job.messageID }) { messages[at].plan = job.plan }
+                } else {
+                    activePlan = nil
+                }
+            }
         }
         // The reply shows at once, with its first real step, and fills in as the model answers.
         messages.append(reply)
@@ -824,6 +834,14 @@ final class AssistantModel {
         var budget = JotBudget()
         // How many times the model tried to end with steps of its plan still to do.
         var unfinishedNudges = 0
+        /// Changes the job's plan and the checklist that shows it.
+        func updatePlan(_ change: (inout JotPlan) -> Void) {
+            guard var job = activePlan else { return }
+            change(&job.plan)
+            activePlan = job
+            if let at = messages.firstIndex(where: { $0.id == job.messageID }) { messages[at].plan = job.plan }
+        }
+        func jobIsSpent() -> Bool { activePlan?.plan.isSpent ?? false }
         func makeTools() -> AssistantTools {
             var tools = AssistantTools(repository: PageRepository(context: context), openPageID: openPageID, edits: edits,
                                        databaseNames: .localized, project: activePlan?.plan.project)
@@ -868,11 +886,43 @@ final class AssistantModel {
         func perform(_ call: JSONValue, tools: AssistantTools, stepID: UUID?) -> JSONValue {
             let name = call["name"]?.stringValue ?? ""
             let args = call["args"] ?? [:]
-            let target = AssistantTools.writingTools.contains(name) ? tools.target(of: name, args)?.uuid.uuidString : nil
-            if let refusal = budget.admit(name, args: args, target: target) {
-                return show(AssistantTools.Outcome(response: ["error": .string(refusal)]), of: call, stepID: stepID)
+            let isWriting = AssistantTools.writingTools.contains(name)
+            let targetPage = isWriting ? tools.target(of: name, args) : nil
+            func refuse(_ text: String) -> JSONValue {
+                show(AssistantTools.Outcome(response: ["error": .string(text)]), of: call, stepID: stepID)
             }
-            return show(tools.run(name, args), of: call, stepID: stepID)
+            if let plan = activePlan?.plan, !JotBudget.freeTools.contains(name) {
+                if plan.isSpent {
+                    return refuse("This job's budget is used up (\(plan.spendLine)). Make no more calls: say in two or three sentences what is done and what is left.")
+                }
+                // A piece the app checked complete isn't written again: that rewrite loop is
+                // what this stops. Small fixes with edit_block stay possible.
+                if Self.rewritingTools.contains(name), let page = targetPage, plan.isVerified(page.uuid) {
+                    let next = plan.current.map { " Next: \($0.text)." } ?? ""
+                    return refuse("“\(page.title)” is already written and was checked complete in this job: don't write it again.\(next) To fix one specific thing in it, use edit_block.")
+                }
+            }
+            let counted = budget.steps
+            if let refusal = budget.admit(name, args: args, target: targetPage?.uuid.uuidString) {
+                return refuse(refusal)
+            }
+            if budget.steps > counted { updatePlan { $0.spend(steps: 1) } }
+            var outcome = tools.run(name, args)
+            // A write the check finds complete finishes its piece: the app marks the step done,
+            // so the model doesn't judge by eye and go back to it.
+            if isWriting, let plan = activePlan?.plan,
+               outcome.response["check"]?["complete"]?.boolValue == true,
+               let id = (outcome.response["page_id"] ?? outcome.response["created_page_id"])?.stringValue.flatMap(UUID.init(uuidString:)),
+               id != plan.project, let page = tools.findPage(id.uuidString), page.kind == .document,
+               case .object(var response) = outcome.response {
+                var marked: JotPlan.Step?
+                updatePlan { marked = $0.markVerified(page: id, title: page.title) }
+                let after = activePlan?.plan
+                let next = after?.current.map { "Next: \($0.text)." } ?? "Every step of the plan is done."
+                response["plan"] = .string((marked.map { "Step “\($0.text)” is marked done. " } ?? "This page is recorded as finished. ") + next)
+                outcome = AssistantTools.Outcome(response: .object(response), change: outcome.change)
+            }
+            return show(outcome, of: call, stepID: stepID)
         }
 
         /// Reads, before the calls run, the PDFs and photos in pages that they ask for and that
@@ -933,10 +983,9 @@ final class AssistantModel {
                             turn.results[index] = Self.result(of: call, ["error": "The project must be an existing page's id: create the project page first."])
                             continue
                         }
-                    } else {
-                        // Once set, the project stays for the rest of the job.
-                        plan.project = activePlan?.plan.project
                     }
+                    // The job carries on: its project, its spend and its finished pieces stay.
+                    if let old = activePlan?.plan { plan.carryOver(from: old) }
                     let holder = activePlan?.messageID ?? replyID
                     activePlan = (holder, plan)
                     if let at = messages.firstIndex(where: { $0.id == holder }) { messages[at].plan = plan }
@@ -1069,7 +1118,7 @@ final class AssistantModel {
                 // A job with a plan may take more rounds; it still ends.
                 guard round < (activePlan == nil ? Self.maxRounds : Self.maxPlannedRounds) else { break }
                 // Spent: one last round with no tools, to say what is done and what is left.
-                let isLastWord = budget.isSpent
+                let isLastWord = budget.isSpent || jobIsSpent()
                 try Task.checkCancellation()
                 let tools = makeTools()
                 var system = Self.instructions + "\n\n" + tools.context()
@@ -1085,7 +1134,13 @@ final class AssistantModel {
                 }
                 if languageRetried { system += "\n\n" + Self.languageReminder }
                 if isLastWord {
-                    system += "\n\nThis answer's budget is used up (\(budget.steps) steps, \(budget.tokens) tokens): no tools now. In two or three short sentences, say what is done and what is left, and that the person can say “continue”."
+                    if let plan = activePlan?.plan, plan.isSpent {
+                        let more = (plan.extensions ?? 0) < JotPlan.maxExtensions
+                            ? "and that the person can say “continue” once more" : "and that the job has used all its room, so what is left needs a new request"
+                        system += "\n\nThis job's budget is used up (\(plan.spendLine)): no tools now. In two or three short sentences, say what is done and what is left, \(more)."
+                    } else {
+                        system += "\n\nThis answer's budget is used up (\(budget.steps) steps, \(budget.tokens) tokens): no tools now. In two or three short sentences, say what is done and what is left, and that the person can say “continue”."
+                    }
                 }
                 let offered: JSONValue = isLastWord ? .array([]) : AssistantTools.declarations
                 if messages.first(where: { $0.id == replyID })?.steps.isEmpty ?? true {
@@ -1107,6 +1162,7 @@ final class AssistantModel {
                         update { message in message.usage = (message.usage ?? .zero) + usage }
                         record(usage)
                         budget.add(tokens: usage.total)
+                        updatePlan { $0.spend(tokens: usage.total) }
                         return
                     }
                     turn.add(part)
@@ -1201,7 +1257,7 @@ final class AssistantModel {
                 }
                 // Ending with steps of the plan still to do isn't finishing: back to work, twice at
                 // most, while the budget lasts.
-                if calls.isEmpty, !isLastWord, let plan = activePlan?.plan, !plan.isFinished, unfinishedNudges < 2 {
+                if calls.isEmpty, !isLastWord, let plan = activePlan?.plan, !plan.isFinished, unfinishedNudges < 4 {
                     unfinishedNudges += 1
                     appendUser([["text": .string("[Jotfolk] Not finished: your plan still has steps to do: \(plan.pendingList). Do the next one now with the tools, or mark a step skipped with update_plan and say why.")]])
                     continue
@@ -1457,6 +1513,8 @@ final class AssistantModel {
     /// Tool rounds per message: enough for a long task done step by step, so a confused
     /// model still can't loop forever.
     private static let maxRounds = 16
+    /// Tools that write a page's content anew: refused on a piece already checked complete.
+    private static let rewritingTools: Set<String> = ["write_page", "add_blocks", "insert_blocks"]
     /// With a plan, for long jobs done step by step.
     private static let maxPlannedRounds = 40
 
@@ -1516,10 +1574,16 @@ final class AssistantModel {
     it with edit_block, or rewrite it whole with write_page: never add a corrected copy below it \
     or make a second page with the same name. Code goes in code blocks (type code, with its \
     language), each file whole in one block; to change code, edit that block.
-    - Before marking a piece done, read it back with read_page and check it is complete and \
-    consistent with the others (the names each piece uses exist where they are defined).
-    - Each answer has a budget of steps and tokens. Write each piece once and well rather than in \
-    many small additions. If the budget runs out, say what is done and what is left.
+    - Every write comes back with a check made by the app, not by you: lines, whether every \
+    bracket is closed, placeholders left. Trust it. When check.complete is true the piece is \
+    done: the app marks its step done, and writing that page again is refused; go to the next \
+    piece. When it is false, fix exactly the problems it lists with edit_block, nothing else. \
+    Don't judge by eye that a file "is still incomplete".
+    - Link each step to its page: once a piece's page exists, pass its id as the step's page in \
+    update_plan. Make sure the names each piece uses exist where they are defined.
+    - A job has one budget of steps and tokens for all its answers, not one per answer. Write \
+    each piece once and well rather than in many small additions. If the budget runs out, say \
+    what is done and what is left.
 
     Databases and projects:
     - A database shows its properties (with their options) and its rows with ids in brackets. \

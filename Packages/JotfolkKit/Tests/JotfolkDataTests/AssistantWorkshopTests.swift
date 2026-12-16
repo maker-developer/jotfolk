@@ -57,6 +57,22 @@ struct AssistantWorkshopTests {
         #expect(page.orderedBlocks.map(\.plainText) == ["Old", "Older"])
     }
 
+    @Test func writesComeBackWithTheAppsCheck() {
+        let page = repository.createPage(title: "ContentView.swift")
+        let cut = tools().run("write_page", ["page": .string(page.uuid.uuidString), "blocks": [
+            ["type": "code", "language": "swift", "text": "struct ContentView: View {\n    var body: some View {\n        Text(\"Hi\")"],
+        ]])
+        #expect(cut.response["check"]?["complete"]?.boolValue == false)
+        #expect(cut.response["check"]?["lines"]?.intValue == 3)
+        let whole = tools().run("write_page", ["page": .string(page.uuid.uuidString), "blocks": [
+            ["type": "code", "language": "swift", "text": "struct ContentView: View {\n    var body: some View {\n        Text(\"Hi\")\n    }\n}"],
+        ]])
+        #expect(whole.response["check"]?["complete"]?.boolValue == true)
+        // A page of words checks complete when it has something on it.
+        let readme = tools().run("create_page", ["title": "README", "blocks": [["type": "paragraph", "text": "A calculator."]]])
+        #expect(readme.response["check"]?["complete"]?.boolValue == true)
+    }
+
     // MARK: - No duplicates
 
     @Test func aSecondPageWithTheSameNameInTheSamePlaceIsRefused() throws {
