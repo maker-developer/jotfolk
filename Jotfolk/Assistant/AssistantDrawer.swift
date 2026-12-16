@@ -152,7 +152,7 @@ struct AssistantDrawer: View {
         if assistant.conversations.isEmpty {
             empty("No conversations yet", detail: "Your conversations stay on this device.")
         } else if groups.isEmpty {
-            empty("No Results", detail: "Try other words.")
+            empty("No Results", detail: "Try other words.", art: true)
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
@@ -226,8 +226,13 @@ struct AssistantDrawer: View {
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 
-    private func empty(_ title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
+    /// - Parameter art: The ink and watercolor picture above the words, for No Results.
+    private func empty(_ title: LocalizedStringKey, detail: LocalizedStringKey, art: Bool = false) -> some View {
         VStack(spacing: Theme.Space.xs) {
+            if art {
+                NoResultsInk(width: 180)
+                    .padding(.bottom, Theme.Space.s)
+            }
             Text(title)
                 .font(.jfBody.weight(.semibold))
                 .foregroundStyle(Theme.ink)
