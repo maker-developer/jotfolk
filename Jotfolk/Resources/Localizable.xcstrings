@@ -14404,6 +14404,16 @@
           }
         }
       }
+    },
+    "New Chat": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevo chat"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

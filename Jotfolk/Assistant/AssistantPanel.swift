@@ -205,12 +205,18 @@ struct AssistantPanel: View {
                 if isRoot {
                     ToolbarItem(placement: .navigation) { drawerButton }
                 }
+                // The name on glass, a capsule as tall as the drawer button beside it, so the
+                // two sit level.
                 ToolbarItem(placement: .principal) {
-                    Button { isShowingDetails = true } label: { nameContent }
-                        .buttonStyle(.plain)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityHint(Text("Details"))
+                    Button { isShowingDetails = true } label: {
+                        nameContent
+                            .modifier(BarTitleCapsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint(Text("Details"))
                 }
+                .sharedBackgroundVisibility(.hidden)
                 // As the tab, new conversations, pinning and deleting are in the drawer; pushed
                 // from elsewhere, the chat keeps its own menu.
                 if !isRoot {
@@ -562,7 +568,7 @@ struct AssistantPanel: View {
                     .foregroundStyle(Theme.graphite)
             }
             // As wide as the name, up to a limit where a long one ends in "…".
-            .modifier(CappedWidth(max: 230))
+            .modifier(CappedWidth(max: 220))
             if let status = activityTitle {
                 HStack(spacing: Theme.Space.xs) {
                     InkThinkingCube(size: 12)
@@ -3026,7 +3032,22 @@ private struct ExampleConversation: View {
 
 /// Lets its content be as wide as it needs, up to `max`; past that the content gets `max`
 /// (so a long line ends in "…"). Unlike `frame(maxWidth:)`, it never stretches a short one.
-private struct CappedWidth: ViewModifier {
+/// A name on the bar's glass: a capsule as tall as the system's bar buttons, so it sits level
+/// with ☰ or ✕ beside it, the same height on both sides of the bar.
+struct BarTitleCapsule: ViewModifier {
+    /// The system's bar buttons, measured: their glass circles are 44 points.
+    static let height: CGFloat = 44
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, Theme.Space.l)
+            .frame(height: Self.height)
+            .contentShape(.capsule)
+            .glassEffect(.regular.interactive(), in: .capsule)
+    }
+}
+
+struct CappedWidth: ViewModifier {
     let max: CGFloat
 
     func body(content: Content) -> some View {
@@ -3034,7 +3055,7 @@ private struct CappedWidth: ViewModifier {
     }
 }
 
-private struct CappedWidthLayout: Layout {
+struct CappedWidthLayout: Layout {
     let max: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

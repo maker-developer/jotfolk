@@ -2,11 +2,11 @@ import SwiftUI
 import JotfolkCore
 import JotfolkDesign
 
-/// Details of the open conversation, from tapping its title: the assistant's bulb, the
-/// conversation's name, quiet rows to rename, pin, share, see every conversation and delete, a
-/// fine line for what's left of today's allowance, and how much was read and written. From the
-/// account, only the bulb, the allowance and the usage. The bulb's portrait and the allowance
-/// line are in `JotDetailsInk.swift`.
+/// Details of the open conversation, from tapping its title: on top, the conversation's name on
+/// the bar's glass beside the close button, the same capsule as the chat's title beside ☰; then
+/// quiet rows to rename, pin, share, see every conversation and delete, a fine line for what's
+/// left of today's allowance, and how much was read and written. From the account, the
+/// allowance and the usage under "Assistant". The allowance line is in `JotDetailsInk.swift`.
 struct JotDetailsSheet: View {
     /// False when opened from the account, where there is no conversation in view.
     var showsConversation = true
@@ -26,8 +26,6 @@ struct JotDetailsSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Theme.Space.xl) {
-                    header
-                        .jfArrival(0)
                     if showsConversation {
                         actions
                             .jfArrival(1)
@@ -38,13 +36,15 @@ struct JotDetailsSheet: View {
                         .jfArrival(3)
                 }
                 .padding(.horizontal, Theme.Space.l)
+                .padding(.top, Theme.Space.s)
                 .padding(.bottom, Theme.Space.xxl)
                 .frame(maxWidth: 520)
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Theme.page)
-            .navigationTitle(Text(showsConversation ? "Details" : "Assistant"))
+            // No word on the bar: the name is the title, on glass.
+            .navigationTitle(Text(verbatim: ""))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -52,6 +52,9 @@ struct JotDetailsSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(role: .close) { dismiss() }
                 }
+                // On glass, as tall as the close button beside it.
+                ToolbarItem(placement: .principal) { nameTitle }
+                    .sharedBackgroundVisibility(.hidden)
             }
             .alert("Rename Conversation", isPresented: $isRenaming) {
                 TextField("Name", text: $nameDraft)
@@ -69,31 +72,32 @@ struct JotDetailsSheet: View {
         #endif
     }
 
-    // MARK: - Header
+    // MARK: - Title
 
-    /// The bulb and, with a conversation in view, the conversation's name.
-    private var header: some View {
-        VStack(spacing: Theme.Space.xs) {
-            BulbPortrait(size: showsConversation ? 60 : 56, isThinking: assistant.isThinking)
-            if showsConversation {
-                Text(assistant.conversationTitle ?? String(localized: "New Conversation"))
-                    .jfText(.heading3)
-                    .foregroundStyle(Theme.ink)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .contentTransition(.opacity)
-                    .padding(.horizontal, Theme.Space.l)
-                if !assistant.messages.isEmpty {
-                    Text("\(assistant.messages.count) messages")
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.graphite)
-                        .contentTransition(.numericText(value: Double(assistant.messages.count)))
-                }
-            }
+    /// The conversation's name (or "Assistant" from the account) on the bar's glass. A tap renames
+    /// the conversation, like a file's name.
+    private var nameTitle: some View {
+        let canRename = showsConversation && hasConversation && !assistant.isThinking
+        let title = showsConversation
+            ? (assistant.conversationTitle ?? String(localized: "New Conversation"))
+            : String(localized: "Assistant")
+        return Button {
+            nameDraft = assistant.customTitle ?? assistant.conversationTitle ?? ""
+            isRenaming = true
+        } label: {
+            Text(verbatim: title)
+                .font(.jfSecondary.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .contentTransition(.opacity)
+                .modifier(CappedWidth(max: 220))
+                .modifier(BarTitleCapsule())
         }
-        .frame(maxWidth: .infinity)
+        .buttonStyle(.plain)
+        .disabled(!canRename)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityHint(canRename ? Text("Rename") : Text(verbatim: ""))
         .animation(Theme.Motion.standard, value: assistant.conversationTitle)
-        .animation(Theme.Motion.standard, value: assistant.messages.count)
     }
 
     // MARK: - Actions
@@ -220,7 +224,8 @@ struct JotDetailsSheet: View {
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 if showsConversation {
-                    usageRow("This Conversation", assistant.conversationUsage)
+                    usageRow("This Conversation", assistant.conversationUsage,
+                             detail: hasConversation ? "\(assistant.messages.count) messages" : nil)
                     hairline
                 }
                 usageRow("Today", assistant.usageToday)
@@ -239,11 +244,20 @@ struct JotDetailsSheet: View {
     }
 
 
-    private func usageRow(_ title: LocalizedStringKey, _ usage: TokenUsage) -> some View {
+    /// - Parameter detail: A gray line under the title, like the conversation's message count.
+    private func usageRow(_ title: LocalizedStringKey, _ usage: TokenUsage, detail: LocalizedStringKey? = nil) -> some View {
         HStack {
-            Text(title)
-                .font(.jfBody)
-                .foregroundStyle(Theme.ink)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(.jfBody)
+                    .foregroundStyle(Theme.ink)
+                if let detail {
+                    Text(detail)
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.graphite)
+                        .contentTransition(.numericText(value: Double(assistant.messages.count)))
+                }
+            }
             Spacer()
             Text("\(usage.total.formatted(.number.notation(.compactName))) tokens")
                 .font(.jfBody)
@@ -252,6 +266,7 @@ struct JotDetailsSheet: View {
                 .contentTransition(.numericText(value: Double(usage.total)))
         }
         .padding(.horizontal, Theme.Space.l)
+        .padding(.vertical, Theme.Space.xs)
         .frame(minHeight: 48)
     }
 }

@@ -372,7 +372,9 @@ private struct AppTabs: View {
                 OutlineTabLabel("New Page", symbol: "plus")
             }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
+        // The bar tucks to the sides on scroll everywhere but the assistant: there the field
+        // sits right above it, and a tucked bar would leave an empty strip under the field.
+        .tabBarMinimizeBehavior(appModel.tab == .jot ? .never : .onScrollDown)
         .sheet(isPresented: $appModel.isCreating) {
             CreateSheet()
         }

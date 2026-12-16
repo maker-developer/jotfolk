@@ -113,8 +113,8 @@ struct AssistantDrawerHost<Content: View>: View {
 }
 
 /// The conversations: pinned first, then under when they last moved, the open one marked.
-/// The system's own bars: the title on top, and at the bottom the Liquid Glass search field
-/// and a new conversation, like Mail or Notes.
+/// On top the title and the system's Liquid Glass search field; at the bottom only New Chat, on
+/// glass tinted with the accent, as wide as the field above so the two frame the list.
 struct AssistantDrawer: View {
     @Environment(AppModel.self) private var appModel
     @State private var query = ""
@@ -142,16 +142,21 @@ struct AssistantDrawer: View {
                     }
                     Button("Cancel", role: .cancel) { renaming = nil }
                 }
+                #if os(iOS)
+                .searchable(text: $query, isPresented: $isSearching,
+                            placement: .navigationBarDrawer(displayMode: .always),
+                            prompt: Text("Search conversations"))
+                #else
                 .searchable(text: $query, isPresented: $isSearching, prompt: Text("Search conversations"))
-                .toolbar {
-                    #if os(iOS)
-                    DefaultToolbarItem(kind: .search, placement: .bottomBar)
-                    ToolbarSpacer(.flexible, placement: .bottomBar)
-                    ToolbarItem(placement: .bottomBar) { newButton }
-                    #else
-                    ToolbarItem(placement: .primaryAction) { newButton }
-                    #endif
+                #endif
+                // Out of the way while searching, when the keyboard is up.
+                .safeAreaBar(edge: .bottom, spacing: 0) {
+                    if !isSearching {
+                        newButton
+                            .transition(AnyTransition.opacity.combined(with: .offset(y: 12)).jfMotion())
+                    }
                 }
+                .animation(Theme.Motion.standard, value: isSearching)
         }
         .onChange(of: appModel.isAssistantDrawerOpen) { _, open in
             if !open {
@@ -161,14 +166,30 @@ struct AssistantDrawer: View {
         }
     }
 
+    /// New Chat: the drawer's one action, its word beside the pencil, on glass tinted with the
+    /// accent, as wide as the search field on top.
     private var newButton: some View {
         Button(action: startNew) {
-            Label("New Conversation", systemImage: "square.and.pencil")
+            Label("New Chat", systemImage: "square.and.pencil")
+                .labelStyle(.titleAndIcon)
+                .font(.jfBody.weight(.semibold))
+                .frame(maxWidth: .infinity)
         }
+        .buttonStyle(.glassProminent)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .tint(Theme.accent)
         .disabled(assistant.isThinking)
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.top, Theme.Space.s)
+        .padding(.bottom, Theme.Space.s)
+        .accessibilityLabel(Text("New Chat"))
     }
 
     // MARK: List
+
+    /// A title and the line under it, with their padding.
+    static var rowHeight: CGFloat { 58 }
 
     @ViewBuilder
     private var list: some View {
@@ -237,7 +258,9 @@ struct AssistantDrawer: View {
             }
             .padding(.horizontal, Theme.Space.m)
             .padding(.vertical, Theme.Space.xs + 2)
-            .frame(minHeight: 46)
+            // One height for every row, with or without the line under the title, so the
+            // list keeps an even rhythm.
+            .frame(minHeight: Self.rowHeight)
             .background {
                 if isCurrent {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
