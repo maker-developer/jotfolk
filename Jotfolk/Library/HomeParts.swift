@@ -72,10 +72,12 @@ struct PageBadge: View {
     let page: Page
     var size: CGFloat = Theme.Control.regular
     var radius: CGFloat = 10
+    /// On paper instead of the page's soft color, as the Pages tab shows its rows.
+    var plain = false
 
     var body: some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(page.homeTint.background)
+            .fill(plain ? Theme.paper : page.homeTint.background)
             .frame(width: size, height: size)
             .overlay {
                 PageIconView(page.icon, size: size * 0.5)

@@ -6,10 +6,11 @@ import JotfolkDesign
 
 /// The Pages tab on iPhone: every page, quietly, like Home.
 ///
-/// Favorites sit at the top as tiles on a shelf; then the page tree as quiet rows on the white
-/// page, each page with its soft color and when it was last edited; then what others shared;
-/// then the trash. Search covers titles and text of every page. Tapping a page pushes it; long-press
-/// for its menu, swipe left to trash it, swipe right to add it to Favorites, drag to reorder.
+/// Like Jot's conversations drawer: plain gray headings and quiet rows, one line each, straight
+/// on the white page. Favorites first, then the page tree, then what others shared, then the
+/// trash. New pages come from the + in the tab bar. Search covers titles and text of every page.
+/// Tapping a page pushes it; long-press for its menu, swipe left to trash it, swipe right to add
+/// it to Favorites, drag to reorder.
 ///
 /// The iPad and Mac sidebar (`SidebarView` in `.sidebar` mode) keeps the system's own look.
 struct PagesView: View {
@@ -89,13 +90,7 @@ struct PagesView: View {
         .navigationTitle("Pages")
         // Titles and text of every page.
         .searchable(text: $searchText, prompt: Text("Search pages"))
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                InkPlusButton(title: "New Page") {
-                    createPage(parent: nil)
-                }
-            }
-        }
+        // No + here: the one in the tab bar opens Create.
         .alert("Rename Page", isPresented: isRenaming) {
             TextField("Untitled", text: $renameDraft)
             Button("Rename") {
@@ -128,12 +123,24 @@ struct PagesView: View {
 
         if !favoritePages.isEmpty {
             Section {
-                favoritesShelf(favoritePages)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                // Rows like the rest, as the drawer shows its pinned conversations.
+                ForEach(Array(favoritePages.enumerated()), id: \.element.id) { index, page in
+                    PagesRow(page: page, line: .none)
+                        .jfArrival(index)
+                        .tag(SidebarItem.page(page.uuid))
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(PagesRowMetrics.insets)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in PagesRowMetrics.textInset(depth: 0) }
+                        .contextMenu { PageMenuItems(page: page, actions: actions) }
+                        .swipeActions(edge: .leading) {
+                            Button { actions.toggleFavorite(page) } label: {
+                                Label("Remove from Favorites", glyph: .star)
+                            }
+                            .tint(Theme.accent)
+                        }
+                }
             } header: {
-                InkSectionLabel("Favorites", paint: .sky)
+                PagesSectionLabel("Favorites")
             }
             .listSectionSeparator(.hidden)
         }
@@ -146,9 +153,9 @@ struct PagesView: View {
             }
         } else if !rootPages.isEmpty {
             Section {
-                PagesTree(pages: rootPages, actions: actions, arrival: favoritePages.isEmpty ? 0 : 2)
+                PagesTree(pages: rootPages, actions: actions, arrival: favoritePages.count)
             } header: {
-                InkSectionLabel("Pages", paint: .sky)
+                PagesSectionLabel("Pages")
             }
             .listSectionSeparator(.hidden)
         }
@@ -157,7 +164,7 @@ struct PagesView: View {
             Section {
                 PagesTree(pages: sharedPages, actions: actions, showsOwner: true)
             } header: {
-                InkSectionLabel("Shared with Me", paint: .sky)
+                PagesSectionLabel("Shared with Me")
             }
             .listSectionSeparator(.hidden)
         }
@@ -171,31 +178,6 @@ struct PagesView: View {
         .listSectionSeparator(.hidden)
     }
 
-    /// Favorites side by side, like the pinned conversations in Jot.
-    private func favoritesShelf(_ pages: [Page]) -> some View {
-        ScrollView(.horizontal) {
-            LazyHStack(spacing: Theme.Space.s) {
-                ForEach(Array(pages.enumerated()), id: \.element.id) { index, page in
-                    Button {
-                        appModel.open(page)
-                    } label: {
-                        PagesFavoriteTile(page: page)
-                    }
-                    .buttonStyle(.pressableCard)
-                    .contextMenu { PageMenuItems(page: page, actions: actions) }
-                    .jfArrival(index, rise: 14)
-                }
-            }
-            .padding(.vertical, Theme.Space.xxs)
-            .scrollTargetLayout()
-        }
-        // In line with the headers and pages; the tiles still scroll to the screen's edge.
-        .contentMargins(.horizontal, Theme.Space.l, for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned)
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
-    }
-
     // MARK: - Search
 
     @ViewBuilder
@@ -204,13 +186,21 @@ struct PagesView: View {
         let separatorInset = PagesRowMetrics.textInset(depth: 0)
         Section {
             if found.isEmpty {
-                Text("No results")
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, Theme.Space.xl)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                // The same picture and words as the drawer's search.
+                VStack(spacing: Theme.Space.xs) {
+                    NoResultsInk(width: 180)
+                        .padding(.bottom, Theme.Space.s)
+                    Text("No results")
+                        .font(.jfBody.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                    Text("Try other words.")
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.graphite)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, Theme.Space.xxl)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
             ForEach(found) { page in
                 PagesRow(page: page, line: .path)
@@ -222,7 +212,7 @@ struct PagesView: View {
             }
         } header: {
             if !found.isEmpty {
-                InkSectionLabel("Results", paint: .sky)
+                PagesSectionLabel("Results")
             }
         }
     }

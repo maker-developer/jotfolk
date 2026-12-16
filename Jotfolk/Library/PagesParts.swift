@@ -4,9 +4,8 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-// The pieces of the Pages tab (`PagesView`): each page as a quiet row with its soft color (the
-// same one it wears on Home), the page tree on one paper card, favorites as tiles, and the
-// trash at the foot.
+// The pieces of the Pages tab (`PagesView`), in the look of Jot's conversations drawer: plain
+// gray headings, each page as a quiet row with its icon on paper, and the trash at the foot.
 
 // MARK: - Metrics
 
@@ -34,9 +33,37 @@ enum PagesRowLine {
     case path
     /// Who shared it with this account.
     case owner(String)
+    /// Nothing: just the title, as the page tree and Favorites show it.
+    case none
+
+    var hasSubtitle: Bool {
+        if case .none = self { return false }
+        return true
+    }
 }
 
-/// A page as a row: its badge on its soft color, its title and one quiet line under it.
+// MARK: - Headings
+
+/// A heading over a group of rows, plain and gray, like the drawer's "Pinned Conversations" and
+/// "Today".
+struct PagesSectionLabel: View {
+    let title: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey) {
+        self.title = title
+    }
+
+    var body: some View {
+        Text(title)
+            .font(.jfSecondary)
+            .foregroundStyle(Theme.graphite)
+            .textCase(nil)
+            .padding(.top, Theme.Space.s)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A page as a row: its icon on paper, its title and, where it helps, one quiet line under it.
 struct PagesRow<Trailing: View>: View {
     let page: Page
     var depth = 0
@@ -52,22 +79,25 @@ struct PagesRow<Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
-            PageBadge(page: page, size: PagesRowMetrics.badge(depth: depth), radius: PagesRowMetrics.radius(depth: depth))
+            PageBadge(page: page, size: PagesRowMetrics.badge(depth: depth), radius: PagesRowMetrics.radius(depth: depth), plain: true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(page.displayTitle)
                     .font(.jfBody)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
-                subtitle
-                    .font(.footnote)
-                    .foregroundStyle(Theme.graphite)
-                    .lineLimit(1)
+                if line.hasSubtitle {
+                    subtitle
+                        .font(.footnote)
+                        .foregroundStyle(Theme.graphite)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: Theme.Space.s)
             trailing
         }
         .padding(.leading, CGFloat(depth) * PagesRowMetrics.indent)
-        .frame(minHeight: 38)
+        // One line comes out as tall as a row of the drawer.
+        .frame(minHeight: line.hasSubtitle ? 38 : 32)
         .contentShape(.rect)
     }
 
@@ -83,6 +113,8 @@ struct PagesRow<Trailing: View>: View {
             if let path = page.pathDescription { Text(verbatim: path) } else { edited }
         case .owner(let name):
             name.isEmpty ? edited : Text("Shared by \(name)")
+        case .none:
+            Text(verbatim: "")
         }
     }
 }
@@ -177,7 +209,7 @@ private struct PagesTreeRow: View {
         let startsShare = share?.rootPage == page.uuid
         // The top of a page someone shared with this account stays where its owner put it.
         let isSharedRoot = startsShare && share?.isMine == false
-        let line: PagesRowLine = showsOwner && node.depth == 0 && isSharedRoot ? .owner(share?.ownerName ?? "") : .edited
+        let line: PagesRowLine = showsOwner && node.depth == 0 && isSharedRoot ? .owner(share?.ownerName ?? "") : .none
         let separatorInset = PagesRowMetrics.textInset(depth: node.depth)
         // A share that starts at this very page, as the old tree showed it.
         let ownShare = AccountSpaces.shared.current?.sync.shares.first { $0.rootPage == page.uuid }
@@ -235,28 +267,6 @@ private struct PagesTreeRow: View {
     }
 }
 
-// MARK: - Favorites
-
-/// A favorite page as a tile on the shelf: its badge and title, on paper.
-struct PagesFavoriteTile: View {
-    let page: Page
-
-    var body: some View {
-        HStack(spacing: Theme.Space.s + Theme.Space.xxs) {
-            PageBadge(page: page, size: 32, radius: 10)
-            Text(page.displayTitle)
-                .font(.jfBody.weight(.medium))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-        }
-        .padding(Theme.Space.s + Theme.Space.xxs)
-        .frame(width: 156, alignment: .leading)
-        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
-        .contentShape(.rect(cornerRadius: Theme.Radius.card))
-    }
-}
-
 // MARK: - Trash
 
 /// The trash, at the foot of the list.
@@ -264,7 +274,7 @@ struct PagesTrashRow: View {
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             RoundedRectangle(cornerRadius: PagesRowMetrics.radius(depth: 0), style: .continuous)
-                .fill(TagColor.mist.background)
+                .fill(Theme.paper)
                 .frame(width: PagesRowMetrics.badge(depth: 0), height: PagesRowMetrics.badge(depth: 0))
                 .overlay {
                     GlyphIcon(.trash, size: Theme.Icon.s + 1)
@@ -279,21 +289,21 @@ struct PagesTrashRow: View {
                 .foregroundStyle(Theme.graphite.opacity(0.6))
                 .padding(.trailing, Theme.Space.s)
         }
-        .frame(minHeight: 38)
+        .frame(minHeight: 32)
         .contentShape(.rect)
     }
 }
 
 // MARK: - Empty
 
-/// Before the first page: a short note and a way to start one.
+/// Before the first page: the desk in ink and watercolor, a short note and a quiet way to start
+/// one. The + in the tab bar starts one too, so the button doesn't need to shout.
 struct PagesEmptyState: View {
     let newPage: () -> Void
 
     var body: some View {
         VStack(spacing: Theme.Space.s) {
-            InkGlyph(.notebookPen, size: Theme.Icon.empty)
-                .foregroundStyle(Theme.graphite)
+            EmptyPagesInk(width: 260)
                 .padding(.bottom, Theme.Space.xs)
             Text("Nothing here yet")
                 .font(.jfHeading3)
@@ -304,10 +314,10 @@ struct PagesEmptyState: View {
             Button(action: newPage) {
                 Text("New Page")
                     .font(.jfBody.weight(.semibold))
-                    .foregroundStyle(Theme.onAccent)
+                    .foregroundStyle(Theme.ink)
                     .padding(.horizontal, Theme.Space.l + Theme.Space.xs)
                     .frame(height: Theme.Control.touch)
-                    .background(Theme.accent, in: .capsule)
+                    .background(Theme.paper, in: .capsule)
             }
             .buttonStyle(.pressable)
             .padding(.top, Theme.Space.m)
