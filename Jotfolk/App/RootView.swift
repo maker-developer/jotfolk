@@ -79,6 +79,11 @@ struct RootView: View {
                     if assistant.conversations.count > 1 { assistant.openConversation(assistant.conversations[1].id) }
                 case "new":
                     assistant.startNewConversation()
+                case "review":
+                    let repository = PageRepository(context: modelContext)
+                    if let root = repository.livePages().first(where: { $0.title == "Calculadora" && repository.isProjectRoot($0) }) {
+                        assistant.debugShowProjectReview(root: root, repository: repository)
+                    }
                 case "choice":
                     assistant.debugShow(.question(AssistantQuestion(style: .choice, prompt: "¿Cómo quieres repasar hoy?",
                                                                     options: ["Preguntas tipo test", "Tarjetas", "Resumen corto"])))

@@ -87,6 +87,10 @@ final class AppModel {
     var isCreating = false
     /// The Home card the last page was opened from, so it can grow out of it (iPhone).
     var zoomSource: PageZoomSource?
+    /// A code project whose history should open once its page shows.
+    var projectHistoryRequest: UUID?
+    /// A code project whose web preview should open once its page shows.
+    var webPreviewRequest: UUID?
 
     /// Shows a page: pushes it on iPhone, selects it in the sidebar elsewhere.
     func open(_ page: Page) {
@@ -94,6 +98,12 @@ final class AppModel {
             expandedPages.insert(ancestor.uuid)
         }
         show(.page(page.uuid))
+    }
+
+    /// Opens a code project with its history of restore points over it.
+    func openProjectHistory(of root: Page) {
+        projectHistoryRequest = root.uuid
+        open(root)
     }
 
     /// Opens Jot on its current conversation: the Jot tab on iPhone, the side panel elsewhere.

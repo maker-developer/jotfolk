@@ -26,6 +26,9 @@ struct ProjectPanel: View {
     @State private var newFileFolder: Page?
     @State private var isReplacingReadme = false
     @State private var problem: String?
+    @State private var isPreviewing = false
+    @State private var isShowingHistory = false
+    @State private var history = ProjectHistoryStore.shared
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
     private var isRoot: Bool { folder.uuid == root.uuid }
@@ -38,6 +41,8 @@ struct ProjectPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             if isRoot {
                 overview
+                    .padding(.bottom, Theme.Space.m)
+                historyLine
                     .padding(.bottom, Theme.Space.l)
             } else {
                 folderLine(shown)
@@ -112,6 +117,89 @@ struct ProjectPanel: View {
         } message: {
             Text(problem ?? "")
         }
+        .sheet(isPresented: $isShowingHistory) {
+            ProjectHistorySheet(root: root)
+        }
+        .webPreview(isPresented: $isPreviewing, root: root)
+        .onAppear(perform: takeRequests)
+        .onChange(of: appModel.projectHistoryRequest) { takeRequests() }
+        .onChange(of: appModel.webPreviewRequest) { takeRequests() }
+        #if DEBUG
+        // Screenshots: `-projectHistory` and `-webPreview` open them over the project.
+        .task {
+            let arguments = ProcessInfo.processInfo.arguments
+            guard isRoot, arguments.contains("-screenshots") else { return }
+            if arguments.contains("-projectHistory") {
+                ScreenshotHistory.prepare(root: root, repository: repository)
+                isShowingHistory = true
+            }
+            if arguments.contains("-webPreview"), repository.hasWebPage(root) { isPreviewing = true }
+            // `-webCheck` runs check_web on the project as it is and with two mistakes made in it,
+            // and prints both answers.
+            if arguments.contains("-webCheck"), let entry = repository.webEntry(of: root) {
+                let good = await WebCheck.run(root: root, path: entry, repository: repository)
+                var files = repository.projectWebFiles(root)
+                if let script = files.keys.first(where: { $0.hasSuffix(".js") }), let text = files[script].map({ String(decoding: $0, as: UTF8.self) }) {
+                    files[script] = Data(text.replacingOccurrences(of: "console.log(", with: "hint.textContnt.trim();\nconsole.log(").utf8)
+                }
+                if let html = files[entry].map({ String(decoding: $0, as: UTF8.self) }) {
+                    files[entry] = Data(html.replacingOccurrences(of: "styles.css", with: "style.css").utf8)
+                }
+                let broken = await WebCheck.run(root: root.uuid, path: entry, files: files)
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+                for (name, answer) in [("GOOD", good), ("BROKEN", broken)] {
+                    let text = (try? encoder.encode(answer)).map { String(decoding: $0, as: UTF8.self) } ?? "?"
+                    print("WEBCHECK-\(name) \(text)")
+                }
+            }
+        }
+        #endif
+    }
+
+    /// A history or a preview asked for from elsewhere (the assistant's review, a file's header).
+    private func takeRequests() {
+        guard isRoot else { return }
+        if appModel.projectHistoryRequest == root.uuid {
+            appModel.projectHistoryRequest = nil
+            isShowingHistory = true
+        }
+        if appModel.webPreviewRequest == root.uuid {
+            appModel.webPreviewRequest = nil
+            isPreviewing = true
+        }
+    }
+
+    // MARK: - History
+
+    /// "History · 3 points · the last one 5 min ago": the way to the restore points.
+    private var historyLine: some View {
+        let points = history.points(of: root.uuid)
+        return Button { isShowingHistory = true } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.system(size: 13))
+                Text("History")
+                    .foregroundStyle(Theme.ink2)
+                Text(verbatim: "·")
+                if let last = points.first {
+                    Text("\(points.count) points")
+                    Text(verbatim: "·")
+                    Text(last.date, format: .relative(presentation: .named))
+                } else {
+                    Text("No points yet")
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Theme.graphite.opacity(0.6))
+            }
+            .font(.jfSecondary)
+            .foregroundStyle(Theme.graphite)
+            .lineLimit(1)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+        .jfArrival(1, rise: 4)
     }
 
     // MARK: - Overview
@@ -180,12 +268,22 @@ struct ProjectPanel: View {
         ViewThatFits(in: .horizontal) {
             actionButtons(compact: false)
             actionButtons(compact: true)
+            actionButtons(compact: true, compactExport: true)
         }
     }
 
-    private func actionButtons(compact: Bool) -> some View {
+    private func actionButtons(compact: Bool, compactExport: Bool = false) -> some View {
         GlassEffectContainer(spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {
+                if isRoot, repository.hasWebPage(root) {
+                    Button { isPreviewing = true } label: {
+                        Label("Preview", systemImage: "play")
+                            .fontWeight(.semibold)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .tint(Theme.accent)
+                    .keyboardShortcut("r", modifiers: .command)
+                }
                 if isRoot {
                     Menu {
                         Button { export(asPlayground: false) } label: {
@@ -197,8 +295,13 @@ struct ProjectPanel: View {
                             }
                         }
                     } label: {
-                        Label("Export", systemImage: "square.and.arrow.up")
-                            .labelStyle(.titleAndIcon)
+                        if compactExport {
+                            Label("Export", systemImage: "square.and.arrow.up")
+                                .labelStyle(.iconOnly)
+                        } else {
+                            Label("Export", systemImage: "square.and.arrow.up")
+                                .labelStyle(.titleAndIcon)
+                        }
                     }
                     .menuStyle(.button)
                     .buttonStyle(.glass)

@@ -26,8 +26,13 @@ struct ProjectFileHeader: View {
 
     @Environment(\.modelContext) private var modelContext
     @State private var copied = false
+    @State private var isPreviewing = false
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
+
+    private var isWebPage: Bool {
+        ["html", "htm"].contains(mode.type.fileExtension)
+    }
 
     var body: some View {
         let text = repository.text(ofFile: page)
@@ -42,6 +47,19 @@ struct ProjectFileHeader: View {
                     .monospacedDigit()
                     .contentTransition(.numericText())
                 Spacer(minLength: Theme.Space.s)
+                if isWebPage, let root = repository.projectRoot(of: page) {
+                    Button { isPreviewing = true } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "play")
+                            Text("Preview")
+                        }
+                        .foregroundStyle(Theme.accent)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .padding(.trailing, Theme.Space.s)
+                    .webPreview(isPresented: $isPreviewing, root: root, path: repository.projectPath(of: page, in: root))
+                }
                 Button {
                     Clipboard.copy(text)
                     withAnimation(Theme.Motion.quick) { copied = true }

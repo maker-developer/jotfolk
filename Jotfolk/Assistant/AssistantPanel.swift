@@ -1448,6 +1448,9 @@ private struct MessageView: View, Equatable {
                 )
                 .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)).combined(with: .offset(y: 6)).jfMotion())
             }
+            ForEach(message.projectReviews) { review in
+                ProjectReviewCard(review: review, messageID: message.id, isLive: message.isLive)
+            }
             if showsFooter {
                 footer
                     .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())

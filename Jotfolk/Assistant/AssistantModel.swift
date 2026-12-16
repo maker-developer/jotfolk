@@ -78,6 +78,8 @@ final class AssistantModel {
         var reviewAccepted: [Int]?
         /// PDFs and photos the person attached to this message.
         var attachments: [Attachment] = []
+        /// Code projects this answer changed, each to look over against the point kept first.
+        var projectReviews: [ProjectReview] = []
     }
 
     /// A PDF or photo attached in the chat, as its message shows it. Its text is in `documents`.
@@ -266,6 +268,21 @@ final class AssistantModel {
             ))
         }
         conversations = store.summaries()
+    }
+
+    /// An answer that changed the sample calculator, with its review card. For screenshots.
+    func debugShowProjectReview(root: Page, repository: PageRepository) {
+        var older = repository.projectSnapshotFiles(root)
+        if let key = older.keys.first(where: { $0.hasSuffix("KeyButton.swift") }) { older[key] = nil }
+        if let view = older.keys.first(where: { $0.hasSuffix("ContentView.swift") }), let text = older[view] {
+            older[view] = text.replacingOccurrences(of: "KeyButton(", with: "Button(")
+        }
+        guard let point = ProjectHistoryStore.shared.record(older, label: "Haz que las teclas sean de cristal", origin: .assistant, of: root.uuid) else { return }
+        var answer = Message(role: .jot, text: "Listo: cada tecla es ahora un botón de cristal, y las operaciones van en naranja. Moví la tecla a su propio archivo, **KeyButton.swift**.")
+        answer.projectReviews = [ProjectReview(root: root.uuid, title: root.displayTitle, point: point.id)]
+        answer.startedAt = .now.addingTimeInterval(-40)
+        answer.finishedAt = .now
+        messages = [Message(role: .person, text: "Haz que las teclas sean de cristal"), answer]
     }
 
     /// Shows a request where the person types, as if the model had asked it. For screenshots.
@@ -749,6 +766,15 @@ final class AssistantModel {
         hasUnsavedChanges = false
     }
 
+    /// The person accepted or undid what an answer changed in a code project.
+    func settleProjectReview(root: UUID, message id: UUID, state: ProjectReview.State) {
+        guard let index = messages.firstIndex(where: { $0.id == id }),
+              let review = messages[index].projectReviews.firstIndex(where: { $0.root == root }) else { return }
+        messages[index].projectReviews[review].state = state
+        hasUnsavedChanges = true
+        save()
+    }
+
     /// Writes the open conversation to the device. An empty one isn't kept.
     private func save() {
         guard hasUnsavedChanges, !messages.isEmpty else { return }
@@ -876,6 +902,8 @@ final class AssistantModel {
         var budget = JotBudget()
         // How many times the model tried to end with steps of its plan still to do.
         var unfinishedNudges = 0
+        // What check_web found, by the call's place in the turn, ready before the calls resolve.
+        var webChecks: [Int: JSONValue] = [:]
         /// Changes the job's plan and the checklist that shows it.
         func updatePlan(_ change: (inout JotPlan) -> Void) {
             guard var job = activePlan else { return }
@@ -949,6 +977,9 @@ final class AssistantModel {
                 return refuse(refusal)
             }
             if budget.steps > counted { updatePlan { $0.spend(steps: 1) } }
+            if isWriting, let root = tools.projectRootForWrite(name, args) {
+                keepRestorePoint(root, tools: tools)
+            }
             var outcome = tools.run(name, args)
             // A write the check finds complete finishes its piece: the app marks the step done,
             // so the model doesn't judge by eye and go back to it.
@@ -965,6 +996,32 @@ final class AssistantModel {
                 outcome = AssistantTools.Outcome(response: .object(response), change: outcome.change)
             }
             return show(outcome, of: call, stepID: stepID)
+        }
+
+        /// Before the answer first writes in a code project, a restore point of it as it is, and a
+        /// card under the answer to look over what changed against it.
+        func keepRestorePoint(_ root: Page, tools: AssistantTools) {
+            guard messages.first(where: { $0.id == replyID })?.projectReviews.contains(where: { $0.root == root.uuid }) == false else { return }
+            let question = ConversationSummary.oneLine(messages.last(where: { $0.role == .person && !$0.isAnswer })?.text ?? "")
+            let label = question.isEmpty ? String(localized: "The assistant's changes") : String(question.prefix(90))
+            let files = tools.repository.projectSnapshotFiles(root)
+            guard let point = ProjectHistoryStore.shared.record(files, label: label, origin: .assistant, of: root.uuid) else { return }
+            update { message in
+                message.projectReviews.append(ProjectReview(root: root.uuid, title: root.displayTitle, point: point.id))
+            }
+        }
+
+        /// Opens, before the calls run, the web pages check_web asks for, in a browser engine
+        /// on the device, and keeps what happened for the call's result.
+        func prepareWebChecks(_ calls: [JSONValue], tools: AssistantTools) async {
+            for (index, call) in calls.enumerated() where call["name"]?.stringValue == AssistantTools.checkWebTool {
+                let args = call["args"] ?? [:]
+                guard let target = tools.webTarget(args) else {
+                    webChecks[index] = ["error": "No web page to open: the project needs an .html file (or give a .js file as the path). Pass the project id, or set it as the plan's project."]
+                    continue
+                }
+                webChecks[index] = await WebCheck.run(root: target.root, path: target.path, repository: tools.repository)
+            }
         }
 
         /// Reads, before the calls run, the PDFs and photos in pages that they ask for and that
@@ -1007,6 +1064,17 @@ final class AssistantModel {
                     let response: JSONValue = document?.read(
                         from: args["from"]?.intValue, to: args["to"]?.intValue, find: args["find"]?.stringValue
                     ) ?? ["error": .string("No PDF or photo matches “\(reference)”. Use the doc id shown in the page or in the chat.")]
+                    turn.results[index] = Self.result(of: call, response)
+                    if let stepID = steps[index] {
+                        update { message in
+                            if let step = message.steps.firstIndex(where: { $0.id == stepID }) { message.steps[step].isDone = true }
+                        }
+                    }
+                    continue
+                }
+                if name == AssistantTools.checkWebTool {
+                    let response = webChecks.removeValue(forKey: index)
+                        ?? ["error": "The page wasn't opened this time: call check_web again."]
                     turn.results[index] = Self.result(of: call, response)
                     if let stepID = steps[index] {
                         update { message in
@@ -1315,6 +1383,7 @@ final class AssistantModel {
                 }
 
                 await prepareDocuments(calls, tools: tools, steps: callSteps)
+                await prepareWebChecks(calls, tools: tools)
                 try Task.checkCancellation()
                 var waiting = PendingTurn(calls: calls)
                 guard resolve(&waiting, tools: tools, steps: callSteps) else {
@@ -1470,7 +1539,7 @@ final class AssistantModel {
 
     private func stepActivity(for call: JSONValue) -> Step.Activity {
         switch call["name"]?.stringValue ?? "" {
-        case "search_notes", "read_page", "list_tasks", "project_tree", "read_file", JotDocument.tool: .reading
+        case "search_notes", "read_page", "list_tasks", "project_tree", "read_file", "check_web", JotDocument.tool: .reading
         case "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
              "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file",
              "create_database", "add_rows", "update_rows", "add_property": .creating
@@ -1503,6 +1572,9 @@ final class AssistantModel {
         case "write_file":
             let path = args["path"]?.stringValue ?? ""
             return String(localized: "Writing \(path)")
+        case "check_web":
+            let path = tools.webTarget(args)?.path ?? args["path"]?.stringValue ?? "index.html"
+            return String(localized: "Testing \(path)")
         case "create_database":
             let database = args["title"]?.stringValue ?? ""
             return String(localized: "Creating “\(database)”")
@@ -1650,6 +1722,12 @@ final class AssistantModel {
     - To start a project: create its page with create_page (no blocks), call update_plan with \
     its id as project and one step per file, then write_file each file in order, the ones \
     others depend on first. Write README.md last: what each file does and how to open it.
+    - For a web project (HTML, CSS, JavaScript), call check_web once its files are written: \
+    it runs the page in a real browser engine and reports errors with their file and line, \
+    missing files and what the page shows. Fix each error at that line with edit_block or \
+    write_file and check again; say the page works only once check_web finds no errors. Keep \
+    paths relative (styles.css, js/app.js) and everything in the project: no outside links \
+    unless asked. The person opens it live from the project with Preview.
     - For a SwiftUI app, keep it runnable as a Swift Playgrounds app: a Package.swift made \
     with AppleProductTypes (.iOSApplication, an executableTarget at path "."), one file with \
     @main, and the rest as plain .swift files; the person exports it from the project with \

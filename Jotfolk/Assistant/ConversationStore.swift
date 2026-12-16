@@ -229,6 +229,7 @@ struct SavedMessage: Codable {
     var plan: JotPlan?
     var reviewAccepted: [Int]?
     var attachments: [AssistantModel.Attachment]?
+    var projectReviews: [ProjectReview]?
 }
 
 struct SavedStep: Codable {
@@ -315,6 +316,7 @@ extension SavedMessage {
         plan = message.plan
         reviewAccepted = message.reviewAccepted
         attachments = message.attachments.isEmpty ? nil : message.attachments
+        projectReviews = message.projectReviews.isEmpty ? nil : message.projectReviews
     }
 
     var message: AssistantModel.Message {
@@ -339,6 +341,7 @@ extension SavedMessage {
         message.plan = plan
         message.reviewAccepted = reviewAccepted
         message.attachments = attachments ?? []
+        message.projectReviews = projectReviews ?? []
         return message
     }
 }

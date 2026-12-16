@@ -196,4 +196,61 @@ struct ProjectsTests {
         try archive.data.write(to: url)
         print("Sample playground written to \(url.path)")
     }
+
+    // MARK: - Restore points
+
+    @Test func restoringPutsTheFilesBackAsTheyWere() throws {
+        let root = repository.createProject(from: .web, named: "Gotas")
+        let before = repository.projectSnapshotFiles(root)
+        #expect(before.keys.contains("index.html"))
+
+        // Changed, added and removed after the point.
+        _ = try repository.writeFile(at: "script.js", text: "console.log('nuevo')", in: root)
+        _ = try repository.writeFile(at: "extra/notes.txt", text: "hola", in: root)
+        let styles = try #require(repository.page(atPath: "styles.css", in: root))
+        repository.trash(styles)
+        let changes = ProjectFileChange.between(before, repository.projectSnapshotFiles(root))
+        #expect(Set(changes.map(\.path)) == ["script.js", "extra/notes.txt", "styles.css"])
+
+        let count = repository.restore(before, in: root)
+        #expect(count == 3)
+        #expect(repository.projectSnapshotFiles(root) == before)
+    }
+
+    @Test func oneFileCanGoBackAlone() throws {
+        let root = repository.createProject(from: .python, named: "Script")
+        let old = repository.projectSnapshotFiles(root)["main.py"]
+        _ = try repository.writeFile(at: "main.py", text: "print('otro')", in: root)
+        #expect(repository.restoreFile("main.py", to: old, in: root))
+        #expect(repository.projectSnapshotFiles(root)["main.py"] == old)
+        // A file that wasn't there goes to the trash.
+        _ = try repository.writeFile(at: "nuevo.py", text: "x = 1", in: root)
+        #expect(repository.restoreFile("nuevo.py", to: nil, in: root))
+        #expect(repository.page(atPath: "nuevo.py", in: root) == nil)
+    }
+
+    @Test func theWebEntryIsIndexFirst() throws {
+        let root = repository.createProject(from: .web, named: "Sitio")
+        #expect(repository.webEntry(of: root) == "index.html")
+        _ = try repository.writeFile(at: "juegos/snake.html", text: "<p>snake</p>", in: root)
+        #expect(repository.webEntry(of: root, path: "juegos/snake.html") == "juegos/snake.html")
+        #expect(repository.hasWebPage(root))
+        let swift = repository.createProject(from: .swiftUIApp, named: "App")
+        #expect(!repository.hasWebPage(swift))
+        #expect(repository.webEntry(of: swift) == nil)
+    }
+
+    @Test func sampleWebProjectOpensAtItsIndex() throws {
+        SampleContent.seedWebProject(using: repository)
+        let root = try #require(repository.page(with: SampleContent.IDs.webProject))
+        #expect(repository.isProjectRoot(root))
+        #expect(repository.hasWebPage(root))
+        #expect(repository.webEntry(of: root) == "index.html")
+        let files = repository.projectWebFiles(root)
+        #expect(Set(files.keys) == ["index.html", "styles.css", "js/paint.js", "README.md"])
+        let html = String(decoding: try #require(files["index.html"]), as: UTF8.self)
+        #expect(html.contains("js/paint.js") && html.contains("styles.css"))
+        let page = try #require(repository.page(atPath: "js/paint.js", in: root))
+        #expect(repository.projectPath(of: page, in: root) == "js/paint.js")
+    }
 }

@@ -216,6 +216,7 @@ final class AccountSpaces {
             space.adoptName("Lucía Martín")
             TemplateStore.shared.use(fileURL: space.templatesURL)
             PageHistoryStore.shared.use(folder: space.historyFolder)
+            ProjectHistoryStore.shared.use(folder: space.historyFolder.appendingPathComponent("projects", isDirectory: true))
             isScreenshotSpace = true
             current = space
         } catch {
@@ -238,6 +239,7 @@ final class AccountSpaces {
             space.adoptName(account.session?.displayName)
             TemplateStore.shared.use(fileURL: space.templatesURL)
             PageHistoryStore.shared.use(folder: space.historyFolder)
+            ProjectHistoryStore.shared.use(folder: space.historyFolder.appendingPathComponent("projects", isDirectory: true))
             ReminderScheduler.shared.start(container: space.container, appModel: space.appModel)
             current = space
             space.sync.start()
@@ -263,6 +265,7 @@ final class AccountSpaces {
         space.sync.stop()
         ReminderScheduler.shared.stop()
         PageHistoryStore.shared.use(folder: nil)
+        ProjectHistoryStore.shared.use(folder: nil)
         People.currentID = nil
         PeopleDirectory.shared.forget()
         current = nil
