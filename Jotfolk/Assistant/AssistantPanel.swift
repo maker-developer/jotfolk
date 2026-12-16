@@ -174,6 +174,13 @@ struct AssistantPanel: View {
         // natively and frame by frame, instead of chasing it with an animated scroll per word.
         .defaultScrollAnchor(isFollowing && !assistant.messages.isEmpty ? .bottom : nil, for: .sizeChanges)
         .animation(Theme.Motion.standard, value: isFollowing)
+        .onChange(of: appModel.composerFocusRequest) {
+            // After the drawer has slid shut.
+            Task {
+                try? await Task.sleep(for: .milliseconds(380))
+                isFieldFocused = true
+            }
+        }
         // Both bars bring their own paper fade, so words melt away before they reach Jot or
         // the field, and nothing shows blurred behind them.
         // Full screen (iPhone) the system's bar holds the name and the menu; the side panel
@@ -397,7 +404,8 @@ struct AssistantPanel: View {
 
     /// The person's words rise from where the field is; Jot's answer settles in below them.
     private static let personTransition = AnyTransition.asymmetric(
-        insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: .bottomTrailing)).combined(with: .offset(y: 8)),
+        // Rises out of the field it was written in, settling as it goes.
+        insertion: .opacity.combined(with: .scale(scale: 0.9, anchor: .bottomTrailing)).combined(with: .offset(y: 36)),
         removal: .opacity
     )
     private static let jotTransition = AnyTransition.asymmetric(
@@ -471,7 +479,7 @@ struct AssistantPanel: View {
         if appModel.usesTabs, style == .panel, pull > 8 {
             let progress = min(1, pull / Self.pullToClose)
             HStack(spacing: Theme.Space.xs) {
-                GlyphIcon(.chevronDown, size: Theme.Icon.s)
+                ChatSymbol("chevron.down", size: Theme.Icon.s)
                 if isPullArmed {
                     Text("Release to close")
                         .font(.jfLabel)
@@ -504,7 +512,7 @@ struct AssistantPanel: View {
         VStack(spacing: 1) {
             HStack(spacing: Theme.Space.xxs + 1) {
                 if assistant.isPinned {
-                    GlyphIcon(.pin, size: Theme.Icon.xs)
+                    ChatSymbol("pin", size: Theme.Icon.xs)
                         .foregroundStyle(Theme.accent)
                         .transition(AnyTransition.scale.combined(with: .opacity).jfMotion())
                 }
@@ -512,7 +520,7 @@ struct AssistantPanel: View {
                     .font(.jfSecondary.weight(.semibold))
                     .foregroundStyle(Theme.ink)
                     .contentTransition(.opacity)
-                GlyphIcon(.chevronDown, size: Theme.Icon.xs, weight: 1.8)
+                ChatSymbol("chevron.down", size: Theme.Icon.xs)
                     .foregroundStyle(Theme.graphite)
             }
             // As wide as the name, up to a limit where a long one ends in "…".
@@ -555,19 +563,19 @@ struct AssistantPanel: View {
     /// The chat's own menu, full screen: the same glass circle as the other header buttons.
     private var chatMenu: some View {
         Menu {
-            Button(action: startNewConversation) { Label("New Conversation", glyph: .plus) }
+            Button(action: startNewConversation) { Label("New Conversation", systemImage: "plus") }
             if !assistant.messages.isEmpty {
                 Button {
                     withAnimation(Theme.Motion.pop) { assistant.togglePin() }
                 } label: {
-                    Label(assistant.isPinned ? "Unpin" : "Pin", glyph: .pin)
+                    Label(assistant.isPinned ? "Unpin" : "Pin", systemImage: "pin")
                 }
             }
-            Button { isShowingDetails = true } label: { Label("Details", glyph: .layout) }
+            Button { isShowingDetails = true } label: { Label("Details", systemImage: "info.circle") }
             if !assistant.messages.isEmpty {
                 Divider()
                 Button(role: .destructive) { isConfirmingDelete = true } label: {
-                    Label("Delete Conversation", glyph: .trash)
+                    Label("Delete Conversation", systemImage: "trash")
                 }
             }
         } label: {
@@ -802,7 +810,10 @@ struct AssistantPanel: View {
         .overlay {
             if assistant.isThinking {
                 ThinkingEdge(radius: Self.barRadius)
-                    .transition(.opacity.animation(.easeInOut(duration: 0.5)))
+                    .transition(.asymmetric(
+                        insertion: .opacity.animation(.easeOut(duration: 0.45)),
+                        removal: .opacity.combined(with: .scale(scale: 1.04)).animation(.easeOut(duration: 0.7))
+                    ))
             }
         }
         .animation(Theme.Motion.standard, value: assistant.openRequest)
@@ -891,11 +902,12 @@ struct AssistantPanel: View {
                 HStack(spacing: Theme.Space.xxs) {
                     addMenu
                         .matchedGeometryEffect(id: "add", in: composerSpace)
-                    Group {
-                        modelMenu
-                        actionsMenu
-                    }
-                    .transition(AnyTransition.opacity.combined(with: .offset(y: 6)).jfMotion())
+                    modelMenu
+                        .transition(AnyTransition.opacity.combined(with: .offset(y: 8))
+                            .animation(Theme.Motion.standard.delay(0.05)))
+                    actionsMenu
+                        .transition(AnyTransition.opacity.combined(with: .offset(y: 8))
+                            .animation(Theme.Motion.standard.delay(0.1)))
                     if let page = contextPage, usesPage {
                         pageChip(page)
                             .padding(.leading, Theme.Space.xs)
@@ -918,11 +930,11 @@ struct AssistantPanel: View {
     private var addMenu: some View {
         Menu {
             if let page = contextPage, !usesPage {
-                Button { usesPage = true } label: { Label { Text(verbatim: page.displayTitle) } icon: { GlyphIcon(.fileText) } }
+                Button { usesPage = true } label: { Label { Text(verbatim: page.displayTitle) } icon: { ChatSymbol("doc.text") } }
             }
-            Button { isPickingPage = true } label: { Label("Choose a Page", glyph: .fileText) }
-            Button { isImportingPDF = true } label: { Label("Attach PDF", glyph: .paperclip) }
-            Button { isPickingPhotos = true } label: { Label("Attach Photos", glyph: .image) }
+            Button { isPickingPage = true } label: { Label("Choose a Page", systemImage: "doc.text") }
+            Button { isImportingPDF = true } label: { Label("Attach PDF", systemImage: "paperclip") }
+            Button { isPickingPhotos = true } label: { Label("Attach Photos", systemImage: "photo") }
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 18, weight: .regular))
@@ -1015,7 +1027,7 @@ struct AssistantPanel: View {
     /// answer under it.
     private var editingLine: some View {
         HStack(spacing: Theme.Space.xs) {
-            GlyphIcon(.pencil, size: Theme.Icon.s, weight: 2)
+            ChatSymbol("pencil", size: Theme.Icon.s, weight: .medium)
             Text("Editing your message")
             Spacer(minLength: Theme.Space.s)
             Button("Cancel", action: cancelEditing)
@@ -1079,24 +1091,17 @@ struct AssistantPanel: View {
             }
         } label: {
             ZStack {
-                switch primary {
-                case .stop:
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(Theme.page)
-                        .frame(width: 12, height: 12)
-                        .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
-                case .listening:
+                if primary == .listening {
                     VoiceBars(level: dictation.level)
                         .foregroundStyle(Theme.page)
                         .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
-                case .send:
-                    GlyphIcon(.arrowUp, size: Theme.Icon.m, weight: 2.2)
+                } else {
+                    // One symbol that turns into the next: the microphone, the arrow, the stop.
+                    Image(systemName: primarySymbol)
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Theme.page)
-                        .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
-                case .dictate:
-                    GlyphIcon(.mic, size: Theme.Icon.m, weight: 1.9)
-                        .foregroundStyle(Theme.page)
-                        .opacity(dictation.state == .starting ? 0.5 : 1)
+                        .opacity(primary == .dictate && dictation.state == .starting ? 0.5 : 1)
+                        .contentTransition(.symbolEffect(.replace.magic(fallback: .replace.downUp)))
                         .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
                 }
             }
@@ -1109,6 +1114,14 @@ struct AssistantPanel: View {
         .keyboardShortcut(primary == .stop ? KeyboardShortcut(.escape, modifiers: []) : KeyboardShortcut(.return, modifiers: .command))
         .jfFeedback(.jfSelect, trigger: dictation.state == .listening)
         .accessibilityLabel(primaryLabel)
+    }
+
+    private var primarySymbol: String {
+        switch primary {
+        case .stop: "stop.fill"
+        case .send: "arrow.up"
+        case .listening, .dictate: "mic"
+        }
     }
 
     private var primaryLabel: Text {
@@ -1126,6 +1139,7 @@ struct AssistantPanel: View {
             Image(systemName: "arrow.down")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.ink2)
+                .symbolEffect(.bounce.down, value: assistant.messages.count)
                 .frame(width: Self.primarySize, height: Self.primarySize)
                 .contentShape(.circle)
         }
@@ -1395,7 +1409,7 @@ private struct MessageView: View, Equatable {
                 Label {
                     Text("This answer was cut short because it started repeating itself.")
                 } icon: {
-                    GlyphIcon(.sparkle, size: Theme.Icon.s)
+                    ChatSymbol("scissors", size: Theme.Icon.s)
                 }
                 .font(.jfLabel)
                 .foregroundStyle(Theme.graphite)
@@ -1458,7 +1472,7 @@ private struct MessageView: View, Equatable {
             if canRetry {
                 Button(action: onRetry) {
                     HStack(spacing: Theme.Space.xs) {
-                        GlyphIcon(.sync, size: Theme.Icon.s, weight: 2)
+                        ChatSymbol("arrow.clockwise", size: Theme.Icon.s, weight: .medium)
                         Text("Try Again")
                     }
                     .font(.jfLabel.weight(.semibold))
@@ -1484,13 +1498,13 @@ private struct MessageView: View, Equatable {
                     CopyButton(text: message.text)
                         .chatArrival(1, isOn: isJustFinished)
                     ShareLink(item: BackgroundAnswer.plainText(of: message.text)) {
-                        AnswerIconLabel(glyph: .share)
+                        AnswerIconLabel(symbol: "square.and.arrow.up")
                     }
                     .buttonStyle(.pressable)
                     .accessibilityLabel(Text("Share"))
                     .chatArrival(2, isOn: isJustFinished)
                     Button(action: onSaveAsPage) {
-                        AnswerIconLabel(glyph: .fileText)
+                        AnswerIconLabel(symbol: "doc.text")
                     }
                     .buttonStyle(.pressable)
                     .accessibilityLabel(Text("Save as Page"))
@@ -1499,7 +1513,7 @@ private struct MessageView: View, Equatable {
                 }
                 if canAnswerAgain, !canRetry {
                     Button(action: onAnswerAgain) {
-                        AnswerIconLabel(glyph: .sync)
+                        AnswerIconLabel(symbol: "arrow.clockwise")
                     }
                     .buttonStyle(.pressable)
                     .accessibilityLabel(Text("Answer Again"))
@@ -1642,6 +1656,7 @@ private struct FollowUpsList: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.pressableRow)
+                .jfArrival(index + 1)
             }
         }
         .padding(.top, Theme.Space.m)
@@ -1671,11 +1686,11 @@ private struct CopyButton: View {
             HStack(spacing: Theme.Space.xxs) {
                 ZStack {
                     if didCopy {
-                        InkGlyph(.check, size: Theme.Icon.s, weight: 2.2, delay: 0, trigger: copies)
+                        ChatSymbol("checkmark", size: Theme.Icon.s, weight: .semibold, drawsOn: true)
                             .foregroundStyle(InkPaint.sage.rim)
                             .transition(.opacity)
                     } else {
-                        GlyphIcon(.copy, size: Theme.Icon.s, weight: 1.9)
+                        ChatSymbol("doc.on.doc", size: Theme.Icon.s, weight: .medium)
                             .foregroundStyle(Theme.graphite)
                             .transition(.opacity)
                     }
@@ -1757,7 +1772,7 @@ private struct StepsSummary: View {
             HStack(spacing: Theme.Space.xs) {
                 Text(summary)
                     .lineLimit(1)
-                GlyphIcon(.chevronDown, size: Theme.Icon.xs, weight: 2)
+                ChatSymbol("chevron.down", size: Theme.Icon.xs, weight: .medium)
                     .rotationEffect(.degrees(isExpanded ? 180 : 0))
             }
             .font(.jfLabel)
@@ -1791,7 +1806,7 @@ private struct StepRow: View {
         HStack(alignment: .top, spacing: Theme.Space.s + 2) {
             ZStack {
                 if step.isDone {
-                    InkGlyph(.check, size: Theme.Icon.s, weight: 2, delay: 0)
+                    ChatSymbol("checkmark", size: Theme.Icon.s, weight: .medium, drawsOn: true)
                         .foregroundStyle(InkPaint.sage.rim)
                         .transition(.opacity)
                 } else {
@@ -1949,10 +1964,10 @@ private struct PersonBubble: View {
                         Button {
                             Clipboard.copy(text)
                         } label: {
-                            Label("Copy", glyph: .copy)
+                            Label("Copy", systemImage: "doc.on.doc")
                         }
                         Button(action: onEdit) {
-                            Label("Edit", glyph: .pencil)
+                            Label("Edit", systemImage: "pencil")
                         }
                     }
                 }
@@ -2585,7 +2600,7 @@ private struct ChangeCard: View {
                 }
                 if isUndone {
                     HStack(spacing: Theme.Space.xs) {
-                        GlyphIcon(.undo, size: Theme.Icon.xs, weight: 2)
+                        ChatSymbol("arrow.uturn.backward", size: Theme.Icon.xs, weight: .medium)
                         Text("Undone")
                     }
                     .font(.jfLabel)
@@ -2643,7 +2658,7 @@ private struct ChangeCard: View {
             }
             Button(action: onUndo) {
                 HStack(spacing: Theme.Space.xs) {
-                    GlyphIcon(.undo, size: Theme.Icon.s, weight: 2)
+                    ChatSymbol("arrow.uturn.backward", size: Theme.Icon.s, weight: .medium)
                     if !compactUndo {
                         Text("Undo")
                     }

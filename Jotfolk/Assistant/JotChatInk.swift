@@ -208,12 +208,35 @@ struct InkThinkingCube: View {
 /// Before Jot's first step or word: its watercolor cube, a little larger, so the answer starts
 /// with the same animation that then sits beside each step.
 struct JotThinking: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        InkThinkingCube(size: 18)
-            .frame(height: 22, alignment: .leading)
-            .padding(.leading, 1)
-            .accessibilityElement()
-            .accessibilityLabel(Text("Answering…"))
+        HStack(spacing: Theme.Space.s) {
+            InkThinkingCube(size: 16)
+                .foregroundStyle(Theme.ink2)
+            // A band of the ring's watercolors drifts through the word, again and again.
+            TimelineView(.animation(paused: reduceMotion)) { context in
+                let cycle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
+                let x = reduceMotion ? 0.5 : CGFloat(cycle) * 2.4 - 0.7
+                Text("Thinking")
+                    .font(.jfSecondary.weight(.medium))
+                    .foregroundStyle(LinearGradient(
+                        stops: [
+                            .init(color: Theme.graphite, location: 0),
+                            .init(color: AssistantRing.paintColors[0], location: 0.38),
+                            .init(color: AssistantRing.paintColors[2], location: 0.5),
+                            .init(color: AssistantRing.paintColors[3], location: 0.62),
+                            .init(color: Theme.graphite, location: 1),
+                        ],
+                        startPoint: UnitPoint(x: x - 0.6, y: 0.5),
+                        endPoint: UnitPoint(x: x + 0.6, y: 0.5)
+                    ))
+            }
+        }
+        .frame(height: 22, alignment: .leading)
+        .padding(.leading, 1)
+        .accessibilityElement()
+        .accessibilityLabel(Text("Answering…"))
     }
 }
 
@@ -258,10 +281,10 @@ struct JotMark: View {
 
 /// A quiet round icon button under an answer: graphite, no label on screen (VoiceOver reads it).
 struct AnswerIconLabel: View {
-    let glyph: Glyph
+    let symbol: String
 
     var body: some View {
-        GlyphIcon(glyph, size: Theme.Icon.s, weight: 1.9)
+        ChatSymbol(symbol, size: Theme.Icon.s, weight: .medium)
             .foregroundStyle(Theme.graphite)
             .frame(width: 32, height: 32)
             .chatHover(Circle())
@@ -350,7 +373,7 @@ struct AnswerTaskMark: View {
             if isDone {
                 RoundedRectangle(cornerRadius: Theme.Radius.mark, style: .continuous)
                     .fill(InkPaint.sage.fill)
-                GlyphIcon(.check, size: 10, weight: 2.4)
+                ChatSymbol("checkmark", size: 10, weight: .semibold)
                     .foregroundStyle(InkPaint.sage.deep)
             } else {
                 RoundedRectangle(cornerRadius: Theme.Radius.mark, style: .continuous)
@@ -498,5 +521,37 @@ extension View {
     /// A faint wash in `shape` under a pointer; see `ChatHover`.
     func chatHover<S: Shape>(_ shape: S, onTop: Bool = false) -> some View {
         modifier(ChatHover(shape: shape, onTop: onTop))
+    }
+}
+
+// MARK: - Symbols
+
+/// A native symbol in outline, the icons of the assistant's screens, in the square a glyph of
+/// that size took. `drawsOn`: it draws itself in when it appears, like a check made in ink.
+struct ChatSymbol: View {
+    let name: String
+    var size: CGFloat
+    var weight: Font.Weight
+    var drawsOn: Bool
+    @State private var isHidden: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(_ name: String, size: CGFloat = 20, weight: Font.Weight = .regular, drawsOn: Bool = false) {
+        self.name = name
+        self.size = size
+        self.weight = weight
+        self.drawsOn = drawsOn
+        _isHidden = State(initialValue: drawsOn)
+    }
+
+    var body: some View {
+        Image(systemName: name)
+            .font(.system(size: size * 0.8, weight: weight))
+            .symbolEffect(.drawOn, isActive: isHidden)
+            .frame(width: size, height: size)
+            .onAppear {
+                guard isHidden else { return }
+                if reduceMotion { isHidden = false } else { withAnimation { isHidden = false } }
+            }
     }
 }

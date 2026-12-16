@@ -30,6 +30,7 @@ struct AssistantDrawerHost<Content: View>: View {
             let progress = width > 0 ? offset / width : 0
             ZStack(alignment: .leading) {
                 AssistantDrawer()
+                    .environment(\.drawerProgress, progress)
                     .frame(width: width)
                     .frame(maxHeight: .infinity)
                     // The list drifts in a little behind the chat, as if from under it.
@@ -118,6 +119,8 @@ struct AssistantDrawer: View {
     @Environment(AppModel.self) private var appModel
     @State private var query = ""
     @State private var isSearching = false
+    @Environment(\.drawerProgress) private var progress
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The conversation being renamed, and the name being typed.
     @State private var renaming: UUID?
     @State private var renameDraft = ""
@@ -175,6 +178,9 @@ struct AssistantDrawer: View {
         } else if groups.isEmpty {
             empty("No Results", detail: "Try other words.", art: true)
         } else {
+            // Where each conversation sits in the list, for the stagger as the drawer opens.
+            let order = Dictionary(groups.flatMap(\.conversations).enumerated().map { ($1.id, $0) },
+                                   uniquingKeysWith: { first, _ in first })
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     ForEach(groups) { group in
@@ -186,6 +192,9 @@ struct AssistantDrawer: View {
                             .padding(.bottom, Theme.Space.xs)
                         ForEach(group.conversations) { conversation in
                             row(conversation)
+                                // Following the finger: rows further down trail a little more,
+                                // so the list fans in as the drawer opens.
+                                .offset(x: reduceMotion ? 0 : -(1 - progress) * (14 + CGFloat(min(order[conversation.id] ?? 0, 10)) * 7))
                         }
                     }
                 }
@@ -218,7 +227,7 @@ struct AssistantDrawer: View {
                 Spacer(minLength: 0)
                 // At the end, so every title starts on the same line.
                 if conversation.isPinned, !isLive {
-                    GlyphIcon(.pin, size: Theme.Icon.xs)
+                    ChatSymbol("pin", size: Theme.Icon.xs)
                         .foregroundStyle(Theme.graphite.opacity(0.7))
                 }
                 if isLive {
@@ -244,17 +253,17 @@ struct AssistantDrawer: View {
             Button {
                 withAnimation(Theme.Motion.pop) { assistant.togglePin(conversation.id) }
             } label: {
-                Label(conversation.isPinned ? "Unpin" : "Pin", glyph: .pin)
+                Label(conversation.isPinned ? "Unpin" : "Pin", systemImage: "pin")
             }
             Button {
                 renameDraft = conversation.title
                 renaming = conversation.id
             } label: {
-                Label("Rename", glyph: .pencil)
+                Label("Rename", systemImage: "pencil")
             }
             if let text = assistant.transcript(of: conversation.id) {
                 ShareLink(item: text, subject: Text(verbatim: conversation.listedTitle)) {
-                    Label("Share", glyph: .share)
+                    Label("Share", systemImage: "square.and.arrow.up")
                 }
             }
             Divider()
@@ -262,7 +271,7 @@ struct AssistantDrawer: View {
                 Sounds.delete()
                 withAnimation(Theme.Motion.standard) { assistant.deleteConversation(conversation.id) }
             } label: {
-                Label("Delete", glyph: .trash)
+                Label("Delete", systemImage: "trash")
             }
             .disabled(isLive)
         }
@@ -302,6 +311,7 @@ struct AssistantDrawer: View {
             withAnimation(Theme.Motion.standard) { assistant.startNewConversation() }
         }
         appModel.isAssistantDrawerOpen = false
+        appModel.composerFocusRequest += 1
     }
 }
 
@@ -338,5 +348,17 @@ struct ConversationGroups: Identifiable {
             ConversationGroups(id: "week", title: "Previous 7 Days", conversations: week),
             ConversationGroups(id: "earlier", title: "Earlier", conversations: earlier),
         ].filter { !$0.conversations.isEmpty }
+    }
+}
+
+private struct DrawerProgressKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 1
+}
+
+extension EnvironmentValues {
+    /// How open the assistant's drawer is, from 0 to 1, while it moves.
+    var drawerProgress: CGFloat {
+        get { self[DrawerProgressKey.self] }
+        set { self[DrawerProgressKey.self] = newValue }
     }
 }

@@ -33,7 +33,7 @@ struct JotPagePicker: View {
                         // dab of Jot's peach.
                         PagesRow(page: page, line: .path) {
                             if page.uuid == current {
-                                GlyphIcon(.check, size: Theme.Icon.s, weight: 1.8)
+                                ChatSymbol("checkmark", size: Theme.Icon.s)
                                     .foregroundStyle(Theme.ink)
                                     .frame(width: 24, height: 24)
                                     .background {

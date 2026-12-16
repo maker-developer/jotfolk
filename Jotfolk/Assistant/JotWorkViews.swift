@@ -44,10 +44,10 @@ struct PlanCard: View {
     private func mark(_ status: JotPlan.Status) -> some View {
         switch status {
         case .done:
-            GlyphIcon(.check, size: Theme.Icon.s, weight: 2)
+            ChatSymbol("checkmark", size: Theme.Icon.s, weight: .medium)
                 .foregroundStyle(Theme.graphite)
         case .skipped:
-            GlyphIcon(.minus, size: Theme.Icon.s)
+            ChatSymbol("minus", size: Theme.Icon.s)
                 .foregroundStyle(Theme.graphite)
         case .doing:
             Circle()
@@ -192,7 +192,7 @@ struct ReviewRecord: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
-            GlyphIcon(.pencil, size: Theme.Icon.m)
+            ChatSymbol("pencil", size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
                 .padding(.top, 1)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {

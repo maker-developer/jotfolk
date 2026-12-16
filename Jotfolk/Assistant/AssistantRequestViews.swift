@@ -332,7 +332,7 @@ private struct ChoiceOption: View {
                         Circle()
                             .strokeBorder(isOn ? Theme.onAccent : Theme.graphite.opacity(0.6), lineWidth: 1.5)
                         if isOn {
-                            GlyphIcon(.check, size: 10, weight: 2.4)
+                            ChatSymbol("checkmark", size: 10, weight: .semibold)
                                 .foregroundStyle(Theme.onAccent)
                                 .transition(AnyTransition.scale.combined(with: .opacity).jfMotion())
                         }
@@ -409,7 +409,7 @@ private struct AddValueButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Theme.Space.xs) {
-                GlyphIcon(.plus, size: Theme.Icon.s, weight: 2)
+                ChatSymbol("plus", size: Theme.Icon.s, weight: .medium)
                 Text(title)
             }
             .font(.jfSecondary)
@@ -600,7 +600,7 @@ private struct QuizPanel: View {
     private var progress: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {
-                GlyphIcon(.graduationCap, size: Theme.Icon.s)
+                ChatSymbol("graduationcap", size: Theme.Icon.s)
                     .foregroundStyle(Theme.graphite)
                 Text(quiz.title.isEmpty ? String(localized: "Quiz") : quiz.title)
                     .font(.jfLabel)
@@ -616,7 +616,7 @@ private struct QuizPanel: View {
                     .contentTransition(.numericText())
                 Spacer(minLength: 0)
                 HStack(spacing: Theme.Space.xxs) {
-                    GlyphIcon(.check, size: Theme.Icon.s, weight: 2)
+                    ChatSymbol("checkmark", size: Theme.Icon.s, weight: .medium)
                     Text(result.correctCount, format: .number)
                         .monospacedDigit()
                         .contentTransition(.numericText())
@@ -834,7 +834,7 @@ private struct QuizOptionRow: View {
                 Spacer(minLength: 0)
                 switch state {
                 case .right:
-                    GlyphIcon(.check, size: Theme.Icon.s, weight: 2.2)
+                    ChatSymbol("checkmark", size: Theme.Icon.s, weight: .semibold)
                         .foregroundStyle(Theme.accent)
                         .transition(AnyTransition.scale.combined(with: .opacity).jfMotion())
                 case .wrong:
@@ -1057,7 +1057,7 @@ private struct StudyResultCard: View {
                             Button {
                                 onPractice(true)
                             } label: {
-                                Label("Practice Missed", glyph: .redo)
+                                Label("Practice Missed", systemImage: "arrow.clockwise")
                             }
                             .buttonStyle(.glassProminent)
                         }
@@ -1077,7 +1077,7 @@ private struct StudyResultCard: View {
 
             if isSaved {
                 HStack(spacing: Theme.Space.xs) {
-                    GlyphIcon(.check, size: Theme.Icon.s, weight: 2)
+                    ChatSymbol("checkmark", size: Theme.Icon.s, weight: .medium)
                     Text("Saved as review cards")
                 }
                 .font(.jfLabel)
@@ -1085,7 +1085,7 @@ private struct StudyResultCard: View {
             } else if result.answeredCount > 0 {
                 Button(action: onSave) {
                     HStack(spacing: Theme.Space.xs) {
-                        GlyphIcon(.flashcards, size: Theme.Icon.s)
+                        ChatSymbol("rectangle.on.rectangle", size: Theme.Icon.s)
                         Text(LocalizedStringKey(missed.isEmpty ? "Save as Review Cards" : "Save Missed as Review Cards"))
                     }
                     .font(.jfLabel)
@@ -1173,7 +1173,7 @@ private struct MissedQuestion: View {
                         onOpen(page)
                     } label: {
                         HStack(spacing: Theme.Space.xs) {
-                            GlyphIcon(.fileText, size: Theme.Icon.xs)
+                            ChatSymbol("doc.text", size: Theme.Icon.xs)
                             Text("Open the page")
                         }
                         .font(.jfLabel)

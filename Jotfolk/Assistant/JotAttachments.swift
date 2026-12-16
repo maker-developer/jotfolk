@@ -48,7 +48,7 @@ struct PendingAttachmentChip: View {
                     .lineLimit(1)
             }
             Button(action: onRemove) {
-                GlyphIcon(.close, size: Theme.Icon.xs, weight: 2)
+                ChatSymbol("xmark", size: Theme.Icon.xs, weight: .medium)
                     .foregroundStyle(Theme.graphite)
                     .frame(width: 22, height: 22)
                     .contentShape(.circle)
