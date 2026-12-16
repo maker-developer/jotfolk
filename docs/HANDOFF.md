@@ -21,22 +21,28 @@ full product plan and `brand/identity.html` for the visual identity.
 ## Design rules (agreed, do not drift)
 
 - Calm, minimal, typographic; the spirit of Claude/Notion without copying their look or assets.
-- **Icons: Glyphfolk only**, thin outline, drawn in code at stroke 1.3
-  (`Glyph`/`GlyphIcon` in `JotfolkDesign`). Pick the most minimal variant. If an icon is
-  missing, **ask the owner**: they add it to Glyphfolk within minutes.
-  - Chosen: bell = `bell-classic`, search = `search-soft`.
-  - No SF Symbols anywhere visible. The back button is `Glyph.chevronLeft` (see `BackButton.swift`).
-  - In toolbars use `Glyph.x.image(size:)`, not a custom view (toolbars then show the title text).
-- Liquid Glass for floating chrome (tab bar, editor toolbar, Jot's header and composer);
+- **Icons (changed 16 Dec, the owner's call):** native **SF Symbols in outline** in every bar,
+  menu, the tab bar and the redesigned screens; never filled (`checklist.unchecked`, not
+  `checklist`). Toolbar buttons are the system's own, at native size (back, ⋯, +, close X with
+  `Button(role: .close)`). **Glyphfolk stays** for the icons people choose for their pages and
+  the few with no Apple match (Heading 1–3).
+- Tab bar (iPhone): icons only, no labels: Apple Music's house (drawn to match, outline),
+  Today, Pages, the assistant's **light bulb** (`lightbulb`, `lightbulb.max` when open) and a
+  separate + that opens the Create sheet.
+- **The assistant has no name and no cat** (no "Jot" anywhere visible). Its sign is the light
+  bulb, in watercolor only in Details and the Today celebration.
+- Liquid Glass for floating chrome (tab bar, editor toolbar, the assistant's field);
   content sits on one white page (`Theme.page`) everywhere, with neutral grays.
 - Accent: fountain-pen **ink blue** (`#2F5B8C` light, `#8FB4E0` dark), only for what is
   active or important. Overdue dates in brick red (`Theme.overdue`). No colored card headers.
-- **Ink and watercolor** (the December 15 design pass): each tab has its paint (Home honey,
-  Today sage, Pages sky, Jot peach). Icons are colored in from inside with a watercolor patch
-  when active, section titles sit over a short brush stroke of their tab's paint
-  (`HeadingStroke`), lists are quiet rows straight on the page (no gray cards), and every +
-  that makes something new is one painted sky button. Use it sparingly and keep Reduce Motion
-  (everything goes through `jfMotion`; haptics through named tokens).
+- **Calm and premium (the 16 Dec redesign, after Craft and ClickUp):** plain gray section
+  headings, quiet rows straight on the page, **no boxes or cards for lists, no hairlines**,
+  generous air, one important thing per screen. Liquid Glass is the system's own (bars, tab
+  bar, sheets, glass buttons), used where it helps and never glass over glass. Watercolor only
+  where it means something: empty states, celebrations, the activity map in Account, a
+  project's language bar. Every screen has been through it (Home, Today, Pages, Account,
+  notifications, the assistant, Create, page interiors). No redesign may remove a function.
+  Keep Reduce Motion (everything goes through `jfMotion`; haptics through named tokens).
 - Two glyph stroke weights: 1.3 inside content, `GlyphStroke.bar` (1.75) for bars and tabs.
 - Design tokens live in `Polish.swift` / `Motion.swift` (sizes, radii, paddings, animations):
   use them, not raw numbers.
@@ -52,8 +58,8 @@ rich text runs), `JotfolkData` (SwiftData `SchemaV1`, CloudKit-safe; repositorie
 ## Building on the owner's Mac
 
 Project: `~/Developer/jotfolk` on the Mac mini. Always set
-`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (Xcode 27.2), including for
-`xcrun devicectl`.
+`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (Xcode 27.3), including for
+`xcrun devicectl` and `xcrun simctl`.
 
 ```
 xcodebuild -project Jotfolk.xcodeproj -scheme Jotfolk -configuration Debug \
@@ -71,20 +77,34 @@ Package tests: in `Packages/JotfolkKit`,
 Device builds use `com.jotfolk.app.dev` so the real id `com.jotfolk.app` is not tied to the
 free account. Uninstalling the app wipes its data; first launch seeds the samples.
 
-**State of the Mac copy (15 Dec):** `~/Developer/jotfolk` on branch
-`claude/kind-meitner-rr7lvl` at `3f02814`, clean. The Mac joins cloud sessions through the
-Claude desktop app's Remote Control (folder `~/Developer`); the Claude Code login on the Mac
-must be the same Claude account as the session, or the attach is refused
-(`claude_code_other_account`).
+**State of the Mac copy (16 Dec):** `~/Developer/jotfolk` on branch
+`claude/great-gauss-ld6swl` at `e7abf88`, clean except `supabase/.temp/` (never commit it).
+The Mac joins cloud sessions through the Claude desktop app's Remote Control (folder
+`~/Developer`); the Claude Code login on the Mac must be the same Claude account as the
+session, or the attach is refused (`claude_code_other_account`).
 
 **Branches:** the owner moved to another Claude account on 15 Dec. All work up to then is in
-`claude/kind-meitner-rr7lvl`, which contains every other `claude/*` branch (the redesign
-branches were merged into it). Work continues on `claude/great-gauss-ld6swl`, started from it.
+`claude/kind-meitner-rr7lvl`; work since is on `claude/great-gauss-ld6swl` (draft PR #1, base
+`claude/zen-ritchie-aa4525`). Other sessions (Claude Duet) sometimes push small branches:
+read their diff, then merge them into `claude/great-gauss-ld6swl`.
+
+**How this account works with the phone:** install with `devicectl device install` and **do
+not relaunch** or screenshot the phone (the owner is usually using it); verify in the
+simulator instead (iPhone sim `7F2B1888-4B98-4C91-B2AB-7EE971E39AD3`, iPhone UDID
+`00008150-000A7C5C0CD2401C`). Before committing, undo Xcode's own churn:
+`git checkout -- Jotfolk.xcodeproj/project.pbxproj Jotfolk/Resources/InfoPlist.xcstrings`.
+Spanish strings go into `Localizable.xcstrings` by script; write it back with
+`json.dumps(..., ensure_ascii=False, indent=2, separators=(',', ': '))` or the whole file
+reformats.
 
 **Debug launch arguments** (debug builds, for screenshots without tapping): `-screenshots`
 (local space with samples, no account), `-tab`, `-openPage`, `-openJot`, `-openTrash`,
 `-search`, `-homeSheet`, `-pageSheet <name>`, `-dbView <type>`, `-dbSettings`, `-sampleChats`,
-`-shareDemo`, `-aiDemo`, `-codeDemo`, `-markdownDemo`.
+`-shareDemo`, `-aiDemo`, `-codeDemo`, `-markdownDemo`, `-pageWriting`, `-create
+project|todo|reminder`, and for code projects `-projectMap`, `-projectHistory` (adds three
+sample restore points), `-projectPoint`, `-webPreview`, `-webConsole`, `-webBroken`,
+`-webCheck` (prints check_web's answer for the page as it is and with two planted mistakes),
+`-openJot review` with `-reviewSheet` (a review card for the sample calculator).
 
 ## Done so far
 
@@ -367,17 +387,86 @@ Other AI apps (Claude, ChatGPT, anything that speaks MCP) can use a person's not
 - **Removed:** the template marketplace (15 Dec, the owner's call; built-in templates stay)
   and people's own AI keys (Jot only talks to Jotfolk's server).
 
+## Work on the second account (15–16 December)
+
+- **Settings** behind Account, every option real (`Preferences.swift`, `Library/Settings/`):
+  appearance, first weekday, usual reminder time, alarms by default, done tasks in Today,
+  what the bell shows, vibration, AI links / published pages / public forms in one place,
+  trash emptied after 30 days. Account has a profile with an activity map (18 weeks of
+  watercolor drops), streak and counts.
+- **Mac:** several windows with their own navigation (⌥⌘N, ⌥⌘O), Quick Open (⌘K), back and
+  forward (⌘[ ⌘]), Go menu, a Settings window (⌘,), sample page "Jotfolk en tu Mac".
+- **Assistant:** the chat is the tab, conversations in a left drawer (pinned, today, …);
+  suggestions from the person's own notes (studied in the background at most every 6 h,
+  never on open); answers with "Answer ▸ | Sources", follow-ups, tables shown whole with copy
+  and full view, save as page; the field is a Liquid Glass capsule that opens into a card.
+  **OpenAI models** with the owner's own key (Keychain only; `reasoning_effort: none` retry).
+- **Daily limit:** a server switch (`server_switches`, migration
+  `20261226120000_server_switches.sql`, **not applied yet**) and, meanwhile, a provisional
+  automatic reset for developer accounts. Both the reset and `/reset` go before launch.
+- **Sync:** NUL characters are taken out before a push (Supabase refused the whole batch).
+- **Muse's plan for the assistant doing real work** (note from 15 Dec), level 1 and fixes:
+  `write_page` and code-block editing in place, no duplicate titles, a job's project scope,
+  the plan kept with the conversation, one budget per job (20 steps, 200K tokens, one
+  extension), a loop detector, and an objective `check` on every write (lines, balanced
+  brackets, unclosed strings, placeholders); a piece checked complete can't be rewritten.
+  Muse confirmed the tools work; the full calculator acceptance run is still to repeat.
+
+## The code workshop (where we stopped, 16 Dec)
+
+Projects are pages: a page whose subpages are named like files (`ContentView.swift`,
+`index.html`) is a project, subpages without an extension are folders.
+
+- **Phase 1 (`8fd3846`):** file types by name (`FileType`), the project panel (kind, language
+  bar, stats, tree with line counts, Map of what each file declares and uses), code files as
+  the page itself with line numbers and a current-line band (iPhone and iPad; the Mac editor
+  has none yet), + › Code Project with templates (SwiftUI app, web page, Python script,
+  empty), ZIP import and export, Swift Playgrounds export (`.swiftpm`, tested: the sample
+  "Calculadora" builds and runs), README written from the files, assistant tools
+  `project_tree`, `read_file`, `write_file` by path.
+- **Phase 2 (`e7abf88`), all on the device:**
+  - Live web preview (`WebRuntime.swift`, `WebPreviewSheet.swift`): files served from the
+    project at `jotfolk-project://<id>/<path>`, a glass console with errors by file and
+    line and missing files, live reload on edits, Ask to Fix.
+  - `check_web` for the assistant: runs the page off screen and answers real errors with file
+    and line, missing files, title, element count, visible text. Verified in the simulator.
+  - Restore points (`ProjectHistoryStore`, local JSON per project in the account's history
+    folder, newest 40): before the assistant first writes in a project in an answer, by hand,
+    and before going back. History sheet with line diffs (`LineDiff` in Core, `DiffView`).
+  - A review card under answers that changed a project: Review (per-file diffs, undo one
+    file), Accept, Undo All (`ProjectReview.swift`).
+  - Sample web project "Acuarela" (watercolor drops on paper).
+- **Not built, on purpose (they need servers, the owner said no):** compiling Swift, running
+  Python, running tests of a project, long jobs with the app closed.
+- **Proposed next:** the GitHub bridge, on the device (token in the Keychain): push a project
+  to a repository and pull it back, so work started by the assistant can be continued in
+  Claude Code on the Mac. Also: Muse tries "Acuarela" and repeats the calculator run.
+- Not verified yet: tapping Go Back / Undo / Ask to Fix for real, live reload while editing,
+  a real assistant turn that keeps a point and calls check_web, the Mac look.
+
 ## Next
 
-- An "expand" icon is missing from the Glyphfolk subset: ask the owner if wanted.
+- **Muse's plan, rest:** level 2 (re-read before marking done, symbols defined across files,
+  contract first), level 3 recipes as pages (export is done), level 4 Foundation Models on
+  the device with a fallback to the server.
+- **Public profile** (part 2 of Account): @username, bio, public page of published pages;
+  needs a Supabase migration (the Supabase CLI on the Mac is logged into another account).
+- Mac deliveries 2 (quick capture from any app, menu bar icon, Handoff, Spotlight) and 3
+  (drag and drop, context menus everywhere, print, focus mode, text size).
+- Small: settings sub-screens still show watercolor patches with Glyphfolk icons (could go to
+  Apple symbols); line numbers in the Mac editor; `Jotfolk/Assistant/JotChatsParts.swift` is
+  unused; the sample page "Tu asistente" only reaches new installs.
+- Known test issues: the sample-pages tests hang inside PencilKit when run outside the app;
+  an old reminders sample test records 3 failed expectations.
 - **iPad, rest (owner picks the order):** keyboard shortcuts and ⌘ menu, several windows /
   Split View / Stage Manager, drag and drop, trackpad hover and reading width, PDF notes.
 - Canvas follow-ups: handwriting search (`recognizedText`), thumbnails for the Mac.
 - Possible follow-ups for reminders: "Done" and "Snooze" buttons on the notification.
 - **Package B, rest:** page progress (tasks per person is done: person property, Assigned to You).
-- Then D (weekly schedule + exam countdown), E (flashcards from toggles + spaced repetition),
-  F (share to Jotfolk). C (databases), templates and sync (Supabase, not iCloud) are done.
+- Then D (weekly schedule + exam countdown), E (flashcards from toggles + spaced repetition,
+  the owner said "para luego"), F (share to Jotfolk).
 - Excluded by the owner: widget, Siri and a template marketplace.
-- Before launch: remove `/reset`, own SMTP for sign-in emails, check that every migration in
+- Before launch: apply the `server_switches` migration and turn the limit on, remove the
+  automatic reset and `/reset`, own SMTP for sign-in emails, check that every migration in
   `supabase/migrations` is applied on the project, and turn `Features.ownTemplates` on once
   own templates sync.
