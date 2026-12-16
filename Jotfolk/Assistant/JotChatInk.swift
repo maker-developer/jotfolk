@@ -240,43 +240,6 @@ struct JotThinking: View {
     }
 }
 
-// MARK: - Jot's mark
-
-/// The cat on its patch of peach, at the start of the line under each answer: who wrote it,
-/// the way a signature closes a letter. On an answer that has just finished, the patch blooms in
-/// and the cat gives its happy little hop once, then settles.
-struct JotMark: View {
-    @State private var mood: JotCat.Mood
-    @State private var bloom: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(isJustFinished: Bool = false) {
-        _mood = State(initialValue: isJustFinished ? .happy : .idle)
-        _bloom = State(initialValue: isJustFinished ? 0.4 : 1)
-    }
-
-    var body: some View {
-        ZStack {
-            // The assistant's ring, alone: no paint behind it, no face.
-            AssistantRing(AssistantRing.State(mood), size: 18, isAnimated: mood != .idle && !reduceMotion)
-                .foregroundStyle(Theme.ink)
-        }
-        .frame(width: 22, height: 22)
-        .accessibilityHidden(true)
-        .task {
-            guard mood == .happy else { return }
-            if reduceMotion {
-                bloom = 1
-                mood = .idle
-                return
-            }
-            withAnimation(Theme.Motion.lively) { bloom = 1 }
-            try? await Task.sleep(for: .seconds(2.4))
-            withAnimation(Theme.Motion.standard) { mood = .idle }
-        }
-    }
-}
-
 // MARK: - Answer actions
 
 /// A quiet round icon button under an answer: graphite, no label on screen (VoiceOver reads it).

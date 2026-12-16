@@ -336,10 +336,9 @@ private struct AppTabs: View {
                     }
                 }
             } label: {
-                // The assistant's ring in its own colour, on the symbols' grid and at their
-                // line weight. Drawn as it is, not tinted like the symbols beside it.
-                assistantTabIcon
-                    .accessibilityLabel(Text("Assistant"))
+                // The assistant's bulb, Apple's outline symbol like its neighbours; it lights
+                // up, rays and all, while the assistant is open.
+                OutlineTabLabel("Assistant", symbol: appModel.tab == .jot ? AssistantMark.litSymbol : AssistantMark.symbol)
             }
 
             Tab(value: AppTab.create, role: createRole) {
@@ -359,13 +358,6 @@ private struct AppTabs: View {
 
 /// A tab's Apple icon, with its name for VoiceOver. The icon goes in as a plain image, so the bar keeps it in
 /// outline instead of filling it when its tab is open.
-@MainActor
-private var assistantTabIcon: Image {
-    if let ring = AssistantRing.colorImage(size: 27, weight: 1.6) {
-        return Image(uiImage: UIImage(cgImage: ring, scale: 3, orientation: .up).withRenderingMode(.alwaysOriginal))
-    }
-    return AssistantRing.image(size: 27, weight: 1.5)
-}
 
 private struct OutlineTabLabel: View {
     let title: LocalizedStringKey

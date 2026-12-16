@@ -140,18 +140,20 @@ struct InkPatch: View {
     }
 }
 
-// MARK: - The ring's portrait
+// MARK: - The bulb's portrait
 
-/// The assistant's mark at the top of the details: the colored ring, which closes itself as
-/// the sheet opens, in a faint halo of its own colors that blooms behind it. While an answer is
-/// being written the ring turns. A tap draws it again. With Reduce Motion it simply rests.
-struct RingPortrait: View {
-    var size: CGFloat = 64
+/// The assistant's mark at the top of the details: the lit bulb in its watercolors, which
+/// draws itself as the sheet opens, in a faint halo of the same colors that blooms behind it.
+/// While an answer is being written its rays pulse and the halo glows a little more. A tap
+/// draws it again with a small hop. With Reduce Motion it simply rests.
+struct BulbPortrait: View {
+    var size: CGFloat = 60
     var isThinking = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var plays = 0
     @State private var isBloomed = false
+    @State private var isDrawn = false
+    @State private var hops = 0
 
     var body: some View {
         Button(action: play) {
@@ -160,12 +162,15 @@ struct RingPortrait: View {
                     .fill(AngularGradient(colors: AssistantRing.paintColors, center: .center))
                     .frame(width: size * 1.3, height: size * 1.3)
                     .blur(radius: size * 0.32)
-                    .opacity(isBloomed ? 0.26 : 0)
+                    .opacity(isBloomed ? (isThinking ? 0.36 : 0.24) : 0)
                     .scaleEffect(isBloomed ? 1 : 0.6)
-                AssistantRing(isThinking ? .thinking : (reduceMotion ? .idle : .done), size: size)
-                    .foregroundStyle(AssistantRing.paint)
-                    // A new ring each play, so it closes itself again.
-                    .id(plays)
+                    .animation(Theme.Motion.gentle, value: isThinking)
+                Image(systemName: AssistantMark.litSymbol)
+                    .font(.system(size: size * 0.8, weight: .light))
+                    .foregroundStyle(AssistantMark.paint)
+                    .symbolEffect(.drawOn, isActive: !isDrawn && !reduceMotion)
+                    .symbolEffect(.variableColor.iterative.reversing, options: .repeat(.continuous), isActive: isThinking && !reduceMotion)
+                    .symbolEffect(.bounce.up, value: hops)
             }
             .frame(width: size * 2, height: size * 1.7)
             .contentShape(.rect)
@@ -173,22 +178,23 @@ struct RingPortrait: View {
         .buttonStyle(.plain)
         // Only a flourish: the sheet's title and buttons say everything.
         .accessibilityHidden(true)
-        .onAppear(perform: bloom)
+        .task { await arrive() }
     }
 
-    private func bloom() {
+    private func arrive() async {
         guard !reduceMotion else {
             isBloomed = true
+            isDrawn = true
             return
         }
         withAnimation(.easeOut(duration: 1.1).delay(0.15)) { isBloomed = true }
+        try? await Task.sleep(for: .seconds(0.15))
+        withAnimation(.easeInOut(duration: 0.9)) { isDrawn = true }
     }
 
     private func play() {
         guard !reduceMotion, !isThinking else { return }
-        plays += 1
-        isBloomed = false
-        bloom()
+        hops += 1
     }
 }
 

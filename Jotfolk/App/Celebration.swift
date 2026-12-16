@@ -1,8 +1,8 @@
 import SwiftUI
 import JotfolkDesign
 
-/// Shown for a few seconds when the last task of the day is done: confetti falls and Jot
-/// celebrates on a glass capsule. It lets touches through and goes away on its own.
+/// Shown for a few seconds when the last task of the day is done: confetti falls and the
+/// assistant's bulb lights up over a glass capsule. It lets touches through and goes away on its own.
 struct DayDoneCelebration: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date.now
@@ -15,8 +15,7 @@ struct DayDoneCelebration: View {
                     .allowsHitTesting(false)
             }
             VStack(spacing: 0) {
-                AssistantRing(.celebrating, size: 84)
-                    .foregroundStyle(Theme.ink)
+                CelebrationBulb(size: 84, start: start)
                     .padding(.bottom, Theme.Space.m)
                 VStack(spacing: 2) {
                     Text("All Done for Today")
@@ -43,6 +42,58 @@ struct DayDoneCelebration: View {
             withAnimation(Theme.Motion.lively) { isShown = true }
         }
         .jfFeedback(.jfSuccess, trigger: isShown) { _, shown in shown }
+    }
+}
+
+/// The assistant's bulb, lit and hopping, with soft rings of color leaving it one after another
+/// (sage, sky, sand, rose: quiet tones, never bright), growing and fading as they go.
+private struct CelebrationBulb: View {
+    let size: CGFloat
+    let start: Date
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hops = 0
+
+    /// The ripples' colors, from the assistant's watercolors.
+    private static let ripples: [Color] = [4, 0, 3, 2].map { AssistantRing.paintColors[$0] }
+
+    var body: some View {
+        ZStack {
+            if !reduceMotion {
+                TimelineView(.animation) { timeline in
+                    Canvas { context, canvas in
+                        let time = timeline.date.timeIntervalSince(start)
+                        let center = CGPoint(x: canvas.width / 2, y: canvas.height / 2)
+                        for (index, color) in Self.ripples.enumerated() {
+                            // One every 0.32 s, each 1.5 s long, again after a short pause.
+                            let local = (time - Double(index) * 0.32).truncatingRemainder(dividingBy: 2.6)
+                            guard local > 0, local < 1.5 else { continue }
+                            let t = local / 1.5
+                            let eased = 1 - pow(1 - t, 3)
+                            let radius = size * (0.34 + 0.5 * eased)
+                            let ring = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius,
+                                                             width: radius * 2, height: radius * 2))
+                            context.opacity = 0.55 * (1 - t)
+                            context.stroke(ring, with: .color(color), lineWidth: 2.2 * (1 - t) + 0.6)
+                        }
+                    }
+                }
+                .frame(width: size * 2, height: size * 2)
+                .allowsHitTesting(false)
+            }
+            Image(systemName: AssistantMark.litSymbol)
+                .font(.system(size: size * 0.66, weight: .light))
+                .foregroundStyle(AssistantMark.paint)
+                .symbolEffect(.bounce.up, value: hops)
+                .symbolEffect(.variableColor.iterative, options: .repeat(.periodic(2, delay: 0.4)), isActive: !reduceMotion)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+        .task {
+            guard !reduceMotion else { return }
+            try? await Task.sleep(for: .seconds(0.25))
+            hops += 1
+        }
     }
 }
 

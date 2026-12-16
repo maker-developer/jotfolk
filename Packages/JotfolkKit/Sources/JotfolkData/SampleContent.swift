@@ -452,7 +452,7 @@ public enum SampleContent {
         let w = Writer(page: page, repository: repository)
         w.add(.callout, "El asistente busca en tus páginas, crea tareas con fecha y aviso, y prepara resúmenes o preguntas de repaso. Todo lo que crea sale en una tarjeta con Deshacer.", marks: [("Deshacer", .bold)])
         w.add(.heading2, "Dónde está")
-        w.add(.bulleted, "En el iPhone: el aro de la barra de abajo.", marks: [("el aro", .bold)])
+        w.add(.bulleted, "En el iPhone: el bombillo de la barra de abajo.", marks: [("el bombillo", .bold)])
         w.add(.bulleted, "Con una página abierta, el asistente sabe cuál es y puede trabajar sobre ella.")
         w.add(.bulleted, "En el iPad y el Mac: se abre en un panel al lado. En el Mac, también con ⌘J.", marks: [("⌘J", .bold)])
         w.add(.heading2, "Pruébalo con estas frases")
@@ -460,9 +460,9 @@ public enum SampleContent {
         w.add(.bulleted, "Ponme repasar Krebs el jueves a las 9")
         w.add(.bulleted, "Abre «Tema 3 · Ciclo cardíaco» y hazme preguntas de repaso")
         w.add(.bulleted, "Resume esta página (con una página abierta)")
-        w.add(.heading2, "Cómo se mueve el aro")
-        w.add(.bulleted, "Quieto: espera. Un arco que gira: piensa. Un arco que va y viene arriba: lee tus notas.")
-        w.add(.bulleted, "Se dibuja solo: escribe o crea. Abierto abajo: algo se detuvo.")
+        w.add(.heading2, "Cómo te avisa de lo que hace")
+        w.add(.bulleted, "El bombillo se enciende en la barra de abajo mientras tienes abierto el asistente.")
+        w.add(.bulleted, "Mientras piensa, el borde de la caja de escribir brilla con sus colores. Cada paso que da (leer, buscar, crear) aparece en la respuesta.")
         w.add(.paragraph, "El asistente no escribe por su cuenta: solo responde a lo que le pides.")
     }
 

@@ -2,10 +2,10 @@ import SwiftUI
 import JotfolkCore
 import JotfolkDesign
 
-/// Details of the open conversation, from tapping its title: the colored ring, the
+/// Details of the open conversation, from tapping its title: the assistant's bulb, the
 /// conversation's name, quiet rows to rename, pin, share, see every conversation and delete, a
 /// fine line for what's left of today's allowance, and how much was read and written. From the
-/// account, only the ring, the allowance and the usage. The ring's portrait and the allowance
+/// account, only the bulb, the allowance and the usage. The bulb's portrait and the allowance
 /// line are in `JotDetailsInk.swift`.
 struct JotDetailsSheet: View {
     /// False when opened from the account, where there is no conversation in view.
@@ -71,10 +71,10 @@ struct JotDetailsSheet: View {
 
     // MARK: - Header
 
-    /// The ring and, with a conversation in view, the conversation's name.
+    /// The bulb and, with a conversation in view, the conversation's name.
     private var header: some View {
         VStack(spacing: Theme.Space.xs) {
-            RingPortrait(size: showsConversation ? 60 : 56, isThinking: assistant.isThinking)
+            BulbPortrait(size: showsConversation ? 60 : 56, isThinking: assistant.isThinking)
             if showsConversation {
                 Text(assistant.conversationTitle ?? String(localized: "New Conversation"))
                     .jfText(.heading3)
