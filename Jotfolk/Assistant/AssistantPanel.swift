@@ -94,12 +94,9 @@ struct AssistantPanel: View {
                     VStack(alignment: .leading, spacing: Theme.Space.xl) {
                         // The greeting and the suggestions, centred in the space above the
                         // field. No mark: the words and the choices are enough.
-                        VStack(spacing: Theme.Space.xl) {
+                        VStack(alignment: .leading, spacing: Theme.Space.xl) {
                             JotGreeting(mood: catMood)
-                            // With a page, the quick actions over the field stand in for these.
-                            if contextPageID == nil {
-                                suggestions
-                            }
+                            suggestions
                         }
                         .frame(maxWidth: .infinity)
                         .containerRelativeFrame(.vertical, alignment: .center) { length, _ in length * 0.82 }
@@ -175,9 +172,7 @@ struct AssistantPanel: View {
         // the field, and nothing shows blurred behind them.
         // Full screen (iPhone) the system's bar holds the name and the menu; the side panel
         // keeps its own header.
-        .safeAreaBar(edge: .top, spacing: 0) {
-            if style == .panel { header }
-        }
+        .modifier(PanelHeaderBar(isPanel: style == .panel) { header })
         .toolbar {
             if style == .screen {
                 if isRoot {
@@ -199,6 +194,7 @@ struct AssistantPanel: View {
         .safeAreaBar(edge: .bottom, spacing: 0) { inputBar }
         // Full screen the system's bar brings its own soft edge, like every other screen.
         .scrollEdgeEffectHidden(style == .panel, for: .top)
+        .scrollEdgeEffectStyle(.soft, for: .top)
         .scrollEdgeEffectHidden(true, for: .bottom)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             max(0, -(geometry.contentOffset.y + geometry.contentInsets.top))
@@ -661,36 +657,48 @@ struct AssistantPanel: View {
 
     // MARK: - Suggestions
 
-    /// Four things to ask, from what the person keeps: kept from the last study, made here
-    /// until there is one, or the general ones for someone just starting. Two by two, centred.
+    /// What to ask, as quiet rows like every other list in the app: with a document in the
+    /// field, what to do with it; with a page, what to do with the page; otherwise the four
+    /// made from what the person keeps (or the general ones for someone just starting).
     private var suggestions: some View {
-        LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Space.s), GridItem(.flexible(), spacing: Theme.Space.s)],
-                  spacing: Theme.Space.s) {
-            ForEach(assistant.suggestions) { suggestion in
-                SuggestionCard(suggestion: suggestion) { send(suggestion.prompt) }
+        let rows: [SuggestionRows.Row]
+        let heading: String
+        if attachments.contains(where: \.isReady) {
+            heading = String(localized: "Attached Document")
+            rows = Self.documentActions.map {
+                .init(title: String(localized: $0.label), symbol: $0.symbol, prompt: String(localized: $0.prompt))
             }
+        } else if let page = contextPageID.flatMap({ _ in contextPage }) {
+            heading = page.displayTitle
+            rows = Self.quickActions.map {
+                .init(title: String(localized: $0.label), symbol: $0.symbol, prompt: String(localized: $0.prompt))
+            }
+        } else {
+            heading = String(localized: "Suggestions")
+            rows = assistant.suggestions.map { .init(title: $0.title, symbol: $0.symbol, prompt: $0.prompt) }
         }
-        .frame(maxWidth: 520)
-        .animation(Theme.Motion.standard, value: assistant.suggestions)
+        return SuggestionRows(heading: heading, rows: rows) { send($0) }
+            .frame(maxWidth: ChatInk.readingWidth)
+            .animation(Theme.Motion.standard, value: rows)
     }
 
     // MARK: - Quick actions
 
     /// What people most often ask about a page, one tap each: the button's name, and what it
     /// sends to Jot.
-    private static let quickActions: [(label: LocalizedStringResource, prompt: LocalizedStringResource)] = [
-        ("Review Page", "Review this page carefully and suggest corrections and improvements."),
-        ("Summarize", "Summarize this page: the key ideas, short and clear."),
-        ("Make a Plan", "Make a plan for what this page is about: steps in order with dates, as to-dos. If you need a deadline, ask me first."),
-        ("Quiz Me", "Quiz me on this page."),
+    private static let quickActions: [(label: LocalizedStringResource, symbol: String, prompt: LocalizedStringResource)] = [
+        ("Review Page", "doc.text.magnifyingglass", "Review this page carefully and suggest corrections and improvements."),
+        ("Summarize", "text.quote", "Summarize this page: the key ideas, short and clear."),
+        ("Make a Plan", "calendar.badge.clock", "Make a plan for what this page is about: steps in order with dates, as to-dos. If you need a deadline, ask me first."),
+        ("Quiz Me", "questionmark.circle", "Quiz me on this page."),
     ]
 
     /// For PDFs and photos in the field: what people most often want from a document.
-    private static let documentActions: [(label: LocalizedStringResource, prompt: LocalizedStringResource)] = [
-        ("Summarize", "Summarize the attached document: the key ideas, clear and well organized."),
-        ("Study Guide", "Make a study guide from the attached document in a new page: main topics, key ideas, definitions and review questions."),
-        ("Quiz Me", "Quiz me on the attached document."),
-        ("Develop", "Develop the topics of the attached document in writing, well structured and clear. If you need to know what it's for or how long, ask me first."),
+    private static let documentActions: [(label: LocalizedStringResource, symbol: String, prompt: LocalizedStringResource)] = [
+        ("Summarize", "text.quote", "Summarize the attached document: the key ideas, clear and well organized."),
+        ("Study Guide", "book", "Make a study guide from the attached document in a new page: main topics, key ideas, definitions and review questions."),
+        ("Quiz Me", "questionmark.circle", "Quiz me on the attached document."),
+        ("Develop", "pencil.line", "Develop the topics of the attached document in writing, well structured and clear. If you need to know what it's for or how long, ask me first."),
     ]
 
 
@@ -745,14 +753,15 @@ struct AssistantPanel: View {
             }
             field
         }
-        // One white card lifted off the page by a soft shadow and a hairline: calm, like paper.
+        // Part of the page, not another layer floating over the tab bar's glass: a quiet well
+        // drawn with one hairline, no shadow and no glass of its own.
         .background(Theme.card, in: .rect(cornerRadius: Self.barRadius, style: .continuous))
         .clipShape(.rect(cornerRadius: Self.barRadius, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Self.barRadius, style: .continuous)
-                .strokeBorder(Theme.line, lineWidth: 1)
+                .strokeBorder(isFieldFocused ? Theme.ink.opacity(0.18) : Theme.line, lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.07), radius: 18, y: 6)
+        .animation(Theme.Motion.quick, value: isFieldFocused)
         .animation(Theme.Motion.standard, value: assistant.openRequest)
         .padding(.horizontal, Theme.Space.m)
     }
@@ -816,7 +825,7 @@ struct AssistantPanel: View {
                 addMenu
                 modelMenu
                 actionsMenu
-                if let page = contextPage {
+                if let page = contextPage, usesPage {
                     pageChip(page)
                         .transition(AnyTransition.scale(scale: 0.85, anchor: .leading).combined(with: .opacity).jfMotion())
                 }
@@ -834,14 +843,17 @@ struct AssistantPanel: View {
     /// + : a page to look at, a PDF or photos.
     private var addMenu: some View {
         Menu {
+            if let page = contextPage, !usesPage {
+                Button { usesPage = true } label: { Label { Text(verbatim: page.displayTitle) } icon: { GlyphIcon(.fileText) } }
+            }
             Button { isPickingPage = true } label: { Label("Choose a Page", glyph: .fileText) }
             Button { isImportingPDF = true } label: { Label("Attach PDF", glyph: .paperclip) }
             Button { isPickingPhotos = true } label: { Label("Attach Photos", glyph: .image) }
         } label: {
-            GlyphIcon(.plus, size: Theme.Icon.m, weight: 1.7)
+            Image(systemName: "plus")
+                .font(.system(size: 18, weight: .regular))
                 .foregroundStyle(Theme.ink2)
                 .frame(width: Self.buttonSize, height: Self.buttonSize)
-                .background(Theme.paper, in: .circle)
                 .contentShape(.circle)
         }
         .menuStyle(.button)
@@ -865,14 +877,14 @@ struct AssistantPanel: View {
                 Label(openAIModels.isEmpty ? "Add OpenAI Key…" : "OpenAI Key…", systemImage: "key")
             }
         } label: {
-            GlyphIcon(.brain, size: Theme.Icon.m, weight: 1.6)
-                .foregroundStyle(Theme.ink2)
+            Image(systemName: "cpu")
+                .font(.system(size: 17, weight: .regular))
+                .foregroundStyle(modelChoice.isEmpty ? Theme.ink2 : Theme.accent)
                 .frame(width: Self.buttonSize, height: Self.buttonSize)
-                .background(Theme.paper, in: .circle)
                 .overlay(alignment: .topTrailing) {
                     if !modelChoice.isEmpty {
-                        Circle().fill(Theme.accent).frame(width: 8, height: 8)
-                            .overlay(Circle().strokeBorder(Theme.page, lineWidth: 1.5))
+                        Circle().fill(Theme.accent).frame(width: 6, height: 6)
+                            .offset(x: -6, y: 7)
                     }
                 }
                 .contentShape(.circle)
@@ -942,20 +954,23 @@ struct AssistantPanel: View {
     /// The page the assistant will read with the message. A tap turns it off and on.
     private func pageChip(_ page: Page) -> some View {
         Button {
-            usesPage.toggle()
+            usesPage = false
         } label: {
             HStack(spacing: Theme.Space.xs) {
                 PageIconView(page.icon, size: Theme.Icon.s)
                 Text(page.displayTitle)
                     .font(.jfLabel.weight(.medium))
                     .lineLimit(1)
-                    .strikethrough(!usesPage, color: Theme.graphite)
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Theme.accent.opacity(0.6))
             }
-            .foregroundStyle(usesPage ? Theme.accent : Theme.graphite)
-            .padding(.horizontal, Theme.Space.m)
-            .frame(height: Self.buttonSize - 4)
-            .frame(maxWidth: 140)
-            .background(usesPage ? Theme.accent.opacity(0.09) : Theme.paper, in: .capsule)
+            .foregroundStyle(Theme.accent)
+            .padding(.leading, Theme.Space.s + 2)
+            .padding(.trailing, Theme.Space.s)
+            .frame(height: Self.buttonSize - 6)
+            .frame(maxWidth: 150)
+            .background(Theme.accent.opacity(0.08), in: .capsule)
             .contentShape(.capsule)
         }
         .jfFeedback(.jfSelect, trigger: usesPage)
@@ -1030,15 +1045,18 @@ struct AssistantPanel: View {
 
     /// The fade above the field. It sits inside the bar, below the conversation's own bottom
     /// margin, so the last line at rest is never faded.
-    private static let fadeHeight: CGFloat = Theme.Space.m
+    private static let fadeHeight: CGFloat = Theme.Space.xl
 
     private var jumpToLatestButton: some View {
         Button(action: followLatest) {
             GlyphIcon(.arrowDown, size: Theme.Icon.m, weight: 2)
                 .foregroundStyle(Theme.ink2)
-                .frame(width: Self.buttonSize + 4, height: Self.buttonSize + 4)
+                .frame(width: Self.buttonSize, height: Self.buttonSize)
+                // Paper with a hairline, like the field under it: no glass over the words.
+                .background(Theme.card, in: .circle)
+                .overlay(Circle().strokeBorder(Theme.line, lineWidth: 1))
+                .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
                 .contentShape(.circle)
-                .glassEffect(.regular.interactive(), in: .circle)
         }
         .buttonStyle(.pressable)
         .jfFeedback(.jfSelect, trigger: isFollowing) { _, following in following }
@@ -2470,35 +2488,72 @@ private struct SourceLinks: View {
 // MARK: - Samples
 
 /// The empty page's hello: Jot's face, its name and what it can do, centered.
-/// One suggestion: its symbol in the accent, and two lines of words, on a quiet card.
-private struct SuggestionCard: View {
-    let suggestion: AssistantSuggestion
-    let action: () -> Void
+/// Things to ask, as rows: a small heading, then each one with its symbol, its words and an
+/// arrow, over hairlines, the same as "For you to continue" under an answer.
+private struct SuggestionRows: View {
+    struct Row: Hashable {
+        let title: String
+        let symbol: String
+        let prompt: String
+    }
+
+    let heading: String
+    let rows: [Row]
+    let onSend: (String) -> Void
 
     var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                Image(systemName: suggestion.symbol)
-                    .font(.body.weight(.regular))
-                    .foregroundStyle(Theme.accent)
-                    .frame(height: 22)
-                Spacer(minLength: 0)
-                Text(suggestion.title)
-                    .font(.jfSecondary.weight(.medium))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(heading)
+                .font(.jfSecondary)
+                .foregroundStyle(Theme.graphite)
+                .lineLimit(1)
+                .padding(.bottom, Theme.Space.xs)
+                .contentTransition(.opacity)
+            ForEach(Array(rows.enumerated()), id: \.element) { index, row in
+                if index > 0 {
+                    Rectangle().fill(Theme.line).frame(height: 1)
+                        .padding(.leading, 24 + Theme.Space.m)
+                }
+                Button { onSend(row.prompt) } label: {
+                    HStack(spacing: Theme.Space.m) {
+                        Image(systemName: row.symbol)
+                            .font(.system(size: 16, weight: .regular))
+                            .foregroundStyle(Theme.ink2)
+                            .frame(width: 24)
+                        Text(row.title)
+                            .font(.jfBody)
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: Theme.Space.s)
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Theme.graphite.opacity(0.7))
+                    }
+                    .padding(.vertical, Theme.Space.m)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.pressableRow)
+                .accessibilityHint(Text(row.prompt))
+                .transition(.opacity)
             }
-            .padding(Theme.Space.m)
-            .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-            .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line, lineWidth: 0.5))
-            .contentShape(.rect(cornerRadius: Theme.Radius.card))
         }
-        .buttonStyle(.pressable)
-        .accessibilityHint(Text(suggestion.prompt))
-        .transition(.opacity)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The side panel keeps its own header on top; full screen the system's bar does that, and
+/// no empty bar is added under it (an empty one drew a hard line across the top).
+private struct PanelHeaderBar<Header: View>: ViewModifier {
+    let isPanel: Bool
+    @ViewBuilder var header: Header
+
+    func body(content: Content) -> some View {
+        if isPanel {
+            content.safeAreaBar(edge: .top, spacing: 0) { header }
+        } else {
+            content
+        }
     }
 }
 
@@ -2510,7 +2565,7 @@ private struct JotGreeting: View {
     }
 
     var body: some View {
-        VStack(spacing: Theme.Space.xxs) {
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
             Text(mood == .sleeping ? LocalizedStringKey("Resting") : LocalizedStringKey("How can I help?"))
                 .jfText(.heading1)
                 .foregroundStyle(Theme.ink)
@@ -2520,8 +2575,9 @@ private struct JotGreeting: View {
                 .foregroundStyle(Theme.graphite)
                 .contentTransition(.opacity)
         }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
+        // Left, in the same column as the rows under it.
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: ChatInk.readingWidth, alignment: .leading)
         .animation(Theme.Motion.standard, value: mood)
     }
 }
