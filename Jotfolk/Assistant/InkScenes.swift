@@ -8,8 +8,8 @@ import JotfolkDesign
 // light on dark backgrounds, and the paints have their own dark tones.
 
 /// One picture: its grid, its patches of paint and its lines.
-struct InkScene {
-    struct Patch {
+struct InkScene: Sendable {
+    struct Patch: Sendable {
         let paint: InkPaint
         let base: Path
         let inner: Path
@@ -76,6 +76,15 @@ struct EmptyPagesInk: View {
 
     var body: some View {
         InkSceneView(scene: .desk, width: width)
+    }
+}
+
+/// Home before the first page: a pile of books with reading glasses on top and a clock on the wall.
+struct EmptyHomeInk: View {
+    var width: CGFloat = 240
+
+    var body: some View {
+        InkSceneView(scene: .study, width: width)
     }
 }
 
@@ -560,6 +569,211 @@ extension InkScene {
                     inner.addQuadCurve(to: pt(225.2, 85.8), control: pt(224.1, 83.8))
                     inner.addQuadCurve(to: pt(227.9, 89.4), control: pt(226.2, 87.9))
                     inner.addQuadCurve(to: pt(228.8, 93), control: pt(229.5, 90.9))
+                    inner.closeSubpath()
+                    return inner
+                }()),
+            ],
+            lines: path
+        )
+    }()
+
+    static let study: InkScene = {
+        var path = Path()
+        // The table.
+        path.move(to: pt(30, 230))
+        path.addCurve(to: pt(370, 229), control1: pt(130, 228), control2: pt(280, 231))
+        // Three books in a pile, each with its spine and a line on the cover.
+        path.move(to: pt(82, 182))
+        path.addLine(to: pt(302, 178))
+        path.addCurve(to: pt(302, 216), control1: pt(312, 178), control2: pt(314, 216))
+        path.addLine(to: pt(84, 218))
+        path.closeSubpath()
+        path.move(to: pt(96, 181))
+        path.addCurve(to: pt(96, 217), control1: pt(92, 192), control2: pt(92, 206))
+        path.move(to: pt(110, 196))
+        path.addLine(to: pt(280, 194))
+        path.move(to: pt(98, 144))
+        path.addLine(to: pt(292, 140))
+        path.addCurve(to: pt(292, 177), control1: pt(302, 140), control2: pt(304, 176))
+        path.addLine(to: pt(100, 180))
+        path.closeSubpath()
+        path.move(to: pt(276, 141))
+        path.addCurve(to: pt(276, 177), control1: pt(272, 152), control2: pt(272, 166))
+        path.move(to: pt(118, 160))
+        path.addLine(to: pt(250, 158))
+        path.move(to: pt(114, 106))
+        path.addLine(to: pt(278, 102))
+        path.addCurve(to: pt(278, 137), control1: pt(288, 102), control2: pt(290, 136))
+        path.addLine(to: pt(116, 140))
+        path.closeSubpath()
+        path.move(to: pt(128, 105))
+        path.addCurve(to: pt(128, 139), control1: pt(124, 116), control2: pt(124, 128))
+        // A bookmark in the top book.
+        path.move(to: pt(220, 104))
+        path.addLine(to: pt(220, 84))
+        path.addLine(to: pt(230, 92))
+        path.addLine(to: pt(240, 84))
+        path.addLine(to: pt(240, 103))
+        // Two short strokes from the pile down to the table.
+        path.move(to: pt(150, 230))
+        path.addLine(to: pt(150, 218))
+        path.move(to: pt(260, 230))
+        path.addLine(to: pt(260, 216))
+        // Reading glasses on top.
+        path.addEllipse(in: CGRect(x: 155, y: 69, width: 26, height: 26))
+        path.addEllipse(in: CGRect(x: 187, y: 69, width: 26, height: 26))
+        path.move(to: pt(181, 80))
+        path.addCurve(to: pt(187, 80), control1: pt(184, 76), control2: pt(188, 76))
+        path.move(to: pt(155, 80))
+        path.addLine(to: pt(144, 76))
+        path.move(to: pt(213, 80))
+        path.addLine(to: pt(224, 76))
+        // A clock on the wall.
+        path.addEllipse(in: CGRect(x: 298, y: 44, width: 44, height: 44))
+        path.move(to: pt(320, 52))
+        path.addLine(to: pt(320, 66))
+        path.addLine(to: pt(330, 72))
+
+        return InkScene(
+            grid: CGSize(width: 400, height: 280),
+            patches: [
+                Patch(paint: .peach, base: {
+                    var base = Path()
+                    base.move(to: pt(327.4, 210.8))
+                    base.addQuadCurve(to: pt(304.2, 219.9), control: pt(320.6, 215.7))
+                    base.addQuadCurve(to: pt(260.6, 226.2), control: pt(287.7, 224.1))
+                    base.addQuadCurve(to: pt(204.8, 227.7), control: pt(233.6, 228.3))
+                    base.addQuadCurve(to: pt(154.8, 224.2), control: pt(176, 227.2))
+                    base.addQuadCurve(to: pt(120.7, 217.6), control: pt(133.5, 221.2))
+                    base.addQuadCurve(to: pt(93.7, 210), control: pt(107.9, 214))
+                    base.addQuadCurve(to: pt(83.1, 201.1), control: pt(79.5, 206))
+                    base.addQuadCurve(to: pt(110.4, 193.6), control: pt(86.7, 196.3))
+                    base.addQuadCurve(to: pt(157.2, 189.5), control: pt(134, 190.9))
+                    base.addQuadCurve(to: pt(204.7, 187.6), control: pt(180.4, 188.2))
+                    base.addQuadCurve(to: pt(257.2, 187.8), control: pt(229, 187.1))
+                    base.addQuadCurve(to: pt(297.9, 192.8), control: pt(285.3, 188.4))
+                    base.addQuadCurve(to: pt(322.4, 201.6), control: pt(310.5, 197.2))
+                    base.addQuadCurve(to: pt(327.4, 210.8), control: pt(334.2, 206))
+                    base.closeSubpath()
+                    return base
+                }(), inner: {
+                    var inner = Path()
+                    inner.move(to: pt(282.2, 207.6))
+                    inner.addQuadCurve(to: pt(260.8, 213.7), control: pt(279.2, 211.2))
+                    inner.addQuadCurve(to: pt(219.9, 215.2), control: pt(242.4, 216.2))
+                    inner.addQuadCurve(to: pt(175.6, 212.9), control: pt(197.3, 214.2))
+                    inner.addQuadCurve(to: pt(151.2, 207.7), control: pt(154, 211.5))
+                    inner.addQuadCurve(to: pt(157.9, 201), control: pt(148.4, 204))
+                    inner.addQuadCurve(to: pt(182.5, 196), control: pt(167.5, 198.1))
+                    inner.addQuadCurve(to: pt(221.2, 192.2), control: pt(197.5, 193.9))
+                    inner.addQuadCurve(to: pt(266.8, 193.2), control: pt(244.9, 190.6))
+                    inner.addQuadCurve(to: pt(286.9, 199.8), control: pt(288.8, 195.7))
+                    inner.addQuadCurve(to: pt(282.2, 207.6), control: pt(285.1, 204))
+                    inner.closeSubpath()
+                    return inner
+                }()),
+                Patch(paint: .sky, base: {
+                    var base = Path()
+                    base.move(to: pt(312.6, 170.9))
+                    base.addQuadCurve(to: pt(295.2, 179.7), control: pt(310.9, 175.7))
+                    base.addQuadCurve(to: pt(253.2, 183.7), control: pt(279.5, 183.7))
+                    base.addQuadCurve(to: pt(204.3, 185), control: pt(226.9, 183.6))
+                    base.addQuadCurve(to: pt(165.3, 183.1), control: pt(181.8, 186.4))
+                    base.addQuadCurve(to: pt(130.5, 177.2), control: pt(148.7, 179.8))
+                    base.addQuadCurve(to: pt(106.2, 170.3), control: pt(112.4, 174.7))
+                    base.addQuadCurve(to: pt(102.1, 161.3), control: pt(100.1, 166))
+                    base.addQuadCurve(to: pt(118, 152.4), control: pt(104.2, 156.6))
+                    base.addQuadCurve(to: pt(157.4, 147.4), control: pt(131.9, 148.1))
+                    base.addQuadCurve(to: pt(204.9, 147.5), control: pt(183, 146.6))
+                    base.addQuadCurve(to: pt(248.3, 149.5), control: pt(226.8, 148.5))
+                    base.addQuadCurve(to: pt(279.7, 154.4), control: pt(269.7, 150.6))
+                    base.addQuadCurve(to: pt(302, 162.1), control: pt(289.7, 158.2))
+                    base.addQuadCurve(to: pt(312.6, 170.9), control: pt(314.4, 166))
+                    base.closeSubpath()
+                    return base
+                }(), inner: {
+                    var inner = Path()
+                    inner.move(to: pt(279.4, 167.4))
+                    inner.addQuadCurve(to: pt(255, 173.1), control: pt(271.1, 170.9))
+                    inner.addQuadCurve(to: pt(218.7, 175.2), control: pt(238.9, 175.3))
+                    inner.addQuadCurve(to: pt(179.5, 173.3), control: pt(198.5, 175.1))
+                    inner.addQuadCurve(to: pt(159.2, 167.8), control: pt(160.4, 171.6))
+                    inner.addQuadCurve(to: pt(159.2, 160.2), control: pt(157.9, 164))
+                    inner.addQuadCurve(to: pt(181.6, 155.8), control: pt(160.6, 156.4))
+                    inner.addQuadCurve(to: pt(219.7, 154.6), control: pt(202.7, 155.3))
+                    inner.addQuadCurve(to: pt(254.1, 155.5), control: pt(236.6, 153.9))
+                    inner.addQuadCurve(to: pt(279.6, 160.5), control: pt(271.6, 157.1))
+                    inner.addQuadCurve(to: pt(279.4, 167.4), control: pt(287.6, 164))
+                    inner.closeSubpath()
+                    return inner
+                }()),
+                Patch(paint: .sage, base: {
+                    var base = Path()
+                    base.move(to: pt(290.2, 130.2))
+                    base.addQuadCurve(to: pt(275.6, 136.7), control: pt(292.9, 134.4))
+                    base.addQuadCurve(to: pt(241.3, 140.6), control: pt(258.4, 139.1))
+                    base.addQuadCurve(to: pt(204.6, 143.3), control: pt(224.3, 142.1))
+                    base.addQuadCurve(to: pt(168.1, 142.1), control: pt(185, 144.4))
+                    base.addQuadCurve(to: pt(143.5, 136.3), control: pt(151.2, 139.8))
+                    base.addQuadCurve(to: pt(122, 129.4), control: pt(135.9, 132.7))
+                    base.addQuadCurve(to: pt(112.3, 121.7), control: pt(108.1, 126))
+                    base.addQuadCurve(to: pt(129.5, 113.7), control: pt(116.5, 117.4))
+                    base.addQuadCurve(to: pt(162.9, 108.1), control: pt(142.4, 110.1))
+                    base.addQuadCurve(to: pt(205.3, 106.8), control: pt(183.3, 106.1))
+                    base.addQuadCurve(to: pt(248.8, 108.6), control: pt(227.2, 107.4))
+                    base.addQuadCurve(to: pt(272.6, 114.6), control: pt(270.4, 109.9))
+                    base.addQuadCurve(to: pt(281.1, 122.7), control: pt(274.8, 119.4))
+                    base.addQuadCurve(to: pt(290.2, 130.2), control: pt(287.4, 126))
+                    base.closeSubpath()
+                    return base
+                }(), inner: {
+                    var inner = Path()
+                    inner.move(to: pt(271.5, 127.4))
+                    inner.addQuadCurve(to: pt(249.8, 132.9), control: pt(264, 130.6))
+                    inner.addQuadCurve(to: pt(216.1, 135.5), control: pt(235.7, 135.1))
+                    inner.addQuadCurve(to: pt(188.7, 132.5), control: pt(196.5, 135.9))
+                    inner.addQuadCurve(to: pt(175.4, 126.6), control: pt(180.9, 129.1))
+                    inner.addQuadCurve(to: pt(175, 121.7), control: pt(169.9, 124.2))
+                    inner.addQuadCurve(to: pt(191.3, 117.6), control: pt(180, 119.2))
+                    inner.addQuadCurve(to: pt(216.7, 116), control: pt(202.5, 116))
+                    inner.addQuadCurve(to: pt(241.5, 117.7), control: pt(230.9, 116.1))
+                    inner.addQuadCurve(to: pt(265.6, 121.8), control: pt(252.2, 119.4))
+                    inner.addQuadCurve(to: pt(271.5, 127.4), control: pt(279, 124.2))
+                    inner.closeSubpath()
+                    return inner
+                }()),
+                Patch(paint: .honey, base: {
+                    var base = Path()
+                    base.move(to: pt(356.8, 76.4))
+                    base.addQuadCurve(to: pt(350.7, 85.6), control: pt(356.8, 82.9))
+                    base.addQuadCurve(to: pt(339.9, 90.4), control: pt(344.6, 88.3))
+                    base.addQuadCurve(to: pt(329.9, 92.7), control: pt(335.1, 92.4))
+                    base.addQuadCurve(to: pt(318.8, 92.2), control: pt(324.8, 92.9))
+                    base.addQuadCurve(to: pt(310.7, 85.9), control: pt(312.9, 91.5))
+                    base.addQuadCurve(to: pt(306.4, 75.2), control: pt(308.5, 80.4))
+                    base.addQuadCurve(to: pt(303.6, 63.5), control: pt(304.4, 70))
+                    base.addQuadCurve(to: pt(308.5, 53.6), control: pt(302.9, 56.9))
+                    base.addQuadCurve(to: pt(319, 46.7), control: pt(314.2, 50.2))
+                    base.addQuadCurve(to: pt(330.1, 42.8), control: pt(323.9, 43.2))
+                    base.addQuadCurve(to: pt(341, 46.4), control: pt(336.3, 42.4))
+                    base.addQuadCurve(to: pt(349.2, 54.7), control: pt(345.7, 50.3))
+                    base.addQuadCurve(to: pt(354.8, 64.5), control: pt(352.8, 59))
+                    base.addQuadCurve(to: pt(356.8, 76.4), control: pt(356.9, 70))
+                    base.closeSubpath()
+                    return base
+                }(), inner: {
+                    var inner = Path()
+                    inner.move(to: pt(345.4, 71.3))
+                    inner.addQuadCurve(to: pt(341.7, 79.4), control: pt(344.6, 75.2))
+                    inner.addQuadCurve(to: pt(332.9, 84.2), control: pt(338.8, 83.7))
+                    inner.addQuadCurve(to: pt(324.6, 79.8), control: pt(327.1, 84.7))
+                    inner.addQuadCurve(to: pt(318, 71.2), control: pt(322.1, 74.9))
+                    inner.addQuadCurve(to: pt(317, 63), control: pt(314, 67.4))
+                    inner.addQuadCurve(to: pt(324.5, 57), control: pt(320, 58.5))
+                    inner.addQuadCurve(to: pt(333.2, 55.2), control: pt(329, 55.4))
+                    inner.addQuadCurve(to: pt(342.1, 56.5), control: pt(337.5, 54.9))
+                    inner.addQuadCurve(to: pt(346.4, 62.8), control: pt(346.8, 58.1))
+                    inner.addQuadCurve(to: pt(345.4, 71.3), control: pt(346.1, 67.4))
                     inner.closeSubpath()
                     return inner
                 }()),

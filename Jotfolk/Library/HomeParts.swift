@@ -3,9 +3,9 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-// The pieces of Home (`HomeView`): the tiles that start something new, the recent pages as
-// small sheets of paper and the favorites as tiles. Pages wear a soft color of their own,
-// like the conversations in Jot's list.
+// The pieces of Home (`HomeView`): the greeting and the recent pages as small sheets of paper.
+// Favorites are rows (`PagesRow`), as in Pages. Each page keeps a soft color of its own
+// (`homeTint`), which Trash still shows; Home and Pages show icons on plain paper.
 
 // MARK: - Greeting
 
@@ -87,68 +87,6 @@ struct PageBadge: View {
     }
 }
 
-// MARK: - Start
-
-/// What a tile on Home starts: a blank page, a checklist, a page to draw on, or a table.
-enum HomeStart: String, CaseIterable, Identifiable {
-    case page, list, drawing, table
-
-    var id: String { rawValue }
-
-    var title: LocalizedStringKey {
-        switch self {
-        case .page: "Page"
-        case .list: "List"
-        case .drawing: "Drawing"
-        case .table: "Table"
-        }
-    }
-
-    var glyph: Glyph {
-        switch self {
-        case .page: .fileText
-        case .list: .listTodo
-        case .drawing: .penNib
-        case .table: .table
-        }
-    }
-
-    var tint: TagColor {
-        switch self {
-        case .page: .sky
-        case .list: .sage
-        case .drawing: .peach
-        case .table: .lavender
-        }
-    }
-}
-
-/// A tile that starts something new: its glyph on a soft circle, and its name.
-struct HomeStartTile: View {
-    let start: HomeStart
-
-    var body: some View {
-        VStack(spacing: Theme.Space.s) {
-            Circle()
-                .fill(start.tint.background)
-                .frame(width: 34, height: 34)
-                .overlay {
-                    GlyphIcon(start.glyph, size: Theme.Icon.m)
-                        .foregroundStyle(Theme.ink2)
-                }
-            Text(start.title)
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 84)
-        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
-        .contentShape(.rect(cornerRadius: Theme.Radius.card))
-    }
-}
-
 // MARK: - Recent
 
 /// A recent page as a small sheet of paper: its badge, title, the first words written on it
@@ -158,7 +96,7 @@ struct HomePageCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageBadge(page: page, size: 30, radius: 9)
+            PageBadge(page: page, size: 30, radius: 9, plain: true)
                 .padding(.bottom, Theme.Space.m)
             Text(page.displayTitle)
                 .font(.subheadline.weight(.semibold))
@@ -189,27 +127,5 @@ struct HomePageCard: View {
         .jfCard()
         .contentShape(.rect(cornerRadius: Theme.Radius.card))
         .accessibilityElement(children: .combine)
-    }
-}
-
-// MARK: - Favorites
-
-/// A favorite page as a tile: its badge and title, on paper.
-struct HomeFavoriteTile: View {
-    let page: Page
-
-    var body: some View {
-        HStack(spacing: Theme.Space.s + Theme.Space.xxs) {
-            PageBadge(page: page, size: 32, radius: 9)
-            Text(page.displayTitle)
-                .font(.jfBody.weight(.medium))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-        }
-        .padding(Theme.Space.s + Theme.Space.xxs)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
-        .contentShape(.rect(cornerRadius: Theme.Radius.card))
     }
 }
