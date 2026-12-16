@@ -12158,6 +12158,86 @@
           }
         }
       }
+    },
+    "Blank, for anything": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En blanco, para lo que quieras"
+          }
+        }
+      }
+    },
+    "Starts with boxes to tick": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empieza con casillas para marcar"
+          }
+        }
+      }
+    },
+    "A canvas to draw by hand": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un lienzo para dibujar a mano"
+          }
+        }
+      }
+    },
+    "A table with views and filters": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una tabla con vistas y filtros"
+          }
+        }
+      }
+    },
+    "With a date if you like": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con fecha, si quieres"
+          }
+        }
+      }
+    },
+    "Rings at the time you choose": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te avisa a la hora que elijas"
+          }
+        }
+      }
+    },
+    "A new conversation": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una conversación nueva"
+          }
+        }
+      }
+    },
+    "From Notion or Markdown": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desde Notion o Markdown"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

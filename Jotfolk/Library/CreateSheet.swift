@@ -3,125 +3,157 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// What + offers (iPhone): a page, a to-do, a reminder, a question for the assistant, or an
-/// import, each a calm row with a soft patch of paint. The search field at the top filters
-/// them, and what is typed there can become the thing itself: a page with that title, a
-/// to-do for today, or a question for the assistant. It has no close button: the system's
-/// grabber sits on top, and a swipe down closes it.
+/// What + offers (iPhone), all in view at once: pages (a blank page, a checklist, a drawing, a
+/// database), to-dos (a to-do, a reminder) and more (a question for the assistant, an import),
+/// as quiet rows with outline Apple symbols under plain gray headings, like the drawer. The
+/// sheet is exactly as tall as what it holds and floats in the system's glass; a to-do or a
+/// reminder opens its form in the same sheet, which grows to make room. No close button: the
+/// system's grabber sits on top, and a swipe down closes it.
 struct CreateSheet: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var query = ""
-    @State private var isSearching = true
-    @State private var path: [Step] = []
+    @State private var path: [Step] = CreateSheet.debugStep.map { [$0] } ?? []
+    /// Screenshots: a form already open (`-create todo` or `-create reminder`).
+    static var debugStep: Step?
     @State private var showsImport = false
+    /// The height of the menu, measured, so the sheet hugs it.
+    @State private var menuHeight: CGFloat = 560
+    /// The last row tapped, for the tap in the hand.
+    @State private var chosen: String?
 
     enum Step: Hashable { case todo(withReminder: Bool) }
+
+    /// The headings the rows sit under.
+    enum Group: CaseIterable {
+        case pages, todos, more
+
+        var title: LocalizedStringResource {
+            switch self {
+            case .pages: "Pages"
+            case .todos: "Tasks"
+            case .more: "More"
+            }
+        }
+    }
 
     /// One thing + can make.
     struct Action: Identifiable {
         let id: String
         let title: LocalizedStringResource
         let detail: LocalizedStringResource
-        let glyph: Glyph
-        let paint: InkPaint
-        /// Extra words it answers to in the search, in Spanish and English.
-        let words: [String]
+        /// An outline Apple symbol.
+        let symbol: String
+        let group: Group
     }
 
     static let actions: [Action] = [
-        Action(id: "page", title: "Page", detail: "A blank page for notes, plans or anything", glyph: .fileText, paint: .sky, words: ["pagina", "page", "nota", "note", "doc"]),
-        Action(id: "list", title: "Checklist", detail: "A page that starts as a list to tick off", glyph: .listTodo, paint: .sage, words: ["lista", "list", "checklist", "compras"]),
-        Action(id: "drawing", title: "Drawing", detail: "A page with a canvas to draw or write by hand", glyph: .penNib, paint: .peach, words: ["dibujo", "drawing", "boceto", "sketch", "lapiz", "pencil"]),
-        Action(id: "table", title: "Database", detail: "A table with columns, views and filters", glyph: .table, paint: .honey, words: ["tabla", "table", "base", "database", "datos"]),
-        Action(id: "todo", title: "To-do", detail: "Something to do, with a date if you like", glyph: .checkSquare, paint: .sage, words: ["tarea", "task", "todo", "pendiente"]),
-        Action(id: "reminder", title: "Reminder", detail: "A to-do that reminds you at a time", glyph: .bellClassic, paint: .honey, words: ["recordatorio", "reminder", "alarma", "alarm", "aviso"]),
-        Action(id: "ask", title: "Ask the Assistant", detail: "A new conversation about your notes", glyph: .message, paint: .peach, words: ["asistente", "assistant", "ia", "ai", "chat", "pregunta"]),
-        Action(id: "import", title: "Import", detail: "Bring pages in from Notion or Markdown", glyph: .folder, paint: .sky, words: ["importar", "import", "notion", "markdown"]),
+        Action(id: "page", title: "Page", detail: "Blank, for anything", symbol: "doc.text", group: .pages),
+        Action(id: "list", title: "Checklist", detail: "Starts with boxes to tick", symbol: "checklist.unchecked", group: .pages),
+        Action(id: "drawing", title: "Drawing", detail: "A canvas to draw by hand", symbol: "pencil.and.scribble", group: .pages),
+        Action(id: "table", title: "Database", detail: "A table with views and filters", symbol: "tablecells", group: .pages),
+        Action(id: "todo", title: "To-do", detail: "With a date if you like", symbol: "checkmark.circle", group: .todos),
+        Action(id: "reminder", title: "Reminder", detail: "Rings at the time you choose", symbol: "bell", group: .todos),
+        Action(id: "ask", title: "Ask the Assistant", detail: "A new conversation", symbol: "bubble.left", group: .more),
+        Action(id: "import", title: "Import", detail: "From Notion or Markdown", symbol: "square.and.arrow.down", group: .more),
     ]
-
-    private var typed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    private var shown: [Action] {
-        guard !typed.isEmpty else { return Self.actions }
-        let needle = typed.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        return Self.actions.filter { action in
-            let title = String(localized: action.title).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            return title.contains(needle) || action.words.contains { $0.hasPrefix(needle) || needle.hasPrefix($0) }
-        }
-    }
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                if !typed.isEmpty {
-                    Section {
-                        row(title: "Page “\(typed)”", detail: "Create a page with this title", glyph: .fileText, paint: .sky) { makePage(titled: typed) }
-                        row(title: "To-do “\(typed)”", detail: "For today", glyph: .checkSquare, paint: .sage) { makeTodo(typed, due: .now, reminder: nil) }
-                        row(title: "Ask “\(typed)”", detail: "Send it to the assistant", glyph: .message, paint: .peach) { ask(typed) }
-                    }
-                }
-                if !shown.isEmpty {
-                    Section {
-                        ForEach(shown) { action in
-                            row(title: action.title, detail: action.detail, glyph: action.glyph, paint: action.paint) { run(action) }
+            menu
+                #if os(iOS)
+                .toolbar(.hidden, for: .navigationBar)
+                #endif
+                .navigationDestination(for: Step.self) { step in
+                    switch step {
+                    case .todo(let withReminder):
+                        NewTodoForm(text: "", withReminder: withReminder) { text, due, reminder in
+                            makeTodo(text, due: due, reminder: reminder)
                         }
                     }
                 }
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .background(Theme.page)
-            .navigationTitle(Text("Create"))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .searchable(text: $query, isPresented: $isSearching, prompt: Text("Search or type something to create"))
-            .onSubmit(of: .search) {
-                // Return: the first thing it could be.
-                if let first = shown.first, typed.isEmpty { run(first) } else if !typed.isEmpty { makePage(titled: typed) }
-            }
-            .navigationDestination(for: Step.self) { step in
-                switch step {
-                case .todo(let withReminder):
-                    NewTodoForm(text: typed, withReminder: withReminder) { text, due, reminder in
-                        makeTodo(text, due: due, reminder: reminder)
-                    }
-                }
-            }
         }
+        // The menu exactly; a form, the whole height, for its keyboard and pickers.
+        .presentationDetents(path.isEmpty ? [.height(menuHeight)] : [.large])
         // No close button: the system's grabber on top, and a swipe down puts it away.
         .presentationDragIndicator(.visible)
+        .jfFeedback(.jfSelect, trigger: chosen)
         .sheet(isPresented: $showsImport, onDismiss: { dismiss() }) { ImportPagesSheet() }
     }
 
-    private func row(title: LocalizedStringResource, detail: LocalizedStringResource, glyph: Glyph, paint: InkPaint, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    // MARK: - Menu
+
+    private var menu: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                // Where the system's bar puts a title, without the bar.
+                Text("Create")
+                    .font(.headline)
+                    .foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, Theme.Space.xl)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(Array(Group.allCases.enumerated()), id: \.offset) { groupIndex, group in
+                    Text(group.title)
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.graphite)
+                        .padding(.horizontal, Theme.Space.m)
+                        .padding(.top, groupIndex == 0 ? Theme.Space.m : Theme.Space.l)
+                        .padding(.bottom, Theme.Space.xs)
+                        .accessibilityAddTraits(.isHeader)
+                        .jfArrival(order(of: group))
+                    ForEach(Self.actions.filter { $0.group == group }) { action in
+                        row(action)
+                            .jfArrival(order(of: action))
+                    }
+                }
+            }
+            .padding(.horizontal, Theme.Space.s)
+            .padding(.bottom, Theme.Space.s)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { menuHeight = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.hidden)
+    }
+
+    /// Where a heading or a row comes in the menu, for the stagger as the sheet opens.
+    private func order(of group: Group) -> Int {
+        let before = Group.allCases.prefix { $0 != group }
+        return before.count + Self.actions.filter { before.contains($0.group) }.count
+    }
+
+    private func order(of action: Action) -> Int {
+        guard let index = Self.actions.firstIndex(where: { $0.id == action.id }) else { return 0 }
+        return Group.allCases.firstIndex(of: action.group).map { $0 + 1 + index } ?? index
+    }
+
+    private func row(_ action: Action) -> some View {
+        Button {
+            chosen = action.id
+            run(action)
+        } label: {
             HStack(spacing: Theme.Space.m) {
-                GlyphIcon(glyph, size: 22, weight: 1.7)
-                    .foregroundStyle(paint.deep)
-                    .frame(width: 46, height: 46)
-                    .background(paint.fill.opacity(0.5), in: .rect(cornerRadius: 13, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.jfBody.weight(.medium))
+                CreateSymbol(name: action.symbol, delay: Double(order(of: action)) * Theme.Motion.stagger)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(action.title)
+                        .font(.jfBody)
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
-                    Text(detail)
-                        .font(.jfSecondary)
+                    Text(action.detail)
+                        .font(.footnote)
                         .foregroundStyle(Theme.graphite)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, Theme.Space.xs)
-            .contentShape(.rect)
+            .padding(.horizontal, Theme.Space.m)
+            .frame(minHeight: 54)
+            .contentShape(.rect(cornerRadius: 14))
         }
-        .buttonStyle(.pressableRow)
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
+        .buttonStyle(CreateRowStyle())
+        .accessibilityHint(Text(action.detail))
     }
 
     // MARK: - Actions
@@ -134,8 +166,8 @@ struct CreateSheet: View {
             if appModel.tab == .jot { appModel.tab = .home }
             appModel.newPageRequest += 1
         case "list", "drawing", "table": start(action.id)
-        case "todo": path.append(.todo(withReminder: false))
-        case "reminder": path.append(.todo(withReminder: true))
+        case "todo": withAnimation(Theme.Motion.standard) { path.append(.todo(withReminder: false)) }
+        case "reminder": withAnimation(Theme.Motion.standard) { path.append(.todo(withReminder: true)) }
         case "ask":
             dismiss()
             if !appModel.assistant.messages.isEmpty, !appModel.assistant.isThinking {
@@ -173,19 +205,6 @@ struct CreateSheet: View {
         appModel.open(page)
     }
 
-    /// A page with the typed title, or the one already called that at the top level.
-    private func makePage(titled title: String) {
-        let outcome = tools.run("create_page", ["title": .string(title)])
-        try? modelContext.save()
-        let id = (outcome.response["created_page_id"] ?? outcome.response["existing_page_id"])?.stringValue.flatMap(UUID.init(uuidString:))
-        dismiss()
-        if appModel.tab == .jot { appModel.tab = .home }
-        if let id, let page = PageRepository(context: modelContext).page(with: id) {
-            Sounds.play(.create)
-            appModel.open(page)
-        }
-    }
-
     /// A to-do, where the assistant puts them too; it shows in Today on its day.
     private func makeTodo(_ text: String, due: Date?, reminder: Date?) {
         // Always the "Tareas" page at the top level (made the first time), never a sample.
@@ -199,15 +218,6 @@ struct CreateSheet: View {
         Sounds.play(.create)
         dismiss()
         appModel.tab = .today
-    }
-
-    private func ask(_ text: String) {
-        dismiss()
-        let assistant = appModel.assistant
-        guard !assistant.isThinking else { appModel.openJot(); return }
-        if !assistant.messages.isEmpty { assistant.startNewConversation() }
-        appModel.openJot()
-        assistant.send(text, attaching: [], openPageID: nil, context: modelContext)
     }
 
     private static let day: DateFormatter = {
@@ -225,6 +235,42 @@ struct CreateSheet: View {
     }()
 }
 
+/// A row's outline symbol, which draws itself as the sheet opens, a beat after the one above.
+private struct CreateSymbol: View {
+    let name: String
+    let delay: Double
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHidden = true
+
+    var body: some View {
+        Image(systemName: name)
+            .font(.system(size: 20, weight: .regular))
+            .foregroundStyle(Theme.ink)
+            .symbolEffect(.drawOn, isActive: isHidden && !reduceMotion)
+            .frame(width: 28, height: 28)
+            .accessibilityHidden(true)
+            .task {
+                try? await Task.sleep(for: .seconds(0.12 + delay))
+                withAnimation { isHidden = false }
+            }
+    }
+}
+
+/// A row that, held, sits in a soft well and gives a little, like a system menu.
+private struct CreateRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Theme.well)
+                    .opacity(configuration.isPressed ? 1 : 0)
+            }
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .animation(configuration.isPressed ? .easeOut(duration: 0.08) : Theme.Motion.quick, value: configuration.isPressed)
+    }
+}
+
 /// The words of a to-do, its day, and for a reminder the time it rings. Native controls.
 private struct NewTodoForm: View {
     @State var text: String
@@ -232,9 +278,9 @@ private struct NewTodoForm: View {
     let onCreate: (String, Date?, Date?) -> Void
 
     @State private var hasDay = true
-    @State private var day = Date.now
+    @State private var day: Date
     @State private var hasReminder = false
-    @State private var time = Calendar.current.date(byAdding: .hour, value: 1, to: .now) ?? .now
+    @State private var time: Date
     @FocusState private var isFocused: Bool
 
     init(text: String, withReminder: Bool, onCreate: @escaping (String, Date?, Date?) -> Void) {
@@ -242,6 +288,23 @@ private struct NewTodoForm: View {
         self.withReminder = withReminder
         self.onCreate = onCreate
         _hasReminder = State(initialValue: withReminder)
+        let ring = Self.firstRing()
+        _day = State(initialValue: ring)
+        _time = State(initialValue: ring)
+    }
+
+    /// When a new reminder rings unless changed: the person's usual time (Settings) today if
+    /// it's still ahead, else the next whole hour, and late at night the usual time tomorrow.
+    @MainActor
+    private static func firstRing(now: Date = .now, calendar: Calendar = .current) -> Date {
+        let usual = AccountPreferences.current.reminderTime
+        let today = usual.date(on: .today())
+        if today > now { return today }
+        if let next = calendar.nextDate(after: now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime),
+           calendar.component(.hour, from: next) < 23, calendar.isDate(next, inSameDayAs: now) {
+            return next
+        }
+        return calendar.date(byAdding: .day, value: 1, to: today) ?? today
     }
 
     private var canCreate: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -252,32 +315,47 @@ private struct NewTodoForm: View {
                 TextField("What do you need to do?", text: $text, axis: .vertical)
                     .font(.jfBody)
                     .focused($isFocused)
+                    .submitLabel(.done)
+                    // A to-do is one line: Return makes it.
+                    .onChange(of: text) {
+                        guard text.contains("\n") else { return }
+                        text = text.replacingOccurrences(of: "\n", with: "")
+                        if canCreate { create() }
+                    }
             }
+            .listRowBackground(Theme.paper)
             Section {
-                Toggle("Date", isOn: $hasDay.animation())
+                Toggle("Date", isOn: $hasDay.animation(Theme.Motion.standard))
                 if hasDay {
                     DatePicker("Day", selection: $day, displayedComponents: .date)
+                        .transition(.opacity)
                 }
-                Toggle("Reminder", isOn: $hasReminder.animation())
+                Toggle("Reminder", isOn: $hasReminder.animation(Theme.Motion.standard))
                 if hasReminder {
                     DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
+                        .transition(.opacity)
                 }
             }
+            .listRowBackground(Theme.paper)
+            .tint(Theme.accent)
         }
+        .jfGroupedBackground()
         .navigationTitle(withReminder ? Text("New Reminder") : Text("New To-do"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(role: .confirm) {
-                    let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    // A reminder needs its day: today unless one was picked.
-                    onCreate(words, hasDay || hasReminder ? day : nil, hasReminder ? time : nil)
-                }
-                .disabled(!canCreate)
+                Button(role: .confirm, action: create)
+                    .disabled(!canCreate)
             }
         }
         .onAppear { isFocused = true }
+    }
+
+    private func create() {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A reminder needs its day: today unless one was picked.
+        onCreate(words, hasDay || hasReminder ? day : nil, hasReminder ? time : nil)
     }
 }

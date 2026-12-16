@@ -118,6 +118,12 @@ struct RootView: View {
             // `-openTrash`: the trash.
             if arguments.contains("-openTrash") { appModel.show(.trash) }
             if arguments.contains("-drawer") { appModel.isAssistantDrawerOpen = true }
+            // `-create [todo|reminder]`: the sheet + opens, with that form open.
+            if let index = arguments.firstIndex(of: "-create") {
+                let next = index + 1 < arguments.count ? arguments[index + 1] : ""
+                if next == "todo" || next == "reminder" { CreateSheet.debugStep = .todo(withReminder: next == "reminder") }
+                appModel.isCreating = true
+            }
             // `-markdownDemo`: a page written as Markdown, converted three seconds later.
             if arguments.contains("-markdownDemo") {
                 let repository = PageRepository(context: modelContext)
@@ -346,6 +352,8 @@ private struct AppTabs: View {
         .sheet(isPresented: $appModel.isCreating) {
             CreateSheet()
         }
+        // A light tap in the hand as + opens its sheet.
+        .jfFeedback(.jfSelect, trigger: appModel.isCreating) { _, isOpen in isOpen }
     }
 }
 
