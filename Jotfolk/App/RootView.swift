@@ -272,8 +272,8 @@ private struct AppTabs: View {
                 appModel.tab = tab
                 return
             }
-            if appModel.tab == .jot { appModel.tab = .home }
-            appModel.newPageRequest += 1
+            // + asks what to make first: a page, a to-do, a reminder, a question…
+            appModel.isCreating = true
         })
     }
 
@@ -340,6 +340,9 @@ private struct AppTabs: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        .sheet(isPresented: $appModel.isCreating) {
+            CreateSheet()
+        }
     }
 }
 

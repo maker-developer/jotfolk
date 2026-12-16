@@ -81,6 +81,8 @@ final class AppModel {
     var jotPath: [Route] = []
     /// The assistant's drawer of conversations, behind the chat.
     var isAssistantDrawerOpen = false
+    /// What + offers, before anything is made (iPhone).
+    var isCreating = false
     /// The Home card the last page was opened from, so it can grow out of it (iPhone).
     var zoomSource: PageZoomSource?
 
