@@ -11648,6 +11648,16 @@
           }
         }
       }
+    },
+    "No daily limit for now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin límite diario por ahora."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

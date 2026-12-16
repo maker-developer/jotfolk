@@ -116,7 +116,11 @@ struct JotDetailsSheet: View {
             Text("Left Today")
                 .font(.jfBody)
                 .foregroundStyle(Theme.ink)
-            if let allowance = account.allowance {
+            if let allowance = account.allowance, allowance.isUnlimited {
+                Text("No daily limit for now.")
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+            } else if let allowance = account.allowance {
                 let remaining = max(0, min(1, 1 - allowance.fractionUsed))
                 InkAllowanceStroke(remaining: remaining, isLow: allowance.fractionUsed > 0.9)
                 if let resets = allowance.resetsAt {
@@ -138,7 +142,7 @@ struct JotDetailsSheet: View {
     }
 
     private var allowanceValue: Text {
-        guard let allowance = account.allowance else { return Text(verbatim: "") }
+        guard let allowance = account.allowance, !allowance.isUnlimited else { return Text(verbatim: "") }
         return Text(verbatim: "\(Int(((1 - allowance.fractionUsed) * 100).rounded()))%")
     }
 

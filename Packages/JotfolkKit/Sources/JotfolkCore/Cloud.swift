@@ -299,6 +299,8 @@ public struct JotAllowance: Sendable, Equatable {
     public var plan: String
     public var limit: Int
     public var remaining: Int
+    /// The server's daily limit is switched off: nothing runs out.
+    public var isUnlimited: Bool { plan == "unlimited" }
     /// When it starts again (00:00 UTC).
     public var resetsAt: Date?
 
