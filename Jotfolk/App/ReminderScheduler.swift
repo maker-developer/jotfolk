@@ -65,7 +65,8 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             guard ask else { return false }
             #if DEBUG
             // Command-line screenshots (see RootView) shouldn't be covered by the alert.
-            if ProcessInfo.processInfo.arguments.contains("-openJot") { return false }
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-openJot") || arguments.contains("-screenshots") { return false }
             #endif
             return (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
         case .denied:
