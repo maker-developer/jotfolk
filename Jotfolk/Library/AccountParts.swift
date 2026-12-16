@@ -9,10 +9,17 @@ import JotfolkDesign
 /// A group of rows under a small label, on one paper card, with a hairline between rows.
 struct AccountGroup<Content: View>: View {
     private let title: LocalizedStringKey?
+    private let footer: Text?
+    private let lineInset: CGFloat
     private let content: Content
 
-    init(_ title: LocalizedStringKey? = nil, @ViewBuilder content: () -> Content) {
+    /// - `lineInset`: where the hairlines between rows start; past the badge by default, at the
+    ///   words' edge for rows without one (`SettingsRow`).
+    init(_ title: LocalizedStringKey? = nil, footer: Text? = nil, lineInset: CGFloat = AccountRowMetrics.textInset,
+         @ViewBuilder content: () -> Content) {
         self.title = title
+        self.footer = footer
+        self.lineInset = lineInset
         self.content = content()
     }
 
@@ -31,12 +38,19 @@ struct AccountGroup<Content: View>: View {
                                 .fill(Theme.line)
                                 .frame(height: 0.5)
                                 // Lines start where the words do, past the badge.
-                                .padding(.leading, AccountRowMetrics.textInset)
+                                .padding(.leading, lineInset)
                         }
                     }
                 }
             }
             .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+            if let footer {
+                footer
+                    .font(.footnote)
+                    .foregroundStyle(Theme.graphite)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Theme.Space.xs)
+            }
         }
     }
 }

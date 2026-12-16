@@ -215,7 +215,7 @@ struct EditorToolbar: View {
                 .animation(Theme.Motion.pop, value: isOn)
         }
         .buttonStyle(.pressable)
-        .sensoryFeedback(.jfSelect, trigger: isOn)
+        .jfFeedback(.jfSelect, trigger: isOn)
         .accessibilityLabel(Text(title))
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }

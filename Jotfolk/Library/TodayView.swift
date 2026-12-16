@@ -21,6 +21,8 @@ struct TodayView: View {
     /// Person properties: when one changes (someone is added to a row), the rows are read again.
     @Query(filter: #Predicate<PropertyDefinition> { $0.typeRaw == "person" }) private var personProperties: [PropertyDefinition]
     @State private var today = DueDay.today()
+    // Account › Settings › Tasks and Reminders: today's done tasks stay, crossed out, unless off.
+    @AppStorage(Preferences.Key.showDoneInToday) private var showsDone = true
     @State private var assigned: [AssignedRow] = []
 
     init() {
@@ -39,7 +41,7 @@ struct TodayView: View {
         todos
             .compactMap { block -> Item? in
                 guard let page = block.page, page.trashedAt == nil, let due = block.dueDay else { return nil }
-                if block.isChecked && due != today { return nil }
+                if block.isChecked && (due != today || !showsDone) { return nil }
                 return Item(block: block, page: page, due: due)
             }
             .sorted { a, b in

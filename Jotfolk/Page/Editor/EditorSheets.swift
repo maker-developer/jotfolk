@@ -89,7 +89,7 @@ struct PageLinkPicker: View {
                 }
                 if isTodo {
                     Toggle(isOn: $remind) {
-                        Label { Text("Remind Me at 9:00") } icon: { GlyphIcon(.bellClassic, size: Theme.Icon.m) }
+                        Label { Text("Remind Me at \(ReminderFormat.label(for: AccountPreferences.current.reminderTime))") } icon: { GlyphIcon(.bellClassic, size: Theme.Icon.m) }
                     }
                 }
             } header: {

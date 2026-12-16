@@ -5,23 +5,23 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// The person's profile and everything that belongs to them: their name at the top, to edit in
-/// place, and who they signed in as; how sync is going; Jot, sounds and notifications; what is
-/// in the library; and, at the foot, signing out and, quieter, deleting the account.
+/// The person's account and settings: their name at the top, to edit in place, and who they
+/// signed in as; how sync is going; the settings, each its own screen (`Settings/`); Jot,
+/// privacy and their data; about; and, at the foot, signing out and, quieter, deleting the
+/// account.
 /// The rows are quiet groups on paper (`AccountParts.swift`), like Home and Jot's list.
 struct AccountView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var appModel
     @AppStorage("account.name") private var name = ""
-    // Sounds are the device's, not the account's.
-    @AppStorage(Sounds.enabledKey, store: .standard) private var soundsOn = true
-    @Query(filter: #Predicate<Page> { $0.trashedAt == nil }) private var pages: [Page]
     @State private var showsJotSettings = false
     @State private var isConfirmingSignOut = false
     @State private var showsDeleteAccount = false
-    @State private var showsImport = false
-    @State private var showsConnectAI = false
     @State private var notificationsAllowed: Bool?
+    #if DEBUG
+    @State private var showsAIDemo = false
+    @State private var debugScreen: DebugSettingsScreen?
+    #endif
     /// The name as last sent to the account.
     @State private var sentName: String?
 
@@ -45,31 +45,22 @@ struct AccountView: View {
                         .jfArrival(1)
                     }
 
-                    AccountGroup("App") {
-                        Button { showsJotSettings = true } label: {
-                            AccountRow(title: Text(verbatim: "Jot"), subtitle: Text("Conversations and usage"), opens: true) {
-                                AccountBadge(.peach) { JotCat.image(size: Theme.Icon.m) }
+                    AccountGroup("Settings") {
+                        NavigationLink { GeneralSettings() } label: {
+                            AccountRow(title: Text("General"), subtitle: Text("Appearance and calendar"), opens: true) {
+                                AccountBadge(.settings, .sky)
                             }
                         }
                         .buttonStyle(.pressableRow)
 
-                        Button { showsConnectAI = true } label: {
-                            AccountRow(title: Text("Connect AI"), subtitle: Text("Claude, ChatGPT and other apps"), opens: true) {
-                                AccountBadge(.link, .sky)
+                        NavigationLink { TaskSettings() } label: {
+                            AccountRow(title: Text("Tasks and Reminders"), subtitle: Text("Usual time, alarms, Today"), opens: true) {
+                                AccountBadge(.listTodo, .sage)
                             }
                         }
                         .buttonStyle(.pressableRow)
 
-                        AccountRow(title: Text("Sounds")) {
-                            AccountBadge(.sparkle, .lavender)
-                        } trailing: {
-                            Toggle(isOn: $soundsOn) { Text("Sounds") }
-                                .labelsHidden()
-                                .toggleStyle(.switch)
-                                .tint(Theme.accent)
-                        }
-
-                        Button { openNotificationSettings() } label: {
+                        NavigationLink { NotificationSettings() } label: {
                             AccountRow(
                                 title: Text("Notifications"),
                                 detail: notificationsAllowed.map { $0 ? String(localized: "On") : String(localized: "Off") },
@@ -79,24 +70,49 @@ struct AccountView: View {
                             }
                         }
                         .buttonStyle(.pressableRow)
+
+                        NavigationLink { SoundSettings() } label: {
+                            AccountRow(title: Text("Sounds and Vibration"), opens: true) {
+                                AccountBadge(.sparkle, .lavender)
+                            }
+                        }
+                        .buttonStyle(.pressableRow)
                     }
                     .jfArrival(2)
 
-                    AccountGroup("Library") {
-                        AccountRow(title: Text("Pages"), detail: "\(pages.filter { $0.kind != .row }.count)") {
-                            AccountBadge(.fileText, .sky)
+                    AccountGroup("Jot and Your Data") {
+                        Button { showsJotSettings = true } label: {
+                            AccountRow(title: Text(verbatim: "Jot"), subtitle: Text("Conversations and usage"), opens: true) {
+                                AccountBadge(.peach) { JotCat.image(size: Theme.Icon.m) }
+                            }
                         }
-                        AccountRow(title: Text("Databases"), detail: "\(pages.filter { $0.kind == .database }.count)") {
-                            AccountBadge(.table, .sage)
+                        .buttonStyle(.pressableRow)
+
+                        NavigationLink { PrivacySettings() } label: {
+                            AccountRow(title: Text("Privacy and the Web"), subtitle: Text("AI links, published pages, forms"), opens: true) {
+                                AccountBadge(.lock, .mist)
+                            }
                         }
-                        Button { showsImport = true } label: {
-                            AccountRow(title: Text("Import Pages"), opens: true) {
-                                AccountBadge(.arrowDown, .sand)
+                        .buttonStyle(.pressableRow)
+
+                        NavigationLink { DataSettings() } label: {
+                            AccountRow(title: Text("Your Data"), subtitle: Text("Pages, import, trash"), opens: true) {
+                                AccountBadge(.folder, .sand)
                             }
                         }
                         .buttonStyle(.pressableRow)
                     }
                     .jfArrival(3)
+
+                    AccountGroup {
+                        NavigationLink { AboutJotfolk() } label: {
+                            AccountRow(title: Text("About Jotfolk"), opens: true) {
+                                AccountBadge(.book, .mint)
+                            }
+                        }
+                        .buttonStyle(.pressableRow)
+                    }
+                    .jfArrival(4)
 
                     VStack(spacing: Theme.Space.l) {
                         AccountGroup {
@@ -147,11 +163,13 @@ struct AccountView: View {
                 }
             }
             .sheet(isPresented: $showsJotSettings) { JotDetailsSheet(showsConversation: false) }
-            .sheet(isPresented: $showsImport) { ImportPagesSheet() }
-            .sheet(isPresented: $showsConnectAI) { ConnectAISheet() }
             #if DEBUG
-            // Screenshots: `-aiDemo` opens Connect AI with sample links.
-            .onAppear { if ConnectAISheet.isDemo { showsConnectAI = true } }
+            // Screenshots: `-aiDemo` opens Connect AI with sample links, `-settings <name>` a
+            // settings screen.
+            .sheet(isPresented: $showsAIDemo) { ConnectAISheet() }
+            .onAppear { if ConnectAISheet.isDemo { showsAIDemo = true } }
+            .navigationDestination(item: $debugScreen) { screen in screen.view }
+            .onAppear { debugScreen = DebugSettingsScreen.fromArguments }
             #endif
             .sheet(isPresented: $showsDeleteAccount) { DeleteAccountSheet() }
             .confirmationDialog("Sign out of Jotfolk?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
@@ -188,7 +206,7 @@ struct AccountView: View {
         #endif
     }
 
-    private static var version: String {
+    static var version: String {
         let info = Bundle.main.infoDictionary
         let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
         let build = info?["CFBundleVersion"] as? String ?? "1"
@@ -257,3 +275,30 @@ struct AccountAvatar: View {
         .frame(width: size, height: size)
     }
 }
+
+#if DEBUG
+/// `-settings general|tasks|notifications|sounds|privacy|data|about`: opens that settings screen
+/// on top of Account, for screenshots (with `-homeSheet account`).
+enum DebugSettingsScreen: String, Hashable, Identifiable {
+    case general, tasks, notifications, sounds, privacy, data, about
+    var id: String { rawValue }
+
+    static var fromArguments: DebugSettingsScreen? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-settings"), index + 1 < arguments.count else { return nil }
+        return DebugSettingsScreen(rawValue: arguments[index + 1])
+    }
+
+    @MainActor @ViewBuilder var view: some View {
+        switch self {
+        case .general: GeneralSettings()
+        case .tasks: TaskSettings()
+        case .notifications: NotificationSettings()
+        case .sounds: SoundSettings()
+        case .privacy: PrivacySettings()
+        case .data: DataSettings()
+        case .about: AboutJotfolk()
+        }
+    }
+}
+#endif

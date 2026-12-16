@@ -60,7 +60,8 @@ struct DatabaseCalendar: View {
     @State private var isShowingUndated = false
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
-    private var calendar: Calendar { .current }
+    // The week start from Settings (set on the whole app in `RootView`).
+    @Environment(\.calendar) private var calendar
 
     private var dateProperty: PropertyDefinition? {
         let dates = database.orderedProperties.filter { $0.type == .date }

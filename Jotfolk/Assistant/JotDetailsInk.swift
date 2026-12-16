@@ -279,7 +279,7 @@ struct InkActionButton: View {
         .buttonStyle(.pressable)
         .disabled(!isEnabled)
         .opacity(isEnabled ? 1 : 0.4)
-        .sensoryFeedback(.jfSelect, trigger: isOn)
+        .jfFeedback(.jfSelect, trigger: isOn)
     }
 }
 

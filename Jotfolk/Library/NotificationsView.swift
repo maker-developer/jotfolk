@@ -98,8 +98,11 @@ struct NotificationsView: View {
     @ViewBuilder
     private var sections: some View {
         let today = DueDay(.now)
-        let assigned = activity.filter { $0.kind == .assigned }
-        let comments = activity.filter { $0.kind != .assigned }
+        // Only the kinds the person keeps on (Account › Settings › Notifications).
+        let prefs = AccountPreferences.current
+        let shown = activity.filter { prefs.showsInBell($0.kind) }
+        let assigned = shown.filter { $0.kind == .assigned }
+        let comments = shown.filter { $0.kind != .assigned }
 
         if !notificationsAllowed {
             Button { openSettings() } label: {
@@ -235,7 +238,9 @@ struct NotificationBadge {
             guard let day = block.dueDay, day <= today, let page = block.page else { return false }
             return !page.isTrashed
         }.count
-        let comments = AccountSpaces.shared.current?.sync.comments.unreadCount ?? 0
+        let prefs = AccountPreferences.current
+        let activity = AccountSpaces.shared.current?.sync.comments.activity ?? []
+        let comments = activity.filter { $0.isUnread && prefs.showsInBell($0.kind) }.count
         return due + comments
     }
 }

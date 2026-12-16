@@ -47,7 +47,7 @@ struct ReminderMenuItems: View {
     let editor: PageEditor
 
     var body: some View {
-        ForEach([ReminderTime.morning, .afternoon, .evening], id: \.self) { time in
+        ForEach(ReminderTime.quickChoices, id: \.self) { time in
             Button { editor.setReminder(time, for: block) } label: {
                 Label { Text(verbatim: ReminderFormat.label(for: time)) } icon: { Glyph.bellClassic.image }
             }
@@ -265,7 +265,7 @@ struct ReminderPicker: View {
         self.editor = editor
         self.request = request
         let current = editor.blocks.first { $0.uuid == request.blockID }?.reminderTime
-        _date = State(initialValue: (current ?? .morning).date(on: .today()))
+        _date = State(initialValue: (current ?? AccountPreferences.current.reminderTime).date(on: .today()))
     }
 
     var body: some View {

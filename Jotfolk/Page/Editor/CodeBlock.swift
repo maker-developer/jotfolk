@@ -93,7 +93,7 @@ struct CodeBlockHeader: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.pressable)
-            .sensoryFeedback(.jfSuccess, trigger: copied) { _, copied in copied }
+            .jfFeedback(.jfSuccess, trigger: copied) { _, copied in copied }
             .disabled(block.plainText.isEmpty)
             .accessibilityLabel(Text(copied ? "Copied" : "Copy Code"))
         }

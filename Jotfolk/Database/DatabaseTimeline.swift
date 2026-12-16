@@ -22,7 +22,8 @@ struct DatabaseTimeline: View {
     }
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
-    private var calendar: Calendar { .current }
+    // The week start from Settings (set on the whole app in `RootView`).
+    @Environment(\.calendar) private var calendar
     private static let laneHeight: CGFloat = 38
     private static let headerHeight: CGFloat = 44
 
@@ -66,7 +67,7 @@ struct DatabaseTimeline: View {
                 }
                 .scrollPosition($position)
                 .task(id: scale) { scrollToToday(origin: window.start, dayWidth: dayWidth, animated: false) }
-                .sensoryFeedback(.jfSelect, trigger: drag?.days)
+                .jfFeedback(.jfSelect, trigger: drag?.days)
                 .background(Theme.paper.opacity(0.4), in: .rect(cornerRadius: Theme.Radius.card))
                 footer(undated: undated, start: start)
             }

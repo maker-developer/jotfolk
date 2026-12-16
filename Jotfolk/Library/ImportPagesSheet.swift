@@ -75,7 +75,7 @@ struct ImportPagesSheet: View {
         .fileImporter(isPresented: $isPicking, allowedContentTypes: [.zip, .folder]) { result in
             if case .success(let url) = result { start(url) }
         }
-        .sensoryFeedback(.jfSuccess, trigger: phase) { _, new in
+        .jfFeedback(.jfSuccess, trigger: phase) { _, new in
             if case .done = new { return true }
             return false
         }

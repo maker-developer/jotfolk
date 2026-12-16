@@ -76,7 +76,7 @@ struct SelectionBar: View {
         .glassEffect(.regular.interactive(), in: .capsule)
         .padding(.horizontal, Theme.Space.m)
         .padding(.bottom, Theme.Space.s)
-        .sensoryFeedback(.jfSelect, trigger: count)
+        .jfFeedback(.jfSelect, trigger: count)
         .transition(AnyTransition.move(edge: .bottom).combined(with: .opacity).jfMotion())
     }
 

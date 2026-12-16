@@ -46,7 +46,9 @@ final class AccountSpace {
         // Undo and redo for edits made in the app (registered after seeding, so the welcome
         // pages can't be undone away).
         context.undoManager = UndoManager()
-        PageRepository(context: context).purgeTrash(olderThan: 30)
+        if Preferences.Account(defaults).autoEmptyTrash {
+            PageRepository(context: context).purgeTrash(olderThan: Preferences.trashDays)
+        }
         // Blank pages left open when the app last closed (an hour back, so one just made on
         // another device and still open there stays).
         PageRepository(context: context).removeBlankPages(createdBefore: .now.addingTimeInterval(-3600))

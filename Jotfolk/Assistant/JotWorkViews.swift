@@ -149,7 +149,7 @@ struct ReviewPanel: View {
                 .keyboardShortcut(.return, modifiers: .command)
             }
         }
-        .sensoryFeedback(.jfSelect, trigger: accepted)
+        .jfFeedback(.jfSelect, trigger: accepted)
     }
 
     private var title: String { review.pageTitle.isEmpty ? String(localized: "Untitled") : review.pageTitle }

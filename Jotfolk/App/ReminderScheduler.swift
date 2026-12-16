@@ -98,7 +98,8 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             guard let due = block.dueDay, let time = block.reminderTime else { return nil }
             return ReminderPlan.Entry(id: block.uuid, due: due, time: time, isDone: block.isChecked)
         }
-        let alarms = ReminderPlan.upcoming(entries, now: now, calendar: calendar)
+        // With reminders turned off in Settings nothing is scheduled, and what was goes.
+        let alarms = AccountPreferences.current.reminders ? ReminderPlan.upcoming(entries, now: now, calendar: calendar) : []
 
         // To-dos set to ring as alarms ring that way once alarms are allowed; every other
         // reminder, and any alarm the system can't take, arrives as a notification.

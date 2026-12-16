@@ -96,7 +96,7 @@ struct FindBar: View {
             try? await Task.sleep(for: .seconds(2))
             withAnimation(Theme.Motion.quick) { replaced = nil }
         }
-        .sensoryFeedback(.jfSuccess, trigger: replaced) { _, new in new != nil }
+        .jfFeedback(.jfSuccess, trigger: replaced) { _, new in new != nil }
         .transition(AnyTransition.move(edge: .top).combined(with: .opacity).jfMotion())
     }
 

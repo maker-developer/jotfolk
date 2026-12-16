@@ -74,7 +74,7 @@ private struct ChoicePanel: View {
                 }
             }
         }
-        .sensoryFeedback(.jfSelect, trigger: picked)
+        .jfFeedback(.jfSelect, trigger: picked)
     }
 
     private var options: some View {
@@ -139,7 +139,7 @@ private struct FormPanel: View {
             }
         }
         .onAppear { values = question.initialValues }
-        .sensoryFeedback(.jfError, trigger: problems) { _, new in !new.isEmpty }
+        .jfFeedback(.jfError, trigger: problems) { _, new in !new.isEmpty }
     }
 
     private func binding(for field: AssistantQuestion.Field) -> Binding<String> {
@@ -590,7 +590,7 @@ private struct QuizPanel: View {
         .animation(Theme.Motion.quick, value: answers.count)
         .animation(Theme.Motion.quick, value: isTurned)
         .animation(Theme.Motion.standard, value: question?.id)
-        .sensoryFeedback(trigger: answers.count) { _, _ in
+        .jfFeedback(trigger: answers.count) { _, _ in
             guard let last = answers.last, quiz.questions.first(where: { $0.id == last.questionID })?.isChecked == true else { return nil }
             return last.isCorrect ? .jfSuccess : .jfError
         }

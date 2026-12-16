@@ -664,7 +664,7 @@ final class PageEditor {
                 repository.setText(block, text.replacingCharacters(in: NSRange(location: location, length: 1), with: ""), rich: rich)
             }
             setDue(DueDay(date), for: block)
-            if remind { setReminder(ReminderTime(hour: 9), for: block) }
+            if remind { setReminder(AccountPreferences.current.reminderTime, for: block) }
             focus(block, caret: location)
             return
         }
@@ -1058,7 +1058,12 @@ final class PageEditor {
     /// Sets or clears the time a to-do reminds you; undated to-dos get the next day that
     /// time comes round. The first reminder asks for permission to send notifications.
     func setReminder(_ time: ReminderTime?, for block: Block) {
+        let isNew = block.reminderTime == nil
         repository?.setReminder(block, time)
+        // A new reminder rings as an alarm when Settings says so (where alarms exist).
+        if isNew, time != nil, AlarmRinger.isAvailable, AccountPreferences.current.alarmByDefault {
+            repository?.setAlarm(block, true)
+        }
         ReminderScheduler.shared.refreshSoon()
         guard time != nil else { return }
         Task {

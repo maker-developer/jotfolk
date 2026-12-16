@@ -589,7 +589,7 @@ struct DatabaseBoard: View {
         } isTargeted: { isTargeted in
             if isTargeted { targetedColumn = id } else if targetedColumn == id { targetedColumn = nil }
         }
-        .sensoryFeedback(.jfSelect, trigger: targetedColumn)
+        .jfFeedback(.jfSelect, trigger: targetedColumn)
     }
 
     private func card(_ row: Page, grouping: PropertyDefinition) -> some View {

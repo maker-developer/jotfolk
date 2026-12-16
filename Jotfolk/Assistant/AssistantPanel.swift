@@ -193,11 +193,11 @@ struct AssistantPanel: View {
             scrollToLatest()
         }
         .background(Theme.page)
-        .sensoryFeedback(.jfSend, trigger: sendCount)
-        .sensoryFeedback(.jfSelect, trigger: isPullArmed) { _, armed in armed }
+        .jfFeedback(.jfSend, trigger: sendCount)
+        .jfFeedback(.jfSelect, trigger: isPullArmed) { _, armed in armed }
         // Short conversations don't bounce, so a swipe down anywhere moves the sheet itself.
         .scrollBounceBehavior(.basedOnSize, axes: .vertical)
-        .sensoryFeedback(.jfSuccess, trigger: assistant.changeCount) { old, new in new > old }
+        .jfFeedback(.jfSuccess, trigger: assistant.changeCount) { old, new in new > old }
         .sheet(isPresented: $isShowingDetails) {
             JotDetailsSheet()
         }
@@ -878,7 +878,7 @@ struct AssistantPanel: View {
             .contentShape(.capsule)
             .glassEffect(usesPage ? .regular.tint(Theme.accent.opacity(0.14)).interactive() : .regular.interactive(), in: .capsule)
         }
-        .sensoryFeedback(.jfSelect, trigger: usesPage)
+        .jfFeedback(.jfSelect, trigger: usesPage)
         .accessibilityLabel(Text(page.displayTitle))
         .accessibilityValue(usesPage ? Text("Jot reads it") : Text("Off"))
     }
@@ -911,7 +911,7 @@ struct AssistantPanel: View {
             .animation(Theme.Motion.pop, value: dictation.state)
         }
         .disabled(assistant.isThinking)
-        .sensoryFeedback(.jfSelect, trigger: dictation.state == .listening)
+        .jfFeedback(.jfSelect, trigger: dictation.state == .listening)
         .accessibilityLabel(dictation.isActive ? Text("Stop Dictation") : Text("Dictate"))
     }
 
@@ -961,7 +961,7 @@ struct AssistantPanel: View {
                 .glassEffect(.regular.interactive(), in: .circle)
         }
         .buttonStyle(.pressable)
-        .sensoryFeedback(.jfSelect, trigger: isFollowing) { _, following in following }
+        .jfFeedback(.jfSelect, trigger: isFollowing) { _, following in following }
         .accessibilityLabel(Text("Jump to Latest"))
     }
 
@@ -1356,7 +1356,7 @@ private struct CopyButton: View {
         }
         .buttonStyle(.pressable)
         .animation(Theme.Motion.quick, value: didCopy)
-        .sensoryFeedback(.jfSuccess, trigger: didCopy) { _, copied in copied }
+        .jfFeedback(.jfSuccess, trigger: didCopy) { _, copied in copied }
         .accessibilityLabel(didCopy ? Text("Copied") : Text("Copy"))
     }
 }
@@ -1431,7 +1431,7 @@ private struct StepsSummary: View {
             .contentShape(.capsule)
         }
         .buttonStyle(.pressable)
-        .sensoryFeedback(.jfSelect, trigger: isExpanded)
+        .jfFeedback(.jfSelect, trigger: isExpanded)
         .accessibilityValue(isExpanded ? Text("Expanded") : Text("Collapsed"))
     }
 
@@ -2007,7 +2007,7 @@ private struct CodeBlock: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.pressable)
-                .sensoryFeedback(.jfSuccess, trigger: didCopy) { _, copied in copied }
+                .jfFeedback(.jfSuccess, trigger: didCopy) { _, copied in copied }
             }
             .padding(.horizontal, Theme.Space.m)
             .padding(.top, Theme.Space.s)
@@ -2109,7 +2109,7 @@ private struct ChangeCard: View {
         .jfCard(radius: Theme.Radius.card)
         .opacity(isUndone ? 0.85 : 1)
         .animation(Theme.Motion.standard, value: isUndone)
-        .sensoryFeedback(.jfDone, trigger: isUndone) { old, new in new && !old }
+        .jfFeedback(.jfDone, trigger: isUndone) { old, new in new && !old }
         .sheet(isPresented: $isShowingEdit) {
             if let edit = change.edit {
                 PageEditSheet(title: change.pageTitle, edit: edit)

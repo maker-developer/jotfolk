@@ -58,7 +58,7 @@ struct DatabaseFormView: View {
                 .controlSize(.large)
                 .foregroundStyle(Theme.onAccent)
                 .padding(.top, Theme.Space.xs)
-                .sensoryFeedback(.warning, trigger: missing) { _, now in !now.isEmpty }
+                .jfFeedback(.warning, trigger: missing) { _, now in !now.isEmpty }
                 if !missing.isEmpty {
                     Text("Answer the questions marked to send it.")
                         .font(.jfLabel)

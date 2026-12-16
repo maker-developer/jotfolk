@@ -13,6 +13,9 @@ struct RootView: View {
     #endif
     @State private var celebration: UUID?
     @State private var joinFailure: String?
+    // The account's week start (Account › Settings › General): calendars, timelines and date
+    // pickers all read it from the environment.
+    @AppStorage(Preferences.Key.weekStart) private var weekStart = WeekStart.system
 
     private var usesTabs: Bool {
         #if os(iOS)
@@ -35,6 +38,7 @@ struct RootView: View {
             #endif
         }
         .tint(Theme.accent)
+        .environment(\.calendar, weekStart.applied(to: .current))
         .overlay {
             if let celebration {
                 DayDoneCelebration()

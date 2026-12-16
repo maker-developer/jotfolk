@@ -400,7 +400,7 @@ struct PropertyValueEditor: View {
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
-        .sensoryFeedback(.jfSelect, trigger: value.bool)
+        .jfFeedback(.jfSelect, trigger: value.bool)
         .accessibilityLabel(Text(property.name))
         .accessibilityValue(Text(value.bool ? "Checked" : "Unchecked"))
     }

@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
@@ -46,6 +47,8 @@ struct JotfolkApp: App {
 /// out, or another account signs in, the space closes and the right one opens.
 struct SignInGate: View {
     @Environment(\.scenePhase) private var scenePhase
+    // The device's appearance (Account › Settings › General), for every account on it.
+    @AppStorage(Preferences.Key.appearance, store: .standard) private var appearance = Appearance.system
     private var account: CloudAccount { CloudAccount.shared }
     private var spaces: AccountSpaces { AccountSpaces.shared }
 
@@ -66,6 +69,7 @@ struct SignInGate: View {
             }
         }
         .background(Theme.page)
+        .preferredColorScheme(appearance.colorScheme)
         .animation(Theme.Motion.gentle, value: spaces.current?.userID)
         .onChange(of: account.isSignedIn ? account.session?.userID : nil) {
             spaces.follow(account)
@@ -84,7 +88,7 @@ struct SignInGate: View {
                 break
             }
         }
-        .sensoryFeedback(trigger: account.isSignedIn) { _, signedIn in signedIn ? .jfSuccess : nil }
+        .jfFeedback(trigger: account.isSignedIn) { _, signedIn in signedIn ? .jfSuccess : nil }
     }
 }
 

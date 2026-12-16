@@ -159,3 +159,31 @@ extension SensoryFeedback {
     /// Something the person has to fix before going on.
     public static var jfError: SensoryFeedback { .error }
 }
+
+/// Whether the app vibrates: Account › Settings › Sounds and Vibration (on unless turned off).
+/// Read at the moment of each haptic, so the switch takes effect at once.
+public enum Haptics {
+    public static let enabledKey = "haptics.enabled"
+    public static var isEnabled: Bool {
+        UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true
+    }
+}
+
+extension View {
+    /// `sensoryFeedback`, quiet when vibration is off in Settings. Use it in place of
+    /// `sensoryFeedback` everywhere in the app.
+    public func jfFeedback<T: Equatable>(_ feedback: SensoryFeedback, trigger: T) -> some View {
+        sensoryFeedback(trigger: trigger) { _, _ in Haptics.isEnabled ? feedback : nil }
+    }
+
+    /// Plays `feedback` when `condition` holds for the old and new value.
+    public func jfFeedback<T: Equatable>(_ feedback: SensoryFeedback, trigger: T,
+                                         condition: @escaping (T, T) -> Bool) -> some View {
+        sensoryFeedback(trigger: trigger) { old, new in Haptics.isEnabled && condition(old, new) ? feedback : nil }
+    }
+
+    /// Plays the feedback the closure picks for the old and new value, if any.
+    public func jfFeedback<T: Equatable>(trigger: T, _ feedback: @escaping (T, T) -> SensoryFeedback?) -> some View {
+        sensoryFeedback(trigger: trigger) { old, new in Haptics.isEnabled ? feedback(old, new) : nil }
+    }
+}

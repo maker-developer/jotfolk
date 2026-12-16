@@ -10428,6 +10428,956 @@
           }
         }
       }
+    },
+    "^[%lld page](inflect: true) in the Trash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "^[%lld página](inflect: true) en la papelera"
+          }
+        }
+      }
+    },
+    "A New Page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una página nueva"
+          }
+        }
+      }
+    },
+    "A notification at each to-do’s time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un aviso a la hora de cada tarea."
+          }
+        }
+      }
+    },
+    "A Task Done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una tarea hecha"
+          }
+        }
+      }
+    },
+    "About Jotfolk": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acerca de Jotfolk"
+          }
+        }
+      }
+    },
+    "AI Apps": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps de IA"
+          }
+        }
+      }
+    },
+    "AI links, published pages, forms": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlaces de IA, páginas publicadas, formularios"
+          }
+        }
+      }
+    },
+    "Allowed in iOS": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitidas en iOS"
+          }
+        }
+      }
+    },
+    "Anyone with the link can read these pages.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquiera con el enlace puede leer estas páginas."
+          }
+        }
+      }
+    },
+    "Anyone with the link can send answers to these forms.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquiera con el enlace puede enviar respuestas a estos formularios."
+          }
+        }
+      }
+    },
+    "Appearance": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apariencia"
+          }
+        }
+      }
+    },
+    "Appearance and calendar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apariencia y calendario"
+          }
+        }
+      }
+    },
+    "Around midday, between one thing and another.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A mediodía, entre una cosa y otra."
+          }
+        }
+      }
+    },
+    "At night. Jot will be awake.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De madrugada. Jot estará despierto."
+          }
+        }
+      }
+    },
+    "Bring In": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traer"
+          }
+        }
+      }
+    },
+    "Calendars, timelines and date pickers start their weeks on this day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los calendarios, las líneas de tiempo y los selectores de fecha empiezan la semana este día."
+          }
+        }
+      }
+    },
+    "Checking off a task, Jot answering, a new page.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al completar una tarea, cuando Jot responde, una página nueva."
+          }
+        }
+      }
+    },
+    "Choosing, finishing, sending.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al elegir, al terminar, al enviar."
+          }
+        }
+      }
+    },
+    "Comments on My Pages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comentarios en mis páginas"
+          }
+        }
+      }
+    },
+    "Couldn’t Change It": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo cambiar"
+          }
+        }
+      }
+    },
+    "Dark": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oscura"
+          }
+        }
+      }
+    },
+    "Database Rows": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filas de bases de datos"
+          }
+        }
+      }
+    },
+    "Early, before the day gets going.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temprano, antes de que arranque el día."
+          }
+        }
+      }
+    },
+    "Empty On Its Own": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaciar sola"
+          }
+        }
+      }
+    },
+    "Empty the Trash?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Vaciar la papelera?"
+          }
+        }
+      }
+    },
+    "Empty Trash Now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaciar la papelera ahora"
+          }
+        }
+      }
+    },
+    "For “Remind Me” and the first quick choice.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para «Recordarme» y la primera opción rápida."
+          }
+        }
+      }
+    },
+    "Forms you open to answers from the web show here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí aparecen los formularios que abras a respuestas desde la web."
+          }
+        }
+      }
+    },
+    "General": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "General"
+          }
+        }
+      }
+    },
+    "How Jotfolk looks and how it counts the days.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo se ve Jotfolk y cómo cuenta los días."
+          }
+        }
+      }
+    },
+    "In the afternoon, while there’s still time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por la tarde, mientras aún hay tiempo."
+          }
+        }
+      }
+    },
+    "In the Bell": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En la campana"
+          }
+        }
+      }
+    },
+    "In the evening, to close the day.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por la noche, para cerrar el día."
+          }
+        }
+      }
+    },
+    "In the morning, with a fresh head.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por la mañana, con la cabeza fresca."
+          }
+        }
+      }
+    },
+    "In Your Account": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En tu cuenta"
+          }
+        }
+      }
+    },
+    "Jot and Your Data": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot y tus datos"
+          }
+        }
+      }
+    },
+    "Jot Answers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot responde"
+          }
+        }
+      }
+    },
+    "Jot Wakes Up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot se despierta"
+          }
+        }
+      }
+    },
+    "Jotfolk asks the first time you set a reminder.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk lo pide la primera vez que pones un recordatorio."
+          }
+        }
+      }
+    },
+    "Jotfolk speaks English and Spanish. The language is chosen in the iPhone's settings for the app.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk habla español e inglés. El idioma se elige en los ajustes del iPhone para la app."
+          }
+        }
+      }
+    },
+    "Keep Done Tasks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantener las tareas hechas"
+          }
+        }
+      }
+    },
+    "Light": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clara"
+          }
+        }
+      }
+    },
+    "Listen": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escuchar"
+          }
+        }
+      }
+    },
+    "Made by hand, with ink and a little watercolor.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hecho a mano, con tinta y un poco de acuarela."
+          }
+        }
+      }
+    },
+    "Mentions and Replies": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menciones y respuestas"
+          }
+        }
+      }
+    },
+    "Monday": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lunes"
+          }
+        }
+      }
+    },
+    "New reminders ring full screen, even in silent mode.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los recordatorios nuevos suenan a pantalla completa, incluso en silencio."
+          }
+        }
+      }
+    },
+    "No open forms": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún formulario abierto"
+          }
+        }
+      }
+    },
+    "No published pages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguna página publicada"
+          }
+        }
+      }
+    },
+    "Notes, tasks and handwriting, on one page.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas, tareas y escritura a mano, en una misma página."
+          }
+        }
+      }
+    },
+    "Notifications are off for Jotfolk in the iPhone’s settings, so reminders can’t reach you.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las notificaciones de Jotfolk están desactivadas en los ajustes del iPhone, así que los recordatorios no pueden llegarte."
+          }
+        }
+      }
+    },
+    "On the Web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En la web"
+          }
+        }
+      }
+    },
+    "On This Device": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En este dispositivo"
+          }
+        }
+      }
+    },
+    "Only on this device.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo en este dispositivo."
+          }
+        }
+      }
+    },
+    "Only on this device. Sounds stay quiet with the iPhone in silent mode.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo en este dispositivo. Con el iPhone en silencio, los sonidos callan."
+          }
+        }
+      }
+    },
+    "pages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "páginas"
+          }
+        }
+      }
+    },
+    "Pages go for good %lld days after they’re moved to the Trash.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las páginas se borran para siempre %lld días después de ir a la papelera."
+          }
+        }
+      }
+    },
+    "Pages in the Trash go for good, on all your devices.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las páginas de la papelera se borran para siempre, en todos tus dispositivos."
+          }
+        }
+      }
+    },
+    "Pages stay in the Trash until you empty it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las páginas se quedan en la papelera hasta que la vacíes."
+          }
+        }
+      }
+    },
+    "Pages you publish from their ⋯ menu show here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí aparecen las páginas que publiques desde su menú ⋯."
+          }
+        }
+      }
+    },
+    "Pages, databases and files from an export in Markdown & CSV.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Páginas, bases de datos y archivos desde una exportación en Markdown y CSV."
+          }
+        }
+      }
+    },
+    "Pages, import, trash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Páginas, importar, papelera"
+          }
+        }
+      }
+    },
+    "Privacy and the Web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacidad y web"
+          }
+        }
+      }
+    },
+    "Private links that let Claude, ChatGPT and other apps read your pages.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlaces privados para que Claude, ChatGPT y otras apps lean tus páginas."
+          }
+        }
+      }
+    },
+    "Public Forms": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formularios públicos"
+          }
+        }
+      }
+    },
+    "Region Default": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Según la región"
+          }
+        }
+      }
+    },
+    "Remind Me at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recordarme a las %@"
+          }
+        }
+      }
+    },
+    "Reminders": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recordatorios"
+          }
+        }
+      }
+    },
+    "Rows Assigned to Me": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filas asignadas a mí"
+          }
+        }
+      }
+    },
+    "Saturday": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sábado"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes"
+          }
+        }
+      }
+    },
+    "Share Link": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir enlace"
+          }
+        }
+      }
+    },
+    "Small sounds made for Jotfolk, and a light touch under your finger.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pequeños sonidos hechos para Jotfolk y un toque suave bajo el dedo."
+          }
+        }
+      }
+    },
+    "Sounds and Vibration": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonidos y vibración"
+          }
+        }
+      }
+    },
+    "Stop Publishing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejar de publicar"
+          }
+        }
+      }
+    },
+    "Stop Taking Answers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejar de recibir respuestas"
+          }
+        }
+      }
+    },
+    "Sunday": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domingo"
+          }
+        }
+      }
+    },
+    "System": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sistema"
+          }
+        }
+      }
+    },
+    "Task Reminders": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recordatorios de tareas"
+          }
+        }
+      }
+    },
+    "Tasks and Reminders": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tareas y recordatorios"
+          }
+        }
+      }
+    },
+    "Tasks checked off today stay, crossed out, so the day’s progress shows.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las tareas completadas hoy se quedan tachadas, para que se vea cómo va el día."
+          }
+        }
+      }
+    },
+    "tasks done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tareas hechas"
+          }
+        }
+      }
+    },
+    "The Whole Day Done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El día entero hecho"
+          }
+        }
+      }
+    },
+    "Usual Time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hora habitual"
+          }
+        }
+      }
+    },
+    "Usual time, alarms, Today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hora habitual, alarmas, Hoy"
+          }
+        }
+      }
+    },
+    "Vibration": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibración"
+          }
+        }
+      }
+    },
+    "Week Starts On": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La semana empieza el"
+          }
+        }
+      }
+    },
+    "What can be seen from outside your account, and how to close it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que se ve desde fuera de tu cuenta, y cómo cerrarlo."
+          }
+        }
+      }
+    },
+    "What people do on pages you share shows in the bell on Home.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que hacen otras personas en las páginas que compartes aparece en la campana de Inicio."
+          }
+        }
+      }
+    },
+    "What reaches you, and what the bell keeps.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que te llega y lo que guarda la campana."
+          }
+        }
+      }
+    },
+    "When Jotfolk reminds you, and what Today keeps.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuándo te avisa Jotfolk y qué guarda Hoy."
+          }
+        }
+      }
+    },
+    "words": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "palabras"
+          }
+        }
+      }
+    },
+    "Your Data": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus datos"
+          }
+        }
+      }
+    },
+    "Your notebook, since %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu cuaderno, desde el %@"
+          }
+        }
+      }
+    },
+    "Your pages live in your account and on your devices.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus páginas viven en tu cuenta y en tus dispositivos."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

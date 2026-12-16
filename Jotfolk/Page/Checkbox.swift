@@ -48,7 +48,7 @@ struct Checkbox: View {
                 withAnimation(Theme.Motion.leave) { progress = 0 }
             }
         }
-        .sensoryFeedback(trigger: isChecked) { _, checked in checked ? .jfDone : .jfSelect }
+        .jfFeedback(trigger: isChecked) { _, checked in checked ? .jfDone : .jfSelect }
         .accessibilityElement()
         .accessibilityAddTraits(.isButton)
         .accessibilityValue(isChecked ? Text("Done") : Text("Not done"))
