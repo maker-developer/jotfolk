@@ -33,8 +33,11 @@ full product plan and `brand/identity.html` for the visual identity.
   bulb, in watercolor only in Details and the Today celebration.
 - Liquid Glass for floating chrome (tab bar, editor toolbar, the assistant's field);
   content sits on one white page (`Theme.page`) everywhere, with neutral grays.
-- Accent: fountain-pen **ink blue** (`#2F5B8C` light, `#8FB4E0` dark), only for what is
-  active or important. Overdue dates in brick red (`Theme.overdue`). No colored card headers.
+- **Palette (16 Dec, the user's own screenshots):** accent a clear social blue (`#2962CD`
+  light, `#3D82F0` dark) only for what is active or important; `Theme.accentTint` `#C0DAFD`
+  for the person's chat bubbles; `Theme.accentWash` `#EDF4FE` for the current row; page
+  `#FCFCFC`, paper `#F4F4F4`, cards white, cool grays (ink `#111217`, graphite `#676A71`).
+  Overdue and destructive in crimson (`Theme.overdue` `#B93A45`). No colored card headers.
 - **Calm and premium (the 16 Dec redesign, after Craft and ClickUp):** plain gray section
   headings, quiet rows straight on the page, **no boxes or cards for lists, no hairlines**,
   generous air, one important thing per screen. Liquid Glass is the system's own (bars, tab

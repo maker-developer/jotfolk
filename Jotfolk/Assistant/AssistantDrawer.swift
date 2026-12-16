@@ -262,9 +262,10 @@ struct AssistantDrawer: View {
             // list keeps an even rhythm.
             .frame(minHeight: Self.rowHeight)
             .background {
+                // The open conversation, on the accent's palest wash.
                 if isCurrent {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Theme.well)
+                        .fill(Theme.accentWash)
                 }
             }
             .contentShape(.rect(cornerRadius: 14))

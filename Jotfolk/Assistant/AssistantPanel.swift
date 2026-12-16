@@ -554,21 +554,14 @@ struct AssistantPanel: View {
     /// The conversation's name, and below it what the assistant is doing.
     private var nameContent: some View {
         VStack(spacing: 1) {
-            HStack(spacing: Theme.Space.xxs + 1) {
-                if assistant.isPinned {
-                    ChatSymbol("pin", size: Theme.Icon.xs)
-                        .foregroundStyle(Theme.accent)
-                        .transition(AnyTransition.scale.combined(with: .opacity).jfMotion())
-                }
-                Text(assistant.conversationTitle ?? String(localized: "Assistant"))
-                    .font(.jfSecondary.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .contentTransition(.opacity)
-                ChatSymbol("chevron.down", size: Theme.Icon.xs)
-                    .foregroundStyle(Theme.graphite)
-            }
-            // As wide as the name, up to a limit where a long one ends in "…".
-            .modifier(CappedWidth(max: 220))
+            // Only the name: a capsule on glass already says it opens something, and pinning
+            // shows in the drawer.
+            Text(assistant.conversationTitle ?? String(localized: "Assistant"))
+                .font(.jfSecondary.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+                .contentTransition(.opacity)
+                // As wide as the name, up to a limit where a long one ends in "…".
+                .modifier(CappedWidth(max: 220))
             if let status = activityTitle {
                 HStack(spacing: Theme.Space.xs) {
                     InkThinkingCube(size: 12)
@@ -584,7 +577,6 @@ struct AssistantPanel: View {
         }
         .lineLimit(1)
         .animation(Theme.Motion.standard, value: assistant.conversationTitle)
-        .animation(Theme.Motion.pop, value: assistant.isPinned)
     }
 
     private var activityTitle: LocalizedStringResource? {
@@ -1985,7 +1977,7 @@ private struct VoiceBars: View {
     }
 }
 
-/// The person's words: a soft gray bubble on the right, its corner nearest the field a little
+/// The person's words: a light blue bubble on the right, its corner nearest the field a little
 /// tighter.
 private struct PersonBubble: View {
     let text: String
@@ -2002,7 +1994,7 @@ private struct PersonBubble: View {
                 .lineSpacing(2)
                 .padding(.horizontal, Theme.Space.m + 2)
                 .padding(.vertical, Theme.Space.s + Theme.Space.xxs)
-                .background(ChatInk.bubble, in: ChatBubbleShape())
+                .background(ChatInk.personBubble, in: ChatBubbleShape())
                 // With Increase Contrast the bubble gets an edge, so it doesn't melt into the page.
                 .overlay {
                     if contrast == .increased {

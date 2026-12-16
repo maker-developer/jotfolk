@@ -10,31 +10,33 @@ import AppKit
 public enum Theme {
     // MARK: Color
 
-    /// The background of every screen and sheet: white, the same everywhere.
-    public static let page = Color.dynamic(light: 0xFFFFFF, dark: 0x121212)
-    /// Rows of grouped lists, panels and highlighted blocks: a neutral gray on the white.
-    public static let paper = Color.dynamic(light: 0xF5F5F5, dark: 0x1C1C1C)
+    /// The background of every screen and sheet: a near white, the same everywhere.
+    public static let page = Color.dynamic(light: 0xFCFCFC, dark: 0x121212)
+    /// Rows of grouped lists, panels and highlighted blocks: a neutral gray on the page.
+    public static let paper = Color.dynamic(light: 0xF4F4F4, dark: 0x1C1C1C)
     /// Hover and neutral selection.
-    public static let well = Color.dynamic(light: 0xEBEBEB, dark: 0x262626)
-    /// Cards and fields that sit on paper.
+    public static let well = Color.dynamic(light: 0xEAEAEA, dark: 0x262626)
+    /// Cards and fields that sit on paper: white.
     public static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x1C1C1C)
     /// Hairline separators and borders.
-    public static let line = Color.dynamic(light: 0xE5E5E5, dark: 0x2E2E2E)
-    /// Primary text.
-    public static let ink = Color.dynamic(light: 0x111111, dark: 0xEDEDED)
+    public static let line = Color.dynamic(light: 0xE4E6EB, dark: 0x2E2F33)
+    /// Primary text: a cool near black.
+    public static let ink = Color.dynamic(light: 0x111217, dark: 0xE4E6EB)
     /// Secondary body text.
-    public static let ink2 = Color.dynamic(light: 0x3A3A3A, dark: 0xCFCFCF)
-    /// Muted text and resting icons.
-    public static let graphite = Color.dynamic(light: 0x737373, dark: 0x9A9A9A)
-    /// Ink blue, the app accent: actions and selection. Fountain-pen blue, a cousin of the
-    /// blue dot in the logo.
-    public static let accent = Color.dynamic(light: 0x2F5B8C, dark: 0x8FB4E0)
-    /// Text and icons drawn on an accent fill: white in light mode, dark ink in dark mode
-    /// (white on the light blue of dark mode does not read well).
-    public static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0x121212)
-    /// Overdue: a calm brick red, for dates that have passed. Only for that, so it keeps
-    /// its meaning.
-    public static let overdue = Color.dynamic(light: 0xB0412E, dark: 0xF0927F)
+    public static let ink2 = Color.dynamic(light: 0x3A3B40, dark: 0xCFD1D6)
+    /// Muted text and resting icons: a cool gray.
+    public static let graphite = Color.dynamic(light: 0x676A71, dark: 0xB0B3B8)
+    /// The app accent, a clear social blue: actions, switches and selection.
+    public static let accent = Color.dynamic(light: 0x2962CD, dark: 0x3D82F0)
+    /// The accent's light tint: the person's own words in the chat, and strong selection.
+    public static let accentTint = Color.dynamic(light: 0xC0DAFD, dark: 0x24406B)
+    /// The accent's palest wash: the current row in a list, and soft notices.
+    public static let accentWash = Color.dynamic(light: 0xEDF4FE, dark: 0x18253A)
+    /// Text and icons drawn on an accent fill: white, in both modes.
+    public static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0xFFFFFF)
+    /// Overdue and destructive: a calm crimson. Only for dates that have passed and for
+    /// what can't be undone, so it keeps its meaning.
+    public static let overdue = Color.dynamic(light: 0xB93A45, dark: 0xF0858F)
     /// Text highlight.
     public static let marker = Color.dynamic(light: 0xF8E7A2, dark: 0x5C5222)
 

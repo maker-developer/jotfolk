@@ -25,7 +25,9 @@ extension InkPaint {
 
 enum ChatInk {
     /// The person's words: a soft gray that reads on the white page and on the dark one.
-    static let bubble = Color.dynamic(light: 0xF5F5F5, dark: 0x262626)
+    static let bubble = Color.dynamic(light: 0xF4F4F4, dark: 0x262626)
+    /// The person's own words: the accent's light tint, so who said what reads at a glance.
+    static let personBubble = Theme.accentTint
     /// The widest a conversation's column grows on iPad and Mac, so lines stay easy to read.
     static let readingWidth: CGFloat = 680
     /// Behind `code` written inline in an answer: a little darker than the bubble.

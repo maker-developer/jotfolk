@@ -63,8 +63,10 @@ Toda la app usa **iconos de Glyphfolk en estilo de línea** (fino y limpio): 24 
 | Tinta | Texto principal | `#111111` | `#EDEDED` |
 | Tinta 2 | Texto de cuerpo secundario | `#3A3A3A` | `#CFCFCF` |
 | Grafito | Texto apagado, iconos en reposo | `#737373` | `#9A9A9A` |
-| **Azul tinta** | Acento de la app: acción y selección (azul de pluma, primo del punto del logo) | `#2F5B8C` | `#8FB4E0` |
-| **Ladrillo** | Fechas vencidas (solo eso, para que no pierda significado) | `#B0412E` | `#F0927F` |
+| **Azul** | Acento de la app: acción, interruptores y selección (un azul claro tipo red social) | `#2962CD` | `#3D82F0` |
+| **Azul claro** | Tus mensajes en el chat y selección fuerte | `#C0DAFD` | `#24406B` |
+| **Azul lavado** | La fila actual de una lista y avisos suaves | `#EDF4FE` | `#18253A` |
+| **Carmesí** | Fechas vencidas y lo que no se puede deshacer (solo eso, para que no pierda significado) | `#B93A45` | `#F0858F` |
 | **Marcador** | Resaltado de texto | `#F6E36B` | `#6B5F1C` |
 
 Etiquetas (fondo claro / oscuro; el texto siempre en Tinta):

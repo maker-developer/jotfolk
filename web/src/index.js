@@ -365,16 +365,16 @@ a { color: #1C1B19; text-underline-offset: 2px; }
 footer { margin-top: 56px; padding-top: 16px; border-top: 1px solid #E4E1D9; color: #7A766E; font-size: 13px; }
 main.gone { padding-top: 18vh; text-align: center; } main.gone h1 { font-size: 24px; margin: 0 0 8px; } main.gone p { color: #7A766E; }
 main.form .lead { color: #4A4740; margin: -12px 0 28px; }
-.q { margin: 0 0 22px; } .label { display: block; font-weight: 600; margin: 0 0 8px; } .req { color: #7A766E; } .bad .req { color: #B0412E; }
+.q { margin: 0 0 22px; } .label { display: block; font-weight: 600; margin: 0 0 8px; } .req { color: #7A766E; } .bad .req { color: #B93A45; }
 input[type=text], input[type=url], input[type=date], textarea { width: 100%; font: inherit; color: inherit; background: #fff; border: 1px solid #E4E1D9; border-radius: 10px; padding: 10px 12px; }
-input:focus, textarea:focus { outline: 2px solid #2F5B8C; outline-offset: 1px; border-color: transparent; }
-.bad input, .bad textarea { border-color: #B0412E; }
+input:focus, textarea:focus { outline: 2px solid #2962CD; outline-offset: 1px; border-color: transparent; }
+.bad input, .bad textarea { border-color: #B93A45; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip input { position: absolute; opacity: 0; } .chip span { display: inline-block; padding: 7px 14px; border: 1px solid #E4E1D9; border-radius: 999px; background: #fff; cursor: pointer; }
-.chip input:checked + span { background: #2F5B8C; border-color: #2F5B8C; color: #fff; font-weight: 600; } .chip input:focus-visible + span { outline: 2px solid #2F5B8C; outline-offset: 2px; }
-.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 600; cursor: pointer; } .check input { width: 20px; height: 20px; margin-top: 3px; accent-color: #2F5B8C; }
-.error, .note.bad { color: #B0412E; font-size: 14px; margin: 6px 0 0; } .note.bad { margin: 0 0 20px; }
-button { width: 100%; font: inherit; font-weight: 600; color: #fff; background: #2F5B8C; border: none; border-radius: 12px; padding: 13px 16px; cursor: pointer; margin-top: 8px; }
+.chip input:checked + span { background: #2962CD; border-color: #2962CD; color: #fff; font-weight: 600; } .chip input:focus-visible + span { outline: 2px solid #2962CD; outline-offset: 2px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 600; cursor: pointer; } .check input { width: 20px; height: 20px; margin-top: 3px; accent-color: #2962CD; }
+.error, .note.bad { color: #B93A45; font-size: 14px; margin: 6px 0 0; } .note.bad { margin: 0 0 20px; }
+button { width: 100%; font: inherit; font-weight: 600; color: #fff; background: #2962CD; border: none; border-radius: 12px; padding: 13px 16px; cursor: pointer; margin-top: 8px; }
 .trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 @media (max-width: 520px) { body { padding: 32px 20px 56px; font-size: 16px; } h1.title { font-size: 28px; } }
 @media print { html { background: none; } body { padding: 0; } footer { display: none; } }
