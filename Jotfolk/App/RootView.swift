@@ -290,7 +290,7 @@ private struct AppTabs: View {
                 .environment(\.pageZoom, homeZoom)
             } label: {
                 // Apple Music's house, in outline (HomeTabIcon).
-                HomeTabIcon.image(size: 27, weight: 1.5)
+                HomeTabIcon.image(size: 27, weight: 1.7)
                     .accessibilityLabel(Text("Home"))
             }
 
@@ -368,10 +368,10 @@ extension View {
                 TrashView()
                     .glyphBackButton()
             case .jotChat:
+                // The system's own bar: its back button and its buttons, at their own size.
                 JotChatScreen()
-                    .navigationBarBackButtonHidden(true)
                     #if os(iOS)
-                    .toolbar(.hidden, for: .navigationBar)
+                    .navigationBarTitleDisplayMode(.inline)
                     .toolbar(.hidden, for: .tabBar)
                     #endif
             }

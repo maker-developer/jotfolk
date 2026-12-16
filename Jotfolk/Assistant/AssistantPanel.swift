@@ -152,9 +152,25 @@ struct AssistantPanel: View {
         .animation(Theme.Motion.quick, value: isFollowing)
         // Both bars bring their own paper fade, so words melt away before they reach Jot or
         // the field, and nothing shows blurred behind them.
-        .safeAreaBar(edge: .top, spacing: 0) { header }
+        // Full screen (iPhone) the system's bar holds the name and the menu; the side panel
+        // keeps its own header.
+        .safeAreaBar(edge: .top, spacing: 0) {
+            if style == .panel { header }
+        }
+        .toolbar {
+            if style == .screen {
+                ToolbarItem(placement: .principal) {
+                    Button { isShowingDetails = true } label: { nameContent }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint(Text("Details"))
+                }
+                ToolbarItem(placement: .primaryAction) { chatMenu }
+            }
+        }
         .safeAreaBar(edge: .bottom, spacing: 0) { inputBar }
-        .scrollEdgeEffectHidden(true, for: .top)
+        // Full screen the system's bar brings its own soft edge, like every other screen.
+        .scrollEdgeEffectHidden(style == .panel, for: .top)
         .scrollEdgeEffectHidden(true, for: .bottom)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             max(0, -(geometry.contentOffset.y + geometry.contentInsets.top))
@@ -435,6 +451,15 @@ struct AssistantPanel: View {
     /// The conversation's name (or "Assistant"), and below it what the assistant is doing while it works, like
     /// "typing…" under a contact's name. The capsule grows to make room and shrinks back.
     private var nameCapsule: some View {
+        nameContent
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.vertical, Theme.Space.s)
+            .frame(minHeight: 40)
+            .glassEffect(.regular.interactive(), in: .capsule)
+    }
+
+    /// The conversation's name, and below it what the assistant is doing.
+    private var nameContent: some View {
         VStack(spacing: 1) {
             HStack(spacing: Theme.Space.xxs + 1) {
                 if assistant.isPinned {
@@ -465,10 +490,6 @@ struct AssistantPanel: View {
             }
         }
         .lineLimit(1)
-        .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, Theme.Space.s)
-        .frame(minHeight: 40)
-        .glassEffect(.regular.interactive(), in: .capsule)
         .animation(Theme.Motion.standard, value: assistant.conversationTitle)
         .animation(Theme.Motion.pop, value: assistant.isPinned)
     }
@@ -501,15 +522,9 @@ struct AssistantPanel: View {
                 }
             }
         } label: {
-            Image(systemName: "ellipsis")
-                .font(.body.weight(.medium))
-                .foregroundStyle(Theme.ink)
-                .frame(width: Theme.Control.large, height: Theme.Control.large)
-                .contentShape(.circle)
-                .glassEffect(.regular.interactive(), in: .circle)
+            // A bar button: the system gives it its size and glass.
+            Label("More", systemImage: "ellipsis")
         }
-        .menuStyle(.button)
-        .buttonStyle(.pressable)
         .disabled(assistant.isThinking)
         .accessibilityLabel(Text("More"))
         .confirmationDialog("Delete this conversation?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
@@ -524,15 +539,13 @@ struct AssistantPanel: View {
 
     private func headerButton(glyph: Glyph, label: LocalizedStringResource, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            // Apple's own icons, at the bar's size, like every top bar.
             Image(systemName: Self.systemSymbol(for: glyph))
-                .font(.body.weight(.medium))
-                .foregroundStyle(Theme.ink)
-                .frame(width: Theme.Control.large, height: Theme.Control.large)
-                .contentShape(.circle)
-                .glassEffect(.regular.interactive(), in: .circle)
         }
-        .buttonStyle(.pressable)
+        // The system's own glass button, at its own size, like the bars' buttons.
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
+        .tint(Theme.ink)
         .accessibilityLabel(Text(label))
     }
 

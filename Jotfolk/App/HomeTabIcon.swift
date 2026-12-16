@@ -11,9 +11,9 @@ enum HomeTabIcon {
         func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * u, y: y * u) }
         let path = UIBezierPath()
         let corner: CGFloat = 2.2 * u
-        let base: CGFloat = 20.4, left: CGFloat = 4.4, right: CGFloat = 19.6
-        let eave: CGFloat = 10.6, apex: CGFloat = 3.4
-        let doorLeft: CGFloat = 9.6, doorRight: CGFloat = 14.4, doorTop: CGFloat = 14.6
+        let base: CGFloat = 21.2, left: CGFloat = 3.4, right: CGFloat = 20.6
+        let eave: CGFloat = 10.4, apex: CGFloat = 2.6
+        let doorLeft: CGFloat = 9.4, doorRight: CGFloat = 14.6, doorTop: CGFloat = 14.6
 
         // From the door's left foot, round the house clockwise, and back up round the door.
         path.move(to: p(doorLeft, base))
