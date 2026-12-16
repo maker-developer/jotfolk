@@ -68,6 +68,12 @@ struct HomeView: View {
         let glance = glance
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                #if os(iOS)
+                // The greeting under the title, at the size of everything else on the screen.
+                ScreenSubtitle(Text(verbatim: HomeGreeting.line(name: accountName)))
+                    .padding(.top, -Theme.Space.m - Theme.Space.xxs)
+                    .padding(.bottom, -Theme.Space.s)
+                #endif
                 if !appModel.usesTabs {
                     jotField
                         .jfArrival(0)
@@ -101,8 +107,10 @@ struct HomeView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.large)
         #endif
-        // The greeting under the title, as Today shows its date and Pages its count.
+        #if os(macOS)
+        // The greeting in the window's subtitle; on iPhone and iPad it opens the page.
         .navigationSubtitle(Text(verbatim: HomeGreeting.line(name: accountName)))
+        #endif
         .toolbar {
             // iPhone: the account at the top left. iPad and Mac keep it at the foot of the sidebar.
             if appModel.usesTabs {
@@ -269,7 +277,7 @@ struct HomeView: View {
                 if glance.more > 0 {
                     Button { appModel.go(to: .today) } label: {
                         Text("\(glance.more) more in Today")
-                            .font(.jfLabel)
+                            .font(.jfSecondary)
                             .foregroundStyle(Theme.graphite)
                             .padding(.leading, TodayRowMetrics.lead + Theme.Space.m)
                             .padding(.vertical, Theme.Space.xs)

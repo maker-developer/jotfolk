@@ -178,6 +178,16 @@ struct AssistantPanel: View {
         // natively and frame by frame, instead of chasing it with an animated scroll per word.
         .defaultScrollAnchor(isFollowing && !assistant.messages.isEmpty ? .bottom : nil, for: .sizeChanges)
         .animation(Theme.Motion.standard, value: isFollowing)
+        // Scrolled up: the system's own glass button floats on the conversation, a breath above
+        // the field and apart from it, and goes the moment the newest line is back in view.
+        .overlay(alignment: .bottom) {
+            if showsJumpToLatest {
+                jumpToLatestButton
+                    .padding(.bottom, Self.jumpGap)
+                    .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity).animation(Theme.Motion.quick))
+            }
+        }
+        .animation(Theme.Motion.quick, value: showsJumpToLatest)
         .onChange(of: appModel.composerFocusRequest) {
             // After the drawer has slid shut.
             Task {
@@ -259,8 +269,15 @@ struct AssistantPanel: View {
         .sheet(isPresented: $isShowingDetails) {
             JotDetailsSheet()
         }
-        // Screenshots of the details: -details.
+        // Screenshots of the details: -details. Of the jump button: -scrolledUp.
         .task {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-scrolledUp"), !assistant.messages.isEmpty {
+                try? await Task.sleep(for: .milliseconds(1200))
+                isFollowing = false
+                withAnimation { scrollPosition.scrollTo(edge: .top) }
+            }
+            #endif
             if style == .screen, ProcessInfo.processInfo.arguments.contains("-details") {
                 try? await Task.sleep(for: .milliseconds(600))
                 isShowingDetails = true
@@ -730,7 +747,7 @@ struct AssistantPanel: View {
                         .frame(width: 24)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Continue")
-                            .font(.footnote)
+                            .font(.jfSecondary)
                             .foregroundStyle(Theme.graphite)
                         Text(verbatim: last.listedTitle)
                             .font(.jfBody)
@@ -787,17 +804,7 @@ struct AssistantPanel: View {
     /// bar under it; writing in it opens it into a card with the tools. When the assistant waits
     /// on something (options, a form, a permission or a quiz) it grows upward and holds it.
     private var inputBar: some View {
-        GlassEffectContainer(spacing: Self.jumpGap / 2) {
-            glassBar
-                .overlay(alignment: .top) {
-                    // Scrolled up: a drop of the same glass rises out of the field.
-                    if !isFollowing, !assistant.messages.isEmpty {
-                        jumpToLatestButton
-                            .alignmentGuide(.top) { $0[.bottom] + Self.jumpGap }
-                            .transition(AnyTransition.scale(scale: 0.5, anchor: .bottom).combined(with: .opacity).jfMotion())
-                    }
-                }
-        }
+        glassBar
         // Full screen its edges line up with the tab bar's, and it keeps a breath above it.
         .padding(.horizontal, style == .screen ? Self.screenInset : Theme.Space.m)
         .padding(.top, Theme.Space.s)
@@ -1155,18 +1162,21 @@ struct AssistantPanel: View {
     }
 
 
+    /// Only while the person has scrolled away from the newest line, never on an empty page.
+    private var showsJumpToLatest: Bool {
+        !isFollowing && !isAtBottom && !assistant.messages.isEmpty
+    }
+
+    /// The system's glass button at its own size, like the bars' buttons: nothing drawn by hand.
     private var jumpToLatestButton: some View {
         Button(action: followLatest) {
             Image(systemName: "arrow.down")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.ink2)
                 .symbolEffect(.bounce.down, value: assistant.messages.count)
-                .frame(width: Self.primarySize, height: Self.primarySize)
-                .contentShape(.circle)
         }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.tint(Theme.page.opacity(0.35)).interactive(), in: .circle)
-        .glassEffectID("jump", in: composerSpace)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
+        .tint(Theme.ink)
         .jfFeedback(.jfSelect, trigger: isFollowing) { _, following in following }
         .accessibilityLabel(Text("Jump to Latest"))
     }
@@ -1182,8 +1192,8 @@ struct AssistantPanel: View {
     private static let barRadius: CGFloat = restHeight / 2
     /// Full screen, the tab bar's own margin, so the field and the bar line up.
     private static let screenInset: CGFloat = 20
-    /// Between the field and the jump button above it.
-    private static let jumpGap: CGFloat = 12
+    /// Between the field and the jump button floating above it.
+    private static let jumpGap: CGFloat = 14
 
     // MARK: - Actions
 
@@ -1348,7 +1358,8 @@ private struct MessageView: View, Equatable {
     /// Whether the steps of a finished answer are open under its header.
     @State private var showsSteps = false
     /// Whether the pages it read are open under its header.
-    @State private var showsSources = false
+    /// Open from the start for screenshots (`-showSources`).
+    @State private var showsSources = ProcessInfo.processInfo.arguments.contains("-showSources")
 
     /// What it shows; the actions never change what is drawn.
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -2601,27 +2612,32 @@ private struct ChangeCard: View {
     var onUndo: () -> Void = {}
     @State private var isShowingEdit = false
 
+    @Environment(\.modelContext) private var modelContext
+
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
-            InkBadge(
-                paint: change.kind.inkPaint,
-                glyph: glyph,
-                variant: Int(change.pageID.uuid.0) % 3,
+            // What it is (the page's icon, the file's symbol, the table, the task) with the sign
+            // of what happened on its corner.
+            ElementIcon(
+                mark: ElementMark.of(change, context: modelContext),
+                badge: change.kind.badgeSymbol,
+                size: 24,
+                ground: ChatInk.bubble,
                 isFaded: isUndone,
                 isFresh: isFresh
             )
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(headline)
-                    .font(.jfSecondary.weight(.semibold))
-                    .foregroundStyle(isUndone ? Theme.graphite : Theme.ink)
+            .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 3) {
+                name
+                    .font(.jfBody.weight(.medium))
+                    .lineLimit(2)
                     .animatedStrikethrough(isUndone)
                     .fixedSize(horizontal: false, vertical: true)
-                if !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.graphite)
-                        .lineLimit(2)
-                }
+                Text(subtitleLine)
+                    .font(.jfSecondary)
+                    .foregroundStyle(Theme.graphite)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 if isUndone {
                     HStack(spacing: Theme.Space.xs) {
                         ChatSymbol("arrow.uturn.backward", size: Theme.Icon.xs, weight: .medium)
@@ -2641,19 +2657,45 @@ private struct ChangeCard: View {
                     .transition(.opacity)
                 }
             }
-            .padding(.top, 1)
             Spacer(minLength: 0)
         }
-        .padding(Theme.Space.m)
-        .jfCard(radius: Theme.Radius.card)
+        .padding(.horizontal, Theme.Space.m + 2)
+        .padding(.vertical, Theme.Space.m)
+        // A soft well like the person's words: no edge, no shadow, nothing floating.
+        .background(ChatInk.bubble, in: .rect(cornerRadius: Self.radius, style: .continuous))
         .opacity(isUndone ? 0.85 : 1)
         .animation(Theme.Motion.standard, value: isUndone)
         .jfFeedback(.jfDone, trigger: isUndone) { old, new in new && !old }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(headline))
         .sheet(isPresented: $isShowingEdit) {
             if let edit = change.edit {
                 PageEditSheet(title: change.pageTitle, edit: edit)
             }
         }
+    }
+
+    private static let radius: CGFloat = 18
+
+    /// The thing's own name: a file's with its extension set back in gray, a task's words.
+    @ViewBuilder
+    private var name: some View {
+        switch change.kind {
+        case .addedTask, .updatedTask:
+            Text(verbatim: change.detail).foregroundStyle(isUndone ? Theme.graphite : Theme.ink)
+        default:
+            let title = change.pageTitle.isEmpty ? String(localized: "Untitled") : change.pageTitle
+            if !isUndone, let type = FileType(fileName: title) {
+                FileNameText(name: title, type: type)
+            } else {
+                Text(verbatim: title).foregroundStyle(isUndone ? Theme.graphite : Theme.ink)
+            }
+        }
+    }
+
+    /// What happened first, then its details: "Created · 38 blocks".
+    private var subtitleLine: String {
+        [change.kind.actionTitle, subtitle].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func actions(compactUndo: Bool) -> some View {
@@ -2676,7 +2718,7 @@ private struct ChangeCard: View {
                         .foregroundStyle(Theme.ink2)
                         .padding(.horizontal, Theme.Space.m)
                         .frame(height: 30)
-                        .overlay(Capsule().strokeBorder(Theme.line, lineWidth: 0.75))
+                        .background(Theme.page, in: .capsule)
                         .contentShape(.capsule)
                 }
             }
@@ -2743,7 +2785,7 @@ private struct ChangeCard: View {
             let count = Int(change.detail) ?? 0
             return String(localized: "\(count) blocks")
         case .trashedPage:
-            return String(localized: "You can restore it from the Trash for 30 days.")
+            return String(localized: "change.trashedDetail", defaultValue: "Can be restored for 30 days")
         case .renamedPage:
             return String(localized: "It was “\(change.detail)”")
         case .movedPage:
@@ -2758,7 +2800,6 @@ private struct ChangeCard: View {
             return parts.joined(separator: " · ")
         case .addedTask, .updatedTask:
             var parts: [String] = []
-            if change.kind == .updatedTask { parts.append(String(localized: "Changed")) }
             if let due = change.due {
                 var text = due.date().formatted(.dateTime.weekday(.wide).day().month(.wide))
                 if let time = change.reminder {
@@ -2772,46 +2813,51 @@ private struct ChangeCard: View {
     }
 }
 
-/// The pages Jot read to answer: soft capsules with each page's own icon, that open it.
+/// The pages the assistant read to answer, every one of them: a quiet row each with what it is
+/// (its icon, or a file's symbol), its name and a chevron, that opens it.
 private struct SourceLinks: View {
     let ids: [UUID]
     let onOpen: (UUID) -> Void
     /// On an answer that just finished, the pages come in one after another.
     var animatesIn = false
-    @Query(filter: #Predicate<Page> { $0.trashedAt == nil }) private var pages: [Page]
+    @Environment(\.modelContext) private var modelContext
 
     var body: some View {
-        let found = ids.compactMap { id in pages.first { $0.uuid == id } }
+        let repository = PageRepository(context: modelContext)
+        let found = ids.compactMap { repository.page(with: $0) }.filter { !$0.isTrashed }
         if !found.isEmpty {
-            ScrollView(.horizontal) {
-                HStack(spacing: Theme.Space.s) {
-                    ForEach(Array(found.prefix(3).enumerated()), id: \.element.id) { index, page in
-                        Button {
-                            onOpen(page.uuid)
-                        } label: {
-                            HStack(spacing: Theme.Space.xs + 2) {
-                                PageGlyph(page: page, size: Theme.Icon.s)
-                                    .foregroundStyle(InkPaint.sky.rim)
-                                Text(page.title.isEmpty ? String(localized: "Untitled") : page.title)
-                                    .lineLimit(1)
-                            }
-                            .font(.jfLabel)
-                            .foregroundStyle(Theme.ink2)
-                            .padding(.horizontal, Theme.Space.s + 2)
-                            .frame(height: 28)
-                            .frame(maxWidth: 200)
-                            .background(ChatInk.bubble, in: .capsule)
-                            .chatHover(Capsule(), onTop: true)
-                            .contentShape(.capsule)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(found.enumerated()), id: \.element.id) { index, page in
+                    Button {
+                        onOpen(page.uuid)
+                    } label: {
+                        HStack(spacing: Theme.Space.s + 2) {
+                            ElementIcon(mark: ElementMark.of(page, repository: repository), size: 17)
+                            sourceName(page, repository: repository)
+                                .font(.jfSecondary)
+                                .lineLimit(1)
+                            Spacer(minLength: Theme.Space.s)
+                            ChatSymbol("chevron.right", size: Theme.Icon.xs, weight: .medium)
+                                .foregroundStyle(Theme.graphite.opacity(0.7))
                         }
-                        .buttonStyle(.pressable)
-                        .chatArrival(index, isOn: animatesIn)
+                        .frame(minHeight: 34)
+                        .contentShape(.rect)
+                        .chatHover(RoundedRectangle(cornerRadius: 8, style: .continuous), onTop: true)
                     }
+                    .buttonStyle(.pressableRow)
+                    .chatArrival(index, isOn: animatesIn)
                 }
             }
-            .scrollIndicators(.hidden)
-            .scrollClipDisabled()
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        }
+    }
+
+    @ViewBuilder
+    private func sourceName(_ page: Page, repository: PageRepository) -> some View {
+        let title = page.title.isEmpty ? String(localized: "Untitled") : page.title
+        if let type = repository.fileType(of: page) {
+            FileNameText(name: title, type: type)
+        } else {
+            Text(verbatim: title).foregroundStyle(Theme.ink2)
         }
     }
 }
@@ -2922,12 +2968,13 @@ private struct JotGreeting: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+            // As large as the titles of Home, Today and Pages, with the same gray line under it.
             Text(mood == .sleeping ? LocalizedStringKey("Resting") : LocalizedStringKey("How can I help?"))
-                .jfText(.heading1)
+                .font(.jfPageTitle)
                 .foregroundStyle(Theme.ink)
                 .contentTransition(.opacity)
             Text(detail)
-                .font(.jfSecondary)
+                .font(.jfBody)
                 .foregroundStyle(Theme.graphite)
                 .contentTransition(.opacity)
         }
@@ -2943,11 +2990,10 @@ private struct JotGreeting: View {
 private struct ExampleConversation: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            // The same small title as every other section in the app, over a hairline.
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                SectionLabel("Example")
-                Rectangle().fill(Theme.line).frame(height: 0.5)
-            }
+            // A plain gray heading, as every other section in the app writes its own.
+            Text("Example")
+                .font(.jfSecondary)
+                .foregroundStyle(Theme.graphite)
             PersonBubble(text: "Ponme repasar Krebs el jueves a las 9")
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 JotText(text: "Listo. Lo puse en **Mi semana** con aviso a las 9:00.")

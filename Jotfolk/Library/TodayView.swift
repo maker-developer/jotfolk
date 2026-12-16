@@ -120,6 +120,10 @@ struct TodayView: View {
         let tally = tally
         let overdue = shown.first { $0.bucket == .overdue }?.items ?? []
         List {
+            #if os(iOS)
+            ScreenSubtitle(Text(today.date(), format: .dateTime.weekday(.wide).day().month(.wide)))
+                .screenSubtitleRow()
+            #endif
             if !visibleAssigned.isEmpty {
                 Section {
                     ForEach(Array(visibleAssigned.enumerated()), id: \.element.id) { index, item in
@@ -144,6 +148,8 @@ struct TodayView: View {
         }
         // Tasks as quiet rows straight on the white page, like Pages and the assistant's drawer.
         .listStyle(.plain)
+        // Rows set their own heights, so the date can sit close under the title.
+        .environment(\.defaultMinListRowHeight, 0)
         #if os(iOS)
         .listSectionSpacing(Theme.Space.s)
         #endif
@@ -160,7 +166,9 @@ struct TodayView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.large)
         #endif
+        #if os(macOS)
         .navigationSubtitle(Text(today.date(), format: .dateTime.weekday(.wide).day().month(.wide)))
+        #endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) { menu(overdue: overdue) }
         }
@@ -277,7 +285,7 @@ struct TodayView: View {
         case .overdue:
             TodaySectionHeader("Overdue", count: group.items.count, tint: Theme.overdue) {
                 Button("Move to Today") { moveToToday(group.items) }
-                    .font(.jfLabel.weight(.semibold))
+                    .font(.jfSecondary.weight(.medium))
                     .foregroundStyle(Theme.accent)
                     .buttonStyle(.borderless)
             }

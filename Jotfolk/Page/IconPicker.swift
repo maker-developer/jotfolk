@@ -21,14 +21,16 @@ struct IconPicker: View {
                         GlyphIcon(glyph, size: Theme.Icon.l)
                             .foregroundStyle(isChosen ? Theme.ink : Theme.ink2)
                             .frame(width: Theme.Control.large, height: Theme.Control.large)
-                            // The chosen icon sits on a patch of the page's paint.
+                            // The chosen icon sits in a quiet rounded well: no paint, so the
+                            // icon itself is never blurred.
                             .background {
                                 if isChosen {
-                                    ZStack {
-                                        InkBlob(variant: 1).fill(ink.paint.opacity(0.92))
-                                        InkBlob(variant: 1).stroke(ink.rim.opacity(0.55), lineWidth: 0.9)
-                                    }
-                                    .padding(Theme.Space.xxs)
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(Theme.paper)
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .strokeBorder(Theme.accent.opacity(0.55), lineWidth: 1.5)
+                                        }
                                 }
                             }
                             .contentShape(.rect)

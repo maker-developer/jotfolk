@@ -139,7 +139,7 @@ struct PagesRow<Trailing: View>: View {
                     .lineLimit(1)
                 if line.hasSubtitle {
                     subtitle
-                        .font(.footnote)
+                        .font(.jfSecondary)
                         .foregroundStyle(Theme.graphite)
                         .lineLimit(1)
                 }
@@ -466,14 +466,10 @@ struct PagesTrashRow: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
-            RoundedRectangle(cornerRadius: PagesRowMetrics.radius(depth: 0), style: .continuous)
-                .fill(Theme.paper)
+            Image(systemName: "trash")
+                .font(.system(size: 19))
+                .foregroundStyle(Theme.ink2)
                 .frame(width: PagesRowMetrics.badge(depth: 0), height: PagesRowMetrics.badge(depth: 0))
-                .overlay {
-                    Image(systemName: "trash")
-                        .font(.system(size: 14))
-                        .foregroundStyle(Theme.ink2)
-                }
                 .accessibilityHidden(true)
             Text("Trash")
                 .font(.jfBody)

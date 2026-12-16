@@ -280,6 +280,18 @@ final class AssistantModel {
         guard let point = ProjectHistoryStore.shared.record(older, label: "Haz que las teclas sean de cristal", origin: .assistant, of: root.uuid) else { return }
         var answer = Message(role: .jot, text: "Listo: cada tecla es ahora un botón de cristal, y las operaciones van en naranja. Moví la tecla a su propio archivo, **KeyButton.swift**.")
         answer.projectReviews = [ProjectReview(root: root.uuid, title: root.displayTitle, point: point.id)]
+        // What it touched and read, each with its own mark.
+        let files = repository.projectTree(root).flatMap(\.flattened)
+        func file(_ name: String) -> Page? { files.first { $0.name == name }?.page }
+        if let key = file("KeyButton.swift") {
+            answer.changes.append(AssistantChange(kind: .createdPage, pageID: key.uuid, pageTitle: key.title, detail: "1"))
+        }
+        if let view = file("ContentView.swift") {
+            answer.changes.append(AssistantChange(kind: .addedBlocks, pageID: view.uuid, pageTitle: view.title, detail: "2"))
+        }
+        answer.sources = [root.uuid] + ["ContentView.swift", "CalculatorModel.swift", "README.md"].compactMap { file($0)?.uuid }
+        answer.steps = [Step(title: "Reading “Calculadora”", activity: .reading, isDone: true),
+                        Step(title: "Writing KeyButton.swift", activity: .writing, isDone: true)]
         answer.startedAt = .now.addingTimeInterval(-40)
         answer.finishedAt = .now
         messages = [Message(role: .person, text: "Haz que las teclas sean de cristal"), answer]

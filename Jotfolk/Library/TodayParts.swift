@@ -97,7 +97,7 @@ struct DayTally: View {
                         .opacity(done == 0 ? 0 : 1)
                 }
         }
-        .font(.jfLabel)
+        .font(.jfSecondary)
         .animation(Theme.Motion.standard, value: done)
         .animation(Theme.Motion.standard, value: total)
         .accessibilityElement(children: .combine)
@@ -145,12 +145,12 @@ struct AssignedTaskRow: View {
                     Text(item.database.displayTitle)
                         .lineLimit(1)
                 }
-                .font(.jfLabel)
+                .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
             }
             Spacer(minLength: Theme.Space.s)
             Text(DueFormat.label(for: due, today: today))
-                .font(.jfLabel)
+                .font(.jfSecondary)
                 .monospacedDigit()
                 .foregroundStyle(dueColor)
                 .lineLimit(1)
@@ -209,14 +209,14 @@ struct TodayTaskRow: View {
                             .accessibilityLabel(Text(verbatim: RepeatFormat.label(for: rule)))
                     }
                 }
-                .font(.jfLabel)
+                .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
             }
 
             Spacer(minLength: Theme.Space.s)
 
             trailing
-                .font(.jfLabel)
+                .font(.jfSecondary)
                 .monospacedDigit()
                 .lineLimit(1)
                 .fixedSize()

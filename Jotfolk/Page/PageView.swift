@@ -383,14 +383,13 @@ struct PageView: View {
         Button {
             isPickingIcon = true
         } label: {
-            // The page's mark: its icon in ink, colored in from inside with the page's own soft
-            // color, as the open tab's icon is. The drop lands quietly each time it opens.
-            InkMark(page.homeTint.ink, size: 40, splashes: false) {
-                PageGlyph(page: page, size: 40)
-                    .foregroundStyle(Theme.ink)
-            }
-            .id(page.icon)
-            .frame(width: 48, height: 48, alignment: .leading)
+            // The page's mark, bare on the paper: nothing painted behind it, so an icon or an
+            // emoji always reads crisp and true. A new icon settles in with a small spring.
+            PageGlyph(page: page, size: 40)
+                .foregroundStyle(Theme.ink)
+                .id(page.icon)
+                .transition(AnyTransition.scale(scale: 0.7).combined(with: .opacity).animation(Theme.Motion.lively))
+                .frame(width: 48, height: 48, alignment: .leading)
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)

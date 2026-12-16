@@ -55,8 +55,10 @@ struct ProjectReviewCard: View {
                             .transition(.opacity.combined(with: .offset(y: -4)))
                     }
                 }
-                .padding(Theme.Space.m)
-                .jfCard(radius: Theme.Radius.card)
+                .padding(.horizontal, Theme.Space.m + 2)
+                .padding(.vertical, Theme.Space.m)
+                // The same soft well as the other things the assistant made: no edge, no shadow.
+                .background(ChatInk.bubble, in: .rect(cornerRadius: 18, style: .continuous))
                 .animation(reduceMotion ? nil : Theme.Motion.standard, value: review.state)
                 .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)).combined(with: .offset(y: 6)).jfMotion())
             }
@@ -88,27 +90,29 @@ struct ProjectReviewCard: View {
     }
 
     private func pending(_ changes: [ProjectFileChange]) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                Image(systemName: "chevron.left.forwardslash.chevron.right")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.ink2)
-                Text("Changes in “\(review.title)”")
-                    .font(.jfSecondary.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                Spacer(minLength: Theme.Space.s)
-                DiffCounts(added: changes.linesAdded, removed: changes.linesRemoved)
+        HStack(alignment: .top, spacing: Theme.Space.m) {
+            // The project's own mark, with the sign that it was edited.
+            ElementIcon(mark: .symbol("folder", Theme.ink2), badge: "pencil", size: 24, ground: ChatInk.bubble)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                    Text("Changes in “\(review.title)”")
+                        .font(.jfBody.weight(.medium))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                    Spacer(minLength: Theme.Space.s)
+                    DiffCounts(added: changes.linesAdded, removed: changes.linesRemoved)
+                }
+                Text(fileLine(changes))
+                    .font(.jfSecondary)
+                    .foregroundStyle(Theme.graphite)
+                    .lineLimit(2)
+                ViewThatFits(in: .horizontal) {
+                    actions(compact: false)
+                    actions(compact: true)
+                }
+                .padding(.top, Theme.Space.s)
             }
-            Text(fileLine(changes))
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
-                .lineLimit(2)
-            ViewThatFits(in: .horizontal) {
-                actions(compact: false)
-                actions(compact: true)
-            }
-            .padding(.top, Theme.Space.xs)
         }
     }
 
@@ -133,7 +137,7 @@ struct ProjectReviewCard: View {
                 .foregroundStyle(Theme.ink2)
                 .padding(.horizontal, Theme.Space.m)
                 .frame(height: 30)
-                .overlay(Capsule().strokeBorder(Theme.line, lineWidth: 0.75))
+                .background(Theme.page, in: .capsule)
                 .contentShape(.capsule)
             }
             Button { isConfirmingUndo = true } label: {

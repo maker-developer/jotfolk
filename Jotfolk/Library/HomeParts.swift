@@ -68,22 +68,20 @@ extension TagColor {
     }
 }
 
-/// A page's icon on its soft color, in a rounded square (Jot's conversations use circles).
+/// A page's icon, bare on the paper: nothing painted or boxed behind it, so a Glyphfolk icon,
+/// an emoji or a file's symbol always reads crisp. It keeps the column's width, so the words of
+/// every row still start on the same line.
 struct PageBadge: View {
     let page: Page
     var size: CGFloat = Theme.Control.regular
+    /// Kept for callers; the icon no longer sits in a shape.
     var radius: CGFloat = 10
-    /// On paper instead of the page's soft color, as the Pages tab shows its rows.
     var plain = false
 
     var body: some View {
-        RoundedRectangle(cornerRadius: radius, style: .continuous)
-            .fill(plain ? Theme.paper : page.homeTint.background)
+        PageGlyph(page: page, size: size * 0.72)
+            .foregroundStyle(Theme.ink2)
             .frame(width: size, height: size)
-            .overlay {
-                PageGlyph(page: page, size: size * 0.5)
-                    .foregroundStyle(Theme.ink2)
-            }
             .accessibilityHidden(true)
     }
 }
@@ -154,11 +152,11 @@ struct HomePageThumb: View {
                 .pageZoomSource(zoomID)
             VStack(alignment: .leading, spacing: 1) {
                 Text(page.displayTitle)
-                    .font(.footnote.weight(.semibold))
+                    .font(.jfSecondary.weight(.semibold))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                 Text(page.updatedAt, format: .relative(presentation: .named))
-                    .font(.caption2)
+                    .font(.footnote)
                     .foregroundStyle(Theme.graphite)
                     .lineLimit(1)
             }

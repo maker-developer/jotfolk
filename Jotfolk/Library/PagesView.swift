@@ -96,6 +96,10 @@ struct PagesView: View {
     var body: some View {
         List(selection: selection) {
             if query.isEmpty {
+                #if os(iOS)
+                ScreenSubtitle(Text("\(pageCount) pages"))
+                    .screenSubtitleRow()
+                #endif
                 library
             } else {
                 results
@@ -103,6 +107,8 @@ struct PagesView: View {
         }
         // Pages as quiet rows straight on the white page, like Today and Jot's conversations.
         .listStyle(.plain)
+        // Rows set their own heights, so the subtitle line can sit close under the title.
+        .environment(\.defaultMinListRowHeight, 0)
         #if os(iOS)
         .listSectionSpacing(Theme.Space.s)
         #endif
@@ -112,11 +118,11 @@ struct PagesView: View {
         .navigationTitle("Pages")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.large)
-        .navigationSubtitle(Text("\(pageCount) pages"))
         // Titles and text of every page, always at hand under the title.
         .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text("Search pages"))
         #else
         .searchable(text: $searchText, prompt: Text("Search pages"))
+        .navigationSubtitle(Text("\(pageCount) pages"))
         #endif
         .animation(Theme.Motion.standard, value: query.isEmpty)
         .toolbar {

@@ -219,7 +219,7 @@ struct AssistantDrawer: View {
                     // The start of the last answer, so a conversation is found by what it said.
                     if !conversation.preview.isEmpty {
                         Text(verbatim: conversation.preview)
-                            .font(.footnote)
+                            .font(.jfSecondary)
                             .foregroundStyle(Theme.graphite)
                             .lineLimit(1)
                     }
