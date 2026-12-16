@@ -140,157 +140,66 @@ struct InkPatch: View {
     }
 }
 
-// MARK: - Jot's portrait
+// MARK: - The ring's portrait
 
-/// Jot at the top of the sheet: the cat on a patch of peach. When the sheet opens (and when
-/// tapped) a drop falls, splashes a few droplets, the patch blooms past its size and settles,
-/// and the cat squashes, springs back and smiles. About a second.
-struct JotInkPortrait: View {
-    var size: CGFloat = 112
+/// The assistant's mark at the top of the details: the colored ring, which closes itself as
+/// the sheet opens, in a faint halo of its own colors that blooms behind it. While an answer is
+/// being written the ring turns. A tap draws it again. With Reduce Motion it simply rests.
+struct RingPortrait: View {
+    var size: CGFloat = 64
+    var isThinking = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var startedAt: Date?
     @State private var plays = 0
-
-    /// The length of the gesture.
-    private static let seconds: Double = 1.1
-    /// When the drop lands, as a share of the gesture.
-    private static let landing: CGFloat = 0.34
-    /// The droplets' directions, in radians, and how far they fly (share of the size).
-    private static let droplets: [(angle: CGFloat, reach: CGFloat, radius: CGFloat)] = [
-        (-2.6, 0.52, 3.5), (-1.55, 0.5, 2.5), (-0.5, 0.55, 3), (0.35, 0.5, 2), (2.5, 0.42, 2.5),
-    ]
+    @State private var isBloomed = false
 
     var body: some View {
         Button(action: play) {
-            TimelineView(.animation(paused: startedAt == nil)) { timeline in
-                portrait(at: progress(at: timeline.date))
+            ZStack {
+                Circle()
+                    .fill(AngularGradient(colors: AssistantRing.paintColors, center: .center))
+                    .frame(width: size * 1.3, height: size * 1.3)
+                    .blur(radius: size * 0.32)
+                    .opacity(isBloomed ? 0.26 : 0)
+                    .scaleEffect(isBloomed ? 1 : 0.6)
+                AssistantRing(isThinking ? .thinking : (reduceMotion ? .idle : .done), size: size)
+                    .foregroundStyle(AssistantRing.paint)
+                    // A new ring each play, so it closes itself again.
+                    .id(plays)
             }
-            .frame(width: size * 1.2, height: size * 1.1)
+            .frame(width: size * 2, height: size * 1.7)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         // Only a flourish: the sheet's title and buttons say everything.
         .accessibilityHidden(true)
-        .onAppear { if plays == 0 { play() } }
+        .onAppear(perform: bloom)
+    }
+
+    private func bloom() {
+        guard !reduceMotion else {
+            isBloomed = true
+            return
+        }
+        withAnimation(.easeOut(duration: 1.1).delay(0.15)) { isBloomed = true }
     }
 
     private func play() {
+        guard !reduceMotion, !isThinking else { return }
         plays += 1
-        guard !reduceMotion else { return }
-        let start = Date.now
-        startedAt = start
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(Self.seconds + 0.05))
-            // A tap while playing starts again; only the latest one stops the clock.
-            if startedAt == start { startedAt = nil }
-        }
-    }
-
-    private func progress(at date: Date) -> CGFloat {
-        // Before the first play the paper is blank, so the patch doesn't flash in and out.
-        guard let startedAt else { return plays == 0 && !reduceMotion ? 0 : 1 }
-        return CGFloat(min(1, max(0, date.timeIntervalSince(startedAt) / Self.seconds)))
-    }
-
-    @ViewBuilder
-    private func portrait(at t: CGFloat) -> some View {
-        let landed = t >= Self.landing
-        // After landing: seconds since the drop touched the paper.
-        let u = max(0, t - Self.landing) * CGFloat(Self.seconds)
-        let grow: CGFloat = t >= 1 ? 1 : (landed ? 1 - exp(-6 * u) * cos(12 * u) : 0)
-        let spring = t >= 1 ? 0 : exp(-5 * u) * sin(14 * u)
-        let tilt = t >= 1 ? 0 : -6 * exp(-4 * u) * cos(9 * u)
-        ZStack {
-            InkPatch(paint: .peach)
-                .frame(width: size, height: size * 0.92)
-                .scaleEffect(max(0, grow))
-                .rotationEffect(.degrees(Double(landed ? tilt : 0)))
-
-            if landed, t < 1 {
-                // Droplets fly out of the splash and fade.
-                let flight = min(1, (t - Self.landing) / 0.5)
-                let eased = 1 - pow(1 - flight, 3)
-                ForEach(Self.droplets.indices, id: \.self) { index in
-                    let drop = Self.droplets[index]
-                    Circle()
-                        .fill(InkPaint.peach.fill)
-                        .frame(width: drop.radius * 2 * (1 - flight * 0.7), height: drop.radius * 2 * (1 - flight * 0.7))
-                        .offset(x: cos(drop.angle) * size * drop.reach * eased,
-                                y: sin(drop.angle) * size * drop.reach * eased - 8 * sin(.pi * flight))
-                        .opacity(Double(1 - flight))
-                }
-            }
-
-            if t < Self.landing + 0.04 {
-                // The drop, falling and stretching, then flattening as it lands.
-                let fall = min(1, t / Self.landing)
-                Ellipse()
-                    .fill(InkPaint.peach.rim.opacity(0.85))
-                    .frame(width: landed ? 18 : 11, height: landed ? 5 : 15)
-                    .offset(y: -size * 0.7 * (1 - fall * fall))
-                    .opacity(Double(min(1, fall * 4)))
-            }
-
-            AssistantRing(landed ? .done : .idle, size: size * 0.52)
-                .foregroundStyle(AssistantRing.paint)
-                .scaleEffect(x: 1 + 0.10 * spring, y: 1 - 0.14 * spring, anchor: .bottom)
-        }
-    }
-}
-
-// MARK: - Action button
-
-/// A round glass button with a wash of its own color behind its glyph and its name below. When
-/// it is on, the wash fills in with a little bloom.
-struct InkActionButton: View {
-    let glyph: Glyph
-    let title: LocalizedStringKey
-    let paint: InkPaint
-    var variant = 0
-    var isOn = false
-    var isEnabled = true
-    let perform: () -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Button(action: perform) {
-            VStack(spacing: Theme.Space.xs + Theme.Space.xxs) {
-                ZStack {
-                    InkPatch(paint: paint, variant: variant, pooled: isOn, strength: isOn ? 1 : 0.6)
-                        .frame(width: isOn ? 44 : 36, height: isOn ? 42 : 34)
-                        .offset(x: isOn ? 0 : 1, y: isOn ? 0 : 1)
-                    GlyphIcon(glyph, size: Theme.Icon.m)
-                        .foregroundStyle(Theme.ink)
-                        .scaleEffect(isOn && !reduceMotion ? 1.06 : 1)
-                }
-                .frame(width: 52, height: 52)
-                .contentShape(.circle)
-                .glassEffect(.regular.interactive(), in: .circle)
-                .animation(reduceMotion ? nil : Theme.Motion.lively, value: isOn)
-                Text(title)
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.graphite)
-                    .contentTransition(.opacity)
-            }
-            .frame(minWidth: 64)
-        }
-        .buttonStyle(.pressable)
-        .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.4)
-        .jfFeedback(.jfSelect, trigger: isOn)
+        isBloomed = false
+        bloom()
     }
 }
 
 // MARK: - Allowance stroke
 
-/// What is left of today's allowance as one brush stroke over a faint pencil line: the stroke
-/// reaches as far as what is left. It paints itself in from the left when it first shows.
+/// What is left of today's allowance as a fine line in the ring's colors over a faint track:
+/// it reaches as far as what is left, and draws itself in from the left when it first shows.
 struct InkAllowanceStroke: View {
     /// What is left, 0...1.
     let remaining: Double
-    /// Nearly used up: the stroke takes a deeper tone.
+    /// Nearly used up: the line takes the overdue tone.
     var isLow = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -302,25 +211,25 @@ struct InkAllowanceStroke: View {
             ZStack(alignment: .leading) {
                 Capsule()
                     .fill(Theme.line)
-                    .frame(height: 1.5)
-                    .padding(.horizontal, 2)
+                    .frame(height: 3)
                 if remaining > 0 {
-                    InkStroke()
-                        .fill((isLow ? InkPaint.peach.rim : InkPaint.peach.fill).opacity(0.92))
-                        .overlay { InkStroke().stroke(InkPaint.peach.rim.opacity(0.5), lineWidth: 1) }
-                        // Never thinner than a dab, so a little left still shows.
-                        .frame(width: strokeWidth(in: width))
+                    Capsule()
+                        .fill(isLow
+                              ? AnyShapeStyle(Theme.overdue)
+                              : AnyShapeStyle(LinearGradient(colors: AssistantRing.paintColors, startPoint: .leading, endPoint: .trailing)))
+                        // The colors run along the whole track, so a short line shows where it is.
+                        .frame(width: width, height: 3)
                         .mask(alignment: .leading) {
-                            Rectangle().frame(width: strokeWidth(in: width) * painted)
+                            Capsule().frame(width: strokeWidth(in: width) * painted, height: 3)
                         }
                 }
             }
             .frame(maxHeight: .infinity)
         }
-        .frame(height: 18)
+        .frame(height: 12)
         .animation(reduceMotion ? nil : Theme.Motion.gentle, value: remaining)
         .onAppear {
-            // The brush crosses the stroke once, after the sheet settles.
+            // The line crosses once, after the sheet settles.
             if reduceMotion {
                 painted = 1
             } else {
@@ -331,6 +240,6 @@ struct InkAllowanceStroke: View {
     }
 
     private func strokeWidth(in width: CGFloat) -> CGFloat {
-        min(width, max(14, width * remaining))
+        min(width, max(6, width * remaining))
     }
 }

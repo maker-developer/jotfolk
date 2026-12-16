@@ -164,8 +164,12 @@ struct AssistantPanel: View {
             .padding(.bottom, Theme.Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(Theme.Motion.standard, value: assistant.messages.count)
+            // Another conversation comes in softly, the old one dissolving out of focus.
+            .id(assistant.conversationID)
+            .transition(AnyTransition(.blurReplace).jfMotion())
         }
         .scrollPosition($scrollPosition)
+        .animation(Theme.Motion.standard, value: assistant.conversationID)
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         // A conversation opens on its newest words; the empty page opens on its greeting.
@@ -255,6 +259,13 @@ struct AssistantPanel: View {
         .sheet(isPresented: $isShowingDetails) {
             JotDetailsSheet()
         }
+        // Screenshots of the details: -details.
+        .task {
+            if style == .screen, ProcessInfo.processInfo.arguments.contains("-details") {
+                try? await Task.sleep(for: .milliseconds(600))
+                isShowingDetails = true
+            }
+        }
         // Presented from the panel itself, not from inside the bar, so they always open.
         .sheet(isPresented: $isEnteringOpenAIKey) {
             OpenAIKeySheet(models: $openAIModels, choice: $modelChoice)
@@ -298,7 +309,17 @@ struct AssistantPanel: View {
             if new > old { Sounds.play(.create) }
         }
         // Another conversation: nothing of this one is being edited any more.
-        .onChange(of: assistant.conversationID) { editingID = nil }
+        .onChange(of: assistant.conversationID) {
+            editingID = nil
+            // Another conversation opens on its newest words, like the first one did.
+            isFollowing = true
+            Task {
+                await Task.yield()
+                scrollToLatest()
+            }
+        }
+        // A light tap in the hand when an answer is done.
+        .jfFeedback(.jfSelect, trigger: assistant.isThinking) { wasThinking, isThinking in wasThinking && !isThinking }
         // A page Jot moved to the Trash can't stay open.
         .onChange(of: assistant.trashedPages) { _, ids in
             if !ids.isEmpty { appModel.leave(pageIDs: ids) }
