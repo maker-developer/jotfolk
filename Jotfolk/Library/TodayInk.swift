@@ -14,7 +14,7 @@ struct TodayInk: View {
 extension InkScene {
     static let day: InkScene = {
         // The calendar, five degrees to the left about its middle.
-        let tilt = turn(-5, about: CGPoint(x: 160, y: 126))
+        let tilt = inkTurn(-5, about: CGPoint(x: 160, y: 126))
         var calendar = Path()
         calendar.addRoundedRect(in: CGRect(x: 108, y: 60, width: 104, height: 136), cornerSize: CGSize(width: 9, height: 9), style: .continuous)
         // The band at the top and its two rings.
@@ -70,14 +70,14 @@ extension InkScene {
             grid: CGSize(width: 320, height: 240),
             patches: [
                 Patch(paint: .sage,
-                      base: blob(CGPoint(x: 162, y: 144), 46, 34, wobble),
-                      inner: blob(CGPoint(x: 158, y: 140), 26, 18, calm)),
+                      base: inkBlob(CGPoint(x: 162, y: 144), 46, 34, wobble),
+                      inner: inkBlob(CGPoint(x: 158, y: 140), 26, 18, calm)),
                 Patch(paint: .honey,
-                      base: blob(CGPoint(x: 256, y: 74), 25, 23, calm),
-                      inner: blob(CGPoint(x: 254, y: 72), 13, 12, wobble)),
+                      base: inkBlob(CGPoint(x: 256, y: 74), 25, 23, calm),
+                      inner: inkBlob(CGPoint(x: 254, y: 72), 13, 12, wobble)),
                 Patch(paint: .sky,
-                      base: blob(CGPoint(x: 72, y: 186), 20, 22, wobble),
-                      inner: blob(CGPoint(x: 72, y: 184), 10, 11, calm)),
+                      base: inkBlob(CGPoint(x: 72, y: 186), 20, 22, wobble),
+                      inner: inkBlob(CGPoint(x: 72, y: 184), 10, 11, calm)),
             ],
             lines: path,
             dashed: unwritten.applying(tilt)
@@ -85,9 +85,9 @@ extension InkScene {
     }()
 }
 
-/// A patch of paint: an ellipse whose edge wanders by the given amounts, smoothed through the
-/// midpoints so it never shows a corner.
-private func blob(_ center: CGPoint, _ rx: CGFloat, _ ry: CGFloat, _ wobble: [CGFloat]) -> Path {
+/// A patch of paint for an `InkScene`: an ellipse whose edge wanders by the given amounts,
+/// smoothed through the midpoints so it never shows a corner.
+func inkBlob(_ center: CGPoint, _ rx: CGFloat, _ ry: CGFloat, _ wobble: [CGFloat]) -> Path {
     let count = wobble.count
     let points = (0..<count).map { index -> CGPoint in
         let angle = CGFloat(index) / CGFloat(count) * 2 * .pi
@@ -104,7 +104,8 @@ private func blob(_ center: CGPoint, _ rx: CGFloat, _ ry: CGFloat, _ wobble: [CG
     return path
 }
 
-private func turn(_ degrees: CGFloat, about center: CGPoint) -> CGAffineTransform {
+/// A turn of `degrees` (to the right when positive, as on screen) about `center`.
+func inkTurn(_ degrees: CGFloat, about center: CGPoint) -> CGAffineTransform {
     CGAffineTransform(translationX: center.x, y: center.y)
         .rotated(by: degrees * .pi / 180)
         .translatedBy(x: -center.x, y: -center.y)

@@ -1,16 +1,15 @@
 import SwiftUI
 import JotfolkDesign
 
-// The watercolor touch of the bars at the top of screens and of the bell's sheet
-// (`NotificationsView`), in the same paints as the tab bar, Jot's Details and Account's
-// screens (`InkPaint`, `AccountInk`, `InkBlob`):
+// The bell at the top of Home and the pieces of its sheet (`NotificationsView`), in the quiet
+// style of Pages, Today and Account:
 //
-// - The bell swings from its top when tapped. When something new comes in, a drop of peach
-//   falls beside it, squashes and settles, in place of the red dot. No number: VoiceOver still
-//   hears how many.
-// - The + turns a quarter with a little bounce and leaves a patch of paint that opens and dries.
-// - In the sheet, each line wears its icon on a patch of paint; what is still unread blooms in
-//   and its icon is drawn stroke by stroke.
+// - The bell is Apple's own, with its badge when something is new; it wiggles when tapped or
+//   when something comes in. No number: VoiceOver still hears how many.
+// - In the sheet, lines sit straight on the white page under plain gray headings. What someone
+//   did shows who did it (their initials, with a small symbol for what), and blooms in while
+//   unread; a reminder shows its bell or alarm on paper. Tasks can be checked off right there.
+// - With nothing new, a sleeping bell in ink and watercolor.
 //
 // Drawn with SwiftUI shapes, so they work on iPhone, iPad and Mac and follow light and dark
 // mode. With Reduce Motion everything is simply there, at rest.
@@ -47,81 +46,6 @@ struct InkBellButton: View {
             drops += 1
             rings += 1
         }
-    }
-}
-
-/// The patch of honey under the bell, as the tab bar paints its open icon: uneven paint a
-/// little off the lines, a rim where it dried and a darker pool off center.
-private struct BellPaint: View {
-    var body: some View {
-        let paint = InkPaint.honey
-        ZStack {
-            InkBlob(variant: 1)
-                .fill(paint.fill.opacity(0.92))
-            InkBlob(variant: 1)
-                .stroke(paint.rim.opacity(0.55), lineWidth: 0.9)
-            InkBlob(variant: 2)
-                .fill(paint.rim.opacity(0.18))
-                .frame(width: Theme.Icon.l * 0.34, height: Theme.Icon.l * 0.3)
-                .offset(x: -Theme.Icon.l * 0.06, y: -Theme.Icon.l * 0.05)
-        }
-        // The bell's body sits a little low in its square, so the paint does too.
-        .frame(width: Theme.Icon.l * 0.66, height: Theme.Icon.l * 0.6)
-        .offset(x: Theme.Icon.l * 0.02, y: Theme.Icon.l * 0.06)
-        .accessibilityHidden(true)
-    }
-}
-
-/// The drop beside the bell: a small patch of peach with its dried rim. Each time `trigger`
-/// changes it falls from above, squashes flat as it lands and settles.
-private struct NewsDrop: View {
-    let trigger: Int
-
-    private struct Fall {
-        var y: CGFloat = 0
-        var scaleX: CGFloat = 1
-        var scaleY: CGFloat = 1
-        var opacity: Double = 1
-    }
-
-    var body: some View {
-        ZStack {
-            InkBlob(variant: 0)
-                .fill(InkPaint.peach.fill)
-            InkBlob(variant: 0)
-                .stroke(InkPaint.peach.rim, lineWidth: 1)
-        }
-        .frame(width: 9, height: 9)
-        .keyframeAnimator(initialValue: Fall(), trigger: trigger) { drop, fall in
-            drop
-                .scaleEffect(x: fall.scaleX, y: fall.scaleY, anchor: .bottom)
-                .offset(y: fall.y)
-                .opacity(fall.opacity)
-        } keyframes: { _ in
-            KeyframeTrack(\.y) {
-                CubicKeyframe(-10, duration: 0.001)
-                CubicKeyframe(0, duration: 0.22)
-            }
-            KeyframeTrack(\.scaleX) {
-                CubicKeyframe(0.5, duration: 0.001)
-                CubicKeyframe(0.6, duration: 0.2)
-                CubicKeyframe(1.35, duration: 0.09)
-                CubicKeyframe(0.9, duration: 0.11)
-                SpringKeyframe(1, duration: 0.2)
-            }
-            KeyframeTrack(\.scaleY) {
-                CubicKeyframe(1.35, duration: 0.001)
-                CubicKeyframe(1.25, duration: 0.2)
-                CubicKeyframe(0.7, duration: 0.09)
-                CubicKeyframe(1.1, duration: 0.11)
-                SpringKeyframe(1, duration: 0.2)
-            }
-            KeyframeTrack(\.opacity) {
-                LinearKeyframe(0, duration: 0.001)
-                LinearKeyframe(1, duration: 0.12)
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
 
@@ -164,146 +88,84 @@ struct InkPlusButton: View {
     }
 }
 
-// MARK: - The sheet's paints
-
-extension AccountInk {
-    /// A deep shade of the paint, for an icon drawn on a patch of it.
-    var noticeDeep: Color {
-        switch self {
-        case .honey: Color.dynamic(light: 0x6B4B12, dark: 0xFBEBC8)
-        case .sage: Color.dynamic(light: 0x2F5E33, dark: 0xE8F5E4)
-        case .sky: Color.dynamic(light: 0x1F3F7A, dark: 0xE3ECFC)
-        case .peach: Color.dynamic(light: 0x7A3F14, dark: 0xFBE3CF)
-        case .rose: Color.dynamic(light: 0x7A2E3B, dark: 0xFBE0E5)
-        case .lavender: Color.dynamic(light: 0x3E2F7A, dark: 0xECE7FC)
-        case .mist: Color.dynamic(light: 0x4A463E, dark: 0xF0EDE6)
-        }
-    }
-}
+// MARK: - The sheet's lines
 
 enum NoticeMetrics {
-    static let badge: CGFloat = 36
-    static let horizontal: CGFloat = Theme.Space.m + Theme.Space.xxs
-    /// Where a line's words start: past the padding, the badge and the space after it.
-    static var textInset: CGFloat { horizontal + badge + Theme.Space.m }
+    /// The icon's column, as wide as the checkboxes and icons of Today and Account, so every
+    /// line's words start on the same edge.
+    static let icon: CGFloat = 30
 }
 
-// MARK: - Badge
+/// What a line wears on its left: an outline Apple symbol on paper, or the initials of the
+/// person who did something with a small symbol for what they did.
+enum NoticeMark {
+    case symbol(String)
+    case person(name: String, symbol: String)
+}
 
-/// A line's icon on a patch of paint. Unread lines bloom in past their size and settle, and
-/// their icon is drawn stroke by stroke; lines already read wear a paler wash.
-struct NoticeBadge: View {
-    let ink: AccountInk
-    let glyph: Glyph
-    var variant = 0
-    var isQuiet = false
+/// A line's icon. Unread lines bloom in past their size and settle, and their symbol draws in.
+struct NoticeIcon: View {
+    let mark: NoticeMark
+    var isFresh = false
 
     @State private var bloom: CGFloat
-    @State private var drawsIcon: Bool
+    @State private var drawn: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(_ ink: AccountInk, glyph: Glyph, variant: Int = 0, isQuiet: Bool = false, isFresh: Bool = false) {
-        self.ink = ink
-        self.glyph = glyph
-        self.variant = variant
-        self.isQuiet = isQuiet
+    init(_ mark: NoticeMark, isFresh: Bool = false) {
+        self.mark = mark
+        self.isFresh = isFresh
         _bloom = State(initialValue: isFresh ? 0 : 1)
-        _drawsIcon = State(initialValue: isFresh)
+        _drawn = State(initialValue: !isFresh)
     }
 
     var body: some View {
-        let strength = isQuiet ? 0.45 : 1
-        ZStack {
-            InkBlob(variant: variant)
-                .fill(ink.paint.opacity(0.92 * strength))
-            InkBlob(variant: variant)
-                .stroke(ink.rim.opacity(0.5 * strength), lineWidth: 1.1)
-            NoticePool()
-                .fill(ink.rim.opacity(0.18 * strength))
-            Group {
-                if drawsIcon, !reduceMotion {
-                    InkGlyph(glyph, size: NoticeMetrics.badge * 0.48, weight: 1.8, delay: 0.16)
-                } else {
-                    GlyphIcon(glyph, size: NoticeMetrics.badge * 0.48, weight: 1.8)
-                }
+        Group {
+            switch mark {
+            case .symbol(let name):
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(Theme.paper)
+                    .overlay {
+                        Image(systemName: name)
+                            .font(.system(size: 14))
+                            .foregroundStyle(Theme.ink2)
+                            .symbolEffect(.drawOn, isActive: !drawn)
+                    }
+            case .person(let name, let symbol):
+                AccountAvatar(name: name, size: NoticeMetrics.icon)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: symbol)
+                            .font(.system(size: 8, weight: .semibold))
+                            .foregroundStyle(Theme.ink2)
+                            .symbolEffect(.drawOn, isActive: !drawn)
+                            .frame(width: 15, height: 15)
+                            .background(Theme.paper, in: .circle)
+                            .overlay { Circle().strokeBorder(Theme.page, lineWidth: 1.5) }
+                            .offset(x: 4, y: 3)
+                    }
             }
-            .foregroundStyle(ink.noticeDeep)
         }
-        .frame(width: NoticeMetrics.badge, height: NoticeMetrics.badge)
-        .scaleEffect(0.35 + 0.65 * bloom)
+        .frame(width: NoticeMetrics.icon, height: NoticeMetrics.icon)
+        .scaleEffect(0.5 + 0.5 * bloom)
         .opacity(Double(min(1, bloom * 1.6)))
         .onAppear {
             guard bloom < 1 else { return }
             if reduceMotion {
                 bloom = 1
+                drawn = true
             } else {
                 withAnimation(Theme.Motion.lively.delay(0.08)) { bloom = 1 }
+                withAnimation(.easeOut(duration: 0.5).delay(0.2)) { drawn = true }
             }
         }
         .accessibilityHidden(true)
     }
 }
 
-/// The darker pool off center that makes the paint uneven.
-private struct NoticePool: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: rect.minX + x * rect.width / 100, y: rect.minY + y * rect.height / 100)
-        }
-        path.move(to: p(36, 28))
-        path.addCurve(to: p(65, 41), control1: p(48, 21), control2: p(63, 27))
-        path.addCurve(to: p(43, 61), control1: p(67, 54), control2: p(55, 63))
-        path.addCurve(to: p(36, 28), control1: p(31, 59), control2: p(26, 37))
-        path.closeSubpath()
-        return path
-    }
-}
-
-// MARK: - Group
-
-/// Lines under a small label, on one paper card, with a hairline between them that starts
-/// where the words do.
-struct NoticeGroup<Content: View>: View {
-    private let title: LocalizedStringKey?
-    private let content: Content
-
-    init(_ title: LocalizedStringKey? = nil, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            if let title {
-                SectionLabel(title)
-                    .padding(.leading, Theme.Space.xs)
-            }
-            VStack(spacing: 0) {
-                Group(subviews: content) { rows in
-                    ForEach(rows) { row in
-                        row
-                        if row.id != rows.last?.id {
-                            Rectangle()
-                                .fill(Theme.line)
-                                .frame(height: 0.5)
-                                .padding(.leading, NoticeMetrics.textInset)
-                        }
-                    }
-                }
-            }
-            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
-        }
-    }
-}
-
-// MARK: - Line
-
-/// One line of the bell's sheet: the badge, what happened, a quieter line under it, and when
-/// at the end. Unread lines are set a little firmer and keep a small drop of peach under the
-/// time.
+/// One line of the bell's sheet: the icon, what happened, a quieter line under it, and when at
+/// the end. Unread lines are set a little firmer and keep a small dot of the accent.
 struct NoticeRow: View {
-    let badge: NoticeBadge
+    let icon: NoticeIcon
     let title: String
     var subtitle: String?
     var when: String?
@@ -312,9 +174,9 @@ struct NoticeRow: View {
     var isUnread = false
 
     var body: some View {
-        HStack(spacing: Theme.Space.m) {
-            badge
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .center, spacing: Theme.Space.m) {
+            icon
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(verbatim: title)
                     .font(isUnread ? Font.jfBody.weight(.semibold) : Font.jfBody)
                     .foregroundStyle(Theme.ink)
@@ -322,7 +184,7 @@ struct NoticeRow: View {
                     .multilineTextAlignment(.leading)
                 if let subtitle, !subtitle.isEmpty {
                     Text(verbatim: subtitle)
-                        .font(.footnote)
+                        .font(.jfLabel)
                         .foregroundStyle(Theme.graphite)
                         .lineLimit(1)
                 }
@@ -331,31 +193,29 @@ struct NoticeRow: View {
             VStack(alignment: .trailing, spacing: Theme.Space.xs) {
                 if let when {
                     Text(verbatim: when)
-                        .font(.caption)
+                        .font(.jfLabel)
                         .foregroundStyle(whenColor)
                         .monospacedDigit()
                         .lineLimit(1)
                 }
                 if let time {
                     Text(verbatim: time)
-                        .font(.caption)
-                        .foregroundStyle(Theme.graphite)
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.accent)
                         .monospacedDigit()
                         .lineLimit(1)
                 }
                 if isUnread {
-                    InkBlob(variant: 1)
-                        .fill(InkPaint.peach.fill)
-                        .overlay { InkBlob(variant: 1).stroke(InkPaint.peach.rim, lineWidth: 1) }
-                        .frame(width: 8, height: 8)
+                    Circle()
+                        .fill(Theme.accent)
+                        .frame(width: 7, height: 7)
                         .accessibilityHidden(true)
                 }
             }
             .fixedSize()
         }
-        .padding(.horizontal, NoticeMetrics.horizontal)
-        .padding(.vertical, Theme.Space.row)
-        .frame(minHeight: 60)
+        .padding(.vertical, Theme.Space.s)
+        .frame(minHeight: 52)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
@@ -363,47 +223,110 @@ struct NoticeRow: View {
 
 // MARK: - Turn on notifications
 
-/// Shown while notifications are off: the bell on its patch and one line that opens Settings.
-struct NoticePermissionCard: View {
+/// Shown while notifications are off: a quiet line with the bell crossed out and a way to Settings.
+struct NoticePermissionRow: View {
     var body: some View {
         HStack(spacing: Theme.Space.m) {
-            NoticeBadge(.peach, glyph: .bellClassic, variant: 2)
+            NoticeIcon(.symbol("bell.slash"))
             Text("Turn on notifications to get reminders on time")
                 .font(.jfBody)
                 .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: Theme.Space.s)
-            GlyphIcon(.chevronRight, size: Theme.Icon.s)
-                .foregroundStyle(Theme.graphite.opacity(0.6))
+            Text("Turn On")
+                .font(.jfBody.weight(.semibold))
+                .foregroundStyle(Theme.accent)
         }
-        .padding(.horizontal, NoticeMetrics.horizontal)
-        .padding(.vertical, Theme.Space.m)
-        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+        .padding(.vertical, Theme.Space.s)
         .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
 }
 
 // MARK: - Nothing new
 
-/// Nothing new: the bell colored in with a drop of honey, a title and one line.
+/// Nothing new: a bell asleep on the ground, in ink and watercolor, a title and one line.
 struct NoticeEmptyState: View {
     var body: some View {
-        VStack(spacing: Theme.Space.m) {
-            InkMark(.honey, glyph: .bellClassic, size: 56)
-                .padding(.bottom, Theme.Space.s)
-            Text("No New Notifications")
+        VStack(spacing: Theme.Space.s) {
+            InkSceneView(scene: .sleepingBell, width: 230)
+                .padding(.bottom, Theme.Space.xs)
+            Text("You're all caught up")
                 .font(.jfHeading3)
                 .foregroundStyle(Theme.ink)
-            Text("Reminders, to-dos that are due and new templates will show up here.")
+            Text("Reminders, to-dos that are due and what people do in shared pages will show up here.")
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 280)
+                .frame(maxWidth: 290)
         }
-        .padding(.horizontal, Theme.Space.xxl)
+        .padding(.horizontal, Theme.Space.xl)
         .padding(.bottom, Theme.Space.xxxl)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .jfArrival(0)
         .accessibilityElement(children: .combine)
     }
+}
+
+extension InkScene {
+    /// A bell tipped over and asleep, its "z z z" rising, on the ground with a few specks.
+    static let sleepingBell: InkScene = {
+        let tilt = inkTurn(-10, about: CGPoint(x: 150, y: 128))
+        var bell = Path()
+        // The knob on top.
+        bell.addEllipse(in: CGRect(x: 144, y: 46, width: 12, height: 12))
+        // The body, flaring at its mouth.
+        bell.move(to: CGPoint(x: 150, y: 60))
+        bell.addCurve(to: CGPoint(x: 186, y: 104), control1: CGPoint(x: 172, y: 60), control2: CGPoint(x: 186, y: 80))
+        bell.addLine(to: CGPoint(x: 188, y: 140))
+        bell.addCurve(to: CGPoint(x: 204, y: 162), control1: CGPoint(x: 189, y: 152), control2: CGPoint(x: 196, y: 158))
+        bell.addLine(to: CGPoint(x: 96, y: 162))
+        bell.addCurve(to: CGPoint(x: 112, y: 140), control1: CGPoint(x: 104, y: 158), control2: CGPoint(x: 111, y: 152))
+        bell.addLine(to: CGPoint(x: 114, y: 104))
+        bell.addCurve(to: CGPoint(x: 150, y: 60), control1: CGPoint(x: 114, y: 80), control2: CGPoint(x: 128, y: 60))
+        bell.closeSubpath()
+        // The clapper under its mouth, and a line of shine on the side.
+        bell.move(to: CGPoint(x: 140, y: 163))
+        bell.addCurve(to: CGPoint(x: 160, y: 163), control1: CGPoint(x: 140, y: 177), control2: CGPoint(x: 160, y: 177))
+        bell.move(to: CGPoint(x: 126, y: 92))
+        bell.addCurve(to: CGPoint(x: 124, y: 120), control1: CGPoint(x: 123, y: 100), control2: CGPoint(x: 123, y: 110))
+
+        var path = Path()
+        // The ground.
+        path.move(to: CGPoint(x: 44, y: 196))
+        path.addCurve(to: CGPoint(x: 282, y: 195), control1: CGPoint(x: 120, y: 194), control2: CGPoint(x: 210, y: 197))
+        // Three z's, rising and shrinking.
+        for (x, y, size) in [(206.0, 92.0, 16.0), (230.0, 64.0, 12.0), (250.0, 42.0, 9.0)] {
+            path.move(to: CGPoint(x: x, y: y))
+            path.addLine(to: CGPoint(x: x + size, y: y))
+            path.addLine(to: CGPoint(x: x, y: y + size))
+            path.addLine(to: CGPoint(x: x + size, y: y + size))
+        }
+        // Specks.
+        path.move(to: CGPoint(x: 72, y: 82))
+        path.addLine(to: CGPoint(x: 72, y: 94))
+        path.move(to: CGPoint(x: 66, y: 88))
+        path.addLine(to: CGPoint(x: 78, y: 88))
+        path.addEllipse(in: CGRect(x: 80.5, y: 140.5, width: 7, height: 7))
+        path.addPath(bell.applying(tilt))
+
+        let wobble: [CGFloat] = [0.06, -0.07, 0.08, -0.04, 0.05, 0.09, -0.06, 0.03, -0.08, 0.04]
+        let calm: [CGFloat] = [-0.05, 0.05, -0.03, 0.07, -0.06, 0.03, 0.08, -0.04, 0.02, -0.07]
+        return InkScene(
+            grid: CGSize(width: 320, height: 240),
+            patches: [
+                Patch(paint: .honey,
+                      base: inkBlob(CGPoint(x: 148, y: 120), 44, 38, wobble),
+                      inner: inkBlob(CGPoint(x: 144, y: 116), 24, 20, calm)),
+                Patch(paint: .sky,
+                      base: inkBlob(CGPoint(x: 230, y: 70), 26, 22, calm),
+                      inner: inkBlob(CGPoint(x: 232, y: 68), 13, 11, wobble)),
+                Patch(paint: .peach,
+                      base: inkBlob(CGPoint(x: 80, y: 140), 13, 12, wobble),
+                      inner: inkBlob(CGPoint(x: 80, y: 140), 6, 6, calm)),
+            ],
+            lines: path
+        )
+    }()
 }
