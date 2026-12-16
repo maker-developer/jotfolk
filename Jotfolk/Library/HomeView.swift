@@ -4,13 +4,22 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// Home: a greeting, recent pages and favorites, in the same quiet style as Pages and the
-/// assistant's drawer. On iPad and Mac a glass jot field sits under the greeting and ✦ opens Jot
-/// beside it; on iPhone Jot has its own tab. New pages start from + (the tab bar's on iPhone,
-/// the toolbar's on iPad and Mac), so Home doesn't repeat it.
+/// Home: the greeting under the large title, a glance at today, the recent pages and the
+/// favorites, in the same quiet style as Pages, Today and the assistant's drawer.
+///
+/// - Today: the day's progress and the next few tasks, to check off right here; its title goes
+///   to Today.
+/// - Recent: each page as a small sheet of paper, the page in miniature; the page grows out of
+///   its sheet when opened. The title goes to Pages (iPhone).
+/// - Favorites: rows, as in Pages.
+///
+/// A long press on any page shows it first, with the same menu as Pages. On iPad and Mac a
+/// glass jot field sits under the greeting and the assistant opens beside it; on iPhone it has
+/// its own tab. New pages start from + (the tab bar's on iPhone, the toolbar's on iPad and Mac).
 struct HomeView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
@@ -25,6 +34,14 @@ struct HomeView: View {
     @AppStorage("account.name") private var accountName = ""
     @Query(filter: #Predicate<Block> { $0.typeRaw == "todo" && $0.isChecked == false })
     private var openTodos: [Block]
+    @Query(filter: #Predicate<Block> { $0.typeRaw == "todo" })
+    private var todos: [Block]
+    @State private var today = DueDay.today()
+    /// Tasks checked here, which stay crossed out until Home is left, so the check is seen.
+    @State private var justDone: Set<UUID> = []
+    @State private var renaming: Page?
+    @State private var renameDraft = ""
+    @State private var moving: Page?
 
     private var documents: [Page] {
         pages.filter { $0.kind != .row }
@@ -48,25 +65,21 @@ struct HomeView: View {
     }
 
     var body: some View {
+        let glance = glance
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                // The greeting reads as the title's subtitle; Today shows the date.
-                Text(verbatim: HomeGreeting.line(name: accountName))
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-                    .padding(.top, -Theme.Space.s)
-                    .padding(.bottom, -Theme.Space.m)
-                    .jfArrival(0)
-
                 if !appModel.usesTabs {
                     jotField
-                        .jfArrival(1)
+                        .jfArrival(0)
                 }
 
                 if documents.isEmpty {
                     emptyState
                 }
 
+                if glance.total > 0 || !glance.items.isEmpty {
+                    todaySection(glance)
+                }
                 if !recents.isEmpty {
                     recentSection
                 }
@@ -85,6 +98,11 @@ struct HomeView: View {
         .scrollIndicators(.hidden)
         .background(Theme.page)
         .navigationTitle("Home")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.large)
+        #endif
+        // The greeting under the title, as Today shows its date and Pages its count.
+        .navigationSubtitle(Text(verbatim: HomeGreeting.line(name: accountName)))
         .toolbar {
             // iPhone: the account at the top left. iPad and Mac keep it at the foot of the sidebar.
             if appModel.usesTabs {
@@ -130,6 +148,22 @@ struct HomeView: View {
         .sheet(isPresented: $showsAccount) {
             AccountView().presentationBackground(Theme.page)
         }
+        .alert("Rename Page", isPresented: isRenaming) {
+            TextField("Untitled", text: $renameDraft)
+            Button("Rename") {
+                if let renaming { repository.rename(renaming, to: renameDraft) }
+                renaming = nil
+            }
+            Button("Cancel", role: .cancel) { renaming = nil }
+        }
+        .sheet(item: $moving) { page in
+            MovePageSheet(page: page)
+        }
+        .onAppear { today = .today() }
+        .onDisappear { justDone = [] }
+        .onChange(of: scenePhase) {
+            if scenePhase == .active { today = .today() }
+        }
         // Opening a page from a sheet closes it, so the page is in front.
         .onChange(of: appModel.homePath) {
             showsNotifications = false
@@ -141,12 +175,12 @@ struct HomeView: View {
         }
     }
 
-
     // MARK: - Jot
 
     private var jotField: some View {
         HStack(spacing: Theme.Space.m) {
-            GlyphIcon(.pencil, size: Theme.Icon.m)
+            Image(systemName: "square.and.pencil")
+                .font(.body)
                 .foregroundStyle(Theme.graphite)
             TextField("Jot something down…", text: $jotText)
                 .textFieldStyle(.plain)
@@ -155,16 +189,19 @@ struct HomeView: View {
                 .submitLabel(.done)
             if !jotText.isEmpty {
                 Button(action: jot) {
-                    GlyphIcon(.arrowRight, size: Theme.Icon.m)
+                    Image(systemName: "arrow.up.circle")
+                        .font(.title3)
                 }
                 .buttonStyle(.pressable)
                 .foregroundStyle(Theme.accent)
                 .accessibilityLabel(Text("Save"))
+                .transition(.scale(scale: 0.6).combined(with: .opacity))
             }
         }
         .padding(.horizontal, Theme.Space.l)
         .frame(height: 48)
         .glassEffect(.regular.interactive(), in: .capsule)
+        .animation(Theme.Motion.quick, value: jotText.isEmpty)
     }
 
     private func jot() {
@@ -174,33 +211,131 @@ struct HomeView: View {
         jotText = ""
     }
 
-    // MARK: - Sections
+    // MARK: - Today
 
-    private var recentSection: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack(alignment: .firstTextBaseline) {
-                PagesSectionLabel("Recent")
-                Spacer(minLength: Theme.Space.s)
-                // iPad and Mac show every page in the sidebar already.
-                if appModel.usesTabs {
-                    Button("See All") { appModel.tab = .pages }
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.graphite)
-                        .buttonStyle(.pressable)
+    struct GlanceItem: Identifiable {
+        let block: Block
+        let page: Page
+        let due: DueDay
+        var id: UUID { block.uuid }
+    }
+
+    /// Late and today's open tasks (and those just checked here), the first three of them, how
+    /// many more there are, and how many of today's are done.
+    private var glance: (items: [GlanceItem], more: Int, done: Int, total: Int) {
+        var shown: [GlanceItem] = []
+        var done = 0
+        var total = 0
+        for block in todos {
+            guard let page = block.page, page.trashedAt == nil, let due = block.dueDay else { continue }
+            if due == today {
+                total += 1
+                if block.isChecked { done += 1 }
+            }
+            guard due <= today else { continue }
+            if !block.isChecked || justDone.contains(block.uuid) {
+                shown.append(GlanceItem(block: block, page: page, due: due))
+            }
+        }
+        // The same order as Today: late first, then by page and place on it.
+        shown.sort { a, b in
+            (a.due, a.page.displayTitle, a.block.sortKey) < (b.due, b.page.displayTitle, b.block.sortKey)
+        }
+        let limit = 3
+        return (Array(shown.prefix(limit)), max(0, shown.count - limit), done, total)
+    }
+
+    private func todaySection(_ glance: (items: [GlanceItem], more: Int, done: Int, total: Int)) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            HomeSectionTitle("Today", action: { appModel.go(to: .today) }) {
+                if glance.total > 0 {
+                    DayTally(done: glance.done, total: glance.total)
                 }
             }
-            .jfArrival(4)
+            .jfArrival(1)
+            if glance.items.isEmpty {
+                Text("All done for today")
+                    .font(.jfSecondary)
+                    .foregroundStyle(Theme.graphite)
+                    .padding(.vertical, Theme.Space.s)
+                    .jfArrival(2)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(glance.items.enumerated()), id: \.element.id) { index, item in
+                        glanceRow(item)
+                            .jfArrival(2 + index)
+                    }
+                }
+                if glance.more > 0 {
+                    Button { appModel.go(to: .today) } label: {
+                        Text("\(glance.more) more in Today")
+                            .font(.jfLabel)
+                            .foregroundStyle(Theme.graphite)
+                            .padding(.leading, TodayRowMetrics.lead + Theme.Space.m)
+                            .padding(.vertical, Theme.Space.xs)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .jfArrival(5)
+                }
+            }
+        }
+        .animation(Theme.Motion.standard, value: glance.items.map(\.id))
+    }
+
+    private func glanceRow(_ item: GlanceItem) -> some View {
+        TodayTaskRow(
+            block: item.block,
+            page: item.page,
+            due: item.due,
+            today: today,
+            showsDay: item.due < today,
+            toggle: { toggle(item.block) }
+        )
+        .padding(.vertical, Theme.Space.s)
+        .onTapGesture { appModel.open(item.page) }
+        .contextMenu {
+            Button { toggle(item.block) } label: {
+                if item.block.isChecked {
+                    Label("Mark as not done", systemImage: "arrow.uturn.backward")
+                } else {
+                    Label("Mark as done", systemImage: "checkmark")
+                }
+            }
+            Divider()
+            Button { appModel.open(item.page) } label: { Label("Open", systemImage: "doc.text") }
+        } preview: {
+            TaskPeek(block: item.block, page: item.page, due: item.due, today: today)
+        }
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    private func toggle(_ block: Block) {
+        let wasOpen = DayProgress.isOpenToday(block, today: today)
+        if !block.isChecked { justDone.insert(block.uuid) }
+        withAnimation { repository.toggleDone(block, today: today) }
+        DayProgress.didToggle(block, wasOpenToday: wasOpen, today: today)
+        if block.reminderTime != nil { ReminderScheduler.shared.refreshSoon() }
+    }
+
+    // MARK: - Recent and favorites
+
+    private var recentSection: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            // iPad and Mac show every page in the sidebar already.
+            HomeSectionTitle("Recent", action: appModel.usesTabs ? { appModel.tab = .pages } : nil)
+                .jfArrival(4)
             ScrollView(.horizontal) {
-                LazyHStack(spacing: Theme.Space.m) {
+                LazyHStack(alignment: .top, spacing: Theme.Space.m + Theme.Space.xxs) {
                     ForEach(Array(recents.enumerated()), id: \.element.id) { index, page in
-                        let card = "recent-\(page.uuid)"
+                        let sheet = "recent-\(page.uuid)"
                         Button {
-                            open(page, from: card)
+                            open(page, from: sheet)
                         } label: {
-                            HomePageCard(page: page)
+                            HomePageThumb(page: page, zoomID: sheet)
                         }
                         .buttonStyle(.pressableCard)
-                        .pageZoomSource(card)
+                        .contextMenu { PageMenuItems(page: page, actions: actions) } preview: { PagePeek(page: page) }
                         .jfArrival(5 + index, rise: 14)
                     }
                 }
@@ -216,14 +351,10 @@ struct HomeView: View {
     /// Favorites as rows, like Pages and the drawer: each page's icon on paper and its title.
     private var favoritesSection: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            PagesSectionLabel("Favorites")
+            HomeSectionTitle("Favorites")
                 .jfArrival(6)
             VStack(spacing: 0) {
                 ForEach(Array(favorites.enumerated()), id: \.element.id) { index, page in
-                    if index > 0 {
-                        Divider()
-                            .padding(.leading, PagesRowMetrics.textInset(depth: 0))
-                    }
                     let row = "favorite-\(page.uuid)"
                     Button {
                         open(page, from: row)
@@ -233,13 +364,14 @@ struct HomeView: View {
                     }
                     .buttonStyle(.pressable)
                     .pageZoomSource(row)
+                    .contextMenu { PageMenuItems(page: page, actions: actions) } preview: { PagePeek(page: page) }
                     .jfArrival(7 + index)
                 }
             }
         }
     }
 
-    /// Opens a page; on iPhone it grows out of the card or row it was opened from.
+    /// Opens a page; on iPhone it grows out of the sheet or row it was opened from.
     private func open(_ page: Page, from source: String) {
         appModel.zoomSource = PageZoomSource(id: source, page: page.uuid)
         appModel.open(page)
@@ -273,6 +405,42 @@ struct HomeView: View {
         .padding(.vertical, Theme.Space.xl)
         .jfArrival(2)
     }
+
+    // MARK: - Page actions
+
+    private var repository: PageRepository { PageRepository(context: modelContext) }
+
+    /// The same menu as Pages: new subpage, rename, favorite, duplicate, move and trash.
+    private var actions: PageActions {
+        PageActions(
+            newSubpage: { parent in
+                let page = repository.createPage(parent: parent)
+                appModel.expandedPages.insert(parent.uuid)
+                appModel.open(page)
+            },
+            rename: { page in
+                renameDraft = page.title
+                renaming = page
+            },
+            toggleFavorite: { page in
+                withAnimation(Theme.Motion.quick) { repository.setFavorite(page, !page.isFavorite) }
+            },
+            move: { moving = $0 },
+            duplicate: { page in
+                let copy = repository.duplicate(page, title: String(localized: "\(page.displayTitle) (copy)"))
+                appModel.open(copy)
+            },
+            trash: { page in
+                appModel.leave(pageIDs: page.subtreeIDs)
+                Sounds.delete()
+                withAnimation { repository.trash(page) }
+            }
+        )
+    }
+
+    private var isRenaming: Binding<Bool> {
+        Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })
+    }
 }
 
 /// A small gray section title.
@@ -304,7 +472,8 @@ struct PageLine: View {
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
             Spacer(minLength: Theme.Space.s)
-            GlyphIcon(.chevronRight, size: Theme.Icon.xs)
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.graphite.opacity(0.5))
         }
         .padding(.vertical, Theme.Space.m)

@@ -12448,6 +12448,26 @@
           }
         }
       }
+    },
+    "All done for today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo hecho por hoy"
+          }
+        }
+      }
+    },
+    "%lld more in Today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld más en Hoy"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
