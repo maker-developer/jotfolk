@@ -61,6 +61,9 @@ struct AssistantPanel: View {
     @State private var afterglow: JotCat.Mood?
     @State private var afterglowTask: Task<Void, Never>?
     @FocusState private var isFieldFocused: Bool
+    /// The field's parts glide between its resting capsule and its open card, and the jump
+    /// button grows out of the field's glass.
+    @Namespace private var composerSpace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Jot dozes off when nothing happens for a while, and stretches awake when something does
     /// (or when you open it after a long time away).
@@ -96,8 +99,10 @@ struct AssistantPanel: View {
                         // field. No mark: the words and the choices are enough.
                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
                             JotGreeting(mood: catMood)
+                                .jfArrival(0)
                             suggestions
                             continueRow
+                                .jfArrival(6)
                         }
                         .frame(maxWidth: .infinity)
                         .containerRelativeFrame(.vertical, alignment: .center) { length, _ in length * 0.82 }
@@ -111,7 +116,14 @@ struct AssistantPanel: View {
                         }
                     }
                     .transition(.opacity)
-                    .onAppear { assistant.refreshSuggestions(context: modelContext) }
+                    .onAppear {
+                        assistant.refreshSuggestions(context: modelContext)
+                        // Screenshots of the open field: -draft "words".
+                        let arguments = ProcessInfo.processInfo.arguments
+                        if let index = arguments.firstIndex(of: "-draft"), index + 1 < arguments.count, draft.isEmpty {
+                            draft = arguments[index + 1]
+                        }
+                    }
                 } else {
                     ForEach(assistant.messages) { message in
                         MessageView(
@@ -161,15 +173,7 @@ struct AssistantPanel: View {
         // While following, the conversation stays pinned to its newest line as the answer grows,
         // natively and frame by frame, instead of chasing it with an animated scroll per word.
         .defaultScrollAnchor(isFollowing && !assistant.messages.isEmpty ? .bottom : nil, for: .sizeChanges)
-        // Inside the bars' safe area, so it sits just above the field and takes taps there.
-        .overlay(alignment: .bottom) {
-            if !isFollowing, !assistant.messages.isEmpty {
-                jumpToLatestButton
-                    .padding(.bottom, Theme.Space.s)
-                    .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity).jfMotion())
-            }
-        }
-        .animation(Theme.Motion.quick, value: isFollowing)
+        .animation(Theme.Motion.standard, value: isFollowing)
         // Both bars bring their own paper fade, so words melt away before they reach Jot or
         // the field, and nothing shows blurred behind them.
         // Full screen (iPhone) the system's bar holds the name and the menu; the side panel
@@ -197,7 +201,8 @@ struct AssistantPanel: View {
         // Full screen the system's bar brings its own soft edge, like every other screen.
         .scrollEdgeEffectHidden(style == .panel, for: .top)
         .scrollEdgeEffectStyle(.soft, for: .top)
-        .scrollEdgeEffectHidden(true, for: .bottom)
+        // The words soften as they pass under the field's glass, the system's own way.
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
         .onScrollGeometryChange(for: CGFloat.self) { geometry in
             max(0, -(geometry.contentOffset.y + geometry.contentInsets.top))
         } action: { _, distance in
@@ -748,26 +753,26 @@ struct AssistantPanel: View {
         attachments.contains { !$0.isReady && !$0.failed }
     }
 
-    /// One Liquid Glass bar. When Jot waits on something (options, a form, a permission or a
-    /// quiz) the bar grows upward and holds it above the field; its bottom edge and corners stay
-    /// put, so the field looks like it transforms rather than gaining a panel. The field stays
-    /// usable, so the person can always answer in their own words instead.
+    /// The field, in Liquid Glass, floating over the conversation: the words scroll under it
+    /// and soften. At rest it is one capsule (+, the words, the ink circle) lined up with the tab
+    /// bar under it; writing in it opens it into a card with the tools. When the assistant waits
+    /// on something (options, a form, a permission or a quiz) it grows upward and holds it.
     private var inputBar: some View {
-        glassBar
-        .padding(.top, Self.fadeHeight)
-        // Full screen the bar sits just above the home indicator, like other iPhone bars.
-        .padding(.bottom, style == .screen ? Theme.Space.xs : Theme.Space.m)
-        // Solid paper behind the field down to the screen's edge, with a short fade on top:
-        // words scrolling down melt away before they reach the field and never show under it.
-        .background {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom)
-                    .frame(height: Self.fadeHeight)
-                Theme.page
-            }
-            .ignoresSafeArea(edges: .bottom)
-            .allowsHitTesting(false)
+        GlassEffectContainer(spacing: Self.jumpGap / 2) {
+            glassBar
+                .overlay(alignment: .top) {
+                    // Scrolled up: a drop of the same glass rises out of the field.
+                    if !isFollowing, !assistant.messages.isEmpty {
+                        jumpToLatestButton
+                            .alignmentGuide(.top) { $0[.bottom] + Self.jumpGap }
+                            .transition(AnyTransition.scale(scale: 0.5, anchor: .bottom).combined(with: .opacity).jfMotion())
+                    }
+                }
         }
+        // Full screen its edges line up with the tab bar's, and it keeps a breath above it.
+        .padding(.horizontal, style == .screen ? Self.screenInset : Theme.Space.m)
+        .padding(.top, Theme.Space.s)
+        .padding(.bottom, style == .screen ? Theme.Space.s : Theme.Space.m)
     }
 
     private var glassBar: some View {
@@ -788,27 +793,39 @@ struct AssistantPanel: View {
             }
             field
         }
-        // Part of the page, not another layer floating over the tab bar's glass: a quiet well
-        // drawn with one hairline, no shadow and no glass of its own.
-        .background(Theme.card, in: .rect(cornerRadius: Self.barRadius, style: .continuous))
-        .clipShape(.rect(cornerRadius: Self.barRadius, style: .continuous))
+        // One piece of glass, milkier while it holds a question so its words stay easy to read.
+        // Nothing inside it is glass: its buttons are bare symbols and one ink circle.
+        .glassEffect(.regular.tint(Theme.page.opacity(assistant.openRequest == nil ? 0.35 : 0.8)).interactive(),
+                     in: .rect(cornerRadius: Self.barRadius, style: .continuous))
+        .glassEffectID("field", in: composerSpace)
+        // While the assistant works, the ring's watercolors go slowly round the edge.
         .overlay {
-            RoundedRectangle(cornerRadius: Self.barRadius, style: .continuous)
-                .strokeBorder(isFieldFocused ? Theme.ink.opacity(0.18) : Theme.line, lineWidth: 1)
+            if assistant.isThinking {
+                ThinkingEdge(radius: Self.barRadius)
+                    .transition(.opacity.animation(.easeInOut(duration: 0.5)))
+            }
         }
-        .animation(Theme.Motion.quick, value: isFieldFocused)
         .animation(Theme.Motion.standard, value: assistant.openRequest)
-        .padding(.horizontal, Theme.Space.m)
+        .animation(Theme.Motion.standard, value: isComposing)
+    }
+
+    /// Whether the field is open into its card: written in, holding something, or answering.
+    private var isComposing: Bool {
+        isFieldFocused || !draft.isEmpty || !attachments.isEmpty || editingID != nil
+            || assistant.openRequest != nil || dictation.state == .listening
     }
 
     /// The field's words, which change while Jot waits on something.
     private var fieldPrompt: LocalizedStringKey {
         switch assistant.openRequest {
-        case .question: "Or write your answer"
-        case .permission: "Or ask for something else"
-        case .quiz: "Or write to end the quiz"
-        case .review: "Or ask for something else"
-        case nil: "Ask, create or research anything…"
+        case .question: return "Or write your answer"
+        case .permission: return "Or ask for something else"
+        case .quiz: return "Or write to end the quiz"
+        case .review: return "Or ask for something else"
+        case nil:
+            // At rest, the page it will read is named right in the field.
+            if !isComposing, usesPage, let page = contextPage { return "Ask about “\(page.displayTitle)”" }
+            return "Ask anything"
         }
     }
 
@@ -824,8 +841,10 @@ struct AssistantPanel: View {
         return page
     }
 
-    /// The words on top; below them +, the model, quick actions, the page the assistant will
-    /// look at, and one ink circle that is the microphone, send or stop, as fits the moment.
+    /// At rest: +, the words and the ink circle on one line. Open: the words on top, and under
+    /// them +, the model, quick actions and the page it will read, with the ink circle at the
+    /// end. + and the circle glide between the two; the words never move out of their place,
+    /// so typing is never interrupted.
     private var field: some View {
         VStack(alignment: .leading, spacing: 0) {
             if editingID != nil {
@@ -846,33 +865,53 @@ struct AssistantPanel: View {
                 .padding(.top, Theme.Space.m)
                 .animation(Theme.Motion.standard, value: attachments)
             }
-            TextField(dictation.state == .listening ? "Listening…" : fieldPrompt, text: $draft, axis: .vertical)
-                .textFieldStyle(.plain)
-                .font(.jfBody)
-                .lineLimit(1...6)
-                .focused($isFieldFocused)
-                .onSubmit { send(draft) }
-                .padding(.horizontal, Theme.Space.l)
-                .padding(.top, Theme.Space.l)
-                .padding(.bottom, Theme.Space.m)
-
-            HStack(spacing: Theme.Space.s) {
-                addMenu
-                modelMenu
-                actionsMenu
-                if let page = contextPage, usesPage {
-                    pageChip(page)
-                        .transition(AnyTransition.scale(scale: 0.85, anchor: .leading).combined(with: .opacity).jfMotion())
+            HStack(alignment: .center, spacing: 0) {
+                if !isComposing {
+                    addMenu
+                        .matchedGeometryEffect(id: "add", in: composerSpace)
+                        .padding(.leading, Self.inset)
                 }
-                Spacer(minLength: 0)
-                primaryButton
+                TextField(dictation.state == .listening ? "Listening…" : fieldPrompt, text: $draft, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .font(.jfBody)
+                    .lineLimit(isComposing ? 1...6 : 1...1)
+                    .focused($isFieldFocused)
+                    .onSubmit { send(draft) }
+                    .padding(.horizontal, isComposing ? Theme.Space.l : Theme.Space.xs)
+                    .padding(.top, isComposing ? Theme.Space.l : 0)
+                    .padding(.bottom, isComposing ? Theme.Space.s : 0)
+                    .frame(minHeight: isComposing ? nil : Self.restHeight)
+                if !isComposing {
+                    primaryButton
+                        .matchedGeometryEffect(id: "primary", in: composerSpace)
+                        .padding(.trailing, Self.inset)
+                }
             }
-            .buttonStyle(.pressable)
-            .padding(.horizontal, Self.inset + 4)
-            .padding(.bottom, Self.inset + 4)
-            .animation(Theme.Motion.pop, value: contextPage?.uuid)
-            .animation(Theme.Motion.quick, value: usesPage)
+            if isComposing {
+                HStack(spacing: Theme.Space.xxs) {
+                    addMenu
+                        .matchedGeometryEffect(id: "add", in: composerSpace)
+                    Group {
+                        modelMenu
+                        actionsMenu
+                    }
+                    .transition(AnyTransition.opacity.combined(with: .offset(y: 6)).jfMotion())
+                    if let page = contextPage, usesPage {
+                        pageChip(page)
+                            .padding(.leading, Theme.Space.xs)
+                            .transition(AnyTransition.scale(scale: 0.85, anchor: .leading).combined(with: .opacity).jfMotion())
+                    }
+                    Spacer(minLength: 0)
+                    primaryButton
+                        .matchedGeometryEffect(id: "primary", in: composerSpace)
+                }
+                .padding(.horizontal, Self.inset)
+                .padding(.bottom, Self.inset)
+            }
         }
+        .buttonStyle(.pressable)
+        .animation(Theme.Motion.pop, value: contextPage?.uuid)
+        .animation(Theme.Motion.quick, value: usesPage)
     }
 
     /// + : a page to look at, a PDF or photos.
@@ -1006,7 +1045,7 @@ struct AssistantPanel: View {
             .foregroundStyle(Theme.accent)
             .padding(.leading, Theme.Space.s + 2)
             .padding(.trailing, Theme.Space.s)
-            .frame(height: Self.buttonSize - 6)
+            .frame(height: 30)
             .frame(maxWidth: 150)
             .background(Theme.accent.opacity(0.08), in: .capsule)
             .contentShape(.capsule)
@@ -1081,31 +1120,35 @@ struct AssistantPanel: View {
         }
     }
 
-    /// The fade above the field. It sits inside the bar, below the conversation's own bottom
-    /// margin, so the last line at rest is never faded.
-    private static let fadeHeight: CGFloat = Theme.Space.xl
 
     private var jumpToLatestButton: some View {
         Button(action: followLatest) {
-            GlyphIcon(.arrowDown, size: Theme.Icon.m, weight: 2)
+            Image(systemName: "arrow.down")
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(Theme.ink2)
-                .frame(width: Self.buttonSize, height: Self.buttonSize)
-                // Paper with a hairline, like the field under it: no glass over the words.
-                .background(Theme.card, in: .circle)
-                .overlay(Circle().strokeBorder(Theme.line, lineWidth: 1))
-                .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+                .frame(width: Self.primarySize, height: Self.primarySize)
                 .contentShape(.circle)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.plain)
+        .glassEffect(.regular.tint(Theme.page.opacity(0.35)).interactive(), in: .circle)
+        .glassEffectID("jump", in: composerSpace)
         .jfFeedback(.jfSelect, trigger: isFollowing) { _, following in following }
         .accessibilityLabel(Text("Jump to Latest"))
     }
 
-    private static let buttonSize: CGFloat = 36
+    /// Every button in the field takes the same square as the ink circle, so + and the circle
+    /// mirror each other at rest.
+    private static let buttonSize: CGFloat = 40
     private static let primarySize: CGFloat = 40
     private static let inset: CGFloat = 6
-    /// The card's corners: the ink circle sits in them with the same margin all round.
-    private static let barRadius: CGFloat = primarySize / 2 + inset + 4
+    /// The field at rest: the circle with the same margin all round.
+    private static let restHeight: CGFloat = primarySize + inset * 2
+    /// Half the resting height: a capsule at rest that becomes a card with the same corners.
+    private static let barRadius: CGFloat = restHeight / 2
+    /// Full screen, the tab bar's own margin, so the field and the bar line up.
+    private static let screenInset: CGFloat = 20
+    /// Between the field and the jump button above it.
+    private static let jumpGap: CGFloat = 12
 
     // MARK: - Actions
 
@@ -1465,6 +1508,9 @@ private struct MessageView: View, Equatable {
                 }
                 Spacer(minLength: Theme.Space.s)
             }
+            // The icons sit in 32-point squares: pulled back so the first glyph lines up with
+            // the answer's left edge.
+            .padding(.leading, -8)
         }
     }
 
@@ -2057,6 +2103,8 @@ private struct AnswerTable: View {
             }
             .labelStyle(TableActionLabelStyle())
             .buttonStyle(.pressable)
+            // The first icon lines up with the table's edge.
+            .padding(.leading, -Theme.Space.s)
             .animation(Theme.Motion.quick, value: didCopy)
         }
         .sheet(isPresented: $isExpanded) {
@@ -2732,6 +2780,29 @@ private struct SourceLinks: View {
 // MARK: - Samples
 
 /// The empty page's hello: Jot's face, its name and what it can do, centered.
+/// While the assistant works: the ring's watercolors going slowly round the field's edge, a
+/// fine line with a soft glow under it. Still, with Reduce Motion.
+private struct ThinkingEdge: View {
+    let radius: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(paused: reduceMotion)) { context in
+            let angle = Angle.degrees(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 6) * 60)
+            let paint = AngularGradient(colors: AssistantRing.paintColors, center: .center, angle: angle)
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+            ZStack {
+                shape.strokeBorder(paint, lineWidth: 5)
+                    .blur(radius: 7)
+                    .opacity(0.45)
+                shape.strokeBorder(paint, lineWidth: 1.4)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// Things to ask, as rows: a small heading, then each one with its symbol, its words and an
 /// arrow, over hairlines, the same as "For you to continue" under an answer.
 private struct SuggestionRows: View {
@@ -2779,6 +2850,8 @@ private struct SuggestionRows: View {
                 }
                 .buttonStyle(.pressableRow)
                 .accessibilityHint(Text(row.prompt))
+                // One after another, under the greeting.
+                .jfArrival(index + 1)
                 .transition(.opacity)
             }
         }

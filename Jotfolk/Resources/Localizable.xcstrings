@@ -12088,6 +12088,16 @@
           }
         }
       }
+    },
+    "Ask about “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta sobre «%@»"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

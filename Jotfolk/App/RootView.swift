@@ -117,6 +117,7 @@ struct RootView: View {
             }
             // `-openTrash`: the trash.
             if arguments.contains("-openTrash") { appModel.show(.trash) }
+            if arguments.contains("-drawer") { appModel.isAssistantDrawerOpen = true }
             // `-markdownDemo`: a page written as Markdown, converted three seconds later.
             if arguments.contains("-markdownDemo") {
                 let repository = PageRepository(context: modelContext)

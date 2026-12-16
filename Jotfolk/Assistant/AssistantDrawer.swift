@@ -39,6 +39,14 @@ struct AssistantDrawerHost<Content: View>: View {
 
                 content
                     .clipShape(.rect(cornerRadius: (fullScreen ? Self.screenRadius : 28) * progress, style: .continuous))
+                    // Pulled aside, the chat steps back a little, like a card set down on the
+                    // desk, and dims a touch so the list in front reads first.
+                    .overlay {
+                        Color.black.opacity(0.05 * progress)
+                            .clipShape(.rect(cornerRadius: (fullScreen ? Self.screenRadius : 28) * progress, style: .continuous))
+                            .allowsHitTesting(false)
+                    }
+                    .scaleEffect(reduceMotion ? 1 : 1 - 0.07 * progress, anchor: .leading)
                     .overlay {
                         // A tap on the chat closes the drawer; it takes no other taps meanwhile.
                         if isOpen {
@@ -95,7 +103,7 @@ struct AssistantDrawerHost<Content: View>: View {
     }
 
     /// The sheet's corners while it's pulled aside: close to the screen's own.
-    static var screenRadius: CGFloat { 48 }
+    static var screenRadius: CGFloat { 54 }
 
     /// Most of a phone's width, leaving a strip of the chat to tap; narrower on big screens.
     static func drawerWidth(for width: CGFloat) -> CGFloat {
@@ -194,10 +202,6 @@ struct AssistantDrawer: View {
         let isLive = assistant.isThinking && conversation.id == assistant.conversationID
         return Button { open(conversation.id) } label: {
             HStack(spacing: Theme.Space.s) {
-                if conversation.isPinned {
-                    GlyphIcon(.pin, size: Theme.Icon.xs)
-                        .foregroundStyle(Theme.accent)
-                }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(conversation.listedTitle)
                         .font(.jfBody)
@@ -212,6 +216,11 @@ struct AssistantDrawer: View {
                     }
                 }
                 Spacer(minLength: 0)
+                // At the end, so every title starts on the same line.
+                if conversation.isPinned, !isLive {
+                    GlyphIcon(.pin, size: Theme.Icon.xs)
+                        .foregroundStyle(Theme.graphite.opacity(0.7))
+                }
                 if isLive {
                     InkThinkingCube(size: 14)
                         .foregroundStyle(Theme.ink2)
