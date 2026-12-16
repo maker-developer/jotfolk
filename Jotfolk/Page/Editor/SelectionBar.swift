@@ -24,7 +24,7 @@ struct SelectionBar: View {
                 Menu {
                     ForEach(BlockTypeOption.all.filter { $0.type != .divider }) { option in
                         Button { editor.setSelectedType(option.type) } label: {
-                            Label { Text(option.title) } icon: { option.glyph.image }
+                            Label { Text(option.title) } icon: { option.glyph.controlImage }
                         }
                     }
                 } label: {
@@ -90,7 +90,7 @@ struct SelectionBar: View {
     }
 
     private func icon(_ glyph: Glyph) -> some View {
-        GlyphIcon(glyph, size: Theme.Icon.l)
+        ControlSymbol(glyph, size: Theme.Icon.l)
             .frame(width: Theme.Control.touch, height: Theme.Control.touch)
             .contentShape(.rect)
     }
@@ -122,7 +122,7 @@ struct SelectableBlock: ViewModifier {
                             .strokeBorder(isSelected ? Theme.accent : Theme.line, lineWidth: 1.5)
                         if isSelected {
                             Circle().fill(Theme.accent)
-                            GlyphIcon(.check, size: 10)
+                            ControlSymbol(.check, size: 10)
                                 .foregroundStyle(.white)
                         }
                     }

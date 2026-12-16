@@ -52,29 +52,33 @@ struct BlockRow: View {
             case .columnBreak:
                 EmptyView()
             case .quote:
-                HStack(spacing: Theme.Space.m) {
+                HStack(spacing: 14) {
                     Capsule()
-                        .fill(Theme.ink2)
-                        .frame(width: 2)
+                        .fill(Theme.graphite.opacity(0.45))
+                        .frame(width: 2.5)
                     text
                 }
                 .fixedSize(horizontal: false, vertical: true)
             case .callout:
-                HStack(alignment: .top, spacing: Theme.Space.s) {
-                    GlyphIcon(.bulbSoft, size: Theme.Icon.m)
+                // A note that stands out: a soft sheet of paper, the bulb on the first line.
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "lightbulb")
+                        .font(.system(size: 15, weight: .regular))
                         .foregroundStyle(Theme.accent)
-                        .frame(height: BlockStyle.lineHeight(block.type))
+                        .frame(width: 20, height: BlockStyle.lineHeight(block.type))
                     text
                 }
-                .padding(Theme.Space.m)
-                .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
             case .code:
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
                     CodeBlockHeader(block: block, editor: editor)
                     text
                 }
-                    .padding(Theme.Space.m)
-                    .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
             case .bulleted, .numbered, .todo, .toggle:
                 HStack(alignment: .top, spacing: Theme.Space.xs) {
                     marker
@@ -150,7 +154,8 @@ struct BlockRow: View {
                 editor.toggleCollapsed(block)
             }
         } label: {
-            GlyphIcon(.chevronRight, size: Theme.Icon.s)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.graphite)
                 .rotationEffect(.degrees(block.isCollapsed ? 0 : 90))
                 .frame(width: Theme.Control.compact, height: Theme.Control.compact)
@@ -165,7 +170,7 @@ struct BlockRow: View {
             .fill(Theme.line)
             .frame(height: 1)
             .frame(maxWidth: .infinity)
-            .frame(height: 20)
+            .frame(height: 24)
             .contentShape(.rect)
             .contextMenu {
                 Button(role: .destructive) {
@@ -197,10 +202,13 @@ private struct PageLinkRow: View {
                 PageIconView(target?.icon, size: 18)
                     .foregroundStyle(Theme.graphite)
                 if let target, target.trashedAt == nil {
+                    // The page's name and a small arrow that says it leads somewhere.
                     Text(target.displayTitle)
                         .font(.jfBody.weight(.medium))
                         .foregroundStyle(Theme.ink)
-                        .underline(color: Theme.line)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.graphite.opacity(0.6))
                 } else {
                     Text("Deleted page")
                         .font(.jfBody)
@@ -241,7 +249,7 @@ private struct ImageBlockView: View {
                 RoundedRectangle(cornerRadius: Theme.Radius.control)
                     .fill(Theme.paper)
                     .frame(height: 180)
-                    .overlay { GlyphIcon(.image, size: Theme.Icon.xl).foregroundStyle(Theme.graphite) }
+                    .overlay { Image(systemName: "photo").font(.system(size: 26, weight: .light)).foregroundStyle(Theme.graphite) }
             }
         }
         .padding(.vertical, Theme.Space.xs)
@@ -285,7 +293,8 @@ private struct ImageViewer: View {
             Button {
                 dismiss()
             } label: {
-                Glyph.chevronDown.image(size: Theme.Icon.l)
+                Image(systemName: "xmark")
+                    .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(.white)
                     .frame(width: Theme.Control.touch, height: Theme.Control.touch)
             }

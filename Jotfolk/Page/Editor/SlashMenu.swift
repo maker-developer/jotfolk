@@ -214,10 +214,16 @@ struct SlashMenu: View {
 
     private func row(_ command: SlashCommand, isFirst: Bool) -> some View {
         HStack(spacing: Theme.Space.m) {
-            GlyphIcon(command.glyph, size: Theme.Icon.m)
-                .foregroundStyle(Theme.ink)
-                .frame(width: Theme.Control.regular, height: Theme.Control.regular)
-                .jfCard(radius: Theme.Radius.control)
+            // The icon sits on the glass itself, in Apple's outline, as in the + sheet.
+            Group {
+                if command == .equation {
+                    Image(systemName: "function").font(.system(size: 17, weight: .regular))
+                } else {
+                    ControlSymbol(command.glyph, size: 20)
+                }
+            }
+            .foregroundStyle(Theme.ink)
+            .frame(width: 28, height: 28)
             VStack(alignment: .leading, spacing: 1) {
                 Text(command.title)
                     .font(.jfBody.weight(.medium))
@@ -229,8 +235,9 @@ struct SlashMenu: View {
             }
             Spacer(minLength: 0)
             if isFirst {
-                GlyphIcon(.arrowRight, size: Theme.Icon.xs)
-                    .foregroundStyle(Theme.graphite)
+                Image(systemName: "return")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.graphite.opacity(0.7))
                     .accessibilityHidden(true)
             }
         }

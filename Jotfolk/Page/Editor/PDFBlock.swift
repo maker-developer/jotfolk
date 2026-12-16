@@ -23,7 +23,7 @@ struct PDFBlockView: View {
                     if let thumbnail {
                         thumbnail.resizable().scaledToFill()
                     } else {
-                        Theme.paper.overlay { GlyphIcon(.fileText, size: Theme.Icon.l).foregroundStyle(Theme.graphite) }
+                        Theme.paper.overlay { ControlSymbol(.fileText, size: Theme.Icon.l).foregroundStyle(Theme.graphite) }
                     }
                 }
                 .frame(width: 56, height: 72)
@@ -39,7 +39,7 @@ struct PDFBlockView: View {
                         Text("\(block.asset?.pageCount ?? 0) pages")
                         if let asset = block.asset, !(asset.annotations ?? []).isEmpty {
                             Text(verbatim: "·")
-                            GlyphIcon(.penNib, size: Theme.Icon.xs)
+                            ControlSymbol(.penNib, size: Theme.Icon.xs)
                             Text("With notes")
                         }
                     }
@@ -47,7 +47,7 @@ struct PDFBlockView: View {
                     .foregroundStyle(Theme.graphite)
                 }
                 Spacer(minLength: 0)
-                GlyphIcon(.chevronRight, size: Theme.Icon.s)
+                ControlSymbol(.chevronRight, size: Theme.Icon.s)
                     .foregroundStyle(Theme.graphite)
             }
             .padding(Theme.Space.s)

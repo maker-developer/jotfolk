@@ -806,6 +806,14 @@ final class PageEditor {
         slash = SlashRequest(blockID: block.uuid, location: index)
     }
 
+    #if DEBUG
+    /// Screenshots: the `/` menu open on the focused block, as if `/` had just been typed.
+    func debugOpenSlash() {
+        guard let id = focusedBlockID else { return }
+        slash = SlashRequest(blockID: id, location: 0)
+    }
+    #endif
+
     func cancelSlash() {
         slash = nil
     }

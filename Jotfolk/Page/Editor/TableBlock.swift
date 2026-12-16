@@ -165,7 +165,7 @@ struct TableBlockView: View {
         Button(action: action) {
             RoundedRectangle(cornerRadius: Theme.Radius.control)
                 .fill(Theme.paper)
-                .overlay { GlyphIcon(.plus, size: Theme.Icon.xs).foregroundStyle(Theme.graphite) }
+                .overlay { ControlSymbol(.plus, size: Theme.Icon.xs).foregroundStyle(Theme.graphite) }
                 .frame(width: vertical ? Self.addBarThickness : nil, height: vertical ? nil : Self.addBarThickness)
                 .frame(maxWidth: vertical ? nil : .infinity, maxHeight: vertical ? .infinity : nil)
                 .contentShape(.rect)
@@ -183,7 +183,7 @@ struct TableToolbarItems: View {
 
     var body: some View {
         let table = block.table
-        GlyphIcon(.table, size: Theme.Icon.m)
+        ControlSymbol(.table, size: Theme.Icon.m)
             .foregroundStyle(Theme.graphite)
             .frame(width: Theme.Control.regular, height: Theme.Control.touch)
             .accessibilityHidden(true)
@@ -230,7 +230,7 @@ struct TableToolbarItems: View {
             Divider()
             Button(role: .destructive) { editor.deleteTable(block) } label: { Label("Delete Table", glyph: .trash) }
         } label: {
-            GlyphIcon(.moreHorizontal, size: Theme.Icon.l)
+            ControlSymbol(.moreHorizontal, size: Theme.Icon.l)
                 .foregroundStyle(Theme.ink)
                 .frame(width: Theme.Control.touch, height: Theme.Control.touch)
                 .contentShape(.rect)
@@ -241,7 +241,7 @@ struct TableToolbarItems: View {
     private func label(_ title: LocalizedStringKey) -> some View {
         HStack(spacing: 3) {
             Text(title)
-            GlyphIcon(.chevronDown, size: Theme.Icon.xs)
+            ControlSymbol(.chevronDown, size: Theme.Icon.xs)
         }
         .font(.jfSecondary.weight(.medium))
         .foregroundStyle(Theme.ink)

@@ -216,7 +216,7 @@ struct EquationBlockView: View {
         Button { isEditing = true } label: {
             Group {
                 if block.plainText.trimmingCharacters(in: .whitespaces).isEmpty {
-                    Label("Tap to write a formula", glyph: .sparkle)
+                    Label("Tap to write a formula", systemImage: "function")
                         .font(.jfSecondary)
                         .foregroundStyle(Theme.graphite)
                 } else {

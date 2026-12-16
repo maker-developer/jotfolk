@@ -36,7 +36,7 @@ public enum Theme {
     /// its meaning.
     public static let overdue = Color.dynamic(light: 0xB0412E, dark: 0xF0927F)
     /// Text highlight.
-    public static let marker = Color.dynamic(light: 0xF6E36B, dark: 0x6B5F1C)
+    public static let marker = Color.dynamic(light: 0xF8E7A2, dark: 0x5C5222)
 
     // MARK: Spacing (4-point grid)
 

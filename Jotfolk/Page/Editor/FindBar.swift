@@ -17,7 +17,7 @@ struct FindBar: View {
         let hasMatches = !matches.isEmpty
         VStack(spacing: 0) {
             HStack(spacing: Theme.Space.xs) {
-                GlyphIcon(.searchSoft, size: Theme.Icon.m)
+                ControlSymbol(.searchSoft, size: Theme.Icon.m)
                     .foregroundStyle(Theme.graphite)
                     .padding(.leading, Theme.Space.m)
                 TextField("Find in Page", text: $editor.findQuery)
@@ -57,7 +57,7 @@ struct FindBar: View {
             if editor.showsReplace {
                 Divider().padding(.horizontal, Theme.Space.m)
                 HStack(spacing: Theme.Space.s) {
-                    GlyphIcon(.textCursor, size: Theme.Icon.m)
+                    ControlSymbol(.textCursor, size: Theme.Icon.m)
                         .foregroundStyle(Theme.graphite)
                         .padding(.leading, Theme.Space.m)
                     TextField("Replace With", text: $editor.replacement)
@@ -122,7 +122,7 @@ struct FindBar: View {
 
     private func button(_ glyph: Glyph, _ title: LocalizedStringKey, isOn: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            GlyphIcon(glyph, size: Theme.Icon.l)
+            ControlSymbol(glyph, size: Theme.Icon.l)
                 .foregroundStyle(isOn ? Theme.accent : Theme.ink)
                 .frame(width: Theme.Control.regular, height: Theme.Control.touch)
                 .contentShape(.rect)

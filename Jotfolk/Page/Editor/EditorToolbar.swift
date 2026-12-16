@@ -107,7 +107,7 @@ struct EditorToolbar: View {
                     Label {
                         Text(option.title)
                     } icon: {
-                        option.glyph.image
+                        option.glyph.controlImage
                     }
                 }
             }
@@ -131,7 +131,7 @@ struct EditorToolbar: View {
             #endif
             Button { editor.insertCanvas() } label: { Label("Canvas", glyph: .pencil) }
             Button { editor.insertTable() } label: { Label("Table", glyph: .table) }
-            Button { editor.insertEquation() } label: { Label("Formula", glyph: .sparkle) }
+            Button { editor.insertEquation() } label: { Label("Formula", systemImage: "function") }
             Button { editor.insertDatabase(after: nil) } label: { Label("Database", glyph: .layoutList) }
             Button { editor.isPickingPDF = true } label: { Label("PDF", glyph: .fileText) }
             Button {
@@ -230,7 +230,7 @@ struct EditorToolbar: View {
     }
 
     private func icon(_ glyph: Glyph) -> some View {
-        GlyphIcon(glyph, size: Theme.Icon.l)
+        ControlSymbol(glyph, size: Theme.Icon.l)
             .frame(width: Theme.Control.touch, height: Theme.Control.touch)
             .contentShape(.rect)
     }

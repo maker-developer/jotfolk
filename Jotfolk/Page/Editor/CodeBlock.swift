@@ -75,7 +75,7 @@ struct CodeBlockHeader: View {
             } label: {
                 HStack(spacing: Theme.Space.xxs) {
                     Text(verbatim: language.displayTitle)
-                    GlyphIcon(.chevronDown, size: Theme.Icon.xs)
+                    ControlSymbol(.chevronDown, size: Theme.Icon.xs)
                 }
                 .contentShape(.rect)
             }
@@ -88,7 +88,7 @@ struct CodeBlockHeader: View {
             Spacer(minLength: 0)
 
             Button(action: copy) {
-                GlyphIcon(copied ? .check : .copy, size: Theme.Icon.s)
+                ControlSymbol(copied ? .check : .copy, size: Theme.Icon.s)
                     .frame(width: 24, height: 20)
                     .contentShape(.rect)
             }

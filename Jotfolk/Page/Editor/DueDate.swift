@@ -191,15 +191,18 @@ struct DueChip: View {
             }
         } label: {
             HStack(spacing: Theme.Space.xs) {
-                GlyphIcon(.calendar, size: Theme.Icon.s)
+                Image(systemName: "calendar")
+                    .font(.system(size: 10.5, weight: .medium))
                 Text(label)
                 if let reminder {
-                    GlyphIcon(ReminderFormat.glyph(for: block), size: Theme.Icon.s)
+                    Image(systemName: ReminderFormat.symbol(for: block))
+                        .font(.system(size: 10.5, weight: .medium))
                         .padding(.leading, Theme.Space.xs)
                     Text(verbatim: reminder)
                 }
                 if repeats != nil {
-                    GlyphIcon(.sync, size: Theme.Icon.s)
+                    Image(systemName: "repeat")
+                        .font(.system(size: 10.5, weight: .medium))
                         .padding(.leading, Theme.Space.xs)
                 }
             }

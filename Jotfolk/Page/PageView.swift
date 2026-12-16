@@ -32,6 +32,10 @@ struct PageView: View {
     /// Pages that link here, shown under the subpages.
     @State private var backlinks: [Page] = []
     @FocusState private var isTitleFocused: Bool
+    /// Where the big title ends, in the scroll content; once it slides under the bar, the bar
+    /// shows the title instead.
+    @State private var titleBottom: CGFloat = 220
+    @State private var showsBarTitle = false
 
     init(page: Page) {
         self.page = page
@@ -54,90 +58,9 @@ struct PageView: View {
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView {
-            VStack(spacing: 0) {
-            if let cover = repository.cover(of: page) {
-                PageCover(
-                    page: page,
-                    asset: cover,
-                    isPickingPhoto: $isPickingCoverPhoto,
-                    onPreset: { repository.setCover(page, preset: $0.rawValue) },
-                    onRemove: { withAnimation(Theme.Motion.quick) { repository.removeCover(page) } }
-                )
-                .transition(.opacity)
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                breadcrumb
-                iconButton
-                    .padding(.top, page.coverAssetUUID == nil ? Theme.Space.xl : Theme.Space.l)
-                    .padding(.bottom, Theme.Space.m)
-                    .jfArrival(0, rise: 6)
-                    .disabled(!canEdit)
-                titleField
-                    .jfArrival(1, rise: 8, blur: false)
-                    .disabled(!canEdit)
-                HStack(spacing: Theme.Space.s) {
-                    Text("Edited \(page.updatedAt, format: .relative(presentation: .named))")
-                    if let live, let share, case let people = live.people(on: page.uuid, share: share.id, me: myUserID), !people.isEmpty {
-                        HereNow(people: people)
-                            .transition(.opacity)
-                    } else if let live, !live.devices(on: page.uuid).isEmpty {
-                        AlsoOpen(devices: live.devices(on: page.uuid))
-                            .transition(.opacity)
-                    }
-                    if let sync = AccountSpaces.shared.current?.sync {
-                        if case let count = sync.comments.openCount(on: page.uuid), count > 0 {
-                            CommentCount(count: count) { editor.commentRequest = .init() }
-                        }
-                        if isOwnPage, sync.published.slugs[page.uuid] != nil {
-                            PublishedMark { isPublishing = true }
-                                .transition(.opacity)
-                        }
-                        SavedMark(sync: sync)
-                    }
-                }
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
-                .padding(.top, Theme.Space.xs)
-                .animation(Theme.Motion.gentle, value: live?.devices(on: page.uuid))
-                .jfArrival(2, rise: 6)
-                if let share, !share.role.canEdit {
-                    SharedPageBanner(share: share)
-                        .padding(.top, Theme.Space.m)
-                }
-                Group {
-                if page.kind == .row, page.isTemplate, let database = page.rowOf {
-                    TemplateBanner(template: page, database: database)
-                        .padding(.top, Theme.Space.m)
-                }
-                if page.kind == .row, let database = page.rowOf {
-                    RowProperties(row: page, database: database)
-                        .padding(.top, Theme.Space.l)
-                }
-                if page.kind == .database {
-                    DatabaseView(page: page)
-                        .padding(.top, Theme.Space.xl)
-                } else {
-                    content
-                        .padding(.top, Theme.Space.xl)
-                        .jfArrival(3, rise: 12, blur: false)
-                }
-                if page.kind == .document {
-                    subpages
-                        .padding(.top, Theme.Space.xxl)
-                }
-                }
-                .disabled(!canEdit)
-                if !backlinks.isEmpty {
-                    linkedFrom
-                        .padding(.top, Theme.Space.xl)
-                }
-            }
-            .frame(maxWidth: Theme.readingWidth, alignment: .leading)
-            .padding(.horizontal, Theme.Space.xl)
-            .padding(.bottom, Theme.Space.xxxl)
-            .frame(maxWidth: .infinity)
-            }
+            scrollContent
         }
+        .modifier(BarTitleWatcher(titleBottom: titleBottom, showsBarTitle: $showsBarTitle))
         .pullToSync()
         .onAppear {
             if appModel.pendingCommentsPageID == page.uuid {
@@ -227,19 +150,7 @@ struct PageView: View {
             TemplatesSheet(page: page)
         }
         #if DEBUG
-        // Screenshots: `-pageSheet templates|history|share|publish|move` opens that sheet.
-        .onAppear {
-            let arguments = ProcessInfo.processInfo.arguments
-            guard let index = arguments.firstIndex(of: "-pageSheet"), index + 1 < arguments.count else { return }
-            switch arguments[index + 1] {
-            case "templates": isShowingTemplates = true
-            case "history": isShowingHistory = true
-            case "share": isSharing = true
-            case "publish": isPublishing = true
-            case "move": moving = page
-            default: break
-            }
-        }
+        .onAppear { openForScreenshots() }
         #endif
         .sheet(isPresented: $isShowingHistory) {
             PageHistorySheet(page: page)
@@ -282,28 +193,159 @@ struct PageView: View {
         }
     }
 
+    /// Everything that scrolls: cover, header, blocks, subpages and links here.
+    private var scrollContent: some View {
+        VStack(spacing: 0) {
+        if let cover = repository.cover(of: page) {
+            PageCover(
+                page: page,
+                asset: cover,
+                isPickingPhoto: $isPickingCoverPhoto,
+                onPreset: { repository.setCover(page, preset: $0.rawValue) },
+                onRemove: { withAnimation(Theme.Motion.quick) { repository.removeCover(page) } }
+            )
+            .transition(.opacity)
+        }
+        VStack(alignment: .leading, spacing: 0) {
+            breadcrumb
+            iconButton
+                .padding(.top, page.coverAssetUUID == nil ? Theme.Space.xl : Theme.Space.l)
+                .padding(.bottom, Theme.Space.m)
+                .jfArrival(0, rise: 6)
+                .disabled(!canEdit)
+            titleField
+                .jfArrival(1, rise: 8, blur: false)
+                .disabled(!canEdit)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.space)).maxY } action: {
+                    titleBottom = $0
+                }
+            metaLine
+                .jfArrival(2, rise: 6)
+            if let share, !share.role.canEdit {
+                SharedPageBanner(share: share)
+                    .padding(.top, Theme.Space.m)
+            }
+            Group {
+            if page.kind == .row, page.isTemplate, let database = page.rowOf {
+                TemplateBanner(template: page, database: database)
+                    .padding(.top, Theme.Space.m)
+            }
+            if page.kind == .row, let database = page.rowOf {
+                RowProperties(row: page, database: database)
+                    .padding(.top, Theme.Space.l)
+            }
+            if page.kind == .database {
+                DatabaseView(page: page)
+                    .padding(.top, Theme.Space.xl)
+            } else {
+                content
+                    .padding(.top, Theme.Space.xl)
+                    .jfArrival(3, rise: 12, blur: false)
+            }
+            if page.kind == .document {
+                subpages
+                    .padding(.top, Theme.Space.xxl)
+            }
+            }
+            .disabled(!canEdit)
+            if !backlinks.isEmpty {
+                linkedFrom
+                    .padding(.top, Theme.Space.xl)
+            }
+        }
+        .frame(maxWidth: Theme.readingWidth, alignment: .leading)
+        .padding(.horizontal, Theme.Space.xl)
+        .padding(.bottom, Theme.Space.xxxl)
+        .frame(maxWidth: .infinity)
+        }
+        .coordinateSpace(.named(Self.space))
+    }
+
+    #if DEBUG
+    /// Screenshots: `-pageSheet templates|history|share|publish|move` opens that sheet.
+    private func openForScreenshots() {
+        let arguments = ProcessInfo.processInfo.arguments
+        // `-pageWriting` puts the caret at the end, with the bar above the keyboard;
+        // `-pageSlash` also opens the `/` menu there.
+        if arguments.contains("-pageWriting") || arguments.contains("-pageSlash") {
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                editor.continueAtEnd()
+                if arguments.contains("-pageSlash") {
+                    try? await Task.sleep(for: .seconds(0.6))
+                    editor.debugOpenSlash()
+                }
+            }
+        }
+        guard let index = arguments.firstIndex(of: "-pageSheet"), index + 1 < arguments.count else { return }
+        switch arguments[index + 1] {
+        case "templates": isShowingTemplates = true
+        case "history": isShowingHistory = true
+        case "share": isSharing = true
+        case "publish": isPublishing = true
+        case "move": moving = page
+        default: break
+        }
+    }
+    #endif
+
     // MARK: - Header
 
+    private static let space = "page.content"
+
+    /// The pages this one sits in, small and quiet above its icon: the title below already
+    /// names this page, so the path stops at its parent.
     @ViewBuilder
     private var breadcrumb: some View {
         let ancestors = page.ancestors
         if !ancestors.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Theme.Space.xs) {
-                    ForEach(ancestors) { ancestor in
+                HStack(spacing: 5) {
+                    ForEach(Array(ancestors.enumerated()), id: \.element.id) { index, ancestor in
+                        if index > 0 {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(Theme.graphite.opacity(0.6))
+                        }
                         Button(ancestor.displayTitle) { appModel.open(ancestor) }
                             .buttonStyle(.pressable)
-                        GlyphIcon(.chevronRight, size: Theme.Icon.xs)
                     }
-                    Text(page.displayTitle)
-                        .foregroundStyle(Theme.ink)
                 }
-                .font(.jfSecondary)
+                .font(.footnote)
                 .foregroundStyle(Theme.graphite)
                 .lineLimit(1)
             }
-            .padding(.top, Theme.Space.l)
+            .scrollClipDisabled()
+            .padding(.top, Theme.Space.m)
         }
+    }
+
+    /// When it was edited, who else has it open, comments, the web mark and saving.
+    private var metaLine: some View {
+        HStack(spacing: Theme.Space.s) {
+            Text("Edited \(page.updatedAt, format: .relative(presentation: .named))")
+            if let live, let share, case let people = live.people(on: page.uuid, share: share.id, me: myUserID), !people.isEmpty {
+                HereNow(people: people)
+                    .transition(.opacity)
+            } else if let live, !live.devices(on: page.uuid).isEmpty {
+                AlsoOpen(devices: live.devices(on: page.uuid))
+                    .transition(.opacity)
+            }
+            if let sync = AccountSpaces.shared.current?.sync {
+                if case let count = sync.comments.openCount(on: page.uuid), count > 0 {
+                    CommentCount(count: count) { editor.commentRequest = .init() }
+                }
+                if isOwnPage, sync.published.slugs[page.uuid] != nil {
+                    PublishedMark { isPublishing = true }
+                        .transition(.opacity)
+                }
+                SavedMark(sync: sync)
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(Theme.graphite)
+        .padding(.top, Theme.Space.xs)
+        .animation(Theme.Motion.gentle, value: live?.devices(on: page.uuid))
     }
 
     private var iconButton: some View {
@@ -466,6 +508,19 @@ struct PageView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        #if os(iOS)
+        // The page already says its name in big type; the bar takes it over only once that
+        // title has scrolled away, rising softly into place.
+        ToolbarItem(placement: .principal) {
+            Text(page.displayTitle)
+                .font(.headline)
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .opacity(showsBarTitle ? 1 : 0)
+                .offset(y: showsBarTitle ? 0 : 6)
+                .accessibilityHidden(!showsBarTitle)
+        }
+        #endif
         ToolbarItemGroup(placement: .primaryAction) {
             Menu {
                 Button { isSharing = true } label: { Label("Share…", glyph: .users) }
@@ -569,6 +624,20 @@ struct PageView: View {
             }
             // In ink, like the back button: the bar's blue is kept for what is active.
             .tint(Theme.ink)
+        }
+    }
+}
+
+/// Watches the scroll: true once the page's big title has gone under the bar.
+private struct BarTitleWatcher: ViewModifier {
+    let titleBottom: CGFloat
+    @Binding var showsBarTitle: Bool
+
+    func body(content: Content) -> some View {
+        content.onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top > titleBottom - 4
+        } action: { _, passed in
+            withAnimation(Theme.Motion.quick) { showsBarTitle = passed }
         }
     }
 }

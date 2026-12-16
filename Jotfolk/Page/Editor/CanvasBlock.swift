@@ -94,7 +94,7 @@ struct CanvasBlockView: View {
             Divider()
             Button(role: .destructive) { editor.delete(block) } label: { Label("Delete", glyph: .trash) }
         } label: {
-            GlyphIcon(.moreHorizontal, size: Theme.Icon.m)
+            ControlSymbol(.moreHorizontal, size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
                 .frame(width: Theme.Control.regular, height: Theme.Control.compact)
                 .background(Theme.page.opacity(0.85), in: .rect(cornerRadius: Theme.Radius.tag))
