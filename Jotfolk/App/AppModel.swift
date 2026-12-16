@@ -35,7 +35,22 @@ final class AppModel {
     /// Set by the root view: `true` when the tab layout is showing.
     var usesTabs = false
 
-    var selection: SidebarItem? = .home
+    var selection: SidebarItem? = .home {
+        didSet {
+            // Every place the sidebar leaves joins the way back (⌘[), as in a browser.
+            guard selection != oldValue, !isTravelling, let oldValue else { return }
+            backStack.append(oldValue)
+            if backStack.count > Self.historyLimit { backStack.removeFirst() }
+            forwardStack.removeAll()
+        }
+    }
+    /// Places to go back and forward to (iPad and Mac), newest last.
+    private(set) var backStack: [SidebarItem] = []
+    private(set) var forwardStack: [SidebarItem] = []
+    @ObservationIgnored private var isTravelling = false
+    private static let historyLimit = 60
+    /// Whether Quick Open (⌘K) shows.
+    var isQuickOpenPresented = false
     /// Pages whose subpages are shown in the page tree.
     var expandedPages: Set<UUID> = []
     /// Bumped by the New Page command; the root view creates the page.
@@ -93,6 +108,47 @@ final class AppModel {
         }
     }
 
+    /// Goes to Home, Today, the trash or a page: a tab on iPhone, the sidebar elsewhere.
+    func go(to item: SidebarItem) {
+        if usesTabs {
+            switch item {
+            case .home: tab = .home
+            case .today: tab = .today
+            case .trash: show(.trash)
+            case .page(let id): show(.page(id))
+            }
+        } else {
+            selection = item
+        }
+    }
+
+    var canGoBack: Bool { usesTabs ? !currentPath.isEmpty : !backStack.isEmpty }
+    var canGoForward: Bool { !usesTabs && !forwardStack.isEmpty }
+
+    /// ⌘[: the place before this one.
+    func goBack() {
+        if usesTabs {
+            if !currentPath.isEmpty { currentPath.removeLast() }
+            return
+        }
+        guard let item = backStack.popLast() else { return }
+        if let selection { forwardStack.append(selection) }
+        travel(to: item)
+    }
+
+    /// ⌘]: the place gone back from.
+    func goForward() {
+        guard !usesTabs, let item = forwardStack.popLast() else { return }
+        if let selection { backStack.append(selection) }
+        travel(to: item)
+    }
+
+    private func travel(to item: SidebarItem) {
+        isTravelling = true
+        selection = item
+        isTravelling = false
+    }
+
     func show(_ route: Route) {
         if usesTabs {
             var path = currentPath
@@ -124,8 +180,16 @@ final class AppModel {
         if let index = todayPath.firstIndex(where: isGone) { todayPath.removeSubrange(index...) }
         if let index = pagesPath.firstIndex(where: isGone) { pagesPath.removeSubrange(index...) }
         if let index = jotPath.firstIndex(where: isGone) { jotPath.removeSubrange(index...) }
+        backStack.removeAll(where: isGoneItem(ids))
+        forwardStack.removeAll(where: isGoneItem(ids))
         if let selected = selectedPageID, ids.contains(selected) {
             selection = .home
+        }
+    }
+
+    private func isGoneItem(_ ids: Set<UUID>) -> (SidebarItem) -> Bool {
+        { item in
+            if case .page(let id) = item { ids.contains(id) } else { false }
         }
     }
 

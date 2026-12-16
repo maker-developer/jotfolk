@@ -71,11 +71,12 @@ struct PageCommands: Commands {
                 .keyboardShortcut("x", modifiers: [.command, .shift])
                 .disabled(editor?.isEditing != true)
             Divider()
+            // ⌘[ and ⌘] go back and forward (Go menu); on the Mac, Tab and ⇧Tab also indent.
             Button("Indent") { act(block: { $0.indent() }, selection: { $0.indentSelection() }) }
-                .keyboardShortcut("]", modifiers: .command)
+                .keyboardShortcut("]", modifiers: [.command, .option])
                 .disabled(!canAct)
             Button("Outdent") { act(block: { $0.outdent() }, selection: { $0.outdentSelection() }) }
-                .keyboardShortcut("[", modifiers: .command)
+                .keyboardShortcut("[", modifiers: [.command, .option])
                 .disabled(!canAct)
             Button("Move Up") { act(block: { $0.moveFocused(by: -1) }, selection: { $0.moveSelection(by: -1) }) }
                 .keyboardShortcut(.upArrow, modifiers: [.command, .shift])

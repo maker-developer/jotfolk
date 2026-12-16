@@ -66,16 +66,31 @@ final class AccountSpace {
         let defaults = defaults
         sync.live.name = { defaults.string(forKey: AccountSpace.nameKey) ?? "" }
         // A shared page this account loses closes before it goes from the device.
-        sync.onLosingPages = { [appModel, container] roots in
+        sync.onLosingPages = { [weak self, container] roots in
             let repository = PageRepository(context: container.mainContext)
             var ids: Set<UUID> = []
             for root in roots {
                 ids.insert(root)
                 if let page = repository.page(with: root) { ids.formUnion(page.subtreeIDs) }
             }
-            appModel.leave(pageIDs: ids)
+            for model in self?.allAppModels ?? [] { model.leave(pageIDs: ids) }
         }
     }
+
+    /// The navigation of windows opened after the first (Mac and iPad), each its own: they
+    /// share the account and Jot's conversation, not what they show.
+    private let windowModels = NSHashTable<AppModel>.weakObjects()
+
+    /// A window's own navigation, opening on a page or on Home.
+    func makeWindowModel(opening pageID: UUID?) -> AppModel {
+        let model = AppModel(assistant: appModel.assistant)
+        model.pendingPageID = pageID
+        windowModels.add(model)
+        return model
+    }
+
+    /// Every window's navigation, the first window's first.
+    var allAppModels: [AppModel] { [appModel] + windowModels.allObjects }
 
     /// Fills the account's name from what Google or GitHub said, the first time only: the
     /// person can change it in Account, and it stays theirs.

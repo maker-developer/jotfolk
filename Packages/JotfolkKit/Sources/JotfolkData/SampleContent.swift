@@ -26,6 +26,7 @@ public enum SampleContent {
     static let chartsKey = "jotfolk.didSeedSamples.charts.v1"
     static let peopleKey = "jotfolk.didSeedSamples.people.v1"
     static let formsKey = "jotfolk.didSeedSamples.forms.v1"
+    static let macGuideKey = "jotfolk.didSeedSamples.macGuide.v1"
 
     enum IDs {
         static let start = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000101")!
@@ -40,6 +41,7 @@ public enum SampleContent {
         static let assistant = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010A")!
         static let studyPlan = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010B")!
         static let roadmap = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010C")!
+        static let macGuide = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010D")!
 
         /// Every sample that starts a tree of pages.
         static let all = [start, medicine, work, week, classTasks, launchTasks, reminders, repeats, handNotes, assistant, studyPlan, roadmap]
@@ -135,7 +137,48 @@ public enum SampleContent {
             defaults.set(true, forKey: formsKey)
             changed = true
         }
+        if !defaults.bool(forKey: macGuideKey) {
+            if repository.page(with: IDs.macGuide) == nil {
+                seedMacGuide(using: repository)
+            }
+            defaults.set(true, forKey: macGuideKey)
+            changed = true
+        }
         if changed { try? context.save() }
+    }
+
+    /// Every keyboard shortcut and window trick of the Mac (most work on an iPad with a
+    /// keyboard too), as a page to keep open while learning them.
+    @MainActor
+    static func seedMacGuide(using repository: PageRepository) {
+        let page = repository.createPage(title: "Jotfolk en tu Mac", icon: "command", uuid: IDs.macGuide)
+        let w = Writer(page: page, repository: repository)
+        w.add(.callout, "Pulsa ⌘K en cualquier momento y escribe: saltas a cualquier página sin tocar el ratón.", marks: [("⌘K", .bold)])
+
+        w.add(.heading2, "Moverte rápido")
+        w.add(.bulleted, "⌘K — Abrir rápido: busca páginas, ve a Inicio u Hoy, o crea una página con lo que escribiste.", marks: [("⌘K", .bold)])
+        w.add(.bulleted, "⌘[ y ⌘] — atrás y adelante por las páginas que has visto, como en Safari.", marks: [("⌘[ y ⌘]", .bold)])
+        w.add(.bulleted, "⌘1 Inicio · ⌘2 Hoy · ⌘3 Papelera · ⌘J Jot", marks: [("⌘1", .bold), ("⌘2", .bold), ("⌘3", .bold), ("⌘J", .bold)])
+        w.add(.bulleted, "⌃⌘S — mostrar u ocultar la barra lateral.", marks: [("⌃⌘S", .bold)])
+
+        w.add(.heading2, "Ventanas")
+        w.add(.bulleted, "⌥⌘N — ventana nueva, con su propia navegación.", marks: [("⌥⌘N", .bold)])
+        w.add(.bulleted, "⌥⌘O — abre la página que estás viendo en otra ventana. También desde el clic derecho de cualquier página: Abrir en ventana nueva.", marks: [("⌥⌘O", .bold), ("Abrir en ventana nueva", .bold)])
+        w.add(.bulleted, "En Abrir rápido, ⌘↩ abre el resultado en una ventana nueva.", marks: [("⌘↩", .bold)])
+        w.add(.bulleted, "Ventana › Fusionar todas las ventanas las junta en pestañas.", marks: [("Fusionar todas las ventanas", .bold)])
+        w.add(.bulleted, "⌘, — Ajustes de Jotfolk.", marks: [("⌘,", .bold)])
+
+        w.add(.heading2, "Escribir")
+        w.add(.bulleted, "Tab y ⇧Tab — meter o sacar una línea, como en una lista.", marks: [("Tab y ⇧Tab", .bold)])
+        w.add(.bulleted, "⌘B negrita · ⌘I cursiva · ⇧⌘H resaltar · ⇧⌘X tachar", marks: [("⌘B", .bold), ("⌘I", .bold), ("⇧⌘H", .bold), ("⇧⌘X", .bold)])
+        w.add(.bulleted, "⌥⌘0 a ⌥⌘9 — convertir el bloque: texto, títulos, tarea, lista, desplegable, código, cita.", marks: [("⌥⌘0 a ⌥⌘9", .bold)])
+        w.add(.bulleted, "⇧⌘↑ y ⇧⌘↓ — subir o bajar el bloque. ⌘D lo duplica.", marks: [("⇧⌘↑ y ⇧⌘↓", .bold), ("⌘D", .bold)])
+        w.add(.bulleted, "⌘F buscar · ⌥⌘F buscar y reemplazar", marks: [("⌘F", .bold), ("⌥⌘F", .bold)])
+
+        w.add(.heading2, "Prueba ahora")
+        w.add(.todo, "Pulsa ⌘K, escribe «plan» y pulsa ↩")
+        w.add(.todo, "Vuelve aquí con ⌘[")
+        w.add(.todo, "Abre esta página en otra ventana con ⌥⌘O")
     }
 
     /// A form: days off a team asks for, under "Trabajo". Its first view is the form; the

@@ -479,6 +479,16 @@ struct BlockTextView: View {
             editor.returnPressed(in: block, before: String(text[..<caret]), after: String(text[caret...]))
             return .handled
         }
+        // Tab and ⇧Tab indent and outdent, as in a list; code keeps Tab for itself.
+        .onKeyPress(keys: [.tab, KeyEquivalent("\u{19}")], phases: .down) { press in
+            guard block.type != .code else { return .ignored }
+            if press.modifiers.contains(.shift) || press.key == KeyEquivalent("\u{19}") {
+                editor.outdent()
+            } else {
+                editor.indent()
+            }
+            return .handled
+        }
         .onKeyPress(.delete, phases: .down) { _ in
             let text = block.plainText
             guard caretIndex(in: text) == text.startIndex else { return .ignored }

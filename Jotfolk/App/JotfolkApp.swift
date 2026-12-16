@@ -29,8 +29,10 @@ struct JotfolkApp: App {
     }
 
     var body: some Scene {
-        WindowGroup {
-            SignInGate()
+        // The first window opens with no target; New Window and Open in New Window give one,
+        // and each of those keeps its own navigation (see `WindowRoot`).
+        WindowGroup(for: WindowTarget.self) { $target in
+            SignInGate(target: target)
         }
         #if os(macOS)
         .defaultSize(width: 1180, height: 760)
@@ -39,6 +41,12 @@ struct JotfolkApp: App {
             AppCommands(spaces: AccountSpaces.shared)
             PageCommands()
         }
+        #if os(macOS)
+        // ⌘, : the settings from Account, in a window of their own.
+        Settings {
+            SettingsWindow()
+        }
+        #endif
     }
 }
 
@@ -46,6 +54,7 @@ struct JotfolkApp: App {
 /// the app shows. Once they do, their own space opens (see `AccountSpace`); when they sign
 /// out, or another account signs in, the space closes and the right one opens.
 struct SignInGate: View {
+    var target: WindowTarget?
     @Environment(\.scenePhase) private var scenePhase
     // The device's appearance (Account › Settings › General), for every account on it.
     @AppStorage(Preferences.Key.appearance, store: .standard) private var appearance = Appearance.system
@@ -55,10 +64,7 @@ struct SignInGate: View {
     var body: some View {
         ZStack {
             if let space = spaces.current {
-                RootView()
-                    .environment(space.appModel)
-                    .modelContainer(space.container)
-                    .defaultAppStorage(space.defaults)
+                WindowRoot(space: space, target: target)
                     // A new account gets fresh screens, not the last one's navigation.
                     .id(space.userID)
                     .transition(.opacity)
@@ -113,24 +119,91 @@ private struct SpaceFailure: View {
     }
 }
 
-/// Menu-bar and keyboard commands (Mac and iPad with a keyboard), for the open account.
+/// What a window opens on (Mac and iPad). The first window has none and shows the account's
+/// own navigation; one opened later gets its own, starting on a page or on Home.
+struct WindowTarget: Hashable, Codable {
+    var pageID: UUID?
+    /// Tells two windows on Home apart.
+    var id = UUID()
+}
+
+extension FocusedValues {
+    /// The navigation of the window in front, for the menu bar.
+    @Entry var appModel: AppModel?
+}
+
+/// One window's screens for the open account.
+private struct WindowRoot: View {
+    let space: AccountSpace
+    @State private var appModel: AppModel
+
+    init(space: AccountSpace, target: WindowTarget?) {
+        self.space = space
+        _appModel = State(initialValue: target.map { space.makeWindowModel(opening: $0.pageID) } ?? space.appModel)
+    }
+
+    var body: some View {
+        RootView()
+            .environment(appModel)
+            .modelContainer(space.container)
+            .defaultAppStorage(space.defaults)
+            .focusedSceneValue(\.appModel, appModel)
+    }
+}
+
+/// Menu-bar and keyboard commands (Mac and iPad with a keyboard), for the window in front.
 struct AppCommands: Commands {
     let spaces: AccountSpaces
+    @FocusedValue(\.appModel) private var focusedModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
-        let appModel = spaces.current?.appModel
+        let appModel = focusedModel ?? spaces.current?.appModel
+        let isOpen = appModel != nil
         CommandGroup(replacing: .newItem) {
             Button("New Page") {
                 appModel?.newPageRequest += 1
             }
             .keyboardShortcut("n", modifiers: .command)
-            .disabled(appModel == nil)
-            Button("Jot") {
-                appModel?.toggleJot()
+            .disabled(!isOpen)
+            Button("New Window") {
+                openWindow(value: WindowTarget())
             }
-            .keyboardShortcut("j", modifiers: .command)
-            .disabled(appModel == nil)
+            .keyboardShortcut("n", modifiers: [.command, .option])
+            .disabled(!isOpen)
+            Button("Open Page in New Window") {
+                if let id = appModel?.visiblePageID { openWindow(value: WindowTarget(pageID: id)) }
+            }
+            .keyboardShortcut("o", modifiers: [.command, .option])
+            .disabled(appModel?.visiblePageID == nil)
         }
         SidebarCommands()
+        CommandMenu("Go") {
+            Button("Quick Open…") {
+                appModel?.isQuickOpenPresented = true
+            }
+            .keyboardShortcut("k", modifiers: .command)
+            .disabled(!isOpen)
+            Divider()
+            Button("Back") { appModel?.goBack() }
+                .keyboardShortcut("[", modifiers: .command)
+                .disabled(appModel?.canGoBack != true)
+            Button("Forward") { appModel?.goForward() }
+                .keyboardShortcut("]", modifiers: .command)
+                .disabled(appModel?.canGoForward != true)
+            Divider()
+            Button("Home") { appModel?.go(to: .home) }
+                .keyboardShortcut("1", modifiers: .command)
+                .disabled(!isOpen)
+            Button("Today") { appModel?.go(to: .today) }
+                .keyboardShortcut("2", modifiers: .command)
+                .disabled(!isOpen)
+            Button("Jot") { appModel?.toggleJot() }
+                .keyboardShortcut("j", modifiers: .command)
+                .disabled(!isOpen)
+            Button("Trash") { appModel?.go(to: .trash) }
+                .keyboardShortcut("3", modifiers: .command)
+                .disabled(!isOpen)
+        }
     }
 }

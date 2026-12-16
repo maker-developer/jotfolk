@@ -320,6 +320,9 @@ struct PageMenuItems: View {
     let page: Page
     let actions: PageActions
 
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
+
     /// The shared page it's in, if any.
     private var share: ShareInfo? { AccountSpaces.shared.current?.sync.share(of: page) }
 
@@ -328,6 +331,12 @@ struct PageMenuItems: View {
         let canEdit = share?.role.canEdit ?? true
         // The top of a page someone shared with this account stays where its owner put it.
         let isSharedRoot = share.map { !$0.isMine && $0.rootPage == page.uuid } ?? false
+        if supportsMultipleWindows {
+            Button { openWindow(value: WindowTarget(pageID: page.uuid)) } label: {
+                Label("Open in New Window", glyph: .externalLink)
+            }
+            Divider()
+        }
         if canEdit {
             Button { actions.newSubpage(page) } label: { Label("New Subpage", glyph: .plus) }
             Button { actions.rename(page) } label: { Label("Rename…", glyph: .pencil) }

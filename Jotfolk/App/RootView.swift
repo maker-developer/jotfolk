@@ -39,6 +39,14 @@ struct RootView: View {
         }
         .tint(Theme.accent)
         .environment(\.calendar, weekStart.applied(to: .current))
+        // ⌘K: jump anywhere (Mac and iPad with a keyboard).
+        .overlay {
+            if appModel.isQuickOpenPresented {
+                QuickOpen()
+                    .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+            }
+        }
+        .animation(Theme.Motion.quick, value: appModel.isQuickOpenPresented)
         .overlay {
             if let celebration {
                 DayDoneCelebration()
@@ -99,6 +107,11 @@ struct RootView: View {
                 if let page = PageRepository(context: modelContext).livePages().first(where: { $0.title == title }) {
                     appModel.open(page)
                 }
+            }
+            // `-quickOpen [text]`: Quick Open (⌘K), with that text typed.
+            if let index = arguments.firstIndex(of: "-quickOpen") {
+                QuickOpen.debugQuery = index + 1 < arguments.count ? arguments[index + 1] : ""
+                appModel.isQuickOpenPresented = true
             }
             // `-openTrash`: the trash.
             if arguments.contains("-openTrash") { appModel.show(.trash) }
@@ -203,6 +216,25 @@ private struct AppSplitView: View {
                         .tint(Theme.ink)
                         .accessibilityLabel(columns == .detailOnly ? Text("Show Sidebar") : Text("Hide Sidebar"))
                     }
+                    #if os(macOS)
+                    // Back and forward through the places this window has shown (⌘[ ⌘]).
+                    ToolbarItemGroup(placement: .navigation) {
+                        Button { appModel.goBack() } label: {
+                            Glyph.chevronLeft.image(size: Theme.Icon.l, weight: GlyphStroke.bar)
+                        }
+                        .tint(Theme.ink)
+                        .disabled(!appModel.canGoBack)
+                        .help(Text("Back"))
+                        .accessibilityLabel(Text("Back"))
+                        Button { appModel.goForward() } label: {
+                            Glyph.chevronRight.image(size: Theme.Icon.l, weight: GlyphStroke.bar)
+                        }
+                        .tint(Theme.ink)
+                        .disabled(!appModel.canGoForward)
+                        .help(Text("Forward"))
+                        .accessibilityLabel(Text("Forward"))
+                    }
+                    #endif
                 }
             }
             .inspector(isPresented: $appModel.isAssistantPresented) {
