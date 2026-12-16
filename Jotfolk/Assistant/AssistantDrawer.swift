@@ -110,6 +110,9 @@ struct AssistantDrawer: View {
     @Environment(AppModel.self) private var appModel
     @State private var query = ""
     @State private var isSearching = false
+    /// The conversation being renamed, and the name being typed.
+    @State private var renaming: UUID?
+    @State private var renameDraft = ""
 
     private var assistant: AssistantModel { appModel.assistant }
 
@@ -118,6 +121,16 @@ struct AssistantDrawer: View {
             list
                 .background(Theme.paper)
                 .navigationTitle(Text("Conversations"))
+                .alert("Rename Conversation", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                    TextField("Name", text: $renameDraft)
+                    Button("Rename") {
+                        if let id = renaming {
+                            withAnimation(Theme.Motion.standard) { assistant.renameConversation(id, to: renameDraft) }
+                        }
+                        renaming = nil
+                    }
+                    Button("Cancel", role: .cancel) { renaming = nil }
+                }
                 .searchable(text: $query, isPresented: $isSearching, prompt: Text("Search conversations"))
                 .toolbar {
                     #if os(iOS)
@@ -185,10 +198,19 @@ struct AssistantDrawer: View {
                     GlyphIcon(.pin, size: Theme.Icon.xs)
                         .foregroundStyle(Theme.accent)
                 }
-                Text(conversation.listedTitle)
-                    .font(.jfBody)
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(conversation.listedTitle)
+                        .font(.jfBody)
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                    // The start of the last answer, so a conversation is found by what it said.
+                    if !conversation.preview.isEmpty {
+                        Text(verbatim: conversation.preview)
+                            .font(.footnote)
+                            .foregroundStyle(Theme.graphite)
+                            .lineLimit(1)
+                    }
+                }
                 Spacer(minLength: 0)
                 if isLive {
                     InkThinkingCube(size: 14)
@@ -196,6 +218,7 @@ struct AssistantDrawer: View {
                 }
             }
             .padding(.horizontal, Theme.Space.m)
+            .padding(.vertical, Theme.Space.xs + 2)
             .frame(minHeight: 46)
             .background {
                 if isCurrent {
@@ -213,6 +236,17 @@ struct AssistantDrawer: View {
                 withAnimation(Theme.Motion.pop) { assistant.togglePin(conversation.id) }
             } label: {
                 Label(conversation.isPinned ? "Unpin" : "Pin", glyph: .pin)
+            }
+            Button {
+                renameDraft = conversation.title
+                renaming = conversation.id
+            } label: {
+                Label("Rename", glyph: .pencil)
+            }
+            if let text = assistant.transcript(of: conversation.id) {
+                ShareLink(item: text, subject: Text(verbatim: conversation.listedTitle)) {
+                    Label("Share", glyph: .share)
+                }
             }
             Divider()
             Button(role: .destructive) {

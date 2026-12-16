@@ -33,6 +33,9 @@ struct CreateSheet: View {
 
     static let actions: [Action] = [
         Action(id: "page", title: "Page", detail: "A blank page for notes, plans or anything", glyph: .fileText, paint: .sky, words: ["pagina", "page", "nota", "note", "doc"]),
+        Action(id: "list", title: "Checklist", detail: "A page that starts as a list to tick off", glyph: .listTodo, paint: .sage, words: ["lista", "list", "checklist", "compras"]),
+        Action(id: "drawing", title: "Drawing", detail: "A page with a canvas to draw or write by hand", glyph: .penNib, paint: .peach, words: ["dibujo", "drawing", "boceto", "sketch", "lapiz", "pencil"]),
+        Action(id: "table", title: "Database", detail: "A table with columns, views and filters", glyph: .table, paint: .honey, words: ["tabla", "table", "base", "database", "datos"]),
         Action(id: "todo", title: "To-do", detail: "Something to do, with a date if you like", glyph: .checkSquare, paint: .sage, words: ["tarea", "task", "todo", "pendiente"]),
         Action(id: "reminder", title: "Reminder", detail: "A to-do that reminds you at a time", glyph: .bellClassic, paint: .honey, words: ["recordatorio", "reminder", "alarma", "alarm", "aviso"]),
         Action(id: "ask", title: "Ask the Assistant", detail: "A new conversation about your notes", glyph: .message, paint: .peach, words: ["asistente", "assistant", "ia", "ai", "chat", "pregunta"]),
@@ -130,6 +133,7 @@ struct CreateSheet: View {
             // A page doesn't open over the assistant's chat: it goes to Home.
             if appModel.tab == .jot { appModel.tab = .home }
             appModel.newPageRequest += 1
+        case "list", "drawing", "table": start(action.id)
         case "todo": path.append(.todo(withReminder: false))
         case "reminder": path.append(.todo(withReminder: true))
         case "ask":
@@ -145,6 +149,28 @@ struct CreateSheet: View {
 
     private var tools: AssistantTools {
         AssistantTools(repository: PageRepository(context: modelContext), edits: EditSession())
+    }
+
+    /// A new page that starts as a checklist, a drawing or a database, then opens it (what
+    /// Home's Start Something tiles did).
+    private func start(_ kind: String) {
+        let repository = PageRepository(context: modelContext)
+        let page: Page
+        switch kind {
+        case "list":
+            page = repository.createPage()
+            repository.appendBlock(to: page, type: .todo)
+        case "drawing":
+            page = repository.createPage()
+            repository.insertCanvas(in: page, after: nil)
+        default:
+            page = repository.createDatabase(parent: nil, names: .localized)
+        }
+        try? modelContext.save()
+        dismiss()
+        if appModel.tab == .jot { appModel.tab = .home }
+        Sounds.play(.create)
+        appModel.open(page)
     }
 
     /// A page with the typed title, or the one already called that at the top level.

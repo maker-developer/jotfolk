@@ -11988,6 +11988,106 @@
           }
         }
       }
+    },
+    "Copy Table": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar tabla"
+          }
+        }
+      }
+    },
+    "Full Table": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver tabla completa"
+          }
+        }
+      }
+    },
+    "Save as Page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar como página"
+          }
+        }
+      }
+    },
+    "From the Assistant": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Del asistente"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continuar"
+          }
+        }
+      }
+    },
+    "You": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tú"
+          }
+        }
+      }
+    },
+    "Checklist": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lista"
+          }
+        }
+      }
+    },
+    "A page that starts as a list to tick off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una página que empieza como lista para ir marcando"
+          }
+        }
+      }
+    },
+    "A page with a canvas to draw or write by hand": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una página con un lienzo para dibujar o escribir a mano"
+          }
+        }
+      }
+    },
+    "A table with columns, views and filters": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una tabla con columnas, vistas y filtros"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

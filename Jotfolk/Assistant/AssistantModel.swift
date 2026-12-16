@@ -184,6 +184,34 @@ final class AssistantModel {
         conversations = store.summaries()
     }
 
+    /// Names any conversation from the list, without opening it; an empty name goes back to
+    /// the first question.
+    func renameConversation(_ id: UUID, to title: String) {
+        if id == conversationID {
+            renameConversation(title)
+            conversations = store.summaries()
+            return
+        }
+        guard var saved = store.load(id) else { return }
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        saved.customTitle = trimmed.isEmpty ? nil : String(trimmed.prefix(80))
+        store.save(saved)
+        conversations = store.summaries()
+    }
+
+    /// A conversation as plain text, question and answer by turn, to share or keep elsewhere.
+    func transcript(of id: UUID) -> String? {
+        guard let saved = store.load(id) else { return nil }
+        let title = saved.customTitle ?? saved.autoTitle
+        var parts: [String] = []
+        if let title { parts.append("# \(title)") }
+        for message in saved.messages where !message.text.isEmpty {
+            let who = message.isPerson ? String(localized: "You") : String(localized: "Assistant")
+            parts.append("**\(who):**\n" + BackgroundAnswer.plainText(of: message.text))
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: "\n\n")
+    }
+
     /// How many cards Jot has made in this conversation, for the haptic when one appears.
     var changeCount: Int { messages.reduce(0) { $0 + $1.changes.count } }
     /// The turn waiting for the person, if any.
@@ -210,7 +238,7 @@ final class AssistantModel {
             ("Plan de estudio · Fisiología", "Organízame el repaso de Fisiología hasta el examen",
              "Te dejé un plan de 12 días en **Plan de estudio**: dos temas por día y un repaso general el último fin de semana.", 30 * 24 * hour, true),
             ("Guía · Fisiología renal", "Hazme una guía de estudio del PDF",
-             "Leí las 42 páginas. La guía tiene 6 apartados, los términos clave en negrita y 12 preguntas para repasar.", 2 * hour, false),
+             "Leí las 42 páginas. La guía tiene 6 apartados, los términos clave en negrita y 12 preguntas para repasar.\n\n| Segmento | Qué reabsorbe | Hormona que lo regula | Dato para el examen |\n|---|---|---|---|\n| Túbulo proximal | El 65 % del sodio y el agua, toda la glucosa y los aminoácidos | Angiotensina II | Si la glucosa supera unos 180 mg/dL, aparece en la orina |\n| Asa de Henle | Agua en la rama descendente; sodio, potasio y cloro en la ascendente | Ninguna directa | Crea el gradiente que concentra la orina |\n| Túbulo distal | Sodio y calcio | Aldosterona y PTH | Aquí actúan las tiazidas |\n| Túbulo colector | Agua | ADH (vasopresina) | Sin ADH, la orina sale muy diluida |", 2 * hour, false),
             ("Examen de Anatomía", "Anota el examen de Anatomía el 3 de febrero",
              "Añadido a Exámenes con estado Pendiente.", 5 * hour, false),
             ("Repasar Krebs", "Ponme repasar Krebs el jueves a las 9",

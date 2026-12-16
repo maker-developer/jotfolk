@@ -97,6 +97,7 @@ struct AssistantPanel: View {
                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
                             JotGreeting(mood: catMood)
                             suggestions
+                            continueRow
                         }
                         .frame(maxWidth: .infinity)
                         .containerRelativeFrame(.vertical, alignment: .center) { length, _ in length * 0.82 }
@@ -124,6 +125,7 @@ struct AssistantPanel: View {
                                 && !message.isError && assistant.revisableQuestionID != nil,
                             onAnswerAgain: answerAgain,
                             onSaveCards: { assistant.saveReviewCards(from: message.id, context: modelContext) },
+                            onSaveAsPage: { saveAsPage(message) },
                             canPractice: assistant.canPractice,
                             onPractice: { onlyMissed in
                                 assistant.practice(from: message.id, onlyMissed: onlyMissed)
@@ -682,6 +684,39 @@ struct AssistantPanel: View {
             .animation(Theme.Motion.standard, value: rows)
     }
 
+    /// The last conversation, one tap away from the empty page.
+    @ViewBuilder
+    private var continueRow: some View {
+        if let last = assistant.conversations.first(where: { $0.id != assistant.conversationID }) {
+            Button { assistant.openConversation(last.id) } label: {
+                HStack(spacing: Theme.Space.m) {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.system(size: 15, weight: .regular))
+                        .foregroundStyle(Theme.ink2)
+                        .frame(width: 24)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Continue")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.graphite)
+                        Text(verbatim: last.listedTitle)
+                            .font(.jfBody)
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: Theme.Space.s)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.graphite.opacity(0.7))
+                }
+                .padding(.vertical, Theme.Space.s)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.pressableRow)
+            .disabled(assistant.isThinking)
+            .frame(maxWidth: ChatInk.readingWidth)
+        }
+    }
+
     // MARK: - Quick actions
 
     /// What people most often ask about a page, one tap each: the button's name, and what it
@@ -877,16 +912,19 @@ struct AssistantPanel: View {
                 Label(openAIModels.isEmpty ? "Add OpenAI Key…" : "OpenAI Key…", systemImage: "key")
             }
         } label: {
-            Image(systemName: "cpu")
-                .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(modelChoice.isEmpty ? Theme.ink2 : Theme.accent)
-                .frame(width: Self.buttonSize, height: Self.buttonSize)
-                .overlay(alignment: .topTrailing) {
-                    if !modelChoice.isEmpty {
-                        Circle().fill(Theme.accent).frame(width: 6, height: 6)
-                            .offset(x: -6, y: 7)
-                    }
+            // Which model answers, when it isn't Jotfolk's: easy to tell while comparing.
+            HStack(spacing: Theme.Space.xxs) {
+                Image(systemName: "cpu")
+                    .font(.system(size: 17, weight: .regular))
+                if !modelChoice.isEmpty {
+                    Text(verbatim: modelChoice)
+                        .font(.jfLabel.weight(.medium))
+                        .lineLimit(1)
+                        .frame(maxWidth: 110, alignment: .leading)
                 }
+            }
+            .foregroundStyle(modelChoice.isEmpty ? Theme.ink2 : Theme.accent)
+            .frame(minWidth: Self.buttonSize, minHeight: Self.buttonSize)
                 .contentShape(.circle)
         }
         .menuStyle(.button)
@@ -1029,7 +1067,7 @@ struct AssistantPanel: View {
             .animation(Theme.Motion.pop, value: primary)
         }
         .disabled(primary == .send && !canSend)
-        .keyboardShortcut(.return, modifiers: .command)
+        .keyboardShortcut(primary == .stop ? KeyboardShortcut(.escape, modifiers: []) : KeyboardShortcut(.return, modifiers: .command))
         .jfFeedback(.jfSelect, trigger: dictation.state == .listening)
         .accessibilityLabel(primaryLabel)
     }
@@ -1166,6 +1204,35 @@ struct AssistantPanel: View {
         followLatest()
     }
 
+    /// The answer as a new page, its headings, lists, tables and code as blocks, then opens it.
+    private func saveAsPage(_ message: AssistantModel.Message) {
+        let text = FollowUps.split(message.text).text
+        var blocks: [JSONValue] = []
+        for block in AnswerBlock.parse(text) {
+            switch block {
+            case .paragraph(let words): blocks.append(["type": "paragraph", "text": .string(words)])
+            case .heading(let words): blocks.append(["type": "heading2", "text": .string(words)])
+            case .bullet(let words, _): blocks.append(["type": "bulleted", "text": .string(words)])
+            case .numbered(_, let words): blocks.append(["type": "numbered", "text": .string(words)])
+            case .quote(let words): blocks.append(["type": "quote", "text": .string(words)])
+            case .table(let table): blocks.append(["type": "table", "text": .string(table.markdown)])
+            case .code(let code, let language):
+                var item: [String: JSONValue] = ["type": "code", "text": .string(code)]
+                if let language { item["language"] = .string(language) }
+                blocks.append(.object(item))
+            case .rule: break
+            }
+        }
+        guard !blocks.isEmpty else { return }
+        let title = assistant.conversationTitle ?? String(localized: "From the Assistant")
+        let tools = AssistantTools(repository: PageRepository(context: modelContext), edits: EditSession())
+        let outcome = tools.run("create_page", ["title": .string(title), "blocks": .array(blocks)])
+        try? modelContext.save()
+        guard let id = outcome.response["created_page_id"]?.stringValue.flatMap(UUID.init(uuidString:)) else { return }
+        Sounds.play(.create)
+        open(id)
+    }
+
     private func open(_ pageID: UUID) {
         guard let page = PageRepository(context: modelContext).page(with: pageID), !page.isTrashed else { return }
         if appModel.usesTabs, style == .panel { dismiss() }
@@ -1193,6 +1260,8 @@ private struct MessageView: View, Equatable {
     var canAnswerAgain = false
     var onAnswerAgain: () -> Void = {}
     var onSaveCards: () -> Void = {}
+    /// Keeps the answer as a new page.
+    var onSaveAsPage: () -> Void = {}
     /// Whether a finished quiz can be run again now, and how.
     var canPractice = false
     var onPractice: (_ onlyMissed: Bool) -> Void = { _ in }
@@ -1377,6 +1446,13 @@ private struct MessageView: View, Equatable {
                     .buttonStyle(.pressable)
                     .accessibilityLabel(Text("Share"))
                     .chatArrival(2, isOn: isJustFinished)
+                    Button(action: onSaveAsPage) {
+                        AnswerIconLabel(glyph: .fileText)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(Text("Save as Page"))
+                    .help(Text("Save as Page"))
+                    .chatArrival(3, isOn: isJustFinished)
                 }
                 if canAnswerAgain, !canRetry {
                     Button(action: onAnswerAgain) {
@@ -1439,6 +1515,14 @@ private struct MessageView: View, Equatable {
                     }
                     .buttonStyle(.pressable)
                     .accessibilityValue(showsSources ? Text("Expanded") : Text("Collapsed"))
+                }
+                Spacer(minLength: Theme.Space.s)
+                // When it answered: a conversation picked up later reads in order.
+                if let finished = message.finishedAt {
+                    Text(finished, format: Calendar.current.isDateInToday(finished)
+                         ? .dateTime.hour().minute() : .dateTime.day().month(.abbreviated).hour().minute())
+                        .font(.jfLabel.monospacedDigit())
+                        .foregroundStyle(Theme.graphite.opacity(0.8))
                 }
             }
             if showsSteps, !message.steps.isEmpty {
@@ -1947,46 +2031,37 @@ private struct JotText: View {
 /// scrolling when it's wider than the chat.
 private struct AnswerTable: View {
     let table: TableContent
+    @State private var isExpanded = false
+    @State private var didCopy = false
 
     var body: some View {
-        let numbers = numericColumns
-        let firstBodyRow = table.hasHeaderRow ? 1 : 0
-        ScrollView(.horizontal) {
-            Grid(horizontalSpacing: 0, verticalSpacing: 0) {
-                ForEach(0..<table.rowCount, id: \.self) { row in
-                    GridRow {
-                        ForEach(0..<table.columnCount, id: \.self) { column in
-                            let isHeader = table.hasHeaderRow && row == 0
-                            // Columns of numbers line up on the right, digits all the same width.
-                            let isNumber = numbers.contains(column)
-                            // Every other row a breath darker, so a wide row is easy to follow.
-                            let isShaded = !isHeader && (row - firstBodyRow) % 2 == 1
-                            Text(JotText.inline(table[row, column]))
-                                .font(isHeader ? .jfSecondary.weight(.semibold) : .jfSecondary)
-                                .monospacedDigit()
-                                .multilineTextAlignment(isNumber ? .trailing : .leading)
-                                .frame(minWidth: 72, maxWidth: 220, alignment: isNumber ? .trailing : .leading)
-                                .padding(.horizontal, Theme.Space.s)
-                                .padding(.vertical, Theme.Space.xs + 2)
-                                .frame(maxHeight: .infinity, alignment: isNumber ? .topTrailing : .topLeading)
-                                .background(isHeader ? ChatInk.bubble : isShaded ? Theme.paper.opacity(0.5) : Color.clear)
-                                .overlay(alignment: .trailing) {
-                                    if column < table.columnCount - 1 { Rectangle().fill(Theme.line).frame(width: 1) }
-                                }
-                                .overlay(alignment: .bottom) {
-                                    if row < table.rowCount - 1 { Rectangle().fill(Theme.line).frame(height: 1) }
-                                }
-                        }
-                    }
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            ScrollView(.horizontal) {
+                AnswerTableGrid(table: table, numbers: numericColumns, maxColumnWidth: 240)
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            // Under the table, quietly: copy it for a spreadsheet, or see it whole.
+            HStack(spacing: Theme.Space.xxs) {
+                Button {
+                    Clipboard.copy(table.tabSeparated)
+                    didCopy = true
+                    Task { try? await Task.sleep(for: .seconds(1.6)); didCopy = false }
+                } label: {
+                    Label(didCopy ? "Copied" : "Copy Table", systemImage: didCopy ? "checkmark" : "doc.on.doc")
+                }
+                .jfFeedback(.jfSuccess, trigger: didCopy) { _, copied in copied }
+                Button { isExpanded = true } label: {
+                    Label("Full Table", systemImage: "arrow.up.left.and.arrow.down.right")
                 }
             }
-            .clipShape(.rect(cornerRadius: Theme.Radius.control + 2, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Theme.Radius.control + 2, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75)
-            }
+            .labelStyle(TableActionLabelStyle())
+            .buttonStyle(.pressable)
+            .animation(Theme.Motion.quick, value: didCopy)
         }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .sheet(isPresented: $isExpanded) {
+            AnswerTableSheet(table: table, numbers: numericColumns)
+        }
     }
 
     /// The columns whose every filled cell below the header is a number, an amount or a percent.
@@ -2005,6 +2080,175 @@ private struct AnswerTable: View {
 
     private static func looksLikeNumber(_ cell: String) -> Bool {
         cell.contains(where: \.isNumber) && cell.allSatisfy { $0.isNumber || " .,%+-−$€£¥".contains($0) }
+    }
+}
+
+/// A small icon and its words, in gray, under a table.
+private struct TableActionLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Theme.Space.xs) {
+            configuration.icon.font(.system(size: 12, weight: .medium))
+            configuration.title.font(.jfLabel)
+        }
+        .foregroundStyle(Theme.graphite)
+        .padding(.horizontal, Theme.Space.s)
+        .frame(minHeight: 30)
+        .contentShape(.rect)
+    }
+}
+
+/// The table's cells. Each column is as wide as its longest cell needs, up to a limit, and
+/// each row as tall as its tallest cell: words wrap and are never cut off.
+private struct AnswerTableGrid: View {
+    let table: TableContent
+    let numbers: Set<Int>
+    var maxColumnWidth: CGFloat
+
+    var body: some View {
+        let firstBodyRow = table.hasHeaderRow ? 1 : 0
+        AnswerTableLayout(columns: table.columnCount, maxColumnWidth: maxColumnWidth) {
+            ForEach(0..<table.rowCount, id: \.self) { row in
+                ForEach(0..<table.columnCount, id: \.self) { column in
+                    let isHeader = table.hasHeaderRow && row == 0
+                    let isNumber = numbers.contains(column)
+                    let isShaded = !isHeader && (row - firstBodyRow) % 2 == 1
+                    Text(JotText.inline(table[row, column]))
+                        .font(isHeader ? .jfSecondary.weight(.semibold) : .jfSecondary)
+                        .monospacedDigit()
+                        .multilineTextAlignment(isNumber ? .trailing : .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, Theme.Space.s + 2)
+                        .padding(.vertical, Theme.Space.s)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isNumber ? .topTrailing : .topLeading)
+                        .background(isHeader ? ChatInk.bubble : isShaded ? Theme.paper.opacity(0.5) : Color.clear)
+                        .overlay(alignment: .trailing) {
+                            if column < table.columnCount - 1 { Rectangle().fill(Theme.line).frame(width: 1) }
+                        }
+                        .overlay(alignment: .bottom) {
+                            if row < table.rowCount - 1 { Rectangle().fill(Theme.line).frame(height: 1) }
+                        }
+                }
+            }
+        }
+        .clipShape(.rect(cornerRadius: Theme.Radius.control + 2, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.Radius.control + 2, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75)
+        }
+    }
+}
+
+/// Lays cells out row by row: a column takes the width its longest cell wants on one line
+/// (between a minimum and `maxColumnWidth`, past which the words wrap), and a row the height
+/// of its tallest cell at those widths.
+private struct AnswerTableLayout: Layout {
+    let columns: Int
+    var minColumnWidth: CGFloat = 64
+    var maxColumnWidth: CGFloat
+
+    struct Metrics { var widths: [CGFloat]; var heights: [CGFloat] }
+
+    func makeCache(subviews: Subviews) -> Metrics? { nil }
+
+    private func metrics(_ subviews: Subviews, _ cache: inout Metrics?) -> Metrics {
+        if let cache { return cache }
+        guard columns > 0 else { return Metrics(widths: [], heights: []) }
+        var widths = Array(repeating: minColumnWidth, count: columns)
+        for (index, cell) in subviews.enumerated() {
+            let ideal = cell.sizeThatFits(.unspecified).width
+            widths[index % columns] = max(widths[index % columns], min(ceil(ideal), maxColumnWidth))
+        }
+        let rows = (subviews.count + columns - 1) / columns
+        var heights = Array(repeating: CGFloat(0), count: rows)
+        for (index, cell) in subviews.enumerated() {
+            let height = cell.sizeThatFits(ProposedViewSize(width: widths[index % columns], height: nil)).height
+            heights[index / columns] = max(heights[index / columns], ceil(height))
+        }
+        let result = Metrics(widths: widths, heights: heights)
+        cache = result
+        return result
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Metrics?) -> CGSize {
+        let m = metrics(subviews, &cache)
+        return CGSize(width: m.widths.reduce(0, +), height: m.heights.reduce(0, +))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Metrics?) {
+        let m = metrics(subviews, &cache)
+        var y = bounds.minY
+        for row in 0..<m.heights.count {
+            var x = bounds.minX
+            for column in 0..<columns {
+                let index = row * columns + column
+                guard index < subviews.count else { break }
+                subviews[index].place(at: CGPoint(x: x, y: y), anchor: .topLeading,
+                                      proposal: ProposedViewSize(width: m.widths[column], height: m.heights[row]))
+                x += m.widths[column]
+            }
+            y += m.heights[row]
+        }
+    }
+
+    func updateCache(_ cache: inout Metrics?, subviews: Subviews) { cache = nil }
+}
+
+/// The whole table on its own sheet: wider columns, and it scrolls both ways.
+private struct AnswerTableSheet: View {
+    let table: TableContent
+    let numbers: Set<Int>
+    @Environment(\.dismiss) private var dismiss
+    @State private var didCopy = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView([.horizontal, .vertical]) {
+                AnswerTableGrid(table: table, numbers: numbers, maxColumnWidth: 360)
+                    .padding(Theme.Space.l)
+            }
+            .background(Theme.page)
+            .navigationTitle(Text("Table"))
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close) { dismiss() }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        Clipboard.copy(table.tabSeparated)
+                        didCopy = true
+                    } label: {
+                        Label(didCopy ? "Copied" : "Copy Table", systemImage: didCopy ? "checkmark" : "doc.on.doc")
+                    }
+                    .jfFeedback(.jfSuccess, trigger: didCopy) { _, copied in copied }
+                }
+            }
+        }
+        .presentationDragIndicator(.visible)
+    }
+}
+
+extension TableContent {
+    /// Rows as lines and cells split by tabs, without Markdown marks: pastes as a table into
+    /// Numbers, Sheets or a Jotfolk table.
+    var tabSeparated: String {
+        rows.map { row in
+            row.map { cell in
+                cell.replacingOccurrences(of: "**", with: "")
+                    .replacingOccurrences(of: "`", with: "")
+                    .replacingOccurrences(of: "\t", with: " ")
+            }.joined(separator: "\t")
+        }.joined(separator: "\n")
+    }
+
+    /// The same table as Markdown, a header line first, as a page's table block takes it.
+    var markdown: String {
+        guard let first = rows.first else { return "" }
+        var lines = ["| " + first.joined(separator: " | ") + " |",
+                     "|" + Array(repeating: "---|", count: first.count).joined()]
+        for row in rows.dropFirst() { lines.append("| " + row.joined(separator: " | ") + " |") }
+        return lines.joined(separator: "\n")
     }
 }
 

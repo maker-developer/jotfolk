@@ -75,6 +75,8 @@ struct RootView: View {
                 switch index + 1 < arguments.count ? arguments[index + 1] : "" {
                 case "1":
                     if let id = assistant.conversations.first?.id { assistant.openConversation(id) }
+                case "2":
+                    if assistant.conversations.count > 1 { assistant.openConversation(assistant.conversations[1].id) }
                 case "new":
                     assistant.startNewConversation()
                 case "choice":
