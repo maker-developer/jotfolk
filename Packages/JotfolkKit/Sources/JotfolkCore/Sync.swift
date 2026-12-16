@@ -198,7 +198,7 @@ public enum SyncAPI {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let body: JSONValue = ["records": .array(records.map(\.pushJSON)), "device": .string(device), "share": SyncFields.uuid(share)]
-        request.httpBody = try? body.data()
+        request.httpBody = try? body.withoutNullCharacters.data()
         return request
     }
 
