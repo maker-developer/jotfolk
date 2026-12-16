@@ -1442,6 +1442,11 @@ private struct MessageView: View, Equatable {
                         }
                     }
             }
+            // Once it's done, the app's own count of what it made, under its words.
+            if !message.isLive, message.changes.filter({ !undone.contains($0.id) }).count >= 2 {
+                WorkRecordLine(changes: message.changes.filter { !undone.contains($0.id) })
+                    .transition(.opacity)
+            }
             if let request = message.request {
                 RequestRecord(
                     request: request,

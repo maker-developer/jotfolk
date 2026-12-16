@@ -37,8 +37,11 @@ public struct JotPlan: Codable, Hashable, Sendable {
 
     /// Tool calls made for this job, across all its answers.
     public var spentSteps: Int?
-    /// Tokens used by this job, across all its answers.
+    /// New tokens of this job, across all its answers: what the model wrote and what the tools
+    /// brought back, not the instructions and conversation sent again on every call.
     public var spentTokens: Int?
+    /// Every token the job read and wrote, context included: only for the safety net on cost.
+    public var spentTotal: Int?
     /// How many times the person gave the job more room after its budget ran out.
     public var extensions: Int?
     /// Pages of this job that the app checked complete: written, so not to be written again.
@@ -51,21 +54,41 @@ public struct JotPlan: Codable, Hashable, Sendable {
 
     // MARK: - The job's budget
 
-    /// The whole job's budget: every answer of it counts against the same one.
+    /// The whole job's budget: every answer of it counts against the same one. It grows with
+    /// the plan, so a job of many pieces has the room it needs, up to a cap.
     public static let jobSteps = 20
-    public static let jobTokens = 200_000
+    public static let jobTokens = 120_000
+    public static let maxJobSteps = 40
+    public static let maxJobTokens = 240_000
+    /// The safety net on cost: every token read and written, the context sent each call included.
+    public static let jobTotalTokens = 1_500_000
     /// The room the person's next message gives once, after the budget ran out.
     public static let extensionSteps = 10
-    public static let extensionTokens = 100_000
+    public static let extensionTokens = 80_000
+    public static let extensionTotalTokens = 500_000
     public static let maxExtensions = 1
 
-    public var stepAllowance: Int { Self.jobSteps + (extensions ?? 0) * Self.extensionSteps }
-    public var tokenAllowance: Int { Self.jobTokens + (extensions ?? 0) * Self.extensionTokens }
-    public var isSpent: Bool { (spentSteps ?? 0) >= stepAllowance || (spentTokens ?? 0) >= tokenAllowance }
+    /// The steps a plan of so many pieces may use: about three calls a piece (write it, check
+    /// it, fix it) and a few to look around first.
+    public static func jobSteps(for pieces: Int) -> Int {
+        min(maxJobSteps, max(jobSteps, 8 + 3 * pieces))
+    }
 
-    public mutating func spend(steps: Int = 0, tokens: Int = 0) {
+    public static func jobTokens(for pieces: Int) -> Int {
+        min(maxJobTokens, max(jobTokens, 40_000 + 15_000 * pieces))
+    }
+
+    public var stepAllowance: Int { Self.jobSteps(for: steps.count) + (extensions ?? 0) * Self.extensionSteps }
+    public var tokenAllowance: Int { Self.jobTokens(for: steps.count) + (extensions ?? 0) * Self.extensionTokens }
+    public var totalAllowance: Int { Self.jobTotalTokens + (extensions ?? 0) * Self.extensionTotalTokens }
+    public var isSpent: Bool {
+        (spentSteps ?? 0) >= stepAllowance || (spentTokens ?? 0) >= tokenAllowance || (spentTotal ?? 0) >= totalAllowance
+    }
+
+    public mutating func spend(steps: Int = 0, tokens: Int = 0, total: Int = 0) {
         spentSteps = (spentSteps ?? 0) + max(0, steps)
         spentTokens = (spentTokens ?? 0) + max(0, tokens)
+        spentTotal = (spentTotal ?? 0) + max(0, total)
     }
 
     /// More room, when the budget ran out and the person wrote again. False when the job
@@ -78,7 +101,7 @@ public struct JotPlan: Codable, Hashable, Sendable {
 
     /// The job's spend as words for a refusal or the last word.
     public var spendLine: String {
-        "\(spentSteps ?? 0) of \(stepAllowance) steps, \(spentTokens ?? 0) of \(tokenAllowance) tokens"
+        "\(spentSteps ?? 0) of \(stepAllowance) steps, \(spentTokens ?? 0) of \(tokenAllowance) new tokens"
     }
 
     // MARK: - Verified pieces
@@ -108,6 +131,7 @@ public struct JotPlan: Codable, Hashable, Sendable {
         project = project ?? old.project
         spentSteps = old.spentSteps
         spentTokens = old.spentTokens
+        spentTotal = old.spentTotal
         extensions = old.extensions
         verified = old.verified
         for index in steps.indices {
@@ -216,22 +240,54 @@ public struct JotPlan: Codable, Hashable, Sendable {
 }
 
 /// The brakes on one answer, counted by the app, not by the model: how many tool calls it
-/// made and how many tokens it used, and the calls it already made, so it can't repeat one or
+/// made and how many new tokens it used, and the calls it already made, so it can't repeat one or
 /// keep appending to the same page instead of fixing what it wrote.
+///
+/// Tokens are counted as new work: what the model writes, plus what the tools bring back. The
+/// instructions, tools and conversation are sent again with every call; counting them each time
+/// spent the budget in a handful of calls, whatever the job. They count only towards a safety net.
 public struct JotBudget: Sendable {
     public static let maxSteps = 15
-    public static let maxTokens = 150_000
+    public static let maxTokens = 80_000
+    /// The safety net on cost: everything one answer reads and writes, context included.
+    public static let maxTotalTokens = 900_000
 
     public private(set) var steps = 0
+    /// New tokens: written by the model or brought back by the tools.
     public private(set) var tokens = 0
+    /// Every token read and written, the context sent each call included.
+    public private(set) var totalTokens = 0
+    private var lastInput: Int?
     private var seen: Set<String> = []
     private var appended: Set<String> = []
+    /// Set while the answer works on a job with a plan: the job's own budget, counted across its
+    /// answers (its safety net included), decides when it ends. The repeat checks still apply.
+    public var isJob = false
 
     public init() {}
 
-    public var isSpent: Bool { steps >= Self.maxSteps || tokens >= Self.maxTokens }
+    public var isSpent: Bool {
+        !isJob && (steps >= Self.maxSteps || tokens >= Self.maxTokens || totalTokens >= Self.maxTotalTokens)
+    }
 
     public mutating func add(tokens count: Int) { tokens += max(0, count) }
+
+    /// Counts one call's usage and returns its new tokens.
+    @discardableResult
+    public mutating func add(_ usage: TokenUsage) -> Int {
+        let new = Self.newTokens(usage, after: lastInput)
+        lastInput = usage.input
+        tokens += new
+        totalTokens += max(0, usage.total)
+        return new
+    }
+
+    /// What one call adds: all it wrote, and how much its input grew since the call before (the
+    /// tool results and the model's last turn). A first call's input is the instructions and
+    /// the conversation, not new work.
+    public static func newTokens(_ usage: TokenUsage, after previousInput: Int?) -> Int {
+        max(0, usage.output) + max(0, usage.input - (previousInput ?? usage.input))
+    }
 
     /// Tools that don't change anything and plan bookkeeping don't count as steps.
     public static let freeTools: Set<String> = ["update_plan"]
@@ -243,7 +299,7 @@ public struct JotBudget: Sendable {
     public mutating func admit(_ name: String, args: JSONValue, target: String?) -> String? {
         if Self.freeTools.contains(name) { return nil }
         guard !isSpent else {
-            return "This answer's budget is used up (\(steps) steps, \(tokens) tokens). Make no more calls: say in two or three sentences what is done and what is left, so the person can say “continue”."
+            return "This answer's budget is used up (\(steps) steps, \(tokens) new tokens). Make no more calls: say in two or three sentences what is done and what is left, so the person can say “continue”."
         }
         let key = name + "|" + Self.canonical(args)
         if seen.contains(key) {

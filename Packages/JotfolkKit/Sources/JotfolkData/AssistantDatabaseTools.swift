@@ -153,8 +153,12 @@ extension AssistantTools {
         )
         var response: [String: JSONValue] = [
             "created_database_id": .string(page.uuid.uuidString),
+            "rows_now": .number(Double(database.liveRows.count)),
             "content": .string(databaseOutline(page)),
         ]
+        if database.liveRows.isEmpty {
+            response["note"] = "It has no rows yet. If the person asked for rows, add them now with add_rows; don't say it has any until a result shows them."
+        }
         if !warnings.isEmpty { response["warnings"] = .array(warnings.prefix(10).map(JSONValue.string)) }
         return Outcome(response: .object(response), change: change)
     }
@@ -184,7 +188,11 @@ extension AssistantTools {
         guard !specs.isEmpty else { return Outcome(response: ["error": "No rows to add."]) }
         return changingDatabase(page) { edit in
             let warnings = addRows(specs, to: database, edit: &edit)
-            return ["added": .number(Double(min(specs.count, 100))), "warnings": .array(warnings.prefix(10).map(JSONValue.string))]
+            return [
+                "added": .number(Double(min(specs.count, 100))),
+                "rows_now": .number(Double(database.liveRows.count)),
+                "warnings": .array(warnings.prefix(10).map(JSONValue.string)),
+            ]
         }
     }
 
@@ -218,7 +226,11 @@ extension AssistantTools {
                 }
                 warnings += setValues(spec["values"], of: row, in: database, edit: &edit)
             }
-            return ["changed": .number(Double(targets.count)), "warnings": .array(warnings.prefix(10).map(JSONValue.string))]
+            return [
+                "changed": .number(Double(targets.count)),
+                "rows_now": .number(Double(database.liveRows.count)),
+                "warnings": .array(warnings.prefix(10).map(JSONValue.string)),
+            ]
         }
     }
 
@@ -290,6 +302,10 @@ extension AssistantTools {
             case .number(let number): value.number = number
             case .bool(let bool): value.bool = bool
             case .date(let start, let end):
+                // A past day can be right (a log, what was done), so it is set, with a word.
+                if start < today {
+                    warnings.append("“\(property.name)” of “\(row.title)” is \(dayLine(start)), before today, \(dayLine(today)): check that's what the person meant.")
+                }
                 value.date = start.date(calendar: calendar)
                 value.dateEnd = end?.date(calendar: calendar)
             case .options(let names):

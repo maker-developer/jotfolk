@@ -985,6 +985,7 @@ final class AssistantModel {
                 }
             }
             let counted = budget.steps
+            budget.isJob = activePlan != nil
             if let refusal = budget.admit(name, args: args, target: targetPage?.uuid.uuidString) {
                 return refuse(refusal)
             }
@@ -1239,7 +1240,9 @@ final class AssistantModel {
                 round += 1
                 // A job with a plan may take more rounds; it still ends.
                 guard round < (activePlan == nil ? Self.maxRounds : Self.maxPlannedRounds) else { break }
-                // Spent: one last round with no tools, to say what is done and what is left.
+                // Spent: one last round to say what is done and what is left. Only a question or a
+                // quiz stays possible then: they wait for the person and cost no step.
+                budget.isJob = activePlan != nil
                 let isLastWord = budget.isSpent || jobIsSpent()
                 try Task.checkCancellation()
                 let tools = makeTools()
@@ -1254,17 +1257,24 @@ final class AssistantModel {
                 if let plan = activePlan?.plan, !plan.isFinished {
                     system += "\n\nYour plan for this job (call update_plan as steps get done):\n" + plan.outline
                 }
+                // What the work has really made, counted in the notes now: the model reports from
+                // this, not from memory, so it can't claim a row or a page that isn't there.
+                let made = tools.record(of: workChanges(reply: replyID))
+                if !made.isEmpty {
+                    system += "\n\nWhat this work has made so far, as the app counted it in the notes just now (go by this, never by memory, when you say what is done):\n"
+                        + made.lines.prefix(40).map { "- " + $0 }.joined(separator: "\n")
+                }
                 if languageRetried { system += "\n\n" + Self.languageReminder }
                 if isLastWord {
                     if let plan = activePlan?.plan, plan.isSpent {
                         let more = (plan.extensions ?? 0) < JotPlan.maxExtensions
                             ? "and that the person can say “continue” once more" : "and that the job has used all its room, so what is left needs a new request"
-                        system += "\n\nThis job's budget is used up (\(plan.spendLine)): no tools now. In two or three short sentences, say what is done and what is left, \(more)."
+                        system += "\n\nThis job's budget is used up (\(plan.spendLine)): no tools now but a question or a quiz the person asked for. In two or three short sentences, say what is done and what is left, going by the app's record above, \(more)."
                     } else {
-                        system += "\n\nThis answer's budget is used up (\(budget.steps) steps, \(budget.tokens) tokens): no tools now. In two or three short sentences, say what is done and what is left, and that the person can say “continue”."
+                        system += "\n\nThis answer's budget is used up (\(budget.steps) steps, \(budget.tokens) new tokens): no tools now but a question or a quiz the person asked for. In two or three short sentences, say what is done and what is left, going by the app's record above, and that the person can say “continue”."
                     }
                 }
-                let offered: JSONValue = isLastWord ? .array([]) : AssistantTools.declarations
+                let offered: JSONValue = isLastWord ? Self.lastWordDeclarations : AssistantTools.declarations
                 if messages.first(where: { $0.id == replyID })?.steps.isEmpty ?? true {
                     begin(String(localized: "Thinking"))
                 } else if round > 0 || resumed {
@@ -1283,8 +1293,8 @@ final class AssistantModel {
                     if let usage = TokenUsage(part: part) {
                         update { message in message.usage = (message.usage ?? .zero) + usage }
                         record(usage)
-                        budget.add(tokens: usage.total)
-                        updatePlan { $0.spend(tokens: usage.total) }
+                        let new = budget.add(usage)
+                        updatePlan { $0.spend(tokens: new, total: usage.total) }
                         return
                     }
                     turn.add(part)
@@ -1384,7 +1394,9 @@ final class AssistantModel {
                     appendUser([["text": .string("[Jotfolk] Not finished: your plan still has steps to do: \(plan.pendingList). Do the next one now with the tools, or mark a step skipped with update_plan and say why.")]])
                     continue
                 }
-                if calls.isEmpty || isLastWord {
+                // At the last word, a question or a quiz still goes ahead; any other call is dropped.
+                let onlyAsks = !calls.isEmpty && calls.allSatisfy { Self.isLastWordTool($0["name"]?.stringValue ?? "") }
+                if calls.isEmpty || (isLastWord && !onlyAsks) {
                     // No call may stay without its result in the history.
                     if !calls.isEmpty, !turn.parts.isEmpty { history.removeLast() }
                     let fallback = changes(of: replyID).isEmpty
@@ -1541,6 +1553,15 @@ final class AssistantModel {
         messages.first { $0.id == id }?.changes ?? []
     }
 
+    /// The changes of the work under way, not undone: the whole job's, across its answers, when
+    /// there is a plan; else this answer's.
+    private func workChanges(reply id: UUID) -> [AssistantChange] {
+        let start = activePlan.flatMap { job in messages.firstIndex { $0.id == job.messageID } }
+            ?? messages.firstIndex { $0.id == id }
+        guard let start else { return [] }
+        return messages[start...].filter { $0.role == .jot }.flatMap(\.changes).filter { !undone.contains($0.id) }
+    }
+
     /// The step shown while a tool runs, named after what it really does.
     /// How far reading a document got, under its step.
     private func showProgress(_ done: Int, of total: Int, message id: UUID, step stepID: UUID?) {
@@ -1651,7 +1672,17 @@ final class AssistantModel {
     /// Tools that write a page's content anew: refused on a piece already checked complete.
     private static let rewritingTools: Set<String> = ["write_page", "add_blocks", "insert_blocks", "write_file"]
     /// With a plan, for long jobs done step by step.
-    private static let maxPlannedRounds = 40
+    private static let maxPlannedRounds = 48
+
+    /// What still goes ahead once the budget is spent: a question or a quiz. They wait for the
+    /// person and cost no step, so a job doesn't end on a quiz it was asked for.
+    private static func isLastWordTool(_ name: String) -> Bool {
+        AssistantQuestion.isQuestionTool(name) || name == StudyQuiz.tool
+    }
+
+    private static let lastWordDeclarations: JSONValue = .array(
+        (AssistantTools.declarations.arrayValue ?? []).filter { isLastWordTool($0["name"]?.stringValue ?? "") }
+    )
 
     /// Added to the instructions when the model answered in another script once.
     private static let languageReminder = """
@@ -1734,6 +1765,10 @@ final class AssistantModel {
     - To start a project: create its page with create_page (no blocks), call update_plan with \
     its id as project and one step per file, then write_file each file in order, the ones \
     others depend on first. Write README.md last: what each file does and how to open it.
+    - Code inside a bigger job (a timer in a study week, next to a summary and a database) goes \
+    in its own folder page: create it inside the job's page, then write_file with paths inside \
+    it ("Temporizador/index.html", "Temporizador/js/timer.js"), or with that page's id as \
+    project. Never scatter files at the top of a page that holds other things.
     - For a web project (HTML, CSS, JavaScript), call check_web once its files are written: \
     it runs the page in a real browser engine and reports errors with their file and line, \
     missing files and what the page shows. Fix each error at that line with edit_block or \
@@ -1821,6 +1856,21 @@ final class AssistantModel {
     any problem with the edit tools before you reply.
     - Writing into pages: clear structure (headings, short paragraphs, lists where they help), \
     precise and correct content at the person's level, no filler, no repeating the request.
+
+    Dates and facts:
+    - Today is the date in Now below. When the person gives a date that a plan hangs on (an \
+    exam, a deadline, a trip), compare it with today before you build anything. If it is today \
+    or already past, or the plan would put work after it, say so in one line and ask with \
+    ask_choice what to do (move the date, plan only what fits before it, go on anyway).
+    - Never put a to-do or a row on a day that has passed unless the person asks for it: the \
+    tools refuse such a to-do and warn about such a row. Something every day or every weekday \
+    is one to-do with repeat, not one per day.
+    - A page that search_notes or read_page marks empty exists but has nothing in it: say so \
+    ("existe, pero está vacía"), never that you didn't find it, and don't write as if you had \
+    used what it would contain.
+    - When you say what is done, go by the tool results and the app's record of this work \
+    (below, when there is one): give only the counts and facts they show. Never say that a \
+    row, a page or a file exists, or that a check passed, unless a result showed it.
 
     How you write:
     - Answer in the language the person writes in (usually Spanish), and only in that language.

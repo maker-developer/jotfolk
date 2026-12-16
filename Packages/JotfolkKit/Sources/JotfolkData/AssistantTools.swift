@@ -156,7 +156,33 @@ public struct AssistantTools {
         }
     }
 
-    private var today: DueDay { DueDay(now, calendar: calendar) }
+    var today: DueDay { DueDay(now, calendar: calendar) }
+
+    /// A day as the model reads it: "2026-12-16 (Wednesday)".
+    func dayLine(_ day: DueDay) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "EEEE"
+        return "\(day.string) (\(formatter.string(from: day.date(calendar: calendar))))"
+    }
+
+    /// Why a to-do can't go on a day that has passed, unless the person meant it (past: true).
+    /// A model that didn't check the date it was given gets the real one here.
+    func pastDayRefusal(_ day: DueDay, args: JSONValue) -> String? {
+        guard day < today, args["past"]?.boolValue != true else { return nil }
+        return "\(dayLine(day)) has already passed: today is \(dayLine(today)). Use today or a later day. If the person really wants it on a past day, call again with past: true. If the date came from the person, check it with them: it may be a mistake, or the plan around it may no longer make sense."
+    }
+
+    /// A note when a reminder set for today is already behind the clock: it won't ring.
+    func passedReminderNote(_ block: Block) -> String? {
+        guard block.dueDay == today, let time = block.reminderTime else { return nil }
+        let parts = calendar.dateComponents([.hour, .minute], from: now)
+        guard let hour = parts.hour, let minute = parts.minute,
+              time.hour * 60 + time.minute <= hour * 60 + minute else { return nil }
+        return "The reminder at \(time.string) today is already past (it's \(String(format: "%02d:%02d", hour, minute)) now), so it won't ring. Move it to a later time or day if it should."
+    }
 
     // MARK: - Running
 
@@ -422,7 +448,7 @@ public struct AssistantTools {
         ],
         [
             "name": "create_task",
-            "description": "Adds one to-do, optionally with a due day, a reminder time and a repeat. Without a page it goes to the open page, or to the person's weekly page.",
+            "description": "Adds one to-do, optionally with a due day, a reminder time and a repeat. Without a page it goes to the open page, or to the person's weekly page. For something every day or every weekday, make one to-do with repeat, not one per day. A day that has passed is refused unless past is true.",
             "parameters": [
                 "type": "object",
                 "properties": [
@@ -430,7 +456,8 @@ public struct AssistantTools {
                     "page": ["type": "string", "description": "Optional page id."],
                     "due": ["type": "string", "description": "Due day, yyyy-MM-dd."],
                     "reminder": ["type": "string", "description": "Reminder time on the due day, HH:mm (24-hour)."],
-                    "repeat": ["type": "string", "description": "daily, weekdays, weekly or monthly (weekly and monthly keep the due day's weekday or day of the month)."],
+                    "repeat": ["type": "string", "description": "daily, weekdays (Monday to Friday), weekly or monthly (weekly and monthly keep the due day's weekday or day of the month)."],
+                    "past": ["type": "boolean", "description": "Only when the person wants it on a day that has already passed."],
                 ],
                 "required": ["text"],
             ],
@@ -447,6 +474,7 @@ public struct AssistantTools {
                     "text": ["type": "string", "description": "New text."],
                     "due": ["type": "string", "description": "New due day, yyyy-MM-dd; an empty string removes it."],
                     "reminder": ["type": "string", "description": "New reminder time, HH:mm; an empty string removes it."],
+                    "past": ["type": "boolean", "description": "Only when the person wants it moved to a day that has already passed."],
                 ],
                 "required": ["task"],
             ],
@@ -589,7 +617,8 @@ public struct AssistantTools {
 
     func searchNotes(_ query: String) -> JSONValue {
         let terms = Self.fold(query).split(separator: " ").map(String.init).filter { !$0.isEmpty }
-        let pages = documentPages()
+        // Rows of databases are searched too: a topic is often a row ("Tema 3" in a syllabus).
+        let pages = documentPages() + searchableRows()
         let scored: [(page: Page, score: Int)] = pages.compactMap { page in
             guard !terms.isEmpty else { return (page, 0) }
             let title = Self.fold(page.title)
@@ -604,13 +633,38 @@ public struct AssistantTools {
             .sorted { ($0.score, $0.page.updatedAt) > ($1.score, $1.page.updatedAt) }
             .prefix(8)
         let results: [JSONValue] = best.map { entry in
-            [
+            var result: [String: JSONValue] = [
                 "id": .string(entry.page.uuid.uuidString),
                 "path": .string(path(of: entry.page)),
                 "snippet": .string(snippet(of: entry.page, terms: terms)),
             ]
+            if entry.page.kind == .row {
+                result["kind"] = "database row"
+                if let database = entry.page.rowOf?.hostPage { result["database"] = .string(database.title) }
+            }
+            if isBlank(entry.page) {
+                result["empty"] = true
+                result["note"] = "This page exists but has nothing written in it."
+            }
+            return .object(result)
         }
-        return ["results": .array(results)]
+        var response: [String: JSONValue] = ["results": .array(results)]
+        if results.isEmpty { response["note"] = "No page or database row matches. Try fewer or other words before saying it isn't there." }
+        return .object(response)
+    }
+
+    /// Rows of live databases, for search.
+    func searchableRows() -> [Page] {
+        let row = PageKind.row.rawValue
+        let descriptor = FetchDescriptor<Page>(predicate: #Predicate { $0.trashedAt == nil && $0.kindRaw == row })
+        return ((try? repository.context.fetch(descriptor)) ?? []).filter { page in
+            page.rowOf?.hostPage.map { !$0.isTrashed } == true
+        }
+    }
+
+    /// Nothing written on the page and nothing under it: it exists, but is empty.
+    func isBlank(_ page: Page) -> Bool {
+        page.kind != .database && repository.hasNoContent(page) && page.visibleChildren.isEmpty
     }
 
     func readPage(_ reference: String?) -> Outcome {
@@ -620,12 +674,21 @@ public struct AssistantTools {
         let subpages: [JSONValue] = page.visibleChildren.map { child in
             ["id": .string(child.uuid.uuidString), "title": .string(child.title)]
         }
-        return Outcome(response: [
+        var response: [String: JSONValue] = [
             "id": .string(page.uuid.uuidString),
             "path": .string(path(of: page)),
             "subpages": .array(subpages),
             "content": .string(String(outline(of: page, withRefs: true).prefix(16000))),
-        ])
+        ]
+        if page.kind == .row, let database = page.rowOf?.hostPage {
+            response["kind"] = "database row"
+            response["database"] = .string(database.title)
+        }
+        if isBlank(page) {
+            response["empty"] = true
+            response["note"] = "This page exists but has nothing written in it yet. Say so; don't write as if it had content."
+        }
+        return Outcome(response: .object(response))
     }
 
     func listTasks(_ args: JSONValue) -> JSONValue {
@@ -690,12 +753,17 @@ public struct AssistantTools {
             detail: String(blocks.count),
             createdPageIDs: [page.uuid]
         )
-        return Outcome(response: [
+        var response: [String: JSONValue] = [
             "created_page_id": .string(page.uuid.uuidString),
             "blocks": .number(Double(blocks.count)),
             "written": .string(written(blocks, in: page)),
             "check": Self.check(page).response,
-        ], change: change)
+        ]
+        // An empty page inside a bigger page is usually a folder: say how files go in it.
+        if blocks.isEmpty, parent != nil {
+            response["note"] = .string("An empty page. To put a code project's files in it, write_file with its id as project, or with paths inside it like “\(title)/index.html”.")
+        }
+        return Outcome(response: .object(response), change: change)
     }
 
     func addBlocks(_ args: JSONValue) -> Outcome {
@@ -727,6 +795,9 @@ public struct AssistantTools {
         let due = DueDay(string: dueText)
         if !dueText.isEmpty && due == nil {
             return Outcome(response: ["error": "Due must be yyyy-MM-dd."])
+        }
+        if let due, let refusal = pastDayRefusal(due, args: args) {
+            return Outcome(response: ["error": .string(refusal)])
         }
         let reminderText = args["reminder"]?.stringValue ?? ""
         let reminder = ReminderTime(string: reminderText)
@@ -779,9 +850,13 @@ public struct AssistantTools {
             createdBlockIDs: createdPages.isEmpty ? [block.uuid] : []
         )
         var response: [String: JSONValue] = ["page_id": .string(page.uuid.uuidString), "page": .string(page.title)]
-        if let day = block.dueDay { response["due"] = .string(day.string) }
+        if let day = block.dueDay {
+            response["due"] = .string(day.string)
+            response["due_day"] = .string(dayLine(day))
+        }
         if let time = block.reminderTime { response["reminder"] = .string(time.string) }
         if let rule = block.repeatRule { response["repeat"] = .string(rule.string) }
+        if let note = passedReminderNote(block) { response["warning"] = .string(note) }
         return Outcome(response: .object(response), change: change)
     }
 
@@ -824,8 +899,12 @@ public struct AssistantTools {
             "text": .string(block.plainText),
             "done": .bool(block.isChecked),
         ]
-        if let day = block.dueDay { response["due"] = .string(day.string) }
+        if let day = block.dueDay {
+            response["due"] = .string(day.string)
+            response["due_day"] = .string(dayLine(day))
+        }
         if let time = block.reminderTime { response["reminder"] = .string(time.string) }
+        if let note = passedReminderNote(block) { response["warning"] = .string(note) }
         return Outcome(response: .object(response), change: change)
     }
 
@@ -1349,6 +1428,9 @@ public struct AssistantTools {
         }
         if let dueText = args["due"]?.stringValue?.trimmingCharacters(in: .whitespaces) {
             if !dueText.isEmpty, DueDay(string: dueText) == nil { return .failure(ToolFailure("Due must be yyyy-MM-dd, or empty to remove it.")) }
+            if let day = DueDay(string: dueText), day != block.dueDay, let refusal = pastDayRefusal(day, args: args) {
+                return .failure(ToolFailure(refusal))
+            }
             if dueText != (block.dueDay?.string ?? "") { changes["due"] = dueText }
         }
         if let reminderText = args["reminder"]?.stringValue?.trimmingCharacters(in: .whitespaces) {

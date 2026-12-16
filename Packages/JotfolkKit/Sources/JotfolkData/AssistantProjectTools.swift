@@ -53,7 +53,7 @@ extension AssistantTools {
     func resolveProject(_ args: JSONValue) -> Page? {
         if let reference = args["project"]?.stringValue, !reference.isEmpty {
             guard let page = findPage(reference), page.kind == .document else { return nil }
-            return repository.projectRoot(of: page) ?? page
+            return codeRoot(from: page)
         }
         // The job's project is where its writes may land: paths start there.
         if let projectPage { return projectPage }
@@ -142,6 +142,9 @@ extension AssistantTools {
         guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parts.last?.hasPrefix(".") == true else {
             return Outcome(response: ["error": "Give the whole file in content."])
         }
+        if let refusal = looseFileRefusal(args, root: root, parts: parts) {
+            return Outcome(response: ["error": .string(refusal)])
+        }
         // A file that exists is rewritten in place, as one edit with Undo.
         if let page = repository.page(atPath: path, in: root), repository.liveChildrenCount(page) == 0 {
             var edited = editing(["page": .string(page.uuid.uuidString)]) { page in
@@ -172,6 +175,53 @@ extension AssistantTools {
         } catch {
             return Outcome(response: ["error": .string(error.localizedDescription)])
         }
+    }
+
+    /// The project a page names: the topmost folder of code above it, but never a page that
+    /// also holds other things (a database, notes): a code folder inside a study week is its
+    /// own project, not the week.
+    func codeRoot(from page: Page) -> Page {
+        guard repository.projectRoot(of: page) != nil else { return page }
+        var current = (FileType(fileName: page.title) != nil ? page.parent : page) ?? page
+        var steps = 0
+        while let parent = current.parent, steps < 32, parent.kind == .document,
+              repository.projectRoot(of: parent) != nil, otherThings(in: parent).isEmpty {
+            current = parent
+            steps += 1
+        }
+        return current
+    }
+
+    /// What a page holds besides code: databases, and pages that are neither files nor folders
+    /// of files (an empty page counts: it may be meant for notes, or be the folder to use).
+    func otherThings(in page: Page) -> [Page] {
+        (page.children ?? []).filter { child in
+            child.trashedAt == nil
+                && (child.kind == .database || (FileType(fileName: child.title) == nil && repository.projectRoot(of: child) == nil))
+        }
+    }
+
+    /// Why a new file can't go loose at the top of the job's page: when that page holds other
+    /// pages (a summary, a database) and no file of its own, the code goes in its own folder.
+    /// Names the folder to use: the one already holding the code, else the empty page the job
+    /// made for it.
+    func looseFileRefusal(_ args: JSONValue, root: Page, parts: [String]) -> String? {
+        let named = !(args["project"]?.stringValue ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+        guard !named, parts.count == 1, let job = projectPage, root.uuid == job.uuid,
+              repository.page(atPath: parts[0], in: root) == nil else { return nil }
+        let children = (root.children ?? []).filter { $0.trashedAt == nil }
+        // Files already at its top: it's a code project, and this one joins them. Nothing but
+        // code in it: the same.
+        guard !children.contains(where: { $0.kind == .document && FileType(fileName: $0.title) != nil }),
+              !otherThings(in: root).isEmpty else { return nil }
+        let codeFolders = children.filter { $0.kind == .document && FileType(fileName: $0.title) == nil && repository.projectRoot(of: $0) != nil }
+        let emptyPages = children.filter { $0.kind == .document && FileType(fileName: $0.title) == nil && isBlank($0) }
+        let folder = codeFolders.first ?? emptyPages.first { ownPages.contains($0.uuid) } ?? emptyPages.first
+        if let folder {
+            let name = folder.title.isEmpty ? "Untitled" : folder.title
+            return "“\(root.title)” holds other pages, so files don't go loose at its top. The code goes in “\(name)”: write the path inside it, like “\(name)/\(parts[0])”, or pass \(folder.uuid.uuidString) as project."
+        }
+        return "“\(root.title)” holds other pages, so files don't go loose at its top. Create a page for the code inside it with create_page (no blocks), then write the paths inside it, like “Name/\(parts[0])”."
     }
 
     /// The app's check of a file: code is checked as code; Markdown and text only need words.
