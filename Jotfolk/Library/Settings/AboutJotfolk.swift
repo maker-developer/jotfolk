@@ -17,7 +17,7 @@ struct AboutJotfolk: View {
             VStack(spacing: Theme.Space.xl) {
                 Button(action: pet) {
                     ZStack {
-                        InkPatch(color: AccountInk.peach.paint.opacity(0.85))
+                        InkPatch(paint: .peach)
                             .frame(width: 150, height: 104)
                             .scaleEffect(isHappy ? 1.06 : 1)
                         JotCat(mood: isHappy ? .celebrating : .idle, size: 82, form: .lying)

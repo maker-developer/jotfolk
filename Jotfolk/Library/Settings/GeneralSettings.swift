@@ -68,7 +68,7 @@ private struct AppearanceSwatch: View {
             VStack(spacing: Theme.Space.s) {
                 ZStack {
                     // The paint under the chosen sheet, laid by hand.
-                    InkPatch(color: AccountInk.sky.paint)
+                    InkPatch(paint: .sky, pooled: false, strength: 0.8)
                         .padding(-10)
                         .opacity(isChosen ? 0.75 : 0)
                         .scaleEffect(isChosen ? 1 : 0.7)
@@ -151,22 +151,5 @@ private struct MiniPaper: View {
         .padding(11)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(paper)
-    }
-}
-
-/// A soft patch of paint whose edge waves a little, like `InkMark`'s, without the drop.
-struct InkPatch: View {
-    let color: Color
-
-    var body: some View {
-        Canvas { context, size in
-            let patch = InkPainter.patch(
-                center: CGPoint(x: size.width / 2, y: size.height / 2),
-                radii: CGSize(width: size.width / 2, height: size.height / 2),
-                grow: 0.92, wobble: 0.05, drift: 0.4, phase: 1.1
-            )
-            context.fill(patch, with: .color(color))
-        }
-        .accessibilityHidden(true)
     }
 }
