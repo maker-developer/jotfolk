@@ -1533,6 +1533,7 @@ private struct MessageView: View, Equatable {
                 SentAttachments(attachments: message.attachments)
             }
             PersonBubble(text: message.text, onEdit: { onEdit(message) })
+            LinkPreviews(text: message.text)
         }
     }
 

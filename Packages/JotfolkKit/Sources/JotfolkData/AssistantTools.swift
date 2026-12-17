@@ -203,6 +203,7 @@ public struct AssistantTools {
         case "read_page": readPage(args["page"]?.stringValue)
         case "list_tasks": Outcome(response: listTasks(args))
         case "create_page": createPage(args)
+        case "save_link": saveLink(args)
         case "add_blocks": addBlocks(args)
         case "create_task": createTask(args)
         case "update_task": updateTask(args)

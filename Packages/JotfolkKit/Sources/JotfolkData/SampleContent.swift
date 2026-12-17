@@ -476,6 +476,18 @@ public enum SampleContent {
         w.add(.bulleted, "Ponme repasar Krebs el jueves a las 9")
         w.add(.bulleted, "Abre «Tema 3 · Ciclo cardíaco» y hazme preguntas de repaso")
         w.add(.bulleted, "Resume esta página (con una página abierta)")
+        w.add(.heading2, "Pégale un enlace")
+        w.add(.paragraph, "Pega la dirección de una web, un artículo, un PDF o un vídeo de YouTube y pídele que lo resuma, que te pregunte sobre él o que lo guarde. Lo lee el propio iPhone.", marks: [("lo guarde", .bold)])
+        w.add(.bulleted, "Resúmeme este artículo: (pega el enlace)")
+        w.add(.bulleted, "Guárdalo en mis notas")
+        w.add(.paragraph, "Al guardarlo, el texto se copia tal cual y arriba queda una tarjeta como esta. Tócala para abrir la web; mantenla pulsada para copiar o compartir el enlace.")
+        let card = w.add(.bookmark)
+        card.bookmark = Bookmark(
+            url: "https://medlineplus.gov/spanish/ency/article/000010.htm",
+            title: "Reanimación cardiopulmonar (RCP)",
+            site: "MedlinePlus",
+            summary: "Qué es la RCP, cuándo hacerla y los pasos en adultos, niños y bebés."
+        )
         w.add(.heading2, "Cómo te avisa de lo que hace")
         w.add(.bulleted, "El bombillo se enciende en la barra de abajo mientras tienes abierto el asistente.")
         w.add(.bulleted, "Mientras piensa, el borde de la caja de escribir brilla con sus colores. Cada paso que da (leer, buscar, crear) aparece en la respuesta.")

@@ -54,6 +54,8 @@ struct BlockRow: View {
                 DatabaseEmbedBlockView(block: block, editor: editor)
             case .equation:
                 EquationBlockView(block: block, editor: editor)
+            case .bookmark:
+                BookmarkBlockView(block: block, editor: editor)
             case .columnBreak:
                 EmptyView()
             case .quote:

@@ -70,6 +70,39 @@ struct RootView: View {
             // its newest saved conversation.
             let arguments = ProcessInfo.processInfo.arguments
             if arguments.contains("-sampleChats") { appModel.assistant.debugSeedConversations() }
+            // Saves a web page the way save_link does and opens it: `-saveLink <url>`.
+            if let index = arguments.firstIndex(of: "-saveLink"), index + 1 < arguments.count {
+                let address = arguments[index + 1]
+                Task {
+                    switch await LinkReader.read(address) {
+                    case .success(let article):
+                        let repository = PageRepository(context: modelContext)
+                        let outcome = AssistantTools(repository: repository).run("save_link", ["url": .string(address), "clip": LinkReader.clip(article)])
+                        try? modelContext.save()
+                        print("SAVELINK page=\(outcome.response["created_page_id"]?.stringValue ?? "-") blocks=\(outcome.response["blocks"].map { "\($0)" } ?? "-") error=\(outcome.response["error"]?.stringValue ?? "-") note=\(outcome.response["note"]?.stringValue ?? "-")")
+                        if let id = outcome.response["created_page_id"]?.stringValue.flatMap(UUID.init(uuidString:)), let page = repository.page(with: id) {
+                            appModel.open(page)
+                        }
+                    case .failure(let failure):
+                        print("SAVELINK FAIL \(failure.message)")
+                    }
+                }
+            }
+            // Reads web pages and prints what the assistant would get: `-readLink <url> [<url>…]`.
+            if let index = arguments.firstIndex(of: "-readLink") {
+                let addresses = arguments[(index + 1)...].prefix { !$0.hasPrefix("-") }
+                Task.detached {
+                    for address in addresses {
+                        switch await LinkReader.read(address) {
+                        case .success(let article):
+                            let specs = article.blockSpecs()
+                            print("READLINK OK \(address)\n  title: \(article.title)\n  site: \(article.siteName)\n  elements: \(article.elements.count) chars: \(article.characterCount) parts: \(article.parts().count) blocks: \(specs.specs.count) thin: \(article.isThin)\n---\n\(String(article.markdown().prefix(1800)))\n=====")
+                        case .failure(let failure):
+                            print("READLINK FAIL \(address): \(failure.message)")
+                        }
+                    }
+                }
+            }
             if let index = arguments.firstIndex(of: "-openJot") {
                 let assistant = appModel.assistant
                 switch index + 1 < arguments.count ? arguments[index + 1] : "" {
@@ -95,6 +128,10 @@ struct RootView: View {
                     ])))
                 case "web":
                     assistant.debugShowWebAndPicture()
+                case "link":
+                    // The saved page is real when `-saveLink` ran first; else the card is left out.
+                    let saved = PageRepository(context: modelContext).livePages().first { $0.title == "Diabetes" }
+                    assistant.debugShowLink(savedPage: saved.map { ($0.uuid, $0.title, $0.orderedBlocks.count) })
                 case "permission":
                     assistant.debugShow(.permission(AssistantPermissionRequest(tool: "edit_block", action: .editPage, target: "Fisiología · Tema 3")))
                 case "trash":
