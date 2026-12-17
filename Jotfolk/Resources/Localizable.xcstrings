@@ -14474,6 +14474,36 @@
           }
         }
       }
+    },
+    "Don't ask again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No volver a preguntar"
+          }
+        }
+      }
+    },
+    "For this kind of change, in this conversation.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para este tipo de cambio, en esta conversación."
+          }
+        }
+      }
+    },
+    "Trash Page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A la papelera"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

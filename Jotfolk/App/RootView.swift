@@ -93,6 +93,10 @@ struct RootView: View {
                         .init(id: "day", label: "Fecha del examen", kind: .date, isRequired: true),
                         .init(id: "hours", label: "Horas de estudio al día", kind: .number, placeholder: "2"),
                     ])))
+                case "permission":
+                    assistant.debugShow(.permission(AssistantPermissionRequest(tool: "edit_block", action: .editPage, target: "Fisiología · Tema 3")))
+                case "trash":
+                    assistant.debugShow(.permission(AssistantPermissionRequest(tool: "trash_page", action: .trashPage, target: "Borrador viejo", count: 2)))
                 case "quiz":
                     assistant.debugShow(.quiz(StudyQuiz(title: "Ciclo cardíaco", questions: [
                         .init(id: 1, kind: .multipleChoice, prompt: "¿Qué produce el primer ruido cardíaco (R1)?",

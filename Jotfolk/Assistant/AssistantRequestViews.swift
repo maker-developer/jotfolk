@@ -96,7 +96,7 @@ struct RequestCard<Content: View, Actions: View>: View {
 /// One of the card's two capsules: the quiet way out in gray, or the answer in the accent.
 /// Equal widths, so the pair sits square under the card.
 struct RequestButton: View {
-    enum Kind { case quiet, primary }
+    enum Kind { case quiet, primary, destructive }
 
     let label: Text
     var kind: Kind = .primary
@@ -121,19 +121,27 @@ struct RequestButton: View {
         Button(action: action) {
             label
                 .font(.jfBody.weight(.semibold))
-                .foregroundStyle(kind == .primary ? Theme.onAccent : Theme.ink)
+                .foregroundStyle(kind == .quiet ? Theme.ink : Theme.onAccent)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
                 .padding(.horizontal, Theme.Space.m)
                 .frame(maxWidth: .infinity)
                 .frame(height: 50)
-                .background(kind == .primary ? Theme.accent : Theme.well, in: .capsule)
+                .background(fill, in: .capsule)
                 .contentShape(.capsule)
         }
         .buttonStyle(.pressable)
         .disabled(!isEnabled)
         .opacity(isEnabled ? 1 : 0.4)
         .animation(Theme.Motion.quick, value: isEnabled)
+    }
+
+    private var fill: Color {
+        switch kind {
+        case .quiet: Theme.well
+        case .primary: Theme.accent
+        case .destructive: Theme.overdue
+        }
     }
 }
 
@@ -423,24 +431,39 @@ private struct FieldRow: View {
 private struct PermissionPanel: View {
     let permission: AssistantPermissionRequest
     let onReply: (AssistantModel.RequestReply) -> Void
+    /// "Always Allow", as a switch: Allow then lets this kind of change through for the rest of
+    /// the conversation. It starts off, so a plain Allow lets only this one through.
+    @State private var dontAskAgain = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            PermissionSummary(permission: permission)
-            HStack(spacing: Theme.Space.s) {
-                if permission.canAlwaysAllow {
-                    Button("Always Allow") { onReply(.allow(always: true)) }
-                        .font(.jfLabel)
+        RequestCard(
+            title: Text(verbatim: permission.title),
+            subtitle: permission.details.isEmpty ? nil : Text(verbatim: permission.details.joined(separator: "\n")),
+            hasContent: permission.canAlwaysAllow
+        ) {
+            Toggle(isOn: $dontAskAgain) {
+                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                    Text("Don't ask again")
+                        .font(.jfBody)
+                        .foregroundStyle(Theme.ink)
+                    Text("For this kind of change, in this conversation.")
+                        .font(.jfSecondary)
                         .foregroundStyle(Theme.graphite)
-                        .buttonStyle(.pressable)
-                        .accessibilityHint(Text("It won't ask again for this kind of change in this conversation."))
                 }
-                Spacer()
-                Button("Don't Allow") { onReply(.decline) }
-                    .buttonStyle(.glass)
-                Button("Allow") { onReply(.allow(always: false)) }
-                    .buttonStyle(.glassProminent)
             }
+            .toggleStyle(.switch)
+            .tint(Theme.accent)
+            .jfFeedback(.jfSelect, trigger: dontAskAgain)
+        } actions: {
+            RequestButton("Don't Allow", kind: .quiet) { onReply(.decline) }
+                .keyboardShortcut(.cancelAction)
+            // Moving pages to the Trash is the one change that removes something: its answer
+            // says so, in the carmine.
+            RequestButton(permission.action == .trashPage ? "Trash Page" : "Allow",
+                          kind: permission.action == .trashPage ? .destructive : .primary) {
+                onReply(.allow(always: permission.canAlwaysAllow && dontAskAgain))
+            }
+            .keyboardShortcut(.defaultAction)
         }
     }
 }

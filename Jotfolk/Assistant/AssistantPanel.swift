@@ -929,9 +929,9 @@ struct AssistantPanel: View {
 
     private var glassBar: some View {
         VStack(spacing: Theme.Space.s) {
-            // What the assistant waits on, as its own white card just above the field, rising
-            // from it. (A permission still sits inside the field's glass, as before.)
-            if let request = assistant.openRequest, !request.isPermission {
+            // What the assistant waits on, permissions included, as its own white card just
+            // above the field, rising from it.
+            if let request = assistant.openRequest {
                 RequestPanel(request: request, quizAnswers: assistant.quizAnswers, onQuizAnswer: assistant.recordQuizAnswer, onReply: reply)
                     // A new question starts with its own empty state.
                     .id(request)
@@ -945,25 +945,10 @@ struct AssistantPanel: View {
     }
 
     private var fieldGlass: some View {
-        VStack(spacing: 0) {
-            if let request = assistant.openRequest, request.isPermission {
-                RequestPanel(request: request, quizAnswers: assistant.quizAnswers, onQuizAnswer: assistant.recordQuizAnswer, onReply: reply)
-                    .id(request)
-                    .padding(.horizontal, Theme.Space.l)
-                    .padding(.top, Theme.Space.l)
-                    .padding(.bottom, Theme.Space.m)
-                    .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)).jfMotion())
-                Rectangle()
-                    .fill(Theme.line)
-                    .frame(height: 1)
-                    .padding(.horizontal, Theme.Space.l)
-                    .transition(.opacity)
-            }
-            field
-        }
-        // One piece of glass, milkier while it holds a permission so its words stay easy to
-        // read. Nothing inside it is glass: its buttons are bare symbols and one ink circle.
-        .glassEffect(.regular.tint(Theme.page.opacity(assistant.openRequest?.isPermission == true ? 0.8 : 0.35)).interactive(),
+        field
+        // One piece of glass. Nothing inside it is glass: its buttons are bare symbols and one
+        // ink circle.
+        .glassEffect(.regular.tint(Theme.page.opacity(0.35)).interactive(),
                      in: .rect(cornerRadius: Self.barRadius, style: .continuous))
         .glassEffectID("field", in: composerSpace)
         // While the assistant works, the ring's watercolors go slowly round the edge.
@@ -3179,18 +3164,8 @@ private struct ExampleConversation: View {
     }
 }
 
-/// Lets its content be as wide as it needs, up to `max`; past that the content gets `max`
-/// (so a long line ends in "…"). Unlike `frame(maxWidth:)`, it never stretches a short one.
 /// A name on the bar's glass: a capsule as tall as the system's bar buttons, so it sits level
 /// with ☰ or ✕ beside it, the same height on both sides of the bar.
-extension AssistantRequest {
-    /// A permission to give, which still sits inside the field's glass; every other request is
-    /// its own card above the field.
-    var isPermission: Bool {
-        if case .permission = self { true } else { false }
-    }
-}
-
 struct BarTitleCapsule: ViewModifier {
     /// The system's bar buttons, measured: their glass circles are 44 points.
     static let height: CGFloat = 44
@@ -3204,6 +3179,8 @@ struct BarTitleCapsule: ViewModifier {
     }
 }
 
+/// Lets its content be as wide as it needs, up to `max`; past that the content gets `max`
+/// (so a long line ends in "…"). Unlike `frame(maxWidth:)`, it never stretches a short one.
 struct CappedWidth: ViewModifier {
     let max: CGFloat
 
