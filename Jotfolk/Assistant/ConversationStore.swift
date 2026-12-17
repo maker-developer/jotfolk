@@ -230,6 +230,8 @@ struct SavedMessage: Codable {
     var reviewAccepted: [Int]?
     var attachments: [AssistantModel.Attachment]?
     var projectReviews: [ProjectReview]?
+    var webSources: [WebSource]?
+    var images: [GeneratedImage]?
 }
 
 struct SavedStep: Codable {
@@ -317,6 +319,8 @@ extension SavedMessage {
         reviewAccepted = message.reviewAccepted
         attachments = message.attachments.isEmpty ? nil : message.attachments
         projectReviews = message.projectReviews.isEmpty ? nil : message.projectReviews
+        webSources = message.webSources.isEmpty ? nil : message.webSources
+        images = message.images.isEmpty ? nil : message.images
     }
 
     var message: AssistantModel.Message {
@@ -342,6 +346,8 @@ extension SavedMessage {
         message.reviewAccepted = reviewAccepted
         message.attachments = attachments ?? []
         message.projectReviews = projectReviews ?? []
+        message.webSources = webSources ?? []
+        message.images = images ?? []
         return message
     }
 }

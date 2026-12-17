@@ -14504,6 +14504,106 @@
           }
         }
       }
+    },
+    "Searching the web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando en la web"
+          }
+        }
+      }
+    },
+    "Searching the web for “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando en la web «%@»"
+          }
+        }
+      }
+    },
+    "Making a picture": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creando una imagen"
+          }
+        }
+      }
+    },
+    "Opens in the browser": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se abre en el navegador"
+          }
+        }
+      }
+    },
+    "Open in Browser": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir en el navegador"
+          }
+        }
+      }
+    },
+    "Add to a Page…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir a una página…"
+          }
+        }
+      }
+    },
+    "Use as a Page Cover…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar como portada…"
+          }
+        }
+      }
+    },
+    "Picture Actions": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acciones de la imagen"
+          }
+        }
+      }
+    },
+    "This picture is on the device that made it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta imagen está en el dispositivo que la creó."
+          }
+        }
+      }
+    },
+    "View Full Size": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver en grande"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

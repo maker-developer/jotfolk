@@ -93,6 +93,8 @@ struct RootView: View {
                         .init(id: "day", label: "Fecha del examen", kind: .date, isRequired: true),
                         .init(id: "hours", label: "Horas de estudio al día", kind: .number, placeholder: "2"),
                     ])))
+                case "web":
+                    assistant.debugShowWebAndPicture()
                 case "permission":
                     assistant.debugShow(.permission(AssistantPermissionRequest(tool: "edit_block", action: .editPage, target: "Fisiología · Tema 3")))
                 case "trash":

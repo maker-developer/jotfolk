@@ -79,6 +79,8 @@ struct AssistantPanel: View {
     /// stops it; scrolling back down, sending or the jump button starts it again.
     @State private var isFollowing = true
     @State private var isPersonScrolling = false
+    /// Whether the conversation is moving at all: dragged, flung or settling back.
+    @State private var isScrollMoving = false
     /// Where the person's drag began while the keyboard was up, to close it on a swipe down.
     @State private var keyboardSwipeStart: CGFloat?
     /// The keyboard closed in this drag: the rest of it doesn't also pull the panel shut.
@@ -273,6 +275,9 @@ struct AssistantPanel: View {
                 startNewChatFromPull()
             }
             isPersonScrolling = Self.isPersonScrolling(newPhase)
+            isScrollMoving = newPhase != .idle
+            // At rest nothing is pulled, whatever the last reading said.
+            if newPhase == .idle, pullUp != 0 { pullUp = 0 }
             if !isPersonScrolling {
                 if keyboardSwipeStart != nil { keyboardSwipeStart = nil }
                 if didSwipeKeyboardAway { didSwipeKeyboardAway = false }
@@ -293,7 +298,10 @@ struct AssistantPanel: View {
                 if isNewChatArmed { isNewChatArmed = false }
                 return
             }
-            pullUp = distance
+            // Only while the conversation is moving: layout passes (a conversation opening, a
+            // picture arriving) can report a moment past the end that no finger made, and the
+            // capsule must not stay up on one.
+            pullUp = isScrollMoving ? distance : 0
             // Arming only under the finger, not while it settles back.
             if isPersonScrolling, distance >= Self.pullForNewChat { isNewChatArmed = true }
             if distance < Self.pullForNewChat * 0.7 { isNewChatArmed = false }
@@ -1553,7 +1561,7 @@ private struct MessageView: View, Equatable {
             // What it made, one card each as it goes, close together. Its words come after
             // them, so what it says (above all its last words) is always at the end, by the
             // field, and never lost between the cards.
-            if !message.changes.isEmpty || !message.projectReviews.isEmpty {
+            if !message.changes.isEmpty || !message.projectReviews.isEmpty || !message.images.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     ForEach(message.changes) { change in
                         ChangeCard(
@@ -1567,6 +1575,9 @@ private struct MessageView: View, Equatable {
                     }
                     ForEach(message.projectReviews) { review in
                         ProjectReviewCard(review: review, messageID: message.id, isLive: message.isLive)
+                    }
+                    ForEach(message.images) { image in
+                        GeneratedImageCard(image: image, onOpen: onOpen)
                     }
                 }
             }
@@ -1620,6 +1631,7 @@ private struct MessageView: View, Equatable {
             }
         }
         .animation(Theme.Motion.standard, value: message.changes.count)
+        .animation(Theme.Motion.standard, value: message.images.count)
         .animation(Theme.Motion.standard, value: message.isLive)
         .animation(Theme.Motion.quick, value: isWaitingForFirstWord)
         .animation(Theme.Motion.quick, value: canRetry)
@@ -1628,7 +1640,7 @@ private struct MessageView: View, Equatable {
     /// Jot has started but has nothing to show yet: no step, plan, word or question.
     private var isWaitingForFirstWord: Bool {
         message.isLive && message.text.isEmpty && message.steps.isEmpty && message.plan == nil
-            && message.request == nil && message.changes.isEmpty
+            && message.request == nil && message.changes.isEmpty && message.images.isEmpty
     }
 
     /// The answer finished a moment ago (not one scrolled back into view): what arrives under it
@@ -1716,8 +1728,10 @@ private struct MessageView: View, Equatable {
     }
 
     private var showsHeader: Bool {
-        !message.isLive && (!message.steps.isEmpty || !message.sources.isEmpty)
+        !message.isLive && (!message.steps.isEmpty || hasSources)
     }
+
+    private var hasSources: Bool { !message.sources.isEmpty || !message.webSources.isEmpty }
 
     /// "Answer ▸" opens the steps it took (with how long and how much); "Sources 3" opens the
     /// pages it read. Closed, it's one quiet line over the words.
@@ -1741,17 +1755,17 @@ private struct MessageView: View, Equatable {
                     .buttonStyle(.pressable)
                     .accessibilityValue(showsSteps ? Text("Expanded") : Text("Collapsed"))
                 }
-                if !message.steps.isEmpty, !message.sources.isEmpty {
+                if !message.steps.isEmpty, hasSources {
                     Rectangle().fill(Theme.line).frame(width: 1, height: 18)
                 }
-                if !message.sources.isEmpty {
+                if hasSources {
                     Button { showsSources.toggle() } label: {
                         HStack(spacing: Theme.Space.xs) {
-                            Image(systemName: "doc.text.magnifyingglass")
+                            Image(systemName: message.sources.isEmpty ? "globe" : "doc.text.magnifyingglass")
                                 .font(.system(size: 13))
                             Text("Sources")
                                 .font(.jfSecondary)
-                            Text(verbatim: "\(message.sources.count)")
+                            Text(verbatim: "\(message.sources.count + message.webSources.count)")
                                 .font(.jfLabel.monospacedDigit())
                                 .padding(.horizontal, 5)
                                 .background(Theme.paper, in: .rect(cornerRadius: 4))
@@ -1783,8 +1797,13 @@ private struct MessageView: View, Equatable {
                 .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
             }
             if showsSources {
-                SourceLinks(ids: message.sources, onOpen: onOpen, animatesIn: true)
-                    .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
+                VStack(alignment: .leading, spacing: 0) {
+                    SourceLinks(ids: message.sources, onOpen: onOpen, animatesIn: true)
+                    if !message.webSources.isEmpty {
+                        WebSourceLinks(sources: message.webSources, animatesIn: true)
+                    }
+                }
+                .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
             }
         }
         .animation(Theme.Motion.quick, value: showsSteps)
