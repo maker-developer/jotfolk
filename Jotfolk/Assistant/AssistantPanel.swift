@@ -79,6 +79,10 @@ struct AssistantPanel: View {
     /// stops it; scrolling back down, sending or the jump button starts it again.
     @State private var isFollowing = true
     @State private var isPersonScrolling = false
+    /// Where the person's drag began while the keyboard was up, to close it on a swipe down.
+    @State private var keyboardSwipeStart: CGFloat?
+    /// The keyboard closed in this drag: the rest of it doesn't also pull the panel shut.
+    @State private var didSwipeKeyboardAway = false
     @State private var isAtBottom = true
     @State private var sendCount = 0
     /// How far the conversation is pulled down past its top, in points. Far enough, and
@@ -235,8 +239,9 @@ struct AssistantPanel: View {
         } action: { _, distance in
             guard appModel.usesTabs, style == .panel else { return }
             pull = distance
-            // Arming only happens under the finger, not while bouncing back.
-            if isPersonScrolling, distance >= Self.pullToClose { isPullArmed = true }
+            // Arming only happens under the finger, not while bouncing back, and not in the
+            // drag that just put the keyboard away.
+            if isPersonScrolling, !didSwipeKeyboardAway, distance >= Self.pullToClose { isPullArmed = true }
             if distance < Self.pullToClose * 0.6 { isPullArmed = false }
         }
         .onScrollPhaseChange { oldPhase, newPhase in
@@ -246,10 +251,32 @@ struct AssistantPanel: View {
                 dismiss()
             }
             isPersonScrolling = Self.isPersonScrolling(newPhase)
+            if !isPersonScrolling {
+                if keyboardSwipeStart != nil { keyboardSwipeStart = nil }
+                if didSwipeKeyboardAway { didSwipeKeyboardAway = false }
+            }
             // Whether to follow is settled by where the person's own scrolling leaves the
             // conversation, at every step of it, so a drag that starts a moment before its phase
             // is reported still counts.
             if Self.isPersonScrolling(oldPhase) || isPersonScrolling { isFollowing = isAtBottom }
+        }
+        // A swipe down on the conversation puts the keyboard away, wherever the finger is:
+        // the system's interactive dismissal only starts once the finger reaches the keyboard
+        // itself, below the field, so a swipe higher up used to leave it open.
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.y
+        } action: { old, offset in
+            guard isFieldFocused, isPersonScrolling else {
+                if keyboardSwipeStart != nil { keyboardSwipeStart = nil }
+                return
+            }
+            let start = keyboardSwipeStart ?? old
+            if keyboardSwipeStart == nil { keyboardSwipeStart = old }
+            if start - offset > Self.keyboardSwipe {
+                isFieldFocused = false
+                keyboardSwipeStart = nil
+                didSwipeKeyboardAway = true
+            }
         }
         .onScrollGeometryChange(for: Bool.self) { geometry in
             Self.distanceFromBottom(geometry) <= 24
@@ -269,8 +296,10 @@ struct AssistantPanel: View {
         .background(Theme.page)
         .jfFeedback(.jfSend, trigger: sendCount)
         .jfFeedback(.jfSelect, trigger: isPullArmed) { _, armed in armed }
-        // Short conversations don't bounce, so a swipe down anywhere moves the sheet itself.
-        .scrollBounceBehavior(.basedOnSize, axes: .vertical)
+        // Short conversations don't bounce in the panel, so a swipe down anywhere moves the sheet
+        // itself. Full screen, and whenever the keyboard is up, the conversation always takes
+        // the swipe, however short, so the keyboard can be swiped away.
+        .scrollBounceBehavior(style == .screen || isFieldFocused ? .always : .basedOnSize, axes: .vertical)
         .jfFeedback(.jfSuccess, trigger: assistant.changeCount) { old, new in new > old }
         .sheet(isPresented: $isShowingDetails) {
             JotDetailsSheet()
@@ -428,6 +457,10 @@ struct AssistantPanel: View {
         let bottom = geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height
         return bottom - geometry.contentOffset.y
     }
+
+    /// How far a swipe down travels before the keyboard goes: past a stray touch, well before a
+    /// real scroll gets anywhere.
+    static let keyboardSwipe: CGFloat = 28
 
     private static func isPersonScrolling(_ phase: ScrollPhase) -> Bool {
         phase == .tracking || phase == .interacting || phase == .decelerating
