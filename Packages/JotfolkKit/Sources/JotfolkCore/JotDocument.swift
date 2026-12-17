@@ -6,6 +6,8 @@ import Foundation
 public struct JotDocument: Codable, Hashable, Sendable, Identifiable {
     public enum Kind: String, Codable, Sendable {
         case pdf, photo
+        /// A recording or audio file, transcribed: its pages are parts of the transcript.
+        case audio
     }
 
     /// For a PDF or photo in a page, its asset's id; for one attached in the chat, its own.
@@ -16,13 +18,40 @@ public struct JotDocument: Codable, Hashable, Sendable, Identifiable {
     public var pages: [String]
     /// How many pages were read with text recognition (scans, photos, handwriting).
     public var recognizedPages: Int
+    /// For audio, how long it lasts.
+    public var seconds: Double?
 
-    public init(id: UUID = UUID(), name: String, kind: Kind, pages: [String], recognizedPages: Int = 0) {
+    public init(id: UUID = UUID(), name: String, kind: Kind, pages: [String], recognizedPages: Int = 0, seconds: Double? = nil) {
         self.id = id
         self.name = name
         self.kind = kind
         self.pages = pages
         self.recognizedPages = recognizedPages
+        self.seconds = seconds
+    }
+
+    /// A transcript as a document, in parts the size of a dense page, cut between sentences.
+    public static func transcript(_ text: String, name: String, seconds: Double, id: UUID = UUID()) -> JotDocument {
+        var parts: [String] = []
+        var current = ""
+        // Sentences keep their own spaces and line breaks, so the parts join back as written.
+        var sentences: [String] = []
+        var sentence = ""
+        for character in text {
+            sentence.append(character)
+            if ".?!…\n".contains(character) { sentences.append(sentence); sentence = "" }
+        }
+        if !sentence.isEmpty { sentences.append(sentence) }
+        for sentence in sentences {
+            if current.count + sentence.count > 3_000, !current.isEmpty {
+                parts.append(current.trimmingCharacters(in: .whitespacesAndNewlines))
+                current = ""
+            }
+            current += sentence
+        }
+        let rest = current.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !rest.isEmpty { parts.append(rest) }
+        return JotDocument(id: id, name: name, kind: .audio, pages: parts, seconds: seconds)
     }
 
     public static let tool = "read_document"
@@ -46,7 +75,11 @@ public struct JotDocument: Codable, Hashable, Sendable, Identifiable {
 
     /// One line about it, for the model's context.
     public var line: String {
-        let what = kind == .pdf ? "PDF, \(pages.count) page\(pages.count == 1 ? "" : "s")" : "photo"
+        let what = switch kind {
+        case .pdf: "PDF, \(pages.count) page\(pages.count == 1 ? "" : "s")"
+        case .photo: "photo"
+        case .audio: "audio transcript, \(Int(((seconds ?? 0) / 60).rounded(.up))) min, \(pages.count) part\(pages.count == 1 ? "" : "s")"
+        }
         return "«\(name)» (\(what), doc \(ref))"
     }
 
@@ -65,7 +98,7 @@ public struct JotDocument: Codable, Hashable, Sendable, Identifiable {
         var next: Int?
         for number in first...last {
             let page = pages[number - 1].trimmingCharacters(in: .whitespacesAndNewlines)
-            let piece = (kind == .pdf ? "--- Page \(number) ---\n" : "") + (page.isEmpty ? "[no text on this page]" : page) + "\n\n"
+            let piece = (kind == .pdf ? "--- Page \(number) ---\n" : kind == .audio && pages.count > 1 ? "--- Part \(number) ---\n" : "") + (page.isEmpty ? "[no text on this page]" : page) + "\n\n"
             if !text.isEmpty, text.count + piece.count > limit {
                 next = number
                 break
@@ -127,7 +160,7 @@ public struct JotDocument: Codable, Hashable, Sendable, Identifiable {
 
     public static let declaration: JSONValue = [
         "name": .string(tool),
-        "description": "Reads the text of a PDF or photo: one attached in this chat, or one in a page (shown as [PDF: … doc id] or [image … doc id]). Long documents come in parts: read on with from. To find where a topic is in a long PDF, use find first, then read those pages whole. Read everything a task needs before writing from it.",
+        "description": "Reads the text of a PDF, a photo or an audio transcript: one attached in this chat, or one in a page (shown as [PDF: … doc id] or [image … doc id]). Long documents come in parts: read on with from. To find where a topic is in a long PDF, use find first, then read those pages whole. Read everything a task needs before writing from it.",
         "parameters": [
             "type": "object",
             "properties": [

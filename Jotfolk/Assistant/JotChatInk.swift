@@ -269,8 +269,8 @@ struct SentAttachments: View {
             ForEach(Array(attachments.enumerated()), id: \.element.id) { index, attachment in
                 HStack(spacing: Theme.Space.s + 2) {
                     InkBadge(
-                        paint: attachment.kind == .pdf ? .sky : .honey,
-                        glyph: attachment.kind == .pdf ? .fileText : .image,
+                        paint: attachment.kind == .pdf ? .sky : attachment.kind == .audio ? .sage : .honey,
+                        glyph: attachment.kind == .pdf ? .fileText : attachment.kind == .audio ? .mic : .image,
                         size: 32,
                         variant: index + 2
                     )
@@ -279,7 +279,7 @@ struct SentAttachments: View {
                             .font(.jfSecondary.weight(.semibold))
                             .foregroundStyle(Theme.ink)
                             .lineLimit(1)
-                        Text(attachment.kind == .pdf ? String(localized: "PDF · \(attachment.pages) pages") : String(localized: "Photo"))
+                        Text(AttachmentLabels.sent(attachment))
                             .font(.jfLabel)
                             .foregroundStyle(Theme.graphite)
                     }

@@ -488,6 +488,11 @@ public enum SampleContent {
             site: "MedlinePlus",
             summary: "Qué es la RCP, cuándo hacerla y los pasos en adultos, niños y bebés."
         )
+        w.add(.heading2, "Háblale")
+        w.add(.paragraph, "Toca el micrófono de la caja de escribir y habla. Con tu clave de OpenAI, al tocar ✓ la grabación se transcribe con IA: con puntuación y en cualquier idioma.", marks: [("✓", .bold)])
+        w.add(.bulleted, "Si es corta, el texto aparece en la caja para revisarlo antes de enviarlo.")
+        w.add(.bulleted, "Si es larga, como una clase entera, queda adjunta como transcripción. Pídele después apuntes, un resumen o preguntas de repaso.")
+        w.add(.bulleted, "Para un audio o un vídeo que ya tienes: + › Transcribir audio.", marks: [("Transcribir audio", .bold)])
         w.add(.heading2, "Cómo te avisa de lo que hace")
         w.add(.bulleted, "El bombillo se enciende en la barra de abajo mientras tienes abierto el asistente.")
         w.add(.bulleted, "Mientras piensa, el borde de la caja de escribir brilla con sus colores. Cada paso que da (leer, buscar, crear) aparece en la respuesta.")

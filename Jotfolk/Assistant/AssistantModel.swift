@@ -92,6 +92,8 @@ final class AssistantModel {
         var name: String
         var kind: JotDocument.Kind
         var pages: Int
+        /// For audio, how long it lasts.
+        var seconds: Double? = nil
     }
 
     enum RequestOutcome: String, Codable {
@@ -515,7 +517,7 @@ final class AssistantModel {
         if let index = practiceIndex, case .quiz(let quiz) = messages[index].request {
             endPractice(at: index, with: StudyResult(answers: messages[index].practiceAnswers ?? [], total: quiz.questions.count))
         }
-        let shown = attached.map { Attachment(id: $0.id, name: $0.name, kind: $0.kind, pages: $0.pages.count) }
+        let shown = attached.map { Attachment(id: $0.id, name: $0.name, kind: $0.kind, pages: $0.pages.count, seconds: $0.seconds) }
         var note: String?
         if !attached.isEmpty {
             for document in attached {

@@ -13,6 +13,8 @@ struct PendingAttachment: Identifiable, Equatable {
     /// Pages read so far, of how many, while it is being read.
     var progress: (done: Int, total: Int)?
     var failed = false
+    /// Why it couldn't be read or transcribed, when that is known.
+    var problem: String?
 
     var isReady: Bool { document != nil }
 
@@ -32,6 +34,13 @@ struct PendingAttachmentChip: View {
             if attachment.kind == .pdf, !attachment.isReady, !attachment.failed {
                 // While Jot reads it, the page fills with its peach from the foot.
                 PageInk(progress: readShare, ink: .peach, size: Theme.Icon.m)
+            } else if attachment.kind == .audio {
+                // While it is transcribed, the waveform moves; then it rests.
+                Image(systemName: "waveform")
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundStyle(attachment.isReady || attachment.failed ? Theme.graphite : Theme.accent)
+                    .symbolEffect(.variableColor.iterative, isActive: !attachment.isReady && !attachment.failed)
+                    .frame(width: Theme.Icon.m, height: Theme.Icon.m)
             } else {
                 GlyphIcon(attachment.kind == .pdf ? .fileText : .image, size: Theme.Icon.s)
                     .foregroundStyle(Theme.graphite)
@@ -72,6 +81,14 @@ struct PendingAttachmentChip: View {
     }
 
     private var status: String {
+        if attachment.kind == .audio {
+            if attachment.failed { return attachment.problem ?? String(localized: "Couldn't transcribe it") }
+            if let document = attachment.document { return AttachmentLabels.transcript(seconds: document.seconds ?? 0) }
+            if let progress = attachment.progress, progress.done > 0 {
+                return String(localized: "Transcribing \(progress.done) %")
+            }
+            return String(localized: "Transcribing…")
+        }
         if attachment.failed { return String(localized: "No text found") }
         if let document = attachment.document {
             return document.kind == .pdf ? String(localized: "\(document.pages.count) pages") : String(localized: "Photo")
@@ -80,6 +97,23 @@ struct PendingAttachmentChip: View {
             return String(localized: "Reading \(progress.done) of \(progress.total)")
         }
         return String(localized: "Reading…")
+    }
+}
+
+/// How attachments read under their names.
+enum AttachmentLabels {
+    static func sent(_ attachment: AssistantModel.Attachment) -> String {
+        switch attachment.kind {
+        case .pdf: String(localized: "PDF · \(attachment.pages) pages")
+        case .photo: String(localized: "Photo")
+        case .audio: transcript(seconds: attachment.seconds ?? 0)
+        }
+    }
+
+    /// "Transcript · 12 min", or seconds for a short one.
+    static func transcript(seconds: Double) -> String {
+        if seconds < 60 { return String(localized: "Transcript · \(Int(seconds.rounded())) s") }
+        return String(localized: "Transcript · \(Int((seconds / 60).rounded())) min")
     }
 }
 
@@ -107,7 +141,7 @@ struct AttachmentStack: View {
                             .font(.jfSecondary.weight(.medium))
                             .foregroundStyle(Theme.ink)
                             .lineLimit(1)
-                        Text(attachment.kind == .pdf ? String(localized: "PDF · \(attachment.pages) pages") : String(localized: "Photo"))
+                        Text(AttachmentLabels.sent(attachment))
                             .font(.jfLabel)
                             .foregroundStyle(Theme.graphite)
                     }

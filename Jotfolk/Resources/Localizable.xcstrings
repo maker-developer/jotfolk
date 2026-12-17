@@ -14614,6 +14614,166 @@
           }
         }
       }
+    },
+    "Transcribing…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribiendo…"
+          }
+        }
+      }
+    },
+    "Transcribing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribiendo"
+          }
+        }
+      }
+    },
+    "Recording": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabando"
+          }
+        }
+      }
+    },
+    "Discard Recording": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descartar grabación"
+          }
+        }
+      }
+    },
+    "Finish and Transcribe": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminar y transcribir"
+          }
+        }
+      }
+    },
+    "Transcribe Audio": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribir audio"
+          }
+        }
+      }
+    },
+    "Recording · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabación · %@"
+          }
+        }
+      }
+    },
+    "Transcript · %lld s": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcripción · %lld s"
+          }
+        }
+      }
+    },
+    "Transcript · %lld min": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcripción · %lld min"
+          }
+        }
+      }
+    },
+    "Couldn't transcribe it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo transcribir"
+          }
+        }
+      }
+    },
+    "Add your OpenAI key to transcribe with AI.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade tu clave de OpenAI para transcribir con IA."
+          }
+        }
+      }
+    },
+    "No words were heard in the audio.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se oyeron palabras en el audio."
+          }
+        }
+      }
+    },
+    "The audio is longer than four hours.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El audio dura más de cuatro horas."
+          }
+        }
+      }
+    },
+    "This file's audio can't be read.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede leer el audio de este archivo."
+          }
+        }
+      }
+    },
+    "Allow the microphone for Jotfolk in Settings.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permite el micrófono para Jotfolk en Ajustes."
+          }
+        }
+      }
+    },
+    "Transcribing %lld %%": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribiendo %lld %%"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

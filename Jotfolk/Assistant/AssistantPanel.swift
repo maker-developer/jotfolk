@@ -48,6 +48,8 @@ struct AssistantPanel: View {
     /// PDFs and photos added in the field, read on the device before they are sent.
     @State private var attachments: [PendingAttachment] = []
     @State private var isImportingPDF = false
+    /// The file picker is for audio or video to transcribe, rather than PDFs.
+    @State private var importsAudio = false
     @State private var isPickingPhotos = false
     /// The OpenAI model that answers, or empty for Jotfolk's own.
     @AppStorage(AssistantModelChoice.choiceKey) private var modelChoice = ""
@@ -363,6 +365,36 @@ struct AssistantPanel: View {
                 pullUp = armed ? Self.pullForNewChat : Self.pullForNewChat * 0.55
                 isNewChatArmed = armed
             }
+            if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-recording") {
+                let arguments = ProcessInfo.processInfo.arguments
+                try? await Task.sleep(for: .milliseconds(700))
+                dictation.debugShowRecording(transcribing: index + 1 < arguments.count && arguments[index + 1] == "transcribing")
+            }
+            // An OpenAI model in the chip without a key, for screenshots: `-model gpt-6-luna`.
+            if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-model"), index + 1 < ProcessInfo.processInfo.arguments.count {
+                let model = ProcessInfo.processInfo.arguments[index + 1]
+                openAIModels = [model, "gpt-6", "gpt-5.2"].joined(separator: "\n")
+                modelChoice = model
+            }
+            if ProcessInfo.processInfo.arguments.contains("-modelRules") {
+                let day = 86_400.0
+                let newest = 1_794_700_000.0
+                let sample: [(String, Double)] = [
+                    ("gpt-6-luna", 0), ("gpt-6", 20), ("gpt-6-mini", 20), ("gpt-6-nano", 25), ("gpt-6-pro", 20),
+                    ("gpt-5.2", 340), ("gpt-5.2-mini", 340), ("gpt-5.1", 368), ("gpt-5", 465), ("gpt-5-mini", 465),
+                    ("gpt-5-chat-latest", 465), ("gpt-5-2025-08-07", 465), ("gpt-4.1", 580), ("gpt-4o", 900),
+                    ("gpt-4o-2024-08-06", 830), ("gpt-4-turbo", 960), ("gpt-4", 1300), ("gpt-3.5-turbo", 1400),
+                    ("o3", 580), ("o4-mini", 580), ("gpt-live-1.1", 30), ("gpt-realtime", 400), ("gpt-image-1", 600),
+                    ("gpt-4o-transcribe", 610), ("gpt-4o-mini-transcribe", 610), ("gpt-4o-transcribe-diarize", 400),
+                    ("gpt-6-transcribe", 40), ("whisper-1", 1200), ("chatgpt-4o-latest", 800), ("gpt-audio", 420),
+                    ("codex-mini-latest", 560), ("text-embedding-3-large", 1000), ("dall-e-3", 1100), ("tts-1", 1300),
+                    ("ft:gpt-4o-mini:me::abc", 300), ("gpt-6-search-preview", 10),
+                ]
+                let listed = sample.map { AssistantModelChoice.Listed(id: $0.0, created: newest - $0.1 * day) }
+                let kept = AssistantModelChoice.currentChatModels(listed)
+                print("MODELRULES chat: " + kept.map { "\($0) → \(AssistantModelChoice.displayName($0))" }.joined(separator: " | "))
+                print("MODELRULES transcriber: \(AssistantModelChoice.bestTranscriber(listed) ?? "-")")
+            }
             if ProcessInfo.processInfo.arguments.contains("-scrolledUp"), !assistant.messages.isEmpty {
                 try? await Task.sleep(for: .milliseconds(1200))
                 isFollowing = false
@@ -384,9 +416,13 @@ struct AssistantPanel: View {
                 usesPage = true
             }
         }
-        .fileImporter(isPresented: $isImportingPDF, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { result in
+        .fileImporter(isPresented: $isImportingPDF, allowedContentTypes: importsAudio ? [.audio, .movie] : [.pdf], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
-            for url in urls.prefix(5) { attachPDF(at: url) }
+            if importsAudio {
+                for url in urls.prefix(3) { transcribeFile(at: url) }
+            } else {
+                for url in urls.prefix(5) { attachPDF(at: url) }
+            }
         }
         .photosPicker(isPresented: $isPickingPhotos, selection: $photoItems, maxSelectionCount: 10, matching: .images)
         .onChange(of: photoItems) { _, items in
@@ -448,6 +484,8 @@ struct AssistantPanel: View {
         .onChange(of: isPersonScrolling) { noteActivity() }
         .onChange(of: assistant.isThinking) { noteActivity() }
         .task {
+            // OpenAI's models change: the list is brought up to date once a day.
+            Task { await AssistantModelChoice.refreshIfStale() }
             if draft.isEmpty, !savedDraft.isEmpty { draft = savedDraft }
             // Opened after a long time away: Jot stretches and yawns.
             let away = Date.now.timeIntervalSince1970 - lastOpened
@@ -975,7 +1013,9 @@ struct AssistantPanel: View {
 
     /// Whether the field is open into its card: written in, holding something, or answering.
     private var isComposing: Bool {
-        isFieldFocused || !draft.isEmpty || !attachments.isEmpty || editingID != nil
+        // While recording or transcribing, the capsule holds the voice instead of the words.
+        if dictation.isRecordingKind { return false }
+        return isFieldFocused || !draft.isEmpty || !attachments.isEmpty || editingID != nil
             || assistant.openRequest != nil || dictation.state == .listening
     }
 
@@ -1032,21 +1072,20 @@ struct AssistantPanel: View {
                 .animation(Theme.Motion.standard, value: attachments)
             }
             HStack(alignment: .center, spacing: 0) {
-                if !isComposing {
+                if dictation.isRecordingKind {
+                    discardButton
+                        .padding(.leading, Self.inset)
+                        .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity).jfMotion())
+                } else if !isComposing {
                     addMenu
                         .matchedGeometryEffect(id: "add", in: composerSpace)
                         .padding(.leading, Self.inset)
                 }
-                TextField(dictation.state == .listening ? "Listening…" : fieldPrompt, text: $draft, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .font(.jfBody)
-                    .lineLimit(isComposing ? 1...6 : 1...1)
-                    .focused($isFieldFocused)
-                    .onSubmit { send(draft) }
-                    .padding(.horizontal, isComposing ? Theme.Space.l : Theme.Space.xs)
-                    .padding(.top, isComposing ? Theme.Space.l : 0)
-                    .padding(.bottom, isComposing ? Theme.Space.s : 0)
-                    .frame(minHeight: isComposing ? nil : Self.restHeight)
+                if dictation.isRecordingKind {
+                    recordingStrip
+                } else {
+                    textField
+                }
                 if !isComposing {
                     primaryButton
                         .matchedGeometryEffect(id: "primary", in: composerSpace)
@@ -1060,9 +1099,6 @@ struct AssistantPanel: View {
                     modelMenu
                         .transition(AnyTransition.opacity.combined(with: .offset(y: 8))
                             .animation(Theme.Motion.standard.delay(0.05)))
-                    actionsMenu
-                        .transition(AnyTransition.opacity.combined(with: .offset(y: 8))
-                            .animation(Theme.Motion.standard.delay(0.1)))
                     if let page = contextPage, usesPage {
                         pageChip(page)
                             .padding(.leading, Theme.Space.xs)
@@ -1079,6 +1115,49 @@ struct AssistantPanel: View {
         .buttonStyle(.pressable)
         .animation(Theme.Motion.pop, value: contextPage?.uuid)
         .animation(Theme.Motion.quick, value: usesPage)
+        .animation(Theme.Motion.standard, value: dictation.isRecordingKind)
+    }
+
+    /// The words. Kept as their own piece so the field's type stays shallow.
+    private var textField: AnyView { AnyView(textFieldContent) }
+
+    private var textFieldContent: some View {
+                TextField(dictation.state == .listening ? "Listening…" : fieldPrompt, text: $draft, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .font(.jfBody)
+                    .lineLimit(isComposing ? 1...6 : 1...1)
+                    .focused($isFieldFocused)
+                    .onSubmit { send(draft) }
+                    .padding(.horizontal, isComposing ? Theme.Space.l : Theme.Space.xs)
+                    .padding(.top, isComposing ? Theme.Space.l : 0)
+                    .padding(.bottom, isComposing ? Theme.Space.s : 0)
+                    .frame(minHeight: isComposing ? nil : Self.restHeight)
+    }
+
+    /// While recording: the voice as it comes, and the time; then the sweep while it is transcribed.
+    private var recordingStrip: AnyView {
+        AnyView(
+            RecordingStrip(levels: dictation.levels, elapsed: dictation.elapsed,
+                           isTranscribing: dictation.state == .transcribing, progress: dictation.progress)
+                .padding(.horizontal, Theme.Space.xs)
+                .frame(minHeight: Self.restHeight)
+                .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.96, anchor: .trailing)).jfMotion())
+        )
+    }
+
+    /// ✕ while recording: throws the recording away. While transcribing, stops waiting for it.
+    private var discardButton: AnyView {
+        AnyView(
+            Button { dictation.cancelRecording() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 16, weight: .regular))
+                    .foregroundStyle(Theme.ink2)
+                    .frame(width: Self.buttonSize, height: Self.buttonSize)
+                    .contentShape(.circle)
+            }
+            .jfFeedback(.jfSelect, trigger: dictation.state == .idle)
+            .accessibilityLabel(dictation.state == .transcribing ? Text("Cancel") : Text("Discard Recording"))
+        )
     }
 
     /// + : a page to look at, a PDF or photos.
@@ -1090,8 +1169,17 @@ struct AssistantPanel: View {
                 Button { usesPage = true } label: { Label { Text(verbatim: page.displayTitle) } icon: { ChatSymbol("doc.text") } }
             }
             Button { isPickingPage = true } label: { Label("Choose a Page", systemImage: "doc.text") }
-            Button { isImportingPDF = true } label: { Label("Attach PDF", systemImage: "paperclip") }
+            Button { importsAudio = false; isImportingPDF = true } label: { Label("Attach PDF", systemImage: "paperclip") }
             Button { isPickingPhotos = true } label: { Label("Attach Photos", systemImage: "photo") }
+            Button {
+                // Transcribing takes the owner's OpenAI key: without it, the key sheet first.
+                if AITranscription.isAvailable {
+                    importsAudio = true
+                    isImportingPDF = true
+                } else {
+                    isEnteringOpenAIKey = true
+                }
+            } label: { Label("Transcribe Audio", systemImage: "waveform") }
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 18, weight: .regular))
@@ -1104,16 +1192,28 @@ struct AssistantPanel: View {
         .accessibilityLabel(Text("Add"))
     }
 
-    /// Which model answers: Jotfolk's, or one of OpenAI's with the owner's key. A small dot
-    /// says when it isn't Jotfolk's own.
+    /// Which model answers: Jotfolk's (the bulb), or one of OpenAI's current models with the
+    /// owner's key (OpenAI's own mark), named the way OpenAI writes them.
     private var modelMenu: AnyView { AnyView(modelMenuContent) }
+
+    /// The OpenAI models in the picker, cleaned of old and special ones even before the list
+    /// is next refreshed.
+    private var pickableModels: [String] {
+        AssistantModelChoice.chatModels(openAIModels.split(separator: "\n").map(String.init))
+    }
 
     private var modelMenuContent: some View {
         Menu {
             Picker(selection: $modelChoice) {
-                Text(verbatim: "Jotfolk").tag("")
-                ForEach(openAIModels.split(separator: "\n").map(String.init), id: \.self) { model in
-                    Text(verbatim: model).tag(model)
+                Label { Text(verbatim: "Jotfolk") } icon: { Image(systemName: "lightbulb") }
+                    .tag("")
+                if !pickableModels.isEmpty {
+                    Section("OpenAI") {
+                        ForEach(pickableModels, id: \.self) { model in
+                            Label { Text(verbatim: AssistantModelChoice.displayName(model)) } icon: { Image("OpenAIMark") }
+                                .tag(model)
+                        }
+                    }
                 }
             } label: { EmptyView() }
             .pickerStyle(.inline)
@@ -1122,66 +1222,27 @@ struct AssistantPanel: View {
                 Label(openAIModels.isEmpty ? "Add OpenAI Key…" : "OpenAI Key…", systemImage: "key")
             }
         } label: {
-            // Which model answers, when it isn't Jotfolk's: easy to tell while comparing.
-            HStack(spacing: Theme.Space.xxs) {
-                Image(systemName: "cpu")
-                    .font(.system(size: 17, weight: .regular))
-                if !modelChoice.isEmpty {
-                    Text(verbatim: modelChoice)
-                        .font(.jfLabel.weight(.medium))
-                        .lineLimit(1)
-                        .frame(maxWidth: 110, alignment: .leading)
-                }
+            HStack(spacing: 6) {
+                ModelMark(isOpenAI: !modelChoice.isEmpty)
+                Text(verbatim: modelChoice.isEmpty ? "Jotfolk" : AssistantModelChoice.displayName(modelChoice))
+                    .font(.jfLabel.weight(.medium))
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Theme.graphite)
             }
-            .foregroundStyle(modelChoice.isEmpty ? Theme.ink2 : Theme.accent)
-            .frame(minWidth: Self.buttonSize, minHeight: Self.buttonSize)
-                .contentShape(.circle)
+            .foregroundStyle(Theme.ink2)
+            .padding(.horizontal, Theme.Space.s)
+            .frame(minHeight: Self.buttonSize)
+            // As wide as its name, so it sits right after +.
+            .fixedSize(horizontal: true, vertical: false)
+            .contentShape(.rect)
+            .animation(Theme.Motion.quick, value: modelChoice)
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .accessibilityLabel(Text("Model"))
-        .accessibilityValue(Text(verbatim: modelChoice.isEmpty ? "Jotfolk" : modelChoice))
-    }
-
-    /// ⚡ : one tap for what people most often ask: about the attached document or the open
-    /// page, and the suggestions made from their notes.
-    private var actionsMenu: AnyView { AnyView(actionsMenuContent) }
-
-    private var actionsMenuContent: some View {
-        Menu {
-            if attachments.contains(where: \.isReady) {
-                Section("Attached Document") {
-                    ForEach(Array(Self.documentActions.enumerated()), id: \.offset) { _, action in
-                        Button(String(localized: action.label)) { send(String(localized: action.prompt)) }
-                    }
-                }
-            } else if let page = contextPageID.flatMap({ _ in contextPage }) {
-                Section(page.displayTitle) {
-                    ForEach(Array(Self.quickActions.enumerated()), id: \.offset) { _, action in
-                        Button(String(localized: action.label)) { send(String(localized: action.prompt)) }
-                    }
-                }
-            }
-            if !assistant.suggestions.isEmpty {
-                Section("Suggestions") {
-                    ForEach(assistant.suggestions) { suggestion in
-                        Button { send(suggestion.prompt) } label: {
-                            Label(suggestion.title, systemImage: suggestion.symbol)
-                        }
-                    }
-                }
-            }
-        } label: {
-            Image(systemName: "bolt")
-                .font(.system(size: 18, weight: .regular))
-                .foregroundStyle(Theme.ink2)
-                .frame(width: Self.buttonSize, height: Self.buttonSize)
-                .contentShape(.circle)
-        }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .disabled(assistant.isThinking || isReadingAttachments || assistant.openRequest != nil)
-        .accessibilityLabel(Text("Quick Actions"))
+        .accessibilityValue(Text(verbatim: modelChoice.isEmpty ? "Jotfolk" : AssistantModelChoice.displayName(modelChoice)))
     }
 
     /// Over the words while the last question is being changed: sending replaces it and the
@@ -1231,9 +1292,11 @@ struct AssistantPanel: View {
     }
 
     /// What the ink circle does now.
-    private enum Primary: Equatable { case stop, listening, send, dictate }
+    private enum Primary: Equatable { case stop, listening, finish, transcribing, send, dictate }
 
     private var primary: Primary {
+        if dictation.state == .transcribing { return .transcribing }
+        if dictation.state == .recording { return .finish }
         if assistant.isThinking { return .stop }
         if dictation.state == .listening { return .listening }
         if !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .send }
@@ -1249,16 +1312,29 @@ struct AssistantPanel: View {
             switch primary {
             case .stop: assistant.stop()
             case .listening: dictation.stop()
+            case .finish: dictation.finishRecording()
+            case .transcribing: break
             case .send: send(draft)
             case .dictate:
-                let base = draft
-                Task { await dictation.start(after: base) { draft = $0 } }
+                if AITranscription.isAvailable {
+                    // With the owner's key: recorded, then transcribed with AI.
+                    isFieldFocused = false
+                    Task { await dictation.record(done: received) }
+                } else {
+                    let base = draft
+                    Task { await dictation.start(after: base) { draft = $0 } }
+                }
             }
         } label: {
             ZStack {
                 if primary == .listening {
                     VoiceBars(level: dictation.level)
                         .foregroundStyle(Theme.onAccent)
+                        .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
+                } else if primary == .transcribing {
+                    ProgressView()
+                        .controlSize(.small)
+                        .tint(Theme.onAccent)
                         .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
                 } else {
                     // One symbol that turns into the next: the microphone, the arrow, the stop.
@@ -1278,9 +1354,9 @@ struct AssistantPanel: View {
             .animation(Theme.Motion.pop, value: primary)
             .animation(Theme.Motion.quick, value: canSend)
         }
-        .disabled(primary == .send && !canSend)
+        .disabled((primary == .send && !canSend) || primary == .transcribing)
         .keyboardShortcut(primary == .stop ? KeyboardShortcut(.escape, modifiers: []) : KeyboardShortcut(.return, modifiers: .command))
-        .jfFeedback(.jfSelect, trigger: dictation.state == .listening)
+        .jfFeedback(.jfSelect, trigger: dictation.state == .listening || dictation.state == .recording)
         .accessibilityLabel(primaryLabel)
     }
 
@@ -1288,7 +1364,8 @@ struct AssistantPanel: View {
         switch primary {
         case .dictate: Theme.accentTint
         case .send: Theme.accent.opacity(canSend ? 1 : 0.35)
-        case .stop, .listening: Theme.accent
+        case .stop, .listening, .finish: Theme.accent
+        case .transcribing: Theme.accent.opacity(0.55)
         }
     }
 
@@ -1296,6 +1373,8 @@ struct AssistantPanel: View {
         switch primary {
         case .stop: "stop.fill"
         case .send: "arrow.up"
+        case .finish: "checkmark"
+        case .transcribing: "ellipsis"
         case .listening, .dictate: "mic"
         }
     }
@@ -1304,6 +1383,8 @@ struct AssistantPanel: View {
         switch primary {
         case .stop: Text("Stop")
         case .listening: Text("Stop Dictation")
+        case .finish: Text("Finish and Transcribe")
+        case .transcribing: Text("Transcribing")
         case .send: Text("Send")
         case .dictate: Text("Dictate")
         }
@@ -1396,6 +1477,60 @@ struct AssistantPanel: View {
                 attachments[index].failed = true
             } else {
                 attachments[index].document = document
+            }
+        }
+    }
+
+    /// Longer than this, a transcript comes as an attachment rather than words in the field.
+    private static let fieldTranscriptLimit = 1_500
+
+    /// Words from a recording: a short one goes into the field to read and send; a long one,
+    /// like a class, becomes a transcript attached to the next message.
+    private func received(_ transcript: AITranscription.Transcript) {
+        let text = transcript.text
+        if text.count <= Self.fieldTranscriptLimit {
+            let base = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            draft = base.isEmpty ? text : base + " " + text
+        } else {
+            let name = String(localized: "Recording · \(Date.now.formatted(date: .omitted, time: .shortened))")
+            var pending = PendingAttachment(name: name, kind: .audio)
+            pending.document = JotDocument.transcript(text, name: name, seconds: transcript.seconds, id: pending.id)
+            withAnimation(Theme.Motion.standard) { attachments.append(pending) }
+        }
+        isFieldFocused = true
+    }
+
+    /// An audio or video file from Files: copied while it can be read, then transcribed into
+    /// an attachment.
+    private func transcribeFile(at url: URL) {
+        let access = url.startAccessingSecurityScopedResource()
+        let copy = FileManager.default.temporaryDirectory
+            .appendingPathComponent("import-\(UUID().uuidString)")
+            .appendingPathExtension(url.pathExtension)
+        let copied = (try? FileManager.default.copyItem(at: url, to: copy)) != nil
+        if access { url.stopAccessingSecurityScopedResource() }
+        guard copied else { return }
+        let pending = PendingAttachment(name: url.deletingPathExtension().lastPathComponent, kind: .audio)
+        let id = pending.id
+        let name = pending.name
+        withAnimation(Theme.Motion.standard) { attachments.append(pending) }
+        Task {
+            do {
+                let transcript = try await AITranscription.transcribe(copy) { share in
+                    Task { @MainActor in
+                        if let index = attachments.firstIndex(where: { $0.id == id }) {
+                            attachments[index].progress = (Int(share * 100), 100)
+                        }
+                    }
+                }
+                try? FileManager.default.removeItem(at: copy)
+                guard let index = attachments.firstIndex(where: { $0.id == id }) else { return }
+                attachments[index].document = JotDocument.transcript(transcript.text, name: name, seconds: transcript.seconds, id: id)
+            } catch {
+                try? FileManager.default.removeItem(at: copy)
+                guard let index = attachments.firstIndex(where: { $0.id == id }) else { return }
+                attachments[index].problem = (error as? LocalizedError)?.errorDescription
+                attachments[index].failed = true
             }
         }
     }
