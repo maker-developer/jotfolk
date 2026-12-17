@@ -914,7 +914,12 @@ struct AssistantPanel: View {
     /// and soften. At rest it is one capsule (+, the words, the ink circle) lined up with the tab
     /// bar under it; writing in it opens it into a card with the tools. When the assistant waits
     /// on something (options, a form, a permission or a quiz) it grows upward and holds it.
-    private var inputBar: some View {
+    // The composer's pieces are type-erased on purpose. Their nested view types are deep enough
+    // that resolving them at once overflowed the iPhone's 1 MB main-thread stack (the simulator's
+    // is far larger, so it never showed there). AnyView cuts the chain into short links.
+    private var inputBar: AnyView { AnyView(inputBarContent) }
+
+    private var inputBarContent: some View {
         glassBar
         // Full screen its edges line up with the tab bar's, and it keeps a breath above it.
         .padding(.horizontal, style == .screen ? Self.screenInset : Theme.Space.m)
@@ -1011,7 +1016,9 @@ struct AssistantPanel: View {
     /// them +, the model, quick actions and the page it will read, with the ink circle at the
     /// end. + and the circle glide between the two; the words never move out of their place,
     /// so typing is never interrupted.
-    private var field: some View {
+    private var field: AnyView { AnyView(fieldContent) }
+
+    private var fieldContent: some View {
         VStack(alignment: .leading, spacing: 0) {
             if editingID != nil {
                 editingLine
@@ -1082,7 +1089,9 @@ struct AssistantPanel: View {
     }
 
     /// + : a page to look at, a PDF or photos.
-    private var addMenu: some View {
+    private var addMenu: AnyView { AnyView(addMenuContent) }
+
+    private var addMenuContent: some View {
         Menu {
             if let page = contextPage, !usesPage {
                 Button { usesPage = true } label: { Label { Text(verbatim: page.displayTitle) } icon: { ChatSymbol("doc.text") } }
@@ -1104,7 +1113,9 @@ struct AssistantPanel: View {
 
     /// Which model answers: Jotfolk's, or one of OpenAI's with the owner's key. A small dot
     /// says when it isn't Jotfolk's own.
-    private var modelMenu: some View {
+    private var modelMenu: AnyView { AnyView(modelMenuContent) }
+
+    private var modelMenuContent: some View {
         Menu {
             Picker(selection: $modelChoice) {
                 Text(verbatim: "Jotfolk").tag("")
@@ -1141,7 +1152,9 @@ struct AssistantPanel: View {
 
     /// ⚡ : one tap for what people most often ask: about the attached document or the open
     /// page, and the suggestions made from their notes.
-    private var actionsMenu: some View {
+    private var actionsMenu: AnyView { AnyView(actionsMenuContent) }
+
+    private var actionsMenuContent: some View {
         Menu {
             if attachments.contains(where: \.isReady) {
                 Section("Attached Document") {
@@ -1180,7 +1193,9 @@ struct AssistantPanel: View {
 
     /// Over the words while the last question is being changed: sending replaces it and the
     /// answer under it.
-    private var editingLine: some View {
+    private var editingLine: AnyView { AnyView(editingLineContent) }
+
+    private var editingLineContent: some View {
         HStack(spacing: Theme.Space.xs) {
             ChatSymbol("pencil", size: Theme.Icon.s, weight: .medium)
             Text("Editing your message")
@@ -1234,7 +1249,9 @@ struct AssistantPanel: View {
 
     /// One ink circle: the microphone while nothing is typed, send once there are words, the
     /// moving bars of your voice while listening, and stop while an answer comes.
-    private var primaryButton: some View {
+    private var primaryButton: AnyView { AnyView(primaryButtonContent) }
+
+    private var primaryButtonContent: some View {
         Button {
             switch primary {
             case .stop: assistant.stop()

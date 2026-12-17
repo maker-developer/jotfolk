@@ -158,21 +158,28 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     // MARK: - UNUserNotificationCenterDelegate
 
     /// Shows reminders as banners even while Jotfolk is open.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
     }
 
-    /// A tap on a reminder opens its page; a tap on Jot's answer opens Jot.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        // Jot's answer, ready while the person was away: open Jot.
-        if response.notification.request.content.userInfo[BackgroundAnswer.userInfoKey] != nil {
-            await MainActor.run { appModel?.openJot() }
-            return
-        }
-        let pageID = (response.notification.request.content.userInfo[Self.pageKey] as? String).flatMap(UUID.init(uuidString:))
-        guard let pageID else { return }
-        await MainActor.run {
-            appModel?.pendingPageID = pageID
+    /// A tap on a reminder opens its page; a tap on the assistant's answer opens the assistant.
+    /// UIKit wants the completion on the main thread: the async form of this method finished on
+    /// a background thread, tripped UIKit's assertion and closed the app.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+        let userInfo = response.notification.request.content.userInfo
+        let opensAssistant = userInfo[BackgroundAnswer.userInfoKey] != nil
+        let pageID = (userInfo[Self.pageKey] as? String).flatMap(UUID.init(uuidString:))
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                if opensAssistant {
+                    self.appModel?.openJot()
+                } else if let pageID {
+                    self.appModel?.pendingPageID = pageID
+                }
+                completionHandler()
+            }
         }
     }
 }
