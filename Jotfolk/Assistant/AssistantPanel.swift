@@ -83,6 +83,13 @@ struct AssistantPanel: View {
     @State private var keyboardSwipeStart: CGFloat?
     /// The keyboard closed in this drag: the rest of it doesn't also pull the panel shut.
     @State private var didSwipeKeyboardAway = false
+    /// How far the conversation is pulled up past its last line, toward a new chat.
+    @State private var pullUp: CGFloat = 0
+    /// Past the line: letting go starts a new chat.
+    @State private var isNewChatArmed = false
+    /// The new chat came from the pull: the old one leaves upward instead of dissolving.
+    @State private var isNewChatFromPull = false
+    @State private var newChatCount = 0
     @State private var isAtBottom = true
     @State private var sendCount = 0
     /// How far the conversation is pulled down past its top, in points. Far enough, and
@@ -168,9 +175,10 @@ struct AssistantPanel: View {
             .padding(.bottom, Theme.Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(Theme.Motion.standard, value: assistant.messages.count)
-            // Another conversation comes in softly, the old one dissolving out of focus.
+            // Another conversation comes in softly, the old one dissolving out of focus; pulled up
+            // into a new chat, the old one carries on upward and the new one rises after it.
             .id(assistant.conversationID)
-            .transition(AnyTransition(.blurReplace).jfMotion())
+            .transition(isNewChatFromPull ? Self.pullUpTransition : AnyTransition(.blurReplace).jfMotion())
         }
         .scrollPosition($scrollPosition)
         .animation(Theme.Motion.standard, value: assistant.conversationID)
@@ -184,8 +192,17 @@ struct AssistantPanel: View {
         .animation(Theme.Motion.standard, value: isFollowing)
         // Scrolled up: the system's own glass button floats on the conversation, a breath above
         // the field and apart from it, and goes the moment the newest line is back in view.
+        // Pulled up past the last line: the new-chat capsule rises from the field.
         .overlay(alignment: .bottom) {
-            if showsJumpToLatest {
+            if pullUp > 6 {
+                NewChatPullHint(progress: min(1, pullUp / Self.pullForNewChat), isArmed: isNewChatArmed)
+                    .padding(.bottom, Self.jumpGap)
+                    .transition(.opacity)
+            }
+        }
+        .accessibilityAction(named: Text("New Chat")) { startNewConversation() }
+        .overlay(alignment: .bottom) {
+            if showsJumpToLatest, pullUp <= 6 {
                 jumpToLatestButton
                     .padding(.bottom, Self.jumpGap)
                     .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity).animation(Theme.Motion.quick))
@@ -250,6 +267,11 @@ struct AssistantPanel: View {
                 isPullArmed = false
                 dismiss()
             }
+            // Let go past the line at the bottom: a new chat.
+            if isNewChatArmed, oldPhase == .interacting, newPhase != .interacting {
+                isNewChatArmed = false
+                startNewChatFromPull()
+            }
             isPersonScrolling = Self.isPersonScrolling(newPhase)
             if !isPersonScrolling {
                 if keyboardSwipeStart != nil { keyboardSwipeStart = nil }
@@ -260,6 +282,24 @@ struct AssistantPanel: View {
             // is reported still counts.
             if Self.isPersonScrolling(oldPhase) || isPersonScrolling { isFollowing = isAtBottom }
         }
+        // Pulled up past the last line (or, in a short conversation, up at all): how far, toward
+        // a new chat. Zero the rest of the time, so this costs nothing while reading.
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            let bottom = geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height
+            return max(0, geometry.contentOffset.y - max(bottom, -geometry.contentInsets.top))
+        } action: { _, distance in
+            guard canPullForNewChat else {
+                if pullUp != 0 { pullUp = 0 }
+                if isNewChatArmed { isNewChatArmed = false }
+                return
+            }
+            pullUp = distance
+            // Arming only under the finger, not while it settles back.
+            if isPersonScrolling, distance >= Self.pullForNewChat { isNewChatArmed = true }
+            if distance < Self.pullForNewChat * 0.7 { isNewChatArmed = false }
+        }
+        .jfFeedback(.jfSelect, trigger: isNewChatArmed) { _, armed in armed }
+        .jfFeedback(.jfSend, trigger: newChatCount)
         // A swipe down on the conversation puts the keyboard away, wherever the finger is:
         // the system's interactive dismissal only starts once the finger reaches the keyboard
         // itself, below the field, so a swipe higher up used to leave it open.
@@ -307,6 +347,14 @@ struct AssistantPanel: View {
         // Screenshots of the details: -details. Of the jump button: -scrolledUp.
         .task {
             #if DEBUG
+            // Screenshots of the new-chat capsule: -pullHint, or -pullHint armed.
+            if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-pullHint") {
+                let arguments = ProcessInfo.processInfo.arguments
+                let armed = index + 1 < arguments.count && arguments[index + 1] == "armed"
+                try? await Task.sleep(for: .milliseconds(900))
+                pullUp = armed ? Self.pullForNewChat : Self.pullForNewChat * 0.55
+                isNewChatArmed = armed
+            }
             if ProcessInfo.processInfo.arguments.contains("-scrolledUp"), !assistant.messages.isEmpty {
                 try? await Task.sleep(for: .milliseconds(1200))
                 isFollowing = false
@@ -461,6 +509,18 @@ struct AssistantPanel: View {
     /// How far a swipe down travels before the keyboard goes: past a stray touch, well before a
     /// real scroll gets anywhere.
     static let keyboardSwipe: CGFloat = 28
+
+    /// How far past the last line the conversation is pulled before letting go starts a new chat.
+    static let pullForNewChat: CGFloat = 72
+
+    /// The old conversation carries on upward, the way the finger sent it; the new one rises in.
+    static var pullUpTransition: AnyTransition {
+        .asymmetric(
+            insertion: AnyTransition.opacity.combined(with: .offset(y: 48)),
+            removal: AnyTransition.opacity.combined(with: .offset(y: -80)).combined(with: .scale(scale: 0.97, anchor: .top))
+        )
+        .animation(Theme.Motion.standard)
+    }
 
     private static func isPersonScrolling(_ phase: ScrollPhase) -> Bool {
         phase == .tracking || phase == .interacting || phase == .decelerating
@@ -691,6 +751,26 @@ struct AssistantPanel: View {
         editingID = nil
         chosenPageID = nil
         usesPage = true
+    }
+
+    /// Only a conversation with something in it, at rest, can be pulled into a new one.
+    private var canPullForNewChat: Bool {
+        !assistant.messages.isEmpty && !assistant.isThinking && assistant.openRequest == nil && editingID == nil
+    }
+
+    /// The pull let go past its line: the old conversation leaves upward, a new one rises in, and
+    /// the field is ready to write in.
+    private func startNewChatFromPull() {
+        isNewChatFromPull = true
+        newChatCount += 1
+        Task {
+            // The leaving transition is set before the conversation changes.
+            await Task.yield()
+            startNewConversation()
+            try? await Task.sleep(for: .milliseconds(450))
+            isNewChatFromPull = false
+            isFieldFocused = true
+        }
     }
 
     /// The next steps under the last answer, once it's done and nothing waits for the person.
@@ -1168,27 +1248,38 @@ struct AssistantPanel: View {
             ZStack {
                 if primary == .listening {
                     VoiceBars(level: dictation.level)
-                        .foregroundStyle(Theme.page)
+                        .foregroundStyle(Theme.onAccent)
                         .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
                 } else {
                     // One symbol that turns into the next: the microphone, the arrow, the stop.
                     Image(systemName: primarySymbol)
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Theme.page)
+                        .foregroundStyle(primary == .dictate ? Theme.accent : Theme.onAccent)
                         .opacity(primary == .dictate && dictation.state == .starting ? 0.5 : 1)
                         .contentTransition(.symbolEffect(.replace.magic(fallback: .replace.downUp)))
                         .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
                 }
             }
             .frame(width: Self.primarySize, height: Self.primarySize)
-            .background(Theme.ink.opacity(primary == .send && !canSend ? 0.35 : 1), in: .circle)
+            // At rest, the microphone on the accent's light tint; once there are words to send,
+            // listening or answering, the full accent with white on it.
+            .background(primaryFill, in: .circle)
             .contentShape(.circle)
             .animation(Theme.Motion.pop, value: primary)
+            .animation(Theme.Motion.quick, value: canSend)
         }
         .disabled(primary == .send && !canSend)
         .keyboardShortcut(primary == .stop ? KeyboardShortcut(.escape, modifiers: []) : KeyboardShortcut(.return, modifiers: .command))
         .jfFeedback(.jfSelect, trigger: dictation.state == .listening)
         .accessibilityLabel(primaryLabel)
+    }
+
+    private var primaryFill: Color {
+        switch primary {
+        case .dictate: Theme.accentTint
+        case .send: Theme.accent.opacity(canSend ? 1 : 0.35)
+        case .stop, .listening: Theme.accent
+        }
     }
 
     private var primarySymbol: String {
@@ -3116,5 +3207,48 @@ struct CappedWidthLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
+/// Pulling the conversation up past its last line: a glass capsule rises from the field with a
+/// pencil whose ring fills as the pull nears the line. Past it the capsule takes the accent and
+/// says to let go; letting go there starts a new chat.
+private struct NewChatPullHint: View {
+    /// How near the line, from 0 to 1.
+    let progress: CGFloat
+    let isArmed: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
+            ZStack {
+                Circle()
+                    .stroke(isArmed ? Theme.onAccent.opacity(0.35) : Theme.graphite.opacity(0.22), lineWidth: 2)
+                Circle()
+                    .trim(from: 0, to: isArmed ? 1 : progress)
+                    .stroke(isArmed ? Theme.onAccent : Theme.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Image(systemName: "square.and.pencil")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(isArmed ? Theme.onAccent : Theme.ink2)
+                    .symbolEffect(.bounce, value: isArmed)
+            }
+            .frame(width: 28, height: 28)
+            Text(isArmed ? "Release for a new chat" : "Pull for a new chat")
+                .font(.jfSecondary.weight(.medium))
+                .foregroundStyle(isArmed ? Theme.onAccent : Theme.ink)
+                .contentTransition(.opacity)
+        }
+        .padding(.leading, Theme.Space.s)
+        .padding(.trailing, Theme.Space.l)
+        .frame(height: 44)
+        .glassEffect(isArmed ? .regular.tint(Theme.accent) : .regular, in: .capsule)
+        // It rises out of the field as the pull grows, and settles full size at the line.
+        .opacity(min(1, progress * 1.8))
+        .scaleEffect(reduceMotion ? 1 : 0.88 + 0.12 * progress)
+        .offset(y: reduceMotion ? 0 : (1 - progress) * 16)
+        .animation(Theme.Motion.pop, value: isArmed)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

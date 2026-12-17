@@ -14454,6 +14454,26 @@
           }
         }
       }
+    },
+    "Pull for a new chat": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desliza para un chat nuevo"
+          }
+        }
+      }
+    },
+    "Release for a new chat": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suelta para un chat nuevo"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
