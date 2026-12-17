@@ -14414,6 +14414,46 @@
           }
         }
       }
+    },
+    "Pick one, or write your own below.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una, o escribe la tuya abajo."
+          }
+        }
+      }
+    },
+    "Pick one or more.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una o varias."
+          }
+        }
+      }
+    },
+    "Fill it in and send it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rellénalo y envíalo."
+          }
+        }
+      }
+    },
+    "Question %lld of %lld · %lld right": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta %lld de %lld · %lld bien"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

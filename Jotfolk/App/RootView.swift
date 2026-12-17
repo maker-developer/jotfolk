@@ -86,7 +86,13 @@ struct RootView: View {
                     }
                 case "choice":
                     assistant.debugShow(.question(AssistantQuestion(style: .choice, prompt: "¿Cómo quieres repasar hoy?",
-                                                                    options: ["Preguntas tipo test", "Tarjetas", "Resumen corto"])))
+                                                                    options: ["Preguntas tipo test", "Tarjetas", "Resumen corto"],
+                                                                    recommended: "Preguntas tipo test")))
+                case "form":
+                    assistant.debugShow(.question(AssistantQuestion(style: .form, prompt: "¿Cuándo es el examen?", fields: [
+                        .init(id: "day", label: "Fecha del examen", kind: .date, isRequired: true),
+                        .init(id: "hours", label: "Horas de estudio al día", kind: .number, placeholder: "2"),
+                    ])))
                 case "quiz":
                     assistant.debugShow(.quiz(StudyQuiz(title: "Ciclo cardíaco", questions: [
                         .init(id: 1, kind: .multipleChoice, prompt: "¿Qué produce el primer ruido cardíaco (R1)?",

@@ -115,17 +115,10 @@ struct ReviewPanel: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text("Suggestions for “\(title)”")
-                    .font(.jfSecondary.weight(.medium))
-                    .foregroundStyle(Theme.ink)
-                if !review.summary.isEmpty {
-                    Text(review.summary)
-                        .font(.jfLabel)
-                        .foregroundStyle(Theme.graphite)
-                }
-            }
+        RequestCard(
+            title: Text("Suggestions for “\(title)”"),
+            subtitle: review.summary.isEmpty ? nil : Text(verbatim: review.summary)
+        ) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     ForEach(review.suggestions) { suggestion in
@@ -133,21 +126,16 @@ struct ReviewPanel: View {
                     }
                 }
             }
-            .frame(maxHeight: 340)
+            .frame(maxHeight: 300)
             .scrollBounceBehavior(.basedOnSize)
-            HStack(spacing: Theme.Space.m) {
-                Button("Discard All") { onReply(.reviewed([])) }
-                    .buttonStyle(.glass)
-                Spacer()
-                Button {
-                    onReply(.reviewed(accepted))
-                } label: {
-                    Text(accepted.count == review.suggestions.count ? String(localized: "Apply All") : String(localized: "Apply \(accepted.count)"))
-                }
-                .buttonStyle(.glassProminent)
-                .disabled(accepted.isEmpty)
-                .keyboardShortcut(.return, modifiers: .command)
+            .scrollIndicators(.hidden)
+        } actions: {
+            RequestButton("Discard All", kind: .quiet) { onReply(.reviewed([])) }
+            RequestButton(verbatim: accepted.count == review.suggestions.count ? String(localized: "Apply All") : String(localized: "Apply \(accepted.count)"),
+                          isEnabled: !accepted.isEmpty) {
+                onReply(.reviewed(accepted))
             }
+            .keyboardShortcut(.return, modifiers: .command)
         }
         .jfFeedback(.jfSelect, trigger: accepted)
     }
@@ -175,8 +163,8 @@ struct ReviewPanel: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding(Theme.Space.s)
-            .background(Theme.paper.opacity(isOn ? 1 : 0.4), in: .rect(cornerRadius: Theme.Radius.control))
+            .padding(Theme.Space.m)
+            .background(Theme.paper.opacity(isOn ? 1 : 0.4), in: .rect(cornerRadius: 16, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
