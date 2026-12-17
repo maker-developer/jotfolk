@@ -1171,15 +1171,7 @@ struct AssistantPanel: View {
             Button { isPickingPage = true } label: { Label("Choose a Page", systemImage: "doc.text") }
             Button { importsAudio = false; isImportingPDF = true } label: { Label("Attach PDF", systemImage: "paperclip") }
             Button { isPickingPhotos = true } label: { Label("Attach Photos", systemImage: "photo") }
-            Button {
-                // Transcribing takes the owner's OpenAI key: without it, the key sheet first.
-                if AITranscription.isAvailable {
-                    importsAudio = true
-                    isImportingPDF = true
-                } else {
-                    isEnteringOpenAIKey = true
-                }
-            } label: { Label("Transcribe Audio", systemImage: "waveform") }
+
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 18, weight: .regular))
@@ -1373,7 +1365,7 @@ struct AssistantPanel: View {
         switch primary {
         case .stop: "stop.fill"
         case .send: "arrow.up"
-        case .finish: "checkmark"
+        case .finish: "arrow.up"
         case .transcribing: "ellipsis"
         case .listening, .dictate: "mic"
         }
@@ -1383,7 +1375,7 @@ struct AssistantPanel: View {
         switch primary {
         case .stop: Text("Stop")
         case .listening: Text("Stop Dictation")
-        case .finish: Text("Finish and Transcribe")
+        case .finish: Text("Send Voice Note")
         case .transcribing: Text("Transcribing")
         case .send: Text("Send")
         case .dictate: Text("Dictate")
@@ -1482,22 +1474,23 @@ struct AssistantPanel: View {
     }
 
     /// Longer than this, a transcript comes as an attachment rather than words in the field.
-    private static let fieldTranscriptLimit = 1_500
+    private static let fieldTranscriptLimit = 4_000
 
-    /// Words from a recording: a short one goes into the field to read and send; a long one,
-    /// like a class, becomes a transcript attached to the next message.
+    /// A voice note: once its words are back from the AI, it goes to the assistant as the message,
+    /// after anything already written in the field. A very long one, like a class, travels as a
+    /// transcript the assistant reads in parts.
     private func received(_ transcript: AITranscription.Transcript) {
         let text = transcript.text
+        let base = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.count <= Self.fieldTranscriptLimit {
-            let base = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-            draft = base.isEmpty ? text : base + " " + text
+            send(base.isEmpty ? text : base + "\n\n" + text)
         } else {
-            let name = String(localized: "Recording · \(Date.now.formatted(date: .omitted, time: .shortened))")
+            let name = String(localized: "Voice note · \(Date.now.formatted(date: .omitted, time: .shortened))")
             var pending = PendingAttachment(name: name, kind: .audio)
             pending.document = JotDocument.transcript(text, name: name, seconds: transcript.seconds, id: pending.id)
-            withAnimation(Theme.Motion.standard) { attachments.append(pending) }
+            attachments.append(pending)
+            send(base.isEmpty ? String(localized: "Here is my voice note.") : base)
         }
-        isFieldFocused = true
     }
 
     /// An audio or video file from Files: copied while it can be read, then transcribed into

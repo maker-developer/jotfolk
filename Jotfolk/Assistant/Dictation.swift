@@ -67,11 +67,12 @@ final class Dictation {
         guard state == .starting else { return }
         #if os(iOS)
         do {
+            // Plain recording: the spoken-audio mode is for playback and the record category refuses it.
             let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .spokenAudio, options: .duckOthers)
+            try session.setCategory(.record, mode: .default, options: [])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
         } catch {
-            fail(String(localized: "Dictation isn't available right now."))
+            fail(String(localized: "The microphone is busy: \(error.localizedDescription)"))
             return
         }
         #endif
@@ -84,13 +85,25 @@ final class Dictation {
             AVEncoderBitRateKey: 32_000,
             AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
         ]
-        guard let recorder = try? AVAudioRecorder(url: url, settings: settings) else {
-            fail(String(localized: "Dictation isn't available right now."))
-            return
+        // If the small speech format isn't taken, the microphone's own rate.
+        let fallback: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44_100, AVNumberOfChannelsKey: 1]
+        var made: AVAudioRecorder?
+        for candidate in [settings, fallback] {
+            if let recorder = try? AVAudioRecorder(url: url, settings: candidate) {
+                recorder.isMeteringEnabled = true
+                if recorder.prepareToRecord(), recorder.record(forDuration: AITranscription.maxSeconds) {
+                    made = recorder
+                    break
+                }
+                recorder.stop()
+                try? FileManager.default.removeItem(at: url)
+            }
         }
-        recorder.isMeteringEnabled = true
-        guard recorder.record(forDuration: AITranscription.maxSeconds) else {
-            fail(String(localized: "Dictation isn't available right now."))
+        guard let recorder = made else {
+            #if os(iOS)
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            #endif
+            fail(String(localized: "The recording couldn't start. Try again."))
             return
         }
         self.recorder = recorder

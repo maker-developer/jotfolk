@@ -14655,16 +14655,6 @@
         }
       }
     },
-    "Finish and Transcribe": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminar y transcribir"
-          }
-        }
-      }
-    },
     "Transcribe Audio": {
       "localizations": {
         "es": {
@@ -14771,6 +14761,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transcribiendo %lld %%"
+          }
+        }
+      }
+    },
+    "The microphone is busy: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El micrófono está ocupado: %@"
+          }
+        }
+      }
+    },
+    "The recording couldn't start. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo empezar a grabar. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Voice note · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nota de voz · %@"
+          }
+        }
+      }
+    },
+    "Here is my voice note.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta es mi nota de voz."
+          }
+        }
+      }
+    },
+    "Send Voice Note": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar nota de voz"
           }
         }
       }
