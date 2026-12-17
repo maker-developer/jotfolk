@@ -101,6 +101,33 @@ extension Block {
         }
     }
 
+    /// Whether the to-do's reminder rings as a full alarm (iPhone and iPad) instead of a
+    /// notification. Only meaningful with a `reminderTime`.
+    public var isAlarm: Bool {
+        get { payloadValue.alarm ?? false }
+        set {
+            var value = payloadValue
+            value.alarm = newValue ? true : nil
+            payloadValue = value
+        }
+    }
+
+    /// The language a code block is colored as. `nil` until someone picks one: the block then
+    /// reads its code to guess (see `CodeLanguage.detect`).
+    public var codeLanguage: CodeLanguage? {
+        get { payloadValue.lang.flatMap(CodeLanguage.init(rawValue:)) }
+        set {
+            var value = payloadValue
+            value.lang = newValue?.rawValue
+            payloadValue = value
+        }
+    }
+
+    /// The language the block is colored as: the one picked, or a guess from its code.
+    public var effectiveCodeLanguage: CodeLanguage {
+        codeLanguage ?? CodeLanguage.detect(plainText)
+    }
+
     /// How often a dated to-do comes back, kept in the payload (`daily`, `weekly-2`, …).
     public var repeatRule: RepeatRule? {
         get { payloadValue.repeatRule.flatMap(RepeatRule.init(string:)) }
@@ -163,15 +190,37 @@ extension Block {
         var due: String?
         var remind: String?
         var repeatRule: String?
+        var alarm: Bool?
+        var lang: String?
         var table: TableContent?
         var bookmark: Bookmark?
         var toggle: Bool?
         var view: String?
+        /// Set on a block a sync kept as the other version of a conflict (see `SyncConflict`).
+        var syncConflict: ConflictMark?
 
         enum CodingKeys: String, CodingKey {
-            case page, due, remind, table, bookmark, toggle, view
+            case page, due, remind, alarm, lang, table, bookmark, toggle, view, syncConflict
             case repeatRule = "repeat"
         }
+    }
+
+    private struct ConflictMark: Codable, Equatable {
+        /// When the copy was made, in seconds since 1970.
+        var at: Double
+    }
+
+    /// When a sync kept this block as the other version of an edit made on two devices at
+    /// once; `nil` for every ordinary block.
+    public var conflictCopyDate: Date? {
+        payloadValue.syncConflict.map { Date(timeIntervalSince1970: $0.at) }
+    }
+
+    /// Keeps a conflict copy as an ordinary block.
+    public func keepConflictCopy() {
+        var value = payloadValue
+        value.syncConflict = nil
+        payloadValue = value
     }
 
     private var payloadValue: Payload {

@@ -61,7 +61,7 @@ struct PageCover: View {
                 .clipped()
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(Text("Change Cover"))
         .task(id: asset.uuid) {
             image = PageRepository.coverPreset(of: asset) == nil ? await ImageData.decode(asset.data) : nil

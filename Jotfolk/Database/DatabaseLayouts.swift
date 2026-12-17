@@ -11,6 +11,9 @@ extension DatabaseViewType {
         case .calendar: "Calendar"
         case .gallery: "Gallery"
         case .list: "List"
+        case .timeline: "Timeline"
+        case .chart: "Chart"
+        case .form: "Form"
         }
     }
 
@@ -21,6 +24,9 @@ extension DatabaseViewType {
         case .calendar: String(localized: "Calendar")
         case .gallery: String(localized: "Gallery")
         case .list: String(localized: "List")
+        case .timeline: String(localized: "Timeline")
+        case .chart: String(localized: "Chart")
+        case .form: String(localized: "Form")
         }
     }
 
@@ -31,6 +37,9 @@ extension DatabaseViewType {
         case .calendar: .calendar
         case .gallery: .grid
         case .list: .list
+        case .timeline: .chartGantt
+        case .chart: .barChart
+        case .form: .clipboardList
         }
     }
 }
@@ -51,7 +60,8 @@ struct DatabaseCalendar: View {
     @State private var isShowingUndated = false
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
-    private var calendar: Calendar { .current }
+    // The week start from Settings (set on the whole app in `RootView`).
+    @Environment(\.calendar) private var calendar
 
     private var dateProperty: PropertyDefinition? {
         let dates = database.orderedProperties.filter { $0.type == .date }
@@ -79,7 +89,7 @@ struct DatabaseCalendar: View {
                             .font(.jfSecondary)
                             .foregroundStyle(Theme.graphite)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
             }
             .sheet(item: $openDay) { item in
@@ -112,14 +122,14 @@ struct DatabaseCalendar: View {
     private var monthHeader: some View {
         HStack(spacing: Theme.Space.s) {
             Text(month, format: .dateTime.month(.wide).year())
-                .font(.jfHeading3)
+                .jfText(.heading3)
                 .foregroundStyle(Theme.ink)
             Spacer()
             Button("Today") {
-                withAnimation(.snappy) { month = calendar.dateInterval(of: .month, for: .now)?.start ?? .now }
+                withAnimation(Theme.Motion.quick) { month = calendar.dateInterval(of: .month, for: .now)?.start ?? .now }
             }
             .font(.jfSecondary)
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .foregroundStyle(Theme.graphite)
             stepButton(.chevronLeft, by: -1, label: "Previous Month")
             stepButton(.chevronRight, by: 1, label: "Next Month")
@@ -128,14 +138,14 @@ struct DatabaseCalendar: View {
 
     private func stepButton(_ glyph: Glyph, by months: Int, label: LocalizedStringKey) -> some View {
         Button {
-            withAnimation(.snappy) { month = calendar.date(byAdding: .month, value: months, to: month) ?? month }
+            withAnimation(Theme.Motion.quick) { month = calendar.date(byAdding: .month, value: months, to: month) ?? month }
         } label: {
-            GlyphIcon(glyph, size: 15)
+            GlyphIcon(glyph, size: Theme.Icon.s)
                 .foregroundStyle(Theme.ink2)
-                .frame(width: 32, height: 32)
+                .frame(width: Theme.Control.compact, height: Theme.Control.compact)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(Text(label))
     }
 
@@ -174,35 +184,38 @@ struct DatabaseCalendar: View {
                         .frame(width: 22, height: 22)
                         .background(isToday ? Theme.accent : .clear, in: .circle)
                     ForEach(rows.prefix(2)) { row in
+                        // Narrow iPhone days shrink the name a little before cutting it.
                         Text(row.displayTitle)
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.caption2.weight(.medium))
                             .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .allowsTightening(true)
                             .foregroundStyle(Theme.ink)
-                            .padding(.horizontal, 3)
+                            .padding(.horizontal, Theme.Space.xxs)
                             .padding(.vertical, 1)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Theme.accent.opacity(0.14), in: .rect(cornerRadius: 3))
+                            .background(Theme.accent.opacity(0.14), in: .rect(cornerRadius: Theme.Radius.mark))
                             .draggable(row.uuid.uuidString)
                     }
                     if rows.count > 2 {
                         Text("+\(rows.count - 2)")
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.caption2.weight(.medium))
                             .foregroundStyle(Theme.graphite)
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(3)
+                .padding(Theme.Space.xxs)
                 .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
-                .background(targetedDay == day ? Theme.accent.opacity(0.12) : Theme.paper.opacity(0.6), in: .rect(cornerRadius: 6))
+                .background(targetedDay == day ? Theme.accent.opacity(0.12) : Theme.paper.opacity(0.6), in: .rect(cornerRadius: Theme.Radius.tag))
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .dropDestination(for: String.self) { items, _ in
                 guard let text = items.first, let id = UUID(uuidString: text),
                       let row = database.liveRows.first(where: { $0.uuid == id }) else { return false }
                 var value = repository.value(of: property.uuid, in: row)
                 value.date = day
-                withAnimation(.snappy) { repository.setValue(value, for: property, in: row) }
+                withAnimation(Theme.Motion.quick) { repository.setValue(value, for: property, in: row) }
                 return true
             } isTargeted: { isTargeted in
                 if isTargeted { targetedDay = day } else if targetedDay == day { targetedDay = nil }
@@ -220,7 +233,7 @@ private struct DayItem: Identifiable {
 }
 
 /// The rows of one day (or with no date), with a button to add one there.
-private struct DaySheet: View {
+struct DaySheet: View {
     let database: Database
     let property: PropertyDefinition
     let day: Date?
@@ -231,24 +244,28 @@ private struct DaySheet: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(rows) { row in
-                    Button { onOpen(row) } label: {
-                        HStack {
-                            PageIconView(row.icon, size: 18).foregroundStyle(Theme.graphite)
-                            Text(row.displayTitle).foregroundStyle(Theme.ink)
+                Group {
+                    ForEach(rows) { row in
+                        Button { onOpen(row) } label: {
+                            HStack {
+                                PageIconView(row.icon, size: 18).foregroundStyle(Theme.graphite)
+                                Text(row.displayTitle).foregroundStyle(Theme.ink)
+                            }
+                        }
+                    }
+                    if let day {
+                        Button {
+                            let repository = PageRepository(context: modelContext)
+                            let row = repository.addRow(to: database, values: [property.uuid: CellValue(date: day)])
+                            onOpen(row)
+                        } label: {
+                            Label("New", glyph: .plus)
                         }
                     }
                 }
-                if let day {
-                    Button {
-                        let repository = PageRepository(context: modelContext)
-                        let row = repository.addRow(to: database, values: [property.uuid: CellValue(date: day)])
-                        onOpen(row)
-                    } label: {
-                        Label("New", glyph: .plus)
-                    }
-                }
+                .listRowBackground(Theme.paper)
             }
+            .jfGroupedBackground()
             .navigationTitle(day.map { Text($0, format: .dateTime.weekday(.wide).day().month(.wide)) } ?? Text("No Date"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -299,20 +316,20 @@ struct DatabaseGallery: View {
                     .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line))
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .contextMenu {
                     Button(role: .destructive) {
                         Sounds.delete()
-                        withAnimation(.snappy) { repository.deleteRow(row) }
+                        withAnimation(Theme.Motion.quick) { repository.deleteRow(row) }
                     } label: { Label("Delete", glyph: .trash) }
                 }
             }
             Button {
-                let row = withAnimation(.snappy) { repository.addRow(to: database) }
+                let row = withAnimation(Theme.Motion.quick) { repository.newRow(in: database, view: view) }
                 onOpen(row)
             } label: {
                 VStack(spacing: Theme.Space.xs) {
-                    GlyphIcon(.plus, size: 18)
+                    GlyphIcon(.plus, size: Theme.Icon.m)
                     Text("New").font(.jfSecondary)
                 }
                 .foregroundStyle(Theme.graphite)
@@ -321,7 +338,7 @@ struct DatabaseGallery: View {
                 .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line, style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
     }
 
@@ -338,7 +355,7 @@ struct DatabaseGallery: View {
             ZStack(alignment: .topLeading) {
                 Theme.paper
                 Text(text)
-                    .font(.system(size: 9))
+                    .font(.caption2)
                     .foregroundStyle(Theme.graphite)
                     .padding(Theme.Space.s)
             }
@@ -355,55 +372,84 @@ struct DatabaseList: View {
     let rows: [Page]
     let onOpen: (Page) -> Void
     @Environment(\.modelContext) private var modelContext
+    @State private var folded: Set<String> = []
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
     var body: some View {
         let hidden = Set(view.settings.hidden)
         let properties = database.orderedProperties.filter { !hidden.contains($0.uuid) }
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(rows) { row in
-                Button { onOpen(row) } label: {
-                    HStack(spacing: Theme.Space.s) {
-                        PageIconView(row.icon, size: 16)
-                            .foregroundStyle(Theme.graphite)
-                        Text(row.displayTitle)
-                            .font(.jfBody)
-                            .foregroundStyle(row.title.isEmpty ? Theme.graphite : Theme.ink)
-                            .lineLimit(1)
-                        Spacer(minLength: Theme.Space.s)
-                        HStack(spacing: Theme.Space.xs) {
-                            ForEach(properties.filter { !repository.value(of: $0.uuid, in: row).isEmpty(for: $0.type) }.prefix(2)) { property in
-                                CardValue(property: property, value: repository.value(of: property.uuid, in: row))
-                            }
-                        }
-                        .lineLimit(1)
+        // Lazy, so a list of hundreds of rows only builds the ones on screen.
+        LazyVStack(alignment: .leading, spacing: 0) {
+            if let grouping = view.grouping(in: database) {
+                let dates = view.settings.dateGrouping ?? .week
+                ForEach(repository.grouped(rows, by: grouping, dates: dates), id: \.key) { group in
+                    GroupHeader(
+                        key: group.key, property: grouping, dates: dates, count: group.rows.count,
+                        isFolded: folded.contains(group.key.id)
+                    ) {
+                        withAnimation(Theme.Motion.quick) { folded.formSymmetricDifference([group.key.id]) }
                     }
-                    .padding(.vertical, 10)
-                    .contentShape(.rect)
+                    .padding(.top, Theme.Space.s)
+                    if !folded.contains(group.key.id) {
+                        ForEach(group.rows) { row in
+                            item(row, properties: properties.filter { $0.uuid != grouping.uuid })
+                        }
+                        newButton(values: group.key.value(for: grouping).map { [grouping.uuid: $0] } ?? [:])
+                    }
                 }
-                .buttonStyle(.plain)
-                .overlay(alignment: .bottom) { Rectangle().fill(Theme.line.opacity(0.7)).frame(height: 1) }
-                .contextMenu {
-                    Button(role: .destructive) {
-                        Sounds.delete()
-                        withAnimation(.snappy) { repository.deleteRow(row) }
-                    } label: { Label("Delete", glyph: .trash) }
+            } else {
+                ForEach(rows) { row in
+                    item(row, properties: properties)
                 }
+                newButton(values: [:])
             }
-            Button {
-                let row = withAnimation(.snappy) { repository.addRow(to: database) }
-                onOpen(row)
-            } label: {
-                Label("New", glyph: .plus)
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
         }
+    }
+
+    private func item(_ row: Page, properties: [PropertyDefinition]) -> some View {
+        Button { onOpen(row) } label: {
+            HStack(spacing: Theme.Space.s) {
+                PageIconView(row.icon, size: 16)
+                    .foregroundStyle(Theme.graphite)
+                Text(row.displayTitle)
+                    .font(.jfBody)
+                    .foregroundStyle(row.title.isEmpty ? Theme.graphite : Theme.ink)
+                    .lineLimit(1)
+                Spacer(minLength: Theme.Space.s)
+                HStack(spacing: Theme.Space.xs) {
+                    ForEach(properties.filter { !repository.value(of: $0.uuid, in: row).isEmpty(for: $0.type) }.prefix(2)) { property in
+                        CardValue(property: property, value: repository.value(of: property.uuid, in: row))
+                    }
+                }
+                .lineLimit(1)
+            }
+            .padding(.vertical, Theme.Space.row)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line.opacity(0.7)).frame(height: 1) }
+        .contextMenu {
+            Button(role: .destructive) {
+                Sounds.delete()
+                withAnimation(Theme.Motion.quick) { repository.deleteRow(row) }
+            } label: { Label("Delete", glyph: .trash) }
+        }
+    }
+
+    private func newButton(values: [UUID: CellValue]) -> some View {
+        Button {
+            let row = withAnimation(Theme.Motion.quick) { repository.newRow(in: database, view: view, values: values) }
+            onOpen(row)
+        } label: {
+            Label("New", glyph: .plus)
+                .font(.jfSecondary)
+                .foregroundStyle(Theme.graphite)
+                .padding(.vertical, Theme.Space.row)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
     }
 }
 

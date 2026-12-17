@@ -94,14 +94,16 @@ struct CanvasBlockView: View {
             Divider()
             Button(role: .destructive) { editor.delete(block) } label: { Label("Delete", glyph: .trash) }
         } label: {
-            GlyphIcon(.moreHorizontal, size: 18)
-                .foregroundStyle(Theme.graphite)
-                .frame(width: 36, height: 32)
-                .background(Theme.page.opacity(0.85), in: .rect(cornerRadius: 8))
-                .contentShape(.rect)
+            // A small drop of glass over the paper, like the controls of the bars.
+            Image(systemName: "ellipsis")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Theme.ink2)
+                .frame(width: Theme.Control.compact, height: Theme.Control.compact)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .contentShape(.circle)
         }
-        .buttonStyle(.plain)
-        .padding(Theme.Space.xs)
+        .buttonStyle(.pressable)
+        .padding(Theme.Space.s)
         .accessibilityLabel(Text("Canvas Options"))
     }
 
@@ -323,14 +325,14 @@ private struct CanvasScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Glyph.chevronDown.image(size: 22) }
+                    Button(role: .close) { dismiss() }
                         .accessibilityLabel(Text("Done"))
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         PaperMenuItems(paper: canvas.paper) { editor.setPaper($0, of: canvas) }
                     } label: {
-                        Glyph.grid.image(size: 20)
+                        Image(systemName: "squareshape.split.3x3")
                     }
                     .accessibilityLabel(Text("Paper"))
                 }

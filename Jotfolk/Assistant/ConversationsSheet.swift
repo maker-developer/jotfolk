@@ -7,27 +7,41 @@ struct ConversationsSheet: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.dismiss) private var dismiss
 
+    @State private var query = ""
+
     private var assistant: AssistantModel { appModel.assistant }
+
+    /// The conversations whose title or answer has every word searched for.
+    private var shown: [ConversationSummary] {
+        let words = query.split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return assistant.conversations }
+        return assistant.conversations.filter { conversation in
+            let text = conversation.title + " " + conversation.preview
+            return words.allSatisfy { text.localizedStandardContains($0) }
+        }
+    }
 
     var body: some View {
         NavigationStack {
             Group {
                 if assistant.conversations.isEmpty {
                     ContentUnavailableView {
-                        Label { Text("No conversations yet") } icon: { JotCat.image(size: 40) }
+                        Label { Text("No conversations yet") } icon: { Image(systemName: "bubble.left.and.bubble.right") }
                     } description: {
-                        Text("Your conversations with Jot stay on this device.")
+                        Text("Your conversations stay on this device.")
                     }
+                } else if shown.isEmpty {
+                    ContentUnavailableView.search(text: query)
                 } else {
                     List {
-                        ForEach(assistant.conversations) { conversation in
+                        ForEach(shown) { conversation in
                                 Button {
                                     assistant.openConversation(conversation.id)
                                     dismiss()
                                 } label: {
                                     ConversationRow(conversation: conversation, isCurrent: conversation.id == assistant.conversationID)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.pressableRow)
                                 .disabled(assistant.isThinking)
                                 .listRowBackground(Color.clear)
                                 .swipeActions {
@@ -38,18 +52,21 @@ struct ConversationsSheet: View {
                                     }
                                 }
                         }
-                        Text("Your conversations with Jot stay on this device.")
-                            .font(.jfLabel)
-                            .foregroundStyle(Theme.graphite)
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
+                        if query.isEmpty {
+                            Text("Your conversations stay on this device.")
+                                .font(.jfLabel)
+                                .foregroundStyle(Theme.graphite)
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                        }
                     }
+                    .pullToSync()
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
                 }
             }
-            .background(Theme.page)
             .navigationTitle(Text("Conversations"))
+            .searchable(text: $query, prompt: Text("Search conversations"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -61,6 +78,8 @@ struct ConversationsSheet: View {
             }
             #endif
         }
+        // The sheet's own Liquid Glass shows through: no paper behind it.
+        .presentationDetents([.medium, .large])
         #if os(macOS)
         .frame(width: 460, height: 560)
         #endif
@@ -75,10 +94,17 @@ struct ConversationRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(conversation.title.isEmpty ? String(localized: "Untitled") : conversation.title)
-                    .font(.jfBody.weight(.medium))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
+                HStack(spacing: Theme.Space.xs) {
+                    if conversation.isPinned {
+                        GlyphIcon(.pin, size: Theme.Icon.s)
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityLabel(Text("Pinned"))
+                    }
+                    Text(conversation.title.isEmpty ? String(localized: "Untitled") : conversation.title)
+                        .font(.jfBody.weight(.medium))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                }
                 if !conversation.preview.isEmpty {
                     Text(conversation.preview)
                         .font(.jfSecondary)

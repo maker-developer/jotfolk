@@ -46,7 +46,7 @@ Firma: *«De los creadores de Glyphfolk»* en Ajustes › Acerca de, en la web y
 Toda la app usa **iconos de Glyphfolk en estilo de línea** (fino y limpio): 24 × 24, trazo de 1,5.
 
 - Tamaños: 16 (listas densas), 20 (barra lateral), 24 (barras de herramientas), 32 (estados vacíos).
-- Color: grafito en reposo; canela cuando el elemento está activo o seleccionado.
+- Color: grafito en reposo; azul tinta cuando el elemento está activo o seleccionado.
 - Implementación: subconjunto de unos 60 iconos como SVG de plantilla en el catálogo de recursos de Xcode
   («Preserve Vector Data», «Render as Template»). Los que necesitamos están en `brand/glyphfolk/`.
 - Nombres usados, entre otros: `file-text` (página), `pen-nib` (lienzo), `table`, `kanban`, `calendar`, `grid` (galería),
@@ -56,14 +56,17 @@ Toda la app usa **iconos de Glyphfolk en estilo de línea** (fino y limpio): 24 
 
 | Nombre | Uso | Claro | Oscuro |
 |---|---|---|---|
-| Página | Fondo de las páginas | `#FBFAF7` | `#131312` |
-| Papel | Barra lateral, paneles, bloques destacados | `#F3F1EC` | `#1A1A18` |
-| Pozo | Hover y fila seleccionada neutra | `#ECE9E2` | `#252522` |
-| Línea | Separadores y bordes de 1 px | `#E4E1D9` | `#2E2D2A` |
-| Tinta | Texto principal | `#0E0E0C` | `#EEECE7` |
-| Tinta 2 | Texto de cuerpo secundario | `#3B3A36` | `#CFCBC2` |
-| Grafito | Texto apagado, iconos en reposo | `#74716A` | `#9C978C` |
-| **Canela** | Acento de la app: acción y selección | `#A0623A` | `#D99B70` |
+| Página | Fondo de todas las pantallas y hojas (blanco, igual en toda la app) | `#FFFFFF` | `#121212` |
+| Papel | Filas de listas agrupadas, paneles, bloques destacados | `#F5F5F5` | `#1C1C1C` |
+| Pozo | Hover y fila seleccionada neutra | `#EBEBEB` | `#262626` |
+| Línea | Separadores y bordes de 1 px | `#E5E5E5` | `#2E2E2E` |
+| Tinta | Texto principal | `#111111` | `#EDEDED` |
+| Tinta 2 | Texto de cuerpo secundario | `#3A3A3A` | `#CFCFCF` |
+| Grafito | Texto apagado, iconos en reposo | `#737373` | `#9A9A9A` |
+| **Azul** | Acento de la app: acción, interruptores y selección (un azul claro tipo red social) | `#2962CD` | `#3D82F0` |
+| **Azul claro** | Tus mensajes en el chat y selección fuerte | `#C0DAFD` | `#24406B` |
+| **Azul lavado** | La fila actual de una lista y avisos suaves | `#EDF4FE` | `#18253A` |
+| **Carmesí** | Fechas vencidas y lo que no se puede deshacer (solo eso, para que no pierda significado) | `#B93A45` | `#F0858F` |
 | **Marcador** | Resaltado de texto | `#F6E36B` | `#6B5F1C` |
 
 Etiquetas (fondo claro / oscuro; el texto siempre en Tinta):

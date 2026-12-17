@@ -9,6 +9,9 @@ public enum GlyphStroke {
     /// Stroke width on the 24 x 24 grid. Glyphfolk publishes 1.5; Jotfolk draws slightly
     /// lighter for a calmer, more minimal page.
     public static let weight: CGFloat = 1.3
+    /// The tab bar and the bars at the top of screens: a firmer line, so the icons people tap
+    /// most hold their own next to the system's text and glass.
+    public static let bar: CGFloat = 1.75
 }
 
 extension Glyph {
@@ -25,8 +28,8 @@ extension Glyph {
 
     /// The icon rendered as a template image, for places that only accept `Image`
     /// (menus, swipe actions, `Label` in system controls). Prefer `GlyphIcon` elsewhere.
-    public func image(size: CGFloat = 20) -> Image {
-        GlyphOutlineCache.shared.image(for: self, size: size)
+    public func image(size: CGFloat = 20, weight: CGFloat = GlyphStroke.weight) -> Image {
+        GlyphOutlineCache.shared.image(for: self, size: size, weight: weight)
     }
 
     /// Default-size template image. See `image(size:)`.
@@ -50,9 +53,9 @@ final class GlyphOutlineCache: @unchecked Sendable {
         return path
     }
 
-    func image(for glyph: Glyph, size: CGFloat) -> Image {
+    func image(for glyph: Glyph, size: CGFloat, weight: CGFloat) -> Image {
         let scale: CGFloat = 3
-        let key = "\(glyph.rawValue)@\(size)"
+        let key = "\(glyph.rawValue)@\(size)/\(weight)"
         lock.lock()
         let cached = images[key]
         lock.unlock()
@@ -72,7 +75,7 @@ final class GlyphOutlineCache: @unchecked Sendable {
         context.translateBy(x: 0, y: CGFloat(pixels))
         context.scaleBy(x: unit, y: -unit)
         context.addPath(outline.cgPath)
-        context.setLineWidth(GlyphStroke.weight)
+        context.setLineWidth(weight)
         context.setLineCap(.round)
         context.setLineJoin(.round)
         context.setStrokeColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))

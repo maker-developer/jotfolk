@@ -1,0 +1,111 @@
+import Foundation
+
+/// What Jot is waiting on: an answer to its question, the person working through a quiz, or a
+/// yes before it touches something.
+public enum AssistantRequest: Codable, Hashable, Sendable {
+    case question(AssistantQuestion)
+    case quiz(StudyQuiz)
+    case permission(AssistantPermissionRequest)
+    /// Changes to a page, each to accept or discard.
+    case review(EditReview)
+
+    /// Tools whose call waits for the person by itself (a question, a quiz or a review), as
+    /// opposed to tools that wait only when they need permission.
+    public static func isInteractiveTool(_ name: String) -> Bool {
+        AssistantQuestion.isQuestionTool(name) || name == StudyQuiz.tool || name == EditReview.tool
+    }
+}
+
+/// Something Jot wants to do that changes what the person already has. The app, not the model,
+/// decides when to ask (see `AssistantPermission`), so a model can't talk its way around it.
+public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
+    public enum Action: String, Codable, Sendable {
+        /// Add blocks to a page other than the open one.
+        case addToPage
+        /// Check off, reopen, rename or move a to-do.
+        case updateTask
+        /// Move a page (and its subpages) to the Trash.
+        case trashPage
+        /// Change, remove, insert or move blocks in a page other than the open one.
+        case editPage
+    }
+
+    /// The tool that waits, so "always allow" covers the same kind of action.
+    public var tool: String
+    public var action: Action
+    /// What it acts on: the page's title or the to-do's text.
+    public var target: String
+    /// The page it happens in, for a to-do.
+    public var place: String
+    /// For `addToPage`: how many blocks. For `trashPage`: how many subpages go too.
+    public var count: Int
+    /// For `updateTask`: what changes, by name (`done`, `text`, `due`, `reminder`), with the new
+    /// value in its stored form; an empty value clears it.
+    public var changes: [String: String]
+
+    public init(tool: String, action: Action, target: String, place: String = "", count: Int = 0, changes: [String: String] = [:]) {
+        self.tool = tool
+        self.action = action
+        self.target = target
+        self.place = place
+        self.count = count
+        self.changes = changes
+    }
+
+    /// True when the person may let this kind of action through for the rest of the
+    /// conversation. Moving pages to the Trash always asks.
+    public var canAlwaysAllow: Bool { action != .trashPage }
+}
+
+/// When Jot must ask first. Reading, asking and creating new things don't ask (everything Jot
+/// creates has a card with Undo); changing or removing what the person already has does.
+public enum AssistantPermission {
+    public enum Effect: Sendable, Equatable {
+        case read
+        case ask
+        case create
+        /// Adds to a page that already exists.
+        case add
+        /// Changes the blocks of a page (each answer's edits of a page have one Undo).
+        case edit
+        case change
+        case remove
+    }
+
+    public static func effect(ofTool name: String) -> Effect {
+        switch name {
+        case "search_notes", "read_page", "list_tasks", "project_tree", "read_file", "check_web", "search_web", "read_link", JotDocument.tool: .read
+        case AssistantQuestion.choiceTool, AssistantQuestion.formTool, StudyQuiz.tool, EditReview.tool, JotPlan.tool: .ask
+        case "create_page", "create_task", "create_database", "create_image", "save_link": .create
+        case "add_rows", "update_rows", "add_property": .edit
+        case "add_blocks": .add
+        case "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file": .edit
+        case "trash_page": .remove
+        default: .change
+        }
+    }
+
+    /// Whether a call must wait for the person's yes. Adding to the page that is open is what
+    /// the person is looking at, so it goes ahead; adding anywhere else asks.
+    public static func needsPermission(tool name: String, targetsOpenPage: Bool, alwaysAllowed: Set<String>) -> Bool {
+        switch effect(ofTool: name) {
+        case .read, .ask, .create: return false
+        case .add, .edit: return !targetsOpenPage && !alwaysAllowed.contains(name)
+        case .change: return !alwaysAllowed.contains(name)
+        case .remove: return true
+        }
+    }
+
+    /// The tool's result when the person says no.
+    public static func declined(reply: String? = nil) -> JSONValue {
+        var object: [String: JSONValue] = [
+            "declined": true,
+            "note": "The person didn't allow this. Nothing was changed. Don't try it again; say so in one short line.",
+        ]
+        if let reply, !reply.isEmpty {
+            object["reply"] = .string(reply)
+            object["note"] = "The person didn't allow this and wrote the reply instead. Nothing was changed."
+        }
+        return .object(object)
+    }
+}

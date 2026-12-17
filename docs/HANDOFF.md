@@ -21,14 +21,34 @@ full product plan and `brand/identity.html` for the visual identity.
 ## Design rules (agreed, do not drift)
 
 - Calm, minimal, typographic; the spirit of Claude/Notion without copying their look or assets.
-- **Icons: Glyphfolk only**, thin outline, drawn in code at stroke 1.3
-  (`Glyph`/`GlyphIcon` in `JotfolkDesign`). Pick the most minimal variant. If an icon is
-  missing, **ask the owner**: they add it to Glyphfolk within minutes.
-  - Chosen: bell = `bell-classic`, search = `search-soft`.
-  - No SF Symbols anywhere visible. The back button is `Glyph.chevronLeft` (see `BackButton.swift`).
-  - In toolbars use `Glyph.x.image(size:)`, not a custom view (toolbars then show the title text).
-- Liquid Glass for floating chrome (tab bar, jot bar, editor toolbar); content stays on paper.
-- Blue accent only for what is active or important. No colored card headers.
+- **Icons (changed 16 Dec, the owner's call):** native **SF Symbols in outline** in every bar,
+  menu, the tab bar and the redesigned screens; never filled (`checklist.unchecked`, not
+  `checklist`). Toolbar buttons are the system's own, at native size (back, ⋯, +, close X with
+  `Button(role: .close)`). **Glyphfolk stays** for the icons people choose for their pages and
+  the few with no Apple match (Heading 1–3).
+- Tab bar (iPhone): icons only, no labels: Apple Music's house (drawn to match, outline),
+  Today, Pages, the assistant's **light bulb** (`lightbulb`, `lightbulb.max` when open) and a
+  separate + that opens the Create sheet.
+- **The assistant has no name and no cat** (no "Jot" anywhere visible). Its sign is the light
+  bulb, in watercolor only in Details and the Today celebration.
+- Liquid Glass for floating chrome (tab bar, editor toolbar, the assistant's field);
+  content sits on one white page (`Theme.page`) everywhere, with neutral grays.
+- **Palette (16 Dec, the user's own screenshots):** accent a clear social blue (`#2962CD`
+  light, `#3D82F0` dark) only for what is active or important; `Theme.accentTint` `#C0DAFD`
+  for the person's chat bubbles; `Theme.accentWash` `#EDF4FE` for the current row; page
+  `#FCFCFC`, paper `#F4F4F4`, cards white, cool grays (ink `#111217`, graphite `#676A71`).
+  Overdue and destructive in crimson (`Theme.overdue` `#B93A45`). No colored card headers.
+- **Calm and premium (the 16 Dec redesign, after Craft and ClickUp):** plain gray section
+  headings, quiet rows straight on the page, **no boxes or cards for lists, no hairlines**,
+  generous air, one important thing per screen. Liquid Glass is the system's own (bars, tab
+  bar, sheets, glass buttons), used where it helps and never glass over glass. Watercolor only
+  where it means something: empty states, celebrations, the activity map in Account, a
+  project's language bar. Every screen has been through it (Home, Today, Pages, Account,
+  notifications, the assistant, Create, page interiors). No redesign may remove a function.
+  Keep Reduce Motion (everything goes through `jfMotion`; haptics through named tokens).
+- Two glyph stroke weights: 1.3 inside content, `GlyphStroke.bar` (1.75) for bars and tabs.
+- Design tokens live in `Polish.swift` / `Motion.swift` (sizes, radii, paddings, animations):
+  use them, not raw numbers.
 
 ## Architecture in one breath
 
@@ -41,8 +61,8 @@ rich text runs), `JotfolkData` (SwiftData `SchemaV1`, CloudKit-safe; repositorie
 ## Building on the owner's Mac
 
 Project: `~/Developer/jotfolk` on the Mac mini. Always set
-`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (Xcode 27.2), including for
-`xcrun devicectl`.
+`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (Xcode 27.3), including for
+`xcrun devicectl` and `xcrun simctl`.
 
 ```
 xcodebuild -project Jotfolk.xcodeproj -scheme Jotfolk -configuration Debug \
@@ -60,10 +80,34 @@ Package tests: in `Packages/JotfolkKit`,
 Device builds use `com.jotfolk.app.dev` so the real id `com.jotfolk.app` is not tied to the
 free account. Uninstalling the app wipes its data; first launch seeds the samples.
 
-**State of the Mac copy (12 Dec):** detached at `fb9048b`, with uncommitted edits that equal
-commits `6afe72a`, `dd0de3f` and `9839cf9` (toolbar import, sample pages, chart fix), plus an
-untracked `Jotfolk/Jotfolk.xcodeproj/` (Xcode window state, harmless). To move it to a newer
-commit, discard those edits first. The iPad still has an old build (`684f6a1`).
+**State of the Mac copy (16 Dec):** `~/Developer/jotfolk` on branch
+`claude/great-gauss-ld6swl` at `e7abf88`, clean except `supabase/.temp/` (never commit it).
+The Mac joins cloud sessions through the Claude desktop app's Remote Control (folder
+`~/Developer`); the Claude Code login on the Mac must be the same Claude account as the
+session, or the attach is refused (`claude_code_other_account`).
+
+**Branches:** the owner moved to another Claude account on 15 Dec. All work up to then is in
+`claude/kind-meitner-rr7lvl`; work since is on `claude/great-gauss-ld6swl` (draft PR #1, base
+`claude/zen-ritchie-aa4525`). Other sessions (Claude Duet) sometimes push small branches:
+read their diff, then merge them into `claude/great-gauss-ld6swl`.
+
+**How this account works with the phone:** install with `devicectl device install` and **do
+not relaunch** or screenshot the phone (the owner is usually using it); verify in the
+simulator instead (iPhone sim `7F2B1888-4B98-4C91-B2AB-7EE971E39AD3`, iPhone UDID
+`00008150-000A7C5C0CD2401C`). Before committing, undo Xcode's own churn:
+`git checkout -- Jotfolk.xcodeproj/project.pbxproj Jotfolk/Resources/InfoPlist.xcstrings`.
+Spanish strings go into `Localizable.xcstrings` by script; write it back with
+`json.dumps(..., ensure_ascii=False, indent=2, separators=(',', ': '))` or the whole file
+reformats.
+
+**Debug launch arguments** (debug builds, for screenshots without tapping): `-screenshots`
+(local space with samples, no account), `-tab`, `-openPage`, `-openJot`, `-openTrash`,
+`-search`, `-homeSheet`, `-pageSheet <name>`, `-dbView <type>`, `-dbSettings`, `-sampleChats`,
+`-shareDemo`, `-aiDemo`, `-codeDemo`, `-markdownDemo`, `-pageWriting`, `-create
+project|todo|reminder`, and for code projects `-projectMap`, `-projectHistory` (adds three
+sample restore points), `-projectPoint`, `-webPreview`, `-webConsole`, `-webBroken`,
+`-webCheck` (prints check_web's answer for the page as it is and with two planted mistakes),
+`-openJot review` with `-reviewSheet` (a review card for the sample calculator).
 
 ## Done so far
 
@@ -165,6 +209,55 @@ commit, discard those edits first. The iPad still has an old build (`684f6a1`).
    time. The reader now also takes `reasoning_content`, tool calls without `index`, and
    arguments sent as an object. Unverified: the exact streamed field names and error text
    from Workers AI's compatibility endpoint.
+18. Jot asks, and asks first (not yet built when written: written in a Linux session; the
+   pure logic in JotfolkCore was compiled and tested there with Swift 6.2, the app and
+   JotfolkData were not). Three new kinds of reply, shown **above Jot's field**, which stays
+   usable (typing answers in your own words):
+   - **Options** (`ask_choice`): capsules to tap; with `multiple`, pick several and Send.
+   - **Forms** (`ask_form`): text, long text, number, date, time and choice fields, with
+     required ones checked before sending. `AssistantQuestion` (JotfolkCore) cleans whatever
+     the model sends (repeated or empty options, loose type names, starting values that
+     don't fit) and builds the result that goes back.
+   - **Permissions**: the app (not the model) decides, in `AssistantPermission` and
+     `AssistantTools.permission(for:)`. Reading, asking and creating go ahead; adding to a
+     page that isn't open, changing a to-do (`update_task`, new) and moving a page to the
+     Trash (`trash_page`, new) ask Allow / Don't Allow. "Always Allow" lets that tool through
+     for the rest of the conversation, never for the Trash. Both new tools have cards with
+     Undo (a to-do goes back to its saved `TaskSnapshot`; a page comes back from the Trash).
+   How the wait works: the model turn's calls get their results one by one
+   (`AssistantModel.PendingTurn`); when one needs the person the answer ends and the turn is
+   saved with the conversation (so it survives closing the app); their reply becomes that
+   call's result and Jot goes on in a new answer. Typing while something waits is the reply.
+   Two person turns in a row are merged into one (`appendUser`), so every service accepts the
+   history after a failure. `list_tasks` now gives each to-do's id.
+   **Token counter**: both clients send the request's `TokenUsage` as a last stream part
+   (Gemini `usageMetadata`; Chat Completions `usage`, Groq's `x_groq.usage`; OpenRouter gets
+   `usage: {include: true}`). Each answer shows it next to its steps ("3 steps · 4s · 1.2K
+   tokens"); Jot Settings › Usage shows today, the last 7 days, this conversation and each
+   service, kept in `UsageLedger` (UserDefaults, five weeks). The point: real numbers to set
+   the limits of the free and paid plans. Sample: `AssistantSamples` adds once a saved
+   conversation "Ayúdame a preparar el examen de Fisiología" with a form, options and a
+   permission (key `jotfolk.didSeedSamples.assistantQuestions.v1`). **First build to do:**
+   compile on the Mac, run JotfolkKit tests, then try on the iPhone: ask "Ayúdame a preparar el
+   examen de Fisiología" and "Marca como hecha la tarea de repasar Krebs".
+19. Study mode: quizzes in Jot's bar (same caveat as 18: JotfolkCore compiled and tested on
+   Linux, the app and JotfolkData not compiled yet). Jot reads the notes, may ask topic and
+   format with `ask_form`/`ask_choice`, then calls **`start_quiz`** with its questions.
+   `StudyQuiz` (JotfolkCore) cleans them: at most 30, multiple choice (2–6 options, answer
+   given as text, letter or number, shuffled in a fixed way so it isn't always "A"), true or
+   false, short answer and flashcards. The quiz runs **in the bar**, one question at a time
+   (`QuizPanel`): multiple choice and true/false are checked by the app at once, with the
+   explanation and Next; short answers show the expected answer after Check and the person
+   says "La tenía bien / No la tenía"; flashcards flip with "Ver respuesta". Score and a thin
+   progress bar on top; Finish stops early; typing in the field also ends it. Each answer is
+   saved in `PendingTurn.studyAnswers` as it is given, so closing Jot doesn't lose the quiz.
+   At the end the `StudyResult` goes back as the call's result and Jot comments (it is told
+   not to repeat the score). In the conversation a `StudyResultCard` shows "3 de 5", the
+   missed questions with their answers and source page, and **Guardar falladas como
+   tarjetas**: `AssistantTools.saveReviewCards` makes a page of toggles ("Repaso · …") under
+   the source page, with its card and Undo. Sample: a second saved conversation, a finished
+   quiz on "Tema 3 · Ciclo cardíaco" (key `jotfolk.didSeedSamples.assistantQuiz.v1`). To try:
+   open "Tema 3 · Ciclo cardíaco" and ask "Hazme 6 preguntas de este tema".
 
 ## Tables (simple, like Notion's)
 
@@ -204,18 +297,179 @@ Markdown tables in Jot's chat answers render as tables.
   before this work), and `reminderSamplesReachEarlierInstalls` and the core test
   `growsOnlyNearTheBottom` fail. Run suites one by one with `--filter` meanwhile.
 
+## Accounts and Jot's server (Supabase, December 2026)
+
+- Supabase project `jotfolk` (see `supabase/README.md`). Signing in is required: the app shows
+  `SignInScreen` (email, then the emailed code; 8 digits, `CloudConfig.emailCodeLength`) until
+  someone is signed in. `CloudAccount` keeps the session in the Keychain and renews it.
+- Jot talks only to the `jot` edge function (`JotClient`), which checks the session and the
+  daily allowance, and calls Cloudflare Workers AI with the server's own key (Gemini as a
+  fallback, chosen by the function's secrets). The person's own keys, the service picker and
+  `GeminiClient` are gone (items 12-17 above are history); old keys are removed from the
+  Keychain on first launch. Jot Settings shows only the allowance and the token counter.
+- Google and GitHub sign-in (`CloudAccount.signIn(with:)`): PKCE, the system's sign-in sheet
+  (`webAuthenticationSession`, ephemeral, so it asks for the account every time), back through
+  `jotfolk://auth-callback` (must be in Supabase's Redirect URLs).
+- One account at a time; each has its own data on the device (`AccountSpace`): SwiftData
+  store, Jot's conversations and token counter, own templates, name
+  (`@AppStorage` via `.defaultAppStorage`) and reminders. The first account to sign in on a
+  device keeps the data from before accounts, in place; others live under
+  Application Support/Accounts/<user id> with a `com.jotfolk.account.<user id>` defaults suite.
+  `AccountSpaces` closes one and opens the other when the signed-in user changes.
+
+## Sync (December 2026)
+
+- Every page, block, canvas, database piece, file and Jot conversation is a row in
+  `sync_records`. A device pushes what changed (read from SwiftData's history, skipping its own
+  sync saves) and pulls what came after the last `seq` it saw. Files go to the private
+  `user-files` bucket, named by SHA-256.
+- Conflicts: each change carries the server version it was made on; if another device changed
+  the record meanwhile the app merges field by field, block text word by word and formatting
+  letter by letter. Where both changed the same words, the other version stays as a block right
+  after it with Keep / Discard.
+- Live: a private Realtime channel per account (`user:<id>`) says when to pull, and shares which
+  page each device shows ("also open on your iPad"). Pull to refresh on every list.
+- `/reset` to Jot zeroes today's usage for developer accounts (`profiles.is_developer`).
+  **Provisional: remove before launch.**
+
+## Collaboration (December 2026)
+
+- **Sharing:** a page (and everything inside) stays its owner's; members (viewer, commenter,
+  editor, admin) read it by RLS and editors write with `sync_push_v3`. Invites by email wait
+  until that account signs in; links via the `share-link` function → `jotfolk://share/<token>`.
+  Admins look after people and the link; only the owner makes admins or stops sharing.
+  "Shared with Me" in Pages, view-only banner, "Lucía is here" presence on shared pages.
+- **Comments and mentions:** threads on a page or a block, resolve, edit, @mentions of the
+  page's people; mentions, answers and assignments land in the bell (`activity`).
+- **Person property** in databases (people kept as the property's options, so no schema
+  change), "Me" filter, and **Assigned to You** in Today and the bell.
+- **Publish to Web:** the app uploads an HTML copy to the public `published` bucket and the
+  Worker in `web/` serves it at `/p/<slug>` with a policy that runs nothing.
+- **Forms:** a database view that asks questions and adds a row per answer; a form can get a
+  public link (`/f/<slug>` on the Worker), answers wait on the server until the owner's app
+  turns them into rows.
+
+## Connect AI: Jotfolk as an MCP server (December 2026)
+
+Other AI apps (Claude, ChatGPT, anything that speaks MCP) can use a person's notes.
+- In the app: Account › App › **Connect AI** makes a private link
+  `https://jotfolk-web.flow-api.workers.dev/mcp/<64 hex key>` (`AIConnectionsAPI`), shown
+  once with the steps to add it; the list shows and removes links. A **Can Edit** switch (off
+  by default) makes a link that writes. `jotfolk://page/<id>` (how the AIs cite pages) opens
+  the page.
+- Server: Supabase keeps only a hash of each key (`mcp_keys.sql`, `mcp_write.sql`); its read
+  functions answer only what the owner can read in the app (no trash, no templates).
+- Worker (`web/src/mcp.js`): stateless Streamable HTTP, one POST per JSON-RPC message, plain
+  JSON answers; GET answers 405 (allowed by the spec: no server stream). Read tools: `search`,
+  `fetch` (pages as Markdown, databases as tables), `recent_pages`, `open_tasks`. Edit links
+  add `create_page`, `append_to_page`, `add_task`, `complete_task`: nothing deletes, moves or
+  rewrites, databases, trash and repeating to-dos are refused, 30 writes a minute. Writes go
+  into `sync_records` with a new seq, so devices show them at once.
+- A POST to the site's root (an AI app given the bare address) answers a JSON-RPC error that
+  points to Connect AI instead of a bare 405.
+- Tests: `node web/test/index.test.mjs` and `node web/test/mcp.test.mjs`. Deploy from `web/`
+  with `npx wrangler deploy` (Cloudflare account of the owner).
+
+## Other work from 13–15 December, in short
+
+- **Notion import** (Account › On This Device › Import Pages): Markdown & CSV export, ZIP or
+  folder, pages, databases, pictures, files; batches with progress, stop and undo.
+- **Pages:** duplicate with subpages, select several blocks, find and replace, page history
+  (versions on the device), keyboard menus; blank pages are deleted when left; code blocks with
+  languages and syntax highlighting; alarms on to-dos (AlarmKit, "Ring as Alarm").
+- **Databases:** formulas (engine in Core), relations, rollups, created/edited time, IDs,
+  grouping and column calculations, timeline and chart views, date ranges, row templates,
+  and/or filter groups, forms.
+- **Jot:** edits pages in place (`edit_block`, `insert_blocks`, `delete_blocks`,
+  `move_blocks`, `replace_text`) with one undoable card per page; visible plans
+  (`update_plan`); reviews to accept one by one (`suggest_edits`); conversation memory; reads
+  PDFs and photos (`read_document`, text taken on the device); creates and edits databases and
+  starts projects; quizzes with flip cards and practice rounds on the device; names its
+  conversations. On iPhone, Jot is a tab of conversations; on iPad and Mac a sidebar row and
+  ⌘J. The Search tab is gone: Pages has its own search.
+- **Removed:** the template marketplace (15 Dec, the owner's call; built-in templates stay)
+  and people's own AI keys (Jot only talks to Jotfolk's server).
+
+## Work on the second account (15–16 December)
+
+- **Settings** behind Account, every option real (`Preferences.swift`, `Library/Settings/`):
+  appearance, first weekday, usual reminder time, alarms by default, done tasks in Today,
+  what the bell shows, vibration, AI links / published pages / public forms in one place,
+  trash emptied after 30 days. Account has a profile with an activity map (18 weeks of
+  watercolor drops), streak and counts.
+- **Mac:** several windows with their own navigation (⌥⌘N, ⌥⌘O), Quick Open (⌘K), back and
+  forward (⌘[ ⌘]), Go menu, a Settings window (⌘,), sample page "Jotfolk en tu Mac".
+- **Assistant:** the chat is the tab, conversations in a left drawer (pinned, today, …);
+  suggestions from the person's own notes (studied in the background at most every 6 h,
+  never on open); answers with "Answer ▸ | Sources", follow-ups, tables shown whole with copy
+  and full view, save as page; the field is a Liquid Glass capsule that opens into a card.
+  **OpenAI models** with the owner's own key (Keychain only; `reasoning_effort: none` retry).
+- **Daily limit:** a server switch (`server_switches`, migration
+  `20261226120000_server_switches.sql`, **not applied yet**) and, meanwhile, a provisional
+  automatic reset for developer accounts. Both the reset and `/reset` go before launch.
+- **Sync:** NUL characters are taken out before a push (Supabase refused the whole batch).
+- **Muse's plan for the assistant doing real work** (note from 15 Dec), level 1 and fixes:
+  `write_page` and code-block editing in place, no duplicate titles, a job's project scope,
+  the plan kept with the conversation, one budget per job (20 steps, 200K tokens, one
+  extension), a loop detector, and an objective `check` on every write (lines, balanced
+  brackets, unclosed strings, placeholders); a piece checked complete can't be rewritten.
+  Muse confirmed the tools work; the full calculator acceptance run is still to repeat.
+
+## The code workshop (where we stopped, 16 Dec)
+
+Projects are pages: a page whose subpages are named like files (`ContentView.swift`,
+`index.html`) is a project, subpages without an extension are folders.
+
+- **Phase 1 (`8fd3846`):** file types by name (`FileType`), the project panel (kind, language
+  bar, stats, tree with line counts, Map of what each file declares and uses), code files as
+  the page itself with line numbers and a current-line band (iPhone and iPad; the Mac editor
+  has none yet), + › Code Project with templates (SwiftUI app, web page, Python script,
+  empty), ZIP import and export, Swift Playgrounds export (`.swiftpm`, tested: the sample
+  "Calculadora" builds and runs), README written from the files, assistant tools
+  `project_tree`, `read_file`, `write_file` by path.
+- **Phase 2 (`e7abf88`), all on the device:**
+  - Live web preview (`WebRuntime.swift`, `WebPreviewSheet.swift`): files served from the
+    project at `jotfolk-project://<id>/<path>`, a glass console with errors by file and
+    line and missing files, live reload on edits, Ask to Fix.
+  - `check_web` for the assistant: runs the page off screen and answers real errors with file
+    and line, missing files, title, element count, visible text. Verified in the simulator.
+  - Restore points (`ProjectHistoryStore`, local JSON per project in the account's history
+    folder, newest 40): before the assistant first writes in a project in an answer, by hand,
+    and before going back. History sheet with line diffs (`LineDiff` in Core, `DiffView`).
+  - A review card under answers that changed a project: Review (per-file diffs, undo one
+    file), Accept, Undo All (`ProjectReview.swift`).
+  - Sample web project "Acuarela" (watercolor drops on paper).
+- **Not built, on purpose (they need servers, the owner said no):** compiling Swift, running
+  Python, running tests of a project, long jobs with the app closed.
+- **Proposed next:** the GitHub bridge, on the device (token in the Keychain): push a project
+  to a repository and pull it back, so work started by the assistant can be continued in
+  Claude Code on the Mac. Also: Muse tries "Acuarela" and repeats the calculator run.
+- Not verified yet: tapping Go Back / Undo / Ask to Fix for real, live reload while editing,
+  a real assistant turn that keeps a point and calls check_web, the Mac look.
+
 ## Next
 
-- Build Jot on the Mac, add the Gemini key in the app and try it on iPhone, iPad and Mac.
-  The generateContent field names follow the docs as read; if Gemini answers 400, check the
-  error text Jot shows. Then: a server for the key before anyone else uses the app.
-- An "expand" icon is missing from the Glyphfolk subset: ask the owner if wanted.
+- **Muse's plan, rest:** level 2 (re-read before marking done, symbols defined across files,
+  contract first), level 3 recipes as pages (export is done), level 4 Foundation Models on
+  the device with a fallback to the server.
+- **Public profile** (part 2 of Account): @username, bio, public page of published pages;
+  needs a Supabase migration (the Supabase CLI on the Mac is logged into another account).
+- Mac deliveries 2 (quick capture from any app, menu bar icon, Handoff, Spotlight) and 3
+  (drag and drop, context menus everywhere, print, focus mode, text size).
+- Small: settings sub-screens still show watercolor patches with Glyphfolk icons (could go to
+  Apple symbols); line numbers in the Mac editor; `Jotfolk/Assistant/JotChatsParts.swift` is
+  unused; the sample page "Tu asistente" only reaches new installs.
+- Known test issues: the sample-pages tests hang inside PencilKit when run outside the app;
+  an old reminders sample test records 3 failed expectations.
 - **iPad, rest (owner picks the order):** keyboard shortcuts and ⌘ menu, several windows /
   Split View / Stage Manager, drag and drop, trackpad hover and reading width, PDF notes.
 - Canvas follow-ups: handwriting search (`recognizedText`), thumbnails for the Mac.
 - Possible follow-ups for reminders: "Done" and "Snooze" buttons on the notification.
-- **Package B, rest:** page progress, tasks per person.
-- Then D (weekly schedule + exam countdown), E (flashcards from toggles + spaced repetition),
-  F (share to Jotfolk). C (databases) and templates are done; iCloud sync waits for the paid
-  developer account.
-- Excluded by the owner: widget and Siri.
+- **Package B, rest:** page progress (tasks per person is done: person property, Assigned to You).
+- Then D (weekly schedule + exam countdown), E (flashcards from toggles + spaced repetition,
+  the owner said "para luego"), F (share to Jotfolk).
+- Excluded by the owner: widget, Siri and a template marketplace.
+- Before launch: apply the `server_switches` migration and turn the limit on, remove the
+  automatic reset and `/reset`, own SMTP for sign-in emails, check that every migration in
+  `supabase/migrations` is applied on the project, and turn `Features.ownTemplates` on once
+  own templates sync.

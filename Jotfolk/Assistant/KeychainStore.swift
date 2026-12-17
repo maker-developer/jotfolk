@@ -1,38 +1,48 @@
 import Foundation
 import Security
+import JotfolkCore
 
-/// Jot's API keys (Gemini, Groq, OpenRouter, Cloudflare) and Cloudflare's account ID, kept in the
-/// Keychain on this device only.
-///
-/// This is for personal testing: the keys never go into the code, the repository or the app's
-/// files. An app for real users would keep the keys on a server and talk to it instead.
+/// The Jotfolk sign-in session, kept in the Keychain on this device only.
 enum KeychainStore {
-    private static let service = "com.jotfolk.assistant"
+    /// Where older versions kept API keys for Jot.
+    private static let oldAssistantService = "com.jotfolk.assistant"
+    private static let cloudService = "com.jotfolk.cloud"
+    private static let sessionAccount = "session"
 
-    static func key(for provider: AssistantProvider) -> String? {
-        value(account: provider.keychainAccount)
+    /// The Jotfolk session, if there is one.
+    static func cloudSession() -> CloudSession? {
+        guard let text = value(account: sessionAccount, service: cloudService) else { return nil }
+        return try? JSONDecoder().decode(CloudSession.self, from: Data(text.utf8))
     }
 
-    /// Saves the key, or removes it when `key` is empty. Returns whether it worked.
+    /// Saves the session, or removes it when `nil`.
     @discardableResult
-    static func setKey(_ key: String, for provider: AssistantProvider) -> Bool {
-        setValue(key, account: provider.keychainAccount)
+    static func setCloudSession(_ session: CloudSession?) -> Bool {
+        guard let session, let data = try? JSONEncoder().encode(session) else {
+            return setValue("", account: sessionAccount, service: cloudService)
+        }
+        return setValue(String(decoding: data, as: UTF8.self), account: sessionAccount, service: cloudService)
     }
 
-    /// Cloudflare's account ID. Not a secret, but it names the account, so it stays beside
-    /// the token rather than in the app's settings.
-    static func accountID(for provider: AssistantProvider) -> String? {
-        provider.accountIDKeychainAccount.flatMap(value(account:))
-    }
+    /// The owner's own OpenAI key, to try OpenAI's models next to Jotfolk's. On this device only.
+    nonisolated private static let openAIService = "com.jotfolk.openai"
+
+    nonisolated static func openAIKey() -> String? { value(account: "key", service: openAIService) }
 
     @discardableResult
-    static func setAccountID(_ id: String, for provider: AssistantProvider) -> Bool {
-        guard let account = provider.accountIDKeychainAccount else { return true }
-        return setValue(id, account: account)
+    static func setOpenAIKey(_ key: String?) -> Bool { setValue(key ?? "", account: "key", service: openAIService) }
+
+    /// Removes the API keys and account ID that older versions let people save for Jot.
+    /// Jot now talks only to Jotfolk's server, which keeps its own key.
+    static func removeOldAssistantKeys() {
+        SecItemDelete([
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: oldAssistantService,
+        ] as CFDictionary)
     }
 
-    private static func value(account: String) -> String? {
-        var query = baseQuery(account)
+    nonisolated private static func value(account: String, service: String) -> String? {
+        var query = baseQuery(account, service: service)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: AnyObject?
@@ -43,17 +53,17 @@ enum KeychainStore {
         return key
     }
 
-    private static func setValue(_ value: String, account: String) -> Bool {
+    private static func setValue(_ value: String, account: String, service: String) -> Bool {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        SecItemDelete(baseQuery(account) as CFDictionary)
+        SecItemDelete(baseQuery(account, service: service) as CFDictionary)
         guard !trimmed.isEmpty else { return true }
-        var item = baseQuery(account)
+        var item = baseQuery(account, service: service)
         item[kSecValueData as String] = Data(trimmed.utf8)
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
-    private static func baseQuery(_ account: String) -> [String: Any] {
+    nonisolated private static func baseQuery(_ account: String, service: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,

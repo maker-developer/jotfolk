@@ -20,7 +20,12 @@ extension DatabaseNames {
 
 extension PropertyType {
     /// The types offered when adding a property.
-    static let offered: [PropertyType] = [.text, .number, .status, .select, .multiSelect, .date, .checkbox, .url]
+    static let offered: [PropertyType] = [.text, .number, .status, .select, .multiSelect, .person, .date, .checkbox, .url]
+    /// Types worked out by the app, offered in their own section.
+    static let advanced: [PropertyType] = [.relation, .formula, .rollup, .createdTime, .editedTime, .uniqueID]
+
+    /// Types with settings of their own (a formula, a target, a prefix).
+    var hasSettings: Bool { [.formula, .rollup, .relation, .uniqueID].contains(self) }
 
     var title: LocalizedStringKey {
         switch self {
@@ -33,6 +38,12 @@ extension PropertyType {
         case .checkbox: "Checkbox"
         case .relation: "Relation"
         case .url: "URL"
+        case .person: "Person"
+        case .formula: "Formula"
+        case .rollup: "Rollup"
+        case .createdTime: "Created Time"
+        case .editedTime: "Last Edited"
+        case .uniqueID: "ID"
         }
     }
 
@@ -47,6 +58,12 @@ extension PropertyType {
         case .checkbox: String(localized: "Checkbox")
         case .relation: String(localized: "Relation")
         case .url: String(localized: "URL")
+        case .person: String(localized: "Assignee")
+        case .formula: String(localized: "Formula")
+        case .rollup: String(localized: "Rollup")
+        case .createdTime: String(localized: "Created")
+        case .editedTime: String(localized: "Last Edited")
+        case .uniqueID: String(localized: "ID")
         }
     }
 
@@ -61,6 +78,12 @@ extension PropertyType {
         case .checkbox: .checkSquare
         case .relation: .arrowRight
         case .url: .link
+        case .person: .user
+        case .formula: .function
+        case .rollup: .sigma
+        case .createdTime: .clock
+        case .editedTime: .history
+        case .uniqueID: .hash
         }
     }
 
@@ -68,8 +91,10 @@ extension PropertyType {
     var columnWidth: CGFloat {
         switch self {
         case .checkbox: 96
-        case .number: 110
+        case .number, .uniqueID: 110
+        case .relation, .formula: 190
         case .text, .url, .multiSelect: 190
+        case .person: 170
         default: 150
         }
     }
@@ -133,8 +158,18 @@ extension OptionColor {
 struct OptionChip: View {
     let option: PropertyOption
     var isStatus = false
+    /// A person: their avatar and name instead of a coloured tag.
+    var isPerson = false
 
     var body: some View {
+        if isPerson {
+            PersonChip(option: option, compact: true)
+        } else {
+            tag
+        }
+    }
+
+    private var tag: some View {
         HStack(spacing: 5) {
             if isStatus {
                 Circle()
@@ -146,8 +181,7 @@ struct OptionChip: View {
         }
         .font(.jfLabel)
         .foregroundStyle(option.color.text)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
+        .jfTagPadding()
         .background(option.color.fill, in: .capsule)
     }
 }
@@ -183,7 +217,23 @@ struct PropertyValueEditor: View {
             case .checkbox: checkbox
             case .status, .select: singleSelect
             case .multiSelect: multiSelect
-            case .relation: empty
+            case .person: PersonCell(property: property, row: row, compact: compact)
+            case .relation: RelationCell(property: property, row: row, compact: compact)
+            case .formula, .rollup: ComputedCell(property: property, value: value, compact: compact)
+            case .createdTime, .editedTime:
+                if let date = value.date {
+                    Text(date, format: .dateTime.day().month(.abbreviated).hour().minute())
+                        .font(compact ? .jfSecondary : .jfBody)
+                        .foregroundStyle(Theme.graphite)
+                        .lineLimit(1)
+                } else {
+                    empty
+                }
+            case .uniqueID:
+                Text(value.text.isEmpty ? "—" : value.text)
+                    .font((compact ? Font.jfSecondary : Font.jfBody).monospacedDigit())
+                    .foregroundStyle(Theme.graphite)
+                    .lineLimit(1)
             }
         }
         .alert("New Option", isPresented: $isAddingOption) {
@@ -227,7 +277,7 @@ struct PropertyValueEditor: View {
                 #endif
                 .autocorrectionDisabled()
             if let url = Self.link(value.url) {
-                Link(destination: url) { GlyphIcon(.arrowRight, size: 13) }
+                Link(destination: url) { GlyphIcon(.arrowRight, size: Theme.Icon.s) }
                     .foregroundStyle(Theme.graphite)
                     .accessibilityLabel(Text("Open Link"))
             }
@@ -272,25 +322,54 @@ struct PropertyValueEditor: View {
             isPickingDate = true
         } label: {
             if let date = value.date {
-                Text(date, format: .dateTime.day().month(.abbreviated).year())
-                    .font(compact ? .jfSecondary : .jfBody)
-                    .foregroundStyle(Theme.ink)
+                HStack(spacing: 4) {
+                    Text(date, format: .dateTime.day().month(.abbreviated).year())
+                    if let end = value.dateEnd {
+                        Text(verbatim: "→").foregroundStyle(Theme.graphite)
+                        Text(end, format: .dateTime.day().month(.abbreviated).year())
+                    }
+                }
+                .font(compact ? .jfSecondary : .jfBody)
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
             } else {
                 empty
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .popover(isPresented: $isPickingDate) {
             VStack(spacing: Theme.Space.s) {
                 DatePicker("Date", selection: Binding(get: { value.date ?? .now }, set: { date in set { $0.date = date } }), displayedComponents: .date)
                     .datePickerStyle(.graphical)
                     .labelsHidden()
+                Toggle(isOn: Binding(
+                    get: { value.dateEnd != nil },
+                    set: { on in
+                        set { next in
+                            let start = next.date ?? Calendar.current.startOfDay(for: .now)
+                            next.date = start
+                            next.dateEnd = on ? Calendar.current.date(byAdding: .day, value: 1, to: start) : nil
+                        }
+                    }
+                )) {
+                    Text("End Date")
+                }
+                .font(.jfSecondary)
+                if let end = value.dateEnd {
+                    DatePicker(
+                        "Ends",
+                        selection: Binding(get: { end }, set: { date in set { $0.dateEnd = date } }),
+                        in: (value.date ?? .distantPast)...,
+                        displayedComponents: .date
+                    )
+                    .font(.jfSecondary)
+                }
                 HStack {
                     Button("Today") { set { $0.date = Calendar.current.startOfDay(for: .now) } }
                     Spacer()
                     if value.date != nil {
                         Button("Clear", role: .destructive) {
-                            set { $0.date = nil }
+                            set { $0.date = nil; $0.dateEnd = nil }
                             isPickingDate = false
                         }
                     }
@@ -310,18 +389,18 @@ struct PropertyValueEditor: View {
             set { $0.bool.toggle() }
         } label: {
             ZStack {
-                RoundedRectangle(cornerRadius: 5)
+                RoundedRectangle(cornerRadius: Theme.Radius.small)
                     .strokeBorder(value.bool ? Theme.accent : Theme.graphite.opacity(0.6), lineWidth: 1.5)
-                    .background(value.bool ? Theme.accent : .clear, in: .rect(cornerRadius: 5))
+                    .background(value.bool ? Theme.accent : .clear, in: .rect(cornerRadius: Theme.Radius.small))
                 if value.bool {
-                    GlyphIcon(.check, size: 12).foregroundStyle(Theme.onAccent)
+                    GlyphIcon(.check, size: Theme.Icon.xs).foregroundStyle(Theme.onAccent)
                 }
             }
             .frame(width: 20, height: 20)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: value.bool)
+        .buttonStyle(.pressable)
+        .jfFeedback(.jfSelect, trigger: value.bool)
         .accessibilityLabel(Text(property.name))
         .accessibilityValue(Text(value.bool ? "Checked" : "Unchecked"))
     }
@@ -357,7 +436,7 @@ struct PropertyValueEditor: View {
             }
         }
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .fixedSize()
     }
 
@@ -400,7 +479,7 @@ struct PropertyValueEditor: View {
             }
         }
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .fixedSize()
     }
 }
@@ -415,30 +494,62 @@ extension StatusGroup {
     }
 }
 
-/// The + menu that adds a property of any type.
+/// The + menu that adds a property of any type. A relation asks which database it points
+/// to; a formula, a rollup and an ID open their settings once added.
 struct AddPropertyMenu<Label: View>: View {
     let database: Database
     var onAdd: ((PropertyDefinition) -> Void)?
     @ViewBuilder let label: () -> Label
     @Environment(\.modelContext) private var modelContext
+    @State private var editing: PropertyDefinition?
+
+    private var repository: PageRepository { PageRepository(context: modelContext) }
 
     var body: some View {
         Menu {
             ForEach(PropertyType.offered, id: \.self) { type in
-                Button {
-                    let repository = PageRepository(context: modelContext)
-                    let name = uniqueName(type.defaultName)
-                    let property = withAnimation(.snappy) {
-                        repository.addProperty(name, type: type, to: database, names: .localized)
+                Button { add(type) } label: { SwiftUI.Label(type.title, glyph: type.glyph) }
+            }
+            Section("Advanced") {
+                let targets = repository.databasePages()
+                Menu {
+                    ForEach(targets) { target in
+                        Button {
+                            let property = withAnimation(Theme.Motion.quick) {
+                                repository.addRelation(uniqueName(target.displayTitle), to: database, target: target)
+                            }
+                            onAdd?(property)
+                        } label: {
+                            SwiftUI.Label {
+                                Text(verbatim: target.uuid == database.hostPage?.uuid
+                                     ? String(localized: "\(target.displayTitle) (this database)") : target.displayTitle)
+                            } icon: {
+                                Glyph.layoutList.image
+                            }
+                        }
                     }
-                    onAdd?(property)
                 } label: {
-                    SwiftUI.Label(type.title, glyph: type.glyph)
+                    SwiftUI.Label(PropertyType.relation.title, glyph: PropertyType.relation.glyph)
+                }
+                ForEach(PropertyType.advanced.filter { $0 != .relation }, id: \.self) { type in
+                    Button { add(type) } label: { SwiftUI.Label(type.title, glyph: type.glyph) }
                 }
             }
         } label: {
             label()
         }
+        .sheet(item: $editing) { property in
+            PropertySettingsSheet(property: property)
+        }
+    }
+
+    private func add(_ type: PropertyType) {
+        let name = uniqueName(type.defaultName)
+        let property = withAnimation(Theme.Motion.quick) {
+            repository.addProperty(name, type: type, to: database, names: .localized)
+        }
+        onAdd?(property)
+        if type == .formula || type == .rollup { editing = property }
     }
 
     private func uniqueName(_ base: String) -> String {

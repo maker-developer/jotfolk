@@ -79,6 +79,25 @@ public enum PropertyType: String, CaseIterable, Codable, Sendable {
     case checkbox
     case relation
     case url
+    /// People the row is about or assigned to: account ids, kept as the property's options so
+    /// names and colours travel with the database.
+    case person
+    /// Worked out from the row's other properties.
+    case formula
+    /// A summary of a property of the rows a relation points to.
+    case rollup
+    case createdTime
+    case editedTime
+    /// A number each row gets once, in order (TASK-12).
+    case uniqueID
+
+    /// Worked out by the app, not written by the person.
+    public var isComputed: Bool {
+        switch self {
+        case .formula, .rollup, .createdTime, .editedTime, .uniqueID: true
+        default: false
+        }
+    }
 }
 
 /// The fixed groups every status option belongs to, so boards and widgets know what is done.
@@ -95,6 +114,10 @@ public enum DatabaseViewType: String, CaseIterable, Codable, Sendable {
     case calendar
     case gallery
     case list
+    case timeline
+    case chart
+    /// Questions that add a row when answered. Older builds show it as a table.
+    case form
 }
 
 /// The paper drawn behind a handwriting canvas.

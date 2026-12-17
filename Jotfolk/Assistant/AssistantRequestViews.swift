@@ -1,0 +1,1534 @@
+import SwiftUI
+import JotfolkCore
+import JotfolkDesign
+
+// MARK: - Where the person types
+
+/// What the assistant waits on: options to pick, a short form, a permission to give, a quiz or
+/// suggestions to keep. Each is one calm card just above the field (`RequestCard`); the field
+/// stays below it, so the person can always write instead.
+struct RequestPanel: View {
+    let request: AssistantRequest
+    /// While a quiz runs: its answers so far, and where each new one goes.
+    var quizAnswers: [StudyAnswer] = []
+    var onQuizAnswer: (StudyAnswer) -> Void = { _ in }
+    let onReply: (AssistantModel.RequestReply) -> Void
+
+    var body: some View {
+        Group {
+            switch request {
+            case .question(let question):
+                switch question.style {
+                case .choice: ChoicePanel(question: question, onReply: onReply)
+                case .form: FormPanel(question: question, onReply: onReply)
+                }
+            case .permission(let permission):
+                PermissionPanel(permission: permission, onReply: onReply)
+            case .quiz(let quiz):
+                QuizPanel(quiz: quiz, answers: quizAnswers, onAnswer: onQuizAnswer, onReply: onReply)
+            case .review(let review):
+                ReviewPanel(review: review, onReply: onReply)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: - The card
+
+/// What the assistant waits on, as one card above the field: a title, a gray line under it, a
+/// hairline, then what to pick or fill in, and at the bottom two equal capsules, the quiet way
+/// out in gray and the answer in the accent. White, with a fine edge and a soft shadow, so it
+/// reads as a thing to answer, apart from the conversation.
+struct RequestCard<Content: View, Actions: View>: View {
+    let title: Text
+    var subtitle: Text?
+    /// False when there is nothing between the title and the buttons.
+    var hasContent = true
+    @ViewBuilder var content: Content
+    @ViewBuilder var actions: Actions
+
+    static var inset: CGFloat { 20 }
+    static var radius: CGFloat { 28 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                title
+                    .font(.jfHeading3)
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let subtitle {
+                    subtitle
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.graphite)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Self.inset)
+            .padding(.top, Self.inset)
+            .padding(.bottom, hasContent ? Theme.Space.l : 0)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            if hasContent {
+                Rectangle()
+                    .fill(Theme.line)
+                    .frame(height: 1)
+                content
+                    .padding(.horizontal, Self.inset)
+                    .padding(.top, Theme.Space.l)
+            }
+            HStack(spacing: Theme.Space.m) { actions }
+                .padding(.horizontal, Self.inset)
+                .padding(.top, Theme.Space.l)
+                .padding(.bottom, Self.inset)
+        }
+        .background(Theme.card, in: .rect(cornerRadius: Self.radius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                .strokeBorder(Theme.line)
+        }
+        .shadow(color: .black.opacity(0.07), radius: 18, x: 0, y: 6)
+    }
+}
+
+/// One of the card's two capsules: the quiet way out in gray, or the answer in the accent.
+/// Equal widths, so the pair sits square under the card.
+struct RequestButton: View {
+    enum Kind { case quiet, primary, destructive }
+
+    let label: Text
+    var kind: Kind = .primary
+    var isEnabled = true
+    let action: () -> Void
+
+    init(_ key: LocalizedStringKey, kind: Kind = .primary, isEnabled: Bool = true, action: @escaping () -> Void) {
+        self.label = Text(key)
+        self.kind = kind
+        self.isEnabled = isEnabled
+        self.action = action
+    }
+
+    init(verbatim: String, kind: Kind = .primary, isEnabled: Bool = true, action: @escaping () -> Void) {
+        self.label = Text(verbatim: verbatim)
+        self.kind = kind
+        self.isEnabled = isEnabled
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            label
+                .font(.jfBody.weight(.semibold))
+                .foregroundStyle(kind == .quiet ? Theme.ink : Theme.onAccent)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .padding(.horizontal, Theme.Space.m)
+                .frame(maxWidth: .infinity)
+                .frame(height: 50)
+                .background(fill, in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.pressable)
+        .disabled(!isEnabled)
+        .opacity(isEnabled ? 1 : 0.4)
+        .animation(Theme.Motion.quick, value: isEnabled)
+    }
+
+    private var fill: Color {
+        switch kind {
+        case .quiet: Theme.well
+        case .primary: Theme.accent
+        case .destructive: Theme.overdue
+        }
+    }
+}
+
+/// A list that grows with what it holds, and scrolls inside the card past a height.
+private struct CappedScroll<Content: View>: View {
+    var maxHeight: CGFloat = 300
+    @ViewBuilder var content: Content
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        ScrollView {
+            content
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .frame(height: min(max(height, 1), maxHeight))
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.hidden)
+    }
+}
+
+// MARK: - Options
+
+/// A few options, as rows under the question. A tap picks one (the one the assistant suggests
+/// starts picked) and Send answers; with several allowed, each row checks on its own. Skip
+/// leaves it. ⌘1 to ⌘9 pick from the keyboard, ⌘↩ sends.
+private struct ChoicePanel: View {
+    let question: AssistantQuestion
+    let onReply: (AssistantModel.RequestReply) -> Void
+    @State private var picked: [String] = []
+
+    var body: some View {
+        RequestCard(
+            title: Text(JotTextInline.parse(question.prompt)),
+            subtitle: Text(question.allowsMultiple ? "Pick one or more." : "Pick one, or write your own below.")
+        ) {
+            CappedScroll {
+                VStack(spacing: Theme.Space.s) {
+                    ForEach(Array(question.options.enumerated()), id: \.element) { index, option in
+                        ChoiceRow(
+                            title: option,
+                            detail: question.detail(of: option),
+                            isOn: picked.contains(option),
+                            isRecommended: question.recommended == option,
+                            isMultiple: question.allowsMultiple,
+                            shortcut: index
+                        ) {
+                            if question.allowsMultiple {
+                                if let index = picked.firstIndex(of: option) { picked.remove(at: index) } else { picked.append(option) }
+                            } else {
+                                picked = picked == [option] ? [] : [option]
+                            }
+                        }
+                    }
+                }
+            }
+        } actions: {
+            RequestButton("Skip", kind: .quiet) { onReply(.answer(.dismissed)) }
+            RequestButton(verbatim: question.submitLabel.isEmpty ? String(localized: "Send") : question.submitLabel,
+                          isEnabled: !picked.isEmpty) {
+                // In the order they are offered, not the order they were tapped.
+                onReply(.answer(.selected(question.options.filter(picked.contains))))
+            }
+            .keyboardShortcut(.return, modifiers: .command)
+        }
+        .onAppear {
+            if !question.allowsMultiple, let recommended = question.recommended, question.options.contains(recommended) {
+                picked = [recommended]
+            }
+        }
+        .jfFeedback(.jfSelect, trigger: picked)
+    }
+}
+
+/// One option: a round mark (or a square one when several can be picked), the words, a line
+/// of detail if it has one, and "Recommended" on the one the assistant suggests. Picked, it
+/// takes the accent's pale wash and a fine accent edge.
+private struct ChoiceRow: View {
+    let title: String
+    var detail: String?
+    var isOn = false
+    var isRecommended = false
+    var isMultiple = false
+    var shortcut: Int?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: detail == nil ? .center : .top, spacing: Theme.Space.m) {
+                mark
+                    .padding(.top, detail == nil ? 0 : 1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.jfBody)
+                        .foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.leading)
+                    if let detail {
+                        Text(detail)
+                            .font(.jfSecondary)
+                            .foregroundStyle(Theme.graphite)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+                Spacer(minLength: 0)
+                if isRecommended {
+                    Text("Recommended")
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.accent)
+                        .padding(.top, detail == nil ? 0 : 2)
+                }
+            }
+            .padding(.horizontal, Theme.Space.m)
+            .padding(.vertical, Theme.Space.m)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .background(isOn ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: Self.radius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                    .strokeBorder(isOn ? Theme.accent : .clear, lineWidth: 1.5)
+            }
+            .contentShape(.rect(cornerRadius: Self.radius))
+        }
+        .buttonStyle(.pressable)
+        .modifier(NumberShortcut(index: shortcut))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityHint(isRecommended ? Text("Recommended") : Text(verbatim: ""))
+        .animation(Theme.Motion.quick, value: isOn)
+    }
+
+    private static let radius: CGFloat = 16
+
+    /// A ring that fills with the accent and a white check when picked; a rounded square for
+    /// several.
+    private var mark: some View {
+        let shape = RoundedRectangle(cornerRadius: isMultiple ? 6 : 11, style: .continuous)
+        return ZStack {
+            shape
+                .strokeBorder(isOn ? Theme.accent : Theme.graphite.opacity(0.5), lineWidth: 1.5)
+            if isOn {
+                shape.fill(Theme.accent)
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Theme.onAccent)
+                    .transition(.symbolEffect(.drawOn))
+            }
+        }
+        .frame(width: 22, height: 22)
+    }
+}
+
+/// A short form under the question: each field with its label, then Skip and Send. Long forms
+/// scroll inside the card.
+private struct FormPanel: View {
+    let question: AssistantQuestion
+    let onReply: (AssistantModel.RequestReply) -> Void
+    @State private var values: [String: String] = [:]
+    @State private var problems: Set<String> = []
+
+    var body: some View {
+        RequestCard(
+            title: Text(JotTextInline.parse(question.prompt)),
+            subtitle: Text("Fill it in and send it.")
+        ) {
+            CappedScroll {
+                VStack(alignment: .leading, spacing: Theme.Space.l) {
+                    ForEach(question.fields) { field in
+                        FieldRow(field: field, value: binding(for: field), hasProblem: problems.contains(field.id))
+                    }
+                }
+                .padding(.bottom, Theme.Space.xxs)
+            }
+        } actions: {
+            RequestButton("Skip", kind: .quiet) { onReply(.answer(.dismissed)) }
+            RequestButton(verbatim: question.submitLabel.isEmpty ? String(localized: "Send") : question.submitLabel) {
+                let found = question.problems(in: values)
+                if found.isEmpty {
+                    onReply(.answer(.values(values)))
+                } else {
+                    withAnimation(Theme.Motion.quick) { problems = Set(found.map(\.id)) }
+                }
+            }
+            .keyboardShortcut(.return, modifiers: .command)
+        }
+        .onAppear { values = question.initialValues }
+        .jfFeedback(.jfError, trigger: problems) { _, new in !new.isEmpty }
+    }
+
+    private func binding(for field: AssistantQuestion.Field) -> Binding<String> {
+        Binding {
+            values[field.id] ?? ""
+        } set: { value in
+            values[field.id] = value
+            problems.remove(field.id)
+        }
+    }
+}
+
+private struct FieldRow: View {
+    let field: AssistantQuestion.Field
+    @Binding var value: String
+    var hasProblem = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            HStack(spacing: Theme.Space.xs) {
+                Text(field.label)
+                    .font(.jfSecondary)
+                    .foregroundStyle(Theme.graphite)
+                if hasProblem {
+                    Text(value.isEmpty ? LocalizedStringKey("Needed") : LocalizedStringKey("Check this"))
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.accent)
+                        .transition(.opacity)
+                }
+            }
+            control
+        }
+    }
+
+    @ViewBuilder
+    private var control: some View {
+        switch field.kind {
+        case .text:
+            textField(lines: 1...1)
+        case .longText:
+            textField(lines: 2...4)
+        case .number:
+            textField(lines: 1...1)
+                #if os(iOS)
+                .keyboardType(.decimalPad)
+                #endif
+        case .date:
+            if let day = DueDay(string: value) {
+                HStack {
+                    DatePicker(
+                        "",
+                        selection: Binding { day.date() } set: { value = DueDay($0).string },
+                        displayedComponents: .date
+                    )
+                    .labelsHidden()
+                    Spacer()
+                    if !field.isRequired { RemoveButton { value = "" } }
+                }
+            } else {
+                AddValueButton(title: "Choose a Date") { value = DueDay.today().string }
+            }
+        case .time:
+            if let time = ReminderTime(string: value) {
+                HStack {
+                    DatePicker(
+                        "",
+                        selection: Binding { time.date(on: .today()) } set: { value = ReminderTime($0).string },
+                        displayedComponents: .hourAndMinute
+                    )
+                    .labelsHidden()
+                    Spacer()
+                    if !field.isRequired { RemoveButton { value = "" } }
+                }
+            } else {
+                AddValueButton(title: "Choose a Time") { value = ReminderTime.morning.string }
+            }
+        case .choice:
+            FlowLayout(spacing: Theme.Space.s) {
+                ForEach(field.options, id: \.self) { option in
+                    OptionCapsule(title: option, isOn: value == option, isSmall: true) {
+                        value = value == option ? "" : option
+                    }
+                }
+            }
+        }
+    }
+
+    private func textField(lines: ClosedRange<Int>) -> some View {
+        TextField(field.placeholder, text: $value, axis: .vertical)
+            .textFieldStyle(.plain)
+            .font(.jfBody)
+            .lineLimit(lines)
+            .padding(.horizontal, Theme.Space.m)
+            .padding(.vertical, Theme.Space.s + 4)
+            .background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(hasProblem ? Theme.overdue : .clear, lineWidth: 1.5)
+            }
+    }
+}
+
+/// What Jot wants to do, with Allow and Don't Allow. Nothing changes until the person says yes.
+private struct PermissionPanel: View {
+    let permission: AssistantPermissionRequest
+    let onReply: (AssistantModel.RequestReply) -> Void
+    /// "Always Allow", as a switch: Allow then lets this kind of change through for the rest of
+    /// the conversation. It starts off, so a plain Allow lets only this one through.
+    @State private var dontAskAgain = false
+
+    var body: some View {
+        RequestCard(
+            title: Text(verbatim: permission.title),
+            subtitle: permission.details.isEmpty ? nil : Text(verbatim: permission.details.joined(separator: "\n")),
+            hasContent: permission.canAlwaysAllow
+        ) {
+            Toggle(isOn: $dontAskAgain) {
+                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                    Text("Don't ask again")
+                        .font(.jfBody)
+                        .foregroundStyle(Theme.ink)
+                    Text("For this kind of change, in this conversation.")
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.graphite)
+                }
+            }
+            .toggleStyle(.switch)
+            .tint(Theme.accent)
+            .jfFeedback(.jfSelect, trigger: dontAskAgain)
+        } actions: {
+            RequestButton("Don't Allow", kind: .quiet) { onReply(.decline) }
+                .keyboardShortcut(.cancelAction)
+            // Moving pages to the Trash is the one change that removes something: its answer
+            // says so, in the carmine.
+            RequestButton(permission.action == .trashPage ? "Trash Page" : "Allow",
+                          kind: permission.action == .trashPage ? .destructive : .primary) {
+                onReply(.allow(always: permission.canAlwaysAllow && dontAskAgain))
+            }
+            .keyboardShortcut(.defaultAction)
+        }
+    }
+}
+
+/// The permission in words: what, on what, and where. Shared by the panel and the record in
+/// the conversation.
+struct PermissionSummary: View {
+    let permission: AssistantPermissionRequest
+    var isCompact = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.Space.m) {
+            GlyphIcon(permission.glyph, size: Theme.Icon.m)
+                .foregroundStyle(Theme.graphite)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(permission.title)
+                    .font(.jfSecondary.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                if !isCompact {
+                    ForEach(permission.details, id: \.self) { line in
+                        Text(line)
+                            .font(.jfSecondary)
+                            .foregroundStyle(Theme.graphite)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A small option of a form's choice field.
+private struct OptionCapsule: View {
+    let title: String
+    var isOn = false
+    var isSmall = false
+    let action: () -> Void
+
+    var body: some View {
+        ChoiceOption(title: title, isOn: isOn, isSmall: isSmall, action: action)
+    }
+}
+
+/// One option Jot offers, in Liquid Glass: a capsule, or a row when it has a line of detail.
+/// Picked, it fills with the accent; the one Jot suggests says so.
+private struct ChoiceOption: View {
+    let title: String
+    var detail: String?
+    var isOn = false
+    var isRecommended = false
+    /// With several allowed: a check that fills when picked.
+    var showsCheck = false
+    var isRow = false
+    var isSmall = false
+    /// Its place, for ⌘1 to ⌘9.
+    var shortcut: Int?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: detail == nil ? .center : .top, spacing: Theme.Space.s) {
+                if showsCheck {
+                    ZStack {
+                        Circle()
+                            .strokeBorder(isOn ? Theme.onAccent : Theme.graphite.opacity(0.6), lineWidth: 1.5)
+                        if isOn {
+                            ChatSymbol("checkmark", size: 10, weight: .semibold)
+                                .foregroundStyle(Theme.onAccent)
+                                .transition(AnyTransition.scale.combined(with: .opacity).jfMotion())
+                        }
+                    }
+                    .frame(width: 16, height: 16)
+                    .padding(.top, detail == nil ? 0 : 2)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(isSmall ? .jfSecondary : .jfSecondary.weight(.medium))
+                        .foregroundStyle(isOn ? Theme.onAccent : Theme.ink)
+                        .multilineTextAlignment(.leading)
+                    if let detail {
+                        Text(detail)
+                            .font(.jfLabel)
+                            .foregroundStyle(isOn ? Theme.onAccent.opacity(0.85) : Theme.graphite)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+                if isRow { Spacer(minLength: 0) }
+                if isRecommended {
+                    Text("Recommended")
+                        .font(.jfLabel)
+                        .foregroundStyle(isOn ? Theme.onAccent : Theme.accent)
+                        .padding(.top, detail == nil ? 0 : 1)
+                }
+            }
+            .padding(.horizontal, Theme.Space.m)
+            .padding(.vertical, isSmall ? Theme.Space.xs + 2 : (isRow ? Theme.Space.s + 2 : Theme.Space.s))
+            .frame(maxWidth: isRow ? .infinity : nil, alignment: .leading)
+            .contentShape(shape)
+            .background(isOn ? Theme.accent : Theme.paper, in: shape)
+        }
+        .buttonStyle(.pressable)
+        .modifier(NumberShortcut(index: shortcut))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityHint(isRecommended ? Text("Recommended") : Text(verbatim: ""))
+        .animation(Theme.Motion.quick, value: isOn)
+    }
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: isRow ? Theme.Radius.control : 999, style: .continuous)
+    }
+}
+
+/// ⌘1 to ⌘9 for the first nine options.
+private struct NumberShortcut: ViewModifier {
+    let index: Int?
+
+    func body(content: Content) -> some View {
+        if let index, index < 9 {
+            content.keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+        } else {
+            content
+        }
+    }
+}
+
+private struct SkipButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button("Skip", action: action)
+            .font(.jfLabel)
+            .foregroundStyle(Theme.graphite)
+            .buttonStyle(.pressable)
+    }
+}
+
+private struct AddValueButton: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Space.xs) {
+                ChatSymbol("plus", size: Theme.Icon.s, weight: .medium)
+                Text(title)
+            }
+            .font(.jfSecondary)
+            .foregroundStyle(Theme.ink2)
+            .padding(.horizontal, Theme.Space.m)
+            .padding(.vertical, Theme.Space.s)
+            .background(Theme.card, in: .capsule)
+            .overlay(Capsule().strokeBorder(Theme.line))
+        }
+        .buttonStyle(.pressable)
+    }
+}
+
+private struct RemoveButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button("Remove", action: action)
+            .font(.jfLabel)
+            .foregroundStyle(Theme.graphite)
+            .buttonStyle(.pressable)
+    }
+}
+
+// MARK: - In the conversation
+
+/// What Jot asked, as it stays in the conversation: the question's words, or the permission
+/// with how it went.
+struct RequestRecord: View {
+    let request: AssistantRequest
+    let outcome: AssistantModel.RequestOutcome?
+    var reviewAccepted: [Int]?
+    var studyResult: StudyResult?
+    var studySaved = false
+    /// A round run again on the device, not one Jot made.
+    var isPractice = false
+    var canPractice = false
+    var onSaveCards: () -> Void = {}
+    var onPractice: (_ onlyMissed: Bool) -> Void = { _ in }
+    var onOpen: (UUID) -> Void = { _ in }
+
+    var body: some View {
+        switch request {
+        case .quiz(let quiz):
+            if let studyResult {
+                StudyResultCard(
+                    quiz: quiz,
+                    result: studyResult,
+                    isPractice: isPractice,
+                    isSaved: studySaved,
+                    canPractice: canPractice,
+                    onSave: onSaveCards,
+                    onPractice: onPractice,
+                    onOpen: onOpen
+                )
+            } else {
+                QuizHeader(quiz: quiz, isPractice: isPractice, status: outcome == .waiting ? String(localized: "In progress, answer below") : nil)
+                    .padding(Theme.Space.m)
+                    .jfCard(radius: Theme.Radius.control)
+            }
+        case .question(let question):
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                Text(JotTextInline.parse(question.prompt))
+                    .font(.jfBody)
+                    .foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let status = questionStatus {
+                    Text(status)
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                }
+            }
+        case .permission(let permission):
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                PermissionSummary(permission: permission, isCompact: outcome != .waiting)
+                Text(permissionStatus)
+                    .font(.jfLabel)
+                    .foregroundStyle(outcome == .allowed ? Theme.ink2 : Theme.graphite)
+                    .padding(.leading, 18 + Theme.Space.m)
+            }
+            .padding(Theme.Space.m)
+            .jfCard(radius: Theme.Radius.control)
+        case .review(let review):
+            ReviewRecord(review: review, outcome: outcome, accepted: reviewAccepted)
+        }
+    }
+
+    private var questionStatus: LocalizedStringKey? {
+        switch outcome {
+        case .waiting: "Answer below, or write your own."
+        case .skipped: "Skipped"
+        default: nil
+        }
+    }
+
+    private var permissionStatus: LocalizedStringKey {
+        switch outcome {
+        case .allowed: "Allowed"
+        case .declined: "Not allowed"
+        default: "Waiting for your OK"
+        }
+    }
+}
+
+/// Inline Markdown (bold, italics) for one line Jot wrote.
+enum JotTextInline {
+    static func parse(_ line: String) -> AttributedString {
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return (try? AttributedString(markdown: line, options: options)) ?? AttributedString(line)
+    }
+}
+
+// MARK: - Quiz
+
+/// The quiz, one question at a time where the person types. Multiple choice and true or false
+/// are checked at once; short answers show the expected answer and flashcards turn over, and
+/// the person says whether they had it. Each answer is kept as it is given, so the quiz picks
+/// up where it was if Jot is closed.
+private struct QuizPanel: View {
+    let quiz: StudyQuiz
+    let answers: [StudyAnswer]
+    let onAnswer: (StudyAnswer) -> Void
+    let onReply: (AssistantModel.RequestReply) -> Void
+
+    /// The question answered last, kept on screen with its result until Next.
+    @State private var shownID: Int?
+    /// A short answer or flashcard turned over, waiting for the person to say if they had it.
+    @State private var isTurned = false
+    @State private var typed = ""
+    @State private var contentHeight: CGFloat = 0
+    @FocusState private var isTyping: Bool
+    private static let maxHeight: CGFloat = 360
+
+    private var question: StudyQuiz.Question? {
+        if let shownID, let shown = quiz.questions.first(where: { $0.id == shownID }) { return shown }
+        let done = Set(answers.map(\.questionID))
+        return quiz.questions.first { !done.contains($0.id) }
+    }
+    private var answer: StudyAnswer? {
+        guard let question else { return nil }
+        return answers.first { $0.questionID == question.id }
+    }
+    private var result: StudyResult { StudyResult(answers: answers, total: quiz.questions.count) }
+    private var isLast: Bool { answers.count >= quiz.questions.count }
+
+    var body: some View {
+        RequestCard(
+            title: Text(verbatim: quiz.title.isEmpty ? String(localized: "Quiz") : quiz.title),
+            subtitle: Text("Question \(min(answers.count + (answer == nil ? 1 : 0), quiz.questions.count)) of \(quiz.questions.count) · \(result.correctCount) right")
+        ) {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                QuizTrack(quiz: quiz, answers: answers, currentID: answer == nil ? question?.id : nil)
+                if let question {
+                    ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.Space.m) {
+                        if question.kind != .flashcard {
+                            Text(JotTextInline.parse(question.prompt))
+                                .font(.jfBody.weight(.medium))
+                                .foregroundStyle(Theme.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        answerArea(for: question)
+                        if answer != nil || isTurned, !question.explanation.isEmpty {
+                            Text(JotTextInline.parse(question.explanation))
+                                .font(.jfSecondary)
+                                .foregroundStyle(Theme.graphite)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
+                        }
+                    }
+                    .padding(Theme.Space.xxs)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                }
+                .frame(height: min(max(contentHeight, 1), Self.maxHeight))
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.hidden)
+                .id(question.id)
+                .transition(AnyTransition.asymmetric(insertion: .opacity.combined(with: .offset(x: 24)), removal: .opacity.combined(with: .offset(x: -24))).jfMotion())
+                }
+            }
+        } actions: {
+            actions
+        }
+        .animation(Theme.Motion.quick, value: answers.count)
+        .animation(Theme.Motion.quick, value: isTurned)
+        .animation(Theme.Motion.standard, value: question?.id)
+        .jfFeedback(trigger: answers.count) { _, _ in
+            guard let last = answers.last, quiz.questions.first(where: { $0.id == last.questionID })?.isChecked == true else { return nil }
+            return last.isCorrect ? .jfSuccess : .jfError
+        }
+    }
+
+    @ViewBuilder
+    private func answerArea(for question: StudyQuiz.Question) -> some View {
+        switch question.kind {
+        case .multipleChoice:
+            GlassEffectContainer(spacing: Theme.Space.s) {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
+                    ForEach(Array(question.options.enumerated()), id: \.element) { index, option in
+                        QuizOptionRow(title: option, letter: Self.letter(index), state: state(of: option, in: question), shortcut: index) {
+                            record(question, given: option)
+                        }
+                        .allowsHitTesting(answer == nil)
+                    }
+                }
+            }
+        case .trueFalse:
+            GlassEffectContainer(spacing: Theme.Space.s) {
+                HStack(spacing: Theme.Space.s) {
+                    ForEach(Array(["true", "false"].enumerated()), id: \.element) { index, value in
+                        QuizOptionRow(title: StudyQuiz.displayTruth(value), state: state(of: value, in: question), isCentered: true, shortcut: index) {
+                            record(question, given: value)
+                        }
+                        .allowsHitTesting(answer == nil)
+                    }
+                }
+            }
+        case .shortAnswer:
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                TextField("Your answer", text: $typed, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .font(.jfBody)
+                    .lineLimit(1...4)
+                    .focused($isTyping)
+                    .disabled(isTurned)
+                    .padding(.horizontal, Theme.Space.m)
+                    .padding(.vertical, Theme.Space.s + 4)
+                    .background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
+                    .onSubmit(turn)
+                if isTurned {
+                    ExpectedAnswer(text: question.answer)
+                        .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
+                }
+            }
+        case .flashcard:
+            FlipCard(front: question.prompt, back: question.answer, isFlipped: isTurned || answer != nil) {
+                if answer == nil, !isTurned { turn() }
+            }
+        }
+    }
+
+    /// The card's two capsules. Turned over, a short answer or flashcard asks whether the
+    /// person had it; otherwise Finish (until the last) and the next step.
+    @ViewBuilder
+    private var actions: some View {
+        if let question, answer == nil, isTurned, question.kind == .shortAnswer || question.kind == .flashcard {
+            RequestButton(LocalizedStringKey(question.kind == .flashcard ? "Didn't Know It" : "I Missed It"), kind: .quiet) {
+                record(question, given: typed, isCorrect: false)
+            }
+            RequestButton(LocalizedStringKey(question.kind == .flashcard ? "Knew It" : "I Had It")) {
+                record(question, given: typed, isCorrect: true)
+            }
+        } else {
+            if !isLast {
+                RequestButton("Finish", kind: .quiet) { finish() }
+                    .accessibilityHint(Text("Ends the quiz now and shows how it went."))
+            }
+            primaryAction
+        }
+    }
+
+    @ViewBuilder
+    private var primaryAction: some View {
+        if let question {
+            if answer != nil {
+                if isLast {
+                    RequestButton("See Results") { finish() }
+                        .keyboardShortcut(.return, modifiers: .command)
+                } else {
+                    RequestButton("Next") { next() }
+                        .keyboardShortcut(.return, modifiers: .command)
+                }
+            } else if question.kind == .flashcard {
+                RequestButton("Show Answer", action: turn)
+                    .keyboardShortcut(.return, modifiers: .command)
+            } else if question.kind == .shortAnswer {
+                RequestButton("Check", action: turn)
+                    .keyboardShortcut(.return, modifiers: .command)
+            } else {
+                // Waiting on a tap above.
+                RequestButton("Next", isEnabled: false) {}
+            }
+        } else {
+            RequestButton("See Results") { finish() }
+        }
+    }
+
+    private func state(of option: String, in question: StudyQuiz.Question) -> QuizOptionRow.Status {
+        guard let answer else { return .open }
+        if question.check(option) == true { return .right }
+        if StudyQuiz.fold(option) == StudyQuiz.fold(answer.given) { return .wrong }
+        return .faded
+    }
+
+    private static func letter(_ index: Int) -> String {
+        String(UnicodeScalar(UInt8(65 + min(index, 25))))
+    }
+
+    private func turn() {
+        isTyping = false
+        isTurned = true
+    }
+
+    /// Keeps the answer and leaves the question on screen with its result. A short answer or
+    /// flashcard already showed its answer, so the quiz moves on at once.
+    private func record(_ question: StudyQuiz.Question, given: String, isCorrect: Bool? = nil) {
+        let correct = isCorrect ?? question.check(given) ?? false
+        onAnswer(StudyAnswer(questionID: question.id, given: given, isCorrect: correct))
+        if question.isChecked || answers.count + 1 >= quiz.questions.count {
+            // Stays on screen: with its result, or as the last one before See Results.
+            shownID = question.id
+        } else {
+            typed = ""
+            isTurned = false
+            shownID = nil
+        }
+    }
+
+    private func next() {
+        typed = ""
+        isTurned = false
+        shownID = nil
+    }
+
+    private func finish() {
+        onReply(.quizFinished(result))
+    }
+}
+
+/// One mark per question, in order: right in the accent, missed in red, the current one
+/// darker, the rest waiting. The quiz's path at a glance, while it runs and in the results.
+private struct QuizTrack: View {
+    let quiz: StudyQuiz
+    let answers: [StudyAnswer]
+    var currentID: Int?
+
+    var body: some View {
+        let byID = Dictionary(answers.map { ($0.questionID, $0.isCorrect) }, uniquingKeysWith: { _, last in last })
+        HStack(spacing: quiz.questions.count > 16 ? 2 : 3) {
+            ForEach(quiz.questions) { question in
+                Capsule()
+                    .fill(color(byID[question.id], isCurrent: question.id == currentID))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: question.id == currentID ? 5 : 4)
+            }
+        }
+        .frame(height: 5)
+        .animation(Theme.Motion.quick, value: answers.count)
+        .animation(Theme.Motion.quick, value: currentID)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(byID.values.filter { $0 }.count) right, \(byID.values.filter { !$0 }.count) missed"))
+    }
+
+    private func color(_ isCorrect: Bool?, isCurrent: Bool) -> Color {
+        switch isCorrect {
+        case true: Theme.accent
+        case false: Theme.overdue
+        // Over glass a hairline color disappears in dark mode; a light gray reads in both.
+        case nil: isCurrent ? Theme.ink2 : Theme.graphite.opacity(0.3)
+        }
+    }
+}
+
+/// One option of a quiz question, in Liquid Glass with its letter. Once answered, the right one
+/// is marked, the one picked by mistake says so, and the rest fade. ⌘1 to ⌘9 pick it.
+private struct QuizOptionRow: View {
+    enum Status { case open, right, wrong, faded }
+
+    let title: String
+    var letter: String?
+    let state: Status
+    var isCentered = false
+    var shortcut: Int?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Space.m) {
+                if isCentered { Spacer(minLength: 0) }
+                if let letter {
+                    Text(verbatim: letter)
+                        .font(.jfLabel.weight(.semibold))
+                        .foregroundStyle(letterColor)
+                        .frame(width: 22, height: 22)
+                        .background(letterFill, in: .circle)
+                }
+                Text(title)
+                    .font(.jfBody)
+                    .foregroundStyle(state == .faded ? Theme.graphite : Theme.ink)
+                    .multilineTextAlignment(isCentered ? .center : .leading)
+                Spacer(minLength: 0)
+                switch state {
+                case .right:
+                    ChatSymbol("checkmark", size: Theme.Icon.s, weight: .semibold)
+                        .foregroundStyle(Theme.accent)
+                        .transition(AnyTransition.scale.combined(with: .opacity).jfMotion())
+                case .wrong:
+                    Text("Your answer")
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.overdue)
+                        .transition(.opacity)
+                default:
+                    EmptyView()
+                }
+            }
+            .padding(.horizontal, Theme.Space.m)
+            .padding(.vertical, Theme.Space.m)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .contentShape(.rect)
+            .background(fill, in: .rect(cornerRadius: 16, style: .continuous))
+            .overlay {
+                if state == .right || state == .wrong {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(state == .right ? Theme.accent : Theme.overdue.opacity(0.7), lineWidth: 1.5)
+                }
+            }
+            .opacity(state == .faded ? 0.55 : 1)
+        }
+        .buttonStyle(.pressable)
+        .modifier(NumberShortcut(index: state == .open ? shortcut : nil))
+        .accessibilityValue(accessibilityValue)
+        .animation(Theme.Motion.quick, value: state)
+    }
+
+    /// Paper while open; the accent's wash when right, a breath of red when it was the wrong pick.
+    private var fill: Color {
+        switch state {
+        case .open, .faded: Theme.paper
+        case .right: Theme.accentWash
+        case .wrong: Theme.overdue.opacity(0.08)
+        }
+    }
+
+    private var letterColor: Color {
+        switch state {
+        case .right: Theme.onAccent
+        case .wrong: Theme.onAccent
+        default: Theme.ink2
+        }
+    }
+
+    private var letterFill: Color {
+        switch state {
+        case .right: Theme.accent
+        case .wrong: Theme.overdue
+        default: Theme.well
+        }
+    }
+
+    private var accessibilityValue: Text {
+        switch state {
+        case .right: Text("Right answer")
+        case .wrong: Text("Your answer, wrong")
+        default: Text(verbatim: "")
+        }
+    }
+}
+
+/// A flashcard: the question on its face; a tap (or Show Answer) turns it over to the answer.
+private struct FlipCard: View {
+    let front: String
+    let back: String
+    let isFlipped: Bool
+    let onTap: () -> Void
+
+    @State private var showsBack = false
+    @State private var angle: Double = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: onTap) {
+            VStack(spacing: Theme.Space.s) {
+                Text(showsBack ? LocalizedStringKey("Answer") : LocalizedStringKey("Question"))
+                    .font(.jfLabel)
+                    .foregroundStyle(showsBack ? Theme.accent : Theme.graphite)
+                Text(JotTextInline.parse(showsBack ? back : front))
+                    .font(showsBack ? .jfBody : .jfBody.weight(.medium))
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                if !showsBack {
+                    Text("Tap to turn over")
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                        .padding(.top, Theme.Space.xxs)
+                }
+            }
+            .padding(Theme.Space.l)
+            .frame(maxWidth: .infinity, minHeight: 150)
+            .glassEffect(showsBack ? .regular.tint(Theme.accent.opacity(0.12)) : .regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+            .rotation3DEffect(.degrees(angle), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(showsBack ? Text(verbatim: "") : Text("Shows the answer"))
+        .onAppear { showsBack = isFlipped }
+        .onChange(of: isFlipped) { _, flipped in turn(to: flipped) }
+    }
+
+    /// Turns halfway, swaps the face while it is edge-on, and turns the rest of the way.
+    private func turn(to flipped: Bool) {
+        guard flipped != showsBack else { return }
+        guard !reduceMotion else {
+            withAnimation(Theme.Motion.quick) { showsBack = flipped }
+            return
+        }
+        withAnimation(Theme.Motion.leave) {
+            angle = flipped ? 90 : -90
+        } completion: {
+            showsBack = flipped
+            angle = flipped ? -90 : 90
+            withAnimation(Theme.Motion.pop) { angle = 0 }
+        }
+    }
+}
+
+/// The expected answer of a short-answer question.
+private struct ExpectedAnswer: View {
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+            Text("Answer")
+                .font(.jfLabel)
+                .foregroundStyle(Theme.accent)
+            Text(JotTextInline.parse(text))
+                .font(.jfBody)
+                .foregroundStyle(Theme.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(Theme.Space.m)
+        .glassEffect(.regular.tint(Theme.accent.opacity(0.1)), in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
+    }
+}
+
+/// The quiz's name and size, as it shows in the conversation.
+private struct QuizHeader: View {
+    let quiz: StudyQuiz
+    var isPractice = false
+    var status: String?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.Space.m) {
+            GlyphIcon(isPractice ? .redo : .graduationCap, size: Theme.Icon.m)
+                .foregroundStyle(Theme.graphite)
+                .padding(.top, 1)
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(quiz.title.isEmpty ? String(localized: "Quiz") : quiz.title)
+                    .font(.jfSecondary.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                Text(status ?? (isPractice
+                    ? String(localized: "Practice · \(quiz.questions.count) questions")
+                    : String(localized: "\(quiz.questions.count) questions")))
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// How the quiz went: a ring with the share right, the path question by question, the ones
+/// missed with what the person said, and ways to go on: practice again on the device, or keep
+/// the questions as review cards.
+private struct StudyResultCard: View {
+    let quiz: StudyQuiz
+    let result: StudyResult
+    var isPractice = false
+    let isSaved: Bool
+    var canPractice = false
+    let onSave: () -> Void
+    var onPractice: (_ onlyMissed: Bool) -> Void = { _ in }
+    let onOpen: (UUID) -> Void
+
+    var body: some View {
+        let missed = result.missed(in: quiz)
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            QuizHeader(quiz: quiz, isPractice: isPractice, status: result.isComplete
+                ? (isPractice ? String(localized: "Practice · \(quiz.questions.count) questions") : String(localized: "\(quiz.questions.count) questions"))
+                : String(localized: "Stopped after \(result.answeredCount) of \(quiz.questions.count)"))
+
+            HStack(spacing: Theme.Space.l) {
+                ScoreRing(share: share)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(result.correctCount) of \(result.answeredCount)")
+                        .jfText(.heading2)
+                        .foregroundStyle(Theme.ink)
+                        .monospacedDigit()
+                    Text(verdict)
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.graphite)
+                }
+                Spacer(minLength: 0)
+            }
+
+            QuizTrack(quiz: quiz, answers: result.answers)
+
+            if !missed.isEmpty {
+                VStack(alignment: .leading, spacing: Theme.Space.m) {
+                    Text("To review")
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                    ForEach(missed) { question in
+                        MissedQuestion(question: question, given: result.answers.first { $0.questionID == question.id }?.given, onOpen: onOpen)
+                    }
+                }
+            }
+
+            if result.answeredCount > 0 {
+                GlassEffectContainer(spacing: Theme.Space.s) {
+                    HStack(spacing: Theme.Space.s) {
+                        if !missed.isEmpty {
+                            Button {
+                                onPractice(true)
+                            } label: {
+                                Label("Practice Missed", systemImage: "arrow.clockwise")
+                            }
+                            .buttonStyle(.glassProminent)
+                        }
+                        Button {
+                            onPractice(false)
+                        } label: {
+                            Text("Retake All")
+                        }
+                        .buttonStyle(.glass)
+                        Spacer(minLength: 0)
+                    }
+                    .font(.jfLabel)
+                    .controlSize(.small)
+                    .disabled(!canPractice)
+                }
+            }
+
+            if isSaved {
+                HStack(spacing: Theme.Space.xs) {
+                    ChatSymbol("checkmark", size: Theme.Icon.s, weight: .medium)
+                    Text("Saved as review cards")
+                }
+                .font(.jfLabel)
+                .foregroundStyle(Theme.graphite)
+            } else if result.answeredCount > 0 {
+                Button(action: onSave) {
+                    HStack(spacing: Theme.Space.xs) {
+                        ChatSymbol("rectangle.on.rectangle", size: Theme.Icon.s)
+                        Text(LocalizedStringKey(missed.isEmpty ? "Save as Review Cards" : "Save Missed as Review Cards"))
+                    }
+                    .font(.jfLabel)
+                    .foregroundStyle(Theme.graphite)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.pressable)
+            }
+        }
+        .padding(Theme.Space.m)
+        .jfCard(radius: Theme.Radius.control)
+        .animation(Theme.Motion.quick, value: isSaved)
+    }
+
+    private var share: Double {
+        result.answeredCount == 0 ? 0 : Double(result.correctCount) / Double(result.answeredCount)
+    }
+
+    private var verdict: LocalizedStringKey {
+        guard result.answeredCount > 0 else { return "No answers yet" }
+        if share == 1 { return "All right" }
+        if share >= 0.7 { return "Well done" }
+        if share >= 0.4 { return "Getting there" }
+        return "Worth another look"
+    }
+}
+
+/// The share right as a ring that draws itself in, with the percentage inside.
+private struct ScoreRing: View {
+    let share: Double
+    @State private var drawn = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Theme.well, lineWidth: 5)
+            Circle()
+                .trim(from: 0, to: drawn ? share : 0)
+                .stroke(share == 1 ? Theme.accent : Theme.accent.opacity(0.85), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Text(share, format: .percent.precision(.fractionLength(0)))
+                .font(.jfLabel.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+                .monospacedDigit()
+        }
+        .frame(width: 56, height: 56)
+        .onAppear {
+            guard !drawn else { return }
+            if reduceMotion {
+                drawn = true
+            } else {
+                withAnimation(Theme.Motion.trace.delay(0.1)) { drawn = true }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct MissedQuestion: View {
+    let question: StudyQuiz.Question
+    let given: String?
+    let onOpen: (UUID) -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.Space.s) {
+            Capsule()
+                .fill(Theme.overdue.opacity(0.7))
+                .frame(width: 3)
+            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+                Text(JotTextInline.parse(question.prompt))
+                    .font(.jfSecondary)
+                    .foregroundStyle(Theme.ink2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("Answer: \(question.kind == .trueFalse ? StudyQuiz.displayTruth(question.answer) : question.answer)")
+                    .font(.jfSecondary.weight(.medium))
+                    .foregroundStyle(Theme.ink)
+                if let given, !given.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("You said: \(question.kind == .trueFalse ? StudyQuiz.displayTruth(given) : given)")
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                }
+                if let page = question.sourcePageID {
+                    Button {
+                        onOpen(page)
+                    } label: {
+                        HStack(spacing: Theme.Space.xs) {
+                            ChatSymbol("doc.text", size: Theme.Icon.xs)
+                            Text("Open the page")
+                        }
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .padding(.top, Theme.Space.xxs)
+                }
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension StudyQuiz {
+    /// "True" or "False" in the person's language, for a true-or-false answer.
+    static func displayTruth(_ value: String) -> String {
+        switch truth(value) {
+        case true: String(localized: "True")
+        case false: String(localized: "False")
+        case nil: value
+        }
+    }
+}
+
+// MARK: - Words
+
+extension AssistantQuestion {
+    /// The person's answer as it shows in their bubble: the options picked, or the form's
+    /// values joined with a middle dot, dates and times in their own format.
+    func summary(of answer: AssistantAnswer) -> String {
+        switch answer {
+        case .selected(let picked):
+            return picked.joined(separator: ", ")
+        case .values(let values):
+            let parts = fields.compactMap { field -> String? in
+                let value = (values[field.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !value.isEmpty else { return nil }
+                switch field.kind {
+                case .date:
+                    return DueDay(string: value)?.date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) ?? value
+                case .time:
+                    return ReminderTime(string: value)?.date(on: .today()).formatted(date: .omitted, time: .shortened) ?? value
+                default:
+                    return value
+                }
+            }
+            return parts.isEmpty ? String(localized: "Sent") : parts.joined(separator: " · ")
+        case .typed(let text):
+            return text
+        case .dismissed:
+            return String(localized: "Skipped")
+        }
+    }
+}
+
+extension AssistantPermissionRequest {
+    var glyph: Glyph {
+        switch action {
+        case .addToPage: .plus
+        case .updateTask: .checkSquare
+        case .trashPage: .trash
+        case .editPage: .pencil
+        }
+    }
+
+    /// What Jot wants to do, in one line.
+    var title: String {
+        let target = target.isEmpty ? String(localized: "Untitled") : target
+        switch action {
+        case .addToPage:
+            return count == 1
+                ? String(localized: "Add 1 block to “\(target)”")
+                : String(localized: "Add \(count) blocks to “\(target)”")
+        case .updateTask:
+            if changes.count == 1, let done = changes["done"] {
+                return done == "true" ? String(localized: "Check off “\(target)”") : String(localized: "Reopen “\(target)”")
+            }
+            return String(localized: "Change the to-do “\(target)”")
+        case .trashPage:
+            return String(localized: "Move “\(target)” to the Trash")
+        case .editPage:
+            return String(localized: "Edit “\(target)”")
+        }
+    }
+
+    /// The details under the title: each change, and where it happens.
+    var details: [String] {
+        switch action {
+        case .addToPage, .editPage:
+            return [String(localized: "It's not the page you have open.")]
+        case .updateTask:
+            var lines: [String] = []
+            if changes.count > 1, let done = changes["done"] {
+                lines.append(done == "true" ? String(localized: "Mark as done") : String(localized: "Mark as not done"))
+            }
+            if let text = changes["text"] { lines.append(String(localized: "Rename to “\(text)”")) }
+            if let due = changes["due"] {
+                if let day = DueDay(string: due) {
+                    let date = day.date().formatted(.dateTime.weekday(.wide).day().month(.wide))
+                    lines.append(String(localized: "Due \(date)"))
+                } else {
+                    lines.append(String(localized: "Remove the due date"))
+                }
+            }
+            if let reminder = changes["reminder"] {
+                if let time = ReminderTime(string: reminder) {
+                    let clock = time.date(on: .today()).formatted(date: .omitted, time: .shortened)
+                    lines.append(String(localized: "Remind at \(clock)"))
+                } else {
+                    lines.append(String(localized: "Remove the reminder"))
+                }
+            }
+            if !place.isEmpty { lines.append(String(localized: "In “\(place)”")) }
+            return lines
+        case .trashPage:
+            var lines: [String] = []
+            if count == 1 {
+                lines.append(String(localized: "With its subpage."))
+            } else if count > 1 {
+                lines.append(String(localized: "With its \(count) subpages."))
+            }
+            lines.append(String(localized: "You can restore it from the Trash for 30 days."))
+            return lines
+        }
+    }
+}
+
+extension TokenUsage {
+    /// "1.2K tokens".
+    var shortDescription: String {
+        let number = total.formatted(.number.notation(.compactName))
+        return String(localized: "\(number) tokens")
+    }
+}
+
+// MARK: - Layout
+
+/// Lays its views out in rows, wrapping to the next row when one is full, like words.
+/// Nonisolated, since layout isn't tied to the main actor.
+nonisolated struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(subviews, width: proposal.width ?? .infinity)
+        let width = rows.map(\.width).max() ?? 0
+        let height = rows.map(\.height).reduce(0, +) + spacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: proposal.width ?? width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(subviews, width: bounds.width) {
+            var x = bounds.minX
+            for index in row.indices {
+                let size = subviews[index].sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+                subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: min(size.width, bounds.width), height: size.height))
+                x += min(size.width, bounds.width) + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    nonisolated private struct Row {
+        var indices: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func arrange(_ subviews: Subviews, width: CGFloat) -> [Row] {
+        var rows: [Row] = []
+        var row = Row()
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil))
+            let itemWidth = min(size.width, width)
+            if !row.indices.isEmpty, row.width + spacing + itemWidth > width {
+                rows.append(row)
+                row = Row()
+            }
+            row.width += (row.indices.isEmpty ? 0 : spacing) + itemWidth
+            row.height = max(row.height, size.height)
+            row.indices.append(index)
+        }
+        if !row.indices.isEmpty { rows.append(row) }
+        return rows
+    }
+}

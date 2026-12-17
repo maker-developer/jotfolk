@@ -1,0 +1,12 @@
+# The web side of "Publish to Web" (/p/<slug>) and of public forms (/f/<slug>).
+# Deploy from this folder with `npx wrangler deploy`.
+name = "jotfolk-web"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+SUPABASE_URL = "https://xpwcibtudsdzpactqxzl.supabase.co"
+# The project's publishable key (public by design, the same one the app carries): forms read
+# their questions and send answers through it.
+SUPABASE_KEY = "sb_publishable_NgiSNrPHy9POphFfnP8b-Q_5cByhi06"

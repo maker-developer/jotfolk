@@ -1,6 +1,24 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "NSAlarmKitUsageDescription": {
+      "comment": "Alarm permission prompt",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Jotfolk rings the to-dos you set as alarms at their time."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk hace sonar a su hora las tareas que pones como alarma."
+          }
+        }
+      }
+    },
     "NSCameraUsageDescription": {
       "comment": "Camera permission prompt",
       "extractionState": "extracted_with_value",
@@ -15,6 +33,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Jotfolk usa la cámara para añadir a tus páginas fotos de la pizarra, diapositivas o documentos."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription": {
+      "comment": "Microphone permission prompt",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Jotfolk uses the microphone when you dictate a message to the assistant."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk usa el micrófono cuando le dictas un mensaje al asistente."
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription": {
+      "comment": "Speech recognition permission prompt",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Jotfolk turns what you dictate to the assistant into text."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk convierte en texto lo que le dictas al asistente."
           }
         }
       }

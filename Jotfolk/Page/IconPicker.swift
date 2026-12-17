@@ -4,6 +4,8 @@ import JotfolkDesign
 /// A grid of Glyphfolk icons for a page.
 struct IconPicker: View {
     let selection: String?
+    /// The page's own paint, for the chosen icon.
+    var ink: AccountInk = .sky
     let onPick: (String?) -> Void
 
     private let columns = Array(repeating: GridItem(.fixed(40), spacing: Theme.Space.s), count: 6)
@@ -15,22 +17,32 @@ struct IconPicker: View {
                     Button {
                         onPick(glyph.rawValue)
                     } label: {
-                        GlyphIcon(glyph, size: 22)
-                            .foregroundStyle(selection == glyph.rawValue ? Theme.accent : Theme.ink2)
-                            .frame(width: 40, height: 40)
-                            .background(
-                                selection == glyph.rawValue ? Theme.accent.opacity(0.12) : Color.clear,
-                                in: .rect(cornerRadius: Theme.Radius.control)
-                            )
+                        let isChosen = selection == glyph.rawValue
+                        GlyphIcon(glyph, size: Theme.Icon.l)
+                            .foregroundStyle(isChosen ? Theme.ink : Theme.ink2)
+                            .frame(width: Theme.Control.large, height: Theme.Control.large)
+                            // The chosen icon sits in a quiet rounded well: no paint, so the
+                            // icon itself is never blurred.
+                            .background {
+                                if isChosen {
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(Theme.paper)
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .strokeBorder(Theme.accent.opacity(0.55), lineWidth: 1.5)
+                                        }
+                                }
+                            }
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .accessibilityLabel(Text(glyph.rawValue))
+                    .accessibilityAddTraits(selection == glyph.rawValue ? .isSelected : [])
                 }
             }
             if selection != nil {
                 Button("Remove Icon") { onPick(nil) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                     .foregroundStyle(Theme.graphite)
             }
         }

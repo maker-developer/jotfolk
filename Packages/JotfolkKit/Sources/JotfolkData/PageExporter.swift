@@ -56,9 +56,18 @@ public struct PageExporter {
     // MARK: - Markdown
 
     public var markdown: String {
-        let blocks = page.orderedBlocks
+        var text = "# \(title)\n\n" + markdown(of: page.orderedBlocks)
+        // A database page's own rows.
+        if page.kind == .database, let database = databaseTable(page.uuid) {
+            text += "\n" + database.table.markdown
+        }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
+    }
+
+    /// Some of the page's blocks as Markdown, without the title (blocks copied together).
+    public func markdown(of blocks: [Block]) -> String {
         let numbers = BlockEditing.listNumbers(blocks.map { BlockEditing.Shape($0.type, indent: $0.indent) })
-        var lines = ["# \(title)", ""]
+        var lines: [String] = []
         var previousWasList = false
         for (index, block) in blocks.enumerated() {
             let pad = String(repeating: "  ", count: block.indent)
@@ -79,7 +88,7 @@ public struct PageExporter {
                 if let due = block.dueDay { item += " (\(due.string))" }
                 line = item; isList = true
             case .quote, .callout: line = "> " + text
-            case .code: line = "```\n\(block.plainText)\n```"
+            case .code: line = "```\(block.effectiveCodeLanguage.fenceName)\n\(block.plainText)\n```"
             case .divider: line = "---"
             case .table: line = block.table.markdown
             case .canvas: line = "*[\(labels.handwriting)]*"
@@ -105,13 +114,9 @@ public struct PageExporter {
             case .columns, .columnBreak: continue
             }
             // List items stay together; everything else gets a blank line around it.
-            if !(isList && previousWasList), lines.last != "" { lines.append("") }
+            if !(isList && previousWasList), !lines.isEmpty, lines.last != "" { lines.append("") }
             lines.append(line)
             previousWasList = isList
-        }
-        // A database page's own rows.
-        if page.kind == .database, let database = databaseTable(page.uuid) {
-            lines += ["", database.table.markdown]
         }
         return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
     }
@@ -135,7 +140,9 @@ public struct PageExporter {
 
     // MARK: - HTML
 
-    public var html: String {
+    /// The page as a piece of HTML (its title, blocks and, for a database, its rows), without
+    /// the document around it: for the PDF, and for the page published to the web.
+    public var bodyHTML: String {
         let blocks = page.orderedBlocks
         let numbers = BlockEditing.listNumbers(blocks.map { BlockEditing.Shape($0.type, indent: $0.indent) })
         var body = "<h1 class=\"title\">\(Self.escape(title))</h1>\n"
@@ -188,7 +195,8 @@ public struct PageExporter {
                 let bookmark = block.bookmark
                 let title = Self.escape(bookmark?.title ?? bookmark?.host ?? "")
                 let url = Self.escape(bookmark?.url ?? "")
-                body += "<div class=\"bookmark\"><a href=\"\(url)\">\(title)</a><br><span class=\"note\">\(url)</span></div>\n"
+                let link = Self.isWebLink(bookmark?.url) ? "<a href=\"\(url)\">\(title)</a>" : title
+                body += "<div class=\"bookmark\">\(link)<br><span class=\"note\">\(url)</span></div>\n"
             case .file, .audio:
                 body += "<p class=\"note\"\(indent)>📎 \(Self.escape(block.asset?.filename ?? ""))</p>\n"
             case .tableOfContents:
@@ -198,16 +206,21 @@ public struct PageExporter {
             case .columns, .columnBreak: break
             }
         }
-        return """
+        if page.kind == .database, let database = databaseTable(page.uuid) { body += Self.tableHTML(database.table) }
+        return body
+    }
+
+    public var html: String {
+        """
         <!DOCTYPE html>
         <html><head><meta charset="utf-8"><style>
         * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         body { font-family: -apple-system, "Helvetica Neue", sans-serif; font-size: 12pt; line-height: 1.5; color: #0E0E0C; }
         h1.title { font-size: 24pt; margin: 0 0 14pt; }
         h2 { font-size: 17pt; margin: 16pt 0 6pt; } h3 { font-size: 14pt; margin: 14pt 0 4pt; } h4 { font-size: 12.5pt; margin: 12pt 0 4pt; }
-        p { margin: 0 0 7pt; } p.item { margin: 0 0 3pt; } .marker { color: #74716A; display: inline-block; min-width: 18px; }
-        .due { color: #74716A; font-size: 10pt; } .note, .link { color: #74716A; }
-        blockquote { border-left: 2px solid #3B3A36; margin: 6pt 0; padding-left: 10pt; }
+        p { margin: 0 0 7pt; } p.item { margin: 0 0 3pt; } .marker { color: #737373; display: inline-block; min-width: 18px; }
+        .due { color: #737373; font-size: 10pt; } .note, .link { color: #737373; }
+        blockquote { border-left: 2px solid #3A3A3A; margin: 6pt 0; padding-left: 10pt; }
         .callout { background: #F3F1EC; border-radius: 8px; padding: 8pt 10pt; margin: 6pt 0; }
         pre { background: #F3F1EC; border-radius: 8px; padding: 8pt 10pt; font-family: Menlo, monospace; font-size: 10pt; white-space: pre-wrap; }
         hr { border: none; border-top: 1px solid #E4E1D9; margin: 12pt 0; }
@@ -219,7 +232,7 @@ public struct PageExporter {
         .bookmark a { color: #37352F; font-weight: 600; text-decoration: none; }
         .toc { color: #6B6862; margin: 3px 0; }
         </style></head><body>
-        \(body)\(page.kind == .database ? databaseTable(page.uuid).map { Self.tableHTML($0.table) } ?? "" : "")</body></html>
+        \(bodyHTML)</body></html>
         """
     }
 
@@ -284,6 +297,12 @@ public struct PageExporter {
             html += "</tr>\n"
         }
         return html + "</table>\n"
+    }
+
+    /// Only web links become links: never `javascript:` or other schemes.
+    static func isWebLink(_ text: String?) -> Bool {
+        guard let text, let scheme = URL(string: text)?.scheme?.lowercased() else { return false }
+        return scheme == "https" || scheme == "http"
     }
 
     static func escape(_ text: String) -> String {

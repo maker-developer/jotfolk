@@ -23,12 +23,14 @@ struct PDFBlockView: View {
                     if let thumbnail {
                         thumbnail.resizable().scaledToFill()
                     } else {
-                        Theme.paper.overlay { GlyphIcon(.fileText, size: 20).foregroundStyle(Theme.graphite) }
+                        Theme.paper.overlay { ControlSymbol(.fileText, size: Theme.Icon.l).foregroundStyle(Theme.graphite) }
                     }
                 }
-                .frame(width: 56, height: 72)
-                .clipShape(.rect(cornerRadius: 6))
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.line))
+                // The first page itself, like a sheet laid on the page: no card around it.
+                .frame(width: 50, height: 64)
+                .clipShape(.rect(cornerRadius: 6, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
+                .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     Text(block.asset?.filename ?? "PDF")
                         .font(.jfBody.weight(.medium))
@@ -39,7 +41,7 @@ struct PDFBlockView: View {
                         Text("\(block.asset?.pageCount ?? 0) pages")
                         if let asset = block.asset, !(asset.annotations ?? []).isEmpty {
                             Text(verbatim: "·")
-                            GlyphIcon(.penNib, size: 12)
+                            ControlSymbol(.penNib, size: Theme.Icon.xs)
                             Text("With notes")
                         }
                     }
@@ -47,15 +49,14 @@ struct PDFBlockView: View {
                     .foregroundStyle(Theme.graphite)
                 }
                 Spacer(minLength: 0)
-                GlyphIcon(.chevronRight, size: 14)
-                    .foregroundStyle(Theme.graphite)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.graphite.opacity(0.6))
             }
-            .padding(Theme.Space.s)
-            .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line))
+            .padding(.vertical, Theme.Space.xs)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .padding(.vertical, Theme.Space.xs)
         .contextMenu {
             Button(role: .destructive) { editor.delete(block) } label: { Label("Delete", glyph: .trash) }
@@ -115,7 +116,7 @@ struct PDFScreen: View {
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { dismiss() } label: { Glyph.chevronDown.image(size: 22) }
+                        Button(role: .close) { dismiss() }
                             .accessibilityLabel(Text("Done"))
                     }
                     #if os(iOS)
@@ -123,7 +124,7 @@ struct PDFScreen: View {
                         Button {
                             isWriting.toggle()
                         } label: {
-                            Label(isWriting ? "Done Writing" : "Write", glyph: .penNib)
+                            Label(isWriting ? "Done Writing" : "Write", systemImage: "pencil.tip")
                         }
                         .tint(isWriting ? Theme.accent : Theme.ink)
                     }

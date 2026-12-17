@@ -26,21 +26,22 @@ extension Page {
 }
 
 extension Label where Title == Text, Icon == Image {
-    /// A label with a Glyphfolk icon. Works in menus, toolbars and swipe actions.
-    init(_ titleKey: LocalizedStringKey, glyph: Glyph) {
+    /// A label for menus, toolbars and swipe actions: Apple's outline symbol for the glyph, or
+    /// the Glyphfolk drawing where Apple has none.
+    init(_ titleKey: LocalizedStringKey, glyph: Glyph, weight: CGFloat = GlyphStroke.weight) {
         self.init {
             Text(titleKey)
         } icon: {
-            glyph.image
+            glyph.appleSymbol.map { Image(systemName: $0) } ?? glyph.image(weight: weight)
         }
     }
 
-    /// A label with a Glyphfolk icon and text that is shown as it is (a name, not a key).
+    /// The same, with text that is shown as it is (a name, not a key).
     init(verbatim title: String, glyph: Glyph) {
         self.init {
             Text(verbatim: title)
         } icon: {
-            glyph.image
+            glyph.controlImage
         }
     }
 }
@@ -57,13 +58,13 @@ struct PageRowLabel: View {
                     .lineLimit(1)
                 if showsPath, let path = page.pathDescription {
                     Text(path)
-                        .font(.caption)
+                        .font(.jfLabel)
                         .foregroundStyle(Theme.graphite)
                         .lineLimit(1)
                 }
             }
         } icon: {
-            PageIconView(page.icon, size: 18)
+            PageGlyph(page: page, size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
         }
     }

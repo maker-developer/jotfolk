@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
@@ -11,6 +12,10 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
     @State private var celebration: UUID?
+    @State private var joinFailure: String?
+    // The account's week start (Account › Settings › General): calendars, timelines and date
+    // pickers all read it from the environment.
+    @AppStorage(Preferences.Key.weekStart) private var weekStart = WeekStart.system
 
     private var usesTabs: Bool {
         #if os(iOS)
@@ -33,6 +38,15 @@ struct RootView: View {
             #endif
         }
         .tint(Theme.accent)
+        .environment(\.calendar, weekStart.applied(to: .current))
+        // ⌘K: jump anywhere (Mac and iPad with a keyboard).
+        .overlay {
+            if appModel.isQuickOpenPresented {
+                QuickOpen()
+                    .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+            }
+        }
+        .animation(Theme.Motion.quick, value: appModel.isQuickOpenPresented)
         .overlay {
             if let celebration {
                 DayDoneCelebration()
@@ -42,18 +56,201 @@ struct RootView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .jotDayDone)) { _ in
             let id = UUID()
-            withAnimation(.smooth(duration: 0.3)) { celebration = id }
+            withAnimation(Theme.Motion.standard) { celebration = id }
             Task {
                 try? await Task.sleep(for: .seconds(3.4))
-                if celebration == id { withAnimation(.smooth(duration: 0.4)) { celebration = nil } }
+                if celebration == id { withAnimation(Theme.Motion.gentle) { celebration = nil } }
             }
         }
         .onAppear {
             appModel.usesTabs = usesTabs
             openPendingPage()
+            #if DEBUG
+            // For screenshots from the command line: `-openJot` opens Jot, `-openJot 1` also opens
+            // its newest saved conversation.
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-sampleChats") { appModel.assistant.debugSeedConversations() }
+            // Saves a web page the way save_link does and opens it: `-saveLink <url>`.
+            if let index = arguments.firstIndex(of: "-saveLink"), index + 1 < arguments.count {
+                let address = arguments[index + 1]
+                Task {
+                    switch await LinkReader.read(address) {
+                    case .success(let article):
+                        let repository = PageRepository(context: modelContext)
+                        let outcome = AssistantTools(repository: repository).run("save_link", ["url": .string(address), "clip": LinkReader.clip(article)])
+                        try? modelContext.save()
+                        print("SAVELINK page=\(outcome.response["created_page_id"]?.stringValue ?? "-") blocks=\(outcome.response["blocks"].map { "\($0)" } ?? "-") error=\(outcome.response["error"]?.stringValue ?? "-") note=\(outcome.response["note"]?.stringValue ?? "-")")
+                        if let id = outcome.response["created_page_id"]?.stringValue.flatMap(UUID.init(uuidString:)), let page = repository.page(with: id) {
+                            appModel.open(page)
+                        }
+                    case .failure(let failure):
+                        print("SAVELINK FAIL \(failure.message)")
+                    }
+                }
+            }
+            // Reads web pages and prints what the assistant would get: `-readLink <url> [<url>…]`.
+            if let index = arguments.firstIndex(of: "-readLink") {
+                let addresses = arguments[(index + 1)...].prefix { !$0.hasPrefix("-") }
+                Task.detached {
+                    for address in addresses {
+                        switch await LinkReader.read(address) {
+                        case .success(let article):
+                            let specs = article.blockSpecs()
+                            print("READLINK OK \(address)\n  title: \(article.title)\n  site: \(article.siteName)\n  elements: \(article.elements.count) chars: \(article.characterCount) parts: \(article.parts().count) blocks: \(specs.specs.count) thin: \(article.isThin)\n---\n\(String(article.markdown().prefix(1800)))\n=====")
+                        case .failure(let failure):
+                            print("READLINK FAIL \(address): \(failure.message)")
+                        }
+                    }
+                }
+            }
+            if let index = arguments.firstIndex(of: "-openJot") {
+                let assistant = appModel.assistant
+                switch index + 1 < arguments.count ? arguments[index + 1] : "" {
+                case "1":
+                    if let id = assistant.conversations.first?.id { assistant.openConversation(id) }
+                case "2":
+                    if assistant.conversations.count > 1 { assistant.openConversation(assistant.conversations[1].id) }
+                case "new":
+                    assistant.startNewConversation()
+                case "review":
+                    let repository = PageRepository(context: modelContext)
+                    if let root = repository.livePages().first(where: { $0.title == "Calculadora" && repository.isProjectRoot($0) }) {
+                        assistant.debugShowProjectReview(root: root, repository: repository)
+                    }
+                case "choice":
+                    assistant.debugShow(.question(AssistantQuestion(style: .choice, prompt: "¿Cómo quieres repasar hoy?",
+                                                                    options: ["Preguntas tipo test", "Tarjetas", "Resumen corto"],
+                                                                    recommended: "Preguntas tipo test")))
+                case "form":
+                    assistant.debugShow(.question(AssistantQuestion(style: .form, prompt: "¿Cuándo es el examen?", fields: [
+                        .init(id: "day", label: "Fecha del examen", kind: .date, isRequired: true),
+                        .init(id: "hours", label: "Horas de estudio al día", kind: .number, placeholder: "2"),
+                    ])))
+                case "web":
+                    assistant.debugShowWebAndPicture()
+                case "link":
+                    // The saved page is real when `-saveLink` ran first; else the card is left out.
+                    let saved = PageRepository(context: modelContext).livePages().first { $0.title == "Diabetes" }
+                    assistant.debugShowLink(savedPage: saved.map { ($0.uuid, $0.title, $0.orderedBlocks.count) })
+                case "permission":
+                    assistant.debugShow(.permission(AssistantPermissionRequest(tool: "edit_block", action: .editPage, target: "Fisiología · Tema 3")))
+                case "trash":
+                    assistant.debugShow(.permission(AssistantPermissionRequest(tool: "trash_page", action: .trashPage, target: "Borrador viejo", count: 2)))
+                case "quiz":
+                    assistant.debugShow(.quiz(StudyQuiz(title: "Ciclo cardíaco", questions: [
+                        .init(id: 1, kind: .multipleChoice, prompt: "¿Qué produce el primer ruido cardíaco (R1)?",
+                              options: ["El cierre de las semilunares", "El cierre de mitral y tricúspide", "El llenado rápido"],
+                              answer: "El cierre de mitral y tricúspide", explanation: "R1 marca el inicio de la sístole."),
+                        .init(id: 2, kind: .trueFalse, prompt: "Un ciclo dura unos 0,8 s a 75 lpm.", answer: "true"),
+                    ])))
+                default:
+                    break
+                }
+                appModel.openJot()
+            }
+            // `-tab today|pages|jot` and `-openPage <title>`: any screen, for
+            // screenshots of the whole app.
+            if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count {
+                switch arguments[index + 1] {
+                case "today": appModel.tab = .today
+                case "pages": appModel.tab = .pages
+                case "jot": appModel.tab = .jot
+                default: break
+                }
+            }
+            if let index = arguments.firstIndex(of: "-openPage"), index + 1 < arguments.count {
+                let title = arguments[index + 1]
+                if let page = PageRepository(context: modelContext).livePages().first(where: { $0.title == title }) {
+                    appModel.open(page)
+                }
+            }
+            // `-quickOpen [text]`: Quick Open (⌘K), with that text typed.
+            if let index = arguments.firstIndex(of: "-quickOpen") {
+                QuickOpen.debugQuery = index + 1 < arguments.count ? arguments[index + 1] : ""
+                appModel.isQuickOpenPresented = true
+            }
+            // `-openTrash`: the trash.
+            if arguments.contains("-openTrash") { appModel.show(.trash) }
+            if arguments.contains("-drawer") { appModel.isAssistantDrawerOpen = true }
+            // `-create [todo|reminder]`: the sheet + opens, with that form open.
+            if let index = arguments.firstIndex(of: "-create") {
+                let next = index + 1 < arguments.count ? arguments[index + 1] : ""
+                if next == "todo" || next == "reminder" { CreateSheet.debugStep = .todo(withReminder: next == "reminder") }
+                if next == "project" { CreateSheet.debugStep = .project }
+                appModel.isCreating = true
+            }
+            // `-markdownDemo`: a page written as Markdown, converted three seconds later.
+            if arguments.contains("-markdownDemo") {
+                let repository = PageRepository(context: modelContext)
+                let page = repository.createPage(title: "Plexo braquial · demo")
+                repository.appendBlock(to: page, text: "## Raíces y troncos\n\n- **Raíces (C5–T1)**: uniones medulares.\n- **Troncos**: superior (C5–C6), medio (C7), inferior (C8–T1).\n## Nombres y funciones\n- **Radial**: extensores; lesión → ==mano caída==.")
+                appModel.open(page)
+                Task {
+                    try? await Task.sleep(for: .seconds(3))
+                    withAnimation(Theme.Motion.quick) { repository.convertMarkdown(in: page) }
+                }
+            }
+            // `-blocksDemo`: a page with a table, a quote, a toggle, a divider and a formula,
+            // for reviewing how they sit among the text.
+            if arguments.contains("-blocksDemo") {
+                let repository = PageRepository(context: modelContext)
+                let page = repository.createPage(title: "Bloques · demo")
+                var last = repository.insertBlock(in: page, after: nil, type: .paragraph, text: "Valores normales en reposo, para repasar antes del examen.")
+                last = repository.insertTable(in: page, after: last, content: TableContent(rows: [
+                    ["Parámetro", "Valor", "Unidad"],
+                    ["Frecuencia cardíaca", "60–100", "lpm"],
+                    ["Volumen sistólico", "70", "ml"],
+                    ["Gasto cardíaco", "5", "l/min"],
+                ]))
+                last = repository.insertBlock(in: page, after: last, type: .quote, text: "El corazón late unas cien mil veces al día.")
+                last = repository.insertBlock(in: page, after: last, type: .toggle, text: "¿Qué válvulas se cierran en el primer ruido?")
+                last = repository.insertBlock(in: page, after: last, type: .divider, text: "")
+                last = repository.insertBlock(in: page, after: last, type: .equation, text: "Q = FC \\times VS")
+                last = repository.insertBlock(in: page, after: last, type: .todo, text: "Repasar la tabla")
+                appModel.open(page)
+            }
+            // `-codeDemo`: a page of code blocks in a few languages, one left to guess its own.
+            if arguments.contains("-codeDemo") {
+                let repository = PageRepository(context: modelContext)
+                let page = repository.createPage(title: "Código · demo")
+                let samples: [(String, CodeLanguage?)] = [
+                    ("import SwiftUI\n\n// A row for each task\nstruct TaskRow: View {\n    let title: String\n    var body: some View {\n        Text(\"Hola, \\(title)\")\n            .padding(12)\n    }\n}", .swift),
+                    ("def promedio(notas):\n    \"\"\"Media de las notas.\"\"\"\n    return sum(notas) / len(notas)  # 0–10", nil),
+                    ("SELECT nombre, plan FROM socios\nWHERE activo = true -- solo activos\nORDER BY alta DESC LIMIT 20;", .sql),
+                ]
+                for (code, language) in samples {
+                    let block = repository.insertBlock(in: page, after: page.orderedBlocks.last, type: .code, text: code)
+                    if let language { repository.setCodeLanguage(block, language) }
+                }
+                appModel.open(page)
+            }
+            #endif
         }
+        #if DEBUG
+        // `-ringGallery`: every state of the assistant's ring, large, for design review.
+        .overlay {
+            if ProcessInfo.processInfo.arguments.contains("-ringGallery") {
+                RingGallery()
+            }
+        }
+        #endif
         .onChange(of: usesTabs) { appModel.usesTabs = usesTabs }
         .onChange(of: appModel.pendingPageID) { openPendingPage() }
+        // A link to a shared page (jotfolk://share/<token>): join it and open it.
+        .onOpenURL { url in
+            // A page an AI app cited (`jotfolk://page/<id>`, see Connect AI).
+            if let id = AIConnectionsAPI.pageID(in: url) {
+                appModel.pendingPageID = id
+                return
+            }
+            guard let token = SharingAPI.token(in: url) else { return }
+            Task { joinFailure = await SharingClient.join(token: token, appModel: appModel) }
+        }
+        .alert("Couldn't open the shared page", isPresented: Binding(get: { joinFailure != nil }, set: { if !$0 { joinFailure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(joinFailure ?? "")
+        }
         .onChange(of: appModel.newPageRequest) {
             let page = PageRepository(context: modelContext).createPage()
             appModel.open(page)
@@ -74,31 +271,68 @@ struct RootView: View {
 /// Sidebar with the page tree; the detail column follows the selection.
 private struct AppSplitView: View {
     @Environment(AppModel.self) private var appModel
+    @State private var columns: NavigationSplitViewVisibility = .automatic
 
     var body: some View {
         @Bindable var appModel = appModel
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             SidebarView(mode: .sidebar)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
+                // Its own toggle (below) has the Glyphfolk icon.
+                .toolbar(removing: .sidebarToggle)
         } detail: {
             NavigationStack {
-                switch appModel.selection {
-                case .home, nil:
-                    HomeView()
-                case .today:
-                    TodayView()
-                case .marketplace:
-                    MarketplaceView()
-                case .trash:
-                    TrashView()
-                case .page(let id):
-                    PageDetail(id: id)
-                        .id(id)
+                Group {
+                    switch appModel.selection {
+                    case .home, nil:
+                        HomeView()
+                    case .today:
+                        TodayView()
+                    case .trash:
+                        TrashView()
+                    case .page(let id):
+                        PageDetail(id: id)
+                            .id(id)
+                    }
+                }
+                .toolbar {
+                    ToolbarItem(placement: .navigation) {
+                        Button {
+                            withAnimation {
+                                columns = columns == .detailOnly ? .all : .detailOnly
+                            }
+                        } label: {
+                            Image(systemName: "sidebar.left")
+                        }
+                        .tint(Theme.ink)
+                        .accessibilityLabel(columns == .detailOnly ? Text("Show Sidebar") : Text("Hide Sidebar"))
+                    }
+                    #if os(macOS)
+                    // Back and forward through the places this window has shown (⌘[ ⌘]).
+                    ToolbarItemGroup(placement: .navigation) {
+                        Button { appModel.goBack() } label: {
+                            Image(systemName: "chevron.left")
+                        }
+                        .tint(Theme.ink)
+                        .disabled(!appModel.canGoBack)
+                        .help(Text("Back"))
+                        .accessibilityLabel(Text("Back"))
+                        Button { appModel.goForward() } label: {
+                            Image(systemName: "chevron.right")
+                        }
+                        .tint(Theme.ink)
+                        .disabled(!appModel.canGoForward)
+                        .help(Text("Forward"))
+                        .accessibilityLabel(Text("Forward"))
+                    }
+                    #endif
                 }
             }
             .inspector(isPresented: $appModel.isAssistantPresented) {
-                AssistantPanel(pageID: appModel.visiblePageID)
-                    .inspectorColumnWidth(min: 300, ideal: 360, max: 480)
+                AssistantDrawerHost {
+                    AssistantPanel(pageID: appModel.visiblePageID)
+                }
+                .inspectorColumnWidth(min: 300, ideal: 360, max: 480)
             }
         }
     }
@@ -107,21 +341,42 @@ private struct AppSplitView: View {
 // MARK: - iPhone
 
 #if os(iOS)
-/// Home, Today, Pages and Search, each with its own stack. Above the tab bar sits "Ask Jot",
-/// the way into the assistant; new pages start from + at the top.
+/// The bar along the bottom: Home, Today, Pages and Jot together, and + (a new page)
+/// apart at its end. Each place has its own stack. The icons are Apple's own, in
+/// outline even when open.
 private struct AppTabs: View {
     @Environment(AppModel.self) private var appModel
-    @State private var assistantDetent = PresentationDetent.large
+    @Namespace private var homeZoom
+
+    /// The + : a new page, opened on the tab in front (Home when Jot is in front).
+    private var selection: Binding<AppTab> {
+        Binding(get: { appModel.tab }, set: { tab in
+            guard tab == .create else {
+                appModel.tab = tab
+                return
+            }
+            // + asks what to make first: a page, a to-do, a reminder, a question…
+            appModel.isCreating = true
+        })
+    }
+
+    /// The + stands apart in the system's prominent style where there is one.
+    private var createRole: TabRole? {
+        if #available(iOS 27.0, *) { .prominent } else { nil }
+    }
 
     var body: some View {
         @Bindable var appModel = appModel
-        TabView(selection: $appModel.tab) {
+        TabView(selection: selection) {
             Tab(value: AppTab.home) {
                 NavigationStack(path: $appModel.homePath) {
                     HomeView().withRoutes()
                 }
+                .environment(\.pageZoom, homeZoom)
             } label: {
-                Label { Text("Home") } icon: { Glyph.home.image(size: 24) }
+                // Apple Music's house, in outline (HomeTabIcon).
+                HomeTabIcon.image(size: 27, weight: 1.7)
+                    .accessibilityLabel(Text("Home"))
             }
 
             Tab(value: AppTab.today) {
@@ -129,7 +384,7 @@ private struct AppTabs: View {
                     TodayView().withRoutes()
                 }
             } label: {
-                Label { Text("Today") } icon: { Glyph.calendarCheck.image(size: 24) }
+                OutlineTabLabel("Today", symbol: "calendar")
             }
 
             Tab(value: AppTab.pages) {
@@ -137,82 +392,68 @@ private struct AppTabs: View {
                     SidebarView(mode: .tab).withRoutes()
                 }
             } label: {
-                Label { Text("Pages") } icon: { Glyph.fileText.image(size: 24) }
+                OutlineTabLabel("Pages", symbol: "doc.text")
             }
 
-            Tab(value: AppTab.marketplace) {
-                NavigationStack {
-                    MarketplaceView()
+            Tab(value: AppTab.jot) {
+                // The chat is the tab; its conversations are in the drawer behind it.
+                AssistantDrawerHost(canOpen: appModel.jotPath.isEmpty, fullScreen: true) {
+                    NavigationStack(path: $appModel.jotPath) {
+                        AssistantPanel(pageID: appModel.lastPageID, style: .screen, isRoot: true)
+                            #if os(iOS)
+                            .navigationBarTitleDisplayMode(.inline)
+                            // The drawer takes the whole screen, like a sheet pulled back.
+                            .toolbar(appModel.isAssistantDrawerOpen ? .hidden : .automatic, for: .tabBar)
+                            .animation(Theme.Motion.standard, value: appModel.isAssistantDrawerOpen)
+                            #endif
+                            .withRoutes()
+                    }
                 }
             } label: {
-                Label { Text("Marketplace") } icon: { Glyph.store.image(size: 24) }
+                // The assistant's bulb, Apple's outline symbol like its neighbours; it lights
+                // up, rays and all, while the assistant is open.
+                OutlineTabLabel("Assistant", symbol: appModel.tab == .jot ? AssistantMark.litSymbol : AssistantMark.symbol)
             }
 
-            Tab(value: AppTab.search, role: .search) {
-                NavigationStack(path: $appModel.searchPath) {
-                    SearchView().withRoutes()
-                }
+            Tab(value: AppTab.create, role: createRole) {
+                Color.clear
             } label: {
-                Label { Text("Search") } icon: { Glyph.searchSoft.image(size: 24) }
+                OutlineTabLabel("New Page", symbol: "plus")
             }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
-        .askJotAccessory(isEnabled: isAtTabRoot) {
-            Button {
-                appModel.isAssistantPresented = true
-            } label: {
-                HStack(spacing: Theme.Space.s) {
-                    JotCat(mood: jotMood, size: 22)
-                    Text("Ask Jot")
-                    Spacer(minLength: 0)
-                }
-                .foregroundStyle(Theme.graphite)
-                .padding(.horizontal, Theme.Space.l)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
+        // The bar tucks to the sides on scroll everywhere but the assistant: there the field
+        // sits right above it, and a tucked bar would leave an empty strip under the field.
+        .tabBarMinimizeBehavior(appModel.tab == .jot ? .never : .onScrollDown)
+        .sheet(isPresented: $appModel.isCreating) {
+            CreateSheet()
         }
-        .sheet(isPresented: $appModel.isAssistantPresented) {
-            AssistantPanel(pageID: appModel.visiblePageID)
-                .presentationDetents([.medium, .large], selection: $assistantDetent)
-                .presentationBackground(Theme.page)
-                .presentationDragIndicator(.visible)
-        }
-    }
-
-    /// The cat in the bar naps until there is a key and looks busy while Jot works.
-    private var jotMood: JotCat.Mood {
-        if appModel.assistant.isThinking { return .thinking }
-        return appModel.assistant.hasKey ? .idle : .sleeping
-    }
-
-    /// True when the selected tab shows its root screen, not a page pushed on top of it.
-    private var isAtTabRoot: Bool {
-        switch appModel.tab {
-        case .home: appModel.homePath.isEmpty
-        case .today: appModel.todayPath.isEmpty
-        case .pages: appModel.pagesPath.isEmpty
-        case .search: appModel.searchPath.isEmpty
-        case .marketplace: false
-        }
+        // A light tap in the hand as + opens its sheet.
+        .jfFeedback(.jfSelect, trigger: appModel.isCreating) { _, isOpen in isOpen }
     }
 }
 
-private extension View {
-    /// The Ask Jot bar above the tab bar, shown only while `isEnabled` is true.
-    ///
-    /// Since iOS 26.1 the plain accessory stays visible even when its content is empty, so
-    /// hiding it needs the `isEnabled:` variant. On older systems the bar is always shown.
-    @ViewBuilder
-    func askJotAccessory<Content: View>(
-        isEnabled: Bool,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        if #available(iOS 26.2, *) {
-            tabViewBottomAccessory(isEnabled: isEnabled, content: content)
-        } else {
-            tabViewBottomAccessory(content: content)
+/// A tab's Apple icon, with its name for VoiceOver. The icon goes in as a plain image, so the bar keeps it in
+/// outline instead of filling it when its tab is open.
+
+private struct OutlineTabLabel: View {
+    let title: LocalizedStringKey
+    let symbol: String
+
+    init(_ title: LocalizedStringKey, symbol: String) {
+        self.title = title
+        self.symbol = symbol
+    }
+
+    // Icons only: the name is for VoiceOver, not shown under the icon.
+    var body: some View {
+        icon.accessibilityLabel(Text(title))
+    }
+
+    private var icon: Image {
+        if let image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(weight: .regular)) {
+            return Image(uiImage: image.withRenderingMode(.alwaysTemplate))
         }
+        return Image(systemName: symbol)
     }
 }
 #endif
@@ -225,16 +466,34 @@ extension View {
             case .page(let id):
                 PageDetail(id: id)
                     .glyphBackButton()
+                    .pageZoomDestination(id)
             case .trash:
                 TrashView()
                     .glyphBackButton()
+            case .jotChat:
+                // The system's own bar: its back button and its buttons, at their own size.
+                JotChatScreen()
+                    #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar(.hidden, for: .tabBar)
+                    #endif
             }
         }
     }
 }
 
+/// A conversation with Jot full screen (iPhone), looking at the page last open.
+private struct JotChatScreen: View {
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        AssistantPanel(pageID: appModel.lastPageID, style: .screen)
+    }
+}
+
 /// Looks up a page and shows it, or an empty state if it no longer exists.
 struct PageDetail: View {
+    @Environment(AppModel.self) private var appModel
     @Query private var matches: [Page]
 
     init(id: UUID) {
@@ -244,12 +503,13 @@ struct PageDetail: View {
     var body: some View {
         if let page = matches.first, page.trashedAt == nil {
             PageView(page: page)
+                .onAppear { appModel.lastPageID = page.uuid }
         } else {
             ContentUnavailableView {
                 Label {
                     Text("Page not found")
                 } icon: {
-                    GlyphIcon(.file, size: 32)
+                    InkGlyph(.file, size: Theme.Icon.empty)
                 }
             } description: {
                 Text("It may have been moved to the trash.")

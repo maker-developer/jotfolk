@@ -165,6 +165,8 @@ struct PageRepositoryTests {
         defaults.set(true, forKey: SampleContent.seededKey)
         defaults.set(true, forKey: SampleContent.dueDatesKey)
         // Later samples that add pages of their own are tested on their own.
+        // Repeating to-dos also carry reminders (some earlier today): they are tested on their own.
+        defaults.set(true, forKey: SampleContent.repeatsKey)
         defaults.set(true, forKey: SampleContent.canvasKey)
         defaults.set(true, forKey: SampleContent.assistantKey)
         let pages = try container.mainContext.fetchCount(FetchDescriptor<Page>())

@@ -28,7 +28,7 @@ struct TrashView: View {
                     Label {
                         Text("The trash is empty")
                     } icon: {
-                        GlyphIcon(.trash, size: 32)
+                        InkMark(.mist, glyph: .trash, size: Theme.Icon.empty, splashes: false)
                     }
                 } description: {
                     Text("Pages in the trash are deleted after 30 days.")
@@ -36,15 +36,25 @@ struct TrashView: View {
                 .foregroundStyle(Theme.graphite)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
+                // Quiet rows on the white page, like Pages.
                 List {
                     Section {
                         ForEach(trashedRoots) { page in
                             row(for: page)
+                                .listRowBackground(Color.clear)
+                                .listRowInsets(PagesRowMetrics.insets)
+                                .alignmentGuide(.listRowSeparatorLeading) { _ in PagesRowMetrics.textInset(depth: 0) }
                         }
                     } footer: {
                         Text("Pages in the trash are deleted after 30 days.")
+                            .font(.jfSecondary)
+                            .foregroundStyle(Theme.graphite)
+                            .padding(.top, Theme.Space.s)
                     }
+                    .listSectionSeparator(.hidden)
                 }
+                .listStyle(.plain)
+                .pullToSync()
                 .scrollContentBackground(.hidden)
             }
         }
@@ -73,14 +83,26 @@ struct TrashView: View {
 
     private func row(for page: Page) -> some View {
         HStack(spacing: Theme.Space.m) {
-            VStack(alignment: .leading, spacing: 2) {
-                PageRowLabel(page: page, showsPath: true)
-                if let trashedAt = page.trashedAt {
-                    Text("Deleted \(trashedAt, format: .relative(presentation: .named))")
-                        .font(.caption)
-                        .foregroundStyle(Theme.graphite)
-                        .padding(.leading, 30)
+            PageBadge(page: page, size: PagesRowMetrics.badge(depth: 0), radius: PagesRowMetrics.radius(depth: 0))
+                .opacity(0.7)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(page.displayTitle)
+                    .font(.jfBody)
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Group {
+                    // Where it was, so it is clear what restoring brings back.
+                    if let trashedAt = page.trashedAt {
+                        if let path = page.pathDescription, !path.isEmpty {
+                            Text(verbatim: "\(path) · ") + Text("Deleted \(trashedAt, format: .relative(presentation: .named))")
+                        } else {
+                            Text("Deleted \(trashedAt, format: .relative(presentation: .named))")
+                        }
+                    }
                 }
+                .font(.footnote)
+                .foregroundStyle(Theme.graphite)
+                .lineLimit(1)
             }
             Spacer()
             Button("Restore") {
@@ -93,13 +115,13 @@ struct TrashView: View {
                     withAnimation { repository.deletePermanently(page) }
                 }
             } label: {
-                GlyphIcon(.moreHorizontal, size: 20)
+                GlyphIcon(.moreHorizontal, size: Theme.Icon.l)
             }
             .menuStyle(.button)
             .buttonStyle(.borderless)
             .fixedSize()
             .accessibilityLabel(Text("More"))
         }
-        .padding(.vertical, Theme.Space.xs)
+        .frame(minHeight: 38)
     }
 }

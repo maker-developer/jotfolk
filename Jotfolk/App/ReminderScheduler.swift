@@ -4,8 +4,9 @@ import UserNotifications
 import JotfolkCore
 import JotfolkData
 
-/// Turns the reminders on to-dos into local notifications, and opens the to-do's page when
-/// one is tapped.
+/// Turns the reminders on to-dos into local notifications, or system alarms for the ones set
+/// to ring as alarms (see `AlarmRinger`), and opens the to-do's page when a notification is
+/// tapped.
 ///
 /// The store is the source of truth: every refresh replaces Jotfolk's pending notifications
 /// with the soonest open reminders (iOS keeps at most 64 per app). Refreshes run at launch,
@@ -25,21 +26,48 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     /// Call once at launch, before the app finishes launching, so a tap on a notification
     /// that started the app still reaches the delegate.
+    func prepare() {
+        center.delegate = self
+    }
+
+    /// Schedules the signed-in account's reminders, replacing any other account's.
     func start(container: ModelContainer, appModel: AppModel) {
         self.container = container
         self.appModel = appModel
-        center.delegate = self
-        saveObserver = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshSoon() }
+        if saveObserver == nil {
+            saveObserver = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshSoon() }
+            }
         }
         refreshSoon(after: .zero)
     }
 
-    /// Whether notifications may be shown, asking the first time.
-    func ensureAuthorization() async -> Bool {
+    /// Signed out: nobody's reminders show until an account opens again.
+    func stop() {
+        pendingRefresh?.cancel()
+        container = nil
+        appModel = nil
+        AlarmRinger.cancelAll()
+        Task {
+            let ours = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(Self.identifierPrefix) }
+            // Another account opened meanwhile: its own refresh replaces these.
+            guard container == nil else { return }
+            center.removePendingNotificationRequests(withIdentifiers: ours)
+        }
+    }
+
+    /// Whether notifications may be shown. With `ask`, the first time asks the person; the
+    /// app only asks when they set a reminder themselves, never on its own at launch.
+    func ensureAuthorization(ask: Bool = true) async -> Bool {
         let settings = await center.notificationSettings()
         switch settings.authorizationStatus {
         case .notDetermined:
+            guard ask else { return false }
+            #if DEBUG
+            // Command-line screenshots (see RootView) shouldn't be covered by the alert.
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-openJot") || arguments.contains("-screenshots") { return false }
+            #endif
             return (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
         case .denied:
             return false
@@ -60,6 +88,9 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
 
     private func refresh() async {
         guard let container else { return }
+        // The account can change while this waits on the notification center: a refresh for
+        // one that's no longer open stops there.
+        let isCurrent = { [weak self] in self?.container === container }
         let now = Date.now
         let calendar = Calendar.current
         let blocks = reminderBlocks(in: container.mainContext)
@@ -68,19 +99,35 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             guard let due = block.dueDay, let time = block.reminderTime else { return nil }
             return ReminderPlan.Entry(id: block.uuid, due: due, time: time, isDone: block.isChecked)
         }
-        let alarms = ReminderPlan.upcoming(entries, now: now, calendar: calendar)
+        // With reminders turned off in Settings nothing is scheduled, and what was goes.
+        let alarms = AccountPreferences.current.reminders ? ReminderPlan.upcoming(entries, now: now, calendar: calendar) : []
+
+        // To-dos set to ring as alarms ring that way once alarms are allowed; every other
+        // reminder, and any alarm the system can't take, arrives as a notification.
+        var rung = Set<UUID>()
+        if AlarmRinger.isAvailable, await AlarmRinger.ensureAuthorization(ask: false), isCurrent() {
+            let requests = alarms.compactMap { alarm -> AlarmRinger.Request? in
+                guard let block = byID[alarm.id], block.isAlarm else { return nil }
+                return AlarmRinger.Request(id: alarm.id, date: alarm.date, title: Self.title(of: block))
+            }
+            rung = await AlarmRinger.replace(with: requests)
+            guard isCurrent() else { return }
+        }
 
         let pending = await center.pendingNotificationRequests()
+        guard isCurrent() else { return }
         let ours = pending.map(\.identifier).filter { $0.hasPrefix(Self.identifierPrefix) }
         center.removePendingNotificationRequests(withIdentifiers: ours)
 
-        // Asks for permission the first time there is something to remind.
-        guard !alarms.isEmpty, await ensureAuthorization() else { return }
-        for alarm in alarms {
+        // Schedules only once the person has said yes, which they are asked when they first
+        // set a reminder (sample reminders don't ask on their own).
+        let notified = alarms.filter { !rung.contains($0.id) }
+        guard !notified.isEmpty, await ensureAuthorization(ask: false), isCurrent() else { return }
+        for alarm in notified {
+            guard isCurrent() else { return }
             guard let block = byID[alarm.id], let page = block.page else { continue }
             let content = UNMutableNotificationContent()
-            let title = block.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
-            content.title = title.isEmpty ? String(localized: "Untitled task") : title
+            content.title = Self.title(of: block)
             content.body = page.displayTitle
             content.sound = Sounds.isEnabled ? UNNotificationSound(named: UNNotificationSoundName("reminder.caf")) : .default
             content.threadIdentifier = page.uuid.uuidString
@@ -90,6 +137,11 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             let request = UNNotificationRequest(identifier: Self.identifierPrefix + alarm.id.uuidString, content: content, trigger: trigger)
             try? await center.add(request)
         }
+    }
+
+    private static func title(of block: Block) -> String {
+        let title = block.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return title.isEmpty ? String(localized: "Untitled task") : title
     }
 
     /// Open to-dos with a reminder, on pages outside the trash.
@@ -106,21 +158,28 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     // MARK: - UNUserNotificationCenterDelegate
 
     /// Shows reminders as banners even while Jotfolk is open.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
     }
 
-    /// A tap on a reminder opens its page; a tap on Jot's answer opens Jot.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        // Jot's answer, ready while the person was away: open Jot.
-        if response.notification.request.content.userInfo[BackgroundAnswer.userInfoKey] != nil {
-            await MainActor.run { appModel?.isAssistantPresented = true }
-            return
-        }
-        let pageID = (response.notification.request.content.userInfo[Self.pageKey] as? String).flatMap(UUID.init(uuidString:))
-        guard let pageID else { return }
-        await MainActor.run {
-            appModel?.pendingPageID = pageID
+    /// A tap on a reminder opens its page; a tap on the assistant's answer opens the assistant.
+    /// UIKit wants the completion on the main thread: the async form of this method finished on
+    /// a background thread, tripped UIKit's assertion and closed the app.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+        let userInfo = response.notification.request.content.userInfo
+        let opensAssistant = userInfo[BackgroundAnswer.userInfoKey] != nil
+        let pageID = (userInfo[Self.pageKey] as? String).flatMap(UUID.init(uuidString:))
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                if opensAssistant {
+                    self.appModel?.openJot()
+                } else if let pageID {
+                    self.appModel?.pendingPageID = pageID
+                }
+                completionHandler()
+            }
         }
     }
 }

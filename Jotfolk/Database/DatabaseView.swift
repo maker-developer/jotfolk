@@ -25,10 +25,16 @@ struct DatabaseView: View {
             let rows = repository.rows(of: database, in: view)
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 header(database: database, views: views, current: view)
-                if let view, view.type == .board {
+                if let view, view.type == .form {
+                    DatabaseFormView(database: database, view: view, onOpen: open)
+                } else if let view, view.type == .board {
                     DatabaseBoard(database: database, view: view, rows: rows, onOpen: open)
                 } else if let view, view.type == .calendar {
                     DatabaseCalendar(database: database, view: view, rows: rows, onOpen: open)
+                } else if let view, view.type == .chart {
+                    DatabaseChart(database: database, view: view, rows: rows, onOpen: open)
+                } else if let view, view.type == .timeline {
+                    DatabaseTimeline(database: database, view: view, rows: rows, onOpen: open)
                 } else if let view, view.type == .gallery {
                     DatabaseGallery(database: database, view: view, rows: compact ? Array(rows.prefix(Self.compactLimit)) : rows, onOpen: open)
                 } else if let view, view.type == .list {
@@ -46,9 +52,28 @@ struct DatabaseView: View {
                                 .font(.jfSecondary)
                                 .foregroundStyle(Theme.graphite)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     }
                 }
+            }
+            #if DEBUG
+            // Screenshots: `-dbView board` picks the first view of that type on full pages,
+            // and `-dbSettings` opens its Filter and Sort sheet.
+            .onAppear {
+                guard !compact else { return }
+                let arguments = ProcessInfo.processInfo.arguments
+                if let index = arguments.firstIndex(of: "-dbView"), index + 1 < arguments.count,
+                   let type = DatabaseViewType(rawValue: arguments[index + 1]),
+                   let match = views.first(where: { $0.type == type }) {
+                    selectedViewID = match.uuid
+                }
+                if arguments.contains("-dbSettings") { isShowingSettings = true }
+            }
+            #endif
+            // Answers sent through a form's link become rows when its database is opened.
+            .task(id: page.uuid) {
+                guard database.orderedViews.contains(where: { $0.type == .form }) else { return }
+                await AccountSpaces.shared.current?.sync.forms.importAnswers()
             }
             .sheet(isPresented: $isShowingSettings) {
                 if let view {
@@ -75,54 +100,70 @@ struct DatabaseView: View {
 
     private func header(database: Database, views: [ViewDefinition], current: ViewDefinition?) -> some View {
         HStack(spacing: Theme.Space.s) {
+            ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 2) {
                     ForEach(views) { view in
                         viewTab(view, isSelected: view.uuid == current?.uuid, canDelete: views.count > 1)
+                            .id(view.uuid)
                     }
                     Menu {
                         ForEach(DatabaseViewType.allCases, id: \.self) { type in
                             Button { addView(type, to: database) } label: { Label(type.title, glyph: type.glyph) }
                         }
                     } label: {
-                        GlyphIcon(.plus, size: 15)
+                        GlyphIcon(.plus, size: Theme.Icon.s)
                             .foregroundStyle(Theme.graphite)
-                            .frame(width: 30, height: 30)
+                            .frame(width: Theme.Control.compact, height: Theme.Control.compact)
                             .contentShape(.rect)
                     }
                     .accessibilityLabel(Text("Add View"))
                 }
             }
+            // Views that don't fit fade out under the buttons instead of being cut mid-word.
+            .contentMargins(.trailing, Theme.Space.l, for: .scrollContent)
+            .mask {
+                HStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: Theme.Space.l)
+                }
+            }
+            // The chosen view is always in sight, even when it's the last of many.
+            .onAppear { if let id = current?.uuid { proxy.scrollTo(id) } }
+            .onChange(of: current?.uuid) { _, id in
+                guard let id else { return }
+                withAnimation(Theme.Motion.quick) { proxy.scrollTo(id) }
+            }
+            }
             if let current {
                 let config = current.settings
-                let active = config.filters.count + config.sorts.count
+                let active = config.filterCount + config.sorts.count
                 Button {
                     isShowingSettings = true
                 } label: {
-                    HStack(spacing: 4) {
-                        GlyphIcon(.filter, size: 15)
-                        if active > 0 {
+                    HStack(spacing: Theme.Space.xs) {
+                        GlyphIcon(current.type == .form ? .settings : .filter, size: Theme.Icon.s)
+                        if active > 0, current.type != .form {
                             Text("\(active)").font(.jfLabel).monospacedDigit()
                         }
                     }
                     .foregroundStyle(active > 0 ? Theme.accent : Theme.graphite)
-                    .frame(minWidth: 30, minHeight: 30)
+                    .frame(minWidth: Theme.Control.compact, minHeight: Theme.Control.compact)
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Filter and Sort"))
+                .buttonStyle(.pressable)
+                .accessibilityLabel(Text(current.type == .form ? "Form Settings" : "Filter and Sort"))
             }
-            Button {
-                newRow(in: database, view: current)
-            } label: {
-                Text("New")
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.onAccent)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(Theme.accent, in: .capsule)
+            // A form adds rows by being answered.
+            if current?.type != .form {
+                NewRowButton(
+                    database: database,
+                    view: current,
+                    create: { template in newRow(in: database, view: current, template: .some(template)) },
+                    createDefault: { newRow(in: database, view: current) }
+                )
             }
-            .buttonStyle(.plain)
         }
         .padding(.bottom, Theme.Space.xxs)
         .overlay(alignment: .bottom) {
@@ -132,17 +173,16 @@ struct DatabaseView: View {
 
     private func viewTab(_ view: ViewDefinition, isSelected: Bool, canDelete: Bool) -> some View {
         Button {
-            withAnimation(.snappy(duration: 0.2)) { selectedViewID = view.uuid }
+            withAnimation(Theme.Motion.quick) { selectedViewID = view.uuid }
         } label: {
-            HStack(spacing: 6) {
-                GlyphIcon(view.type.glyph, size: 14)
+            HStack(spacing: Theme.Space.rowCompact) {
+                GlyphIcon(view.type.glyph, size: Theme.Icon.s)
                 Text(view.name.isEmpty ? String(localized: "Untitled") : view.name)
                     .font(.jfSecondary.weight(isSelected ? .semibold : .regular))
                     .lineLimit(1)
             }
             .foregroundStyle(isSelected ? Theme.ink : Theme.graphite)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
+            .jfChipPadding()
             .overlay(alignment: .bottom) {
                 if isSelected {
                     Rectangle().fill(Theme.ink).frame(height: 2).offset(y: 4)
@@ -150,7 +190,7 @@ struct DatabaseView: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .contextMenu {
             Button { viewName = view.name; renamingView = view } label: { Label("Rename", glyph: .pencil) }
             if canDelete {
@@ -166,24 +206,42 @@ struct DatabaseView: View {
     private func addView(_ type: DatabaseViewType, to database: Database) {
         let name = type.defaultName
         let view = repository.addView(name, type: type, to: database)
-        withAnimation(.snappy(duration: 0.2)) { selectedViewID = view.uuid }
+        withAnimation(Theme.Motion.quick) { selectedViewID = view.uuid }
     }
 
     /// A new row that meets the view's filters where it can, so it doesn't vanish on creation.
-    private func newRow(in database: Database, view: ViewDefinition?) {
+    /// Makes a row that the view shows and opens it. `template`: `nil` = the view's default,
+    /// `.some(nil)` = an empty row.
+    private func newRow(in database: Database, view: ViewDefinition?, template: Page?? = nil) {
         var values: [UUID: CellValue] = [:]
-        for filter in view?.settings.filters ?? [] {
+        // With "any", one filter is enough, so none of them says what a new row must be.
+        let filters = view?.settings.filterMatch == .any ? [] : view?.settings.filters ?? []
+        for filter in filters {
             guard let property = database.property(filter.property) else { continue }
             switch (property.type, filter.op) {
             case (.select, .equals), (.status, .equals), (.multiSelect, .contains):
                 if let id = filter.optionID { values[property.uuid] = CellValue(optionIDs: [id]) }
+            case (.person, .contains):
+                // "Me": the new row is the person's own, and they become one of its people.
+                if filter.optionID == People.me, let me = PeopleDirectory.shared.me {
+                    repository.addPeople([(me.id, me.name)], to: property)
+                    values[property.uuid] = CellValue(optionIDs: [me.id])
+                } else if let id = filter.optionID {
+                    values[property.uuid] = CellValue(optionIDs: [id])
+                }
             case (.checkbox, .checked):
                 values[property.uuid] = CellValue(bool: true)
             default:
                 break
             }
         }
-        let row = withAnimation(.snappy) { repository.addRow(to: database, values: values) }
+        let row = withAnimation(Theme.Motion.quick) {
+            switch template {
+            case .none: repository.newRow(in: database, view: view, values: values)
+            case .some(.some(let template)): repository.addRow(from: template, to: database, values: values)
+            case .some(.none): repository.addRow(to: database, values: values)
+            }
+        }
         appModel.open(row)
     }
 }
@@ -201,6 +259,8 @@ struct DatabaseTable: View {
     @State private var renaming: PropertyDefinition?
     @State private var propertyName = ""
     @State private var confirmingDelete: PropertyDefinition?
+    @State private var editing: PropertyDefinition?
+    @State private var folded: Set<String> = []
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
     private static let titleWidth: CGFloat = 220
@@ -211,21 +271,36 @@ struct DatabaseTable: View {
         ScrollView(.horizontal, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
                 headerRow(properties)
-                ForEach(rows) { row in
-                    dataRow(row, properties: properties)
+                if let view, let grouping = view.grouping(in: database) {
+                    let dates = view.settings.dateGrouping ?? .week
+                    ForEach(repository.grouped(rows, by: grouping, dates: dates), id: \.key) { group in
+                        GroupHeader(
+                            key: group.key, property: grouping, dates: dates, count: group.rows.count,
+                            isFolded: folded.contains(group.key.id)
+                        ) {
+                            withAnimation(Theme.Motion.quick) { folded.formSymmetricDifference([group.key.id]) }
+                        }
+                        .padding(.top, Theme.Space.s)
+                        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line.opacity(0.7)).frame(height: 1) }
+                        if !folded.contains(group.key.id) {
+                            ForEach(group.rows) { row in
+                                dataRow(row, properties: properties)
+                            }
+                            newButton(values: group.key.value(for: grouping).map { [grouping.uuid: $0] } ?? [:])
+                            if view.settings.calculations != nil { footerRow(properties, rows: group.rows) }
+                        }
+                    }
+                    // The whole table's totals.
+                    footerRow(properties, rows: rows)
+                        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+                        .padding(.top, Theme.Space.s)
+                } else {
+                    ForEach(rows) { row in
+                        dataRow(row, properties: properties)
+                    }
+                    newButton(values: [:])
+                    footerRow(properties, rows: rows)
                 }
-                Button {
-                    withAnimation(.snappy) { _ = repository.addRow(to: database) }
-                } label: {
-                    Label("New", glyph: .plus)
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.graphite)
-                        .padding(.vertical, 10)
-                        .padding(.horizontal, Theme.Space.xs)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
             }
             .fixedSize(horizontal: true, vertical: false)
         }
@@ -244,10 +319,13 @@ struct DatabaseTable: View {
             titleVisibility: .visible
         ) {
             Button("Delete Property", role: .destructive) {
-                if let confirmingDelete { Sounds.delete(); withAnimation(.snappy) { repository.deleteProperty(confirmingDelete) } }
+                if let confirmingDelete { Sounds.delete(); withAnimation(Theme.Motion.quick) { repository.deleteProperty(confirmingDelete) } }
             }
         } message: {
             Text("Its values in every row are deleted too.")
+        }
+        .sheet(item: $editing) { property in
+            PropertySettingsSheet(property: property)
         }
     }
 
@@ -260,12 +338,12 @@ struct DatabaseTable: View {
                 } label: {
                     headerCell(title: property.name, glyph: property.type.glyph, width: property.type.columnWidth)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
             }
             AddPropertyMenu(database: database) {
-                GlyphIcon(.plus, size: 14)
+                GlyphIcon(.plus, size: Theme.Icon.s)
                     .foregroundStyle(Theme.graphite)
-                    .frame(width: 44, height: 34)
+                    .frame(width: Theme.Control.touch, height: Theme.Control.compact)
                     .contentShape(.rect)
             }
             .accessibilityLabel(Text("Add Property"))
@@ -273,9 +351,35 @@ struct DatabaseTable: View {
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 
+    private func newButton(values: [UUID: CellValue]) -> some View {
+        Button {
+            withAnimation(Theme.Motion.quick) { _ = repository.newRow(in: database, view: view, values: values) }
+        } label: {
+            Label("New", glyph: .plus)
+                .font(.jfSecondary)
+                .foregroundStyle(Theme.graphite)
+                .padding(.vertical, Theme.Space.row)
+                .padding(.horizontal, Theme.Space.xs)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
+    }
+
+    /// Calculations under each column, worked out over `rows`.
+    private func footerRow(_ properties: [PropertyDefinition], rows: [Page]) -> some View {
+        HStack(spacing: 0) {
+            CalculationCell(database: database, view: view, column: DatabaseField.title, type: nil, rows: rows, width: Self.titleWidth)
+            ForEach(properties) { property in
+                CalculationCell(database: database, view: view, column: property.uuid, type: property.type, rows: rows, width: property.type.columnWidth)
+            }
+            Color.clear.frame(width: 44)
+        }
+    }
+
     private func headerCell(title: String, glyph: Glyph, width: CGFloat) -> some View {
         HStack(spacing: 6) {
-            GlyphIcon(glyph, size: 13)
+            GlyphIcon(glyph, size: Theme.Icon.s)
             Text(title).lineLimit(1)
             Spacer(minLength: 0)
         }
@@ -289,6 +393,11 @@ struct DatabaseTable: View {
     @ViewBuilder
     private func propertyMenu(_ property: PropertyDefinition) -> some View {
         Button { propertyName = property.name; renaming = property } label: { Label("Rename", glyph: .pencil) }
+        if property.type.hasSettings {
+            Button { editing = property } label: {
+                Label(property.type == .formula ? "Edit Formula…" : "Edit Property…", glyph: property.type.glyph)
+            }
+        }
         if let view {
             Button {
                 sort(by: property, ascending: true, in: view)
@@ -299,7 +408,7 @@ struct DatabaseTable: View {
             Button {
                 var config = view.settings
                 config.hidden.append(property.uuid)
-                withAnimation(.snappy) { repository.setSettings(config, of: view) }
+                withAnimation(Theme.Motion.quick) { repository.setSettings(config, of: view) }
             } label: { Label("Hide in View", glyph: .minus) }
         }
         Button(role: .destructive) { confirmingDelete = property } label: { Label("Delete Property", glyph: .trash) }
@@ -308,19 +417,19 @@ struct DatabaseTable: View {
     private func sort(by property: PropertyDefinition, ascending: Bool, in view: ViewDefinition) {
         var config = view.settings
         config.sorts = [ViewSort(property: property.uuid, ascending: ascending)]
-        withAnimation(.snappy) { repository.setSettings(config, of: view) }
+        withAnimation(Theme.Motion.quick) { repository.setSettings(config, of: view) }
     }
 
     private func dataRow(_ row: Page, properties: [PropertyDefinition]) -> some View {
         HStack(spacing: 0) {
             HStack(spacing: Theme.Space.xs) {
                 Button { onOpen(row) } label: {
-                    GlyphIcon(.fileText, size: 15)
+                    GlyphIcon(.fileText, size: Theme.Icon.s)
                         .foregroundStyle(Theme.graphite)
                         .frame(width: 26, height: 30)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.pressable)
                 .accessibilityLabel(Text("Open"))
                 TextField("Untitled", text: Binding(
                     get: { row.title },
@@ -347,7 +456,7 @@ struct DatabaseTable: View {
             Button { onOpen(row) } label: { Label("Open", glyph: .fileText) }
             Button(role: .destructive) {
                 Sounds.delete()
-                withAnimation(.snappy) { repository.deleteRow(row) }
+                withAnimation(Theme.Motion.quick) { repository.deleteRow(row) }
             } label: { Label("Delete", glyph: .trash) }
         }
     }
@@ -369,7 +478,7 @@ struct DatabaseBoard: View {
     private static let noneID = "none"
 
     var body: some View {
-        if let property = view.settings.groupBy.flatMap(database.property), property.type == .status || property.type == .select {
+        if let property = view.settings.groupBy.flatMap(database.property), DatabaseBoard.canGroup(by: property.type) {
             let groups = repository.groups(of: rows, by: property)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: Theme.Space.m) {
@@ -384,10 +493,10 @@ struct DatabaseBoard: View {
             }
         } else {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                Text("A board groups rows by a status or select property.")
+                Text("A board groups rows by a status, select or person property.")
                     .font(.jfSecondary)
                     .foregroundStyle(Theme.graphite)
-                let candidates = database.orderedProperties.filter { $0.type == .status || $0.type == .select }
+                let candidates = database.orderedProperties.filter { DatabaseBoard.canGroup(by: $0.type) }
                 if candidates.isEmpty {
                     Button {
                         let status = repository.addProperty(String(localized: "Status"), type: .status, to: database, names: .localized)
@@ -405,6 +514,11 @@ struct DatabaseBoard: View {
         }
     }
 
+    /// The properties whose options can be a board's columns.
+    static func canGroup(by type: PropertyType) -> Bool {
+        type == .status || type == .select || type == .person
+    }
+
     private func group(by property: PropertyDefinition) {
         var config = view.settings
         config.groupBy = property.uuid
@@ -416,7 +530,7 @@ struct DatabaseBoard: View {
         return VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.xs) {
                 if let option {
-                    OptionChip(option: option, isStatus: property.type == .status)
+                    OptionChip(option: option, isStatus: property.type == .status, isPerson: property.type == .person)
                 } else {
                     Text("No \(property.name)")
                         .font(.jfLabel)
@@ -437,18 +551,18 @@ struct DatabaseBoard: View {
             }
             Button {
                 let values = option.map { [property.uuid: CellValue(optionIDs: [$0.id])] } ?? [:]
-                let row = withAnimation(.snappy) { repository.addRow(to: database, values: values) }
+                let row = withAnimation(Theme.Motion.quick) { repository.newRow(in: database, view: view, values: values) }
                 onOpen(row)
             } label: {
                 Label("New", glyph: .plus)
                     .font(.jfSecondary)
                     .foregroundStyle(Theme.graphite)
-                    .padding(.vertical, 6)
+                    .padding(.vertical, Theme.Space.rowCompact)
                     .padding(.horizontal, Theme.Space.xxs)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
         }
         .padding(Theme.Space.s)
         .frame(width: 260, alignment: .topLeading)
@@ -465,13 +579,17 @@ struct DatabaseBoard: View {
             guard let text = items.first, let uuid = UUID(uuidString: text),
                   let row = database.liveRows.first(where: { $0.uuid == uuid }) else { return false }
             var value = repository.value(of: property.uuid, in: row)
+            let before = value.optionIDs
             value.optionIDs = option.map { [$0.id] } ?? []
-            withAnimation(.snappy) { repository.setValue(value, for: property, in: row) }
+            withAnimation(Theme.Motion.quick) { repository.setValue(value, for: property, in: row) }
+            if property.type == .person {
+                Assignments.tell(value.optionIDs.filter { !before.contains($0) }, row: row, in: property)
+            }
             return true
         } isTargeted: { isTargeted in
             if isTargeted { targetedColumn = id } else if targetedColumn == id { targetedColumn = nil }
         }
-        .sensoryFeedback(.selection, trigger: targetedColumn)
+        .jfFeedback(.jfSelect, trigger: targetedColumn)
     }
 
     private func card(_ row: Page, grouping: PropertyDefinition) -> some View {
@@ -492,16 +610,15 @@ struct DatabaseBoard: View {
             }
             .padding(Theme.Space.s)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.control))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line))
+            .jfCard(radius: Theme.Radius.control)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .contextMenu {
             Button { onOpen(row) } label: { Label("Open", glyph: .fileText) }
             Button(role: .destructive) {
                 Sounds.delete()
-                withAnimation(.snappy) { repository.deleteRow(row) }
+                withAnimation(Theme.Motion.quick) { repository.deleteRow(row) }
             } label: { Label("Delete", glyph: .trash) }
         }
     }
@@ -518,6 +635,27 @@ struct CardValue: View {
             let options = value.optionIDs.compactMap { property.settings.option($0) }
             HStack(spacing: 4) {
                 ForEach(options) { OptionChip(option: $0, isStatus: property.type == .status) }
+            }
+        case .person:
+            let people = value.optionIDs.compactMap { property.settings.option($0) }
+            if !people.isEmpty { PeopleStack(people: people) }
+        case .formula, .rollup:
+            if case .bool(let yes)? = value.result {
+                if yes {
+                    Label(verbatim: property.name, glyph: .checkSquare)
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                }
+            } else {
+                ComputedCell(property: property, value: value, compact: true)
+            }
+        case .relation:
+            HStack(spacing: 4) {
+                if case .list(let items)? = value.result {
+                    ForEach(Array(items.prefix(3).enumerated()), id: \.offset) { _, item in
+                        RelatedChip(title: item.display())
+                    }
+                }
             }
         case .checkbox:
             Label(verbatim: property.name, glyph: .checkSquare)

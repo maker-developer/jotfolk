@@ -19,7 +19,7 @@ struct EditorToolbar: View {
                 }
                 bar(for: block)
             }
-            .animation(.snappy(duration: 0.2), value: editor.slash == nil)
+            .animation(Theme.Motion.pop, value: editor.slash == nil)
         } else if let table = editor.tableBeingEdited, let cell = editor.tableCell {
             HStack(spacing: 0) {
                 TableToolbarItems(block: table, cell: cell, editor: editor)
@@ -31,17 +31,21 @@ struct EditorToolbar: View {
             .glassEffect(.regular.interactive(), in: .capsule)
             .padding(.horizontal, Theme.Space.m)
             .padding(.bottom, Theme.Space.s)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(AnyTransition.move(edge: .bottom).combined(with: .opacity).jfMotion())
         }
     }
 
     private func bar(for block: Block) -> some View {
             HStack(spacing: 0) {
-                if editor.selectionLength > 0 {
-                    formatting
-                } else {
-                    blockTools(for: block)
+                // Selecting text swaps the block tools for formatting, through a soft blur.
+                Group {
+                    if editor.selectionLength > 0 {
+                        formatting
+                    } else {
+                        blockTools(for: block)
+                    }
                 }
+                .transition(.blurReplace)
                 Spacer(minLength: Theme.Space.xs)
                 button(.keyboard, "Hide Keyboard") { editor.dismissKeyboard() }
             }
@@ -50,8 +54,8 @@ struct EditorToolbar: View {
             .glassEffect(.regular.interactive(), in: .capsule)
             .padding(.horizontal, Theme.Space.m)
             .padding(.bottom, Theme.Space.s)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
-            .animation(.snappy(duration: 0.2), value: editor.selectionLength > 0)
+            .transition(AnyTransition.move(edge: .bottom).combined(with: .opacity).jfMotion())
+            .animation(Theme.Motion.quick, value: editor.selectionLength > 0)
     }
 
     // MARK: - Modes
@@ -76,28 +80,8 @@ struct EditorToolbar: View {
         .accessibilityLabel(Text("Color"))
     }
 
-    @ViewBuilder
     private var colorItems: some View {
-            Section("Text Color") {
-                Button { editor.applyColor(nil, background: false) } label: {
-                    Label { Text("Default") } icon: { swatch(Theme.ink, filled: false) }
-                }
-                ForEach(OptionColor.allCases, id: \.self) { color in
-                    Button { editor.applyColor(color, background: false) } label: {
-                        Label { Text(color.name) } icon: { swatch(color.ink, filled: false) }
-                    }
-                }
-            }
-            Section("Background") {
-                Button { editor.applyColor(nil, background: true) } label: {
-                    Label { Text("No Background") } icon: { swatch(Theme.paper, filled: true) }
-                }
-                ForEach(OptionColor.allCases, id: \.self) { color in
-                    Button { editor.applyColor(color, background: true) } label: {
-                        Label { Text(color.name) } icon: { swatch(color.fill, filled: true) }
-                    }
-                }
-            }
+        ColorMenuItems { editor.applyColor($0, background: $1) }
     }
 
     private func colorLabel(_ current: TextMarks) -> some View {
@@ -105,35 +89,12 @@ struct EditorToolbar: View {
                 .font(.system(size: 17, weight: .semibold, design: .serif))
                 .foregroundStyle(current.color?.ink ?? Theme.ink)
                 .frame(width: 22, height: 22)
-                .background(current.background?.fill ?? .clear, in: .rect(cornerRadius: 5))
+                .background(current.background?.fill ?? .clear, in: .rect(cornerRadius: Theme.Radius.small))
                 .overlay(alignment: .bottom) {
                     Capsule().fill(current.color?.ink ?? Theme.accent).frame(width: 14, height: 2.5).offset(y: 2)
                 }
-                .frame(width: 44, height: 44)
+                .frame(width: Theme.Control.touch, height: Theme.Control.touch)
                 .contentShape(.rect)
-    }
-
-    /// A menu icon for a colour: a letter in that colour, or a filled square.
-    private func swatch(_ color: Color, filled: Bool) -> Image {
-        let size = CGSize(width: 20, height: 20)
-        let renderer = ImageRenderer(content:
-            ZStack {
-                if filled {
-                    RoundedRectangle(cornerRadius: 5).fill(color)
-                    RoundedRectangle(cornerRadius: 5).strokeBorder(Theme.line)
-                } else {
-                    Text("A").font(.system(size: 15, weight: .semibold, design: .serif)).foregroundStyle(color)
-                }
-            }
-            .frame(width: size.width, height: size.height)
-        )
-        renderer.scale = 3
-        #if os(iOS)
-        if let image = renderer.uiImage { return Image(uiImage: image).renderingMode(.original) }
-        #else
-        if let image = renderer.nsImage { return Image(nsImage: image).renderingMode(.original) }
-        #endif
-        return Image(systemName: "circle")
     }
 
     @ViewBuilder
@@ -146,7 +107,7 @@ struct EditorToolbar: View {
                     Label {
                         Text(option.title)
                     } icon: {
-                        option.glyph.image
+                        option.glyph.controlImage
                     }
                 }
             }
@@ -170,7 +131,7 @@ struct EditorToolbar: View {
             #endif
             Button { editor.insertCanvas() } label: { Label("Canvas", glyph: .pencil) }
             Button { editor.insertTable() } label: { Label("Table", glyph: .table) }
-            Button { editor.insertEquation() } label: { Label("Formula", glyph: .sparkle) }
+            Button { editor.insertEquation() } label: { Label("Formula", systemImage: "function") }
             Button { editor.insertDatabase(after: nil) } label: { Label("Database", glyph: .layoutList) }
             Button { editor.isPickingPDF = true } label: { Label("PDF", glyph: .fileText) }
             Button {
@@ -209,6 +170,11 @@ struct EditorToolbar: View {
             Button { editor.moveFocused(by: -1) } label: { Label("Move Up", glyph: .arrowUp) }
             Button { editor.moveFocused(by: 1) } label: { Label("Move Down", glyph: .arrowDown) }
             Button { editor.duplicateFocused() } label: { Label("Duplicate", glyph: .copy) }
+            Button {
+                editor.dismissKeyboard()
+                editor.commentRequest = .init(blockID: block.uuid, quote: String(block.plainText.prefix(200)))
+            } label: { Label("Comment", glyph: .message) }
+            Button { editor.beginSelecting(with: block) } label: { Label("Select Blocks", glyph: .lasso) }
             if block.type.hasText {
                 Menu { colorItems } label: { Label("Color", glyph: .highlighter) }
             }
@@ -240,12 +206,16 @@ struct EditorToolbar: View {
                 .foregroundStyle(isOn ? Theme.accent : Theme.ink)
                 .background {
                     if isOn {
-                        RoundedRectangle(cornerRadius: 10).fill(Theme.accent.opacity(0.12)).padding(4)
+                        RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+                            .fill(Theme.accent.opacity(0.12))
+                            .padding(Theme.Space.xs)
+                            .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
                     }
                 }
+                .animation(Theme.Motion.pop, value: isOn)
         }
-        .buttonStyle(.plain)
-        .sensoryFeedback(.selection, trigger: isOn)
+        .buttonStyle(.pressable)
+        .jfFeedback(.jfSelect, trigger: isOn)
         .accessibilityLabel(Text(title))
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -255,13 +225,64 @@ struct EditorToolbar: View {
             icon(glyph)
                 .foregroundStyle(isOn ? Theme.accent : Theme.ink)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(Text(title))
     }
 
     private func icon(_ glyph: Glyph) -> some View {
-        GlyphIcon(glyph, size: 21)
-            .frame(width: 42, height: 44)
+        ControlSymbol(glyph, size: Theme.Icon.l)
+            .frame(width: Theme.Control.touch, height: Theme.Control.touch)
             .contentShape(.rect)
+    }
+}
+
+/// Text and background colours, for the selection or for blocks picked together.
+struct ColorMenuItems: View {
+    let apply: (OptionColor?, _ background: Bool) -> Void
+
+    var body: some View {
+        Section("Text Color") {
+            Button { apply(nil, false) } label: {
+                Label { Text("Default") } icon: { Self.swatch(Theme.ink, filled: false) }
+            }
+            ForEach(OptionColor.allCases, id: \.self) { color in
+                Button { apply(color, false) } label: {
+                    Label { Text(color.name) } icon: { Self.swatch(color.ink, filled: false) }
+                }
+            }
+        }
+        Section("Background") {
+            Button { apply(nil, true) } label: {
+                Label { Text("No Background") } icon: { Self.swatch(Theme.paper, filled: true) }
+            }
+            ForEach(OptionColor.allCases, id: \.self) { color in
+                Button { apply(color, true) } label: {
+                    Label { Text(color.name) } icon: { Self.swatch(color.fill, filled: true) }
+                }
+            }
+        }
+    }
+
+    /// A menu icon for a colour: a letter in that colour, or a filled square.
+    private static func swatch(_ color: Color, filled: Bool) -> Image {
+        let size = CGSize(width: 20, height: 20)
+        let renderer = ImageRenderer(content:
+            ZStack {
+                if filled {
+                    RoundedRectangle(cornerRadius: Theme.Radius.small).fill(color)
+                    RoundedRectangle(cornerRadius: Theme.Radius.small).strokeBorder(Theme.line)
+                } else {
+                    Text("A").font(.system(size: 15, weight: .semibold, design: .serif)).foregroundStyle(color)
+                }
+            }
+            .frame(width: size.width, height: size.height)
+        )
+        renderer.scale = 3
+        #if os(iOS)
+        if let image = renderer.uiImage { return Image(uiImage: image).renderingMode(.original) }
+        #else
+        if let image = renderer.nsImage { return Image(nsImage: image).renderingMode(.original) }
+        #endif
+        return Image(systemName: "circle")
     }
 }

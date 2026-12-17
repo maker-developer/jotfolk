@@ -6,24 +6,26 @@ import JotfolkData
 enum SidebarItem: Hashable {
     case home
     case today
-    case marketplace
     case trash
     case page(UUID)
 }
 
-/// The iPhone tabs.
+/// The iPhone tabs. `create` is the + at the bar's end: it makes a page and is never the
+/// open tab.
 enum AppTab: Hashable {
     case home
     case today
     case pages
-    case marketplace
-    case search
+    case jot
+    case create
 }
 
 /// A screen pushed onto a tab's navigation stack on iPhone.
 enum Route: Hashable {
     case page(UUID)
     case trash
+    /// The open conversation with Jot, full screen (iPhone).
+    case jotChat
 }
 
 /// App-wide UI state shared by the sidebar, the tabs, the detail column and the menu commands.
@@ -35,24 +37,60 @@ final class AppModel {
     /// Set by the root view: `true` when the tab layout is showing.
     var usesTabs = false
 
-    var selection: SidebarItem? = .home
+    var selection: SidebarItem? = .home {
+        didSet {
+            // Every place the sidebar leaves joins the way back (⌘[), as in a browser.
+            guard selection != oldValue, !isTravelling, let oldValue else { return }
+            backStack.append(oldValue)
+            if backStack.count > Self.historyLimit { backStack.removeFirst() }
+            forwardStack.removeAll()
+        }
+    }
+    /// Places to go back and forward to (iPad and Mac), newest last.
+    private(set) var backStack: [SidebarItem] = []
+    private(set) var forwardStack: [SidebarItem] = []
+    @ObservationIgnored private var isTravelling = false
+    private static let historyLimit = 60
+    /// Whether Quick Open (⌘K) shows.
+    var isQuickOpenPresented = false
     /// Pages whose subpages are shown in the page tree.
     var expandedPages: Set<UUID> = []
     /// Bumped by the New Page command; the root view creates the page.
     var newPageRequest = 0
     /// A page to open as soon as the layout is ready (set when a reminder is tapped).
     var pendingPageID: UUID?
+    /// A page whose comments should open as soon as it shows (from the bell).
+    var pendingCommentsPageID: UUID?
 
-    /// Whether Jot, the assistant, is showing: a side panel on iPad and Mac, a sheet on iPhone.
+    /// Whether Jot, the assistant, shows as the side panel (iPad and Mac). On iPhone Jot has
+    /// its own tab.
     var isAssistantPresented = false
+    /// The page the person last had open, which Jot looks at from its own tab on iPhone.
+    var lastPageID: UUID?
     /// The conversation with Jot. Kept here so it survives closing and reopening the panel.
-    let assistant = AssistantModel()
+    let assistant: AssistantModel
+
+    init(assistant: AssistantModel) {
+        self.assistant = assistant
+    }
 
     var tab: AppTab = .home
     var homePath: [Route] = []
     var todayPath: [Route] = []
     var pagesPath: [Route] = []
-    var searchPath: [Route] = []
+    var jotPath: [Route] = []
+    /// The assistant's drawer of conversations, behind the chat.
+    var isAssistantDrawerOpen = false
+    /// Raised to put the cursor in the assistant's field (a new conversation from the drawer).
+    var composerFocusRequest = 0
+    /// What + offers, before anything is made (iPhone).
+    var isCreating = false
+    /// The Home card the last page was opened from, so it can grow out of it (iPhone).
+    var zoomSource: PageZoomSource?
+    /// A code project whose history should open once its page shows.
+    var projectHistoryRequest: UUID?
+    /// A code project whose web preview should open once its page shows.
+    var webPreviewRequest: UUID?
 
     /// Shows a page: pushes it on iPhone, selects it in the sidebar elsewhere.
     func open(_ page: Page) {
@@ -62,10 +100,77 @@ final class AppModel {
         show(.page(page.uuid))
     }
 
+    /// Opens a code project with its history of restore points over it.
+    func openProjectHistory(of root: Page) {
+        projectHistoryRequest = root.uuid
+        open(root)
+    }
+
+    /// Opens Jot on its current conversation: the Jot tab on iPhone, the side panel elsewhere.
+    func openJot() {
+        if usesTabs {
+            isAssistantPresented = false
+            tab = .jot
+            // The chat is the tab itself: nothing pushed over it.
+            jotPath = []
+            isAssistantDrawerOpen = false
+        } else {
+            isAssistantPresented = true
+        }
+    }
+
+    /// ⌘J and the sidebar's Jot row: the side panel opens or closes; on iPhone, the Jot tab.
+    func toggleJot() {
+        if usesTabs {
+            openJot()
+        } else {
+            isAssistantPresented.toggle()
+        }
+    }
+
+    /// Goes to Home, Today, the trash or a page: a tab on iPhone, the sidebar elsewhere.
+    func go(to item: SidebarItem) {
+        if usesTabs {
+            switch item {
+            case .home: tab = .home
+            case .today: tab = .today
+            case .trash: show(.trash)
+            case .page(let id): show(.page(id))
+            }
+        } else {
+            selection = item
+        }
+    }
+
+    var canGoBack: Bool { usesTabs ? !currentPath.isEmpty : !backStack.isEmpty }
+    var canGoForward: Bool { !usesTabs && !forwardStack.isEmpty }
+
+    /// ⌘[: the place before this one.
+    func goBack() {
+        if usesTabs {
+            if !currentPath.isEmpty { currentPath.removeLast() }
+            return
+        }
+        guard let item = backStack.popLast() else { return }
+        if let selection { forwardStack.append(selection) }
+        travel(to: item)
+    }
+
+    /// ⌘]: the place gone back from.
+    func goForward() {
+        guard !usesTabs, let item = forwardStack.popLast() else { return }
+        if let selection { backStack.append(selection) }
+        travel(to: item)
+    }
+
+    private func travel(to item: SidebarItem) {
+        isTravelling = true
+        selection = item
+        isTravelling = false
+    }
+
     func show(_ route: Route) {
         if usesTabs {
-            // The marketplace keeps its own screens; pages open on Home.
-            if tab == .marketplace { tab = .home }
             var path = currentPath
             if path.last != route { path.append(route) }
             currentPath = path
@@ -73,11 +178,20 @@ final class AppModel {
             switch route {
             case .page(let id): selection = .page(id)
             case .trash: selection = .trash
+            case .jotChat: isAssistantPresented = true
             }
         }
     }
 
     /// Leaves a page that is going away (trashed): pops it on iPhone, returns home elsewhere.
+    /// Whether a page is still on screen, or in a navigation stack to go back to.
+    func isShowing(pageID id: UUID) -> Bool {
+        if usesTabs {
+            return [homePath, todayPath, pagesPath, jotPath].contains { $0.contains(.page(id)) }
+        }
+        return selection == .page(id)
+    }
+
     func leave(pageIDs ids: Set<UUID>) {
         let isGone: (Route) -> Bool = { route in
             if case .page(let id) = route { ids.contains(id) } else { false }
@@ -85,9 +199,17 @@ final class AppModel {
         if let index = homePath.firstIndex(where: isGone) { homePath.removeSubrange(index...) }
         if let index = todayPath.firstIndex(where: isGone) { todayPath.removeSubrange(index...) }
         if let index = pagesPath.firstIndex(where: isGone) { pagesPath.removeSubrange(index...) }
-        if let index = searchPath.firstIndex(where: isGone) { searchPath.removeSubrange(index...) }
+        if let index = jotPath.firstIndex(where: isGone) { jotPath.removeSubrange(index...) }
+        backStack.removeAll(where: isGoneItem(ids))
+        forwardStack.removeAll(where: isGoneItem(ids))
         if let selected = selectedPageID, ids.contains(selected) {
             selection = .home
+        }
+    }
+
+    private func isGoneItem(_ ids: Set<UUID>) -> (SidebarItem) -> Bool {
+        { item in
+            if case .page(let id) = item { ids.contains(id) } else { false }
         }
     }
 
@@ -110,8 +232,8 @@ final class AppModel {
             case .home: homePath
             case .today: todayPath
             case .pages: pagesPath
-            case .search: searchPath
-            case .marketplace: []
+            case .jot: jotPath
+            case .create: []
             }
         }
         set {
@@ -119,8 +241,8 @@ final class AppModel {
             case .home: homePath = newValue
             case .today: todayPath = newValue
             case .pages: pagesPath = newValue
-            case .search: searchPath = newValue
-            case .marketplace: homePath = newValue
+            case .jot: jotPath = newValue
+            case .create: break
             }
         }
     }

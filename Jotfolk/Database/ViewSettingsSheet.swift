@@ -3,7 +3,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// A view's filters, sorts, board grouping and visible properties.
+/// A view's filters, sorts, grouping and visible properties.
 struct ViewSettingsSheet: View {
     let database: Database
     let view: ViewDefinition
@@ -22,7 +22,7 @@ struct ViewSettingsSheet: View {
     /// The title, then every property, as things a filter or sort can use.
     private var fields: [(id: UUID, name: String, type: PropertyType?)] {
         [(DatabaseField.title, String(localized: "Name"), nil)]
-            + database.orderedProperties.filter { $0.type != .relation }.map { ($0.uuid, $0.name, $0.type) }
+            + database.orderedProperties.map { ($0.uuid, $0.name, $0.type) }
     }
 
     private func field(_ id: UUID) -> (id: UUID, name: String, type: PropertyType?)? {
@@ -32,12 +32,21 @@ struct ViewSettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                filtersSection
-                sortsSection
-                if view.type == .board { groupSection }
-                if view.type == .calendar { dateSection }
-                propertiesSection
+                Group {
+                    if view.type == .form {
+                        formSections
+                    } else {
+                        filtersSection
+                        sortsSection
+                        if [.board, .table, .list, .chart].contains(view.type) { groupSection }
+                        if view.type == .chart { chartSection }
+                        if view.type == .calendar || view.type == .timeline { dateSection }
+                        propertiesSection
+                    }
+                }
+                .listRowBackground(Theme.paper)
             }
+            .jfGroupedBackground()
             .navigationTitle(Text(view.name.isEmpty ? String(localized: "View") : view.name))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -51,40 +60,163 @@ struct ViewSettingsSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    // MARK: Form
+
+    /// How a form asks a question.
+    private enum Ask: Hashable { case hidden, optional, required }
+
+    private func ask(_ id: UUID) -> Ask {
+        if id != DatabaseField.title, config.hidden.contains(id) { return .hidden }
+        return (config.formRequired ?? []).contains(id) ? .required : .optional
+    }
+
+    private func setAsk(_ ask: Ask, for id: UUID) {
+        update { config in
+            config.hidden.removeAll { $0 == id }
+            var required = config.formRequired ?? []
+            required.removeAll { $0 == id }
+            switch ask {
+            case .hidden: config.hidden.append(id)
+            case .optional: break
+            case .required: required.append(id)
+            }
+            config.formRequired = required.isEmpty ? nil : required
+        }
+    }
+
+    private func askPicker(_ name: String, id: UUID, canHide: Bool) -> some View {
+        Picker(selection: Binding(get: { ask(id) }, set: { setAsk($0, for: id) })) {
+            if canHide { Text("Not Asked").tag(Ask.hidden) }
+            Text("Optional").tag(Ask.optional)
+            Text("Required").tag(Ask.required)
+        } label: {
+            Text(verbatim: name)
+        }
+        .pickerStyle(.menu)
+    }
+
+    private var formSections: some View {
+        Group {
+            Section {
+                TextField("First Question", text: Binding(
+                    get: { config.formTitleQuestion ?? "" },
+                    set: { text in update { $0.formTitleQuestion = text.isEmpty ? nil : text } }
+                ), prompt: Text("Name"))
+                TextField("Description", text: Binding(
+                    get: { config.formDescription ?? "" },
+                    set: { text in update { $0.formDescription = text.isEmpty ? nil : text } }
+                ), prompt: Text("What the form is for"), axis: .vertical)
+                .lineLimit(1...4)
+            } header: {
+                Text("Form")
+            } footer: {
+                Text("The first question becomes the row's name.")
+            }
+            Section {
+                askPicker(config.formTitleQuestion ?? String(localized: "Name"), id: DatabaseField.title, canHide: false)
+                ForEach(database.orderedProperties.filter { DatabaseForm.asks($0.type) }) { property in
+                    askPicker(property.name, id: property.uuid, canHide: true)
+                }
+            } header: {
+                Text("Form Questions")
+            } footer: {
+                Text("Answers land as new rows. Formulas, relations and people are filled in by the team.")
+            }
+            FormLinkSection(view: view)
+        }
+        // An open link shows the questions as they are now.
+        .onDisappear { AccountSpaces.shared.current?.sync.forms.formChanged(view) }
+    }
+
     // MARK: Filters
 
     private var filtersSection: some View {
-        Section {
-            ForEach(config.filters) { filter in
-                FilterRow(
-                    filter: filter,
-                    field: field(filter.property),
-                    property: database.property(filter.property),
-                    fields: fields,
-                    onChange: { changed in
-                        update { config in
-                            if let index = config.filters.firstIndex(where: { $0.id == changed.id }) {
-                                config.filters[index] = changed
-                            }
-                        }
-                    }
-                )
-            }
-            .onDelete { offsets in update { $0.filters.remove(atOffsets: offsets) } }
-            Menu {
-                ForEach(fields, id: \.id) { field in
-                    Button(field.name) {
-                        let op = FilterOperator.available(for: field.type).first ?? .isNotEmpty
-                        update { $0.filters.append(ViewFilter(property: field.id, op: op)) }
+        Group {
+            Section {
+                if config.filters.count + (config.filterGroups ?? []).count > 1 {
+                    Picker("Show Rows That Meet", selection: Binding(
+                        get: { config.filterMatch ?? .all },
+                        set: { match in update { $0.filterMatch = match == .all ? nil : match } }
+                    )) {
+                        Text("All").tag(FilterMatch.all)
+                        Text("Any").tag(FilterMatch.any)
                     }
                 }
-            } label: {
-                Label("Add a Filter", glyph: .plus)
+                filterRows(config.filters) { edit in update { edit(&$0.filters) } }
+                HStack(spacing: Theme.Space.l) {
+                    addFilterMenu("Add a Filter") { filter in update { $0.filters.append(filter) } }
+                    addFilterMenu("Add a Group") { filter in
+                        update { $0.filterGroups = ($0.filterGroups ?? []) + [FilterGroup(match: .any, filters: [filter])] }
+                    }
+                }
+                .buttonStyle(.borderless)
+            } header: {
+                Text("Filters")
+            } footer: {
+                if config.filters.count + (config.filterGroups ?? []).count > 1 {
+                    Text(config.filterMatch == .any ? "Rows show when they meet at least one." : "Rows show when they meet every filter.")
+                }
             }
+            ForEach(config.filterGroups ?? []) { group in
+                filterGroupSection(group)
+            }
+        }
+    }
+
+    private func filterGroupSection(_ group: FilterGroup) -> some View {
+        func edit(_ change: (inout FilterGroup) -> Void) {
+            update { config in
+                guard var groups = config.filterGroups, let index = groups.firstIndex(where: { $0.id == group.id }) else { return }
+                change(&groups[index])
+                if groups[index].filters.isEmpty { groups.remove(at: index) }
+                config.filterGroups = groups.isEmpty ? nil : groups
+            }
+        }
+        return Section {
+            Picker("Meets", selection: Binding(get: { group.match }, set: { match in edit { $0.match = match } })) {
+                Text("All").tag(FilterMatch.all)
+                Text("Any").tag(FilterMatch.any)
+            }
+            filterRows(group.filters) { change in edit { change(&$0.filters) } }
+            HStack(spacing: Theme.Space.l) {
+                addFilterMenu("Add a Filter") { filter in edit { $0.filters.append(filter) } }
+                Spacer()
+                Button(role: .destructive) { edit { $0.filters = [] } } label: { Text("Delete Group") }
+            }
+            .buttonStyle(.borderless)
         } header: {
-            Text("Filters")
+            Text("Group")
         } footer: {
-            if config.filters.count > 1 { Text("Rows show when they meet every filter.") }
+            Text(group.match == .any ? "Counts as one filter: met when any of these is." : "Counts as one filter: met when all of these are.")
+        }
+    }
+
+    private func filterRows(_ filters: [ViewFilter], edit: @escaping ((inout [ViewFilter]) -> Void) -> Void) -> some View {
+        ForEach(filters) { filter in
+            FilterRow(
+                filter: filter,
+                field: field(filter.property),
+                property: database.property(filter.property),
+                fields: fields,
+                onChange: { changed in
+                    edit { filters in
+                        if let index = filters.firstIndex(where: { $0.id == changed.id }) { filters[index] = changed }
+                    }
+                }
+            )
+        }
+        .onDelete { offsets in edit { $0.remove(atOffsets: offsets) } }
+    }
+
+    private func addFilterMenu(_ title: LocalizedStringKey, add: @escaping (ViewFilter) -> Void) -> some View {
+        Menu {
+            ForEach(fields, id: \.id) { field in
+                Button(field.name) {
+                    add(ViewFilter(property: field.id, op: FilterOperator.available(for: field.type).first ?? .isNotEmpty))
+                }
+            }
+        } label: {
+            Label(title, glyph: .plus)
         }
     }
 
@@ -132,13 +264,40 @@ struct ViewSettingsSheet: View {
 
     private var groupSection: some View {
         Section("Group By") {
-            let candidates = database.orderedProperties.filter { $0.type == .status || $0.type == .select }
-            Picker("Columns", selection: Binding(get: { config.groupBy }, set: { id in update { $0.groupBy = id } })) {
+            let candidates = database.orderedProperties.filter {
+                view.type == .board ? DatabaseBoard.canGroup(by: $0.type) : DatabaseGrouping.canGroup(by: $0.type)
+            }
+            Picker(view.type == .board ? "Columns" : "Groups", selection: Binding(get: { config.groupBy }, set: { id in update { $0.groupBy = id } })) {
                 Text("None").tag(UUID?.none)
                 ForEach(candidates) { property in
                     Text(property.name).tag(UUID?.some(property.uuid))
                 }
             }
+            if view.type != .board, let property = config.groupBy.flatMap(database.property),
+               [.date, .createdTime, .editedTime].contains(property.type) {
+                Picker("By", selection: Binding(get: { config.dateGrouping ?? (view.type == .chart ? .month : .week) }, set: { value in update { $0.dateGrouping = value } })) {
+                    ForEach(DateGrouping.allCases, id: \.self) { grouping in
+                        Text(grouping.title).tag(grouping)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Chart
+
+    private var chartSection: some View {
+        Section {
+            Picker("Value", selection: Binding(get: { config.chartValue }, set: { id in update { $0.chartValue = id } })) {
+                Text("Count Rows").tag(UUID?.none)
+                ForEach(database.orderedProperties.filter { DatabaseChart.canMeasure($0.type) }) { property in
+                    Text(property.name).tag(UUID?.some(property.uuid))
+                }
+            }
+        } header: {
+            Text("Chart")
+        } footer: {
+            Text("Each group adds up this property, or counts its rows.")
         }
     }
 
@@ -147,12 +306,21 @@ struct ViewSettingsSheet: View {
     private var dateSection: some View {
         Section("Show By") {
             let dates = database.orderedProperties.filter { $0.type == .date }
-            Picker("Date", selection: Binding(
-                get: { config.dateProperty ?? dates.first?.uuid },
+            let start = config.dateProperty ?? dates.first?.uuid
+            Picker(view.type == .timeline ? "Start" : "Date", selection: Binding(
+                get: { start },
                 set: { id in update { $0.dateProperty = id } }
             )) {
                 ForEach(dates) { property in
                     Text(property.name).tag(UUID?.some(property.uuid))
+                }
+            }
+            if view.type == .timeline {
+                Picker("End", selection: Binding(get: { config.endProperty }, set: { id in update { $0.endProperty = id } })) {
+                    Text("Same Date’s End").tag(UUID?.none)
+                    ForEach(dates.filter { $0.uuid != start }) { property in
+                        Text(property.name).tag(UUID?.some(property.uuid))
+                    }
                 }
             }
         }
@@ -237,8 +405,38 @@ private struct FilterRow: View {
                     Text(option.name).tag(String?.some(option.id))
                 }
             }
+        case .person:
+            Picker("Person", selection: Binding(get: { filter.optionID }, set: { id in change { $0.optionID = id } })) {
+                Text("Choose…").tag(String?.none)
+                Text("Me").tag(String?.some(People.me))
+                ForEach(property?.settings.options ?? []) { option in
+                    Text(option.name).tag(String?.some(option.id))
+                }
+            }
         case .checkbox, .relation:
             EmptyView()
+        case .createdTime, .editedTime:
+            DatePicker("Date", selection: Binding(get: { filter.date ?? .now }, set: { date in change { $0.date = date } }), displayedComponents: .date)
+        case .uniqueID:
+            TextField("Value", value: Binding(get: { filter.number }, set: { number in change { $0.number = number } }), format: .number)
+                #if os(iOS)
+                .keyboardType(.decimalPad)
+                #endif
+        case .formula, .rollup:
+            if filter.op == .greaterThan || filter.op == .lessThan {
+                TextField("Value", value: Binding(get: { filter.number }, set: { number in change { $0.number = number } }), format: .number)
+                    #if os(iOS)
+                    .keyboardType(.decimalPad)
+                    #endif
+            } else {
+                // Words, or a number when it reads as one ("is 7").
+                TextField("Value", text: Binding(get: { filter.text }, set: { text in
+                    change {
+                        $0.text = text
+                        $0.number = filter.op == .equals ? Double(text.replacingOccurrences(of: ",", with: ".")) : nil
+                    }
+                }))
+            }
         }
     }
 }
@@ -258,6 +456,17 @@ extension FilterOperator {
         case .isNotEmpty: "is not empty"
         case .checked: "is checked"
         case .unchecked: "is not checked"
+        }
+    }
+}
+
+extension DateGrouping {
+    var title: LocalizedStringKey {
+        switch self {
+        case .day: "Day"
+        case .week: "Week"
+        case .month: "Month"
+        case .year: "Year"
         }
     }
 }

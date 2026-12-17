@@ -174,6 +174,7 @@ enum SlashFold {
 struct SlashMenu: View {
     let editor: PageEditor
     let request: PageEditor.SlashRequest
+    @Namespace private var highlight
 
     var body: some View {
         let commands = SlashCommand.matching(request.query)
@@ -193,7 +194,8 @@ struct SlashMenu: View {
                             } label: {
                                 row(command, isFirst: index == 0)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.pressable)
+                            .jfArrival(index, rise: 6)
                         }
                     }
                     .padding(Theme.Space.xs)
@@ -203,18 +205,25 @@ struct SlashMenu: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .glassEffect(.regular, in: .rect(cornerRadius: 24, style: .continuous))
+        .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+        // As you type, the list narrows in place and the highlight slides to the new first row.
+        .animation(Theme.Motion.quick, value: commands)
         .padding(.horizontal, Theme.Space.m)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .transition(.jfRise)
     }
 
     private func row(_ command: SlashCommand, isFirst: Bool) -> some View {
         HStack(spacing: Theme.Space.m) {
-            GlyphIcon(command.glyph, size: 18)
-                .foregroundStyle(Theme.ink)
-                .frame(width: 34, height: 34)
-                .background(Theme.card, in: .rect(cornerRadius: 9))
-                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Theme.line))
+            // The icon sits on the glass itself, in Apple's outline, as in the + sheet.
+            Group {
+                if command == .equation {
+                    Image(systemName: "function").font(.system(size: 17, weight: .regular))
+                } else {
+                    ControlSymbol(command.glyph, size: 20)
+                }
+            }
+            .foregroundStyle(Theme.ink)
+            .frame(width: 28, height: 28)
             VStack(alignment: .leading, spacing: 1) {
                 Text(command.title)
                     .font(.jfBody.weight(.medium))
@@ -226,14 +235,21 @@ struct SlashMenu: View {
             }
             Spacer(minLength: 0)
             if isFirst {
-                GlyphIcon(.arrowRight, size: 12)
-                    .foregroundStyle(Theme.graphite)
+                Image(systemName: "return")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.graphite.opacity(0.7))
                     .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, Theme.Space.s)
-        .padding(.vertical, 6)
-        .background(isFirst ? Theme.ink.opacity(0.05) : Color.clear, in: .rect(cornerRadius: 14))
+        .padding(.vertical, Theme.Space.rowCompact)
+        .background {
+            if isFirst {
+                RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                    .fill(Theme.ink.opacity(0.05))
+                    .matchedGeometryEffect(id: "first", in: highlight)
+            }
+        }
         .contentShape(.rect)
     }
 }

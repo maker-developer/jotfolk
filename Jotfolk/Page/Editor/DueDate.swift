@@ -33,6 +33,18 @@ enum ReminderFormat {
     static func label(for time: ReminderTime) -> String {
         time.date(on: .today()).formatted(date: .omitted, time: .shortened)
     }
+
+    /// A clock for a reminder that rings as an alarm here, a bell for a notification.
+    @MainActor
+    static func glyph(for block: Block) -> Glyph {
+        block.isAlarm && AlarmRinger.isAvailable ? .clock : .bellClassic
+    }
+
+    /// The same, as an outline Apple symbol: an alarm clock or a bell.
+    @MainActor
+    static func symbol(for block: Block) -> String {
+        block.isAlarm && AlarmRinger.isAvailable ? "alarm" : "bell"
+    }
 }
 
 /// The quick reminder choices, shared by the editor's More menu and the chip's menu.
@@ -41,7 +53,7 @@ struct ReminderMenuItems: View {
     let editor: PageEditor
 
     var body: some View {
-        ForEach([ReminderTime.morning, .afternoon, .evening], id: \.self) { time in
+        ForEach(ReminderTime.quickChoices, id: \.self) { time in
             Button { editor.setReminder(time, for: block) } label: {
                 Label { Text(verbatim: ReminderFormat.label(for: time)) } icon: { Glyph.bellClassic.image }
             }
@@ -52,6 +64,12 @@ struct ReminderMenuItems: View {
             Label("Pick a Time…", glyph: .clock)
         }
         if block.reminderTime != nil {
+            if AlarmRinger.isAvailable {
+                Divider()
+                Button { editor.setAlarm(!block.isAlarm, for: block) } label: {
+                    Label("Ring as Alarm", glyph: block.isAlarm ? .check : .clock)
+                }
+            }
             Divider()
             Button(role: .destructive) { editor.setReminder(nil, for: block) } label: { Label("Remove Reminder", glyph: .minus) }
         }
@@ -145,7 +163,7 @@ struct DueDateMenuItems: View {
 }
 
 /// The small date under a dated to-do, with its reminder time and a repeat mark when it has
-/// them. Blue when the task is due today or overdue; tapping it offers the quick choices again.
+/// them. Accent when the task is due today, brick red when it is overdue; tapping it offers the quick choices again.
 struct DueChip: View {
     let block: Block
     let due: DueDay
@@ -154,7 +172,8 @@ struct DueChip: View {
     var body: some View {
         let today = DueDay.today()
         let label = DueFormat.label(for: due, today: today)
-        let isUrgent = !block.isChecked && due <= today
+        let isToday = !block.isChecked && due == today
+        let isOverdue = !block.isChecked && due < today
         let reminder = block.reminderTime.map(ReminderFormat.label(for:))
         let repeats = block.repeatRule.map(RepeatFormat.label(for:))
         Menu {
@@ -172,24 +191,27 @@ struct DueChip: View {
             }
         } label: {
             HStack(spacing: Theme.Space.xs) {
-                GlyphIcon(.calendar, size: 13)
+                Image(systemName: "calendar")
+                    .font(.system(size: 10.5, weight: .medium))
                 Text(label)
                 if let reminder {
-                    GlyphIcon(.bellClassic, size: 13)
+                    Image(systemName: ReminderFormat.symbol(for: block))
+                        .font(.system(size: 10.5, weight: .medium))
                         .padding(.leading, Theme.Space.xs)
                     Text(verbatim: reminder)
                 }
                 if repeats != nil {
-                    GlyphIcon(.sync, size: 13)
+                    Image(systemName: "repeat")
+                        .font(.system(size: 10.5, weight: .medium))
                         .padding(.leading, Theme.Space.xs)
                 }
             }
             .font(.jfLabel)
-            .foregroundStyle(isUrgent ? Theme.accent : Theme.graphite)
+            .foregroundStyle(isOverdue ? Theme.overdue : isToday ? Theme.accent : Theme.graphite)
             .padding(.vertical, Theme.Space.xxs)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(Text("Due Date"))
         .accessibilityValue(Text([label, reminder, repeats].compactMap { $0 }.joined(separator: ", ")))
     }
@@ -223,7 +245,7 @@ struct DueDatePicker: View {
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { dismiss() } label: { Glyph.chevronDown.image(size: 22) }
+                        Button(role: .close) { dismiss() }
                             .accessibilityLabel(Text("Cancel"))
                     }
                     ToolbarItem(placement: .confirmationAction) {
@@ -252,7 +274,7 @@ struct ReminderPicker: View {
         self.editor = editor
         self.request = request
         let current = editor.blocks.first { $0.uuid == request.blockID }?.reminderTime
-        _date = State(initialValue: (current ?? .morning).date(on: .today()))
+        _date = State(initialValue: (current ?? AccountPreferences.current.reminderTime).date(on: .today()))
     }
 
     var body: some View {
@@ -271,7 +293,7 @@ struct ReminderPicker: View {
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button { dismiss() } label: { Glyph.chevronDown.image(size: 22) }
+                        Button(role: .close) { dismiss() }
                             .accessibilityLabel(Text("Cancel"))
                     }
                     ToolbarItem(placement: .confirmationAction) {

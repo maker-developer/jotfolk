@@ -66,7 +66,7 @@ struct PageLinkPicker: View {
                 ForEach(dates, id: \.date) { item in
                     Button { choose(item.date) } label: {
                         HStack {
-                            Label { Text(item.title) } icon: { GlyphIcon(.calendar, size: 18) }
+                            Label { Text(item.title) } icon: { GlyphIcon(.calendar, size: Theme.Icon.m) }
                             Spacer()
                             Text(item.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
                                 .font(.jfSecondary)
@@ -83,13 +83,13 @@ struct PageLinkPicker: View {
                         Button("Use This Date") { choose(Calendar.current.startOfDay(for: pickedDate)) }
                             .foregroundStyle(Theme.accent)
                     } label: {
-                        Label { Text("Pick a Date…") } icon: { GlyphIcon(.calendarDays, size: 18) }
+                        Label { Text("Pick a Date…") } icon: { GlyphIcon(.calendarDays, size: Theme.Icon.m) }
                             .foregroundStyle(Theme.ink)
                     }
                 }
                 if isTodo {
                     Toggle(isOn: $remind) {
-                        Label { Text("Remind Me at 9:00") } icon: { GlyphIcon(.bellClassic, size: 18) }
+                        Label { Text("Remind Me at \(ReminderFormat.label(for: AccountPreferences.current.reminderTime))") } icon: { GlyphIcon(.bellClassic, size: Theme.Icon.m) }
                     }
                 }
             } header: {
@@ -121,7 +121,7 @@ struct PageLinkPicker: View {
                         Label {
                             Text("New page “\(trimmed)”")
                         } icon: {
-                            GlyphIcon(.plus, size: 18)
+                            GlyphIcon(.plus, size: Theme.Icon.m)
                         }
                     }
                     .foregroundStyle(Theme.accent)
@@ -147,7 +147,7 @@ struct PageLinkPicker: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Glyph.chevronDown.image(size: 22) }
+                    Button(role: .close) { dismiss() }
                         .accessibilityLabel(Text("Cancel"))
                 }
             }

@@ -10,6 +10,7 @@ struct PageView: View {
     @Bindable var page: Page
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var editor: PageEditor
     @State private var photoItem: PhotosPickerItem?
@@ -18,6 +19,9 @@ struct PageView: View {
     @State private var isPickingIcon = false
     @State private var moving: Page?
     @State private var isShowingTemplates = false
+    @State private var isShowingHistory = false
+    @State private var isSharing = false
+    @State private var isPublishing = false
     @State private var isSavingTemplate = false
     @State private var templateName = ""
     /// A PDF or Markdown file of this page, ready to share.
@@ -28,6 +32,10 @@ struct PageView: View {
     /// Pages that link here, shown under the subpages.
     @State private var backlinks: [Page] = []
     @FocusState private var isTitleFocused: Bool
+    /// Where the big title ends, in the scroll content; once it slides under the bar, the bar
+    /// shows the title instead.
+    @State private var titleBottom: CGFloat = 220
+    @State private var showsBarTitle = false
 
     init(page: Page) {
         self.page = page
@@ -35,56 +43,41 @@ struct PageView: View {
     }
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
+    /// The account's live channel: which other devices show this page.
+    private var live: LiveSync? { AccountSpaces.shared.current?.sync.live }
+    private var myUserID: String { CloudAccount.shared.session?.userID ?? "" }
+    /// The shared page this one is in, if any.
+    private var share: ShareInfo? { AccountSpaces.shared.current?.sync.share(of: page) }
+    /// False in a page shared with this account to look at only.
+    private var canEdit: Bool { share?.role.canEdit ?? true }
+    /// This account's own page (not one someone else shared with it): only those go on the web.
+    private var isOwnPage: Bool { share?.isMine ?? true }
+    /// The top of a page someone else shared with this account.
+    private var isSharedWithMeRoot: Bool { share.map { !$0.isMine && $0.rootPage == page.uuid } ?? false }
 
     var body: some View {
         ScrollViewReader { proxy in
         ScrollView {
-            VStack(spacing: 0) {
-            if let cover = repository.cover(of: page) {
-                PageCover(
-                    page: page,
-                    asset: cover,
-                    isPickingPhoto: $isPickingCoverPhoto,
-                    onPreset: { repository.setCover(page, preset: $0.rawValue) },
-                    onRemove: { withAnimation(.snappy) { repository.removeCover(page) } }
-                )
-                .transition(.opacity)
+            scrollContent
+        }
+        .modifier(BarTitleWatcher(titleBottom: titleBottom, showsBarTitle: $showsBarTitle))
+        .pullToSync()
+        .onAppear {
+            if appModel.pendingCommentsPageID == page.uuid {
+                appModel.pendingCommentsPageID = nil
+                editor.commentRequest = .init()
             }
-            VStack(alignment: .leading, spacing: 0) {
-                breadcrumb
-                iconButton
-                    .padding(.top, page.coverAssetUUID == nil ? Theme.Space.xl : Theme.Space.l)
-                    .padding(.bottom, Theme.Space.m)
-                titleField
-                Text("Edited \(page.updatedAt, format: .relative(presentation: .named))")
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-                    .padding(.top, Theme.Space.xs)
-                if page.kind == .row, let database = page.rowOf {
-                    RowProperties(row: page, database: database)
-                        .padding(.top, Theme.Space.l)
-                }
-                if page.kind == .database {
-                    DatabaseView(page: page)
-                        .padding(.top, Theme.Space.xl)
-                } else {
-                    content
-                        .padding(.top, Theme.Space.xl)
-                }
-                if page.kind == .document {
-                    subpages
-                        .padding(.top, Theme.Space.xxl)
-                }
-                if !backlinks.isEmpty {
-                    linkedFrom
-                        .padding(.top, Theme.Space.xl)
-                }
-            }
-            .frame(maxWidth: Theme.readingWidth, alignment: .leading)
-            .padding(.horizontal, Theme.Space.xl)
-            .padding(.bottom, Theme.Space.xxxl)
-            .frame(maxWidth: .infinity)
-            }
+            live?.show(page.uuid)
+            PageHistoryStore.shared.record(page, repository: repository, force: true)
+        }
+        .onDisappear {
+            live?.show(nil, leaving: page.uuid)
+            PageHistoryStore.shared.record(page, repository: repository, force: true)
+            removeIfLeftBlank()
+        }
+        .onChange(of: page.updatedAt) {
+            PageHistoryStore.shared.record(page, repository: repository, force: false)
+            AccountSpaces.shared.current?.sync.published.pageChanged(page, repository: repository)
         }
         .photosPicker(isPresented: $isPickingCoverPhoto, selection: $coverPhotoItem, matching: .images)
         #if os(iOS)
@@ -97,7 +90,7 @@ struct PageView: View {
         .fileExporter(
             isPresented: $isSavingExport,
             document: exported.map { ExportDocument(url: $0.url) },
-            contentType: exported?.url.pathExtension == "pdf" ? .pdf : .plainText,
+            contentType: ExportDocument.contentType(for: exported?.url),
             defaultFilename: exported?.url.lastPathComponent
         ) { _ in exported = nil }
         #endif
@@ -113,16 +106,34 @@ struct PageView: View {
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: editor.focusedBlockID) {
             guard let id = editor.focusedBlockID else { return }
-            withAnimation(.easeOut(duration: 0.2)) {
+            withAnimation(Theme.Motion.quick) {
                 proxy.scrollTo(id)
+            }
+        }
+        .onChange(of: editor.findScroll) {
+            guard let id = editor.findScroll?.blockID else { return }
+            withAnimation(Theme.Motion.standard) {
+                proxy.scrollTo(id, anchor: .center)
             }
         }
         }
         .background(Theme.page)
+        .safeAreaInset(edge: .top) {
+            if editor.isFinding {
+                FindBar(editor: editor)
+            }
+        }
         .safeAreaInset(edge: .bottom) {
-            EditorToolbar(editor: editor)
-                .animation(.snappy(duration: 0.25), value: editor.isEditing)
-                .animation(.snappy(duration: 0.25), value: editor.tableCell == nil)
+            Group {
+                if editor.isSelecting {
+                    SelectionBar(editor: editor)
+                } else {
+                    EditorToolbar(editor: editor)
+                }
+            }
+            .animation(Theme.Motion.quick, value: editor.isEditing)
+            .animation(Theme.Motion.quick, value: editor.tableCell == nil)
+            .animation(Theme.Motion.quick, value: editor.isSelecting)
         }
         #if os(iOS)
         .toolbar(.hidden, for: .tabBar)
@@ -138,6 +149,21 @@ struct PageView: View {
         .sheet(isPresented: $isShowingTemplates) {
             TemplatesSheet(page: page)
         }
+        #if DEBUG
+        .onAppear { openForScreenshots() }
+        #endif
+        .sheet(isPresented: $isShowingHistory) {
+            PageHistorySheet(page: page)
+        }
+        .sheet(isPresented: $isPublishing) {
+            PublishPageSheet(page: page)
+        }
+        .sheet(isPresented: $isSharing) {
+            SharePageSheet(page: page)
+        }
+        .sheet(item: $editor.commentRequest) { request in
+            CommentsSheet(page: page, start: request)
+        }
         .alert("Save as Template", isPresented: $isSavingTemplate) {
             TextField("Name", text: $templateName)
             Button("Cancel", role: .cancel) {}
@@ -149,52 +175,228 @@ struct PageView: View {
             Text("New pages can start from it. Drawings, photos, PDFs and dates aren't included.")
         }
         .modifier(EditorSheets(editor: editor, photoItem: $photoItem))
+        .focusedSceneValue(\.pageEditor, page.kind == .database ? nil : editor)
+        .focusedSceneValue(\.pageActions, page.kind == .document ? PageCommandActions(
+            duplicatePage: { duplicatePage() },
+            newSubpage: {
+                let child = repository.createPage(parent: page)
+                appModel.expandedPages.insert(page.uuid)
+                appModel.open(child)
+            },
+            showHistory: { isShowingHistory = true }
+        ) : nil)
         .onAppear {
             if page.title.isEmpty { isTitleFocused = true }
         }
         .task(id: page.uuid) {
             backlinks = repository.backlinks(to: page)
         }
+        .task(id: projectPlace.fileMode) {
+            prepareFile(projectPlace)
+        }
+        .task(id: projectPlace.isCode) {
+            editor.isCodeFile = projectPlace.isCode
+        }
     }
+
+    /// Everything that scrolls: cover, header, blocks, subpages and links here.
+    private var scrollContent: some View {
+        VStack(spacing: 0) {
+        if let cover = repository.cover(of: page) {
+            PageCover(
+                page: page,
+                asset: cover,
+                isPickingPhoto: $isPickingCoverPhoto,
+                onPreset: { repository.setCover(page, preset: $0.rawValue) },
+                onRemove: { withAnimation(Theme.Motion.quick) { repository.removeCover(page) } }
+            )
+            .transition(.opacity)
+        }
+        VStack(alignment: .leading, spacing: 0) {
+            breadcrumb
+            iconButton
+                .padding(.top, page.coverAssetUUID == nil ? Theme.Space.xl : Theme.Space.l)
+                .padding(.bottom, Theme.Space.m)
+                .jfArrival(0, rise: 6)
+                .disabled(!canEdit)
+            titleField
+                .jfArrival(1, rise: 8, blur: false)
+                .disabled(!canEdit)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.space)).maxY } action: {
+                    titleBottom = $0
+                }
+            metaLine
+                .jfArrival(2, rise: 6)
+            let place = projectPlace
+            if place.isFolder, let root = place.root, page.kind == .document {
+                ProjectPanel(root: root, folder: page) { share($0) }
+                    .padding(.top, Theme.Space.xl)
+                    .disabled(!canEdit)
+            }
+            if let mode = place.fileMode {
+                ProjectFileHeader(page: page, mode: mode, isSplit: place.isSplit) {
+                    withAnimation(Theme.Motion.standard) { repository.mergeIntoOneFile(page) }
+                }
+                .padding(.top, Theme.Space.xl)
+                .jfArrival(3, rise: 6)
+            }
+            if let share, !share.role.canEdit {
+                SharedPageBanner(share: share)
+                    .padding(.top, Theme.Space.m)
+            }
+            Group {
+            if page.kind == .row, page.isTemplate, let database = page.rowOf {
+                TemplateBanner(template: page, database: database)
+                    .padding(.top, Theme.Space.m)
+            }
+            if page.kind == .row, let database = page.rowOf {
+                RowProperties(row: page, database: database)
+                    .padding(.top, Theme.Space.l)
+            }
+            if page.kind == .database {
+                DatabaseView(page: page)
+                    .padding(.top, Theme.Space.xl)
+            } else {
+                content(place)
+                    .codeFileSheet(place.isCode)
+                    .padding(.top, place.fileMode != nil ? Theme.Space.s : (place.isFolder ? Theme.Space.l : Theme.Space.xl))
+                    .jfArrival(3, rise: 12, blur: false)
+            }
+            // A project's files are its panel; a file has no subpages.
+            if page.kind == .document, !place.isFolder, place.fileMode == nil {
+                subpages
+                    .padding(.top, Theme.Space.xxl)
+            }
+            }
+            .disabled(!canEdit)
+            if !backlinks.isEmpty {
+                linkedFrom
+                    .padding(.top, Theme.Space.xl)
+            }
+        }
+        .frame(maxWidth: Theme.readingWidth, alignment: .leading)
+        .padding(.horizontal, Theme.Space.xl)
+        .padding(.bottom, Theme.Space.xxxl)
+        .frame(maxWidth: .infinity)
+        }
+        .coordinateSpace(.named(Self.space))
+    }
+
+    #if DEBUG
+    /// Screenshots: `-pageSheet templates|history|share|publish|move` opens that sheet.
+    private func openForScreenshots() {
+        let arguments = ProcessInfo.processInfo.arguments
+        // `-pageWriting` puts the caret at the end, with the bar above the keyboard;
+        // `-pageSlash` also opens the `/` menu there.
+        if arguments.contains("-pageWriting") || arguments.contains("-pageSlash") {
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                editor.continueAtEnd()
+                if arguments.contains("-pageSlash") {
+                    try? await Task.sleep(for: .seconds(0.6))
+                    editor.debugOpenSlash()
+                }
+            }
+        }
+        // `-pageSelect`: picking blocks, with the second and third picked.
+        if arguments.contains("-pageSelect") {
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                let blocks = editor.blocks
+                guard blocks.count > 2 else { return }
+                editor.beginSelecting(with: blocks[1])
+                editor.toggleSelected(blocks[2])
+            }
+        }
+        guard let index = arguments.firstIndex(of: "-pageSheet"), index + 1 < arguments.count else { return }
+        switch arguments[index + 1] {
+        case "templates": isShowingTemplates = true
+        case "history": isShowingHistory = true
+        case "share": isSharing = true
+        case "publish": isPublishing = true
+        case "move": moving = page
+        default: break
+        }
+    }
+    #endif
 
     // MARK: - Header
 
+    private static let space = "page.content"
+
+    /// The pages this one sits in, small and quiet above its icon: the title below already
+    /// names this page, so the path stops at its parent.
     @ViewBuilder
     private var breadcrumb: some View {
         let ancestors = page.ancestors
         if !ancestors.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Theme.Space.xs) {
-                    ForEach(ancestors) { ancestor in
+                HStack(spacing: 5) {
+                    ForEach(Array(ancestors.enumerated()), id: \.element.id) { index, ancestor in
+                        if index > 0 {
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(Theme.graphite.opacity(0.6))
+                        }
                         Button(ancestor.displayTitle) { appModel.open(ancestor) }
-                            .buttonStyle(.plain)
-                        GlyphIcon(.chevronRight, size: 12)
+                            .buttonStyle(.pressable)
                     }
-                    Text(page.displayTitle)
-                        .foregroundStyle(Theme.ink)
                 }
-                .font(.jfSecondary)
+                .font(.footnote)
                 .foregroundStyle(Theme.graphite)
                 .lineLimit(1)
             }
-            .padding(.top, Theme.Space.l)
+            .scrollClipDisabled()
+            .padding(.top, Theme.Space.m)
         }
+    }
+
+    /// When it was edited, who else has it open, comments, the web mark and saving.
+    private var metaLine: some View {
+        HStack(spacing: Theme.Space.s) {
+            Text("Edited \(page.updatedAt, format: .relative(presentation: .named))")
+            if let live, let share, case let people = live.people(on: page.uuid, share: share.id, me: myUserID), !people.isEmpty {
+                HereNow(people: people)
+                    .transition(.opacity)
+            } else if let live, !live.devices(on: page.uuid).isEmpty {
+                AlsoOpen(devices: live.devices(on: page.uuid))
+                    .transition(.opacity)
+            }
+            if let sync = AccountSpaces.shared.current?.sync {
+                if case let count = sync.comments.openCount(on: page.uuid), count > 0 {
+                    CommentCount(count: count) { editor.commentRequest = .init() }
+                }
+                if isOwnPage, sync.published.slugs[page.uuid] != nil {
+                    PublishedMark { isPublishing = true }
+                        .transition(.opacity)
+                }
+                SavedMark(sync: sync)
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(Theme.graphite)
+        .padding(.top, Theme.Space.xs)
+        .animation(Theme.Motion.gentle, value: live?.devices(on: page.uuid))
     }
 
     private var iconButton: some View {
         Button {
             isPickingIcon = true
         } label: {
-            PageIconView(page.icon, size: 34)
-                .foregroundStyle(Theme.ink2)
-                .frame(width: 44, height: 44, alignment: .leading)
-                .contentShape(.rect)
+            // The page's mark, bare on the paper: nothing painted behind it, so an icon or an
+            // emoji always reads crisp and true. A new icon settles in with a small spring.
+            PageGlyph(page: page, size: 40)
+                .foregroundStyle(Theme.ink)
+                .id(page.icon)
+                .transition(AnyTransition.scale(scale: 0.7).combined(with: .opacity).animation(Theme.Motion.lively))
+                .frame(width: 48, height: 48, alignment: .leading)
+            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .help(Text("Change Icon"))
         .accessibilityLabel(Text("Change Icon"))
         .popover(isPresented: $isPickingIcon) {
-            IconPicker(selection: page.icon) { icon in
+            IconPicker(selection: page.icon, ink: page.homeTint.ink) { icon in
                 repository.setIcon(page, to: icon)
                 isPickingIcon = false
             }
@@ -204,7 +406,7 @@ struct PageView: View {
 
     private var titleField: some View {
         TextField("Untitled", text: titleBinding, axis: .vertical)
-            .font(.jfPageTitle)
+            .jfText(.pageTitle)
             .foregroundStyle(Theme.ink)
             .textFieldStyle(.plain)
             .focused($isTitleFocused)
@@ -233,30 +435,133 @@ struct PageView: View {
     // MARK: - Content
 
     @ViewBuilder
-    private var content: some View {
+    private func content(_ place: ProjectPlace) -> some View {
         let rows = editor.visibleRows
         VStack(alignment: .leading, spacing: 0) {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(rows) { row in
                 BlockRow(block: row.block, number: row.number, editor: editor)
+                    .transition(.jfBlock)
             }
         }
+        // New blocks unfold into place and the ones below slide down to make room.
+        .animation(reduceMotion ? nil : Theme.Motion.standard, value: rows.map(\.id))
+        // While picking blocks, the text steps aside to give the circles their own column,
+        // as a list does in Mail.
+        .padding(.leading, editor.isSelecting ? 30 : 0)
+        .animation(Theme.Motion.standard, value: editor.isSelecting)
         // Tapping below the text keeps writing at the end, like a sheet of paper.
         ZStack(alignment: .topLeading) {
             Color.clear
-            if rows.isEmpty {
-                Text("Start writing, or type # for a heading")
-                    .font(.jfBody)
-                    .foregroundStyle(Theme.graphite.opacity(0.7))
+            if rows.isEmpty, !place.isCode {
+                Group {
+                    if place.isFolder {
+                        Text("Notes about this project")
+                    } else {
+                        Text("Start writing, or type # for a heading")
+                    }
+                }
+                .font(.jfBody)
+                .foregroundStyle(Theme.graphite.opacity(0.7))
             }
         }
-        .frame(maxWidth: .infinity, minHeight: rows.isEmpty ? 120 : 80)
+        .frame(maxWidth: .infinity, minHeight: place.isCode ? 28 : (rows.isEmpty ? (place.isFolder ? 60 : 120) : 80))
         .contentShape(.rect)
-        .onTapGesture { editor.continueAtEnd() }
-        if isBlank, page.kind == .document {
+        .onTapGesture {
+            guard !editor.isSelecting else { return }
+            // In a code file a tap below the code goes on writing at its end.
+            if place.isCode, let code = editor.blocks.last(where: { $0.type == .code }) {
+                editor.focus(code, caret: code.plainText.utf16.count)
+            } else {
+                editor.continueAtEnd()
+            }
+        }
+        if isBlank, page.kind == .document, place.root == nil, place.fileMode == nil {
             TemplateSuggestions(page: page) { isShowingTemplates = true }
                 .transition(.opacity)
         }
+        }
+    }
+
+    /// Where the page sits among code projects: the project itself or one of its folders (the
+    /// panel shows), or a file (its code is the page).
+    struct ProjectPlace {
+        var root: Page?
+        var isFolder = false
+        var fileMode: PageFileMode?
+        var isSplit = false
+
+        var isCode: Bool {
+            if case .code = fileMode, !isSplit { return true }
+            return false
+        }
+    }
+
+    private var projectPlace: ProjectPlace {
+        guard page.kind == .document, !page.isTrashed else { return ProjectPlace() }
+        let repository = repository
+        let root = repository.projectRoot(of: page)
+        var place = ProjectPlace(root: root)
+        if let type = repository.fileType(of: page) {
+            switch type.kind {
+            case .markdown:
+                place.fileMode = .document(type)
+            case .image:
+                break
+            case .code, .text:
+                // Outside a project, a page named like a file is a file only while it's just code.
+                if root != nil || repository.isSingleFile(page) {
+                    place.fileMode = .code(type)
+                    place.isSplit = !repository.isSingleFile(page)
+                }
+            }
+        } else if let root, root.uuid == page.uuid || !page.visibleChildren.isEmpty {
+            place.isFolder = true
+        }
+        return place
+    }
+
+    /// An empty code file starts as one code block in its language, ready to type into.
+    private func prepareFile(_ place: ProjectPlace) {
+        guard case .code(let type)? = place.fileMode, canEdit, place.root != nil || place.isCode || place.isSplit else { return }
+        var blocks = page.orderedBlocks
+        // Empty lines left under the code (a tap below it, before files were files) go away.
+        let code = blocks.filter { $0.type == .code }
+        if code.count == 1, blocks.count > 1, blocks.allSatisfy({ $0.type == .code || ($0.type == .paragraph && $0.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }) {
+            for block in blocks where block.type != .code { repository.deleteBlock(block) }
+            blocks = code
+        }
+        if blocks.isEmpty || repository.hasNoContent(page) {
+            repository.setText(ofFile: page, "")
+        } else if blocks.count == 1, blocks[0].type == .code, blocks[0].codeLanguage == nil, let language = type.language {
+            repository.setCodeLanguage(blocks[0], language)
+        }
+    }
+
+    /// A project's ZIP or Swift Playgrounds package, ready to share or save.
+    private func share(_ archive: ProjectArchive) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Export-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appendingPathComponent(archive.filename)
+        guard (try? archive.data.write(to: url)) != nil else { return }
+        exported = ExportedFile(url: url)
+        Sounds.play(.create)
+        #if os(macOS)
+        isSavingExport = true
+        #endif
+    }
+
+    /// A new page left without writing anything is removed, once it's no longer on screen
+    /// or in a stack to go back to (switching tabs keeps it).
+    private func removeIfLeftBlank() {
+        let page = page
+        let context = modelContext
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !page.isDeleted, !appModel.isShowing(pageID: page.uuid) else { return }
+            if PageRepository(context: context).removeIfBlank(page) {
+                appModel.expandedPages.remove(page.uuid)
+            }
         }
     }
 
@@ -268,34 +573,14 @@ struct PageView: View {
 
     @ViewBuilder
     private var subpages: some View {
-        // Databases shown in the page already appear in place.
-        let embedded = Set(editor.blocks.filter { $0.type == .databaseEmbed }.compactMap(\.linkedPageID))
+        // Databases and subpages shown in the page already appear in place, as in Notion.
+        let embedded = Set(editor.blocks.filter { $0.type == .databaseEmbed || $0.type == .pageLink }.compactMap(\.linkedPageID))
         let children = page.visibleChildren.filter { !embedded.contains($0.uuid) }
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             if !children.isEmpty {
-                Text("Subpages")
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.graphite)
-                ForEach(children) { child in
-                    Button {
-                        appModel.open(child)
-                    } label: {
-                        HStack(spacing: Theme.Space.m) {
-                            PageIconView(child.icon, size: 18)
-                                .foregroundStyle(Theme.graphite)
-                            Text(child.displayTitle)
-                                .foregroundStyle(Theme.ink)
-                            Spacer()
-                            GlyphIcon(.chevronRight, size: 14)
-                                .foregroundStyle(Theme.graphite)
-                        }
-                        .padding(.horizontal, Theme.Space.m)
-                        .padding(.vertical, 10)
-                        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                }
+                // Quiet lines on the page, as in Pages, not cards.
+                InkSectionLabel("Subpages", paint: .sky)
+                PageLines(pages: children) { appModel.open($0) }
             }
             Button {
                 let child = repository.createPage(parent: page)
@@ -305,7 +590,7 @@ struct PageView: View {
                 Label("Add a subpage", glyph: .plus)
                     .foregroundStyle(Theme.graphite)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .padding(.top, Theme.Space.xs)
         }
     }
@@ -324,55 +609,57 @@ struct PageView: View {
     /// Every page that links to this one, to go back the way a link came.
     private var linkedFrom: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text("Linked from")
-                .font(.jfLabel)
-                .foregroundStyle(Theme.graphite)
-            ForEach(backlinks) { source in
-                Button {
-                    appModel.open(source)
-                } label: {
-                    HStack(spacing: Theme.Space.m) {
-                        GlyphIcon(.link, size: 15)
-                            .foregroundStyle(Theme.graphite)
-                        PageIconView(source.icon, size: 18)
-                            .foregroundStyle(Theme.graphite)
-                        Text(source.displayTitle)
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                        Spacer()
-                        GlyphIcon(.chevronRight, size: 14)
-                            .foregroundStyle(Theme.graphite)
-                    }
-                    .padding(.horizontal, Theme.Space.m)
-                    .padding(.vertical, 10)
-                    .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(Theme.line))
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-            }
+            InkSectionLabel("Linked from", paint: .sky)
+            PageLines(pages: backlinks) { appModel.open($0) }
         }
+    }
+
+    /// A copy of this page (with its subpages) right after it, opened.
+    func duplicatePage() {
+        let copy = repository.duplicate(page, title: String(localized: "\(page.displayTitle) (copy)"))
+        appModel.open(copy)
     }
 
     // MARK: - Toolbar
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        #if os(iOS)
+        // The page already says its name in big type; the bar takes it over only once that
+        // title has scrolled away, rising softly into place.
+        ToolbarItem(placement: .principal) {
+            Text(page.displayTitle)
+                .font(.headline)
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .opacity(showsBarTitle ? 1 : 0)
+                .offset(y: showsBarTitle ? 0 : 6)
+                .accessibilityHidden(!showsBarTitle)
+        }
+        #endif
         ToolbarItemGroup(placement: .primaryAction) {
-            Button {
-                appModel.isAssistantPresented.toggle()
-            } label: {
-                Label { Text("Ask Jot") } icon: { JotCat.image() }
-            }
-            .tint(appModel.isAssistantPresented && !appModel.usesTabs ? Theme.accent : Theme.graphite)
-
-            Button {
-                repository.setFavorite(page, !page.isFavorite)
-            } label: {
-                Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
-            }
-            .tint(page.isFavorite ? Theme.accent : Theme.graphite)
-
             Menu {
+                Button { isSharing = true } label: { Label("Share…", glyph: .users) }
+                if isOwnPage {
+                    Button { isPublishing = true } label: { Label("Publish to Web…", glyph: .globe) }
+                }
+                Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
+                if !canEdit {
+                    Button { withAnimation(Theme.Motion.quick) { editor.beginFinding() } } label: { Label("Find in Page", glyph: .searchSoft) }
+                    Menu {
+                        Button { export(.pdf) } label: { Label("PDF", glyph: .fileText) }
+                        Button { export(.markdown) } label: { Label("Markdown", glyph: .code) }
+                    } label: {
+                        Label("Export", glyph: .share)
+                    }
+                } else {
+                if !isSharedWithMeRoot {
+                    Button {
+                        repository.setFavorite(page, !page.isFavorite)
+                    } label: {
+                        Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
+                    }
+                }
                 Button {
                     let child = repository.createPage(parent: page)
                     appModel.expandedPages.insert(page.uuid)
@@ -383,7 +670,7 @@ struct PageView: View {
                 if page.coverAssetUUID == nil {
                     Menu {
                         CoverMenuItems(isPickingPhoto: $isPickingCoverPhoto) { preset in
-                            withAnimation(.snappy) { repository.setCover(page, preset: preset.rawValue) }
+                            withAnimation(Theme.Motion.quick) { repository.setCover(page, preset: preset.rawValue) }
                         }
                     } label: {
                         Label("Add Cover", glyph: .image)
@@ -395,29 +682,78 @@ struct PageView: View {
                 } label: {
                     Label("Export", glyph: .share)
                 }
-                if page.kind == .document {
-                    Menu {
-                        Button { isShowingTemplates = true } label: { Label("Use a Template…", glyph: .layout) }
-                        Button {
-                            templateName = page.title
-                            isSavingTemplate = true
-                        } label: { Label("Save as Template", glyph: .bookmark) }
+                // Only when some block still shows "## " or "**" as text, as older answers from
+                // Jot or pasted notes can leave it.
+                if page.kind == .document, repository.hasMarkdown(in: page) {
+                    Button {
+                        withAnimation(Theme.Motion.quick) { repository.convertMarkdown(in: page) }
                     } label: {
-                        Label("Templates", glyph: .layout)
+                        Label("Fix Markdown Formatting", glyph: .pilcrow)
                     }
                 }
-                Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
-                Divider()
-                Button(role: .destructive) {
-                    appModel.leave(pageIDs: page.subtreeIDs)
-                    Sounds.delete()
-                    repository.trash(page)
-                } label: {
-                    Label("Move to Trash", glyph: .trash)
+                if page.kind == .document {
+                    if Features.ownTemplates {
+                        Menu {
+                            Button { isShowingTemplates = true } label: { Label("Use a Template…", glyph: .layout) }
+                            Button {
+                                templateName = page.title
+                                isSavingTemplate = true
+                            } label: { Label("Save as Template", glyph: .bookmark) }
+                        } label: {
+                            Label("Templates", glyph: .layout)
+                        }
+                    } else {
+                        Button { isShowingTemplates = true } label: { Label("Use a Template…", glyph: .layout) }
+                    }
+                }
+                if page.kind != .database {
+                    Button { withAnimation(Theme.Motion.quick) { editor.beginFinding() } } label: { Label("Find in Page", glyph: .searchSoft) }
+                }
+                if page.kind == .document {
+                    Button { duplicatePage() } label: { Label("Duplicate", glyph: .copy) }
+                    Button {
+                        withAnimation(Theme.Motion.quick) { editor.beginSelecting() }
+                    } label: {
+                        Label("Select Blocks", glyph: .lasso)
+                    }
+                    .disabled(editor.blocks.isEmpty)
+                }
+                if page.kind != .database {
+                    Button { isShowingHistory = true } label: { Label("Page History", glyph: .clock) }
+                }
+                // The top of a page shared with this account stays where its owner put it; leaving
+                // it is in Share.
+                if !isSharedWithMeRoot {
+                    Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
+                    Divider()
+                    Button(role: .destructive) {
+                        appModel.leave(pageIDs: page.subtreeIDs)
+                        Sounds.delete()
+                        repository.trash(page)
+                    } label: {
+                        Label("Move to Trash", glyph: .trash)
+                    }
+                }
                 }
             } label: {
-                Label("More", glyph: .moreHorizontal)
+                Label("More", systemImage: "ellipsis")
             }
+            // In ink, like the back button: the bar's blue is kept for what is active.
+            .tint(Theme.ink)
+        }
+    }
+}
+
+/// Watches the scroll: true once the page's big title has gone under the bar.
+private struct BarTitleWatcher: ViewModifier {
+    let titleBottom: CGFloat
+    @Binding var showsBarTitle: Bool
+
+    func body(content: Content) -> some View {
+        content.onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top > titleBottom - 4
+        } action: { _, passed in
+            withAnimation(Theme.Motion.quick) { showsBarTitle = passed }
         }
     }
 }
@@ -455,6 +791,18 @@ private struct EditorSheets: ViewModifier {
             } message: {
                 Text("Turn on notifications for Jotfolk in Settings to get reminders.")
             }
+            .alert("Alarms Are Off", isPresented: $editor.showsAlarmsOff) {
+                #if os(iOS)
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        openURL(url)
+                    }
+                }
+                #endif
+                Button("Not Now", role: .cancel) {}
+            } message: {
+                Text("Turn on alarms for Jotfolk in Settings to ring to-dos as alarms. Until then, they arrive as notifications.")
+            }
             .fileImporter(isPresented: $editor.isPickingPDF, allowedContentTypes: [.pdf]) { result in
                 guard case .success(let url) = result else { return }
                 let isScoped = url.startAccessingSecurityScopedResource()
@@ -483,5 +831,108 @@ private struct EditorSheets: ViewModifier {
                 .ignoresSafeArea()
             }
             #endif
+    }
+}
+
+
+/// Pages as quiet lines on the page, like the Pages tab: each one's badge, title and when it
+/// was edited, with a hairline between them that starts where the words do.
+private struct PageLines: View {
+    let pages: [Page]
+    let open: (Page) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(pages) { page in
+                Button {
+                    open(page)
+                } label: {
+                    PagesRow(page: page) {
+                        GlyphIcon(.chevronRight, size: Theme.Icon.s)
+                            .foregroundStyle(Theme.graphite.opacity(0.6))
+                    }
+                    .padding(.vertical, Theme.Space.xs + 2)
+                }
+                .buttonStyle(.pressable)
+                if page.id != pages.last?.id {
+                    Rectangle()
+                        .fill(Theme.line)
+                        .frame(height: 0.5)
+                        .padding(.leading, PagesRowMetrics.textInset(depth: 0))
+                }
+            }
+        }
+    }
+}
+
+/// "Also open on your iPad": the account's other devices that show this page now.
+private struct AlsoOpen: View {
+    let devices: [LiveSync.Device]
+
+    var body: some View {
+        let kinds = Array(Set(devices.map(\.kind))).sorted()
+        HStack(spacing: Theme.Space.xs) {
+            LivePulse()
+            Text("Also open on your \(kinds.formatted(.list(type: .and)))")
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The people who have this shared page open now: their initials and names.
+private struct HereNow: View {
+    let people: [SharePresence]
+
+    private func firstName(_ person: SharePresence) -> String {
+        person.name.split(separator: " ").first.map(String.init) ?? String(localized: "Someone")
+    }
+
+    private var sentence: String {
+        let names = people.map(firstName)
+        switch names.count {
+        case 1: return String(localized: "\(names[0]) is here")
+        case 2: return String(localized: "\(names[0]) and \(names[1]) are here")
+        default: return String(localized: "\(names[0]) and \(names.count - 1) others are here")
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: Theme.Space.xs) {
+            LivePulse()
+            HStack(spacing: -5) {
+                ForEach(people.prefix(3)) { person in
+                    AccountAvatar(name: person.name.isEmpty ? "?" : person.name, size: 18)
+                        .overlay(Circle().strokeBorder(Theme.page, lineWidth: 1.5))
+                }
+            }
+            Text(sentence)
+                .lineLimit(1)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(sentence))
+    }
+}
+
+/// A small accent dot with a ring that slowly spreads from it and fades, like something alive
+/// on the other side. Still with Reduce Motion on.
+private struct LivePulse: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if !reduceMotion {
+                PhaseAnimator([false, true]) { spread in
+                    Circle()
+                        .fill(Theme.accent)
+                        .scaleEffect(spread ? 2.6 : 1)
+                        .opacity(spread ? 0 : 0.35)
+                } animation: { spread in
+                    spread ? Theme.Motion.beacon : .linear(duration: 0.01).delay(0.6)
+                }
+            }
+            Circle().fill(Theme.accent)
+        }
+        .frame(width: 6, height: 6)
+        .accessibilityHidden(true)
     }
 }

@@ -51,6 +51,16 @@ enum BlockStyle {
         #endif
     }
 
+    /// Letter spacing: large headings sit a little tighter, like display type.
+    static func kern(_ type: BlockType) -> CGFloat {
+        switch type {
+        case .heading1: -0.5
+        case .heading2: -0.35
+        case .heading3: -0.2
+        default: 0
+        }
+    }
+
     /// Space above the block: headings get room to breathe, list items stay tight.
     static func topSpacing(_ type: BlockType) -> CGFloat {
         switch type {

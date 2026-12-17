@@ -8,11 +8,34 @@ struct BlockRow: View {
     @Bindable var block: Block
     let number: Int?
     let editor: PageEditor
+    /// In a code file the page itself is the file: its code goes without its own card and
+    /// language bar, with line numbers.
+    @Environment(\.isCodeFile) private var isCodeFile
 
     /// Width of the marker column, so list text lines up.
     private let markerWidth: CGFloat = 22
 
     var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+            if let date = block.conflictCopyDate {
+                ConflictCopyLabel(date: date) {
+                    editor.keepConflictCopy(block)
+                } discard: {
+                    editor.delete(block)
+                }
+            }
+            content
+        }
+        .padding(.leading, CGFloat(block.indent) * 24)
+        // Indenting slides the block in or out instead of jumping.
+        .animation(Theme.Motion.quick, value: block.indent)
+        .padding(.top, BlockStyle.topSpacing(block.type))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(SelectableBlock(block: block, editor: editor))
+        .id(block.uuid)
+    }
+
+    private var content: some View {
         Group {
             switch block.type {
             case .divider:
@@ -31,29 +54,40 @@ struct BlockRow: View {
                 DatabaseEmbedBlockView(block: block, editor: editor)
             case .equation:
                 EquationBlockView(block: block, editor: editor)
+            case .bookmark:
+                BookmarkBlockView(block: block, editor: editor)
             case .columnBreak:
                 EmptyView()
             case .quote:
-                HStack(spacing: Theme.Space.m) {
+                HStack(spacing: 14) {
                     Capsule()
-                        .fill(Theme.ink2)
-                        .frame(width: 2)
+                        .fill(Theme.graphite.opacity(0.45))
+                        .frame(width: 2.5)
                     text
                 }
                 .fixedSize(horizontal: false, vertical: true)
             case .callout:
-                HStack(alignment: .top, spacing: Theme.Space.s) {
-                    GlyphIcon(.bulbSoft, size: 18)
+                // A note that stands out: a soft sheet of paper, the bulb on the first line.
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "lightbulb")
+                        .font(.system(size: 15, weight: .regular))
                         .foregroundStyle(Theme.accent)
-                        .frame(height: BlockStyle.lineHeight(block.type))
+                        .frame(width: 20, height: BlockStyle.lineHeight(block.type))
                     text
                 }
-                .padding(Theme.Space.m)
-                .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
-            case .code:
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
+            case .code where isCodeFile:
                 text
-                    .padding(Theme.Space.m)
-                    .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
+            case .code:
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    CodeBlockHeader(block: block, editor: editor)
+                    text
+                }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    .background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
             case .bulleted, .numbered, .todo, .toggle:
                 HStack(alignment: .top, spacing: Theme.Space.xs) {
                     marker
@@ -77,15 +111,17 @@ struct BlockRow: View {
                 text
             }
         }
-        .padding(.leading, CGFloat(block.indent) * 24)
-        .padding(.top, BlockStyle.topSpacing(block.type))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .id(block.uuid)
     }
 
     private var text: some View {
-        BlockTextView(block: block, editor: editor)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        let found = editor.findRanges(in: block)
+        return BlockTextView(
+            block: block,
+            editor: editor,
+            found: found,
+            current: found.isEmpty ? nil : editor.currentMatch.flatMap { $0.blockID == block.uuid ? $0.range : nil }
+        )
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -109,11 +145,10 @@ struct BlockRow: View {
                 editor.toggleChecked(block)
             } label: {
                 Checkbox(isChecked: block.isChecked)
-                    .frame(width: 32, height: 32)
+                    .frame(width: Theme.Control.compact, height: Theme.Control.compact)
                     .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            .sensoryFeedback(.selection, trigger: block.isChecked)
+            .buttonStyle(.pressable)
         case .toggle:
             foldButton
         default:
@@ -124,26 +159,24 @@ struct BlockRow: View {
     /// The chevron of a toggle or toggle heading.
     private var foldButton: some View {
         Button {
-            withAnimation(.snappy(duration: 0.2)) {
+            withAnimation(Theme.Motion.quick) {
                 editor.toggleCollapsed(block)
             }
         } label: {
-            GlyphIcon(.chevronRight, size: 15)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.graphite)
                 .rotationEffect(.degrees(block.isCollapsed ? 0 : 90))
-                .frame(width: 32, height: 32)
+                .frame(width: Theme.Control.compact, height: Theme.Control.compact)
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .accessibilityLabel(block.isCollapsed ? Text("Expand") : Text("Collapse"))
     }
 
     private var divider: some View {
-        Rectangle()
-            .fill(Theme.line)
-            .frame(height: 1)
-            .frame(maxWidth: .infinity)
-            .frame(height: 20)
+        DrawnRule(isNew: Date.now.timeIntervalSince(block.createdAt) < 3)
+            .frame(height: 24)
             .contentShape(.rect)
             .contextMenu {
                 Button(role: .destructive) {
@@ -151,6 +184,30 @@ struct BlockRow: View {
                 } label: {
                     Label("Delete", glyph: .trash)
                 }
+            }
+    }
+}
+
+/// The line between sections. One just made is drawn in from the left, like a pen stroke.
+private struct DrawnRule: View {
+    let isNew: Bool
+    @State private var drawn: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(isNew: Bool) {
+        self.isNew = isNew
+        _drawn = State(initialValue: isNew ? 0 : 1)
+    }
+
+    var body: some View {
+        Rectangle()
+            .fill(Theme.line)
+            .frame(height: 1)
+            .scaleEffect(x: drawn, anchor: .leading)
+            .frame(maxWidth: .infinity)
+            .onAppear {
+                guard drawn < 1 else { return }
+                if reduceMotion { drawn = 1 } else { withAnimation(Theme.Motion.draw) { drawn = 1 } }
             }
     }
 }
@@ -175,10 +232,13 @@ private struct PageLinkRow: View {
                 PageIconView(target?.icon, size: 18)
                     .foregroundStyle(Theme.graphite)
                 if let target, target.trashedAt == nil {
+                    // The page's name and a small arrow that says it leads somewhere.
                     Text(target.displayTitle)
                         .font(.jfBody.weight(.medium))
                         .foregroundStyle(Theme.ink)
-                        .underline(color: Theme.line)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.graphite.opacity(0.6))
                 } else {
                     Text("Deleted page")
                         .font(.jfBody)
@@ -186,10 +246,10 @@ private struct PageLinkRow: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 6)
+            .padding(.vertical, Theme.Space.rowCompact)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
         .contextMenu {
             Button(role: .destructive) { editor.delete(block) } label: { Label("Delete", glyph: .trash) }
         }
@@ -219,7 +279,7 @@ private struct ImageBlockView: View {
                 RoundedRectangle(cornerRadius: Theme.Radius.control)
                     .fill(Theme.paper)
                     .frame(height: 180)
-                    .overlay { GlyphIcon(.image, size: 28).foregroundStyle(Theme.graphite) }
+                    .overlay { Image(systemName: "photo").font(.system(size: 26, weight: .light)).foregroundStyle(Theme.graphite) }
             }
         }
         .padding(.vertical, Theme.Space.xs)
@@ -257,20 +317,51 @@ private struct ImageViewer: View {
                 .scaledToFit()
                 .scaleEffect(scale)
                 .gesture(MagnifyGesture().onChanged { scale = max(1, $0.magnification) }.onEnded { _ in
-                    withAnimation(.snappy) { scale = 1 }
+                    withAnimation(Theme.Motion.quick) { scale = 1 }
                 })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             Button {
                 dismiss()
             } label: {
-                Glyph.chevronDown.image(size: 22)
+                Image(systemName: "xmark")
+                    .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
+                    .frame(width: Theme.Control.touch, height: Theme.Control.touch)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressable)
             .glassEffect(.regular.interactive(), in: .circle)
             .padding(Theme.Space.l)
             .accessibilityLabel(Text("Close"))
         }
+    }
+}
+
+/// Above a block a sync kept as the other version of an edit made on two devices at once:
+/// what it is, and keeping or discarding it.
+private struct ConflictCopyLabel: View {
+    let date: Date
+    let keep: () -> Void
+    let discard: () -> Void
+
+    var body: some View {
+        HStack(spacing: Theme.Space.s) {
+            InkGlyph(.sync, size: Theme.Icon.s, delay: 0.25)
+                .foregroundStyle(Theme.accent)
+            Text("Other version · \(date, format: .relative(presentation: .named))")
+                .lineLimit(1)
+            Spacer(minLength: Theme.Space.s)
+            Button("Keep", action: keep)
+                .foregroundStyle(Theme.ink)
+            Button("Discard", action: discard)
+                .foregroundStyle(Theme.graphite)
+        }
+        .buttonStyle(.pressable)
+        .font(.jfSecondary)
+        .foregroundStyle(Theme.graphite)
+        .padding(.horizontal, Theme.Space.s)
+        .padding(.vertical, Theme.Space.xs)
+        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Version from another edit made at the same time."))
     }
 }

@@ -220,6 +220,32 @@ struct BlockRepositoryTests {
         #expect(late.dueDay != nil)
     }
 
+    @Test func alarmsNeedAReminder() throws {
+        let task = repository.insertBlock(in: page, after: nil, type: .todo, text: "Gym")
+
+        // Without a time there is nothing to ring.
+        repository.setAlarm(task, true)
+        #expect(task.isAlarm == false)
+
+        repository.setReminder(task, ReminderTime(hour: 6, minute: 30))
+        repository.setAlarm(task, true)
+        #expect(task.isAlarm)
+        // A new time keeps it an alarm; the flag survives with the other payload keys.
+        repository.setReminder(task, ReminderTime(hour: 7))
+        #expect(task.isAlarm)
+        #expect(task.reminderTime == ReminderTime(hour: 7))
+        #expect(task.dueDay != nil)
+
+        // Removing the reminder, or the day, removes the alarm too.
+        repository.setReminder(task, nil)
+        #expect(task.isAlarm == false)
+        repository.setReminder(task, .morning)
+        repository.setAlarm(task, true)
+        repository.setDue(task, nil)
+        #expect(task.isAlarm == false)
+        #expect(task.payload.isEmpty)
+    }
+
     @Test func repeatingTasksMoveOnInsteadOfStayingDone() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))

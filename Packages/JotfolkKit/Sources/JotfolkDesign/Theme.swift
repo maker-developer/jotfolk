@@ -10,29 +10,35 @@ import AppKit
 public enum Theme {
     // MARK: Color
 
-    /// Page background.
-    public static let page = Color.dynamic(light: 0xFBFAF7, dark: 0x131312)
-    /// Sidebar, panels and highlighted blocks.
-    public static let paper = Color.dynamic(light: 0xF3F1EC, dark: 0x1A1A18)
+    /// The background of every screen and sheet: a near white, the same everywhere.
+    public static let page = Color.dynamic(light: 0xFCFCFC, dark: 0x121212)
+    /// Rows of grouped lists, panels and highlighted blocks: a neutral gray on the page.
+    public static let paper = Color.dynamic(light: 0xF4F4F4, dark: 0x1C1C1C)
     /// Hover and neutral selection.
-    public static let well = Color.dynamic(light: 0xECE9E2, dark: 0x252522)
-    /// Cards and fields that sit on paper.
-    public static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x1C1C1A)
+    public static let well = Color.dynamic(light: 0xEAEAEA, dark: 0x262626)
+    /// Cards and fields that sit on paper: white.
+    public static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x1C1C1C)
     /// Hairline separators and borders.
-    public static let line = Color.dynamic(light: 0xE4E1D9, dark: 0x2E2D2A)
-    /// Primary text.
-    public static let ink = Color.dynamic(light: 0x0E0E0C, dark: 0xEEECE7)
+    public static let line = Color.dynamic(light: 0xE4E6EB, dark: 0x2E2F33)
+    /// Primary text: a cool near black.
+    public static let ink = Color.dynamic(light: 0x111217, dark: 0xE4E6EB)
     /// Secondary body text.
-    public static let ink2 = Color.dynamic(light: 0x3B3A36, dark: 0xCFCBC2)
-    /// Muted text and resting icons.
-    public static let graphite = Color.dynamic(light: 0x74716A, dark: 0x9C978C)
-    /// Canela, the app accent: actions and selection.
-    public static let accent = Color.dynamic(light: 0xA0623A, dark: 0xD99B70)
-    /// Text and icons drawn on an accent fill: white in light mode, dark ink in dark mode
-    /// (white on the light Canela of dark mode does not read well).
-    public static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0x131312)
+    public static let ink2 = Color.dynamic(light: 0x3A3B40, dark: 0xCFD1D6)
+    /// Muted text and resting icons: a cool gray.
+    public static let graphite = Color.dynamic(light: 0x676A71, dark: 0xB0B3B8)
+    /// The app accent, a clear social blue: actions, switches and selection.
+    public static let accent = Color.dynamic(light: 0x2962CD, dark: 0x3D82F0)
+    /// The accent's light tint: the person's own words in the chat, and strong selection.
+    public static let accentTint = Color.dynamic(light: 0xC0DAFD, dark: 0x24406B)
+    /// The accent's palest wash: the current row in a list, and soft notices.
+    public static let accentWash = Color.dynamic(light: 0xEDF4FE, dark: 0x18253A)
+    /// Text and icons drawn on an accent fill: white, in both modes.
+    public static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0xFFFFFF)
+    /// Overdue and destructive: a calm crimson. Only for dates that have passed and for
+    /// what can't be undone, so it keeps its meaning.
+    public static let overdue = Color.dynamic(light: 0xB93A45, dark: 0xF0858F)
     /// Text highlight.
-    public static let marker = Color.dynamic(light: 0xF6E36B, dark: 0x6B5F1C)
+    public static let marker = Color.dynamic(light: 0xF8E7A2, dark: 0x5C5222)
 
     // MARK: Spacing (4-point grid)
 
@@ -45,11 +51,19 @@ public enum Theme {
         public static let xl: CGFloat = 24
         public static let xxl: CGFloat = 32
         public static let xxxl: CGFloat = 48
+        /// Above and below the text of a list row.
+        public static let row: CGFloat = 10
+        /// Above and below the text of a compact row (menus, tight lists).
+        public static let rowCompact: CGFloat = 6
     }
 
     // MARK: Radius
 
     public enum Radius {
+        /// Bars, highlights and other marks smaller than a word.
+        public static let mark: CGFloat = 3
+        /// Checkboxes, swatches and other small squares.
+        public static let small: CGFloat = 5
         public static let tag: CGFloat = 6
         public static let control: CGFloat = 10
         public static let card: CGFloat = 14

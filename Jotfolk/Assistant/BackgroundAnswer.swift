@@ -60,7 +60,7 @@ final class BackgroundAnswer {
         let status = await center.notificationSettings().authorizationStatus
         guard status == .authorized || status == .provisional else { return }
         let content = UNMutableNotificationContent()
-        content.title = "Jot"
+        content.title = String(localized: "Assistant")
         content.body = Self.preview(of: text)
         content.sound = .default
         content.threadIdentifier = Self.userInfoKey
@@ -72,6 +72,7 @@ final class BackgroundAnswer {
 
     /// An answer without its Markdown marks (bold, italics), for the clipboard.
     static func plainText(of text: String) -> String {
+        let text = FollowUps.split(text).text
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         return (try? AttributedString(markdown: text, options: options)).map { String($0.characters) } ?? text
     }

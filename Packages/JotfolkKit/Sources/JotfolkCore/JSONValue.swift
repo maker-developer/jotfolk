@@ -57,6 +57,26 @@ public enum JSONValue: Hashable, Sendable {
     }
 
     /// Compact JSON with sorted keys, so the same value always gives the same bytes.
+    /// The same value with every NUL character (U+0000) taken out of its strings and keys.
+    /// Postgres can't store it in text or JSON ("unsupported Unicode escape sequence"), and one
+    /// such character, from a PDF or pasted text, would make the whole sync push fail.
+    public var withoutNullCharacters: JSONValue {
+        switch self {
+        case .string(let text):
+            return text.contains("\u{0}") ? .string(text.replacingOccurrences(of: "\u{0}", with: "")) : self
+        case .array(let values):
+            return .array(values.map(\.withoutNullCharacters))
+        case .object(let object):
+            var clean: [String: JSONValue] = [:]
+            for (key, value) in object {
+                clean[key.replacingOccurrences(of: "\u{0}", with: "")] = value.withoutNullCharacters
+            }
+            return .object(clean)
+        default:
+            return self
+        }
+    }
+
     public func data() throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]

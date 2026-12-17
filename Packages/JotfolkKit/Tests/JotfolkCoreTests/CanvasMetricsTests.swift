@@ -11,8 +11,10 @@ struct CanvasMetricsTests {
     @Test func growsOnlyNearTheBottom() {
         #expect(CanvasMetrics.grownHeight(current: 320, contentBottom: 100) == 320)
         #expect(CanvasMetrics.grownHeight(current: 320, contentBottom: 0) == 320)
+        // Near the bottom: the writing keeps its margin, plus one step of room to go on.
         let grown = CanvasMetrics.grownHeight(current: 320, contentBottom: 300)
-        #expect(grown == 320 + CanvasMetrics.growStep)
+        #expect(grown == 300 + CanvasMetrics.growMargin + CanvasMetrics.growStep)
+        #expect(grown >= 320 + CanvasMetrics.growStep)
     }
 
     @Test func writingBelowTheEdgeIsAlwaysInside() {

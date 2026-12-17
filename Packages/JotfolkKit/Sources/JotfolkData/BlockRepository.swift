@@ -77,6 +77,7 @@ extension PageRepository {
         block.dueDay = day
         if day == nil {
             block.reminderTime = nil
+            block.isAlarm = false
             block.repeatRule = nil
         }
         touch(block)
@@ -126,7 +127,28 @@ extension PageRepository {
             block.reminderTime = time
             changed = true
         }
+        // Without a time there is nothing to ring.
+        if time == nil, block.isAlarm {
+            block.isAlarm = false
+            changed = true
+        }
         if changed { touch(block) }
+    }
+
+    /// Sets the language a code block is colored as.
+    public func setCodeLanguage(_ block: Block, _ language: CodeLanguage?) {
+        guard block.codeLanguage != language else { return }
+        block.codeLanguage = language
+        touch(block)
+    }
+
+    /// Makes a to-do's reminder ring as an alarm, or back as a notification. Only a to-do
+    /// with a reminder time can be an alarm.
+    public func setAlarm(_ block: Block, _ isAlarm: Bool) {
+        let value = isAlarm && block.reminderTime != nil
+        guard block.isAlarm != value else { return }
+        block.isAlarm = value
+        touch(block)
     }
 
     public func setCollapsed(_ block: Block, _ isCollapsed: Bool) {

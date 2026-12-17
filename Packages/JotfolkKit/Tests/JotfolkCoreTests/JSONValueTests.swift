@@ -23,3 +23,13 @@ struct JSONValueTests {
         #expect(JSONValue.null["x"] == nil)
     }
 }
+
+struct NullCharacterTests {
+    @Test func nullCharactersAreTakenOutBeforeSending() throws {
+        let value: JSONValue = ["text\u{0}": "Krebs\u{0} ciclo", "list": ["a\u{0}b", 3], "ok": true]
+        let clean = value.withoutNullCharacters
+        #expect(clean == ["text": "Krebs ciclo", "list": ["ab", 3], "ok": true])
+        let data = try clean.data()
+        #expect(!String(decoding: data, as: UTF8.self).contains("\\u0000"))
+    }
+}

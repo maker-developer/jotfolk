@@ -1,4 +1,5 @@
 import SwiftUI
+import JotfolkCore
 import SwiftData
 import JotfolkData
 import JotfolkDesign
@@ -31,11 +32,32 @@ struct SidebarView: View {
     @State private var renaming: Page?
     @State private var renameDraft = ""
     @State private var moving: Page?
+    @State private var showsAccount = false
+    @AppStorage("account.name") private var accountName = ""
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
+    /// On iPhone rows sit on paper cards; the sidebar keeps the system's own look.
+    private var rowBackground: Color? { mode == .tab ? Theme.paper : nil }
+
+    /// Section titles as written over a short stroke of Pages' sky, like the Pages tab on iPhone.
+    /// The sidebar still folds a section away from its title.
+    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
+        InkSectionLabel(title, paint: .sky)
+    }
+
+    /// The pages others shared with this account, shown apart from its own.
+    private var sharedRoots: Set<UUID> { AccountSpaces.shared.current?.sync.sharedWithMeRoots ?? [] }
+
     private var rootPages: [Page] {
-        roots.filter { $0.kind != .row }.sorted(by: Page.siblingOrder)
+        let shared = sharedRoots
+        return roots.filter { $0.kind != .row && !shared.contains($0.uuid) }.sorted(by: Page.siblingOrder)
+    }
+
+    private var sharedPages: [Page] {
+        let shared = sharedRoots
+        guard !shared.isEmpty else { return [] }
+        return livePages.filter { shared.contains($0.uuid) }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 
     private var searchResults: [Page] {
@@ -56,7 +78,7 @@ struct SidebarView: View {
                 switch item {
                 case .page(let id): appModel.show(.page(id))
                 case .trash: appModel.show(.trash)
-                case .home, .today, .marketplace, nil: break
+                case .home, .today, nil: break
                 }
             })
         }
@@ -67,18 +89,47 @@ struct SidebarView: View {
         case .sidebar:
             list
                 .listStyle(.sidebar)
-                .searchable(text: $searchText, placement: .sidebar, prompt: Text("Search"))
-                .navigationTitle("Jotfolk")
-                .safeAreaInset(edge: .bottom) {
-                    StorageStatus()
+                .jfGroupedBackground()
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    SidebarSearchField(text: $searchText)
+                        .padding(.horizontal, Theme.Space.m)
+                        .padding(.bottom, Theme.Space.s)
                 }
+                // The account, at the foot of the sidebar.
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    accountButton
+                }
+                .sheet(isPresented: $showsAccount) {
+                    AccountView().presentationBackground(Theme.page)
+                }
+                .onChange(of: appModel.selection) { showsAccount = false }
+                .navigationTitle("Jotfolk")
         case .tab:
-            list
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .background(Theme.page)
-                .navigationTitle("Pages")
+            // The iPhone Pages tab has its own screen, in Home's style (`PagesView`).
+            PagesView()
         }
+    }
+
+    private var accountButton: some View {
+        Button {
+            showsAccount = true
+        } label: {
+            HStack(spacing: Theme.Space.s) {
+                AccountAvatar(name: accountName, size: 28)
+                Text(accountName.isEmpty ? String(localized: "Account") : accountName)
+                    .font(.jfBody)
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Theme.Space.s)
+            .padding(.vertical, Theme.Space.xs + 2)
+            .contentShape(.rect(cornerRadius: Theme.Radius.control))
+        }
+        .buttonStyle(.pressableRow)
+        .padding(.horizontal, Theme.Space.s)
+        .padding(.vertical, Theme.Space.s)
+        .accessibilityLabel(Text("Account"))
     }
 
     private var list: some View {
@@ -86,54 +137,85 @@ struct SidebarView: View {
             if searchText.isEmpty {
                 if mode == .sidebar {
                     Section {
+                        // The open place shows its icon painted, like the open tab on iPhone.
                         Label {
                             Text("Home")
                         } icon: {
-                            GlyphIcon(.home, size: 18).foregroundStyle(Theme.graphite)
+                            SidebarInkIcon(paint: .honey, isOpen: appModel.selection == .home) {
+                                GlyphIcon(.home, size: Theme.Icon.m)
+                            }
                         }
                         .tag(SidebarItem.home)
                         Label {
                             Text("Today")
                         } icon: {
-                            GlyphIcon(.calendarCheck, size: 18).foregroundStyle(Theme.graphite)
+                            SidebarInkIcon(paint: .sage, isOpen: appModel.selection == .today) {
+                                GlyphIcon(.calendarCheck, size: Theme.Icon.m)
+                            }
                         }
                         .tag(SidebarItem.today)
-                        Label {
-                            Text("Marketplace")
-                        } icon: {
-                            GlyphIcon(.store, size: 18).foregroundStyle(Theme.graphite)
+                        // Jot opens beside whatever is selected, so it doesn't take the selection.
+                        Button {
+                            withAnimation(Theme.Motion.standard) { appModel.toggleJot() }
+                        } label: {
+                            Label {
+                                HStack {
+                                    Text("Assistant")
+                                    Spacer(minLength: Theme.Space.s)
+                                    Text(verbatim: "⌘J")
+                                        .font(.jfLabel)
+                                        .foregroundStyle(Theme.graphite)
+                                }
+                            } icon: {
+                                SidebarInkIcon(paint: .peach, isOpen: appModel.isAssistantPresented) {
+                                    AssistantMark.colorIcon(size: Theme.Icon.m)
+                                }
+                            }
                         }
-                        .tag(SidebarItem.marketplace)
+                        .buttonStyle(.plain)
+                        .accessibilityValue(appModel.isAssistantPresented ? Text("Panel Open") : Text(verbatim: ""))
                     }
                 }
 
                 if !favorites.isEmpty {
-                    Section("Favorites") {
+                    Section {
                         ForEach(favorites) { page in
                             PageRowLabel(page: page)
                                 .tag(SidebarItem.page(page.uuid))
                                 .contextMenu { PageMenuItems(page: page, actions: actions) }
+                                .listRowBackground(rowBackground)
                         }
+                    } header: {
+                        sectionTitle("Favorites")
                     }
                 }
 
                 Section {
                     PageTree(pages: rootPages, actions: actions)
+                        .listRowBackground(rowBackground)
                 } header: {
                     HStack {
-                        Text("Pages")
+                        sectionTitle("Pages")
                         Spacer()
                         if mode == .sidebar {
                         Button {
                             createPage(parent: nil)
                         } label: {
-                            GlyphIcon(.plus, size: 16)
+                            InkPlusMark(size: Theme.Icon.m, weight: GlyphStroke.weight)
                         }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Theme.graphite)
+                        .buttonStyle(.pressable)
                         .help(Text("New Page"))
                         .accessibilityLabel(Text("New Page"))
                         }
+                    }
+                }
+
+                if !sharedPages.isEmpty {
+                    Section {
+                        PageTree(pages: sharedPages, actions: actions)
+                            .listRowBackground(rowBackground)
+                    } header: {
+                        sectionTitle("Shared with Me")
                     }
                 }
 
@@ -141,34 +223,33 @@ struct SidebarView: View {
                     Label {
                         Text("Trash")
                     } icon: {
-                        GlyphIcon(.trash, size: 18).foregroundStyle(Theme.graphite)
+                        GlyphIcon(.trash, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
                     }
                     .tag(SidebarItem.trash)
-                } footer: {
-                    if mode == .tab {
-                        StorageStatus(mode: .tab)
-                            .padding(.top, Theme.Space.l)
-                    }
+                    .listRowBackground(rowBackground)
                 }
             } else {
-                Section("Results") {
+                Section {
                     if searchResults.isEmpty {
                         Text("No results")
                             .foregroundStyle(Theme.graphite)
+                            .listRowBackground(rowBackground)
                     }
                     ForEach(searchResults) { page in
                         PageRowLabel(page: page, showsPath: true)
                             .tag(SidebarItem.page(page.uuid))
                     }
+                    .listRowBackground(rowBackground)
+                } header: {
+                    sectionTitle("Results")
                 }
             }
         }
+        .pullToSync()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button {
+                InkPlusButton(title: "New Page") {
                     createPage(parent: nil)
-                } label: {
-                    Label("New Page", glyph: .plus)
                 }
             }
         }
@@ -196,6 +277,10 @@ struct SidebarView: View {
             },
             toggleFavorite: { repository.setFavorite($0, !$0.isFavorite) },
             move: { moving = $0 },
+            duplicate: { page in
+                let copy = repository.duplicate(page, title: String(localized: "\(page.displayTitle) (copy)"))
+                appModel.open(copy)
+            },
             trash: trash
         )
     }
@@ -226,6 +311,7 @@ struct PageActions {
     var rename: (Page) -> Void
     var toggleFavorite: (Page) -> Void
     var move: (Page) -> Void
+    var duplicate: (Page) -> Void
     var trash: (Page) -> Void
 }
 
@@ -234,33 +320,94 @@ struct PageMenuItems: View {
     let page: Page
     let actions: PageActions
 
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
+
+    /// The shared page it's in, if any.
+    private var share: ShareInfo? { AccountSpaces.shared.current?.sync.share(of: page) }
+
     var body: some View {
-        Button { actions.newSubpage(page) } label: { Label("New Subpage", glyph: .plus) }
-        Button { actions.rename(page) } label: { Label("Rename…", glyph: .pencil) }
-        Button { actions.toggleFavorite(page) } label: {
-            Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
+        let share = share
+        let canEdit = share?.role.canEdit ?? true
+        // The top of a page someone shared with this account stays where its owner put it.
+        let isSharedRoot = share.map { !$0.isMine && $0.rootPage == page.uuid } ?? false
+        if supportsMultipleWindows {
+            Button { openWindow(value: WindowTarget(pageID: page.uuid)) } label: {
+                Label("Open in New Window", systemImage: "macwindow.badge.plus")
+            }
+            Divider()
         }
-        Button { actions.move(page) } label: { Label("Move To…", glyph: .arrowRight) }
-        Divider()
-        Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", glyph: .trash) }
+        if canEdit {
+            Button { actions.newSubpage(page) } label: { Label("New Subpage", systemImage: "plus") }
+            Button { actions.rename(page) } label: { Label("Rename…", systemImage: "pencil") }
+        }
+        if !isSharedRoot {
+            Button { actions.toggleFavorite(page) } label: {
+                Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: page.isFavorite ? "star.slash" : "star")
+            }
+        }
+        if page.kind == .document, canEdit {
+            Button { actions.duplicate(page) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
+        }
+        if canEdit, !isSharedRoot {
+            Button { actions.move(page) } label: { Label("Move To…", systemImage: "folder") }
+            Divider()
+            Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", systemImage: "trash") }
+        }
     }
 }
 
-/// Where the data lives. Shows iCloud status once sync is turned on.
-private struct StorageStatus: View {
-    var mode: SidebarView.Mode = .sidebar
+/// A place's icon in the sidebar: gray at rest; when it is open, ink lines on a patch of its
+/// paint that blooms in, as the tab bar paints its open tab.
+private struct SidebarInkIcon<Icon: View>: View {
+    let paint: InkPaint
+    let isOpen: Bool
+    @ViewBuilder let icon: Icon
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        icon
+            .foregroundStyle(isOpen ? Theme.ink : Theme.graphite)
+            .background {
+                if isOpen {
+                    ZStack {
+                        InkBlob(variant: 1).fill(paint.fill.opacity(0.92))
+                        InkBlob(variant: 1).stroke(paint.rim.opacity(0.55), lineWidth: 0.8)
+                    }
+                    .frame(width: Theme.Icon.m * 0.8, height: Theme.Icon.m * 0.72)
+                    .offset(x: Theme.Icon.m * 0.03, y: Theme.Icon.m * 0.08)
+                    .transition(.scale(scale: 0.3).combined(with: .opacity))
+                }
+            }
+            .animation(reduceMotion ? nil : Theme.Motion.lively, value: isOpen)
+    }
+}
+
+/// The sidebar's search field, with the Glyphfolk magnifier (the system's search field
+/// brings its own icons).
+private struct SidebarSearchField: View {
+    @Binding var text: String
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         HStack(spacing: Theme.Space.s) {
-            Circle()
-                .fill(Color(red: 0.19, green: 0.64, blue: 0.42))
-                .frame(width: 7, height: 7)
-            Text("Saved on this device")
-                .font(.caption)
+            GlyphIcon(.searchSoft, size: Theme.Icon.m)
                 .foregroundStyle(Theme.graphite)
-            Spacer()
+            TextField("Search", text: $text)
+                .textFieldStyle(.plain)
+                .focused($isFocused)
+                .submitLabel(.search)
+                #if os(iOS)
+                .autocorrectionDisabled()
+                #endif
         }
-        .padding(.horizontal, mode == .sidebar ? Theme.Space.l : 0)
-        .padding(.vertical, Theme.Space.s)
+        .padding(.horizontal, Theme.Space.m)
+        .frame(height: 36)
+        .jfWell(radius: Theme.Radius.control)
+        #if os(macOS)
+        .onExitCommand { text = "" }
+        #endif
     }
 }
+

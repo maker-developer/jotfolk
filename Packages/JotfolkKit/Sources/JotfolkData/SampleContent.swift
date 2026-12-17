@@ -19,6 +19,14 @@ public enum SampleContent {
     static let repeatsKey = "jotfolk.didSeedSamples.repeats.v1"
     static let canvasKey = "jotfolk.didSeedSamples.canvas.v1"
     static let assistantKey = "jotfolk.didSeedSamples.assistant.v1"
+    static let studyPlanKey = "jotfolk.didSeedSamples.studyPlan.v1"
+    static let groupsKey = "jotfolk.didSeedSamples.groups.v1"
+    static let roadmapKey = "jotfolk.didSeedSamples.roadmap.v1"
+    static let templatesKey = "jotfolk.didSeedSamples.templates.v1"
+    static let chartsKey = "jotfolk.didSeedSamples.charts.v1"
+    static let peopleKey = "jotfolk.didSeedSamples.people.v1"
+    static let formsKey = "jotfolk.didSeedSamples.forms.v1"
+    static let macGuideKey = "jotfolk.didSeedSamples.macGuide.v1"
 
     enum IDs {
         static let start = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000101")!
@@ -31,12 +39,21 @@ public enum SampleContent {
         static let repeats = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000108")!
         static let handNotes = UUID(uuidString: "6A0F0C1E-0000-4000-8000-000000000109")!
         static let assistant = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010A")!
+        static let studyPlan = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010B")!
+        static let roadmap = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010C")!
+        static let macGuide = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010D")!
+        static let project = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010E")!
+        static let webProject = UUID(uuidString: "6A0F0C1E-0000-4000-8000-00000000010F")!
+
+        /// Every sample that starts a tree of pages.
+        static let all = [start, medicine, work, week, classTasks, launchTasks, reminders, repeats, handNotes, assistant, studyPlan, roadmap]
     }
 
     /// Creates the sample pages once per install, then any add-on samples this install
     /// hasn't received yet.
     @MainActor
-    public static func seedIfNeeded(in context: ModelContext, defaults: UserDefaults = .standard) {
+    /// `me`: the signed-in account (id and name), so the samples can assign it tasks.
+    public static func seedIfNeeded(in context: ModelContext, defaults: UserDefaults = .standard, me: (id: String, name: String)? = nil) {
         let repository = PageRepository(context: context)
         var changed = false
         if !defaults.bool(forKey: seededKey) {
@@ -82,7 +99,158 @@ public enum SampleContent {
             defaults.set(true, forKey: assistantKey)
             changed = true
         }
+        if !defaults.bool(forKey: studyPlanKey) {
+            if repository.page(with: IDs.studyPlan) == nil {
+                seedStudyPlan(using: repository, today: .now)
+            }
+            defaults.set(true, forKey: studyPlanKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: groupsKey) {
+            seedGroups(using: repository)
+            defaults.set(true, forKey: groupsKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: roadmapKey) {
+            if repository.page(with: IDs.roadmap) == nil {
+                seedRoadmap(using: repository, today: .now, me: me)
+                defaults.set(true, forKey: peopleKey)
+            }
+            defaults.set(true, forKey: roadmapKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: peopleKey) {
+            seedPeople(using: repository, me: me)
+            defaults.set(true, forKey: peopleKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: templatesKey) {
+            seedTemplates(using: repository)
+            defaults.set(true, forKey: templatesKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: chartsKey) {
+            seedCharts(using: repository)
+            defaults.set(true, forKey: chartsKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: formsKey) {
+            seedForms(using: repository, today: .now)
+            defaults.set(true, forKey: formsKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: macGuideKey) {
+            if repository.page(with: IDs.macGuide) == nil {
+                seedMacGuide(using: repository)
+            }
+            defaults.set(true, forKey: macGuideKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: projectKey) {
+            if repository.page(with: IDs.project) == nil {
+                seedProject(using: repository)
+            }
+            defaults.set(true, forKey: projectKey)
+            changed = true
+        }
+        if !defaults.bool(forKey: webProjectKey) {
+            if repository.page(with: IDs.webProject) == nil {
+                seedWebProject(using: repository)
+            }
+            defaults.set(true, forKey: webProjectKey)
+            changed = true
+        }
         if changed { try? context.save() }
+    }
+
+    /// Every keyboard shortcut and window trick of the Mac (most work on an iPad with a
+    /// keyboard too), as a page to keep open while learning them.
+    @MainActor
+    static func seedMacGuide(using repository: PageRepository) {
+        let page = repository.createPage(title: "Jotfolk en tu Mac", icon: "command", uuid: IDs.macGuide)
+        let w = Writer(page: page, repository: repository)
+        w.add(.callout, "Pulsa ⌘K en cualquier momento y escribe: saltas a cualquier página sin tocar el ratón.", marks: [("⌘K", .bold)])
+
+        w.add(.heading2, "Moverte rápido")
+        w.add(.bulleted, "⌘K — Abrir rápido: busca páginas, ve a Inicio u Hoy, o crea una página con lo que escribiste.", marks: [("⌘K", .bold)])
+        w.add(.bulleted, "⌘[ y ⌘] — atrás y adelante por las páginas que has visto, como en Safari.", marks: [("⌘[ y ⌘]", .bold)])
+        w.add(.bulleted, "⌘1 Inicio · ⌘2 Hoy · ⌘3 Papelera · ⌘J asistente", marks: [("⌘1", .bold), ("⌘2", .bold), ("⌘3", .bold), ("⌘J", .bold)])
+        w.add(.bulleted, "⌃⌘S — mostrar u ocultar la barra lateral.", marks: [("⌃⌘S", .bold)])
+
+        w.add(.heading2, "Ventanas")
+        w.add(.bulleted, "⌥⌘N — ventana nueva, con su propia navegación.", marks: [("⌥⌘N", .bold)])
+        w.add(.bulleted, "⌥⌘O — abre la página que estás viendo en otra ventana. También desde el clic derecho de cualquier página: Abrir en ventana nueva.", marks: [("⌥⌘O", .bold), ("Abrir en ventana nueva", .bold)])
+        w.add(.bulleted, "En Abrir rápido, ⌘↩ abre el resultado en una ventana nueva.", marks: [("⌘↩", .bold)])
+        w.add(.bulleted, "Ventana › Fusionar todas las ventanas las junta en pestañas.", marks: [("Fusionar todas las ventanas", .bold)])
+        w.add(.bulleted, "⌘, — Ajustes de Jotfolk.", marks: [("⌘,", .bold)])
+
+        w.add(.heading2, "Escribir")
+        w.add(.bulleted, "Tab y ⇧Tab — meter o sacar una línea, como en una lista.", marks: [("Tab y ⇧Tab", .bold)])
+        w.add(.bulleted, "⌘B negrita · ⌘I cursiva · ⇧⌘H resaltar · ⇧⌘X tachar", marks: [("⌘B", .bold), ("⌘I", .bold), ("⇧⌘H", .bold), ("⇧⌘X", .bold)])
+        w.add(.bulleted, "⌥⌘0 a ⌥⌘9 — convertir el bloque: texto, títulos, tarea, lista, desplegable, código, cita.", marks: [("⌥⌘0 a ⌥⌘9", .bold)])
+        w.add(.bulleted, "⇧⌘↑ y ⇧⌘↓ — subir o bajar el bloque. ⌘D lo duplica.", marks: [("⇧⌘↑ y ⇧⌘↓", .bold), ("⌘D", .bold)])
+        w.add(.bulleted, "⌘F buscar · ⌥⌘F buscar y reemplazar", marks: [("⌘F", .bold), ("⌥⌘F", .bold)])
+
+        w.add(.heading2, "Prueba ahora")
+        w.add(.todo, "Pulsa ⌘K, escribe «plan» y pulsa ↩")
+        w.add(.todo, "Vuelve aquí con ⌘[")
+        w.add(.todo, "Abre esta página en otra ventana con ⌥⌘O")
+    }
+
+    /// A form: days off a team asks for, under "Trabajo". Its first view is the form; the
+    /// answers land in the table, where the team sets their status.
+    @MainActor
+    static func seedForms(using repository: PageRepository, today: Date, calendar: Calendar = .current) {
+        guard let work = repository.page(with: IDs.work), work.trashedAt == nil,
+              !repository.databasePages().contains(where: { $0.title == "Solicitudes de días libres" }) else { return }
+        let names = DatabaseNames(
+            status: "Estado", notStarted: "Pendiente", inProgress: "En revisión", done: "Aprobada",
+            date: "Desde", table: "Solicitudes", board: "Por estado"
+        )
+        let page = repository.createDatabase(title: "Solicitudes de días libres", parent: work, names: names)
+        guard let database = page.database,
+              let status = database.orderedProperties.first(where: { $0.type == .status }),
+              let from = database.orderedProperties.first(where: { $0.type == .date }) else { return }
+        let to = repository.addProperty("Hasta", type: .date, to: database)
+        let kind = repository.addProperty("Motivo", type: .select, to: database)
+        kind.settings = PropertyConfig(options: [
+            PropertyOption(id: "sample-vacation", name: "Vacaciones", color: .green),
+            PropertyOption(id: "sample-personal", name: "Asuntos propios", color: .blue),
+            PropertyOption(id: "sample-medical", name: "Médico", color: .orange),
+        ])
+        let notes = repository.addProperty("Comentarios", type: .text, to: database)
+        let told = repository.addProperty("He avisado a mi equipo", type: .checkbox, to: database)
+
+        let form = repository.addView("Pedir días", type: .form, to: database)
+        form.sortKey = FractionalIndex.key(before: database.orderedViews.first?.sortKey)
+        var config = form.settings
+        config.formTitleQuestion = "Tu nombre"
+        config.formDescription = "Cuéntanos qué días necesitas. Te responderemos en un par de días."
+        config.formRequired = [DatabaseField.title, from.uuid, to.uuid, kind.uuid]
+        repository.setSettings(config, of: form)
+
+        func day(_ offset: Int) -> Date {
+            calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: today)) ?? today
+        }
+        let options = status.settings.options
+        let pending = options.first { $0.group == .toDo }?.id
+        let approved = options.first { $0.group == .done }?.id
+        let answers: [(String, Int, Int, String, String, Bool, String?)] = [
+            ("Lucía", 14, 18, "sample-vacation", "Viaje familiar, ya tengo los billetes.", true, approved),
+            ("Marcos", 3, 3, "sample-medical", "", true, pending),
+        ]
+        for (name, start, end, reason, comment, didTell, state) in answers {
+            var values: [UUID: CellValue] = [
+                from.uuid: CellValue(date: day(start)),
+                to.uuid: CellValue(date: day(end)),
+                kind.uuid: CellValue(optionIDs: [reason]),
+                told.uuid: CellValue(bool: didTell),
+            ]
+            if !comment.isEmpty { values[notes.uuid] = CellValue(text: comment) }
+            if let state { values[status.uuid] = CellValue(optionIDs: [state]) }
+            repository.addRow(to: database, title: name, values: values)
+        }
+        Writer(page: work, repository: repository).link(page)
     }
 
     @MainActor
@@ -122,7 +290,7 @@ public enum SampleContent {
 
         w.add(.heading2, "Atajos al escribir")
         w.add(.paragraph, "Escríbelos al empezar una línea:")
-        w.add(.code, "#  Título      ##  Subtítulo   ###  Apartado\n-  Lista       1.  Numerada    []  Tarea\n>  Pregunta desplegable        \"  Cita\n!  Destacado   ---  Separador  ```  Código")
+        repository.setCodeLanguage(w.add(.code, "#  Título      ##  Subtítulo   ###  Apartado\n-  Lista       1.  Numerada    []  Tarea\n>  Pregunta desplegable        \"  Cita\n!  Destacado   ---  Separador  ```  Código"), .plain)
 
         w.add(.heading2, "La barra de cristal")
         w.add(.paragraph, "Aparece sobre el teclado mientras escribes:")
@@ -229,7 +397,9 @@ public enum SampleContent {
         w.task("Repasar las tarjetas de Bioquímica", due: day(1), remind: .morning)
         w.task("Llamar al médico para pedir la cita", due: day(2), remind: .afternoon)
         w.task("Sacar la basura", due: day(3), remind: ReminderTime(hour: 20))
+        w.task("Ir al gimnasio antes de clase", due: day(1), remind: ReminderTime(hour: 6, minute: 30), alarm: true)
         w.add(.paragraph, "Para ponerle un recordatorio a otra tarea, elige Recordatorio en el menú … o toca su fecha.", marks: [("Recordatorio", .bold)])
+        w.add(.paragraph, "La del gimnasio suena como una alarma, aunque el iPhone esté en silencio. En Recordatorio, elige Sonar como alarma.", marks: [("Sonar como alarma", .bold)])
     }
 
     // MARK: - Repeats
@@ -289,28 +459,324 @@ public enum SampleContent {
 
     // MARK: - Assistant
 
-    /// A short guide to Jot, the assistant: where it is and what to ask it.
+    /// A short guide to the assistant: where it is and what to ask it.
     @MainActor
     static func seedAssistant(using repository: PageRepository) {
-        let page = repository.createPage(title: "Conoce a Jot", icon: "sparkle", uuid: IDs.assistant)
+        let page = repository.createPage(title: "Tu asistente", icon: "message", uuid: IDs.assistant)
         repository.setFavorite(page, true)
 
         let w = Writer(page: page, repository: repository)
-        w.add(.callout, "Jot es el asistente de Jotfolk. Busca en tus páginas, crea tareas con fecha y aviso, y prepara resúmenes o preguntas de repaso. Todo lo que crea sale en una tarjeta con Deshacer.", marks: [("Deshacer", .bold)])
+        w.add(.callout, "El asistente busca en tus páginas, crea tareas con fecha y aviso, y prepara resúmenes o preguntas de repaso. Todo lo que crea sale en una tarjeta con Deshacer.", marks: [("Deshacer", .bold)])
         w.add(.heading2, "Dónde está")
-        w.add(.bulleted, "En el iPhone: la barra Pregúntale a Jot, encima de las pestañas.", marks: [("Pregúntale a Jot", .bold)])
-        w.add(.bulleted, "Dentro de una página: el botón ✦ de arriba. Jot sabe qué página tienes abierta.")
-        w.add(.bulleted, "En el iPad y el Mac: ✦ abre Jot en un panel al lado. En el Mac, también con ⌘J.")
+        w.add(.bulleted, "En el iPhone: el bombillo de la barra de abajo.", marks: [("el bombillo", .bold)])
+        w.add(.bulleted, "Con una página abierta, el asistente sabe cuál es y puede trabajar sobre ella.")
+        w.add(.bulleted, "En el iPad y el Mac: se abre en un panel al lado. En el Mac, también con ⌘J.", marks: [("⌘J", .bold)])
         w.add(.heading2, "Pruébalo con estas frases")
         w.add(.bulleted, "¿Qué tengo para hoy?")
         w.add(.bulleted, "Ponme repasar Krebs el jueves a las 9")
         w.add(.bulleted, "Abre «Tema 3 · Ciclo cardíaco» y hazme preguntas de repaso")
         w.add(.bulleted, "Resume esta página (con una página abierta)")
-        w.add(.heading2, "La clave: Gemini, Groq, OpenRouter o Cloudflare")
-        w.add(.paragraph, "Para probarlo, abre Jot › … › Ajustes de Jot, elige un servicio y pega su clave. Se guarda en el llavero de este dispositivo, nunca en el código ni en el repositorio. En la versión para todos, Jot hablará con un servidor de Jotfolk y nadie necesitará clave.", marks: [("Ajustes de Jot", .bold)])
-        w.add(.bulleted, "Cloudflare pide dos cosas: un token de Workers AI y el ID de tu cuenta. Los dos están en Workers AI › Use REST API.", marks: [("Cloudflare", .bold)])
-        w.add(.bulleted, "Su plan gratis da 10.000 Neurons al día. Con GLM 4.7 Flash, el modelo de Jot ahí, alcanzan para unas cien preguntas, según lo largas que sean. Se renuevan a medianoche UTC.")
-        w.add(.paragraph, "Jot no escribe por su cuenta: solo responde a lo que le pides.")
+        w.add(.heading2, "Pégale un enlace")
+        w.add(.paragraph, "Pega la dirección de una web, un artículo, un PDF o un vídeo de YouTube y pídele que lo resuma, que te pregunte sobre él o que lo guarde. Lo lee el propio iPhone.", marks: [("lo guarde", .bold)])
+        w.add(.bulleted, "Resúmeme este artículo: (pega el enlace)")
+        w.add(.bulleted, "Guárdalo en mis notas")
+        w.add(.paragraph, "Al guardarlo, el texto se copia tal cual y arriba queda una tarjeta como esta. Tócala para abrir la web; mantenla pulsada para copiar o compartir el enlace.")
+        let card = w.add(.bookmark)
+        card.bookmark = Bookmark(
+            url: "https://medlineplus.gov/spanish/ency/article/000010.htm",
+            title: "Reanimación cardiopulmonar (RCP)",
+            site: "MedlinePlus",
+            summary: "Qué es la RCP, cuándo hacerla y los pasos en adultos, niños y bebés."
+        )
+        w.add(.heading2, "Háblale")
+        w.add(.paragraph, "Toca el micrófono y manda una nota de voz. Con tu clave de OpenAI, al tocar la flecha la IA la transcribe, con puntuación y en cualquier idioma, y el asistente te responde.", marks: [("nota de voz", .bold)])
+        w.add(.bulleted, "Una nota muy larga, como una clase, le llega como transcripción y la lee por partes.")
+        w.add(.heading2, "Cómo te avisa de lo que hace")
+        w.add(.bulleted, "El bombillo se enciende en la barra de abajo mientras tienes abierto el asistente.")
+        w.add(.bulleted, "Mientras piensa, el borde de la caja de escribir brilla con sus colores. Cada paso que da (leer, buscar, crear) aparece en la respuesta.")
+        w.add(.paragraph, "El asistente no escribe por su cuenta: solo responde a lo que le pides.")
+    }
+
+    // MARK: - Study plan
+
+    /// Two related databases that show formulas, a relation, rollups and IDs: subjects with
+    /// their exam, the topics of each, how much is done and how many days are left.
+    @MainActor
+    static func seedStudyPlan(using repository: PageRepository, today: Date, calendar: Calendar = .current) {
+        let page = repository.createPage(title: "Plan de estudio", icon: "target", uuid: IDs.studyPlan)
+        repository.setFavorite(page, true)
+        let names = DatabaseNames(
+            status: "Estado", notStarted: "Sin empezar", inProgress: "En curso", done: "Hecho",
+            date: "Examen", table: "Tabla", board: "Tablero"
+        )
+
+        let w = Writer(page: page, repository: repository)
+        w.add(.callout, "Las asignaturas leen sus temas: el progreso, las horas y los días al examen se calculan solos. Marca un tema como Hecho y mira cómo cambia su asignatura.", marks: [("Hecho", .bold)])
+        w.add(.paragraph, "Toca el nombre de una columna › Editar fórmula para ver cómo está hecha.", marks: [("Editar fórmula", .bold)])
+
+        // Topics.
+        w.add(.heading2, "Temas")
+        let (_, topicsPage) = repository.insertDatabase(in: page, after: page.orderedBlocks.last, names: names)
+        repository.rename(topicsPage, to: "Temas")
+        guard let topics = topicsPage.database, let topicStatus = topics.orderedProperties.first(where: { $0.type == .status }) else { return }
+        for property in topics.orderedProperties where property.type == .date { repository.deleteProperty(property) }
+        let id = repository.addProperty("ID", type: .uniqueID, to: topics)
+        repository.setIDPrefix("TEMA", of: id)
+        let hours = repository.addProperty("Horas", type: .number, to: topics)
+        let options = topicStatus.settings.options
+        func status(_ group: StatusGroup) -> CellValue {
+            CellValue(optionIDs: options.first { $0.group == group }.map { [$0.id] } ?? [])
+        }
+        func topic(_ title: String, _ group: StatusGroup, _ time: Double) -> Page {
+            repository.addRow(to: topics, title: title, values: [topicStatus.uuid: status(group), hours.uuid: CellValue(number: time)])
+        }
+        let physiology = [
+            topic("Ciclo cardíaco", .done, 6), topic("Potencial de acción", .inProgress, 4), topic("Regulación de la presión", .toDo, 5),
+        ]
+        let anatomy = [topic("Miembro superior", .done, 8), topic("Miembro inferior", .inProgress, 7)]
+        let biochemistry = [topic("Ciclo de Krebs", .done, 3), topic("Glucólisis", .toDo, 3), topic("β-oxidación", .toDo, 4)]
+
+        // Subjects.
+        w.add(.heading2, "Asignaturas")
+        let (_, subjectsPage) = repository.insertDatabase(in: page, after: page.orderedBlocks.last, names: names)
+        repository.rename(subjectsPage, to: "Asignaturas")
+        guard let subjects = subjectsPage.database, let exam = subjects.orderedProperties.first(where: { $0.type == .date }) else { return }
+        for property in subjects.orderedProperties where property.type == .status { repository.deleteProperty(property) }
+        // A board needs a status; the subjects only need the table.
+        for view in subjects.orderedViews where view.type == .board { repository.deleteView(view) }
+        let related = repository.addRelation("Temas", to: subjects, target: topicsPage)
+        let progress = repository.addProperty("Progreso", type: .rollup, to: subjects)
+        repository.setRollup(RollupConfig(relation: related.uuid, property: topicStatus.uuid, function: .percentDone), of: progress)
+        let studyHours = repository.addProperty("Horas", type: .rollup, to: subjects)
+        repository.setRollup(RollupConfig(relation: related.uuid, property: hours.uuid, function: .sum), of: studyHours)
+        let days = repository.addProperty("Días al examen", type: .formula, to: subjects)
+        repository.setFormula("dateBetween(prop(\"Examen\"), today(), \"days\")", of: days)
+        let advice = repository.addProperty("Ritmo", type: .formula, to: subjects)
+        repository.setFormula(
+            "if(empty(prop(\"Examen\")), \"\", if(prop(\"Días al examen\") <= 7 and prop(\"Progreso\") < 80, \"Repasar ya\", \"En marcha\"))",
+            of: advice
+        )
+        func day(_ offset: Int) -> Date {
+            calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: today)) ?? today
+        }
+        for (title, offset, rows) in [("Fisiología", 12, physiology), ("Anatomía", 5, anatomy), ("Bioquímica", 26, biochemistry)] {
+            repository.addRow(to: subjects, title: title, values: [
+                exam.uuid: CellValue(date: day(offset)),
+                related.uuid: CellValue(related: rows.map(\.uuid)),
+            ])
+        }
+        // The exams on a month, so the calendar view has something to show.
+        repository.addView("Exámenes", type: .calendar, to: subjects)
+    }
+
+    /// A work project's roadmap: tasks with date ranges, shown first as a timeline.
+    @MainActor
+    static func seedRoadmap(using repository: PageRepository, today: Date, calendar: Calendar = .current, me: (id: String, name: String)? = nil) {
+        let page = repository.createPage(title: "Hoja de ruta · Rediseño web", icon: "chart-gantt", uuid: IDs.roadmap)
+        let names = DatabaseNames(
+            status: "Estado", notStarted: "Sin empezar", inProgress: "En curso", done: "Hecho",
+            date: "Fechas", table: "Tabla", board: "Tablero"
+        )
+        let w = Writer(page: page, repository: repository)
+        w.add(.callout, "Mantén pulsada una barra y arrástrala para moverla; tira de su borde derecho para cambiar cuándo termina.", marks: [("Mantén pulsada", .bold)])
+        let (_, tasksPage) = repository.insertDatabase(in: page, after: page.orderedBlocks.last, names: names)
+        repository.rename(tasksPage, to: "Tareas")
+        guard let tasks = tasksPage.database,
+              let status = tasks.orderedProperties.first(where: { $0.type == .status }),
+              let dates = tasks.orderedProperties.first(where: { $0.type == .date }) else { return }
+        let owner = repository.addProperty("Responsable", type: .person, to: tasks)
+        let timeline = repository.addView("Cronograma", type: .timeline, to: tasks)
+        timeline.sortKey = FractionalIndex.key(before: tasks.orderedViews.first?.sortKey)
+        var config = timeline.settings
+        config.timelineScale = .month
+        timeline.settings = config
+
+        let options = status.settings.options
+        func day(_ offset: Int) -> Date {
+            calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: today)) ?? today
+        }
+        let rows: [(String, Int, Int?, StatusGroup, String)] = [
+            ("Entrevistas con usuarios", -12, -6, .done, "Lucía"),
+            ("Arquitectura de la información", -5, 1, .inProgress, "Marcos"),
+            ("Diseño visual", 0, 9, .inProgress, "Lucía"),
+            ("Prototipo navegable", 6, 12, .toDo, "Marcos"),
+            ("Pruebas con usuarios", 13, 17, .toDo, "Ana"),
+            ("Lanzamiento", 21, nil, .toDo, "Equipo"),
+        ]
+        let people = samplePeople(me: me)
+        repository.addPeople(people.map { ($0.id, $0.name) }, to: owner)
+        for (title, start, end, group, person) in rows {
+            repository.addRow(to: tasks, title: title, values: [
+                status.uuid: CellValue(optionIDs: options.first { $0.group == group }.map { [$0.id] } ?? []),
+                dates.uuid: CellValue(date: day(start), dateEnd: end.map(day)),
+                owner.uuid: CellValue(optionIDs: people.filter { $0.sample == person }.map(\.id)),
+            ])
+        }
+        addMineView(to: tasks, owner: owner, repository: repository)
+    }
+
+    /// The roadmap's people: three teammates, and the account itself in place of "Equipo"
+    /// (so "Mine" has something to show).
+    @MainActor
+    private static func samplePeople(me: (id: String, name: String)?) -> [(sample: String, id: String, name: String)] {
+        let mine = me.map { (id: People.id($0.id), name: $0.name.trimmingCharacters(in: .whitespaces)) }
+        return [
+            ("Lucía", "sample-lucia", "Lucía"),
+            ("Marcos", "sample-marcos", "Marcos"),
+            ("Ana", "sample-ana", "Ana"),
+            ("Equipo", mine?.id ?? "sample-me", (mine?.name).flatMap { $0.isEmpty ? nil : $0 } ?? "Tú"),
+        ]
+    }
+
+    /// A list of the rows assigned to whoever looks at it.
+    @MainActor
+    private static func addMineView(to tasks: Database, owner: PropertyDefinition, repository: PageRepository) {
+        let mine = repository.addView("Mis tareas", type: .list, to: tasks)
+        var config = mine.settings
+        var filter = ViewFilter(property: owner.uuid, op: .contains)
+        filter.optionID = People.me
+        config.filters = [filter]
+        mine.settings = config
+    }
+
+    /// Installs that have the roadmap from before people: its "Responsable" becomes a person
+    /// property, but only while it still holds the sample's names (never someone's own words).
+    @MainActor
+    static func seedPeople(using repository: PageRepository, me: (id: String, name: String)?) {
+        guard let page = repository.page(with: IDs.roadmap), page.trashedAt == nil,
+              let tasks = page.orderedBlocks
+                .filter({ $0.type == .databaseEmbed })
+                .compactMap({ $0.linkedPageID.flatMap(repository.page(with:)) })
+                .first(where: { $0.trashedAt == nil })?.database,
+              let owner = tasks.orderedProperties.first(where: { $0.name == "Responsable" && $0.type == .text }) else { return }
+        let people = samplePeople(me: me)
+        let samples = Set(people.map(\.sample))
+        let rows = tasks.liveRows
+        let texts = rows.map { repository.value(of: owner.uuid, in: $0).text.trimmingCharacters(in: .whitespaces) }
+        guard texts.allSatisfy({ $0.isEmpty || samples.contains($0) }) else { return }
+        owner.type = .person
+        repository.addPeople(people.map { ($0.id, $0.name) }, to: owner)
+        for (row, text) in zip(rows, texts) {
+            repository.setValue(CellValue(optionIDs: people.filter { $0.sample == text }.map(\.id)), for: owner, in: row)
+        }
+        // Views that filtered the names as words ("De Lucía") now pick the person.
+        for view in tasks.orderedViews {
+            var config = view.settings
+            func pick(_ filter: inout ViewFilter) {
+                guard filter.property == owner.uuid, filter.optionID == nil else { return }
+                filter.optionID = people.first { $0.sample == filter.text.trimmingCharacters(in: .whitespaces) }?.id
+            }
+            for index in config.filters.indices { pick(&config.filters[index]) }
+            for group in (config.filterGroups ?? []).indices {
+                for index in config.filterGroups![group].filters.indices { pick(&config.filterGroups![group].filters[index]) }
+            }
+            if config != view.settings { repository.setSettings(config, of: view) }
+        }
+        if !tasks.orderedViews.contains(where: { $0.name == "Mis tareas" }) {
+            addMineView(to: tasks, owner: owner, repository: repository)
+        }
+    }
+
+    /// Charts: study hours by status in the study plan, the roadmap's tasks by status.
+    @MainActor
+    static func seedCharts(using repository: PageRepository) {
+        let pages = repository.databasePages()
+        if let topics = pages.first(where: { $0.parent?.uuid == IDs.studyPlan && $0.title == "Temas" })?.database,
+           !topics.orderedViews.contains(where: { $0.type == .chart }),
+           let hours = topics.orderedProperties.first(where: { $0.name == "Horas" && $0.type == .number }) {
+            let view = repository.addView("Horas por estado", type: .chart, to: topics)
+            var config = view.settings
+            config.chartValue = hours.uuid
+            repository.setSettings(config, of: view)
+        }
+        if let tasks = pages.first(where: { $0.parent?.uuid == IDs.roadmap && $0.title == "Tareas" })?.database,
+           !tasks.orderedViews.contains(where: { $0.type == .chart }) {
+            let view = repository.addView("Progreso", type: .chart, to: tasks)
+            var config = view.settings
+            config.chartStyle = .donut
+            repository.setSettings(config, of: view)
+        }
+    }
+
+    /// A row template and an "and (or)" filter in the roadmap's tasks.
+    @MainActor
+    static func seedTemplates(using repository: PageRepository) {
+        guard let tasks = repository.databasePages().first(where: { $0.parent?.uuid == IDs.roadmap && $0.title == "Tareas" })?.database,
+              tasks.templates.isEmpty,
+              let status = tasks.orderedProperties.first(where: { $0.type == .status }) else { return }
+        let options = status.settings.options
+        func option(_ group: StatusGroup) -> String? { options.first { $0.group == group }?.id }
+
+        let template = repository.addTemplate(to: tasks, title: "Nueva tarea de diseño")
+        template.icon = "pencil"
+        if let todo = option(.toDo) {
+            repository.setValue(CellValue(optionIDs: [todo]), for: status, in: template)
+        }
+        let w = Writer(page: template, repository: repository)
+        w.add(.heading3, "Objetivo")
+        w.add(.paragraph, "")
+        w.add(.heading3, "Hecho cuando")
+        w.add(.todo, "Revisado con el equipo")
+        w.add(.todo, "Probado en iPhone y Mac")
+        w.add(.heading3, "Notas")
+        w.add(.paragraph, "")
+        if let table = tasks.orderedViews.first(where: { $0.type == .table }) {
+            var config = table.settings
+            config.defaultTemplate = template.uuid
+            repository.setSettings(config, of: table)
+        }
+
+        // Lucía's open work: her tasks that haven't started or are under way.
+        if let owner = tasks.orderedProperties.first(where: { $0.name == "Responsable" }),
+           let todo = option(.toDo), let doing = option(.inProgress) {
+            let view = repository.addView("De Lucía", type: .list, to: tasks)
+            var mine = ViewFilter(property: owner.uuid, op: .contains)
+            mine.text = "Lucía"
+            if owner.type == .person { mine.optionID = "sample-lucia" }
+            var notStarted = ViewFilter(property: status.uuid, op: .equals)
+            notStarted.optionID = todo
+            var underWay = ViewFilter(property: status.uuid, op: .equals)
+            underWay.optionID = doing
+            var config = view.settings
+            config.filters = [mine]
+            config.filterGroups = [FilterGroup(match: .any, filters: [notStarted, underWay])]
+            repository.setSettings(config, of: view)
+        }
+    }
+
+    /// Groups the study plan's topics by status and adds totals under its tables. Only
+    /// touches views still as the plan made them, so a user's own changes stay.
+    @MainActor
+    static func seedGroups(using repository: PageRepository) {
+        let databases = repository.databasePages().filter { $0.parent?.uuid == IDs.studyPlan }
+        if let topics = databases.first(where: { $0.title == "Temas" })?.database,
+           let view = topics.orderedViews.first(where: { $0.type == .table }),
+           let status = topics.orderedProperties.first(where: { $0.type == .status }) {
+            var config = view.settings
+            if config.groupBy == nil, config.calculations == nil {
+                config.groupBy = status.uuid
+                config.setCalculation(.count, for: DatabaseField.title)
+                if let hours = topics.orderedProperties.first(where: { $0.name == "Horas" }) {
+                    config.setCalculation(.sum, for: hours.uuid)
+                }
+                repository.setSettings(config, of: view)
+            }
+        }
+        if let subjects = databases.first(where: { $0.title == "Asignaturas" })?.database,
+           let view = subjects.orderedViews.first(where: { $0.type == .table }) {
+            var config = view.settings
+            if config.calculations == nil {
+                for property in subjects.orderedProperties {
+                    switch (property.name, property.type) {
+                    case ("Horas", .rollup): config.setCalculation(.sum, for: property.uuid)
+                    case ("Progreso", .rollup): config.setCalculation(.average, for: property.uuid)
+                    case (_, .date): config.setCalculation(.earliest, for: property.uuid)
+                    default: break
+                    }
+                }
+                repository.setSettings(config, of: view)
+            }
+        }
     }
 
     // MARK: - Medicine
@@ -379,7 +845,7 @@ public enum SampleContent {
         w.add(.numbered, "Llenado ventricular")
         w.add(.bulleted, "Llenado rápido, diástasis y contracción auricular (el último 20 %).", indent: 1, marks: [("contracción auricular", .italic)])
         w.add(.heading2, "Valores que hay que saber")
-        w.add(.code, "Gasto cardíaco = Frecuencia × Volumen sistólico\n5 l/min      ≈ 70 lpm    × 70 ml")
+        repository.setCodeLanguage(w.add(.code, "Gasto cardíaco = Frecuencia × Volumen sistólico\n5 l/min      ≈ 70 lpm    × 70 ml"), .plain)
         w.add(.bulleted, "Fracción de eyección normal: 55–70 %.", marks: [("55–70 %", .bold)])
         w.add(.bulleted, "Presión aórtica: 120/80 mmHg.")
         w.add(.quote, "«El corazón bombea lo que recibe» — ley de Frank-Starling.")
@@ -405,7 +871,7 @@ public enum SampleContent {
         w.add(.numbered, "Repolarización: se cierran los de Na⁺ y se abren los de K⁺; sale potasio.", marks: [("Repolarización", .bold), ("sale potasio", .highlight)])
         w.add(.numbered, "Hiperpolarización: el K⁺ sigue saliendo un momento y el potencial baja de −70 mV.", marks: [("Hiperpolarización", .bold)])
         w.add(.heading2, "Ecuación de Nernst")
-        w.add(.code, "E(ion) = (61 / z) · log10( [ion]fuera / [ion]dentro )   (mV, a 37 °C)")
+        repository.setCodeLanguage(w.add(.code, "E(ion) = (61 / z) · log10( [ion]fuera / [ion]dentro )   (mV, a 37 °C)"), .plain)
         w.add(.paragraph, "El potencial de reposo es de unos −70 mV, más cerca del equilibrio del potasio que del sodio.", marks: [("−70 mV", .bold)])
         w.add(.heading2, "Repaso rápido")
         w.toggle("¿Qué es el periodo refractario absoluto?", answer: ["El tiempo en que no puede generarse otro potencial de acción, porque los canales de Na⁺ están inactivados."])
@@ -509,6 +975,10 @@ public enum SampleContent {
         w.toggle("Faltan capturas traducidas", answer: ["Ana prepara la plantilla esta semana; Luis genera las capturas automáticamente."])
         w.add(.heading2, "Decisiones")
         w.add(.quote, "Lanzamos sin modo oscuro y lo añadimos en la 1.1. — Reunión del 9 de diciembre")
+        w.add(.heading2, "Configuración de la beta")
+        w.add(.paragraph, "Lo que Luis sube a la app para activar funciones durante la beta.")
+        let config = w.add(.code, "{\n  \"version\": \"1.0.0\",\n  \"beta\": true,\n  \"maxUsers\": 50,\n  \"features\": [\"sync\", \"jot\", \"widgets\"],\n  \"supportEmail\": null\n}")
+        repository.setCodeLanguage(config, .json)
         w.add(.heading2, "Notas de reuniones")
         w.link(weekly)
         w.link(design)
@@ -619,10 +1089,11 @@ private struct Writer {
     /// A to-do with a due date and, optionally, a reminder and a repeat (weekly and monthly
     /// repeats take the due day's weekday or day of the month).
     @discardableResult
-    func task(_ text: String, due: DueDay, remind: ReminderTime? = nil, repeats: RepeatRule? = nil, checked: Bool = false) -> Block {
+    func task(_ text: String, due: DueDay, remind: ReminderTime? = nil, alarm: Bool = false, repeats: RepeatRule? = nil, checked: Bool = false) -> Block {
         let block = add(.todo, text, checked: checked)
         repository.setDue(block, due)
         if let remind { repository.setReminder(block, remind) }
+        if alarm { repository.setAlarm(block, true) }
         if let repeats { repository.setRepeat(block, repeats) }
         return block
     }

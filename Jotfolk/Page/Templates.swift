@@ -4,29 +4,29 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// The person's own templates, kept in a JSON file on this device (not in the page library,
-/// so they never show up in the sidebar, search, Today or reminders).
+/// The person's own templates, kept in a JSON file in the account's folder on this device (not
+/// in the page library, so they never show up in the sidebar, search, Today or reminders).
 @Observable
 final class TemplateStore {
     static let shared = TemplateStore()
 
     private(set) var own: [PageTemplate] = []
 
-    private let url: URL = {
-        let folder = (try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
-            ?? FileManager.default.temporaryDirectory
-        return folder.appendingPathComponent("Templates.json")
-    }()
+    /// The open account's file; `nil` while nobody is signed in.
+    private var url: URL?
 
-    private init() {
-        if let data = try? Data(contentsOf: url), let saved = try? JSONDecoder().decode([PageTemplate].self, from: data) {
-            own = saved
-        }
+    private init() {}
+
+    /// Switches to the signed-in account's templates (see `AccountSpace`).
+    func use(fileURL: URL) {
+        url = fileURL
+        own = (try? Data(contentsOf: fileURL)).flatMap { try? JSONDecoder().decode([PageTemplate].self, from: $0) } ?? []
     }
 
-    /// Built-in templates first, then those from the marketplace, then the person's own,
-    /// newest first.
-    var all: [PageTemplate] { BuiltInTemplates.all + MarketplaceStore.shared.ownedTemplates + own }
+    /// Built-in templates first, then the person's own, newest first.
+    var all: [PageTemplate] {
+        BuiltInTemplates.all + own
+    }
 
     func add(_ template: PageTemplate) {
         own.insert(template, at: 0)
@@ -39,7 +39,7 @@ final class TemplateStore {
     }
 
     private func save() {
-        guard let data = try? JSONEncoder().encode(own) else { return }
+        guard let url, let data = try? JSONEncoder().encode(own) else { return }
         try? data.write(to: url, options: .atomic)
     }
 }
@@ -160,7 +160,7 @@ struct TemplateSuggestions: View {
                 HStack(spacing: Theme.Space.s) {
                     ForEach(store.all.prefix(8)) { template in
                         Button {
-                            withAnimation(.snappy) { PageRepository(context: modelContext).apply(template, to: page) }
+                            withAnimation(Theme.Motion.quick) { PageRepository(context: modelContext).apply(template, to: page) }
                         } label: {
                             HStack(spacing: 6) {
                                 PageIconView(template.icon, size: 16)
@@ -168,23 +168,23 @@ struct TemplateSuggestions: View {
                             }
                             .font(.jfSecondary)
                             .foregroundStyle(Theme.ink2)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
+                            .padding(.horizontal, Theme.Space.m)
+                            .padding(.vertical, Theme.Space.s)
                             .background(Theme.paper, in: .capsule)
                             .overlay(Capsule().strokeBorder(Theme.line))
                             .contentShape(.capsule)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.pressable)
                     }
                     Button(action: onMore) {
                         Text("All…")
                             .font(.jfSecondary)
                             .foregroundStyle(Theme.graphite)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
+                            .padding(.horizontal, Theme.Space.m)
+                            .padding(.vertical, Theme.Space.s)
                             .contentShape(.capsule)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.pressable)
                 }
             }
             .scrollClipDisabled()
@@ -202,23 +202,28 @@ struct TemplatesSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Built In") {
-                    ForEach(BuiltInTemplates.all) { row($0) }
-                }
-                Section {
-                    if store.own.isEmpty {
-                        Text("Save any page as a template from its ⋯ menu.")
-                            .font(.jfSecondary)
-                            .foregroundStyle(Theme.graphite)
+                Section { InkSheetHeader(ink: .lavender, glyph: .layout, title: page.displayTitle) }
+                Group {
+                    Section("Built In") {
+                        ForEach(BuiltInTemplates.all) { row($0) }
                     }
-                    ForEach(store.own) { row($0) }
-                        .onDelete { offsets in
-                            Sounds.delete(); for index in offsets { store.delete(store.own[index]) }
+                    Section {
+                        if store.own.isEmpty {
+                            Text("Save any page as a template from its ⋯ menu.")
+                                .font(.jfSecondary)
+                                .foregroundStyle(Theme.graphite)
                         }
-                } header: {
-                    Text("My Templates")
+                        ForEach(store.own) { row($0) }
+                            .onDelete { offsets in
+                                Sounds.delete(); for index in offsets { store.delete(store.own[index]) }
+                            }
+                    } header: {
+                        Text("My Templates")
+                    }
                 }
+                .listRowBackground(Theme.paper)
             }
+            .jfGroupedBackground()
             .navigationTitle(Text("Templates"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -251,7 +256,7 @@ struct TemplatesSheet: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressable)
     }
 
     /// The template's headings, to tell templates apart.
