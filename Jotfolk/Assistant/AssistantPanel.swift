@@ -51,10 +51,12 @@ struct AssistantPanel: View {
     /// The file picker is for audio or video to transcribe, rather than PDFs.
     @State private var importsAudio = false
     @State private var isPickingPhotos = false
-    /// The OpenAI model that answers, or empty for Jotfolk's own.
-    @AppStorage(AssistantModelChoice.choiceKey) private var modelChoice = ""
+    /// The OpenAI model that answers. On this device, where the chat reads it (like the key).
+    @AppStorage(AssistantModelChoice.choiceKey, store: .standard) private var modelChoice = ""
     /// The OpenAI models the owner's key can use, one per line.
-    @AppStorage(AssistantModelChoice.modelsKey) private var openAIModels = ""
+    @AppStorage(AssistantModelChoice.modelsKey, store: .standard) private var openAIModels = ""
+    /// Where earlier versions kept the choice (the account's settings), to carry it over.
+    @AppStorage(AssistantModelChoice.choiceKey) private var accountModelChoice = ""
     @State private var isEnteringOpenAIKey = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var isPickingPage = false
@@ -1162,14 +1164,15 @@ struct AssistantPanel: View {
     /// The OpenAI models in the picker, cleaned of old and special ones even before the list
     /// is next refreshed.
     private var pickableModels: [String] {
-        AssistantModelChoice.chatModels(openAIModels.split(separator: "\n").map(String.init))
+        AssistantModelChoice.withTools(AssistantModelChoice.chatModels(openAIModels.split(separator: "\n").map(String.init)))
     }
 
-    /// With OpenAI's models listed, one of them is always the one picked.
+    /// With OpenAI's models listed, one of them is always the one picked: the one picked in an
+    /// earlier version if it's there, else the first.
     private func settleModelChoice() {
         let models = pickableModels
         guard let first = models.first, !models.contains(modelChoice) else { return }
-        modelChoice = first
+        modelChoice = models.contains(accountModelChoice) ? accountModelChoice : first
     }
 
     private var modelMenuContent: some View {

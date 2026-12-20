@@ -60,22 +60,29 @@ nonisolated struct JotClient: Sendable {
                     }
                     // Each model takes its own reasoning setting with tools (some only off, some only
                     // low or more): when OpenAI turns one down, ask again with what it says it takes,
-                    // and remember it for that model. Twice at most.
-                    var retries = 0
-                    while let openAI, !(200..<300).contains(status), retries < 2 {
+                    // and remember it for that model. A model that turns down everything it asks
+                    // for can't use Jot's tools here: it leaves the menu.
+                    var tried: Set<String?> = [openAI.flatMap { AssistantModelChoice.reasoningEffort[$0.model] }]
+                    while let openAI, !(200..<300).contains(status), tried.count <= 3 {
                         var data = Data()
                         for try await byte in bytes {
                             data.append(byte)
                             if data.count > 64_000 { break }
                         }
                         let message = AssistantFailure.message(in: try? JSONValue(data: data)) ?? "HTTP \(status)"
-                        guard status == 400,
-                              let effort = AssistantModelChoice.effort(after: message, sent: AssistantModelChoice.reasoningEffort[openAI.model])
-                        else {
+                        guard status == 400, message.contains("reasoning_effort") else {
                             throw AssistantFailure.server("OpenAI: " + message)
                         }
+                        guard let effort = AssistantModelChoice.effort(after: message, sent: AssistantModelChoice.reasoningEffort[openAI.model]),
+                              !tried.contains(effort)
+                        else {
+                            AssistantModelChoice.reasoningEffort[openAI.model] = nil
+                            AssistantModelChoice.dropToolless(openAI.model)
+                            let name = AssistantModelChoice.displayName(openAI.model)
+                            throw AssistantFailure.server(String(localized: "\(name) can't use Jot's tools yet. Pick another model."))
+                        }
                         AssistantModelChoice.reasoningEffort[openAI.model] = effort
-                        retries += 1
+                        tried.insert(effort)
                         request = try await makeRequest(system: system, contents: contents, tools: tools, maxTokens: maxTokens, renewToken: false)
                         (bytes, response) = try await URLSession.shared.bytes(for: request)
                         status = (response as? HTTPURLResponse)?.statusCode ?? 0

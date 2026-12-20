@@ -15114,6 +15114,16 @@
           }
         }
       }
+    },
+    "%@ can't use Jot's tools yet. Pick another model.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ todavía no puede usar las herramientas de Jot. Elige otro modelo."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

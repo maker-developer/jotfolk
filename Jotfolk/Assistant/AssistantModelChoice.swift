@@ -27,7 +27,9 @@ nonisolated enum AssistantModelChoice {
             let listed = message[range.upperBound...]
             return lightestFirst.first { listed.contains("'\($0)'") && $0 != sent }
         }
-        return sent == nil ? "none" : nil
+        // "…or set reasoning_effort to 'none'": off; or off when it only complained.
+        if message.contains("to 'none'") || sent == nil { return "none" }
+        return nil
     }
 
     static let openAIChat = URL(string: "https://api.openai.com/v1/chat/completions")!
@@ -50,7 +52,27 @@ nonisolated enum AssistantModelChoice {
 
     /// The OpenAI models the chat offers, from the stored list.
     static var pickable: [String] {
-        chatModels((UserDefaults.standard.string(forKey: modelsKey) ?? "").split(separator: "\n").map(String.init))
+        withTools(chatModels((UserDefaults.standard.string(forKey: modelsKey) ?? "").split(separator: "\n").map(String.init)))
+    }
+
+    /// Models found unable to use Jot's tools in chat completions (they refuse every reasoning
+    /// setting with them): no longer offered.
+    nonisolated(unsafe) static var toolless: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: "jotfolk.assistant.openAIToolless.v1") ?? []) }
+        set { UserDefaults.standard.set(Array(newValue).sorted(), forKey: "jotfolk.assistant.openAIToolless.v1") }
+    }
+
+    static func withTools(_ models: [String]) -> [String] {
+        let left = toolless
+        return models.filter { !left.contains($0) }
+    }
+
+    /// A model can't use Jot's tools: it leaves the menu, and the chat moves to the next one.
+    static func dropToolless(_ model: String) {
+        toolless.insert(model)
+        if UserDefaults.standard.string(forKey: choiceKey) == model {
+            UserDefaults.standard.set(pickable.first ?? "", forKey: choiceKey)
+        }
     }
 
     /// OpenAI models are set up, but the key isn't on this device: the chat says so instead of
