@@ -136,25 +136,33 @@ extension HomeSectionTitle {
 
 // MARK: - Recent
 
-/// A recent page as a small sheet of paper, the page itself in miniature: its icon, its title
-/// and its first lines in tiny type fading out (a database shows the lines of a table). Under
-/// the sheet, the title and when it was edited. The page grows out of the sheet when opened.
+/// A recent page as a sheet of paper with the page itself on it, set like the page and made
+/// small: its headings, lines, to-dos and pictures (a file shows its code, a database the lines
+/// of a table, an empty page its icon). Under the sheet, the page's icon, title and when it
+/// was edited. The page grows out of the sheet when opened.
 struct HomePageThumb: View {
     let page: Page
     let zoomID: String
 
-    static let size = CGSize(width: 112, height: 146)
-    private static let radius: CGFloat = 12
+    static let size = CGSize(width: 132, height: 172)
+    private static let radius: CGFloat = 14
+    /// The miniature is laid out on a sheet this many times larger, then shrunk to fit, so it
+    /// reads as the page itself rather than as tiny type.
+    private static let scale: CGFloat = 0.6
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             sheet
                 .pageZoomSource(zoomID)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(page.displayTitle)
-                    .font(.jfSecondary.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    PageGlyph(page: page, size: 14, weight: GlyphStroke.control)
+                        .foregroundStyle(Theme.ink)
+                    Text(page.displayTitle)
+                        .font(.jfSecondary.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                }
                 Text(page.updatedAt, format: .relative(presentation: .named))
                     .font(.footnote)
                     .foregroundStyle(Theme.graphite)
@@ -169,35 +177,216 @@ struct HomePageThumb: View {
 
     private var sheet: some View {
         let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-        return VStack(alignment: .leading, spacing: 5) {
-            PageGlyph(page: page, size: 13)
-                .foregroundStyle(Theme.graphite)
-            Text(page.displayTitle)
-                .font(.system(size: 8.5, weight: .bold))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(2)
+        let large = CGSize(width: Self.size.width / Self.scale, height: Self.size.height / Self.scale)
+        return ZStack(alignment: .topLeading) {
+            Theme.page
             if page.kind == .database {
                 MiniTable()
-            } else if let text = page.homePreview(limit: 320) {
-                Text(verbatim: text)
-                    .font(.system(size: 6.5))
-                    .foregroundStyle(Theme.graphite)
-                    .lineSpacing(1.5)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(14)
+            } else if HomeMiniature.isEmpty(page) {
+                PageGlyph(page: page, size: 30, weight: GlyphStroke.weight)
+                    .foregroundStyle(Theme.graphite.opacity(0.35))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                HomeMiniature(page: page)
+                    .frame(width: large.width, height: large.height, alignment: .topLeading)
+                    .scaleEffect(Self.scale, anchor: .topLeading)
+                    .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+                    // The page runs on past the foot of the sheet.
                     .mask {
-                        LinearGradient(stops: [.init(color: .black, location: 0.55), .init(color: .clear, location: 1)],
+                        LinearGradient(stops: [.init(color: .black, location: 0.72), .init(color: .clear, location: 1)],
                                        startPoint: .top, endPoint: .bottom)
                     }
             }
-            Spacer(minLength: 0)
         }
-        .padding(10)
-        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
-        .background(Theme.page, in: shape)
-        .overlay { shape.strokeBorder(Theme.line, lineWidth: 1) }
+        .frame(width: Self.size.width, height: Self.size.height)
         .clipShape(shape)
-        .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
+        .overlay { shape.strokeBorder(Theme.line, lineWidth: 1) }
+        .shadow(color: .black.opacity(0.05), radius: 12, y: 5)
         .accessibilityHidden(true)
+    }
+}
+
+/// A page set as on the page, for its sheet on Home: drawn large and shrunk by the sheet.
+private struct HomeMiniature: View {
+    let page: Page
+
+    private static let blockLimit = 12
+
+    /// Nothing to show: no words, no pictures, no code.
+    static func isEmpty(_ page: Page) -> Bool {
+        if isCode(page) { return page.plainTextCache.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return !(page.blocks ?? []).contains { block in
+            switch block.type {
+            case .paragraph, .heading1, .heading2, .heading3, .bulleted, .numbered, .todo, .toggle, .quote, .callout, .code:
+                !block.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            case .columnBreak, .tableOfContents:
+                false
+            default:
+                true
+            }
+        }
+    }
+
+    var body: some View {
+        if Self.isCode(page) {
+            code
+        } else {
+            VStack(alignment: .leading, spacing: 9) {
+                ForEach(numberedBlocks, id: \.block.uuid) { item in
+                    row(item.block, number: item.number)
+                        .padding(.leading, CGFloat(min(item.block.indent, 3)) * 16)
+                }
+            }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 22)
+        }
+    }
+
+    /// A code or plain-text file, shown as its lines; a Markdown file reads as a page.
+    static func isCode(_ page: Page) -> Bool {
+        guard let kind = page.fileType?.kind else { return false }
+        return kind == .code || kind == .text
+    }
+
+    /// A file: its first lines in monospaced type, each on one line, with faint line numbers.
+    private var code: some View {
+        let lines = page.plainTextCache.split(separator: "\n", omittingEmptySubsequences: false).prefix(18)
+        return VStack(alignment: .leading, spacing: 3) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(verbatim: "\(index + 1)")
+                        .foregroundStyle(Theme.graphite.opacity(0.45))
+                        .frame(width: 18, alignment: .trailing)
+                    Text(verbatim: String(line).replacingOccurrences(of: "\t", with: "    "))
+                        .foregroundStyle(Theme.ink2)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+            }
+        }
+        .font(.system(size: 12, design: .monospaced))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 20)
+    }
+
+    /// The blocks worth showing, each numbered list counted from 1.
+    private var numberedBlocks: [(block: Block, number: Int)] {
+        var number = 0
+        return page.orderedBlocks.filter { !isBlank($0) }.prefix(Self.blockLimit).map { block in
+            number = block.type == .numbered ? number + 1 : 0
+            return (block, number)
+        }
+    }
+
+    private func isBlank(_ block: Block) -> Bool {
+        switch block.type {
+        case .paragraph, .bulleted, .numbered, .todo, .toggle, .quote, .callout, .heading1, .heading2, .heading3:
+            block.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        case .columnBreak, .tableOfContents:
+            true
+        default:
+            false
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ block: Block, number: Int) -> some View {
+        let text = block.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch block.type {
+        case .heading1:
+            Text(verbatim: text).font(.system(size: 24, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(2)
+        case .heading2:
+            Text(verbatim: text).font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(2)
+        case .heading3:
+            Text(verbatim: text).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+        case .bulleted:
+            marked(text) { Circle().frame(width: 5, height: 5).foregroundStyle(Theme.ink2) }
+        case .numbered:
+            marked(text) { Text(verbatim: "\(number).").font(.system(size: 15)).foregroundStyle(Theme.graphite) }
+        case .toggle:
+            marked(text) { GlyphIcon(.chevronRight, size: 13, weight: 2).foregroundStyle(Theme.graphite) }
+        case .todo:
+            HStack(alignment: .firstTextBaseline, spacing: 9) {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .strokeBorder(Theme.ink2, lineWidth: block.isChecked ? 0 : 1.5)
+                    .background(block.isChecked ? Theme.ink : .clear, in: .rect(cornerRadius: 4, style: .continuous))
+                    .overlay { if block.isChecked { GlyphIcon(.check, size: 12, weight: 2.6).foregroundStyle(Theme.page) } }
+                    .frame(width: 16, height: 16)
+                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
+                Text(verbatim: text)
+                    .font(.system(size: 15))
+                    .foregroundStyle(block.isChecked ? Theme.graphite : Theme.ink)
+                    .strikethrough(block.isChecked, color: Theme.graphite)
+                    .lineLimit(2)
+            }
+        case .quote:
+            HStack(spacing: 10) {
+                Capsule().fill(Theme.ink2).frame(width: 3)
+                Text(verbatim: text).font(.system(size: 15)).foregroundStyle(Theme.ink2).lineLimit(3)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        case .callout:
+            HStack(alignment: .top, spacing: 8) {
+                GlyphIcon(.bulb, size: 16, weight: GlyphStroke.control).foregroundStyle(Theme.ink)
+                Text(verbatim: text).font(.system(size: 15)).foregroundStyle(Theme.ink).lineLimit(3)
+                Spacer(minLength: 0)
+            }
+            .padding(10)
+            .background(Theme.paper, in: .rect(cornerRadius: 10, style: .continuous))
+        case .code:
+            Text(verbatim: text)
+                .font(.system(size: 11, design: .monospaced))
+                .foregroundStyle(Theme.ink2)
+                .lineLimit(5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .background(Theme.paper, in: .rect(cornerRadius: 10, style: .continuous))
+        case .divider:
+            Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 4)
+        case .image, .canvas, .pdf, .table, .databaseEmbed:
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Theme.paper)
+                .frame(height: block.type == .table ? 60 : 84)
+                .overlay {
+                    GlyphIcon(placeholder(block.type), size: 26, weight: GlyphStroke.control)
+                        .foregroundStyle(Theme.graphite.opacity(0.6))
+                }
+        case .pageLink, .bookmark, .file, .audio, .equation:
+            HStack(spacing: 8) {
+                GlyphIcon(placeholder(block.type), size: 16, weight: GlyphStroke.control)
+                    .foregroundStyle(Theme.graphite)
+                Text(verbatim: text.isEmpty ? " " : text)
+                    .font(.system(size: 15))
+                    .foregroundStyle(Theme.ink)
+                    .underline(block.type == .pageLink, color: Theme.line)
+                    .lineLimit(1)
+            }
+        default:
+            Text(verbatim: text).font(.system(size: 15)).foregroundStyle(Theme.ink).lineSpacing(2).lineLimit(4)
+        }
+    }
+
+    private func marked<Mark: View>(_ text: String, @ViewBuilder mark: () -> Mark) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 9) {
+            mark().frame(width: 16)
+            Text(verbatim: text).font(.system(size: 15)).foregroundStyle(Theme.ink).lineLimit(2)
+        }
+    }
+
+    private func placeholder(_ type: BlockType) -> Glyph {
+        switch type {
+        case .image: .image
+        case .canvas: .penNib
+        case .pdf: .fileText
+        case .table, .databaseEmbed: .table
+        case .pageLink: .fileText
+        case .bookmark: .link
+        case .file: .paperclip
+        case .audio: .waveform
+        case .equation: .sigma
+        default: .fileText
+        }
     }
 }
 

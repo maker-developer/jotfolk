@@ -70,11 +70,15 @@ struct PageGlyph: View {
 
     var body: some View {
         if let type = page.fileType, page.icon == nil || page.icon == Glyph.fileText.rawValue {
-            Image(systemName: type.symbol)
-                .font(.system(size: size * 0.86, weight: .regular))
-                .foregroundStyle(type.color)
-                .frame(width: size, height: size)
-                .accessibilityHidden(true)
+            // A file's kind, drawn in the page's ink like every other mark.
+            if let glyph = Glyph(chatSymbol: type.symbol) {
+                GlyphIcon(glyph, size: size, weight: weight)
+            } else {
+                Image(systemName: type.symbol)
+                    .font(.system(size: size * 0.86, weight: .regular))
+                    .frame(width: size, height: size)
+                    .accessibilityHidden(true)
+            }
         } else {
             PageIconView(page.icon, size: size, weight: weight)
         }

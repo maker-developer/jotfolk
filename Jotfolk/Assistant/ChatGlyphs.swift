@@ -69,6 +69,18 @@ extension Glyph {
         case "file.tag.new", "creating": self = .filePlus
         case "canvas": self = .penNib
         case "doc.on.doc": self = .copy
+        case "doc.richtext": self = .fileText
+        case "doc.plaintext": self = .file
+        case "eye.slash": self = .eye
+        case "checkmark.seal": self = .checkCircle
+        case "slider.horizontal.3", "gearshape": self = .settings
+        case "chevron.left.forwardslash.chevron.right", "curlybraces.square", "hammer",
+             "point.3.connected.trianglepath.dotted", "cylinder", "paintbrush": self = .code
+        case "cup.and.saucer": self = .code
+        case "key": self = .key
+        case "lock": self = .lock
+        case "number": self = .hash
+        case "chart.xyaxis.line": self = .barChart
         case "repeat": self = .sync
         case "clock.arrow.circlepath": self = .history
         case "list.bullet.indent": self = .indent
