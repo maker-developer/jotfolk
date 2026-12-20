@@ -4,8 +4,8 @@
 // runs no other wake holds, and carries each forward for about a minute and a half, in the
 // background, so the caller isn't kept waiting. See supabase/migrations/20261227120000_agents.sql.
 //
-// Secrets: OPENAI_API_KEY (the account that pays for the agents' work). AGENT_MODEL (optional):
-// the model they think with.
+// Secrets: OPENAI_API_KEY (the account that pays for the agents' work). The model is fixed
+// here (see MODEL): agents run many steps, so they think with a model that costs little.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { advance, OpenAIError, type Engine } from "./engine.ts";
@@ -15,7 +15,10 @@ const url = Deno.env.get("SUPABASE_URL")!;
 const secretKey = readKey("SUPABASE_SECRET_KEYS") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const openAIKey = Deno.env.get("OPENAI_API_KEY") ?? "";
-const model = Deno.env.get("AGENT_MODEL") || "gpt-6.3-astra";
+/// GPT-6 Luna: good at tools and long work, at a fraction of Astra's and Sol's price. Not read
+/// from a secret on purpose, so a typo there can't make every run cost many times more.
+const MODEL = "gpt-6-luna";
+const model = MODEL;
 
 /// How long one wake works: the platform ends a function after 150 s.
 const WAKE_MS = 115_000;
