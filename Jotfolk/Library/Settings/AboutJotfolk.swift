@@ -102,10 +102,9 @@ struct AboutJotfolk: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// Tapping Jot: it cheers, the patch blooms, and (with sounds on) it says mrrp.
+    /// Tapping Jot: it cheers and the patch blooms.
     private func pet() {
         pets += 1
-        Sounds.play(.wake)
         withAnimation(Theme.Motion.standard) { isHappy = true }
         Task {
             try? await Task.sleep(for: .seconds(1.6))

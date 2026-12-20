@@ -516,7 +516,6 @@ struct AssistantPanel: View {
     private func wake() {
         wakeTask?.cancel()
         isWaking = true
-        Sounds.play(.wake)
         wakeTask = Task {
             try? await Task.sleep(for: .seconds(2.5))
             guard !Task.isCancelled else { return }
@@ -997,16 +996,6 @@ struct AssistantPanel: View {
         .glassEffect(.regular.tint(Theme.page.opacity(0.35)).interactive(),
                      in: .rect(cornerRadius: Self.barRadius, style: .continuous))
         .glassEffectID("field", in: composerSpace)
-        // While the assistant works, the ring's watercolors go slowly round the edge.
-        .overlay {
-            if assistant.isThinking {
-                ThinkingEdge(radius: Self.barRadius)
-                    .transition(.asymmetric(
-                        insertion: .opacity.animation(.easeOut(duration: 0.45)),
-                        removal: .opacity.combined(with: .scale(scale: 1.04)).animation(.easeOut(duration: 0.7))
-                    ))
-            }
-        }
         .animation(Theme.Motion.standard, value: assistant.openRequest)
         .animation(Theme.Motion.standard, value: isComposing)
     }
@@ -3130,30 +3119,6 @@ private struct SourceLinks: View {
 }
 
 // MARK: - Samples
-
-/// The empty page's hello: Jot's face, its name and what it can do, centered.
-/// While the assistant works: the ring's watercolors going slowly round the field's edge, a
-/// fine line with a soft glow under it. Still, with Reduce Motion.
-private struct ThinkingEdge: View {
-    let radius: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
-            let angle = Angle.degrees(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 6) * 60)
-            let paint = AngularGradient(colors: AssistantRing.paintColors, center: .center, angle: angle)
-            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-            ZStack {
-                shape.strokeBorder(paint, lineWidth: 5)
-                    .blur(radius: 7)
-                    .opacity(0.45)
-                shape.strokeBorder(paint, lineWidth: 1.4)
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
 
 /// Things to ask, as rows: a small heading, then each one with its symbol, its words and an
 /// arrow, over hairlines, the same as "For you to continue" under an answer.

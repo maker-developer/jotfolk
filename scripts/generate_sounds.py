@@ -104,17 +104,4 @@ for k, at in enumerate([0, 0.75]):
     place(s, bell(1975.5, 1.0, tau=0.45)*0.85*g, at + 0.16)
 save('reminder', lowpass(s, 7000), 0.8)
 
-# Jot wakes: a tiny "mrrp" (a voiced chirp with a short trill and a pitch glide).
-d = 0.34; x = t(d); n = len(x)
-f0 = 480 + 260*np.sin(np.pi*np.clip(x/d,0,1))**1.3 - 60*(x/d)
-phase = 2*np.pi*np.cumsum(f0)/SR
-voice = np.zeros(n)
-for h in range(1, 14):
-    fh = f0*h
-    # Formants near 750 and 1300 Hz, "mrr-ow".
-    g = np.exp(-((fh-750)/260)**2) + 0.6*np.exp(-((fh-1300)/350)**2) + 0.15/h
-    voice += g*np.sin(h*phase)
-trill = 1 - 0.5*(x < 0.1)*(0.5+0.5*np.sin(2*np.pi*28*x))
-amp = np.clip(x/0.03,0,1)*np.clip((d-x)/0.09,0,1)
-save('wake', lowpass(voice*trill*amp, 4000), 0.5)
 print('ok')

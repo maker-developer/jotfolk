@@ -52,6 +52,5 @@ struct SoundSettings: View {
         Sample(effect: .dayDone, name: "The Whole Day Done"),
         Sample(effect: .reply, name: "An Answer Arrives"),
         Sample(effect: .newPage, name: "A New Page"),
-        Sample(effect: .wake, name: "The Assistant Wakes"),
     ]
 }

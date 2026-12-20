@@ -26,8 +26,6 @@ enum Sounds {
         case drop
         /// Getting a template: a bright ding.
         case acquire
-        /// Jot wakes up and stretches: a tiny "mrrp".
-        case wake
 
         var volume: Float {
             switch self {
@@ -38,7 +36,6 @@ enum Sounds {
             case .reply: 0.25
             case .create, .drop: 0.3
             case .newPage: 0.3
-            case .wake: 0.28
             }
         }
     }
