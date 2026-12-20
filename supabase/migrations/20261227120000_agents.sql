@@ -545,9 +545,8 @@ grant select on public.agents, public.agent_steps, public.agent_changes to authe
 grant select (id, agent_id, owner_id, trigger, request, status, steps, input_tokens, output_tokens, summary, error,
               created_at, started_at, finished_at, updated_at) on public.agent_runs to authenticated;
 
-insert into public.server_switches (key, enabled, note) values
-  ('agents', true, 'Off: no agent starts or goes on working (runs wait). On: agents work.')
-on conflict (key) do nothing;
+-- To pause every agent, add the row ('agents', false) to public.server_switches (when that
+-- table exists): runs then wait. No row, or no table: agents work.
 
 -- When an agent works next after `p_after`, by its schedule; null when only by hand.
 create function public.agent_next_run(p_schedule jsonb, p_after timestamptz)
@@ -599,9 +598,14 @@ as $$
 declare
   target text;
   secret text;
+  on_ boolean;
 begin
-  if not coalesce((select s.enabled from public.server_switches s where s.key = 'agents'), true) then
-    return;
+  -- Read by name: the switches table may not exist on every project.
+  if to_regclass('public.server_switches') is not null then
+    execute 'select coalesce((select s.enabled from public.server_switches s where s.key = ''agents''), true)' into on_;
+    if not on_ then
+      return;
+    end if;
   end if;
   if not exists (select 1 from public.agent_runs r where r.status in ('queued', 'running'))
      and not exists (select 1 from public.agents a where a.enabled and a.next_run_at <= now()) then
