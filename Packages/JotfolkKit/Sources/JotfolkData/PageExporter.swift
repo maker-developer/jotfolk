@@ -109,6 +109,7 @@ public struct PageExporter {
             case .code: line = "```\(block.effectiveCodeLanguage.fenceName)\n\(block.plainText)\n```"
             case .divider: line = "---"
             case .table: line = block.table.markdown
+            case .sheet: line = block.workbook.markdown()
             case .canvas: line = "*[\(labels.handwriting)]*"
             case .image: line = "*[\(labels.photo)]*"
             case .pdf: line = "*[\(labels.pdf): \(block.asset?.filename ?? "")]*"
@@ -199,6 +200,7 @@ public struct PageExporter {
             case .code: body += "<pre>\(Self.escape(block.plainText))</pre>\n"
             case .divider: body += "<hr>\n"
             case .table: body += Self.tableHTML(block.table)
+            case .sheet: body += Self.sheetHTML(block.workbook)
             case .image, .canvas:
                 if let picture = image(block) {
                     body += "<p><img src=\"data:\(picture.mime);base64,\(picture.data.base64EncodedString())\"></p>\n"
@@ -327,6 +329,22 @@ public struct PageExporter {
             html += "</tr>\n"
         }
         return html + "</table>\n"
+    }
+
+    /// A spreadsheet as one table per sheet, with its values worked out.
+    static func sheetHTML(_ workbook: Workbook) -> String {
+        var html = ""
+        for index in workbook.sheets.indices {
+            let rows = workbook.shownValues(sheet: index)
+            if workbook.sheets.count > 1 { html += "<h3>\(escape(workbook.sheets[index].name))</h3>\n" }
+            guard !rows.isEmpty else { continue }
+            html += "<table>\n"
+            for row in rows {
+                html += "<tr>" + row.map { "<td>\(escape($0))</td>" }.joined() + "</tr>\n"
+            }
+            html += "</table>\n"
+        }
+        return html
     }
 
     /// Only web links become links: never `javascript:` or other schemes.

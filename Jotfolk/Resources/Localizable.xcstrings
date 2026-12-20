@@ -16700,6 +16700,186 @@
           }
         }
       }
+    },
+    "Spreadsheet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoja de cálculo"
+          }
+        }
+      }
+    },
+    "Cells and formulas, like Excel": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celdas y fórmulas, como Excel"
+          }
+        }
+      }
+    },
+    "Cells with formulas, like Excel": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celdas con fórmulas, como Excel"
+          }
+        }
+      }
+    },
+    "Sheet 1": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoja 1"
+          }
+        }
+      }
+    },
+    "Sheet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoja"
+          }
+        }
+      }
+    },
+    "Rename Sheet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renombrar hoja"
+          }
+        }
+      }
+    },
+    "Delete this sheet?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar esta hoja?"
+          }
+        }
+      }
+    },
+    "Its cells go with it, and formulas that use them show #REF!.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sus celdas se van con ella, y las fórmulas que las usan mostrarán #REF!."
+          }
+        }
+      }
+    },
+    "Write a value, or = for a formula": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un valor, o = para una fórmula"
+          }
+        }
+      }
+    },
+    "Alignment": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alineación"
+          }
+        }
+      }
+    },
+    "Number Format": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato de número"
+          }
+        }
+      }
+    },
+    "Currency": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moneda"
+          }
+        }
+      }
+    },
+    "Percent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Porcentaje"
+          }
+        }
+      }
+    },
+    "Wider Column": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Columna más ancha"
+          }
+        }
+      }
+    },
+    "Narrower Column": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Columna más estrecha"
+          }
+        }
+      }
+    },
+    "Rows and Columns": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filas y columnas"
+          }
+        }
+      }
+    },
+    "Clear Cell": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaciar celda"
+          }
+        }
+      }
+    },
+    "Add Sheet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir hoja"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

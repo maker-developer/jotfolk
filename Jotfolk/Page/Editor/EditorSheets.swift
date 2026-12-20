@@ -203,6 +203,7 @@ struct BlockOrganizer: View {
         case .image: .image
         case .canvas: .pencil
         case .table: .table
+        case .sheet: .spreadsheet
         case .pdf: .fileText
         case .databaseEmbed: .layoutList
         case .equation: .sparkle
@@ -218,6 +219,7 @@ struct BlockOrganizer: View {
         case .pdf: block.asset?.filename ?? "PDF"
         case .databaseEmbed: String(localized: "Database")
         case .table: block.plainText.isEmpty ? String(localized: "Table") : block.plainText.replacingOccurrences(of: "\n", with: " · ")
+        case .sheet: String(localized: "Spreadsheet")
         case .pageLink: String(localized: "Link to Page")
         case .equation: block.plainText.isEmpty ? String(localized: "Formula") : block.plainText
         default: block.plainText.isEmpty ? String(localized: "Empty") : block.plainText

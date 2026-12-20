@@ -57,12 +57,15 @@ public enum BlockType: String, CaseIterable, Codable, Sendable {
     /// new column. On narrow screens the columns stack.
     case columns
     case columnBreak
+    /// A spreadsheet, like Excel or Numbers: sheets of cells with formulas. Its workbook
+    /// lives in the payload. A page that holds only one is a spreadsheet page.
+    case sheet
 
     /// Whether the block holds editable text.
     public var hasText: Bool {
         switch self {
         case .divider, .canvas, .image, .pdf, .pageLink, .databaseEmbed, .table,
-             .equation, .bookmark, .file, .audio, .tableOfContents, .columns, .columnBreak: false
+             .equation, .bookmark, .file, .audio, .tableOfContents, .columns, .columnBreak, .sheet: false
         default: true
         }
     }

@@ -8,6 +8,7 @@ enum SlashCommand: Hashable, Identifiable {
     case table
     case database
     case canvas
+    case spreadsheet
     case photo
     case camera
     case pdf
@@ -21,6 +22,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .table: "table"
         case .database: "database"
         case .canvas: "canvas"
+        case .spreadsheet: "spreadsheet"
         case .photo: "photo"
         case .camera: "camera"
         case .pdf: "pdf"
@@ -33,7 +35,7 @@ enum SlashCommand: Hashable, Identifiable {
     /// Every command, in the order the menu shows them.
     static var all: [SlashCommand] {
         var commands = BlockTypeOption.all.map { SlashCommand.type($0.type) }
-        commands += [.table, .database, .canvas, .equation, .photo]
+        commands += [.table, .spreadsheet, .database, .canvas, .equation, .photo]
         #if os(iOS)
         if CameraPicker.isAvailable { commands.append(.camera) }
         #endif
@@ -62,6 +64,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .table: String(localized: "Table")
         case .database: String(localized: "Database")
         case .canvas: String(localized: "Canvas")
+        case .spreadsheet: String(localized: "Spreadsheet")
         case .photo: String(localized: "Photo Library")
         case .camera: String(localized: "Take Photo")
         case .pdf: String(localized: "PDF")
@@ -92,6 +95,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .table: String(localized: "Rows and columns of text")
         case .database: String(localized: "Pages with properties, as a table or board")
         case .canvas: String(localized: "Write or draw with Apple Pencil")
+        case .spreadsheet: String(localized: "Cells with formulas, like Excel")
         case .photo: String(localized: "A picture from your library")
         case .camera: String(localized: "The board or a slide")
         case .pdf: String(localized: "Read and write on a PDF")
@@ -107,6 +111,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .table: .table
         case .database: .layoutList
         case .canvas: .pencil
+        case .spreadsheet: .spreadsheet
         case .photo: .images
         case .camera: .camera
         case .pdf: .fileText
@@ -138,6 +143,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .table: ["table", "grid", "tabla", "cuadro"]
         case .database: ["database", "board", "kanban", "db", "base de datos", "tablero"]
         case .canvas: ["canvas", "draw", "pencil", "handwriting", "lienzo", "dibujo", "lapiz"]
+        case .spreadsheet: ["spreadsheet", "sheet", "excel", "numbers", "formula", "hoja", "calculo", "hoja de calculo"]
         case .photo: ["photo", "image", "picture", "foto", "imagen"]
         case .camera: ["camera", "photo", "camara", "foto"]
         case .pdf: ["pdf", "document", "documento"]

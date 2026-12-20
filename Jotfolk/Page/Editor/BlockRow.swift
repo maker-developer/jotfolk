@@ -48,6 +48,8 @@ struct BlockRow: View {
                 CanvasBlockView(block: block, editor: editor)
             case .table:
                 TableBlockView(block: block, editor: editor)
+            case .sheet:
+                SheetBlockView(block: block, editor: editor, fillsPage: editor.isOnlyContent(block))
             case .pdf:
                 PDFBlockView(block: block, editor: editor)
             case .databaseEmbed:

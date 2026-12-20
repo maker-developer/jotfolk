@@ -315,9 +315,24 @@ public struct Workbook: Codable, Hashable, Sendable {
         }.joined(separator: "\n\n")
     }
 
+    /// A sheet's values as shown, row by row, up to its last used cell (`[]` if empty).
+    public func shownValues(sheet index: Int, maxRows: Int = 200) -> [[String]] {
+        guard sheets.indices.contains(index), let extent = sheets[index].usedExtent else { return [] }
+        let calculator = SheetCalculator(self)
+        return (0...min(extent.row, maxRows - 1)).map { row in
+            (0...extent.column).map { calculator.display(sheet: index, CellAddress(column: $0, row: row)) }
+        }
+    }
+
     /// Every value in the workbook on one line each, for search.
     public var plainText: String {
-        sheets.flatMap { sheet in sheet.cells.values.map(\.input).filter { !$0.isEmpty && !$0.hasPrefix("=") } }.joined(separator: "\n")
+        sheets.flatMap { sheet in
+            sheet.cells
+                .compactMap { key, cell in CellAddress(key).map { ($0, cell.input) } }
+                .sorted { ($0.0.row, $0.0.column) < ($1.0.row, $1.0.column) }
+                .map(\.1)
+                .filter { !$0.isEmpty && !$0.hasPrefix("=") }
+        }.joined(separator: "\n")
     }
 }
 
