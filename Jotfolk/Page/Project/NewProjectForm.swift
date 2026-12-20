@@ -47,8 +47,7 @@ struct NewProjectForm: View {
 
                 Button { isImporting = true } label: {
                     HStack(spacing: Theme.Space.m) {
-                        Image(systemName: "doc.zipper")
-                            .font(.system(size: 19))
+                        ChatSymbol("doc.zipper", size: 23.75)
                             .foregroundStyle(Theme.ink)
                             .frame(width: 28, height: 28)
                         VStack(alignment: .leading, spacing: 1) {
@@ -126,8 +125,7 @@ struct NewProjectForm: View {
             withAnimation(reduceMotion ? nil : Theme.Motion.standard) { template = option }
         } label: {
             HStack(spacing: Theme.Space.m) {
-                Image(systemName: option.kind.symbol)
-                    .font(.system(size: 19))
+                ChatSymbol(option.kind.symbol, size: 23.75)
                     .foregroundStyle(Theme.ink)
                     .frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: 1) {
@@ -140,8 +138,7 @@ struct NewProjectForm: View {
                         .lineLimit(2)
                 }
                 Spacer(minLength: Theme.Space.s)
-                Image(systemName: "checkmark")
-                    .font(.system(size: 15, weight: .semibold))
+                ChatSymbol("checkmark", size: 18.75, weight: .semibold)
                     .foregroundStyle(Theme.accent)
                     .opacity(isChosen ? 1 : 0)
                     .scaleEffect(isChosen ? 1 : 0.6)

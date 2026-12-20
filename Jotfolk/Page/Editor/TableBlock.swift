@@ -185,8 +185,7 @@ struct TableBlockView: View {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .fill(Theme.paper)
                 .overlay {
-                    Image(systemName: "plus")
-                        .font(.system(size: 10, weight: .semibold))
+                    ChatSymbol("plus", size: 12.5, weight: .semibold)
                         .foregroundStyle(Theme.graphite)
                 }
                 .frame(width: vertical ? Self.addBarThickness : nil, height: vertical ? nil : Self.addBarThickness)

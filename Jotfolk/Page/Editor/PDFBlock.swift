@@ -49,8 +49,7 @@ struct PDFBlockView: View {
                     .foregroundStyle(Theme.graphite)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
+                ChatSymbol("chevron.right", size: 15, weight: .semibold)
                     .foregroundStyle(Theme.graphite.opacity(0.6))
             }
             .padding(.vertical, Theme.Space.xs)

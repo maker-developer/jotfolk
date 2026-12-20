@@ -103,8 +103,7 @@ struct ProjectHistorySheet: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Image(systemName: "clock.arrow.circlepath")
-                .font(.system(size: 30, weight: .light))
+            ChatSymbol("clock.arrow.circlepath", size: 37.5, weight: .light)
                 .foregroundStyle(Theme.graphite)
             Text("No points yet")
                 .font(.jfHeading3)
@@ -147,8 +146,7 @@ private struct PointRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.m) {
-            Image(systemName: point.origin.symbol)
-                .font(.system(size: 15, weight: .regular))
+            ChatSymbol(point.origin.symbol, size: 18.75, weight: .regular)
                 .foregroundStyle(Theme.ink2)
                 .frame(width: 22, height: 22)
                 .padding(.top, 1)
@@ -171,8 +169,7 @@ private struct PointRow: View {
                 .foregroundStyle(Theme.graphite)
             }
             Spacer(minLength: Theme.Space.s)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .semibold))
+            ChatSymbol("chevron.right", size: 15, weight: .semibold)
                 .foregroundStyle(Theme.graphite.opacity(0.6))
                 .padding(.top, 5)
         }
@@ -214,7 +211,7 @@ struct ProjectPointView: View {
                         Label {
                             Text(point.date, format: .dateTime.weekday(.wide).day().month().hour().minute())
                         } icon: {
-                            Image(systemName: point.origin.symbol)
+                            ChatSymbol(point.origin.symbol, size: 16)
                         }
                         .font(.jfSecondary)
                         .foregroundStyle(Theme.graphite)

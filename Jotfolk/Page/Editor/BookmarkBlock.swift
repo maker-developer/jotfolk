@@ -18,8 +18,7 @@ struct BookmarkBlockView: View {
             if let url { openURL(url) }
         } label: {
             HStack(alignment: .top, spacing: Theme.Space.m) {
-                Image(systemName: bookmark?.youTubeID != nil ? "play.rectangle" : "globe")
-                    .font(.system(size: 17, weight: .regular))
+                ChatSymbol(bookmark?.youTubeID != nil ? "play.rectangle" : "globe", size: 21.25, weight: .regular)
                     .foregroundStyle(Theme.accent)
                     .frame(width: 22, height: 22)
                 VStack(alignment: .leading, spacing: 3) {
@@ -41,8 +40,7 @@ struct BookmarkBlockView: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 12, weight: .semibold))
+                ChatSymbol("arrow.up.right", size: 15, weight: .semibold)
                     .foregroundStyle(Theme.graphite.opacity(0.7))
                     .padding(.top, 4)
             }

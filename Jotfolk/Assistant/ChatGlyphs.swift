@@ -68,6 +68,18 @@ extension Glyph {
         case "equation": self = .sigma
         case "file.tag.new", "creating": self = .filePlus
         case "canvas": self = .penNib
+        case "doc.on.doc": self = .copy
+        case "repeat": self = .sync
+        case "clock.arrow.circlepath": self = .history
+        case "list.bullet.indent": self = .indent
+        case "list.bullet": self = .list
+        case "square.stack.3d.up": self = .layout
+        case "doc.zipper": self = .archive
+        case "function": self = .function
+        case "squareshape.split.3x3": self = .grid
+        case "alarm": self = .alarm
+        case "bell": self = .bellClassic
+        case "play": self = .play
         default: return nil
         }
     }

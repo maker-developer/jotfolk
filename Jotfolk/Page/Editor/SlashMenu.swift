@@ -217,7 +217,7 @@ struct SlashMenu: View {
             // The icon sits on the glass itself, in Apple's outline, as in the + sheet.
             Group {
                 if command == .equation {
-                    Image(systemName: "function").font(.system(size: 17, weight: .regular))
+                    ChatSymbol("function", size: 21.25, weight: .regular)
                 } else {
                     ControlSymbol(command.glyph, size: 20)
                 }

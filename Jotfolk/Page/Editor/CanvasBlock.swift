@@ -95,8 +95,7 @@ struct CanvasBlockView: View {
             Button(role: .destructive) { editor.delete(block) } label: { Label("Delete", glyph: .trash) }
         } label: {
             // A small drop of glass over the paper, like the controls of the bars.
-            Image(systemName: "ellipsis")
-                .font(.system(size: 14, weight: .semibold))
+            ChatSymbol("ellipsis", size: 17.5, weight: .semibold)
                 .foregroundStyle(Theme.ink2)
                 .frame(width: Theme.Control.compact, height: Theme.Control.compact)
                 .glassEffect(.regular.interactive(), in: .circle)
@@ -332,7 +331,7 @@ private struct CanvasScreen: View {
                     Menu {
                         PaperMenuItems(paper: canvas.paper) { editor.setPaper($0, of: canvas) }
                     } label: {
-                        Image(systemName: "squareshape.split.3x3")
+                        ChatSymbol("squareshape.split.3x3", size: GlyphStroke.controlSize)
                     }
                     .accessibilityLabel(Text("Paper"))
                 }

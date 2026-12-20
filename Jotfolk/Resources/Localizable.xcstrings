@@ -14884,6 +14884,96 @@
           }
         }
       }
+    },
+    "Writing and Notes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escritura y notas"
+          }
+        }
+      }
+    },
+    "Organizing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organización"
+          }
+        }
+      }
+    },
+    "Dates and Time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechas y tiempo"
+          }
+        }
+      }
+    },
+    "Work and Study": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabajo y estudio"
+          }
+        }
+      }
+    },
+    "People and Messages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personas y mensajes"
+          }
+        }
+      }
+    },
+    "Everyday Things": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Objetos"
+          }
+        }
+      }
+    },
+    "Signs and Arrows": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signos y flechas"
+          }
+        }
+      }
+    },
+    "Search icons": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar iconos"
+          }
+        }
+      }
+    },
+    "No icons match.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ningún icono coincide."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

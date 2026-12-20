@@ -89,8 +89,7 @@ private struct HunkSeparator: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.s) {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 11, weight: .medium))
+            ChatSymbol("ellipsis", size: 13.75, weight: .medium)
             Text("Line \(line)")
             Rectangle()
                 .fill(Theme.line.opacity(0.7))
@@ -211,8 +210,7 @@ struct FileChangeSection: View {
             HStack(spacing: Theme.Space.s) {
                 Button(action: onToggle) {
                     HStack(spacing: Theme.Space.s) {
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .semibold))
+                        ChatSymbol("chevron.right", size: 13.75, weight: .semibold)
                             .foregroundStyle(Theme.graphite)
                             .rotationEffect(.degrees(isOpen ? 90 : 0))
                         FileSymbol(type: FileType(projectFileName: (change.path as NSString).lastPathComponent), size: 14)
@@ -246,8 +244,7 @@ struct FileChangeSection: View {
                 .accessibilityHint(Text(isOpen ? "Hides its lines" : "Shows its lines"))
                 if let onUndo {
                     Button(action: onUndo) {
-                        Image(systemName: "arrow.uturn.backward")
-                            .font(.system(size: 14, weight: .regular))
+                        ChatSymbol("arrow.uturn.backward", size: 17.5, weight: .regular)
                             .foregroundStyle(Theme.ink2)
                             .frame(width: 32, height: 32)
                             .contentShape(.rect)

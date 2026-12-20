@@ -85,8 +85,7 @@ struct WebPreviewSheet: View {
                     HStack(spacing: 3) {
                         Text(verbatim: entry)
                         if pages.count > 1 {
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 8, weight: .bold))
+                            ChatSymbol("chevron.down", size: 10, weight: .bold)
                         }
                     }
                     .font(.caption2)
@@ -102,8 +101,9 @@ struct WebPreviewSheet: View {
             Button {
                 reload(withFiles: true)
             } label: {
-                Image(systemName: "arrow.clockwise")
-                    .symbolEffect(.rotate, value: runtime?.loads ?? 0)
+                ChatSymbol("arrow.clockwise", size: GlyphStroke.controlSize)
+                    .rotationEffect(.degrees(Double(runtime?.loads ?? 0) * 360))
+                    .animation(Theme.Motion.standard, value: runtime?.loads ?? 0)
             }
             .accessibilityLabel(Text("Reload"))
             .keyboardShortcut("r", modifiers: .command)
@@ -135,8 +135,7 @@ struct WebPreviewSheet: View {
             } else {
                 Button(action: toggleConsole) {
                     HStack(spacing: Theme.Space.s) {
-                        Image(systemName: errors > 0 ? "xmark.octagon" : "terminal")
-                            .font(.system(size: 14, weight: .medium))
+                        ChatSymbol(errors > 0 ? "xmark.octagon" : "terminal", size: 17.5, weight: .medium)
                             .foregroundStyle(errors > 0 ? DiffInk.removed : Theme.ink2)
                             .symbolEffect(.bounce, value: errors)
                             .contentTransition(.symbolEffect(.replace))
@@ -264,8 +263,7 @@ private struct ConsolePanel: View {
                         .buttonStyle(.pressable)
                 }
                 Button(action: onClose) {
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 13, weight: .semibold))
+                    ChatSymbol("chevron.down", size: 16.25, weight: .semibold)
                         .foregroundStyle(Theme.ink2)
                         .frame(width: 30, height: 30)
                         .contentShape(.rect)
@@ -325,8 +323,7 @@ private struct ConsoleRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-            Image(systemName: symbol)
-                .font(.system(size: 11, weight: .semibold))
+            ChatSymbol(symbol, size: 13.75, weight: .semibold)
                 .foregroundStyle(tint)
                 .frame(width: 14)
             VStack(alignment: .leading, spacing: 2) {

@@ -34,8 +34,6 @@ struct PageView: View {
     @FocusState private var isTitleFocused: Bool
     /// Where the big title ends, in the scroll content; once it slides under the bar, the bar
     /// shows the title instead.
-    @State private var titleBottom: CGFloat = 220
-    @State private var showsBarTitle = false
 
     init(page: Page) {
         self.page = page
@@ -60,7 +58,6 @@ struct PageView: View {
         ScrollView {
             scrollContent
         }
-        .modifier(BarTitleWatcher(titleBottom: titleBottom, showsBarTitle: $showsBarTitle))
         .pullToSync()
         .onAppear {
             if appModel.pendingCommentsPageID == page.uuid {
@@ -143,6 +140,17 @@ struct PageView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .toolbar { toolbar }
+        #if os(iOS)
+        // Every icon, from the mark in the bar.
+        .sheet(isPresented: $isPickingIcon) {
+            IconPicker(selection: page.icon, ink: page.homeTint.ink) { icon in
+                withAnimation(Theme.Motion.lively) { repository.setIcon(page, to: icon) }
+                isPickingIcon = false
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
+        #endif
         .sheet(item: $moving) { page in
             MovePageSheet(page: page)
         }
@@ -214,6 +222,13 @@ struct PageView: View {
         }
         VStack(alignment: .leading, spacing: 0) {
             breadcrumb
+            #if os(iOS)
+            // The mark lives in the bar, beside the name; the title stays here to write in.
+            titleField
+                .padding(.top, page.coverAssetUUID == nil ? Theme.Space.l : Theme.Space.m)
+                .jfArrival(1, rise: 8, blur: false)
+                .disabled(!canEdit)
+            #else
             iconButton
                 .padding(.top, page.coverAssetUUID == nil ? Theme.Space.xl : Theme.Space.l)
                 .padding(.bottom, Theme.Space.m)
@@ -222,9 +237,7 @@ struct PageView: View {
             titleField
                 .jfArrival(1, rise: 8, blur: false)
                 .disabled(!canEdit)
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.space)).maxY } action: {
-                    titleBottom = $0
-                }
+            #endif
             metaLine
                 .jfArrival(2, rise: 6)
             let place = projectPlace
@@ -334,8 +347,7 @@ struct PageView: View {
                 HStack(spacing: 5) {
                     ForEach(Array(ancestors.enumerated()), id: \.element.id) { index, ancestor in
                         if index > 0 {
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 9, weight: .semibold))
+                            ChatSymbol("chevron.right", size: 11.25, weight: .semibold)
                                 .foregroundStyle(Theme.graphite.opacity(0.6))
                         }
                         Button(ancestor.displayTitle) { appModel.open(ancestor) }
@@ -625,17 +637,31 @@ struct PageView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         #if os(iOS)
-        // The page already says its name in big type; the bar takes it over only once that
-        // title has scrolled away, rising softly into place.
+        // The project's mark and name on glass, always there, like the assistant's name; a tap
+        // on it chooses another icon.
         ToolbarItem(placement: .principal) {
-            Text(page.displayTitle)
-                .font(.headline)
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-                .opacity(showsBarTitle ? 1 : 0)
-                .offset(y: showsBarTitle ? 0 : 6)
-                .accessibilityHidden(!showsBarTitle)
+            Button { isPickingIcon = true } label: {
+                HStack(spacing: Theme.Space.s) {
+                    PageGlyph(page: page, size: 20, weight: GlyphStroke.control)
+                        .foregroundStyle(Theme.ink)
+                        .id(page.icon)
+                        .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity))
+                    Text(verbatim: page.displayTitle)
+                        .font(.jfSecondary.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .contentTransition(.opacity)
+                }
+                .modifier(CappedWidth(max: 220))
+                .modifier(BarTitleCapsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canEdit)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityHint(canEdit ? Text("Change Icon") : Text(verbatim: ""))
         }
+        .sharedBackgroundVisibility(.hidden)
         #endif
         ToolbarItemGroup(placement: .primaryAction) {
             Menu {
@@ -740,20 +766,6 @@ struct PageView: View {
             }
             // In ink, like the back button: the bar's blue is kept for what is active.
             .tint(Theme.ink)
-        }
-    }
-}
-
-/// Watches the scroll: true once the page's big title has gone under the bar.
-private struct BarTitleWatcher: ViewModifier {
-    let titleBottom: CGFloat
-    @Binding var showsBarTitle: Bool
-
-    func body(content: Content) -> some View {
-        content.onScrollGeometryChange(for: Bool.self) { geometry in
-            geometry.contentOffset.y + geometry.contentInsets.top > titleBottom - 4
-        } action: { _, passed in
-            withAnimation(Theme.Motion.quick) { showsBarTitle = passed }
         }
     }
 }

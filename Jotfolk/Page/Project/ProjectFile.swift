@@ -50,7 +50,7 @@ struct ProjectFileHeader: View {
                 if isWebPage, let root = repository.projectRoot(of: page) {
                     Button { isPreviewing = true } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: "play")
+                            ChatSymbol("play", size: 15)
                             Text("Preview")
                         }
                         .foregroundStyle(Theme.accent)
@@ -69,8 +69,9 @@ struct ProjectFileHeader: View {
                     }
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                            .contentTransition(.symbolEffect(.replace))
+                        ChatSymbol(copied ? "checkmark" : "doc.on.doc", size: 15)
+                            .id(copied)
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
                         Text(copied ? "Copied" : "Copy")
                     }
                     .contentShape(.rect)
@@ -85,8 +86,7 @@ struct ProjectFileHeader: View {
 
             if isSplit {
                 HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                    Image(systemName: "square.stack.3d.up")
-                        .font(.system(size: 12))
+                    ChatSymbol("square.stack.3d.up", size: 15)
                     Text("This file is written in several pieces.")
                     Spacer(minLength: Theme.Space.s)
                     Button("Join into One", action: onMerge)

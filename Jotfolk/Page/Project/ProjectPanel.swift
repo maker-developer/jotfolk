@@ -177,8 +177,7 @@ struct ProjectPanel: View {
         let points = history.points(of: root.uuid)
         return Button { isShowingHistory = true } label: {
             HStack(spacing: 6) {
-                Image(systemName: "clock.arrow.circlepath")
-                    .font(.system(size: 13))
+                ChatSymbol("clock.arrow.circlepath", size: 16.25)
                 Text("History")
                     .foregroundStyle(Theme.ink2)
                 Text(verbatim: "·")
@@ -189,8 +188,7 @@ struct ProjectPanel: View {
                 } else {
                     Text("No points yet")
                 }
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
+                ChatSymbol("chevron.right", size: 12.5, weight: .semibold)
                     .foregroundStyle(Theme.graphite.opacity(0.6))
             }
             .font(.jfSecondary)
@@ -208,8 +206,7 @@ struct ProjectPanel: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             let kind = summary?.kind ?? .generic
             HStack(spacing: Theme.Space.s) {
-                Image(systemName: kind.symbol)
-                    .font(.system(size: 14, weight: .regular))
+                ChatSymbol(kind.symbol, size: 17.5, weight: .regular)
                     .foregroundStyle(Theme.ink2)
                     .contentTransition(.symbolEffect(.replace))
                 Text(verbatim: kind.title)
@@ -244,8 +241,7 @@ struct ProjectPanel: View {
     private func folderLine(_ shown: [ProjectNode]) -> some View {
         let count = shown.flatMap(\.flattened).filter { !$0.isFolder }.count
         return HStack(spacing: 6) {
-            Image(systemName: "folder")
-                .font(.system(size: 13))
+            ChatSymbol("folder", size: 16.25)
             Text("Folder in “\(root.displayTitle)” · \(count) files")
         }
         .font(.jfSecondary)
@@ -337,8 +333,9 @@ struct ProjectPanel: View {
             withAnimation(reduceMotion ? nil : Theme.Motion.standard) { showsMap.toggle() }
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: showsMap ? "list.bullet.indent" : "list.bullet")
-                    .contentTransition(.symbolEffect(.replace))
+                ChatSymbol(showsMap ? "list.bullet.indent" : "list.bullet", size: 15)
+                    .id(showsMap)
+                    .transition(.opacity)
                 Text("Map")
             }
             .font(.jfSecondary)
@@ -548,8 +545,7 @@ private struct ProjectTreeRow: View {
     @ViewBuilder
     private var leading: some View {
         if node.isFolder {
-            Image(systemName: "folder")
-                .font(.system(size: 15))
+            ChatSymbol("folder", size: 18.75)
                 .foregroundStyle(Theme.graphite)
                 .frame(width: Self.iconWidth)
         } else {
@@ -571,8 +567,7 @@ private struct ProjectTreeRow: View {
                         .foregroundStyle(Theme.graphite.opacity(0.8))
                         .transition(.opacity)
                 }
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
+                ChatSymbol("chevron.right", size: 13.75, weight: .semibold)
                     .foregroundStyle(Theme.graphite.opacity(0.6))
                     .rotationEffect(.degrees(isCollapsed ? 0 : 90))
             }
@@ -583,8 +578,7 @@ private struct ProjectTreeRow: View {
                 .foregroundStyle(Theme.graphite.opacity(0.8))
                 .contentTransition(.numericText())
         } else if case .file(let type) = node.role, type.kind == .image {
-            Image(systemName: "photo")
-                .font(.caption)
+            ChatSymbol("photo", size: 14)
                 .foregroundStyle(Theme.graphite.opacity(0.6))
         }
     }
