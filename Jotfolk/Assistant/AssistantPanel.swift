@@ -1071,9 +1071,11 @@ struct AssistantPanel: View {
                 HStack(spacing: Theme.Space.xxs) {
                     addMenu
                         .matchedGeometryEffect(id: "add", in: composerSpace)
-                    modelMenu
-                        .transition(AnyTransition.opacity.combined(with: .offset(y: 8))
+                    if !AssistantModelChoice.basicOnly {
+                        modelMenu
+                            .transition(AnyTransition.opacity.combined(with: .offset(y: 8))
                             .animation(Theme.Motion.standard.delay(0.05)))
+                    }
                     if let page = contextPage, usesPage {
                         pageChip(page)
                             .padding(.leading, Theme.Space.xs)
@@ -2235,7 +2237,7 @@ private struct FreshInk: TextRenderer {
 }
 
 /// Three bars that rise and fall with the voice while dictating, each a little out of step.
-private struct VoiceBars: View {
+struct VoiceBars: View {
     let level: Double
 
     var body: some View {

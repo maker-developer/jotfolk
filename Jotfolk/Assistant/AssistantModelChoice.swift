@@ -32,13 +32,19 @@ nonisolated enum AssistantModelChoice {
         return nil
     }
 
+    /// While agents are tried as the powerful way to work, the chat answers with Jotfolk's own
+    /// model (Cloudflare's, through Jotfolk's server) and offers no other. The OpenAI models,
+    /// the key and everything that uses it (web search, pictures, transcription) stay as they
+    /// are; turn this off to offer them in the chat again.
+    static let basicOnly = true
+
     static let openAIChat = URL(string: "https://api.openai.com/v1/chat/completions")!
     static let openAIModels = URL(string: "https://api.openai.com/v1/models")!
 
     /// The OpenAI model in use and the key: the model picked, or the first in the list when
     /// none is (Jotfolk's own model isn't offered in the chat).
     static var openAIConnection: (key: String, model: String)? {
-        guard let key = KeychainStore.openAIKey(), let model = currentModel else { return nil }
+        guard !basicOnly, let key = KeychainStore.openAIKey(), let model = currentModel else { return nil }
         return (key, model)
     }
 
@@ -78,7 +84,7 @@ nonisolated enum AssistantModelChoice {
     /// OpenAI models are set up, but the key isn't on this device: the chat says so instead of
     /// quietly answering with another model.
     static var isMissingKey: Bool {
-        currentModel != nil && KeychainStore.openAIKey() == nil
+        !basicOnly && currentModel != nil && KeychainStore.openAIKey() == nil
     }
 
     /// When the list of models was last brought up to date, and the transcription model found.

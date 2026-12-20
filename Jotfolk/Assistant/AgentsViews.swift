@@ -271,8 +271,11 @@ struct AgentDetailView: View {
     @State private var failure: String?
     @State private var isBusy = false
     @State private var isLoaded = false
+    @State private var isPickingPage = false
+    @State private var dictation = Dictation()
     @FocusState private var isFocused: Bool
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
 
     private var agent: Agent? { store.agents.first { $0.id == id } }
     private var latest: AgentRun? { runs.last }
@@ -288,9 +291,9 @@ struct AgentDetailView: View {
             }
         }
         .background(Theme.paper)
-        .navigationTitle(Text(verbatim: agent?.name ?? ""))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         #endif
         .toolbar { toolbar }
         .sheet(isPresented: $isEditing) {
@@ -340,8 +343,30 @@ struct AgentDetailView: View {
             }
         }
         if let agent {
+            // Its icon and name on glass, like a chat's name, level with the buttons beside it.
+            ToolbarItem(placement: .principal) {
+                Button { isEditing = true } label: {
+                    HStack(spacing: 7) {
+                        AgentIcon(icon: agent.icon, size: 17)
+                            .foregroundStyle(Theme.ink)
+                        Text(verbatim: agent.name)
+                            .font(.jfSecondary.weight(.semibold))
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1)
+                            .frame(maxWidth: 200)
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                    .modifier(BarTitleCapsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint(Text("Edit"))
+            }
+            .sharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .primaryAction) {
                 Menu {
+                    Button { send(agent, text: "") } label: { Label("Run Now", glyph: .play) }
+                        .disabled(isWorking || isWaiting || isBusy)
                     Button { isEditing = true } label: { Label("Edit", glyph: .pencil) }
                     Button {
                         var changed = agent
@@ -414,94 +439,138 @@ struct AgentDetailView: View {
             }
         }
         .safeAreaBar(edge: .bottom, spacing: 0) { composer(agent) }
+        // The words soften under the bars, the system's own way, as in a chat: no band.
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
     }
 
     // MARK: Composer
 
+    /// The field, the same as the chat's: one capsule of Liquid Glass floating over the
+    /// conversation (+, the words, the ink circle), the words softening as they pass under it.
+    /// Writing opens it into a card; the circle is the microphone at rest, the arrow once there
+    /// are words, and stop while the agent works.
     private func composer(_ agent: Agent) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            if showsTaskChip {
-                TaskSpark(agent: agent) { send(agent, text: "") }
-                    .disabled(isBusy)
-                    .transition(AnyTransition.scale(scale: 0.85, anchor: .bottomLeading).combined(with: .opacity).jfMotion())
-            }
-            HStack(alignment: .bottom, spacing: Theme.Space.s) {
-                TextField(placeholder(agent), text: $draft, axis: .vertical)
-                    .font(.jfBody)
-                    .lineLimit(1...6)
-                    .focused($isFocused)
-                    .submitLabel(.send)
-                    .padding(.leading, Theme.Space.m + 2)
-                    .padding(.vertical, 12)
-                    .frame(minHeight: 52)
-                primary(agent)
-                    .padding(6)
-            }
-            .background(Theme.paper.opacity(0.72), in: .rect(cornerRadius: 26))
-            .overlay {
-                // A thin line of the ring's paint runs round the field while the agent works.
-                if isWorking { WorkingEdge(cornerRadius: 26).transition(.opacity) }
-            }
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 26))
+        HStack(alignment: .bottom, spacing: 0) {
+            addMenu
+                .padding(.leading, Self.inset)
+                .padding(.bottom, Self.inset)
+            TextField(dictation.state == .listening ? String(localized: "Listening…") : placeholder(agent), text: $draft, axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(.jfBody)
+                .lineLimit(isComposing ? 1...6 : 1...1)
+                .focused($isFocused)
+                .onSubmit { send(agent, text: draft) }
+                .padding(.horizontal, Theme.Space.xs)
+                .padding(.vertical, isComposing ? 15 : 0)
+                .frame(minHeight: Self.restHeight)
+            primary(agent)
+                .padding(.trailing, Self.inset)
+                .padding(.bottom, Self.inset)
         }
-        .padding(.horizontal, Theme.Space.l)
+        .glassEffect(.regular.tint(Theme.page.opacity(0.35)).interactive(),
+                     in: .rect(cornerRadius: Self.restHeight / 2, style: .continuous))
+        .padding(.horizontal, 20)
         .padding(.top, Theme.Space.s)
         .padding(.bottom, Theme.Space.s)
-        .frame(maxWidth: ChatInk.readingWidth + Theme.Space.l * 2)
+        .frame(maxWidth: ChatInk.readingWidth + 40)
         .frame(maxWidth: .infinity)
-        // The conversation fades out under the field instead of showing through it.
-        .background {
-            LinearGradient(stops: [.init(color: Theme.paper.opacity(0), location: 0), .init(color: Theme.paper, location: 0.45)],
-                           startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
+        .animation(Theme.Motion.standard, value: isComposing)
+        .sheet(isPresented: $isPickingPage) {
+            JotPagePicker(current: nil) { id in mention(id) }
         }
-        .animation(Theme.Motion.standard, value: showsTaskChip)
-        .animation(Theme.Motion.standard, value: isWorking)
     }
+
+    private static let inset: CGFloat = 6
+    private static let restHeight: CGFloat = 40 + 6 * 2
 
     private var hasDraft: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-
-    private var showsTaskChip: Bool {
-        isLoaded && !hasDraft && !isWorking && !isWaiting && !isFocused
-    }
+    private var isComposing: Bool { isFocused || !draft.isEmpty }
 
     private func placeholder(_ agent: Agent) -> String {
         if isWorking { return String(localized: "\(agent.name) is working…") }
         return isWaiting ? String(localized: "Answer \(agent.name)…") : String(localized: "Message \(agent.name)…")
     }
 
-    /// Stop while it works; send once there are words.
+    /// + : a page for the agent to look at, named in the message with its id.
+    private var addMenu: some View {
+        Menu {
+            Button { isPickingPage = true } label: { Label("Choose a Page", glyph: .fileText) }
+        } label: {
+            ChatSymbol("plus", size: 22.5, weight: .regular)
+                .foregroundStyle(Theme.ink2)
+                .frame(width: 40, height: 40)
+                .contentShape(.circle)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(.pressable)
+        .accessibilityLabel(Text("Add"))
+    }
+
+    private func mention(_ id: UUID) {
+        guard let page = PageRepository(context: modelContext).page(with: id) else { return }
+        let named = "“\(page.displayTitle)” (page \(id.uuidString.lowercased()))"
+        draft = draft.isEmpty ? named + " " : draft.trimmingCharacters(in: .whitespaces) + " " + named + " "
+        isFocused = true
+    }
+
+    private enum Primary: Equatable { case dictate, listening, send, stop }
+
+    private var primaryKind: Primary {
+        if isWorking { return .stop }
+        if dictation.state == .listening || dictation.state == .starting { return .listening }
+        return hasDraft ? .send : .dictate
+    }
+
+    /// The chat's ink circle: the microphone on paper at rest, the arrow once there are words,
+    /// the voice's bars while listening, and stop while the agent works.
     private func primary(_ agent: Agent) -> some View {
-        Button {
-            if isWorking, let latest {
-                perform { try await store.stop(latest.id); await refresh() }
-            } else {
+        let kind = primaryKind
+        return Button {
+            switch kind {
+            case .stop:
+                if let latest { perform { try await store.stop(latest.id); await refresh() } }
+            case .listening:
+                dictation.stop()
+            case .send:
+                dictation.stop()
                 send(agent, text: draft)
+            case .dictate:
+                let base = draft
+                Task { await dictation.start(after: base) { draft = $0 } }
             }
         } label: {
             ZStack {
-                if isWorking {
+                switch kind {
+                case .stop:
                     RoundedRectangle(cornerRadius: 3, style: .continuous)
                         .fill(Theme.onAccent)
                         .frame(width: 12, height: 12)
                         .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
-                } else {
+                case .send:
                     GlyphIcon(.arrowUp, size: 22, weight: GlyphStroke.control + 0.6)
                         .foregroundStyle(Theme.onAccent)
+                        .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
+                case .listening:
+                    VoiceBars(level: dictation.level)
+                        .foregroundStyle(Theme.onAccent)
+                        .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
+                case .dictate:
+                    GlyphIcon(.mic, size: 24, weight: GlyphStroke.control)
+                        .foregroundStyle(Theme.ink)
                         .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
                 }
             }
             .frame(width: 40, height: 40)
-            .background(Theme.accent.opacity(isWorking || hasDraft ? 1 : 0.3), in: .circle)
+            .background(kind == .dictate ? Theme.paper : Theme.accent, in: .circle)
             .contentShape(.circle)
-            .animation(Theme.Motion.pop, value: isWorking)
-            .animation(Theme.Motion.quick, value: hasDraft)
+            .animation(Theme.Motion.pop, value: kind)
         }
-        .buttonStyle(.plain)
-        .disabled(isBusy || (!isWorking && !hasDraft))
+        .buttonStyle(.pressable)
+        .disabled(isBusy && kind != .listening)
         .sensoryFeedback(.jfSend, trigger: runs.count) { old, new in new > old && old > 0 }
-        .accessibilityLabel(isWorking ? Text("Stop") : Text("Send"))
+        .accessibilityLabel(kind == .stop ? Text("Stop") : kind == .send ? Text("Send") : kind == .listening ? Text("Stop Dictation") : Text("Dictate"))
     }
 
     private func send(_ agent: Agent, text: String) {
@@ -594,76 +663,6 @@ struct AgentDetailView: View {
             do { try await work() } catch { failure = AgentsStore.message(error) }
             isBusy = false
         }
-    }
-}
-
-/// A thin line of the ring's paint that runs round the field while the agent works.
-private struct WorkingEdge: View {
-    let cornerRadius: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(
-                    AngularGradient(colors: AssistantRing.paintColors, center: .center, angle: .degrees(reduceMotion ? 0 : t * 90)),
-                    lineWidth: 1.5
-                )
-                .opacity(0.55 + 0.25 * sin(t * 2))
-        }
-        .allowsHitTesting(false)
-    }
-}
-
-/// The chip over the field when nothing is typed: the agent's task, one tap away. A small patch
-/// of the agent's paint with the play mark drawn on it, and a soft band of the ring's colors that
-/// drifts through it now and then.
-private struct TaskSpark: View {
-    let agent: Agent
-    let action: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: Theme.Space.s) {
-                ZStack {
-                    InkPatch(paint: agent.paint, variant: agent.variant + 1)
-                        .frame(width: 26, height: 26)
-                    InkGlyph(.play, size: 12, weight: 2.2, delay: 0.25)
-                        .foregroundStyle(agent.paint.deep)
-                }
-                Text("Do its task now")
-                    .font(.jfSecondary.weight(.medium))
-                    .foregroundStyle(Theme.ink)
-            }
-            .padding(.leading, 6)
-            .padding(.trailing, Theme.Space.m)
-            .frame(height: 38)
-            .background {
-                TimelineView(.animation(paused: reduceMotion)) { context in
-                    let cycle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 4) / 4
-                    let x = CGFloat(cycle) * 3 - 1
-                    Capsule()
-                        .fill(LinearGradient(
-                            stops: [
-                                .init(color: .clear, location: 0),
-                                .init(color: AssistantRing.paintColors[0].opacity(0.16), location: 0.4),
-                                .init(color: AssistantRing.paintColors[2].opacity(0.16), location: 0.5),
-                                .init(color: AssistantRing.paintColors[3].opacity(0.16), location: 0.6),
-                                .init(color: .clear, location: 1),
-                            ],
-                            startPoint: UnitPoint(x: x - 0.5, y: 0.5),
-                            endPoint: UnitPoint(x: x + 0.5, y: 0.5)
-                        ))
-                        .opacity(reduceMotion ? 0 : 1)
-                }
-            }
-            .glassEffect(.regular.interactive(), in: .capsule)
-            .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text("Do its task now"))
     }
 }
 
