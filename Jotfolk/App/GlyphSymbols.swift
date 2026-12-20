@@ -79,9 +79,9 @@ extension Glyph {
         }
     }
 
-    /// The icon for a menu or a bar: Apple's symbol, or the glyph where Apple has none.
+    /// The icon for a menu or a bar: the Glyphfolk drawing at the controls' line and size.
     var controlImage: Image {
-        appleSymbol.map { Image(systemName: $0) } ?? image
+        image(size: GlyphStroke.controlSize, weight: GlyphStroke.control)
     }
 }
 

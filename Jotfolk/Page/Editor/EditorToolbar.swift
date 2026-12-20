@@ -131,7 +131,7 @@ struct EditorToolbar: View {
             #endif
             Button { editor.insertCanvas() } label: { Label("Canvas", glyph: .pencil) }
             Button { editor.insertTable() } label: { Label("Table", glyph: .table) }
-            Button { editor.insertEquation() } label: { Label("Formula", systemImage: "function") }
+            Button { editor.insertEquation() } label: { Label("Formula", glyph: .function) }
             Button { editor.insertDatabase(after: nil) } label: { Label("Database", glyph: .layoutList) }
             Button { editor.isPickingPDF = true } label: { Label("PDF", glyph: .fileText) }
             Button {

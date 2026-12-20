@@ -305,13 +305,13 @@ struct HomeView: View {
         .contextMenu {
             Button { toggle(item.block) } label: {
                 if item.block.isChecked {
-                    Label("Mark as not done", systemImage: "arrow.uturn.backward")
+                    Label("Mark as not done", glyph: .undo)
                 } else {
-                    Label("Mark as done", systemImage: "checkmark")
+                    Label("Mark as done", glyph: .check)
                 }
             }
             Divider()
-            Button { appModel.open(item.page) } label: { Label("Open", systemImage: "doc.text") }
+            Button { appModel.open(item.page) } label: { Label("Open", glyph: .fileText) }
         } preview: {
             TaskPeek(block: item.block, page: item.page, due: item.due, today: today)
         }

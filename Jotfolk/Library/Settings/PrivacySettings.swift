@@ -46,7 +46,7 @@ struct PrivacySettings: View {
                         Menu {
                             if let link = sync?.published.link(of: page.uuid) {
                                 Button { openURL(link) } label: { Label("Open Link", glyph: .externalLink) }
-                                ShareLink(item: link) { Label("Share Link", glyph: .share) }
+                                ShareLink(item: link) { Label("Share Link", glyph: .upload) }
                             }
                             Button(role: .destructive) { stopPublishing(page.uuid) } label: {
                                 Label("Stop Publishing", glyph: .close)
@@ -69,7 +69,7 @@ struct PrivacySettings: View {
                         Menu {
                             if let link = sync?.forms.link(of: view.uuid) {
                                 Button { openURL(link) } label: { Label("Open Link", glyph: .externalLink) }
-                                ShareLink(item: link) { Label("Share Link", glyph: .share) }
+                                ShareLink(item: link) { Label("Share Link", glyph: .upload) }
                             }
                             Button(role: .destructive) { closeForm(view.uuid) } label: {
                                 Label("Stop Taking Answers", glyph: .close)

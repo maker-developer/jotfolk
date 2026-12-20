@@ -48,11 +48,11 @@ enum PagesSort: String, CaseIterable, Identifiable {
         }
     }
 
-    var symbol: String {
+    var glyph: Glyph {
         switch self {
-        case .manual: "hand.point.up.left"
-        case .title: "textformat"
-        case .edited: "clock"
+        case .manual: .gripVertical
+        case .title: .type
+        case .edited: .clock
         }
     }
 
@@ -362,14 +362,14 @@ private struct PagesTreeRow: View {
             // The top of a page others shared is left from Share, not trashed; and pages
             // this account can only look at stay.
             if share.map({ $0.role.canEdit && ($0.isMine || $0.rootPage != page.uuid) }) ?? true {
-                Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", systemImage: "trash") }
+                Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", glyph: .trash) }
             }
         }
         .swipeActions(edge: .leading) {
             if !isSharedRoot {
                 Button { actions.toggleFavorite(page) } label: {
                     Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                          systemImage: page.isFavorite ? "star.slash" : "star")
+                          glyph: page.isFavorite ? .starOff : .star)
                 }
                 .tint(Theme.accent)
             }

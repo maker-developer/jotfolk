@@ -37,7 +37,12 @@ struct RootView: View {
             AppSplitView()
             #endif
         }
-        .tint(Theme.accent)
+        // Icons and bar buttons are ink, like the line drawings they are; blue is kept for
+        // what says "on" or "go": switches and the prominent buttons, which ask for it.
+        .tint(Theme.ink)
+        #if os(iOS)
+        .toggleStyle(AccentSwitchStyle())
+        #endif
         .environment(\.calendar, weekStart.applied(to: .current))
         // ⌘K: jump anywhere (Mac and iPad with a keyboard).
         .overlay {
@@ -429,6 +434,15 @@ private struct AppTabs: View {
         }
         // A light tap in the hand as + opens its sheet.
         .jfFeedback(.jfSelect, trigger: appModel.isCreating) { _, isOpen in isOpen }
+    }
+}
+
+/// A switch that stays blue when on, under the app's ink tint.
+struct AccentSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration)
+            .toggleStyle(.switch)
+            .tint(Theme.accent)
     }
 }
 

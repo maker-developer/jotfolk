@@ -281,7 +281,7 @@ struct ProjectReviewSheet: View {
                     GlassEffectContainer(spacing: Theme.Space.s) {
                         HStack(spacing: Theme.Space.s) {
                             Button(action: undoAll) {
-                                Label("Undo All", systemImage: "arrow.uturn.backward")
+                                Label("Undo All", glyph: .undo)
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 4)
                             }
@@ -291,7 +291,7 @@ struct ProjectReviewSheet: View {
                                 onSettle(.accepted)
                                 dismiss()
                             } label: {
-                                Label("Accept", systemImage: "checkmark")
+                                Label("Accept", glyph: .check)
                                     .font(.body.weight(.semibold))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 4)

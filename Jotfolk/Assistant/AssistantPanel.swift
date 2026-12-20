@@ -729,7 +729,7 @@ struct AssistantPanel: View {
     /// ☰: the conversations, in the drawer behind the chat. A bar button, at the system's size.
     private var drawerButton: some View {
         Button { appModel.isAssistantDrawerOpen.toggle() } label: {
-            Label("Conversations", systemImage: "text.alignleft")
+            Label("Conversations", glyph: .menu)
         }
         .accessibilityLabel(Text("Conversations"))
     }
@@ -737,24 +737,24 @@ struct AssistantPanel: View {
     /// The chat's own menu, full screen: the same glass circle as the other header buttons.
     private var chatMenu: some View {
         Menu {
-            Button(action: startNewConversation) { Label("New Conversation", systemImage: "plus") }
+            Button(action: startNewConversation) { Label("New Conversation", glyph: .plus) }
             if !assistant.messages.isEmpty {
                 Button {
                     withAnimation(Theme.Motion.pop) { assistant.togglePin() }
                 } label: {
-                    Label(assistant.isPinned ? "Unpin" : "Pin", systemImage: "pin")
+                    Label(assistant.isPinned ? "Unpin" : "Pin", glyph: .pin)
                 }
             }
-            Button { isShowingDetails = true } label: { Label("Details", systemImage: "info.circle") }
+            Button { isShowingDetails = true } label: { Label("Details", glyph: .info) }
             if !assistant.messages.isEmpty {
                 Divider()
                 Button(role: .destructive) { isConfirmingDelete = true } label: {
-                    Label("Delete Conversation", systemImage: "trash")
+                    Label("Delete Conversation", glyph: .trash)
                 }
             }
         } label: {
             // A bar button: the system gives it its size and glass.
-            Label("More", systemImage: "ellipsis")
+            Label("More", glyph: .moreHorizontal)
         }
         .disabled(assistant.isThinking)
         .accessibilityLabel(Text("More"))
@@ -1157,9 +1157,9 @@ struct AssistantPanel: View {
             if let page = contextPage, !usesPage {
                 Button { usesPage = true } label: { Label { Text(verbatim: page.displayTitle) } icon: { ChatSymbol("doc.text") } }
             }
-            Button { isPickingPage = true } label: { Label("Choose a Page", systemImage: "doc.text") }
-            Button { importsAudio = false; isImportingPDF = true } label: { Label("Attach PDF", systemImage: "paperclip") }
-            Button { isPickingPhotos = true } label: { Label("Attach Photos", systemImage: "photo") }
+            Button { isPickingPage = true } label: { Label("Choose a Page", glyph: .fileText) }
+            Button { importsAudio = false; isImportingPDF = true } label: { Label("Attach PDF", glyph: .paperclip) }
+            Button { isPickingPhotos = true } label: { Label("Attach Photos", glyph: .image) }
 
         } label: {
             Image(systemName: "plus")
@@ -1200,7 +1200,7 @@ struct AssistantPanel: View {
             .pickerStyle(.inline)
             Divider()
             Button { isEnteringOpenAIKey = true } label: {
-                Label(openAIModels.isEmpty ? "Add OpenAI Key…" : "OpenAI Key…", systemImage: "key")
+                Label(openAIModels.isEmpty ? "Add OpenAI Key…" : "OpenAI Key…", glyph: .key)
             }
         } label: {
             HStack(spacing: 6) {
@@ -2292,10 +2292,10 @@ private struct PersonBubble: View {
                         Button {
                             Clipboard.copy(text)
                         } label: {
-                            Label("Copy", systemImage: "doc.on.doc")
+                            Label("Copy", glyph: .copy)
                         }
                         Button(action: onEdit) {
-                            Label("Edit", systemImage: "pencil")
+                            Label("Edit", glyph: .pencil)
                         }
                     }
                 }
@@ -2437,11 +2437,11 @@ private struct AnswerTable: View {
                     didCopy = true
                     Task { try? await Task.sleep(for: .seconds(1.6)); didCopy = false }
                 } label: {
-                    Label(didCopy ? "Copied" : "Copy Table", systemImage: didCopy ? "checkmark" : "doc.on.doc")
+                    Label(didCopy ? "Copied" : "Copy Table", glyph: didCopy ? .check : .copy)
                 }
                 .jfFeedback(.jfSuccess, trigger: didCopy) { _, copied in copied }
                 Button { isExpanded = true } label: {
-                    Label("Full Table", systemImage: "arrow.up.left.and.arrow.down.right")
+                    Label("Full Table", glyph: .maximize)
                 }
             }
             .labelStyle(TableActionLabelStyle())
@@ -2610,7 +2610,7 @@ private struct AnswerTableSheet: View {
                         Clipboard.copy(table.tabSeparated)
                         didCopy = true
                     } label: {
-                        Label(didCopy ? "Copied" : "Copy Table", systemImage: didCopy ? "checkmark" : "doc.on.doc")
+                        Label(didCopy ? "Copied" : "Copy Table", glyph: didCopy ? .check : .copy)
                     }
                     .jfFeedback(.jfSuccess, trigger: didCopy) { _, copied in copied }
                 }

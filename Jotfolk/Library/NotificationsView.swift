@@ -95,7 +95,7 @@ struct NotificationsView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     NavigationLink { NotificationSettings() } label: {
-                        Label("Notification Settings", systemImage: "gearshape")
+                        Label("Notification Settings", glyph: .settings)
                     }
                 }
             }
@@ -214,7 +214,7 @@ struct NotificationsView: View {
                     }
                     .buttonStyle(.pressableRow)
                     .contextMenu {
-                        Button { open(entry.page) } label: { Label("Open", systemImage: "doc.text") }
+                        Button { open(entry.page) } label: { Label("Open", glyph: .fileText) }
                     } preview: {
                         TaskPeek(block: entry.block, page: entry.page, due: entry.day, today: today)
                     }
@@ -248,16 +248,16 @@ struct NotificationsView: View {
         .contextMenu {
             Button { toggle(entry.block) } label: {
                 if entry.block.isChecked {
-                    Label("Mark as not done", systemImage: "arrow.uturn.backward")
+                    Label("Mark as not done", glyph: .undo)
                 } else {
-                    Label("Mark as done", systemImage: "checkmark")
+                    Label("Mark as done", glyph: .check)
                 }
             }
             if !entry.block.isChecked {
-                Button { postpone(entry) } label: { Label("Postpone", systemImage: "arrow.forward") }
+                Button { postpone(entry) } label: { Label("Postpone", glyph: .arrowRight) }
             }
             Divider()
-            Button { open(entry.page) } label: { Label("Open", systemImage: "doc.text") }
+            Button { open(entry.page) } label: { Label("Open", glyph: .fileText) }
         } preview: {
             TaskPeek(block: entry.block, page: entry.page, due: entry.day, today: today)
         }

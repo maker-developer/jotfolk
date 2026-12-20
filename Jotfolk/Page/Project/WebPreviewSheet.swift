@@ -70,7 +70,7 @@ struct WebPreviewSheet: View {
                 ForEach(pages, id: \.self) { page in
                     Button { open(page) } label: {
                         if page == entry {
-                            Label(page, systemImage: "checkmark")
+                            Label(verbatim: page, glyph: .check)
                         } else {
                             Text(verbatim: page)
                         }
@@ -305,7 +305,7 @@ private struct ConsolePanel: View {
 
             if let onAskToFix {
                 Button(action: onAskToFix) {
-                    Label("Ask to Fix", systemImage: "lightbulb")
+                    Label("Ask to Fix", glyph: .bulb)
                         .font(.body.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 4)

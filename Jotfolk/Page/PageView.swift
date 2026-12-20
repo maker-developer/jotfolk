@@ -650,7 +650,7 @@ struct PageView: View {
                         Button { export(.pdf) } label: { Label("PDF", glyph: .fileText) }
                         Button { export(.markdown) } label: { Label("Markdown", glyph: .code) }
                     } label: {
-                        Label("Export", glyph: .share)
+                        Label("Export", glyph: .upload)
                     }
                 } else {
                 if !isSharedWithMeRoot {
@@ -680,7 +680,7 @@ struct PageView: View {
                     Button { export(.pdf) } label: { Label("PDF", glyph: .fileText) }
                     Button { export(.markdown) } label: { Label("Markdown", glyph: .code) }
                 } label: {
-                    Label("Export", glyph: .share)
+                    Label("Export", glyph: .upload)
                 }
                 // Only when some block still shows "## " or "**" as text, as older answers from
                 // Jot or pasted notes can leave it.
@@ -736,7 +736,7 @@ struct PageView: View {
                 }
                 }
             } label: {
-                Label("More", systemImage: "ellipsis")
+                Label("More", glyph: .moreHorizontal)
             }
             // In ink, like the back button: the bar's blue is kept for what is active.
             .tint(Theme.ink)

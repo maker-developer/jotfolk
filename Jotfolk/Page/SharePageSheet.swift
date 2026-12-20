@@ -228,7 +228,7 @@ struct SharePageSheet: View {
                 }
                 let link = SharingAPI.webLink(CloudAccount.shared.config, token: token)
                 ShareLink(item: link) {
-                    Label("Send Link", glyph: .share)
+                    Label("Send Link", glyph: .upload)
                 }
             }
         } header: {

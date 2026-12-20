@@ -117,6 +117,7 @@ struct ImportPagesSheet: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
+            .tint(Theme.accent)
             .controlSize(.large)
             .jfArrival(2)
         }
@@ -191,6 +192,7 @@ struct ImportPagesSheet: View {
                             Text("Open").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.glassProminent)
+                        .tint(Theme.accent)
                         .controlSize(.large)
                     }
                     Button("Undo Import", role: .destructive) { confirmsUndo = true }
@@ -224,6 +226,7 @@ struct ImportPagesSheet: View {
                 Text("Choose Another File").frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
+            .tint(Theme.accent)
             .controlSize(.large)
         }
     }

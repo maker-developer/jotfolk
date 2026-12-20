@@ -170,7 +170,7 @@ struct AssistantDrawer: View {
     /// accent, as wide as the search field on top.
     private var newButton: some View {
         Button(action: startNew) {
-            Label("New Chat", systemImage: "square.and.pencil")
+            Label("New Chat", glyph: .compose)
                 .labelStyle(.titleAndIcon)
                 .font(.jfBody.weight(.semibold))
                 .frame(maxWidth: .infinity)
@@ -277,17 +277,17 @@ struct AssistantDrawer: View {
             Button {
                 withAnimation(Theme.Motion.pop) { assistant.togglePin(conversation.id) }
             } label: {
-                Label(conversation.isPinned ? "Unpin" : "Pin", systemImage: "pin")
+                Label(conversation.isPinned ? "Unpin" : "Pin", glyph: .pin)
             }
             Button {
                 renameDraft = conversation.title
                 renaming = conversation.id
             } label: {
-                Label("Rename", systemImage: "pencil")
+                Label("Rename", glyph: .pencil)
             }
             if let text = assistant.transcript(of: conversation.id) {
                 ShareLink(item: text, subject: Text(verbatim: conversation.listedTitle)) {
-                    Label("Share", systemImage: "square.and.arrow.up")
+                    Label("Share", glyph: .upload)
                 }
             }
             Divider()
@@ -295,7 +295,7 @@ struct AssistantDrawer: View {
                 Sounds.delete()
                 withAnimation(Theme.Motion.standard) { assistant.deleteConversation(conversation.id) }
             } label: {
-                Label("Delete", systemImage: "trash")
+                Label("Delete", glyph: .trash)
             }
             .disabled(isLive)
         }

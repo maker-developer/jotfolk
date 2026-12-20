@@ -42,7 +42,7 @@ struct SelectionBar: View {
                     Button { editor.duplicateSelection() } label: { Label("Duplicate", glyph: .copy) }
                     Button { editor.copySelection() } label: { Label("Copy as Text", glyph: .clipboardList) }
                     Button { editor.selectAll() } label: {
-                        Label(editor.allSelected ? "Select None" : "Select All", systemImage: editor.allSelected ? "circle.dashed" : "checkmark.circle")
+                        Label(editor.allSelected ? "Select None" : "Select All", glyph: editor.allSelected ? .close : .checkCircle)
                     }
                     Menu {
                         ColorMenuItems { editor.colorSelection($0, background: $1) }

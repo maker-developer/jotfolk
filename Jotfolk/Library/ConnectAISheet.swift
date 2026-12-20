@@ -176,6 +176,7 @@ struct ConnectAISheet: View {
                         .contentTransition(.opacity)
                     }
                     .buttonStyle(.glassProminent)
+                    .tint(Theme.accent)
                     .controlSize(.large)
                 }
                 .padding(AccountRowMetrics.horizontal)

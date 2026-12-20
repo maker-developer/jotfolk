@@ -26,13 +26,13 @@ extension Page {
 }
 
 extension Label where Title == Text, Icon == Image {
-    /// A label for menus, toolbars and swipe actions: Apple's outline symbol for the glyph, or
-    /// the Glyphfolk drawing where Apple has none.
-    init(_ titleKey: LocalizedStringKey, glyph: Glyph, weight: CGFloat = GlyphStroke.weight) {
+    /// A label for menus, toolbars and swipe actions: the Glyphfolk drawing at the controls'
+    /// line, so every menu speaks the same open, inked icons.
+    init(_ titleKey: LocalizedStringKey, glyph: Glyph) {
         self.init {
             Text(titleKey)
         } icon: {
-            glyph.appleSymbol.map { Image(systemName: $0) } ?? glyph.image(weight: weight)
+            glyph.controlImage
         }
     }
 

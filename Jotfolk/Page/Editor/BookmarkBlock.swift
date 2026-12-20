@@ -57,13 +57,13 @@ struct BookmarkBlockView: View {
         .accessibilityHint(Text("Opens in the browser"))
         .contextMenu {
             if let url {
-                Button { openURL(url) } label: { Label("Open in Browser", systemImage: "safari") }
+                Button { openURL(url) } label: { Label("Open in Browser", glyph: .compass) }
                 Button {
                     Clipboard.copy(url.absoluteString)
-                } label: { Label("Copy Link", systemImage: "link") }
-                ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
+                } label: { Label("Copy Link", glyph: .link) }
+                ShareLink(item: url) { Label("Share", glyph: .upload) }
             }
-            Button(role: .destructive) { editor.delete(block) } label: { Label("Delete", systemImage: "trash") }
+            Button(role: .destructive) { editor.delete(block) } label: { Label("Delete", glyph: .trash) }
         }
     }
 

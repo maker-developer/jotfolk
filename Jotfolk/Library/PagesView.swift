@@ -174,7 +174,7 @@ struct PagesView: View {
                         .contextMenu { PageMenuItems(page: page, actions: actions) } preview: { PagePeek(page: page) }
                         .swipeActions(edge: .leading) {
                             Button { actions.toggleFavorite(page) } label: {
-                                Label("Remove from Favorites", systemImage: "star.slash")
+                                Label("Remove from Favorites", glyph: .starOff)
                             }
                             .tint(Theme.accent)
                         }
@@ -269,18 +269,18 @@ struct PagesView: View {
         Menu {
             Picker(selection: $sort.animation(Theme.Motion.standard)) {
                 ForEach(PagesSort.allCases) { option in
-                    Label(option.title, systemImage: option.symbol).tag(option)
+                    Label(option.title, glyph: option.glyph).tag(option)
                 }
             } label: {
-                Label("Sort By", systemImage: "arrow.up.arrow.down")
+                Label("Sort By", glyph: .sort)
             }
             .pickerStyle(.menu)
             Section {
-                Button { setAllOpen(true) } label: { Label("Expand All", systemImage: "list.bullet.indent") }
-                Button { setAllOpen(false) } label: { Label("Collapse All", systemImage: "list.bullet") }
+                Button { setAllOpen(true) } label: { Label("Expand All", glyph: .indent) }
+                Button { setAllOpen(false) } label: { Label("Collapse All", glyph: .list) }
             }
         } label: {
-            Label("More", systemImage: "ellipsis")
+            Label("More", glyph: .moreHorizontal)
         }
     }
 

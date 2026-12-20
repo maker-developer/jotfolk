@@ -214,7 +214,7 @@ struct TodayView: View {
             .listRowInsets(TodayRowMetrics.insets)
             .listRowSeparator(.hidden)
             .contextMenu {
-                Button { appModel.open(item.row) } label: { Label("Open", systemImage: "doc.text") }
+                Button { appModel.open(item.row) } label: { Label("Open", glyph: .fileText) }
             } preview: {
                 PagePeek(page: item.row)
             }
@@ -237,7 +237,7 @@ struct TodayView: View {
         .listRowSeparator(.hidden)
         .swipeActions(edge: .trailing) {
             if !item.block.isChecked {
-                Button { postpone(item, by: 1) } label: { Label("Postpone", systemImage: "arrow.forward") }
+                Button { postpone(item, by: 1) } label: { Label("Postpone", glyph: .arrowRight) }
                     .tint(Theme.accent)
             }
         }
@@ -249,19 +249,19 @@ struct TodayView: View {
             Button { toggle(item) } label: { doneLabel(item) }
             if !item.block.isChecked {
                 if bucket == .overdue {
-                    Button { moveToToday([item]) } label: { Label("Move to Today", systemImage: "sun.max") }
+                    Button { moveToToday([item]) } label: { Label("Move to Today", glyph: .sun) }
                 }
                 Menu {
-                    Button { postpone(item, by: 1) } label: { Label("One Day", systemImage: "sunrise") }
-                    Button { postpone(item, by: 7) } label: { Label("One Week", systemImage: "calendar") }
+                    Button { postpone(item, by: 1) } label: { Label("One Day", glyph: .sunrise) }
+                    Button { postpone(item, by: 7) } label: { Label("One Week", glyph: .calendar) }
                     Divider()
-                    Button { removeDate(item) } label: { Label("Remove Date", systemImage: "calendar.badge.minus") }
+                    Button { removeDate(item) } label: { Label("Remove Date", glyph: .calendarMinus) }
                 } label: {
-                    Label("Postpone", systemImage: "arrow.forward")
+                    Label("Postpone", glyph: .arrowRight)
                 }
             }
             Divider()
-            Button { open(item) } label: { Label("Open", systemImage: "doc.text") }
+            Button { open(item) } label: { Label("Open", glyph: .fileText) }
         } preview: {
             TaskPeek(block: item.block, page: item.page, due: item.due, today: today)
         }
@@ -270,9 +270,9 @@ struct TodayView: View {
     @ViewBuilder
     private func doneLabel(_ item: Item) -> some View {
         if item.block.isChecked {
-            Label("Mark as not done", systemImage: "arrow.uturn.backward")
+            Label("Mark as not done", glyph: .undo)
         } else {
-            Label("Mark as done", systemImage: "checkmark")
+            Label("Mark as done", glyph: .check)
         }
     }
 
@@ -308,21 +308,21 @@ struct TodayView: View {
     private func menu(overdue: [Item]) -> some View {
         Menu {
             Section {
-                Button { newTask = .todo(withReminder: false) } label: { Label("New Task", systemImage: "checkmark.circle") }
-                Button { newTask = .todo(withReminder: true) } label: { Label("New Reminder", systemImage: "bell") }
+                Button { newTask = .todo(withReminder: false) } label: { Label("New Task", glyph: .checkCircle) }
+                Button { newTask = .todo(withReminder: true) } label: { Label("New Reminder", glyph: .bellClassic) }
             }
             if !overdue.isEmpty {
                 Section {
-                    Button { moveToToday(overdue) } label: { Label("Move Overdue to Today", systemImage: "sun.max") }
+                    Button { moveToToday(overdue) } label: { Label("Move Overdue to Today", glyph: .sun) }
                 }
             }
             Section {
                 Toggle(isOn: $showsDone.animation(Theme.Motion.standard)) {
-                    Label("Show Completed", systemImage: "eye")
+                    Label("Show Completed", glyph: .eye)
                 }
             }
         } label: {
-            Label("More", systemImage: "ellipsis")
+            Label("More", glyph: .moreHorizontal)
         }
     }
 

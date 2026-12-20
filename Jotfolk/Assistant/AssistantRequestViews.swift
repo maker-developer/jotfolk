@@ -1226,9 +1226,10 @@ private struct StudyResultCard: View {
                             Button {
                                 onPractice(true)
                             } label: {
-                                Label("Practice Missed", systemImage: "arrow.clockwise")
+                                Label("Practice Missed", glyph: .refresh)
                             }
                             .buttonStyle(.glassProminent)
+                            .tint(Theme.accent)
                         }
                         Button {
                             onPractice(false)

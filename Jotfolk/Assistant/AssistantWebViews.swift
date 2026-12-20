@@ -47,8 +47,8 @@ struct WebSourceLinks: View {
                 .accessibilityLabel(Text(verbatim: "\(source.title), \(source.site)"))
                 .accessibilityHint(Text("Opens in the browser"))
                 .contextMenu {
-                    Button { openURL(source.url) } label: { Label("Open in Browser", systemImage: "safari") }
-                    ShareLink(item: source.url) { Label("Share", systemImage: "square.and.arrow.up") }
+                    Button { openURL(source.url) } label: { Label("Open in Browser", glyph: .compass) }
+                    ShareLink(item: source.url) { Label("Share", glyph: .upload) }
                 }
             }
         }
@@ -218,10 +218,10 @@ struct GeneratedImageCard: View {
     /// The glass button on the picture, with everything it can do.
     private func actions(_ image: GeneratedImage) -> some View {
         Menu {
-            Button { placing = .add } label: { Label("Add to a Page…", systemImage: "doc.badge.plus") }
-            Button { placing = .cover } label: { Label("Use as a Page Cover…", systemImage: "photo.on.rectangle") }
-            ShareLink(item: GeneratedImageStore.fileURL(image.id)) { Label("Share", systemImage: "square.and.arrow.up") }
-            Button { isViewing = true } label: { Label("View Full Size", systemImage: "arrow.up.left.and.arrow.down.right") }
+            Button { placing = .add } label: { Label("Add to a Page…", glyph: .filePlus) }
+            Button { placing = .cover } label: { Label("Use as a Page Cover…", glyph: .images) }
+            ShareLink(item: GeneratedImageStore.fileURL(image.id)) { Label("Share", glyph: .upload) }
+            Button { isViewing = true } label: { Label("View Full Size", glyph: .maximize) }
         } label: {
             GlyphIcon(.moreHorizontal, size: 20, weight: 3.2)
                 .foregroundStyle(Theme.ink)

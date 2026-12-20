@@ -53,14 +53,14 @@ struct AccountView: View {
                     AccountGroup("Settings") {
                         NavigationLink { GeneralSettings() } label: {
                             AccountRow(title: Text("General"), subtitle: Text("Appearance and calendar"), opens: true) {
-                                AccountIcon("gearshape")
+                                AccountIcon(.settings)
                             }
                         }
                         .buttonStyle(.pressableRow)
 
                         NavigationLink { TaskSettings() } label: {
                             AccountRow(title: Text("Tasks and Reminders"), subtitle: Text("Usual time, alarms, Today"), opens: true) {
-                                AccountIcon("checklist.unchecked")
+                                AccountIcon(.listTodo)
                             }
                         }
                         .buttonStyle(.pressableRow)
@@ -71,14 +71,14 @@ struct AccountView: View {
                                 detail: notificationsAllowed.map { $0 ? String(localized: "On") : String(localized: "Off") },
                                 opens: true
                             ) {
-                                AccountIcon("bell")
+                                AccountIcon(.bellClassic)
                             }
                         }
                         .buttonStyle(.pressableRow)
 
                         NavigationLink { SoundSettings() } label: {
                             AccountRow(title: Text("Sounds and Vibration"), opens: true) {
-                                AccountIcon("speaker.wave.2")
+                                AccountIcon(.volume)
                             }
                         }
                         .buttonStyle(.pressableRow)
@@ -88,21 +88,21 @@ struct AccountView: View {
                     AccountGroup("Assistant and Your Data") {
                         Button { showsJotSettings = true } label: {
                             AccountRow(title: Text("Assistant"), subtitle: Text("Conversations and usage"), opens: true) {
-                                AccountIcon(AssistantMark.symbol)
+                                AccountIcon(.bulb)
                             }
                         }
                         .buttonStyle(.pressableRow)
 
                         NavigationLink { PrivacySettings() } label: {
                             AccountRow(title: Text("Privacy and the Web"), subtitle: Text("AI links, published pages, forms"), opens: true) {
-                                AccountIcon("lock")
+                                AccountIcon(.lock)
                             }
                         }
                         .buttonStyle(.pressableRow)
 
                         NavigationLink { DataSettings() } label: {
                             AccountRow(title: Text("Your Data"), subtitle: Text("Pages, import, trash"), opens: true) {
-                                AccountIcon("folder")
+                                AccountIcon(.folder)
                             }
                         }
                         .buttonStyle(.pressableRow)
@@ -112,7 +112,7 @@ struct AccountView: View {
                     AccountGroup {
                         NavigationLink { AboutJotfolk() } label: {
                             AccountRow(title: Text("About Jotfolk"), opens: true) {
-                                AccountIcon("info.circle")
+                                AccountIcon(.info)
                             }
                         }
                         .buttonStyle(.pressableRow)
@@ -123,7 +123,7 @@ struct AccountView: View {
                         AccountGroup {
                             Button { isConfirmingSignOut = true } label: {
                                 AccountRow(title: Text("Sign Out")) {
-                                    AccountIcon("rectangle.portrait.and.arrow.right")
+                                    AccountIcon(.logOut)
                                 }
                             }
                             .buttonStyle(.pressableRow)
@@ -230,7 +230,7 @@ private struct SyncStatusRow: View {
             TimelineView(.periodic(from: .now, by: 30)) { _ in
                 AccountRow(title: Text("Sync"), subtitle: Text(detail)) {
                     AccountIcon {
-                        SyncMark(isWorking: sync.isWorking, done: syncedCount, size: Theme.Icon.s + 2)
+                        SyncMark(isWorking: sync.isWorking, done: syncedCount, size: GlyphStroke.controlSize)
                     }
                 }
             }

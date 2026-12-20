@@ -55,6 +55,7 @@ struct DatabaseFormView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glassProminent)
+                .tint(Theme.accent)
                 .controlSize(.large)
                 .foregroundStyle(Theme.onAccent)
                 .padding(.top, Theme.Space.xs)
@@ -341,7 +342,7 @@ struct FormLinkSection: View {
                         Label(copied ? "Copied" : "Copy Link", glyph: copied ? .check : .copy)
                     }
                     ShareLink(item: link) {
-                        Label("Send Link", glyph: .share)
+                        Label("Send Link", glyph: .upload)
                     }
                     Button { openURL(link) } label: {
                         Label("Open", glyph: .externalLink)

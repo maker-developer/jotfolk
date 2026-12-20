@@ -124,7 +124,7 @@ struct PDFScreen: View {
                         Button {
                             isWriting.toggle()
                         } label: {
-                            Label(isWriting ? "Done Writing" : "Write", systemImage: "pencil.tip")
+                            Label(isWriting ? "Done Writing" : "Write", glyph: .penNib)
                         }
                         .tint(isWriting ? Theme.accent : Theme.ink)
                     }

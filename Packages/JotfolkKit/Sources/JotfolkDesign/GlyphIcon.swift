@@ -12,6 +12,11 @@ public enum GlyphStroke {
     /// The tab bar and the bars at the top of screens: a firmer line, so the icons people tap
     /// most hold their own next to the system's text and glass.
     public static let bar: CGFloat = 1.75
+    /// The controls' line: menus, settings rows, the tab bar and the chat's icons. Open line
+    /// drawings in ink, a touch firmer than the page's, the same everywhere a person taps.
+    public static let control: CGFloat = 1.55
+    /// The size controls draw their icons at, on the 24 grid (the drawing itself sits inside).
+    public static let controlSize: CGFloat = 22
 }
 
 extension Glyph {

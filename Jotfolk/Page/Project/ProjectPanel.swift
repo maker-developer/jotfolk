@@ -277,7 +277,7 @@ struct ProjectPanel: View {
             HStack(spacing: Theme.Space.s) {
                 if isRoot, repository.hasWebPage(root) {
                     Button { isPreviewing = true } label: {
-                        Label("Preview", systemImage: "play")
+                        Label("Preview", glyph: .play)
                             .fontWeight(.semibold)
                     }
                     .buttonStyle(.glassProminent)
@@ -287,19 +287,19 @@ struct ProjectPanel: View {
                 if isRoot {
                     Menu {
                         Button { export(asPlayground: false) } label: {
-                            Label("ZIP Archive", systemImage: "doc.zipper")
+                            Label("ZIP Archive", glyph: .archive)
                         }
                         if summary?.kind.canExportPlayground ?? false {
                             Button { export(asPlayground: true) } label: {
-                                Label("Swift Playgrounds", systemImage: "swift")
+                                Label("Swift Playgrounds", glyph: .code)
                             }
                         }
                     } label: {
                         if compactExport {
-                            Label("Export", systemImage: "square.and.arrow.up")
+                            Label("Export", glyph: .upload)
                                 .labelStyle(.iconOnly)
                         } else {
-                            Label("Export", systemImage: "square.and.arrow.up")
+                            Label("Export", glyph: .upload)
                                 .labelStyle(.titleAndIcon)
                         }
                     }
@@ -307,7 +307,7 @@ struct ProjectPanel: View {
                     .buttonStyle(.glass)
                 }
                 Button { startNewFile(in: folder) } label: {
-                    Label("New File", systemImage: "doc.badge.plus")
+                    Label("New File", glyph: .filePlus)
                 }
                 .buttonStyle(.glass)
                 .modifier(CompactLabel(isCompact: compact))
@@ -319,7 +319,7 @@ struct ProjectPanel: View {
                             writeReadme()
                         }
                     } label: {
-                        Label("README", systemImage: "text.book.closed")
+                        Label("README", glyph: .book)
                     }
                     .buttonStyle(.glass)
                     .modifier(CompactLabel(isCompact: compact))
@@ -527,17 +527,17 @@ private struct ProjectTreeRow: View {
         .buttonStyle(.pressable)
         .contextMenu {
             if node.isFolder {
-                Button(action: onNewFile) { Label("New File Here", systemImage: "doc.badge.plus") }
+                Button(action: onNewFile) { Label("New File Here", glyph: .filePlus) }
             } else {
-                Button(action: onTap) { Label("Open", systemImage: "arrow.up.forward") }
+                Button(action: onTap) { Label("Open", glyph: .arrowUpRight) }
                 Button {
                     Clipboard.copy(node.path)
                 } label: {
-                    Label("Copy Path", systemImage: "doc.on.doc")
+                    Label("Copy Path", glyph: .copy)
                 }
             }
             Divider()
-            Button(role: .destructive, action: onTrash) { Label("Move to Trash", systemImage: "trash") }
+            Button(role: .destructive, action: onTrash) { Label("Move to Trash", glyph: .trash) }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: node.path))

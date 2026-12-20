@@ -113,6 +113,7 @@ private struct SpaceFailure: View {
                 .foregroundStyle(Theme.graphite)
             Button("Sign Out") { CloudAccount.shared.signOut() }
                 .buttonStyle(.glassProminent)
+                .tint(Theme.accent)
         }
         .padding(Theme.Space.xl)
         .frame(maxWidth: 440, alignment: .leading)

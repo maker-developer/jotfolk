@@ -54,7 +54,8 @@ enum AccountRowMetrics {
 
 // MARK: - Icon
 
-/// An Account row's outline Apple symbol on paper, in a rounded square like the pages in Pages.
+/// An Account row's icon: an open line drawing in ink, on nothing, like the rows of a
+/// settings list. It keeps the badge's width, so the words still line up under each other.
 struct AccountIcon<Mark: View>: View {
     private let mark: Mark
 
@@ -63,26 +64,16 @@ struct AccountIcon<Mark: View>: View {
     }
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .fill(Theme.paper)
+        mark
+            .foregroundStyle(Theme.ink)
             .frame(width: AccountRowMetrics.badge, height: AccountRowMetrics.badge)
-            .overlay { mark.foregroundStyle(Theme.ink2) }
             .accessibilityHidden(true)
     }
 }
 
-extension AccountIcon where Mark == AccountSymbol {
-    init(_ systemName: String) {
-        self.init { AccountSymbol(name: systemName) }
-    }
-}
-
-struct AccountSymbol: View {
-    let name: String
-
-    var body: some View {
-        Image(systemName: name)
-            .font(.system(size: 14, weight: .regular))
+extension AccountIcon where Mark == GlyphIcon {
+    init(_ glyph: Glyph) {
+        self.init { GlyphIcon(glyph, size: GlyphStroke.controlSize + 2, weight: GlyphStroke.control) }
     }
 }
 

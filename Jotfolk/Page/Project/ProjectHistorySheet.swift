@@ -50,7 +50,7 @@ struct ProjectHistorySheet: View {
                                 Button(role: .destructive) {
                                     withAnimation(reduceMotion ? nil : Theme.Motion.standard) { store.delete(point.id, of: root.uuid) }
                                 } label: {
-                                    Label("Delete Point", systemImage: "trash")
+                                    Label("Delete Point", glyph: .trash)
                                 }
                             }
                             .transition(.opacity.combined(with: .offset(y: -6)))
@@ -76,7 +76,7 @@ struct ProjectHistorySheet: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button(action: saveNow) {
-                        Label("Save a Point", systemImage: "bookmark")
+                        Label("Save a Point", glyph: .bookmark)
                             .symbolEffect(.bounce, value: savedPulse)
                     }
                     .disabled(!store.isAvailable)
@@ -113,7 +113,7 @@ struct ProjectHistorySheet: View {
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
             Button(action: saveNow) {
-                Label("Save a Point", systemImage: "bookmark")
+                Label("Save a Point", glyph: .bookmark)
             }
             .buttonStyle(.glass)
             .tint(Theme.ink)
@@ -227,7 +227,7 @@ struct ProjectPointView: View {
                     .jfArrival(0, rise: 4)
 
                     if changes.isEmpty {
-                        Label("The project is just as this point has it.", systemImage: "checkmark.circle")
+                        Label("The project is just as this point has it.", glyph: .checkCircle)
                             .font(.jfSecondary)
                             .foregroundStyle(Theme.graphite)
                     } else {
@@ -264,7 +264,7 @@ struct ProjectPointView: View {
         .safeAreaInset(edge: .bottom) {
             if point != nil, !changes.isEmpty {
                 Button { isConfirming = true } label: {
-                    Label("Go Back to This Point", systemImage: "arrow.uturn.backward")
+                    Label("Go Back to This Point", glyph: .undo)
                         .font(.body.weight(.semibold))
                         .frame(maxWidth: 420)
                         .padding(.vertical, 4)

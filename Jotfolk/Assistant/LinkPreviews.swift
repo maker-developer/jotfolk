@@ -75,9 +75,9 @@ private struct LinkPreviewCard: View {
         .accessibilityLabel(Text(verbatim: "\(title ?? bookmark.host), \(bookmark.host)"))
         .accessibilityHint(Text("Opens in the browser"))
         .contextMenu {
-            Button { openURL(url) } label: { Label("Open in Browser", systemImage: "safari") }
-            Button { Clipboard.copy(url.absoluteString) } label: { Label("Copy Link", systemImage: "link") }
-            ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
+            Button { openURL(url) } label: { Label("Open in Browser", glyph: .compass) }
+            Button { Clipboard.copy(url.absoluteString) } label: { Label("Copy Link", glyph: .link) }
+            ShareLink(item: url) { Label("Share", glyph: .upload) }
         }
         .task(id: url) {
             let found = await LinkTitles.title(for: url)
