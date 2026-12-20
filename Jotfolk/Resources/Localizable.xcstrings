@@ -16034,6 +16034,156 @@
           }
         }
       }
+    },
+    "Searching your notes for “%@”…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando «%@» en tus notas…"
+          }
+        }
+      }
+    },
+    "Looking at your recent pages…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando tus páginas recientes…"
+          }
+        }
+      }
+    },
+    "Reading “%@”…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo «%@»…"
+          }
+        }
+      }
+    },
+    "Checking your to-dos…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisando tus tareas…"
+          }
+        }
+      }
+    },
+    "Writing “%@”…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribiendo «%@»…"
+          }
+        }
+      }
+    },
+    "Adding to “%@”…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadiendo a «%@»…"
+          }
+        }
+      }
+    },
+    "Rewriting “%@”…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reescribiendo «%@»…"
+          }
+        }
+      }
+    },
+    "Renaming a page…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renombrando una página…"
+          }
+        }
+      }
+    },
+    "Adding a to-do…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadiendo una tarea…"
+          }
+        }
+      }
+    },
+    "Checking off a to-do…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marcando una tarea…"
+          }
+        }
+      }
+    },
+    "Taking a note…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomando nota…"
+          }
+        }
+      }
+    },
+    "Searching the web…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando en la web…"
+          }
+        }
+      }
+    },
+    "Searching the web for “%@”…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando en la web «%@»…"
+          }
+        }
+      }
+    },
+    "Running code…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecutando código…"
+          }
+        }
+      }
+    },
+    "%@ is working…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ está trabajando…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

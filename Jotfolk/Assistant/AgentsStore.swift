@@ -356,6 +356,27 @@ enum AgentText {
         }
     }
 
+    /// What it's doing, said as it happens, for the live line.
+    static func doing(_ step: AgentStep) -> String {
+        let subject = step.subject ?? ""
+        switch step.tool ?? "" {
+        case "search_pages": return String(localized: "Searching your notes for “\(subject)”…")
+        case "recent_pages": return String(localized: "Looking at your recent pages…")
+        case "read_page": return String(localized: "Reading “\(subject)”…")
+        case "open_tasks": return String(localized: "Checking your to-dos…")
+        case "create_page": return String(localized: "Writing “\(subject)”…")
+        case "append_to_page": return String(localized: "Adding to “\(subject)”…")
+        case "replace_page_content": return String(localized: "Rewriting “\(subject)”…")
+        case "rename_page": return String(localized: "Renaming a page…")
+        case "add_task": return String(localized: "Adding a to-do…")
+        case "complete_task": return String(localized: "Checking off a to-do…")
+        case "remember", "forget": return String(localized: "Taking a note…")
+        case "web_search": return subject.isEmpty ? String(localized: "Searching the web…") : String(localized: "Searching the web for “\(subject)”…")
+        case "code": return String(localized: "Running code…")
+        default: return String(localized: "Working…")
+        }
+    }
+
     static func tool(_ step: AgentStep) -> String {
         let subject = step.subject ?? ""
         switch step.tool ?? "" {
