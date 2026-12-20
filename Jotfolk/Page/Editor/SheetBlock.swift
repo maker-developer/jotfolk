@@ -29,6 +29,9 @@ struct SheetBlockView: View {
     @State private var newName = ""
     @State private var deleting: Int?
 
+    /// Screenshots: a cell chosen from the start (`-sheetDemo`).
+    static var debugSelection: CellAddress?
+
     static let rowHeight: CGFloat = 34
     static let headerHeight: CGFloat = 26
     static let rowHeaderWidth: CGFloat = 40
@@ -77,6 +80,12 @@ struct SheetBlockView: View {
             Text("Its cells go with it, and formulas that use them show #REF!.")
         }
         .sensoryFeedback(.selection, trigger: selection)
+        .onAppear {
+            if let chosen = Self.debugSelection, selection == nil {
+                selection = chosen
+                draft = workbook.sheets[index][chosen].input
+            }
+        }
     }
 
     // MARK: - Formula bar
