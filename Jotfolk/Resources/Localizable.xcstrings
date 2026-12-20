@@ -16650,6 +16650,56 @@
           }
         }
       }
+    },
+    "Show as List": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver como lista"
+          }
+        }
+      }
+    },
+    "Show Month": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver mes"
+          }
+        }
+      }
+    },
+    "Nothing was due this day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No había nada para este día"
+          }
+        }
+      }
+    },
+    "Nothing planned": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada previsto"
+          }
+        }
+      }
+    },
+    "%lld tasks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tareas"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
