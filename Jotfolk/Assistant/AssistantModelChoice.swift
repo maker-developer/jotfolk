@@ -9,10 +9,25 @@ nonisolated enum AssistantModelChoice {
     static let choiceKey = "jotfolk.assistant.modelChoice.v1"
     static let modelsKey = "jotfolk.assistant.openAIModels.v1"
 
-    /// Models that took tools only with their reasoning off, learned from their answers.
-    nonisolated(unsafe) static var reasoningOff: Set<String> {
-        get { Set(UserDefaults.standard.stringArray(forKey: "jotfolk.assistant.openAIReasoningOff") ?? []) }
-        set { UserDefaults.standard.set(Array(newValue), forKey: "jotfolk.assistant.openAIReasoningOff") }
+    /// The reasoning setting each model takes with tools, learned from what OpenAI turned down.
+    /// (The older list, "reasoning off" for every model that complained, is left behind: some
+    /// models refuse off.)
+    nonisolated(unsafe) static var reasoningEffort: [String: String] {
+        get { (UserDefaults.standard.dictionary(forKey: "jotfolk.assistant.openAIReasoningEffort.v2") as? [String: String]) ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: "jotfolk.assistant.openAIReasoningEffort.v2") }
+    }
+
+    /// The setting to try after OpenAI turned down `sent` with `message`: the lightest one it
+    /// lists as supported, or off when it only complained about reasoning; nil when there is
+    /// nothing else to try.
+    static func effort(after message: String, sent: String?) -> String? {
+        guard message.contains("reasoning_effort") else { return nil }
+        let lightestFirst = ["none", "minimal", "low", "medium", "high", "xhigh"]
+        if let range = message.range(of: "upported values are") {
+            let listed = message[range.upperBound...]
+            return lightestFirst.first { listed.contains("'\($0)'") && $0 != sent }
+        }
+        return sent == nil ? "none" : nil
     }
 
     static let openAIChat = URL(string: "https://api.openai.com/v1/chat/completions")!

@@ -58,19 +58,24 @@ nonisolated struct JotClient: Sendable {
                        let allowance = JotAllowance(headers: http.allHeaderFields.reduce(into: [:]) { $0["\($1.key)"] = "\($1.value)" }) {
                         onAllowance(allowance)
                     }
-                    if !(200..<300).contains(status), let openAI {
+                    // Each model takes its own reasoning setting with tools (some only off, some only
+                    // low or more): when OpenAI turns one down, ask again with what it says it takes,
+                    // and remember it for that model. Twice at most.
+                    var retries = 0
+                    while let openAI, !(200..<300).contains(status), retries < 2 {
                         var data = Data()
                         for try await byte in bytes {
                             data.append(byte)
                             if data.count > 64_000 { break }
                         }
                         let message = AssistantFailure.message(in: try? JSONValue(data: data)) ?? "HTTP \(status)"
-                        // Some reasoning models take tools in chat completions only with their
-                        // reasoning off: ask again that way, and remember it for this model.
-                        guard status == 400, message.contains("reasoning_effort"), !AssistantModelChoice.reasoningOff.contains(openAI.model) else {
+                        guard status == 400,
+                              let effort = AssistantModelChoice.effort(after: message, sent: AssistantModelChoice.reasoningEffort[openAI.model])
+                        else {
                             throw AssistantFailure.server("OpenAI: " + message)
                         }
-                        AssistantModelChoice.reasoningOff.insert(openAI.model)
+                        AssistantModelChoice.reasoningEffort[openAI.model] = effort
+                        retries += 1
                         request = try await makeRequest(system: system, contents: contents, tools: tools, maxTokens: maxTokens, renewToken: false)
                         (bytes, response) = try await URLSession.shared.bytes(for: request)
                         status = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -138,7 +143,7 @@ nonisolated struct JotClient: Sendable {
             if tools.arrayValue?.isEmpty == false {
                 body["tools"] = ChatCompletions.tools(tools)
                 body["tool_choice"] = "auto"
-                if AssistantModelChoice.reasoningOff.contains(openAI.model) { body["reasoning_effort"] = "none" }
+                if let effort = AssistantModelChoice.reasoningEffort[openAI.model] { body["reasoning_effort"] = .string(effort) }
             }
             var request = URLRequest(url: AssistantModelChoice.openAIChat, timeoutInterval: 120)
             request.httpMethod = "POST"
