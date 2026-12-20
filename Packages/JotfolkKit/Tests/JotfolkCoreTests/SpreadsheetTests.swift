@@ -105,6 +105,14 @@ struct SpreadsheetTests {
         #expect(value(workbook, "A1", sheet: 1) == .number(8))
     }
 
+    @Test func sumsOfPricesReadAsPrices() {
+        let workbook = book(["A1": "$2,400", "A2": "$900", "A3": "=A1-SUM(A2:A2)", "A4": "=A3/A1", "A5": "=A3"])
+        let calculator = SheetCalculator(workbook)
+        #expect(calculator.format(sheet: 0, CellAddress("A3")!) == .currency)
+        #expect(calculator.format(sheet: 0, CellAddress("A4")!) == .automatic)
+        #expect(calculator.format(sheet: 0, CellAddress("A5")!) == .currency)
+    }
+
     @Test func keepsOnlyWhatMattersWhenSaved() throws {
         var sheet = Sheet(name: "Hoja 1")
         sheet[CellAddress("C7")!] = SheetCell(input: "Hola", bold: true)

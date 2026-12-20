@@ -743,11 +743,33 @@ public final class SheetCalculator {
     }
 
     /// The format a cell is drawn in: its own, or the one its typed number suggests ("$12").
+    /// A formula that only adds and subtracts takes the format of the first cell it uses, so
+    /// a sum of prices reads as a price, as in Excel.
     public func format(sheet: Int, _ address: CellAddress) -> SheetCell.Format {
+        format(sheet: sheet, address, depth: 0)
+    }
+
+    private func format(sheet: Int, _ address: CellAddress, depth: Int) -> SheetCell.Format {
         guard workbook.sheets.indices.contains(sheet) else { return .automatic }
         let cell = workbook.sheets[sheet][address]
         if cell.format != .automatic { return cell.format }
-        return SheetNumber.parse(cell.input)?.format ?? .automatic
+        guard cell.input.hasPrefix("="), depth < 8 else { return SheetNumber.parse(cell.input)?.format ?? .automatic }
+        guard let tokens = try? SheetFormula.tokens(String(cell.input.dropFirst())).map(\.token) else { return .automatic }
+        for token in tokens {
+            switch token {
+            case .op(let op) where ["*", "/", "^", "%", "×", "÷"].contains(op):
+                return .automatic
+            default:
+                continue
+            }
+        }
+        for token in tokens {
+            guard case .reference(let name, let from, _) = token else { continue }
+            let target = name.flatMap { workbook.index(ofSheetNamed: $0) } ?? (name == nil ? sheet : nil)
+            guard let target else { return .automatic }
+            return format(sheet: target, from, depth: depth + 1)
+        }
+        return .automatic
     }
 
     /// What the cell shows.
