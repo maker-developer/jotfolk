@@ -189,7 +189,7 @@ struct RootView: View {
                 appModel.open(page)
                 Task {
                     try? await Task.sleep(for: .seconds(3))
-                    withAnimation(Theme.Motion.quick) { repository.convertMarkdown(in: page) }
+                    withAnimation(Theme.Motion.quick) { _ = repository.convertMarkdown(in: page) }
                 }
             }
             // `-blocksDemo`: a page with a table, a quote, a toggle, a divider and a formula,
@@ -209,6 +209,31 @@ struct RootView: View {
                 last = repository.insertBlock(in: page, after: last, type: .divider, text: "")
                 last = repository.insertBlock(in: page, after: last, type: .equation, text: "Q = FC \\times VS")
                 last = repository.insertBlock(in: page, after: last, type: .todo, text: "Repasar la tabla")
+                appModel.open(page)
+            }
+            // `-sheetDemo`: a spreadsheet page with a month's money, formulas included, and a
+            // cell chosen, for reviewing the grid, the bar and the strip.
+            if arguments.contains("-sheetDemo") {
+                let repository = PageRepository(context: modelContext)
+                let page = repository.createPage(title: "Mis finanzas", icon: Glyph.spreadsheet.rawValue)
+                let block = repository.insertSheet(in: page, after: nil, sheetName: "Resumen")
+                let rows: [[String]] = [
+                    ["Concepto", "Enero", "Febrero", "Marzo"],
+                    ["Sueldo", "$2,400", "$2,400", "$2,550"],
+                    ["Alquiler", "$900", "$900", "$900"],
+                    ["Comida", "$320", "$295", "$340"],
+                    ["Transporte", "$80", "$95", "$70"],
+                    ["Ahorro", "=B2-SUM(B3:B5)", "=C2-SUM(C3:C5)", "=D2-SUM(D3:D5)"],
+                    ["% ahorrado", "=B6/B2", "=C6/C2", "=D6/D2"],
+                ]
+                var book = Workbook(sheets: [Sheet(name: "Resumen"), Sheet(name: "Movimientos")])
+                for (r, row) in rows.enumerated() {
+                    for (c, input) in row.enumerated() {
+                        book.sheets[0][CellAddress(column: c, row: r)] = SheetCell(input: input, bold: r == 0 || r == 5, format: r == 6 && c > 0 ? .percent : .automatic)
+                    }
+                }
+                repository.setWorkbook(block, book)
+                SheetBlockView.debugSelection = CellAddress(column: 1, row: 5)
                 appModel.open(page)
             }
             // `-codeDemo`: a page of code blocks in a few languages, one left to guess its own.
@@ -363,8 +388,13 @@ private struct AppTabs: View {
     }
 
     /// The + stands apart in the system's prominent style where there is one.
+    /// Only Xcode 27's SDK knows `.prominent`; older Xcodes (GitHub's runner) build without it.
     private var createRole: TabRole? {
+        #if compiler(>=6.4)
         if #available(iOS 27.0, *) { .prominent } else { nil }
+        #else
+        nil
+        #endif
     }
 
     var body: some View {

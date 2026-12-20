@@ -1609,6 +1609,7 @@ public struct AssistantTools {
                 let rows = repository.outline(of: database)
                 return "\(indent)[database: \(target.title)]" + (rows.isEmpty ? " (no rows)" : "\n" + rows)
             case .table: return block.table.markdown
+            case .sheet: return "[spreadsheet]\n" + block.workbook.markdown(maxRows: 60)
             case .paragraph: return text.isEmpty ? nil : "\(indent)\(text)"
             }
         }

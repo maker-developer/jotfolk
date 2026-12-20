@@ -380,6 +380,7 @@ private struct HomeMiniature: View {
         case .canvas: .penNib
         case .pdf: .fileText
         case .table, .databaseEmbed: .table
+        case .sheet: .spreadsheet
         case .pageLink: .fileText
         case .bookmark: .link
         case .file: .paperclip

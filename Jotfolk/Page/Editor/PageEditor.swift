@@ -854,6 +854,9 @@ final class PageEditor {
         case .canvas:
             insertCanvas()
             if isEmptyLine, block.type == .paragraph { repository.deleteBlock(block) }
+        case .spreadsheet:
+            insertSpreadsheet()
+            if isEmptyLine, block.type == .paragraph { repository.deleteBlock(block) }
         case .photo:
             isPickingPhoto = true
         case .camera:
@@ -966,6 +969,31 @@ final class PageEditor {
     }
 
     /// Changes a table's cells in one step (one undo).
+    /// Whether the block is all the page holds (empty lines after it aside): a spreadsheet
+    /// alone on its page takes the screen.
+    func isOnlyContent(_ block: Block) -> Bool {
+        guard blocks.first?.uuid == block.uuid else { return false }
+        return blocks.dropFirst().allSatisfy { $0.type == .paragraph && $0.plainText.isEmpty }
+    }
+
+    /// Changes a spreadsheet's workbook and saves it.
+    func editSheet(_ block: Block, _ change: (inout Workbook) -> Void) {
+        var workbook = block.workbook
+        change(&workbook)
+        repository?.setWorkbook(block, workbook)
+    }
+
+    /// Adds a spreadsheet after the focused block (or at the end), with a line after it.
+    func insertSpreadsheet() {
+        guard let repository else { return }
+        let anchor = focusedBlock ?? blocks.last
+        let block = repository.insertSheet(in: page, after: anchor, sheetName: String(localized: "Sheet 1"))
+        if nextBlock(of: block) == nil {
+            repository.insertBlock(in: page, after: block)
+        }
+        dismissKeyboard()
+    }
+
     func editTable(_ block: Block, _ change: (inout TableContent) -> Void) {
         var table = block.table
         change(&table)

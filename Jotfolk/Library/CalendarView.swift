@@ -16,6 +16,9 @@ import JotfolkDesign
 /// Tapping a task opens its page; swiping left postpones it by a day, swiping right checks it
 /// off; a long press shows the task larger, with every way to move it. Overdue tasks can all
 /// come to today at once.
+///
+/// The button at the top left turns the list into the month (`CalendarMonthView`): a grid of
+/// days with a drop of paint under each day with tasks, and the chosen day's tasks below.
 struct CalendarView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
@@ -32,6 +35,8 @@ struct CalendarView: View {
     @State private var newTask: CreateSheet.Step?
     /// Raised when tasks move, for the tap in the hand.
     @State private var moved = 0
+    /// The month's grid, or the days one under another; the button at the top left switches.
+    @AppStorage("calendar.showsMonth") private var showsMonth = false
 
     init() {
         let todo = BlockType.todo.rawValue
@@ -119,6 +124,75 @@ struct CalendarView: View {
         let order = Dictionary(shown.flatMap(\.items).enumerated().map { ($1.id, $0) }) { first, _ in first }
         let tally = tally
         let overdue = shown.first { $0.bucket == .overdue }?.items ?? []
+        Group {
+            if showsMonth {
+                CalendarMonthView(
+                    todos: todos,
+                    today: today,
+                    toggle: { block in toggle(block) },
+                    open: { page in appModel.open(page) }
+                )
+                .pullToSync()
+                .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.98, anchor: .top)).jfMotion())
+            } else {
+                list(all: all, shown: shown, order: order, tally: tally)
+                    .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.98, anchor: .top)).jfMotion())
+            }
+        }
+        .animation(Theme.Motion.standard, value: showsMonth)
+        .navigationTitle("Calendar")
+        // The title small in the bar, with today's date under it.
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .navigationSubtitle(Text(today.date(), format: .dateTime.weekday(.wide).day().month(.wide)))
+        .toolbar {
+            ToolbarItem(placement: .navigation) { viewSwitch }
+            ToolbarItem(placement: .primaryAction) { menu(overdue: overdue) }
+        }
+        .sheet(isPresented: isAddingTask) {
+            CreateSheet(start: newTask)
+        }
+        .jfFeedback(.jfSelect, trigger: moved)
+        .sensoryFeedback(.selection, trigger: showsMonth)
+        .onAppear {
+            today = .today()
+            readAssigned()
+        }
+        .onChange(of: scenePhase) {
+            if scenePhase == .active {
+                today = .today()
+                readAssigned()
+            }
+        }
+        .onChange(of: personProperties.map(\.config)) { readAssigned() }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
+            today = .today()
+        }
+    }
+
+    /// The month or the list: the other one's line drawing, as the tab bar draws its icons.
+    private var viewSwitch: some View {
+        Button {
+            showsMonth.toggle()
+        } label: {
+            ZStack {
+                if showsMonth {
+                    GlyphIcon(.list, size: 20, weight: GlyphStroke.control)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                } else {
+                    GlyphIcon(.calendarDays, size: 20, weight: GlyphStroke.control)
+                        .transition(.scale(scale: 0.6).combined(with: .opacity))
+                }
+            }
+            .foregroundStyle(Theme.ink)
+            .animation(Theme.Motion.lively, value: showsMonth)
+        }
+        .accessibilityLabel(showsMonth ? Text("Show as List") : Text("Show Month"))
+    }
+
+    /// The days one under another: assigned rows, then overdue, today, the next days and later.
+    private func list(all: [Item], shown: [DayGroup], order: [UUID: Int], tally: (done: Int, total: Int)) -> some View {
         List {
             if !visibleAssigned.isEmpty {
                 Section {
@@ -158,33 +232,6 @@ struct CalendarView: View {
             }
         }
         .animation(Theme.Motion.quick, value: all.map(\.id))
-        .navigationTitle("Calendar")
-        // The title small in the bar, with today's date under it.
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .navigationSubtitle(Text(today.date(), format: .dateTime.weekday(.wide).day().month(.wide)))
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) { menu(overdue: overdue) }
-        }
-        .sheet(isPresented: isAddingTask) {
-            CreateSheet(start: newTask)
-        }
-        .jfFeedback(.jfSelect, trigger: moved)
-        .onAppear {
-            today = .today()
-            readAssigned()
-        }
-        .onChange(of: scenePhase) {
-            if scenePhase == .active {
-                today = .today()
-                readAssigned()
-            }
-        }
-        .onChange(of: personProperties.map(\.config)) { readAssigned() }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
-            today = .today()
-        }
     }
 
     #if DEBUG
@@ -334,10 +381,14 @@ struct CalendarView: View {
     }
 
     private func toggle(_ item: Item) {
-        let wasOpen = DayProgress.isOpenToday(item.block, today: today)
-        withAnimation { repository.toggleDone(item.block, today: today) }
-        DayProgress.didToggle(item.block, wasOpenToday: wasOpen, today: today)
-        if item.block.reminderTime != nil { ReminderScheduler.shared.refreshSoon() }
+        toggle(item.block)
+    }
+
+    private func toggle(_ block: Block) {
+        let wasOpen = DayProgress.isOpenToday(block, today: today)
+        withAnimation { repository.toggleDone(block, today: today) }
+        DayProgress.didToggle(block, wasOpenToday: wasOpen, today: today)
+        if block.reminderTime != nil { ReminderScheduler.shared.refreshSoon() }
     }
 
     private func open(_ item: Item) {

@@ -215,6 +215,7 @@ extension PageRepository {
             switch block.type {
             case .code: block.plainText
             case .table: block.table.markdown
+            case .sheet: block.workbook.markdown()
             case .image, .canvas, .pdf, .divider, .databaseEmbed: nil
             default: block.plainText
             }

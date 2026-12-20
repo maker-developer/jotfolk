@@ -3,6 +3,9 @@
 /// Glyphfolk icons bundled with the app (outline style, drawn on a 24 x 24 grid).
 public enum Glyph: String, CaseIterable, Sendable {
     case alarm = "alarm"
+    case alignCenter = "align-center"
+    case alignLeft = "align-left"
+    case alignRight = "align-right"
     case archive = "archive"
     case arrowDown = "arrow-down"
     case arrowRight = "arrow-right"
@@ -120,6 +123,7 @@ public enum Glyph: String, CaseIterable, Sendable {
     case sort = "sort"
     case sortDesc = "sort-desc"
     case sparkle = "sparkle"
+    case spreadsheet = "spreadsheet"
     case star = "star"
     case starOff = "star-off"
     case store = "store"
@@ -179,6 +183,9 @@ public enum Glyph: String, CaseIterable, Sendable {
     /// The icon's outline as a drawing program on the 24 x 24 grid. See `GlyphOutline`.
     var program: String {
         switch self {
+        case .alignCenter: "M 4 6 L 20 6 M 7 10 L 17 10 M 4 14 L 20 14 M 7 18 L 17 18"
+        case .alignLeft: "M 4 6 L 20 6 M 4 10 L 14 10 M 4 14 L 20 14 M 4 18 L 14 18"
+        case .alignRight: "M 4 6 L 20 6 M 10 10 L 20 10 M 4 14 L 20 14 M 10 18 L 20 18"
         case .alarm: "E 12 13 7.5 7.5 M 12 9.5 L 12 13 L 14.5 14.5 M 4 5.5 L 6.5 3.5 M 20 5.5 L 17.5 3.5 M 6.5 19.5 L 5 21 M 17.5 19.5 L 19 21"
         case .archive: "R 3 4 18 5 1.5 M 5 9 L 5 18.5 C 5 19.328 5.672 20 6.5 20 L 17.5 20 C 18.328 20 19 19.328 19 18.5 L 19 9 M 10 13 L 14 13"
         case .arrowDown: "M 12 4 L 12 20 M 6 14 L 12 20 L 18 14"
@@ -296,6 +303,7 @@ public enum Glyph: String, CaseIterable, Sendable {
         case .sigma: "M 18 5 L 6 5 L 12 12 L 6 19 L 18 19"
         case .sort: "M 8 20 L 8 4 M 4.5 7.5 L 8 4 L 11.5 7.5 M 16 4 L 16 20 M 12.5 16.5 L 16 20 L 19.5 16.5"
         case .sortDesc: "M 4 6 L 13 6 M 4 12 L 10 12 M 4 18 L 7 18 M 17 4 L 17 20 M 13.5 16.5 L 17 20 L 20.5 16.5"
+        case .spreadsheet: "R 3 3.5 18 17 3 M 3 8.5 L 21 8.5 M 8.5 3.5 L 8.5 20.5 M 8.5 14.5 L 21 14.5 M 14.75 8.5 L 14.75 20.5"
         case .sparkle: "M 12 3 C 12.7 7.6 15.4 10.3 20 11 C 15.4 11.7 12.7 14.4 12 19 C 11.3 14.4 8.6 11.7 4 11 C 8.6 10.3 11.3 7.6 12 3 Z"
         case .star: "M 12 3.3 L 14.47 9.2 L 20.84 9.73 L 15.99 13.9 L 17.47 20.12 L 12 16.8 L 6.53 20.12 L 8.01 13.9 L 3.16 9.73 L 9.53 9.2 Z"
         case .starOff: "M 12 3.3 L 14.47 9.2 L 20.84 9.73 L 15.99 13.9 L 17.47 20.12 L 12 16.8 L 6.53 20.12 L 8.01 13.9 L 3.16 9.73 L 9.53 9.2 Z M 3.5 3.5 L 20.5 20.5"

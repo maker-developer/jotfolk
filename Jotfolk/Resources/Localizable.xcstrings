@@ -16520,6 +16520,366 @@
           }
         }
       }
+    },
+    "Open Chat": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir chat"
+          }
+        }
+      }
+    },
+    "Open Page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir página"
+          }
+        }
+      }
+    },
+    "Remove from Home": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar de Inicio"
+          }
+        }
+      }
+    },
+    "Updating its card on Home…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizando su tarjeta en Inicio…"
+          }
+        }
+      }
+    },
+    "Updated its card on Home: “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizó su tarjeta en Inicio: «%@»"
+          }
+        }
+      }
+    },
+    "Took its card off Home": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitó su tarjeta de Inicio"
+          }
+        }
+      }
+    },
+    "Tell it what you want it to take care of. It works on its own from then on.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dile de qué quieres que se encargue. A partir de ahí trabaja solo."
+          }
+        }
+      }
+    },
+    "Getting ready for the job…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparándose para el trabajo…"
+          }
+        }
+      }
+    },
+    "Setting when it works…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decidiendo cuándo trabaja…"
+          }
+        }
+      }
+    },
+    "Became “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora es «%@»"
+          }
+        }
+      }
+    },
+    "Works only when you ask": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabaja solo cuando se lo pides"
+          }
+        }
+      }
+    },
+    "Set itself to work on its own": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se programó para trabajar solo"
+          }
+        }
+      }
+    },
+    "Tell it what to do": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dile qué hacer"
+          }
+        }
+      }
+    },
+    "Show as List": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver como lista"
+          }
+        }
+      }
+    },
+    "Show Month": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver mes"
+          }
+        }
+      }
+    },
+    "Nothing was due this day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No había nada para este día"
+          }
+        }
+      }
+    },
+    "Nothing planned": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada previsto"
+          }
+        }
+      }
+    },
+    "%lld tasks": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tareas"
+          }
+        }
+      }
+    },
+    "Spreadsheet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoja de cálculo"
+          }
+        }
+      }
+    },
+    "Cells and formulas, like Excel": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celdas y fórmulas, como Excel"
+          }
+        }
+      }
+    },
+    "Cells with formulas, like Excel": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Celdas con fórmulas, como Excel"
+          }
+        }
+      }
+    },
+    "Sheet 1": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoja 1"
+          }
+        }
+      }
+    },
+    "Sheet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoja"
+          }
+        }
+      }
+    },
+    "Rename Sheet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renombrar hoja"
+          }
+        }
+      }
+    },
+    "Delete this sheet?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar esta hoja?"
+          }
+        }
+      }
+    },
+    "Its cells go with it, and formulas that use them show #REF!.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sus celdas se van con ella, y las fórmulas que las usan mostrarán #REF!."
+          }
+        }
+      }
+    },
+    "Write a value, or = for a formula": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe un valor, o = para una fórmula"
+          }
+        }
+      }
+    },
+    "Alignment": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alineación"
+          }
+        }
+      }
+    },
+    "Number Format": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formato de número"
+          }
+        }
+      }
+    },
+    "Currency": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moneda"
+          }
+        }
+      }
+    },
+    "Percent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Porcentaje"
+          }
+        }
+      }
+    },
+    "Wider Column": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Columna más ancha"
+          }
+        }
+      }
+    },
+    "Narrower Column": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Columna más estrecha"
+          }
+        }
+      }
+    },
+    "Rows and Columns": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filas y columnas"
+          }
+        }
+      }
+    },
+    "Clear Cell": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaciar celda"
+          }
+        }
+      }
+    },
+    "Add Sheet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir hoja"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

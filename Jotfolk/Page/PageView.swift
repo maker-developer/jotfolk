@@ -751,7 +751,7 @@ struct PageView: View {
                 // Jot or pasted notes can leave it.
                 if page.kind == .document, repository.hasMarkdown(in: page) {
                     Button {
-                        withAnimation(Theme.Motion.quick) { repository.convertMarkdown(in: page) }
+                        withAnimation(Theme.Motion.quick) { _ = repository.convertMarkdown(in: page) }
                     } label: {
                         Label("Fix Markdown Formatting", glyph: .pilcrow)
                     }
