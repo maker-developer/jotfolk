@@ -16184,6 +16184,126 @@
           }
         }
       }
+    },
+    "Looked over your pages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repasó tus páginas"
+          }
+        }
+      }
+    },
+    "Looked over “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repasó «%@»"
+          }
+        }
+      }
+    },
+    "Read the page “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyó la página «%@»"
+          }
+        }
+      }
+    },
+    "Changed the to-do “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambió la tarea «%@»"
+          }
+        }
+      }
+    },
+    "Moved “%@” to the top": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Movió «%@» al nivel principal"
+          }
+        }
+      }
+    },
+    "Moved “%@” into “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Movió «%1$@» dentro de «%2$@»"
+          }
+        }
+      }
+    },
+    "Moved “%@” to the trash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Movió «%@» a la papelera"
+          }
+        }
+      }
+    },
+    "Looking over your pages…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repasando tus páginas…"
+          }
+        }
+      }
+    },
+    "Reading a web page…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo una página web…"
+          }
+        }
+      }
+    },
+    "Changing a to-do…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiando una tarea…"
+          }
+        }
+      }
+    },
+    "Moving a page…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moviendo una página…"
+          }
+        }
+      }
+    },
+    "Moving a page to the trash…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moviendo una página a la papelera…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

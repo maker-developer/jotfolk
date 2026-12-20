@@ -210,3 +210,22 @@ test("a plain reply to a message ends the run with those words", async () => {
   assert.equal(w.posts.length, 1);
   assert.equal(w.saves.at(-1).summary, "¡Hola! Aquí estoy.");
 });
+
+test("a web page reads as its title and words, without scripts or menus", async () => {
+  const { htmlText } = await import("./tools.ts");
+  const read = htmlText(`<html><head><title>El faro &amp; la tormenta</title><style>p{}</style></head>
+    <body><nav>Inicio · Menú</nav><h1>Capítulo</h1><p>Hola&nbsp;mundo</p><script>alert(1)</script><ul><li>uno</li><li>dos</li></ul></body></html>`);
+  assert.equal(read.title, "El faro & la tormenta");
+  assert.match(read.text, /# Capítulo/);
+  assert.match(read.text, /Hola mundo/);
+  assert.match(read.text, /- uno\n- dos/);
+  assert.doesNotMatch(read.text, /alert|Menú/);
+});
+
+test("only addresses on the open web can be read", async () => {
+  const { webAddress } = await import("./tools.ts");
+  assert.equal(webAddress("https://example.com/a").hostname, "example.com");
+  for (const bad of ["http://localhost:3000", "http://127.0.0.1/", "http://192.168.1.4", "http://10.0.0.1", "file:///etc/passwd", "http://[::1]/", "http://intranet/", "no es una dirección"]) {
+    assert.throws(() => webAddress(bad), undefined, bad);
+  }
+});

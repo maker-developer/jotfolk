@@ -373,6 +373,11 @@ enum AgentText {
         case "remember", "forget": return String(localized: "Taking a note…")
         case "web_search": return subject.isEmpty ? String(localized: "Searching the web…") : String(localized: "Searching the web for “\(subject)”…")
         case "code": return String(localized: "Running code…")
+        case "project_tree": return String(localized: "Looking over your pages…")
+        case "read_link": return String(localized: "Reading a web page…")
+        case "update_task": return String(localized: "Changing a to-do…")
+        case "move_page": return String(localized: "Moving a page…")
+        case "trash_page": return String(localized: "Moving a page to the trash…")
         default: return String(localized: "Working…")
         }
     }
@@ -394,6 +399,13 @@ enum AgentText {
         case "forget": return String(localized: "Forgot: \(subject)")
         case "web_search": return subject.isEmpty ? String(localized: "Searched the web") : String(localized: "Searched the web for “\(subject)”")
         case "code": return String(localized: "Ran code")
+        case "project_tree": return subject.isEmpty ? String(localized: "Looked over your pages") : String(localized: "Looked over “\(subject)”")
+        case "read_link": return String(localized: "Read the page “\(subject)”")
+        case "update_task": return String(localized: "Changed the to-do “\(subject)”")
+        case "move_page":
+            let into = step.detail ?? ""
+            return into.isEmpty ? String(localized: "Moved “\(subject)” to the top") : String(localized: "Moved “\(subject)” into “\(into)”")
+        case "trash_page": return String(localized: "Moved “\(subject)” to the trash")
         default: return step.tool ?? ""
         }
     }

@@ -29,7 +29,10 @@ export const READ_PART = 30_000;
 const MAX_CONTENT = 120_000;
 const MAX_NOTES = 20;
 
-const WRITING = new Set(["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "complete_task"]);
+const WRITING = new Set(["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "complete_task",
+  "trash_page", "move_page", "update_task"]);
+/// How much of a web page read_link answers.
+const LINK_TEXT = 30_000;
 
 function fn(name: string, description: string, properties: Record<string, unknown>, required: string[]) {
   return { type: "function", name, description, parameters: { type: "object", properties, required, additionalProperties: false }, strict: false };
@@ -51,6 +54,13 @@ export function declarations(agent: Agent): unknown[] {
       page, part: { type: "integer", description: "Which part, from 1." },
     }, ["page"]),
     fn("open_tasks", "The person's to-dos not done yet, across their pages, with their page and due day.", {}, []),
+    fn("project_tree", "A project's pages as a tree (ids, titles, kinds, depth), a few levels deep; with no page, the person's top-level pages.", {
+      page: { type: "string", description: "The project's page id. Optional." },
+      depth: { type: "integer", description: "How many levels under it, 1 to 6. 3 by default." },
+    }, []),
+    fn("read_link", "Reads a web page at an address the person gave or you found: its title and main text.", {
+      url: { type: "string", description: "The full address, https://…" },
+    }, ["url"]),
     fn("remember", "Keeps a short note for your next runs: a preference you learned, or where a long job got to.", {
       note: { type: "string", description: "One short sentence." },
     }, ["note"]),
@@ -78,6 +88,15 @@ export function declarations(agent: Agent): unknown[] {
       fn("complete_task", "Checks a to-do off (or opens it again with done false).", {
         task: { type: "string", description: "The to-do's id, from open_tasks." }, done: { type: "boolean" },
       }, ["task"]),
+      fn("update_task", "Changes a to-do's words, its due day, or both. An empty due takes the day away.", {
+        task: { type: "string", description: "The to-do's id, from open_tasks or read_page." },
+        text: { type: "string", description: "The new words. Optional." },
+        due: { type: "string", description: "yyyy-MM-dd, or empty to take it away. Optional." },
+      }, ["task"]),
+      fn("move_page", "Puts a page under another page, or at the top level with no parent.", {
+        page, parent: { type: "string", description: "The id of the page it goes under. Omit for the top level." },
+      }, ["page"]),
+      fn("trash_page", "Moves a page, with what's under it, to the trash (the person can bring it back, and undoing the run does). Only when the task asks for it.", { page }, ["page"]),
     );
   }
   if (agent.web) tools.push({ type: "web_search" });
@@ -234,6 +253,62 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       step.subject = changed.text;
       return { ok: true, task, done };
     }
+    case "project_tree": {
+      const root = args.page == null || args.page === "" ? null : pageID(args.page);
+      const depth = Math.min(Math.max(Number(args.depth) || 3, 1), 6);
+      const pages = await store.rpc("page_tree_as", { p_owner: owner, p_root: root, p_depth: depth });
+      if (root && !pages.length) throw new Error("There's no page with that id, or it was moved to the trash.");
+      step.subject = root ? title(pages[0]?.title) : null;
+      step.detail = String(pages.length);
+      return { ok: true, pages: pages.map((p: any) => ({ ...p, title: title(p.title) })) };
+    }
+    case "read_link": {
+      const url = webAddress(args.url);
+      step.subject = url.hostname;
+      const read = await readLink(url);
+      step.subject = read.title || url.hostname;
+      return { ok: true, url: url.toString(), ...read };
+    }
+    case "update_task": {
+      const task = String(args.task ?? "").trim().toLowerCase();
+      if (!UUID.test(task)) throw new Error("That isn't a to-do id. Use one from open_tasks or read_page.");
+      const words = args.text == null ? null : text(args.text, 2000) || null;
+      const due = args.due == null ? null : args.due === "" ? "" : day(args.due);
+      if (words == null && due == null) throw new Error("Give the new words, the due day, or both.");
+      if (agent.write_root) {
+        const on = await store.blockPage(task);
+        if (!on) throw new Error("There's no to-do with that id. Use one from open_tasks.");
+        await mayWrite(on, agent, store);
+      }
+      const changed = await store.rpc("task_update_as", { p_owner: owner, p_task: task, p_text: words, p_due: due });
+      await store.addChange(run, { kind: "edited_task", record_user: changed.user, page: changed.page, data: { task, before: changed.before } });
+      step.subject = changed.text;
+      return { ok: true, task, text: changed.text, due: changed.due ?? null };
+    }
+    case "move_page": {
+      const id = pageID(args.page);
+      const parent = args.parent == null || args.parent === "" ? null : pageID(args.parent);
+      await mayWrite(id, agent, store);
+      if (agent.write_root) {
+        if (!parent) throw new Error("Keep it inside your project: give a page of the project to move it under.");
+        if (id === agent.write_root) throw new Error("Your project itself stays where it is.");
+        await mayWrite(parent, agent, store);
+      }
+      const moved = await store.rpc("page_move_as", { p_owner: owner, p_page: id, p_parent: parent });
+      await store.addChange(run, { kind: "moved_page", record_user: moved.user, page: id, data: { before: moved.before ?? null } });
+      step.subject = title(moved.title);
+      step.detail = parent ? title(moved.parentTitle) : null;
+      return { ok: true, page: id, title: title(moved.title), parent };
+    }
+    case "trash_page": {
+      const id = pageID(args.page);
+      await mayWrite(id, agent, store);
+      if (id === agent.write_root) throw new Error("Your project itself can't go to the trash.");
+      const trashed = await store.rpc("page_trash_as", { p_owner: owner, p_page: id });
+      await store.addChange(run, { kind: "trashed_page", record_user: trashed.user, page: id, data: {} });
+      step.subject = title(trashed.title);
+      return { ok: true, page: id, title: title(trashed.title), trashed: true };
+    }
     default:
       throw new Error(`There's no tool called ${name}.`);
   }
@@ -284,4 +359,58 @@ function payload(base64: unknown): Record<string, any> {
   } catch {
     return {};
   }
+}
+
+/// An address on the open web: http or https, and not a local or private machine.
+export function webAddress(value: unknown): URL {
+  let url: URL;
+  try {
+    url = new URL(String(value ?? "").trim());
+  } catch {
+    throw new Error("That isn't a web address. Give the full one, https://…");
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Only web pages (http or https) can be read.");
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const local = host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")
+    || /^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
+    || host === "::1" || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80") || !host.includes(".") && !host.includes(":");
+  if (local) throw new Error("That address isn't on the open web.");
+  return url;
+}
+
+/// Fetches a page and keeps its title and readable text.
+async function readLink(url: URL): Promise<{ title: string; text: string; more?: string }> {
+  const response = await fetch(url, {
+    redirect: "follow",
+    signal: AbortSignal.timeout(20_000),
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; JotfolkAgent/1.0)", "Accept": "text/html,text/plain;q=0.9,*/*;q=0.5" },
+  });
+  if (!response.ok) throw new Error(`The site answered ${response.status}.`);
+  const type = response.headers.get("content-type") ?? "";
+  if (!/text|html|json|xml/.test(type)) throw new Error("That address isn't a page of text (it may be a file or a picture).");
+  const raw = (await response.text()).slice(0, 2_000_000);
+  const { title, text } = type.includes("html") ? htmlText(raw) : { title: "", text: raw.trim() };
+  return {
+    title, text: text.slice(0, LINK_TEXT),
+    ...(text.length > LINK_TEXT ? { more: `The page is longer; this is its first ${LINK_TEXT} characters.` } : {}),
+  };
+}
+
+/// A page's title and its words, without scripts, styles, menus or markup.
+export function htmlText(html: string): { title: string; text: string } {
+  const decode = (s: string) => s
+    .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+  const title = decode((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "").replace(/\s+/g, " ").trim());
+  const body = html
+    .replace(/<(script|style|noscript|svg|nav|footer|header|form|iframe)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/section|\/article)[^>]*>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "\n- ")
+    .replace(/<h([1-6])[^>]*>/gi, (_, n) => "\n" + "#".repeat(Number(n)) + " ")
+    .replace(/<[^>]+>/g, " ");
+  const text = decode(body).split("\n").map((line) => line.replace(/[ \t]+/g, " ").trim()).filter(Boolean).join("\n");
+  return { title, text };
 }

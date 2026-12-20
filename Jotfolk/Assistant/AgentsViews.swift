@@ -855,7 +855,7 @@ private struct AgentTurn: View {
     /// The pages it made or changed, as small painted cards that bloom in one after another.
     @ViewBuilder
     private var made: some View {
-        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task"].contains($0.tool ?? "") }
+        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page"].contains($0.tool ?? "") }
         let isUndone = (steps ?? []).contains { $0.kind == .undone }
         if !cards.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
@@ -940,8 +940,24 @@ private struct MadeCard: View {
         }
     }
 
-    private var paint: InkPaint { step.tool == "add_task" ? .sage : step.tool == "create_page" ? .sky : .peach }
-    private var glyph: Glyph { step.tool == "add_task" ? .listTodo : step.tool == "create_page" ? .filePlus : .pencil }
+    private var paint: InkPaint {
+        switch step.tool ?? "" {
+        case "add_task", "update_task": .sage
+        case "create_page", "move_page": .sky
+        case "trash_page": .honey
+        default: .peach
+        }
+    }
+
+    private var glyph: Glyph {
+        switch step.tool ?? "" {
+        case "add_task": .listTodo
+        case "create_page": .filePlus
+        case "move_page": .folder
+        case "trash_page": .trash
+        default: .pencil
+        }
+    }
 }
 
 /// Words that write themselves in when they just arrived, a few at a time like a pen keeping
@@ -1194,8 +1210,8 @@ private struct TrailRow: View {
 
     private var paint: InkPaint {
         switch step.tool ?? "" {
-        case "search_pages", "recent_pages", "read_page", "create_page": .sky
-        case "open_tasks", "add_task", "complete_task", "remember", "forget": .sage
+        case "search_pages", "recent_pages", "read_page", "create_page", "project_tree", "move_page": .sky
+        case "open_tasks", "add_task", "complete_task", "update_task", "remember", "forget": .sage
         case "code": .honey
         default: .peach
         }
@@ -1206,6 +1222,10 @@ private struct TrailRow: View {
         if step.kind == .answer { return .reply }
         switch step.tool ?? "" {
         case "search_pages", "recent_pages": return .searchSoft
+        case "project_tree", "move_page": return .folder
+        case "read_link": return .globe
+        case "update_task": return .pencil
+        case "trash_page": return .trash
         case "read_page": return .fileText
         case "open_tasks", "add_task", "complete_task": return .listTodo
         case "create_page": return .filePlus
@@ -1220,7 +1240,7 @@ private struct TrailRow: View {
 
 private extension AgentStep {
     var changesPages: Bool {
-        kind == .tool && !failed && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "complete_task"].contains(tool ?? "")
+        kind == .tool && !failed && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "complete_task", "update_task", "move_page", "trash_page"].contains(tool ?? "")
     }
 }
 
