@@ -102,7 +102,7 @@ struct CalendarMonthView: View {
     private var isThisMonth: Bool { month.year == today.year && month.month == today.month }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+        HStack(alignment: .center, spacing: Theme.Space.s) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(month.date(), format: .dateTime.month(.wide))
                     .font(.jfHeading2)
@@ -311,10 +311,11 @@ struct CalendarDayCell: View {
 
     private var number: some View {
         Text(verbatim: "\(day.day)")
-            .font(.system(size: 13, weight: isToday ? .bold : .semibold, design: .rounded))
+            .font(.system(size: isToday ? 12 : 13, weight: isToday ? .bold : .semibold, design: .rounded))
             .monospacedDigit()
             .foregroundStyle(isToday ? Theme.page : (isPast ? Theme.graphite : Theme.ink))
-            .frame(minWidth: 20, minHeight: 20)
+            .frame(width: isToday ? 24 : nil, height: isToday ? 24 : 20, alignment: isToday ? .center : .leading)
+            .padding(.leading, isToday ? 0 : 3)
             .background {
                 if isToday { Circle().fill(Theme.ink) }
             }
