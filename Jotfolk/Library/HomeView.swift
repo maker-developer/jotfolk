@@ -331,7 +331,7 @@ struct HomeView: View {
     private var recentSection: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             // iPad and Mac show every page in the sidebar already.
-            HomeSectionTitle("Recent", action: appModel.usesTabs ? { appModel.tab = .pages } : nil)
+            HomeSectionTitle("Recent", action: appModel.usesTabs ? { appModel.tab = .projects } : nil)
                 .jfArrival(4)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: Theme.Space.m + Theme.Space.xxs) {
@@ -367,7 +367,7 @@ struct HomeView: View {
                     Button {
                         open(page, from: row)
                     } label: {
-                        PagesRow(page: page, line: .none)
+                        ProjectsRow(page: page, line: .none)
                             .padding(.vertical, 7)
                     }
                     .buttonStyle(.pressable)

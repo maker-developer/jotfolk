@@ -66,6 +66,7 @@ struct FileSymbol: View {
 struct PageGlyph: View {
     let page: Page
     var size: CGFloat = 20
+    var weight: CGFloat = GlyphStroke.weight
 
     var body: some View {
         if let type = page.fileType, page.icon == nil || page.icon == Glyph.fileText.rawValue {
@@ -75,7 +76,7 @@ struct PageGlyph: View {
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
         } else {
-            PageIconView(page.icon, size: size)
+            PageIconView(page.icon, size: size, weight: weight)
         }
     }
 }

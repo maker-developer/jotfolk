@@ -2887,6 +2887,16 @@
         }
       }
     },
+    "Projects": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Proyectos"
+          }
+        }
+      }
+    },
     "Properties": {
       "localizations": {
         "es": {

@@ -42,8 +42,8 @@ struct TrashView: View {
                         ForEach(trashedRoots) { page in
                             row(for: page)
                                 .listRowBackground(Color.clear)
-                                .listRowInsets(PagesRowMetrics.insets)
-                                .alignmentGuide(.listRowSeparatorLeading) { _ in PagesRowMetrics.textInset(depth: 0) }
+                                .listRowInsets(ProjectsRowMetrics.insets)
+                                .alignmentGuide(.listRowSeparatorLeading) { _ in ProjectsRowMetrics.textInset(depth: 0) }
                         }
                     } footer: {
                         Text("Pages in the trash are deleted after 30 days.")
@@ -83,7 +83,7 @@ struct TrashView: View {
 
     private func row(for page: Page) -> some View {
         HStack(spacing: Theme.Space.m) {
-            PageBadge(page: page, size: PagesRowMetrics.badge(depth: 0), radius: PagesRowMetrics.radius(depth: 0))
+            PageBadge(page: page, size: ProjectsRowMetrics.badge(depth: 0), radius: ProjectsRowMetrics.radius(depth: 0))
                 .opacity(0.7)
             VStack(alignment: .leading, spacing: 1) {
                 Text(page.displayTitle)

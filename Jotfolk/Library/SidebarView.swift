@@ -105,8 +105,8 @@ struct SidebarView: View {
                 .onChange(of: appModel.selection) { showsAccount = false }
                 .navigationTitle("Jotfolk")
         case .tab:
-            // The iPhone Pages tab has its own screen, in Home's style (`PagesView`).
-            PagesView()
+            // The iPhone Projects tab has its own screen, in Home's style (`ProjectsView`).
+            ProjectsView()
         }
     }
 
@@ -195,7 +195,7 @@ struct SidebarView: View {
                         .listRowBackground(rowBackground)
                 } header: {
                     HStack {
-                        sectionTitle("Pages")
+                        sectionTitle("Projects")
                         Spacer()
                         if mode == .sidebar {
                         Button {

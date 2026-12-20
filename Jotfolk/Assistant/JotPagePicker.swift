@@ -31,7 +31,7 @@ struct JotPagePicker: View {
                     } label: {
                         // Pages as in the Pages tab; the one Jot reads now has its check on a
                         // dab of Jot's peach.
-                        PagesRow(page: page, line: .path) {
+                        ProjectsRow(page: page, line: .path) {
                             if page.uuid == current {
                                 ChatSymbol("checkmark", size: Theme.Icon.s)
                                     .foregroundStyle(Theme.ink)

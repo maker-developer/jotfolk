@@ -4,13 +4,13 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-// The pieces of the Pages tab (`PagesView`), in the look of the assistant's drawer: plain gray
+// The pieces of the Pages tab (`ProjectsView`), in the look of the assistant's drawer: plain gray
 // headings, each page as a quiet row with its icon on paper and no lines between rows, fine ink
 // guides down the tree of subpages, a peek at a page on a long press, and the trash at the foot.
 
 // MARK: - Metrics
 
-enum PagesRowMetrics {
+enum ProjectsRowMetrics {
     /// Each level of subpages starts this much further in.
     static let indent: CGFloat = 22
     static let insets = EdgeInsets(top: 7, leading: Theme.Space.m + Theme.Space.xxs, bottom: 7, trailing: Theme.Space.s)
@@ -32,7 +32,7 @@ enum PagesRowMetrics {
 // MARK: - Order
 
 /// How the pages are ordered, at every level of the tree. Chosen from the menu at the top.
-enum PagesSort: String, CaseIterable, Identifiable {
+enum ProjectsSort: String, CaseIterable, Identifiable {
     /// As they were dragged; the only order in which they can be dragged.
     case manual
     case title
@@ -68,7 +68,7 @@ enum PagesSort: String, CaseIterable, Identifiable {
 // MARK: - Row
 
 /// What a page row says under its title.
-enum PagesRowLine {
+enum ProjectsRowLine {
     /// When it was last edited.
     case edited
     /// Where it lives ("Universidad › Anatomía"), or when it was edited for a top-level page.
@@ -89,7 +89,7 @@ enum PagesRowLine {
 // MARK: - Headings
 
 /// A heading over a group of rows, plain and gray, like the drawer's "Pinned" and "Today".
-struct PagesSectionLabel: View {
+struct ProjectsSectionLabel: View {
     let title: Text
 
     init(_ title: LocalizedStringKey) {
@@ -113,15 +113,15 @@ struct PagesSectionLabel: View {
 
 /// A page as a row: its icon on paper, its title and, where it helps, one quiet line under it.
 /// Subpages sit further in, with fine guides running down from the page they belong to.
-struct PagesRow<Trailing: View>: View {
+struct ProjectsRow<Trailing: View>: View {
     let page: Page
     var depth = 0
-    var line: PagesRowLine = .edited
+    var line: ProjectsRowLine = .edited
     /// Words searched for, set in ink in the title.
     var highlight: String?
     private let trailing: Trailing
 
-    init(page: Page, depth: Int = 0, line: PagesRowLine = .edited, highlight: String? = nil, @ViewBuilder trailing: () -> Trailing) {
+    init(page: Page, depth: Int = 0, line: ProjectsRowLine = .edited, highlight: String? = nil, @ViewBuilder trailing: () -> Trailing) {
         self.page = page
         self.depth = depth
         self.line = line
@@ -131,7 +131,7 @@ struct PagesRow<Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
-            PageBadge(page: page, size: PagesRowMetrics.badge(depth: depth), radius: PagesRowMetrics.radius(depth: depth), plain: true)
+            PageBadge(page: page, size: ProjectsRowMetrics.badge(depth: depth), radius: ProjectsRowMetrics.radius(depth: depth), plain: true)
             VStack(alignment: .leading, spacing: 1) {
                 title
                     .font(.jfBody)
@@ -147,11 +147,11 @@ struct PagesRow<Trailing: View>: View {
             Spacer(minLength: Theme.Space.s)
             trailing
         }
-        .padding(.leading, CGFloat(depth) * PagesRowMetrics.indent)
+        .padding(.leading, CGFloat(depth) * ProjectsRowMetrics.indent)
         // One line comes out as tall as a row of the drawer.
         .frame(minHeight: line.hasSubtitle ? 38 : 32)
         .background(alignment: .leading) {
-            if depth > 0 { PagesTreeGuides(depth: depth) }
+            if depth > 0 { ProjectsTreeGuides(depth: depth) }
         }
         .contentShape(.rect)
     }
@@ -183,27 +183,27 @@ struct PagesRow<Trailing: View>: View {
     }
 }
 
-extension PagesRow where Trailing == EmptyView {
-    init(page: Page, depth: Int = 0, line: PagesRowLine = .edited, highlight: String? = nil) {
+extension ProjectsRow where Trailing == EmptyView {
+    init(page: Page, depth: Int = 0, line: ProjectsRowLine = .edited, highlight: String? = nil) {
         self.init(page: page, depth: depth, line: line, highlight: highlight) { EmptyView() }
     }
 }
 
 /// Fine ink lines down the middle of each level's icons, through the gaps between rows, so a
 /// page's subpages read as hanging from it.
-struct PagesTreeGuides: View {
+struct ProjectsTreeGuides: View {
     let depth: Int
 
     var body: some View {
         Canvas { context, size in
             for level in 0..<depth {
-                let x = PagesRowMetrics.guide(level: level)
+                let x = ProjectsRowMetrics.guide(level: level)
                 let line = Path(CGRect(x: x - 0.5, y: 0, width: 1, height: size.height))
                 context.fill(line, with: .color(Theme.line))
             }
         }
         // Through the row's own spacing, so the lines run on from row to row.
-        .padding(.vertical, -PagesRowMetrics.insets.top)
+        .padding(.vertical, -ProjectsRowMetrics.insets.top)
         .accessibilityHidden(true)
     }
 }
@@ -255,10 +255,10 @@ enum SearchHighlight {
 
 /// The page tree as rows: each page, then its subpages (further in, with smaller badges and
 /// ink guides) when it's open. In the manual order rows can be dragged among their siblings.
-struct PagesTree: View {
+struct ProjectsTree: View {
     let pages: [Page]
     let actions: PageActions
-    var sort: PagesSort = .manual
+    var sort: ProjectsSort = .manual
     /// Shared pages say who shared them, under the title.
     var showsOwner = false
     /// Where the rows' arrival starts, after what comes above them.
@@ -293,7 +293,7 @@ struct PagesTree: View {
     var body: some View {
         let nodes = nodes
         ForEach(Array(nodes.enumerated()), id: \.element.id) { index, node in
-            PagesTreeRow(node: node, actions: actions, showsOwner: showsOwner, arrival: arrival + index)
+            ProjectsTreeRow(node: node, actions: actions, showsOwner: showsOwner, arrival: arrival + index)
         }
         .onMove(perform: sort == .manual ? { source, destination in move(nodes, from: source, to: destination) } : nil)
     }
@@ -316,8 +316,8 @@ struct PagesTree: View {
 
 /// One page of the tree, with its menu and peek, its swipes and, when it has subpages, how many
 /// and the chevron that opens them.
-private struct PagesTreeRow: View {
-    let node: PagesTree.Node
+private struct ProjectsTreeRow: View {
+    let node: ProjectsTree.Node
     let actions: PageActions
     let showsOwner: Bool
     let arrival: Int
@@ -334,16 +334,15 @@ private struct PagesTreeRow: View {
         let startsShare = share?.rootPage == page.uuid
         // The top of a page someone shared with this account stays where its owner put it.
         let isSharedRoot = startsShare && share?.isMine == false
-        let line: PagesRowLine = showsOwner && node.depth == 0 && isSharedRoot ? .owner(share?.ownerName ?? "") : .none
+        let line: ProjectsRowLine = showsOwner && node.depth == 0 && isSharedRoot ? .owner(share?.ownerName ?? "") : .none
         // A share that starts at this very page, as the old tree showed it.
         let ownShare = AccountSpaces.shared.current?.sync.shares.first { $0.rootPage == page.uuid }
 
-        PagesRow(page: page, depth: node.depth, line: line) {
+        ProjectsRow(page: page, depth: node.depth, line: line) {
             HStack(spacing: Theme.Space.xs) {
                 // Pages this account shares say so, quietly.
                 if let ownShare, ownShare.isMine {
-                    Image(systemName: "person.2")
-                        .font(.system(size: 13))
+                    GlyphIcon(.users, size: 16, weight: GlyphStroke.control + 0.15)
                         .foregroundStyle(Theme.graphite)
                         .accessibilityLabel(Text("Shared"))
                 }
@@ -355,7 +354,7 @@ private struct PagesTreeRow: View {
         .jfArrival(arrival)
         .tag(SidebarItem.page(page.uuid))
         .listRowBackground(Color.clear)
-        .listRowInsets(PagesRowMetrics.insets)
+        .listRowInsets(ProjectsRowMetrics.insets)
         .listRowSeparator(.hidden)
         .contextMenu { PageMenuItems(page: page, actions: actions) } preview: { PagePeek(page: page) }
         .swipeActions(edge: .trailing) {
@@ -394,8 +393,7 @@ private struct PagesTreeRow: View {
                         .foregroundStyle(Theme.graphite.opacity(0.8))
                         .transition(.opacity.combined(with: .scale(scale: 0.8)))
                 }
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
+                GlyphIcon(.chevronRight, size: 16, weight: GlyphStroke.control + 0.25)
                     .foregroundStyle(Theme.graphite)
                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
             }
@@ -461,15 +459,14 @@ struct PagePeek: View {
 // MARK: - Trash
 
 /// The trash, at the foot of the list, with how many pages wait in it.
-struct PagesTrashRow: View {
+struct ProjectsTrashRow: View {
     var count = 0
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
-            Image(systemName: "trash")
-                .font(.system(size: 19))
-                .foregroundStyle(Theme.ink2)
-                .frame(width: PagesRowMetrics.badge(depth: 0), height: PagesRowMetrics.badge(depth: 0))
+            GlyphIcon(.trash, size: ProjectsRowMetrics.badge(depth: 0) * 0.72, weight: GlyphStroke.control)
+                .foregroundStyle(Theme.ink)
+                .frame(width: ProjectsRowMetrics.badge(depth: 0), height: ProjectsRowMetrics.badge(depth: 0))
                 .accessibilityHidden(true)
             Text("Trash")
                 .font(.jfBody)
@@ -481,8 +478,7 @@ struct PagesTrashRow: View {
                     .foregroundStyle(Theme.graphite.opacity(0.8))
                     .contentTransition(.numericText(value: Double(count)))
             }
-            Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .semibold))
+            GlyphIcon(.chevronRight, size: 16, weight: GlyphStroke.control + 0.25)
                 .foregroundStyle(Theme.graphite.opacity(0.6))
                 .padding(.trailing, Theme.Space.s)
         }
@@ -495,7 +491,7 @@ struct PagesTrashRow: View {
 
 /// Before the first page: the desk in ink and watercolor, a short note and a quiet way to start
 /// one. The + in the tab bar starts one too, so the button doesn't need to shout.
-struct PagesEmptyState: View {
+struct ProjectsEmptyState: View {
     let newPage: () -> Void
 
     var body: some View {

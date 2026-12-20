@@ -17,7 +17,7 @@ import JotfolkDesign
 /// rows are dragged to reorder.
 ///
 /// The iPad and Mac sidebar (`SidebarView` in `.sidebar` mode) keeps the system's own look.
-struct PagesView: View {
+struct ProjectsView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
 
@@ -33,7 +33,7 @@ struct PagesView: View {
     @Query(filter: #Predicate<Page> { $0.trashedAt != nil })
     private var trashedPages: [Page]
 
-    @AppStorage("pages.sort") private var sort: PagesSort = .manual
+    @AppStorage("pages.sort") private var sort: ProjectsSort = .manual
 
     @State private var searchText = ""
     @State private var renaming: Page?
@@ -115,7 +115,7 @@ struct PagesView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.page)
         .pullToSync()
-        .navigationTitle("Pages")
+        .navigationTitle("Projects")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.large)
         // Titles and text of every page, always at hand under the title.
@@ -165,11 +165,11 @@ struct PagesView: View {
             Section {
                 // Rows like the rest, as the drawer shows its pinned conversations.
                 ForEach(Array(favoritePages.enumerated()), id: \.element.id) { index, page in
-                    PagesRow(page: page, line: .none)
+                    ProjectsRow(page: page, line: .none)
                         .jfArrival(index)
                         .tag(SidebarItem.page(page.uuid))
                         .listRowBackground(Color.clear)
-                        .listRowInsets(PagesRowMetrics.insets)
+                        .listRowInsets(ProjectsRowMetrics.insets)
                         .listRowSeparator(.hidden)
                         .contextMenu { PageMenuItems(page: page, actions: actions) } preview: { PagePeek(page: page) }
                         .swipeActions(edge: .leading) {
@@ -180,40 +180,40 @@ struct PagesView: View {
                         }
                 }
             } header: {
-                PagesSectionLabel("Favorites")
+                ProjectsSectionLabel("Favorites")
             }
             .listSectionSeparator(.hidden)
         }
 
         if rootPages.isEmpty && sharedPages.isEmpty {
             Section {
-                PagesEmptyState { createPage(parent: nil) }
+                ProjectsEmptyState { createPage(parent: nil) }
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
         } else if !rootPages.isEmpty {
             Section {
-                PagesTree(pages: rootPages, actions: actions, sort: sort, arrival: favoritePages.count)
+                ProjectsTree(pages: rootPages, actions: actions, sort: sort, arrival: favoritePages.count)
             } header: {
-                PagesSectionLabel("All Pages")
+                ProjectsSectionLabel("All Pages")
             }
             .listSectionSeparator(.hidden)
         }
 
         if !sharedPages.isEmpty {
             Section {
-                PagesTree(pages: sharedPages, actions: actions, sort: sort, showsOwner: true)
+                ProjectsTree(pages: sharedPages, actions: actions, sort: sort, showsOwner: true)
             } header: {
-                PagesSectionLabel("Shared with Me")
+                ProjectsSectionLabel("Shared with Me")
             }
             .listSectionSeparator(.hidden)
         }
 
         Section {
-            PagesTrashRow(count: trashCount)
+            ProjectsTrashRow(count: trashCount)
                 .tag(SidebarItem.trash)
                 .listRowBackground(Color.clear)
-                .listRowInsets(PagesRowMetrics.insets)
+                .listRowInsets(ProjectsRowMetrics.insets)
                 .listRowSeparator(.hidden)
         }
         .listSectionSeparator(.hidden)
@@ -246,18 +246,18 @@ struct PagesView: View {
             ForEach(Array(found.prefix(60).enumerated()), id: \.element.id) { index, page in
                 // Found in the title: where it lives. Found only in the text: the words around it.
                 let inTitle = page.displayTitle.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
-                let line: PagesRowLine = inTitle ? .path : SearchHighlight.snippet(page.plainTextCache, query: query).map { .snippet($0) } ?? .path
-                PagesRow(page: page, line: line, highlight: query)
+                let line: ProjectsRowLine = inTitle ? .path : SearchHighlight.snippet(page.plainTextCache, query: query).map { .snippet($0) } ?? .path
+                ProjectsRow(page: page, line: line, highlight: query)
                     .jfArrival(index, rise: 6)
                     .tag(SidebarItem.page(page.uuid))
                     .contextMenu { PageMenuItems(page: page, actions: actions) } preview: { PagePeek(page: page) }
                     .listRowBackground(Color.clear)
-                    .listRowInsets(PagesRowMetrics.insets)
+                    .listRowInsets(ProjectsRowMetrics.insets)
                     .listRowSeparator(.hidden)
             }
         } header: {
             if !found.isEmpty {
-                PagesSectionLabel(Text("\(found.count) results"))
+                ProjectsSectionLabel(Text("\(found.count) results"))
             }
         }
     }
@@ -268,7 +268,7 @@ struct PagesView: View {
     private var menu: some View {
         Menu {
             Picker(selection: $sort.animation(Theme.Motion.standard)) {
-                ForEach(PagesSort.allCases) { option in
+                ForEach(ProjectsSort.allCases) { option in
                     Label(option.title, glyph: option.glyph).tag(option)
                 }
             } label: {

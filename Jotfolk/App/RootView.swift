@@ -155,7 +155,7 @@ struct RootView: View {
             if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count {
                 switch arguments[index + 1] {
                 case "calendar", "today": appModel.tab = .calendar
-                case "pages": appModel.tab = .pages
+                case "projects", "pages": appModel.tab = .projects
                 case "jot": appModel.tab = .jot
                 default: break
                 }
@@ -343,7 +343,7 @@ private struct AppSplitView: View {
 // MARK: - iPhone
 
 #if os(iOS)
-/// The bar along the bottom: Home, Calendar, Pages and Jot together, and + (a new page)
+/// The bar along the bottom: Home, Calendar, Projects and Jot together, and + (a new page)
 /// apart at its end. Each place has its own stack. The icons are open line drawings, the same
 /// family and weight as the chat's, in outline even when open.
 private struct AppTabs: View {
@@ -389,12 +389,12 @@ private struct AppTabs: View {
                 OutlineTabLabel("Calendar", glyph: .calendar)
             }
 
-            Tab(value: AppTab.pages) {
-                NavigationStack(path: $appModel.pagesPath) {
+            Tab(value: AppTab.projects) {
+                NavigationStack(path: $appModel.projectsPath) {
                     SidebarView(mode: .tab).withRoutes()
                 }
             } label: {
-                OutlineTabLabel("Pages", glyph: .fileText)
+                OutlineTabLabel("Projects", glyph: .notebook)
             }
 
             Tab(value: AppTab.jot) {

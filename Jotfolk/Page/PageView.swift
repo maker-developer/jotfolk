@@ -847,7 +847,7 @@ private struct PageLines: View {
                 Button {
                     open(page)
                 } label: {
-                    PagesRow(page: page) {
+                    ProjectsRow(page: page) {
                         GlyphIcon(.chevronRight, size: Theme.Icon.s)
                             .foregroundStyle(Theme.graphite.opacity(0.6))
                     }
@@ -858,7 +858,7 @@ private struct PageLines: View {
                     Rectangle()
                         .fill(Theme.line)
                         .frame(height: 0.5)
-                        .padding(.leading, PagesRowMetrics.textInset(depth: 0))
+                        .padding(.leading, ProjectsRowMetrics.textInset(depth: 0))
                 }
             }
         }

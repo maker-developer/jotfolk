@@ -15,7 +15,7 @@ enum SidebarItem: Hashable {
 enum AppTab: Hashable {
     case home
     case calendar
-    case pages
+    case projects
     case jot
     case create
 }
@@ -77,7 +77,7 @@ final class AppModel {
     var tab: AppTab = .home
     var homePath: [Route] = []
     var calendarPath: [Route] = []
-    var pagesPath: [Route] = []
+    var projectsPath: [Route] = []
     var jotPath: [Route] = []
     /// The assistant's drawer of conversations, behind the chat.
     var isAssistantDrawerOpen = false
@@ -187,7 +187,7 @@ final class AppModel {
     /// Whether a page is still on screen, or in a navigation stack to go back to.
     func isShowing(pageID id: UUID) -> Bool {
         if usesTabs {
-            return [homePath, calendarPath, pagesPath, jotPath].contains { $0.contains(.page(id)) }
+            return [homePath, calendarPath, projectsPath, jotPath].contains { $0.contains(.page(id)) }
         }
         return selection == .page(id)
     }
@@ -198,7 +198,7 @@ final class AppModel {
         }
         if let index = homePath.firstIndex(where: isGone) { homePath.removeSubrange(index...) }
         if let index = calendarPath.firstIndex(where: isGone) { calendarPath.removeSubrange(index...) }
-        if let index = pagesPath.firstIndex(where: isGone) { pagesPath.removeSubrange(index...) }
+        if let index = projectsPath.firstIndex(where: isGone) { projectsPath.removeSubrange(index...) }
         if let index = jotPath.firstIndex(where: isGone) { jotPath.removeSubrange(index...) }
         backStack.removeAll(where: isGoneItem(ids))
         forwardStack.removeAll(where: isGoneItem(ids))
@@ -231,7 +231,7 @@ final class AppModel {
             switch tab {
             case .home: homePath
             case .calendar: calendarPath
-            case .pages: pagesPath
+            case .projects: projectsPath
             case .jot: jotPath
             case .create: []
             }
@@ -240,7 +240,7 @@ final class AppModel {
             switch tab {
             case .home: homePath = newValue
             case .calendar: calendarPath = newValue
-            case .pages: pagesPath = newValue
+            case .projects: projectsPath = newValue
             case .jot: jotPath = newValue
             case .create: break
             }

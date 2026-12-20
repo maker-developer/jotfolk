@@ -4,7 +4,7 @@ import JotfolkData
 import JotfolkDesign
 
 // The pieces of Home (`HomeView`): the greeting, the section titles and the recent pages as
-// small sheets of paper, each the page in miniature. Favorites are rows (`PagesRow`), as in
+// small sheets of paper, each the page in miniature. Favorites are rows (`ProjectsRow`), as in
 // Pages. Each page keeps a soft color of its own (`homeTint`), which Trash still shows; Home and
 // Pages show icons on plain paper.
 
@@ -68,8 +68,8 @@ extension TagColor {
     }
 }
 
-/// A page's icon, bare on the paper: nothing painted or boxed behind it, so a Glyphfolk icon,
-/// an emoji or a file's symbol always reads crisp. It keeps the column's width, so the words of
+/// A page's icon, bare on the paper and in ink at the controls' line: nothing painted or boxed
+/// behind it, so a Glyphfolk icon, an emoji or a file's symbol always reads crisp. It keeps the column's width, so the words of
 /// every row still start on the same line.
 struct PageBadge: View {
     let page: Page
@@ -79,8 +79,8 @@ struct PageBadge: View {
     var plain = false
 
     var body: some View {
-        PageGlyph(page: page, size: size * 0.72)
-            .foregroundStyle(Theme.ink2)
+        PageGlyph(page: page, size: size * 0.72, weight: GlyphStroke.control)
+            .foregroundStyle(Theme.ink)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }

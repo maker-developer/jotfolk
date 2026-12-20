@@ -77,7 +77,7 @@ enum TabInkArt {
         switch tab {
         case .home: Glyph.home.image(size: size, weight: weight)
         case .calendar: Glyph.calendarCheck.image(size: size, weight: weight)
-        case .pages: Glyph.fileText.image(size: size, weight: weight)
+        case .projects: Glyph.notebook.image(size: size, weight: weight)
         case .jot: JotCat.image(size: size, weight: weight)
         case .create: Glyph.plus.image(size: size, weight: weight)
         }
@@ -132,7 +132,7 @@ enum TabInkArt {
             Style(fill: (0xA8CF9E, 0x5E8F62), rim: (0x5E9A62, 0x9ED19A),
                   center: CGPoint(x: 12.5, y: 13.4), radii: CGSize(width: 8.2, height: 7.4), squareness: 4,
                   phases: (1.3, 0.2, 2.9), drops: [-2.6, -1.4, 0.2, 1.2, 2.4])
-        case .pages:
+        case .projects:
             Style(fill: (0xA9C2F0, 0x5677B8), rim: (0x5B83CC, 0x9DB9F0),
                   center: CGPoint(x: 12.4, y: 12.6), radii: CGSize(width: 6.6, height: 8.2), squareness: 4,
                   phases: (2.4, 3.3, 0.8), drops: [-2.9, -1.8, -0.3, 1.0, 2.2])
@@ -276,7 +276,7 @@ enum TabInkArt {
         switch tab {
         case .home: Glyph.home.outline
         case .calendar: Glyph.calendarCheck.outline
-        case .pages: Glyph.fileText.outline
+        case .projects: Glyph.notebook.outline
         case .jot, .create: Path()
         }
     }

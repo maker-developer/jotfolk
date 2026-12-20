@@ -180,22 +180,24 @@ public struct GlyphIcon: View {
 public struct PageIconView: View {
     private let icon: String?
     private let size: CGFloat
+    private let weight: CGFloat
 
-    public init(_ icon: String?, size: CGFloat = 20) {
+    public init(_ icon: String?, size: CGFloat = 20, weight: CGFloat = GlyphStroke.weight) {
         self.icon = icon
         self.size = size
+        self.weight = weight
     }
 
     public var body: some View {
         if let glyph = Glyph(named: icon) {
-            GlyphIcon(glyph, size: size)
+            GlyphIcon(glyph, size: size, weight: weight)
         } else if let icon, !icon.isEmpty {
             Text(icon)
                 .font(.system(size: size * 0.85))
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
         } else {
-            GlyphIcon(.fileText, size: size)
+            GlyphIcon(.fileText, size: size, weight: weight)
         }
     }
 }
