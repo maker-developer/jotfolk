@@ -16434,6 +16434,22 @@
           }
         }
       }
+    },
+    "New (chat or agent)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevo"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -401,14 +401,23 @@ private struct AppTabs: View {
                 // The chat is the tab; its conversations are in the drawer behind it.
                 AssistantDrawerHost(canOpen: appModel.jotPath.isEmpty, fullScreen: true) {
                     NavigationStack(path: $appModel.jotPath) {
-                        AssistantPanel(pageID: appModel.lastPageID, style: .screen, isRoot: true)
-                            #if os(iOS)
-                            .navigationBarTitleDisplayMode(.inline)
-                            // The drawer takes the whole screen, like a sheet pulled back.
-                            .toolbar(appModel.isAssistantDrawerOpen ? .hidden : .automatic, for: .tabBar)
-                            .animation(Theme.Motion.standard, value: appModel.isAssistantDrawerOpen)
-                            #endif
-                            .withRoutes()
+                        // Jot's chat, or an agent's chat picked in the drawer, in the same place:
+                        // the tab bar stays below both, and the drawer too.
+                        Group {
+                            if let agent = appModel.openAgentID {
+                                AgentDetailView(id: agent, showsMenu: true)
+                                    .id(agent)
+                                    .transition(.opacity)
+                            } else {
+                                AssistantPanel(pageID: appModel.lastPageID, style: .screen, isRoot: true)
+                                    .transition(.opacity)
+                            }
+                        }
+                        .animation(Theme.Motion.standard, value: appModel.openAgentID)
+                        #if os(iOS)
+                        .navigationBarTitleDisplayMode(.inline)
+                        #endif
+                        .withRoutes()
                     }
                 }
             } label: {

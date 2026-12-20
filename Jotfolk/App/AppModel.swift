@@ -81,6 +81,8 @@ final class AppModel {
     var jotPath: [Route] = []
     /// The assistant's drawer of conversations, behind the chat.
     var isAssistantDrawerOpen = false
+    /// The agent whose chat fills the Assistant tab instead of Jot's, when one is open there.
+    var openAgentID: UUID?
     /// Raised to put the cursor in the assistant's field (a new conversation from the drawer).
     var composerFocusRequest = 0
     /// What + offers, before anything is made (iPhone).

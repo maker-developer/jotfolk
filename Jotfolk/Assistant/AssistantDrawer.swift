@@ -170,6 +170,7 @@ struct AssistantDrawer: View {
                     }
                 }
         }
+        .sheet(isPresented: $isCreatingAgent) { AgentEditor(agent: nil) }
         .onChange(of: appModel.isAssistantDrawerOpen) { _, open in
             if !open {
                 query = ""
@@ -178,24 +179,31 @@ struct AssistantDrawer: View {
         }
     }
 
-    /// New Chat: the drawer's one action, its word beside the pencil, on glass tinted with the
-    /// accent, as wide as the search field on top.
+    /// New, at the bottom left: a small glass capsule with the pencil and the word. A tap lifts
+    /// two choices over it: a new chat with Jot, or a new agent.
     private var newButton: some View {
-        Button(action: startNew) {
-            Label("New Chat", glyph: .compose)
-                .labelStyle(.titleAndIcon)
-                .font(.jfBody.weight(.semibold))
-                .frame(maxWidth: .infinity)
+        HStack {
+            Menu {
+                Button { isCreatingAgent = true } label: { Label("New Agent", glyph: .sparkle) }
+                Button(action: startNew) { Label("New Chat", glyph: .compose) }
+                    .disabled(assistant.isThinking)
+            } label: {
+                Label("New (chat or agent)", glyph: .compose)
+                    .labelStyle(.titleAndIcon)
+                    .font(.jfBody.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, Theme.Space.xs)
+            }
+            .menuOrder(.fixed)
+            .buttonStyle(.glass)
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+            .accessibilityLabel(Text("New"))
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.glassProminent)
-        .buttonBorderShape(.capsule)
-        .controlSize(.large)
-        .tint(Theme.accent)
-        .disabled(assistant.isThinking)
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.s)
         .padding(.bottom, Theme.Space.s)
-        .accessibilityLabel(Text("New Chat"))
     }
 
     // MARK: List
@@ -213,7 +221,6 @@ struct AssistantDrawer: View {
                     EmptyScreenButton("New Agent") { isCreatingAgent = true }
                 }
             }
-            .sheet(isPresented: $isCreatingAgent) { AgentEditor(agent: nil) }
             .task { await agents.refresh() }
         } else if groups.isEmpty && !query.isEmpty {
             empty("No Results", detail: "Try other words.", art: true)
@@ -251,7 +258,7 @@ struct AssistantDrawer: View {
     }
 
     private func row(_ conversation: ConversationSummary) -> some View {
-        let isCurrent = conversation.id == assistant.conversationID && !assistant.messages.isEmpty
+        let isCurrent = conversation.id == assistant.conversationID && !assistant.messages.isEmpty && appModel.openAgentID == nil
         let isLive = assistant.isThinking && conversation.id == assistant.conversationID
         return Button { open(conversation.id) } label: {
             HStack(spacing: Theme.Space.s) {
@@ -347,6 +354,7 @@ struct AssistantDrawer: View {
     // MARK: Actions
 
     private func open(_ id: UUID) {
+        appModel.openAgentID = nil
         if id != assistant.conversationID {
             withAnimation(Theme.Motion.standard) { assistant.openConversation(id) }
         }
@@ -354,6 +362,7 @@ struct AssistantDrawer: View {
     }
 
     private func startNew() {
+        appModel.openAgentID = nil
         if !assistant.messages.isEmpty {
             withAnimation(Theme.Motion.standard) { assistant.startNewConversation() }
         }

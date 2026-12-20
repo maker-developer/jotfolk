@@ -11,20 +11,22 @@ import JotfolkDesign
 /// into the row when it closes.
 struct AgentsSection: View {
     @State private var store = AgentsStore.shared
-    @State private var isCreating = false
+    @Environment(AppModel.self) private var appModel
     @State private var opened: OpenedAgent?
     @Namespace private var zoom
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
+            if !store.agents.isEmpty {
             Text("Agents")
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
                 .padding(.horizontal, Theme.Space.m)
                 .padding(.top, Theme.Space.l)
                 .padding(.bottom, Theme.Space.xs)
+            }
             ForEach(store.agents) { agent in
-                Button { opened = OpenedAgent(id: agent.id) } label: {
+                Button { open(agent.id) } label: {
                     AgentRow(agent: agent, run: store.latest[agent.id])
                 }
                 .buttonStyle(.pressableRow)
@@ -32,22 +34,7 @@ struct AgentsSection: View {
                     source.clipShape(.rect(cornerRadius: 14, style: .continuous)).background(Theme.paper)
                 }
             }
-            Button { isCreating = true } label: {
-                HStack(spacing: Theme.Space.s) {
-                    AgentMark(icon: nil, glyph: .plus)
-                    Text("New Agent")
-                        .font(.jfBody)
-                        .foregroundStyle(Theme.ink)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, Theme.Space.m)
-                .frame(minHeight: AssistantDrawer.rowHeight)
-                .contentShape(.rect(cornerRadius: 14))
-            }
-            .buttonStyle(.pressableRow)
-        }
-        .sheet(isPresented: $isCreating) {
-            AgentEditor(agent: nil)
+
         }
         .fullScreenCover(item: $opened) { open in
             NavigationStack {
@@ -57,6 +44,19 @@ struct AgentsSection: View {
         }
         .task {
             await store.refresh()
+        }
+    }
+}
+
+extension AgentsSection {
+    /// On the phone the agent's chat takes the Assistant tab's place, under the same tab bar
+    /// and drawer; elsewhere it opens over everything, zooming from its row.
+    func open(_ id: UUID) {
+        if appModel.usesTabs {
+            appModel.openAgentID = id
+            appModel.isAssistantDrawerOpen = false
+        } else {
+            opened = OpenedAgent(id: id)
         }
     }
 }
@@ -253,6 +253,8 @@ struct AgentDetailView: View {
     let id: UUID
     /// Opened over everything from the drawer: it has its own close button.
     var isCover = false
+    /// In the Assistant tab, in Jot's place: ☰ opens the drawer, like the chat's.
+    var showsMenu = false
     @State private var store = AgentsStore.shared
     @State private var runs: [AgentRun] = []
     @State private var steps: [UUID: [AgentStep]] = [:]
@@ -278,6 +280,7 @@ struct AgentDetailView: View {
     @FocusState private var isFocused: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Environment(AppModel.self) private var appModel
 
     private var agent: Agent? { store.agents.first { $0.id == id } }
     private var latest: AgentRun? { runs.last }
@@ -306,7 +309,7 @@ struct AgentDetailView: View {
                 guard let agent else { return }
                 perform {
                     try await store.delete(agent)
-                    dismiss()
+                    if showsMenu { appModel.openAgentID = nil } else { dismiss() }
                 }
             }
             Button("Cancel", role: .cancel) {}
@@ -342,6 +345,14 @@ struct AgentDetailView: View {
         if isCover {
             ToolbarItem(placement: .cancellationAction) {
                 Button { dismiss() } label: { Label("Close", glyph: .chevronDown) }
+            }
+        }
+        if showsMenu {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { appModel.isAssistantDrawerOpen.toggle() } label: {
+                    Label("Conversations", glyph: .menu)
+                }
+                .accessibilityLabel(Text("Conversations"))
             }
         }
         if let agent {
