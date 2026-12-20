@@ -132,6 +132,10 @@ struct AssistantDrawer: View {
             list
                 .background(Theme.paper)
                 .navigationTitle(Text("Conversations"))
+                #if os(iOS)
+                // Small in the bar, like the tabs' titles.
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
                 .alert("Rename Conversation", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
                     TextField("Name", text: $renameDraft)
                     Button("Rename") {

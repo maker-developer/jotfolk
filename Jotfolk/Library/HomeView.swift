@@ -68,12 +68,6 @@ struct HomeView: View {
         let glance = glance
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                #if os(iOS)
-                // The greeting under the title, at the size of everything else on the screen.
-                ScreenSubtitle(Text(verbatim: HomeGreeting.line(name: accountName)))
-                    .padding(.top, -Theme.Space.m - Theme.Space.xxs)
-                    .padding(.bottom, -Theme.Space.s)
-                #endif
                 if !appModel.usesTabs {
                     jotField
                         .jfArrival(0)
@@ -106,13 +100,11 @@ struct HomeView: View {
         }
         .background(Theme.page)
         .navigationTitle("Home")
+        // The title small in the bar, with the greeting under it.
         #if os(iOS)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         #endif
-        #if os(macOS)
-        // The greeting in the window's subtitle; on iPhone and iPad it opens the page.
         .navigationSubtitle(Text(verbatim: HomeGreeting.line(name: accountName)))
-        #endif
         .toolbar {
             // iPhone: the account at the top left. iPad and Mac keep it at the foot of the sidebar.
             if appModel.usesTabs {

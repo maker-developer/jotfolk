@@ -120,10 +120,6 @@ struct CalendarView: View {
         let tally = tally
         let overdue = shown.first { $0.bucket == .overdue }?.items ?? []
         List {
-            #if os(iOS)
-            ScreenSubtitle(Text(today.date(), format: .dateTime.weekday(.wide).day().month(.wide)))
-                .screenSubtitleRow()
-            #endif
             if !visibleAssigned.isEmpty {
                 Section {
                     ForEach(Array(visibleAssigned.enumerated()), id: \.element.id) { index, item in
@@ -163,12 +159,11 @@ struct CalendarView: View {
         }
         .animation(Theme.Motion.quick, value: all.map(\.id))
         .navigationTitle("Calendar")
+        // The title small in the bar, with today's date under it.
         #if os(iOS)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         #endif
-        #if os(macOS)
         .navigationSubtitle(Text(today.date(), format: .dateTime.weekday(.wide).day().month(.wide)))
-        #endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) { menu(overdue: overdue) }
         }

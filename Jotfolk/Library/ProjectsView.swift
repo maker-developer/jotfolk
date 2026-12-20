@@ -96,10 +96,6 @@ struct ProjectsView: View {
     var body: some View {
         List(selection: selection) {
             if query.isEmpty {
-                #if os(iOS)
-                ScreenSubtitle(Text("\(pageCount) pages"))
-                    .screenSubtitleRow()
-                #endif
                 library
             } else {
                 results
@@ -123,7 +119,9 @@ struct ProjectsView: View {
         }
         .navigationTitle("Projects")
         #if os(iOS)
-        .navigationBarTitleDisplayMode(.large)
+        // The title small in the bar, with how many pages under it.
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationSubtitle(Text("\(pageCount) pages"))
         // Titles and text of every page, always at hand under the title.
         .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text("Search pages"))
         #else
