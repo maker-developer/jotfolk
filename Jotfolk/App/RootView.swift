@@ -388,8 +388,13 @@ private struct AppTabs: View {
     }
 
     /// The + stands apart in the system's prominent style where there is one.
+    /// Only Xcode 27's SDK knows `.prominent`; older Xcodes (GitHub's runner) build without it.
     private var createRole: TabRole? {
+        #if compiler(>=6.4)
         if #available(iOS 27.0, *) { .prominent } else { nil }
+        #else
+        nil
+        #endif
     }
 
     var body: some View {
