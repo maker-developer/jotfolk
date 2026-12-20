@@ -16,6 +16,18 @@ export interface Store {
   blockPage(id: string): Promise<string | null>;
   addChange(run: Run, change: { kind: string; record_user: string; page: string; data: Record<string, unknown> }): Promise<void>;
   saveMemory(agent: Agent, memory: string[]): Promise<void>;
+  /** The person's agents, for working with other agents. */
+  agents?: AgentDesk;
+}
+
+/// What an agent needs to make other agents and hand them work, as the same person.
+export interface AgentDesk {
+  list(owner: string): Promise<{ id: string; name: string; instructions: string; schedule: unknown; enabled: boolean; working: boolean; last_run_at: string | null }[]>;
+  create(owner: string, fields: { name: string; instructions: string; icon: string | null; schedule: Record<string, unknown> | null; can_write: boolean; web: boolean; time_zone: string; write_root: string | null }): Promise<{ id: string; name: string }>;
+  /** Starts a run of one of the person's agents; throws when it can't start now. */
+  start(owner: string, agent: string, request: string): Promise<{ id: string }>;
+  /** The agent's latest run: its status and reply. */
+  latest(owner: string, agent: string): Promise<{ status: string; summary: string | null; error: string | null; question: string | null; finished_at: string | null } | null>;
 }
 
 export type ToolResult = { ok: true; [key: string]: unknown } | { ok: false; error: string };
@@ -61,6 +73,24 @@ export function declarations(agent: Agent): unknown[] {
     fn("read_link", "Reads a web page at an address the person gave or you found: its title and main text.", {
       url: { type: "string", description: "The full address, https://…" },
     }, ["url"]),
+    fn("list_agents", "The person's other agents: ids, names, what each does, and whether it's working now.", {}, []),
+    fn("create_agent", "Makes a new agent for the person: a separate AI worker like you, with its own chat in the Conversations drawer, its own memory and, if given, its own schedule. You can hand it work afterwards with message_agent.", {
+      name: { type: "string", description: "A short name." },
+      instructions: { type: "string", description: "Its standing task and how to do it, in the person's language, written to it (\u201cYou \u2026\u201d). Specific: what, how often, where to write, what good looks like." },
+      icon: { type: "string", description: "A Glyphfolk icon name (e.g. calendar, book-open, list-todo, newspaper, sparkles). Optional." },
+      every: { type: "string", enum: ["hour", "day", "week"], description: "How often it works on its own. Omit for only when asked." },
+      at: { type: "string", description: "HH:MM, for every day or week. Optional." },
+      days: { type: "array", items: { type: "integer" }, description: "For every week: days 1 (Monday) to 7." },
+      can_write: { type: "boolean", description: "May it create and change pages? True by default." },
+      web: { type: "boolean", description: "May it search the web? True by default." },
+    }, ["name", "instructions"]),
+    fn("message_agent", "Gives one of the person's agents something to do now, in a message to it. It works on its own; its reply appears in its chat. Read it later with check_agent.", {
+      agent: { type: "string", description: "The agent's id, from list_agents or create_agent." },
+      message: { type: "string", description: "What to do, as you'd write it to a colleague." },
+    }, ["agent", "message"]),
+    fn("check_agent", "How another agent's latest work went: still working, its reply, or the question it's waiting on.", {
+      agent: { type: "string", description: "The agent's id." },
+    }, ["agent"]),
     fn("remember", "Keeps a short note for your next runs: a preference you learned, or where a long job got to.", {
       note: { type: "string", description: "One short sentence." },
     }, ["note"]),
@@ -82,9 +112,10 @@ export function declarations(agent: Agent): unknown[] {
       fn("append_to_page", "Adds content at the end of a page. For long work, call it once per part.", { page, content }, ["page", "content"]),
       fn("replace_page_content", "Writes a page's text anew: its text blocks are replaced by the content (pictures, files and drawings stay). Use it to rewrite or fix a page you read; it can be undone.", { page, content }, ["page", "content"]),
       fn("rename_page", "Gives a page another title.", { page, title: { type: "string" } }, ["page", "title"]),
-      fn("add_task", "Adds a to-do at the end of a page, with a due day if given.", {
-        page, text: { type: "string" }, due: { type: "string", description: "yyyy-MM-dd. Optional." },
-      }, ["page", "text"]),
+      fn("add_task", "Adds a to-do, with a due day if given. A to-do with a due day shows in the Calendar tab on that day: this is how to put something on the person's calendar. Without a page it goes to their \u201cTareas\u201d page (made the first time).", {
+        page: { type: "string", description: "The page's id, when the to-do belongs to one. Optional." },
+        text: { type: "string" }, due: { type: "string", description: "yyyy-MM-dd. Optional." },
+      }, ["text"]),
       fn("complete_task", "Checks a to-do off (or opens it again with done false).", {
         task: { type: "string", description: "The to-do's id, from open_tasks." }, done: { type: "boolean" },
       }, ["task"]),
@@ -227,7 +258,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       return { ok: true, page: id, title: renamed.title };
     }
     case "add_task": {
-      const id = pageID(args.page);
+      const id = args.page == null || args.page === "" ? await tasksPage(agent, run, store) : pageID(args.page);
       await mayWrite(id, agent, store);
       const task = text(args.text, 2000);
       if (!task) throw new Error("Say what the to-do is.");
@@ -309,9 +340,89 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       step.subject = title(trashed.title);
       return { ok: true, page: id, title: title(trashed.title), trashed: true };
     }
+    case "list_agents": {
+      const desk = deskOf(store);
+      const agents = (await desk.list(owner)).filter((a) => a.id !== agent.id);
+      step.detail = String(agents.length);
+      return { ok: true, agents: agents.map((a) => ({ ...a, instructions: a.instructions.slice(0, 400) })) };
+    }
+    case "create_agent": {
+      const desk = deskOf(store);
+      const agentName = text(args.name, 80);
+      const task = String(args.instructions ?? "").trim().slice(0, 8000);
+      if (!agentName) throw new Error("Give the agent a name.");
+      if (task.length < 10) throw new Error("Write the agent's instructions: what it does and how.");
+      let schedule: Record<string, unknown> | null = null;
+      if (args.every != null && args.every !== "") {
+        const every = String(args.every);
+        if (!["hour", "day", "week"].includes(every)) throw new Error("every is hour, day or week.");
+        schedule = { every, tz: agent.time_zone };
+        if (args.at != null && args.at !== "") {
+          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(args.at))) throw new Error("Give the time as HH:MM.");
+          schedule.at = String(args.at);
+        }
+        if (every === "week") {
+          const days = Array.isArray(args.days) ? args.days.map(Number).filter((d) => d >= 1 && d <= 7) : [];
+          if (!days.length) throw new Error("For every week, give the days: 1 for Monday to 7 for Sunday.");
+          schedule.days = [...new Set(days)];
+        }
+      }
+      const made = await desk.create(owner, {
+        name: agentName, instructions: task, icon: args.icon ? text(args.icon, 80) : null, schedule,
+        can_write: args.can_write !== false, web: args.web !== false, time_zone: agent.time_zone, write_root: null,
+      });
+      step.subject = made.name;
+      return { ok: true, id: made.id, name: made.name, note: "It's in the Conversations drawer. Hand it work with message_agent." };
+    }
+    case "message_agent": {
+      const desk = deskOf(store);
+      const other = agentID(args.agent);
+      if (other === agent.id) throw new Error("That's you: do it yourself.");
+      const message = String(args.message ?? "").trim().slice(0, 4000);
+      if (!message) throw new Error("Write what it should do.");
+      const mine = (await desk.list(owner)).find((a) => a.id === other);
+      if (!mine) throw new Error("There's no agent with that id. Use one from list_agents.");
+      await desk.start(owner, other, `(From the agent \u201c${agent.name}\u201d) ${message}`);
+      step.subject = mine.name;
+      step.detail = message.slice(0, 300);
+      return { ok: true, agent: other, name: mine.name, note: "It's working on it now. Check later with check_agent, or tell the person its reply will be in its chat." };
+    }
+    case "check_agent": {
+      const desk = deskOf(store);
+      const other = agentID(args.agent);
+      const mine = (await desk.list(owner)).find((a) => a.id === other);
+      if (!mine) throw new Error("There's no agent with that id. Use one from list_agents.");
+      step.subject = mine.name;
+      const latest = await desk.latest(owner, other);
+      return { ok: true, name: mine.name, ...(latest ?? { status: "never run" }) };
+    }
     default:
       throw new Error(`There's no tool called ${name}.`);
   }
+}
+
+function deskOf(store: Store): AgentDesk {
+  if (!store.agents) throw new Error("Working with other agents isn't available here.");
+  return store.agents;
+}
+
+function agentID(value: unknown): string {
+  const id = String(value ?? "").trim().toLowerCase();
+  if (!UUID.test(id)) throw new Error("That isn't an agent id. Use one from list_agents.");
+  return id;
+}
+
+/// Where a to-do with no page goes: the agent's project, else the person's top-level
+/// \u201cTareas\u201d page, as the app's own chat does, made the first time.
+async function tasksPage(agent: Agent, run: Run, store: Store): Promise<string> {
+  if (agent.write_root) return agent.write_root;
+  const top = await store.rpc("page_tree_as", { p_owner: agent.owner_id, p_root: null, p_depth: 1 });
+  const found = (top as any[]).find((p) => !p.parent && String(p.title ?? "").trim() === "Tareas" && p.kind !== "database");
+  if (found) return found.id;
+  const made = await store.rpc("page_create_as", { p_owner: agent.owner_id, p_title: "Tareas", p_blocks: [], p_parent: null });
+  const user = (await store.recordUser("page", made.id)) ?? agent.owner_id;
+  await store.addChange(run, { kind: "created_page", record_user: user, page: made.id, data: {} });
+  return made.id;
 }
 
 /// Refuses a page outside the agent's project.

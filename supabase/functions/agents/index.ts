@@ -133,6 +133,39 @@ const env: Engine = {
       return replied ? [{ role: "user", content: asked }, { role: "assistant", content: replied }] : [];
     });
   },
+  agents: {
+    async list(owner) {
+      const rows = await must(admin.from("agents").select("id,name,instructions,schedule,enabled,last_run_at").eq("owner_id", owner).order("created_at"));
+      const busy = await must(admin.from("agent_runs").select("agent_id").eq("owner_id", owner).in("status", ["queued", "running", "waiting"]));
+      const working = new Set((busy as any[]).map((r) => r.agent_id));
+      return (rows as any[]).map((a) => ({ ...a, working: working.has(a.id) }));
+    },
+    async create(owner, fields) {
+      const count = await must(admin.from("agents").select("id").eq("owner_id", owner));
+      if ((count as any[]).length >= 30) throw new Error("The person has 30 agents, the most there can be.");
+      const next = fields.schedule ? await must(admin.rpc("agent_next_run", { p_schedule: fields.schedule, p_after: new Date().toISOString() })) : null;
+      const rows = await must(admin.from("agents").insert({ owner_id: owner, ...fields, next_run_at: next }).select("id,name"));
+      return (rows as any[])[0];
+    },
+    async start(owner, agent, request) {
+      const busy = await must(admin.from("agent_runs").select("agent_id").eq("owner_id", owner).in("status", ["queued", "running", "waiting"]));
+      if ((busy as any[]).some((r) => r.agent_id === agent)) throw new Error("That agent is already working. Check it later with check_agent.");
+      if ((busy as any[]).length >= 4) throw new Error("Too many of the person's agents are working now. Try again when one finishes.");
+      const rows = await must(admin.from("agent_runs").insert({ agent_id: agent, owner_id: owner, trigger: "chat", request: request.slice(0, 4000) }).select("id"));
+      return (rows as any[])[0];
+    },
+    async latest(owner, agent) {
+      const rows = await must(admin.from("agent_runs").select("id,status,summary,error,finished_at").eq("owner_id", owner).eq("agent_id", agent).order("created_at", { ascending: false }).limit(1));
+      const run = (rows as any[])[0];
+      if (!run) return null;
+      let question: string | null = null;
+      if (run.status === "waiting") {
+        const asked = await must(admin.from("agent_steps").select("detail").eq("run_id", run.id).eq("kind", "question").order("created_at", { ascending: false }).limit(1));
+        question = (asked as any[])[0]?.detail ?? null;
+      }
+      return { status: run.status, summary: run.summary, error: run.error, question, finished_at: run.finished_at };
+    },
+  },
   async finishedAgent(agent) {
     await must(admin.from("agents").update({ last_run_at: new Date().toISOString() }).eq("id", agent.id));
   },

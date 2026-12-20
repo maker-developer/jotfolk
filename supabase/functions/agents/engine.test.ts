@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { advance, OpenAIError, type Engine } from "./engine.ts";
-import { declarations } from "./tools.ts";
+import { declarations, runTool, type Store } from "./tools.ts";
 import { instructions, localNow, type Agent, type Run } from "./prompt.ts";
 
 const OWNER = "11111111-1111-4111-8111-111111111111";
@@ -228,4 +228,39 @@ test("only addresses on the open web can be read", async () => {
   for (const bad of ["http://localhost:3000", "http://127.0.0.1/", "http://192.168.1.4", "http://10.0.0.1", "file:///etc/passwd", "http://[::1]/", "http://intranet/", "no es una dirección"]) {
     assert.throws(() => webAddress(bad), undefined, bad);
   }
+});
+
+test("a dated to-do with no page goes to Tareas, and agents can make and message agents", async () => {
+  const calls: { name: string; args: any }[] = [];
+  const made: any[] = [];
+  const started: any[] = [];
+  const store: Store = {
+    async rpc(name, args) {
+      calls.push({ name, args });
+      if (name === "page_tree_as") return [{ id: "44444444-4444-4444-8444-444444444444", title: "Tareas", kind: "document", parent: null, depth: 0 }];
+      if (name === "page_append_as") return { title: "Tareas", blocks: ["b1"] };
+      throw new Error("unexpected " + name);
+    },
+    recordUser: async () => OWNER, pageTitle: async () => "Tareas", blockPage: async () => null,
+    addChange: async () => {}, saveMemory: async () => {},
+    agents: {
+      list: async () => [{ id: "55555555-5555-4555-8555-555555555555", name: "Viajes", instructions: "x", schedule: null, enabled: true, working: false, last_run_at: null }],
+      create: async (_o, f) => { made.push(f); return { id: "66666666-6666-4666-8666-666666666666", name: f.name }; },
+      start: async (_o, a, r) => { started.push({ a, r }); return { id: "r9" }; },
+      latest: async () => ({ status: "done", summary: "Hecho.", error: null, question: null, finished_at: null }),
+    },
+  };
+  const run = { id: "r1", agent_id: "a1", owner_id: OWNER } as Run;
+  const task = await runTool("add_task", { text: "Viaje a Carolina del Norte", due: "2026-12-23" }, agent(), run, store);
+  assert.equal(task.result.ok, true);
+  assert.equal(calls.find((c) => c.name === "page_append_as")?.args.p_page, "44444444-4444-4444-8444-444444444444");
+
+  const created = await runTool("create_agent", { name: "Organizador", instructions: "Organiza mis tareas cada mañana.", every: "day", at: "08:00" }, agent(), run, store);
+  assert.equal(created.result.ok, true);
+  assert.deepEqual(made[0].schedule, { every: "day", tz: "Europe/Madrid", at: "08:00" });
+
+  const sent = await runTool("message_agent", { agent: "55555555-5555-4555-8555-555555555555", message: "Busca vuelos" }, agent(), run, store);
+  assert.equal(sent.result.ok, true);
+  assert.match(started[0].r, /Escritor.*Busca vuelos/);
+  assert.equal((await runTool("check_agent", { agent: "55555555-5555-4555-8555-555555555555" }, agent(), run, store)).result.ok, true);
 });

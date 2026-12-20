@@ -375,6 +375,10 @@ enum AgentText {
         case "code": return String(localized: "Running code…")
         case "project_tree": return String(localized: "Looking over your pages…")
         case "read_link": return String(localized: "Reading a web page…")
+        case "list_agents": return String(localized: "Looking over your agents…")
+        case "create_agent": return String(localized: "Making a new agent…")
+        case "message_agent": return String(localized: "Handing work to another agent…")
+        case "check_agent": return String(localized: "Checking on another agent…")
         case "update_task": return String(localized: "Changing a to-do…")
         case "move_page": return String(localized: "Moving a page…")
         case "trash_page": return String(localized: "Moving a page to the trash…")
@@ -401,6 +405,10 @@ enum AgentText {
         case "code": return String(localized: "Ran code")
         case "project_tree": return subject.isEmpty ? String(localized: "Looked over your pages") : String(localized: "Looked over “\(subject)”")
         case "read_link": return String(localized: "Read the page “\(subject)”")
+        case "list_agents": return String(localized: "Looked over your agents")
+        case "create_agent": return String(localized: "Made the agent “\(subject)”")
+        case "message_agent": return String(localized: "Asked “\(subject)” to work on it")
+        case "check_agent": return String(localized: "Checked on “\(subject)”")
         case "update_task": return String(localized: "Changed the to-do “\(subject)”")
         case "move_page":
             let into = step.detail ?? ""

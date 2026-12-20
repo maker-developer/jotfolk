@@ -16314,6 +16314,86 @@
           }
         }
       }
+    },
+    "Looking over your agents…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisando tus agentes…"
+          }
+        }
+      }
+    },
+    "Making a new agent…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creando un agente nuevo…"
+          }
+        }
+      }
+    },
+    "Handing work to another agent…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasándole trabajo a otro agente…"
+          }
+        }
+      }
+    },
+    "Checking on another agent…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando cómo va otro agente…"
+          }
+        }
+      }
+    },
+    "Looked over your agents": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisó tus agentes"
+          }
+        }
+      }
+    },
+    "Made the agent “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creó el agente «%@»"
+          }
+        }
+      }
+    },
+    "Asked “%@” to work on it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le pidió a «%@» que se encargue"
+          }
+        }
+      }
+    },
+    "Checked on “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miró cómo va «%@»"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

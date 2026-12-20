@@ -855,7 +855,7 @@ private struct AgentTurn: View {
     /// The pages it made or changed, as small painted cards that bloom in one after another.
     @ViewBuilder
     private var made: some View {
-        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page"].contains($0.tool ?? "") }
+        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page", "create_agent", "message_agent"].contains($0.tool ?? "") }
         let isUndone = (steps ?? []).contains { $0.kind == .undone }
         if !cards.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
@@ -944,7 +944,7 @@ private struct MadeCard: View {
         switch step.tool ?? "" {
         case "add_task", "update_task": .sage
         case "create_page", "move_page": .sky
-        case "trash_page": .honey
+        case "trash_page", "create_agent", "message_agent": .honey
         default: .peach
         }
     }
@@ -955,6 +955,8 @@ private struct MadeCard: View {
         case "create_page": .filePlus
         case "move_page": .folder
         case "trash_page": .trash
+        case "create_agent": .users
+        case "message_agent": .send
         default: .pencil
         }
     }
@@ -1212,7 +1214,7 @@ private struct TrailRow: View {
         switch step.tool ?? "" {
         case "search_pages", "recent_pages", "read_page", "create_page", "project_tree", "move_page": .sky
         case "open_tasks", "add_task", "complete_task", "update_task", "remember", "forget": .sage
-        case "code": .honey
+        case "code", "list_agents", "create_agent", "message_agent", "check_agent": .honey
         default: .peach
         }
     }
@@ -1224,6 +1226,8 @@ private struct TrailRow: View {
         case "search_pages", "recent_pages": return .searchSoft
         case "project_tree", "move_page": return .folder
         case "read_link": return .globe
+        case "list_agents", "create_agent", "check_agent": return .users
+        case "message_agent": return .send
         case "update_task": return .pencil
         case "trash_page": return .trash
         case "read_page": return .fileText
