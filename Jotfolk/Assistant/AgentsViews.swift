@@ -312,24 +312,7 @@ struct AgentDetailView: View {
     private var isWaiting: Bool { latest?.status == .waiting }
 
     var body: some View {
-        Group {
-            if let agent {
-                thread(agent)
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        .background(Theme.paper)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-        #endif
-        .toolbar { toolbar }
-        // Deleted from the drawer while open here: back to Jot's chat.
-        .onChange(of: agent == nil) { _, gone in
-            guard gone, isLoaded else { return }
-            if showsMenu { appModel.openAgentID = nil } else { dismiss() }
-        }
+        screen
         .alert("Undo this run?", isPresented: Binding(get: { undoing != nil }, set: { if !$0 { undoing = nil } })) {
             Button("Undo", role: .destructive) {
                 guard let run = undoing else { return }
@@ -348,10 +331,46 @@ struct AgentDetailView: View {
             Text(verbatim: failure ?? "")
         }
         .sensoryFeedback(.jfSuccess, trigger: finishes)
-        .sensoryFeedback(.jfSelect, trigger: latest.flatMap { steps[$0.id]?.count } ?? 0) { old, new in
+        .sensoryFeedback(.jfSelect, trigger: latestStepCount) { old, new in
             isWorking && new > old && old > 0
         }
         .task { await follow() }
+    }
+
+    /// The thread, its bar and what happens when the agent is deleted; `body` adds the alerts,
+    /// in two parts so older Swift compilers can type-check it.
+    private var screen: some View {
+        Group {
+            if let agent {
+                thread(agent)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .background(Theme.paper)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+        #endif
+        .toolbar { toolbar }
+        // Deleted from the drawer while open here: back to Jot's chat.
+        .onChange(of: agent == nil) { _, gone in
+            guard gone, isLoaded else { return }
+            closeAfterDelete()
+        }
+    }
+
+    private var latestStepCount: Int {
+        guard let latest else { return 0 }
+        return steps[latest.id]?.count ?? 0
+    }
+
+    private func closeAfterDelete() {
+        if showsMenu {
+            appModel.openAgentID = nil
+        } else {
+            dismiss()
+        }
     }
 
     @ToolbarContentBuilder
