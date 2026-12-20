@@ -132,11 +132,20 @@ nonisolated enum AssistantWeb {
             case .landscape: return isDallE ? "1792x1024" : "1536x1024"
             }
         }
+
+        /// Width over height, for the card that waits in the picture's place.
+        var aspect: Double {
+            switch self {
+            case .square: return 1
+            case .portrait: return 2.0 / 3.0
+            case .landscape: return 3.0 / 2.0
+            }
+        }
     }
 
     /// Makes a picture with the best image model the key has, keeps it on the device and says
-    /// how to refer to it.
-    static func createImage(prompt: String, shape: Shape) async -> Picture {
+    /// how to refer to it. `id` is the picture's id, given ahead so its waiting card can show.
+    static func createImage(prompt: String, shape: Shape, id: UUID = UUID()) async -> Picture {
         let prompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty else { return Picture(response: ["error": "The picture needs a description."]) }
         guard let key = KeychainStore.openAIKey() else {
@@ -162,7 +171,7 @@ nonisolated enum AssistantWeb {
                     lastError = "OpenAI answered without a picture."
                     continue
                 }
-                let image = GeneratedImage(prompt: prompt, model: model)
+                let image = GeneratedImage(id: id, prompt: prompt, model: model)
                 do {
                     try GeneratedImageStore.save(jpeg(raw) ?? raw, id: image.id)
                 } catch {

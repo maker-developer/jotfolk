@@ -1679,7 +1679,7 @@ private struct MessageView: View, Equatable {
             // What it made, one card each as it goes, close together. Its words come after
             // them, so what it says (above all its last words) is always at the end, by the
             // field, and never lost between the cards.
-            if !message.changes.isEmpty || !message.projectReviews.isEmpty || !message.images.isEmpty {
+            if !message.changes.isEmpty || !message.projectReviews.isEmpty || !message.images.isEmpty || !message.makingImages.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     ForEach(message.changes) { change in
                         ChangeCard(
@@ -1694,8 +1694,11 @@ private struct MessageView: View, Equatable {
                     ForEach(message.projectReviews) { review in
                         ProjectReviewCard(review: review, messageID: message.id, isLive: message.isLive)
                     }
-                    ForEach(message.images) { image in
-                        GeneratedImageCard(image: image, onOpen: onOpen)
+                    // The pictures made, then those on their way, in one list: one that arrives
+                    // keeps its id and its card, so it shows in its waiting card's place.
+                    ForEach(message.imageSlots) { slot in
+                        GeneratedImageCard(image: slot.image, aspect: slot.aspect, onOpen: onOpen)
+                            .transition(.opacity)
                     }
                 }
             }
@@ -1750,6 +1753,7 @@ private struct MessageView: View, Equatable {
         }
         .animation(Theme.Motion.standard, value: message.changes.count)
         .animation(Theme.Motion.standard, value: message.images.count)
+        .animation(Theme.Motion.standard, value: message.makingImages.count)
         .animation(Theme.Motion.standard, value: message.isLive)
         .animation(Theme.Motion.quick, value: isWaitingForFirstWord)
         .animation(Theme.Motion.quick, value: canRetry)
@@ -1758,7 +1762,7 @@ private struct MessageView: View, Equatable {
     /// Jot has started but has nothing to show yet: no step, plan, word or question.
     private var isWaitingForFirstWord: Bool {
         message.isLive && message.text.isEmpty && message.steps.isEmpty && message.plan == nil
-            && message.request == nil && message.changes.isEmpty && message.images.isEmpty
+            && message.request == nil && message.changes.isEmpty && message.images.isEmpty && message.makingImages.isEmpty
     }
 
     /// The answer finished a moment ago (not one scrolled back into view): what arrives under it

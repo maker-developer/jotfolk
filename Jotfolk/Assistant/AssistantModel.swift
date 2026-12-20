@@ -84,6 +84,32 @@ final class AssistantModel {
         var webSources: [WebSource] = []
         /// Pictures the assistant made in this answer.
         var images: [GeneratedImage] = []
+        /// Pictures being made right now, each shown as a waiting card where it will appear.
+        /// Only while the answer is live: never saved, and cleared when the answer ends.
+        var makingImages: [MakingImage] = []
+
+        /// The pictures made, then those on their way.
+        var imageSlots: [ImageSlot] {
+            images.map { ImageSlot(id: $0.id, image: $0, aspect: 1) }
+                + makingImages.map { ImageSlot(id: $0.id, image: nil, aspect: $0.aspect) }
+        }
+    }
+
+    /// A place for a picture under an answer: the picture, or the one on its way.
+    struct ImageSlot: Identifiable {
+        let id: UUID
+        /// Nil while it is being made.
+        var image: GeneratedImage?
+        /// Width over height asked for, while it is being made.
+        var aspect: Double
+    }
+
+    /// A picture on its way: the id it will have, and the shape it was asked for, so its
+    /// waiting card takes the picture's place and size.
+    struct MakingImage: Identifiable, Equatable {
+        let id: UUID
+        /// Width over height.
+        var aspect: Double
     }
 
     /// A PDF or photo attached in the chat, as its message shows it. Its text is in `documents`.
@@ -914,6 +940,8 @@ final class AssistantModel {
                 for index in message.steps.indices { message.steps[index].isDone = true }
                 message.isLive = false
                 message.finishedAt = .now
+                // However it ended, no picture is still on its way.
+                message.makingImages = []
                 change(&message)
             }
         }
@@ -1065,10 +1093,15 @@ final class AssistantModel {
                     }
                 } else if name == AssistantTools.createImageTool {
                     let shape = AssistantWeb.Shape(rawValue: args["shape"]?.stringValue ?? "") ?? .square
-                    let picture = await AssistantWeb.createImage(prompt: args["prompt"]?.stringValue ?? "", shape: shape)
+                    // Its waiting card shows at once, where the picture will be; the picture takes
+                    // the same id, so it appears in that very place.
+                    let id = UUID()
+                    update { message in message.makingImages.append(MakingImage(id: id, aspect: shape.aspect)) }
+                    let picture = await AssistantWeb.createImage(prompt: args["prompt"]?.stringValue ?? "", shape: shape, id: id)
                     outside[index] = picture.response
-                    if let image = picture.image {
-                        update { message in message.images.append(image) }
+                    update { message in
+                        message.makingImages.removeAll { $0.id == id }
+                        if let image = picture.image { message.images.append(image) }
                     }
                 } else if name == AssistantTools.readLinkTool || name == AssistantTools.saveLinkTool {
                     let address = (args["url"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
