@@ -342,8 +342,8 @@ private struct AppSplitView: View {
 
 #if os(iOS)
 /// The bar along the bottom: Home, Today, Pages and Jot together, and + (a new page)
-/// apart at its end. Each place has its own stack. The icons are Apple's own, in
-/// outline even when open.
+/// apart at its end. Each place has its own stack. The icons are open line drawings, the same
+/// family and weight as the chat's, in outline even when open.
 private struct AppTabs: View {
     @Environment(AppModel.self) private var appModel
     @Namespace private var homeZoom
@@ -374,8 +374,8 @@ private struct AppTabs: View {
                 }
                 .environment(\.pageZoom, homeZoom)
             } label: {
-                // Apple Music's house, in outline (HomeTabIcon).
-                HomeTabIcon.image(size: 27, weight: 1.7)
+                // Apple Music's house, in outline (HomeTabIcon), at the other icons' line.
+                HomeTabIcon.image(size: OutlineTabLabel.size, weight: OutlineTabLabel.size * OutlineTabLabel.stroke / 24)
                     .accessibilityLabel(Text("Home"))
             }
 
@@ -384,7 +384,7 @@ private struct AppTabs: View {
                     TodayView().withRoutes()
                 }
             } label: {
-                OutlineTabLabel("Today", symbol: "calendar")
+                OutlineTabLabel("Today", glyph: .calendar)
             }
 
             Tab(value: AppTab.pages) {
@@ -392,7 +392,7 @@ private struct AppTabs: View {
                     SidebarView(mode: .tab).withRoutes()
                 }
             } label: {
-                OutlineTabLabel("Pages", symbol: "doc.text")
+                OutlineTabLabel("Pages", glyph: .fileText)
             }
 
             Tab(value: AppTab.jot) {
@@ -410,15 +410,15 @@ private struct AppTabs: View {
                     }
                 }
             } label: {
-                // The assistant's bulb, Apple's outline symbol like its neighbours; it lights
-                // up, rays and all, while the assistant is open.
-                OutlineTabLabel("Assistant", symbol: appModel.tab == .jot ? AssistantMark.litSymbol : AssistantMark.symbol)
+                // The assistant's bulb, drawn like its neighbours; it lights up, rays and all,
+                // while the assistant is open, the bulb itself staying the same size.
+                OutlineTabLabel("Assistant", glyph: appModel.tab == .jot ? .bulbLit : .bulb)
             }
 
             Tab(value: AppTab.create, role: createRole) {
                 Color.clear
             } label: {
-                OutlineTabLabel("New Page", symbol: "plus")
+                OutlineTabLabel("New Page", glyph: .plus)
             }
         }
         // The bar tucks to the sides on scroll everywhere but the assistant: there the field
@@ -432,28 +432,25 @@ private struct AppTabs: View {
     }
 }
 
-/// A tab's Apple icon, with its name for VoiceOver. The icon goes in as a plain image, so the bar keeps it in
-/// outline instead of filling it when its tab is open.
-
+/// A tab's icon, a Glyphfolk outline, with its name for VoiceOver. The icon goes in as a plain
+/// template image, so the bar keeps it in outline instead of filling it when its tab is open.
 private struct OutlineTabLabel: View {
     let title: LocalizedStringKey
-    let symbol: String
+    let glyph: Glyph
 
-    init(_ title: LocalizedStringKey, symbol: String) {
+    /// The bar's icons: a touch larger than the chat's, at the same fine line on the 24 grid.
+    static let size: CGFloat = 26
+    static let stroke: CGFloat = 1.55
+
+    init(_ title: LocalizedStringKey, glyph: Glyph) {
         self.title = title
-        self.symbol = symbol
+        self.glyph = glyph
     }
 
     // Icons only: the name is for VoiceOver, not shown under the icon.
     var body: some View {
-        icon.accessibilityLabel(Text(title))
-    }
-
-    private var icon: Image {
-        if let image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(weight: .regular)) {
-            return Image(uiImage: image.withRenderingMode(.alwaysTemplate))
-        }
-        return Image(systemName: symbol)
+        glyph.image(size: Self.size, weight: Self.stroke)
+            .accessibilityLabel(Text(title))
     }
 }
 #endif
