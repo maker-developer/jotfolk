@@ -21,6 +21,8 @@ nonisolated struct JotClient: Sendable {
     /// When the owner picked an OpenAI model: straight to OpenAI with their own key, instead
     /// of Jotfolk's server.
     var openAI: (key: String, model: String)?
+    /// OpenAI models are set up but their key is gone: every answer says so.
+    var isMissingOpenAIKey = false
 
     /// The client for this app: the server in `CloudConfig.jotfolk`, with the signed-in session.
     static func live(includeThoughts: Bool) -> JotClient {
@@ -29,7 +31,8 @@ nonisolated struct JotClient: Sendable {
             token: { renew in try await CloudAccount.shared.accessToken(force: renew) },
             onAllowance: { allowance in Task { @MainActor in CloudAccount.shared.allowance = allowance } },
             includeThoughts: includeThoughts,
-            openAI: AssistantModelChoice.openAIConnection
+            openAI: AssistantModelChoice.openAIConnection,
+            isMissingOpenAIKey: AssistantModelChoice.isMissingKey
         )
     }
 
@@ -39,6 +42,9 @@ nonisolated struct JotClient: Sendable {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
+                    if isMissingOpenAIKey {
+                        throw AssistantFailure.server(String(localized: "Your OpenAI key isn't on this device. Add it again from the model menu."))
+                    }
                     var request = try await makeRequest(system: system, contents: contents, tools: tools, maxTokens: maxTokens, renewToken: false)
                     var (bytes, response) = try await URLSession.shared.bytes(for: request)
                     var status = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -90,6 +96,10 @@ nonisolated struct JotClient: Sendable {
                         if payload == "[DONE]" { break }
                         guard !payload.isEmpty, let json = try? JSONValue(data: Data(payload.utf8)) else { continue }
                         if (json["error"] ?? .null) != .null || json["errors"]?.arrayValue?.isEmpty == false {
+                            if openAI != nil {
+                                // OpenAI's own words, not a guess about Jotfolk's server.
+                                throw AssistantFailure.server("OpenAI: " + (AssistantFailure.message(in: json) ?? payload))
+                            }
                             throw AssistantFailure.from(status: 500, data: Data(payload.utf8))
                         }
                         for part in reader.read(json) {

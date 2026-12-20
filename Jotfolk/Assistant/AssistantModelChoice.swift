@@ -18,11 +18,30 @@ nonisolated enum AssistantModelChoice {
     static let openAIChat = URL(string: "https://api.openai.com/v1/chat/completions")!
     static let openAIModels = URL(string: "https://api.openai.com/v1/models")!
 
-    /// The OpenAI model in use, if one is picked and the key is there.
+    /// The OpenAI model in use and the key: the model picked, or the first in the list when
+    /// none is (Jotfolk's own model isn't offered in the chat).
     static var openAIConnection: (key: String, model: String)? {
-        let model = UserDefaults.standard.string(forKey: choiceKey) ?? ""
-        guard !model.isEmpty, let key = KeychainStore.openAIKey() else { return nil }
+        guard let key = KeychainStore.openAIKey(), let model = currentModel else { return nil }
         return (key, model)
+    }
+
+    /// The OpenAI model the chat uses: the one picked if it's still listed, else the first.
+    static var currentModel: String? {
+        let listed = pickable
+        let picked = UserDefaults.standard.string(forKey: choiceKey) ?? ""
+        if !picked.isEmpty, listed.isEmpty || listed.contains(picked) { return picked }
+        return listed.first
+    }
+
+    /// The OpenAI models the chat offers, from the stored list.
+    static var pickable: [String] {
+        chatModels((UserDefaults.standard.string(forKey: modelsKey) ?? "").split(separator: "\n").map(String.init))
+    }
+
+    /// OpenAI models are set up, but the key isn't on this device: the chat says so instead of
+    /// quietly answering with another model.
+    static var isMissingKey: Bool {
+        currentModel != nil && KeychainStore.openAIKey() == nil
     }
 
     /// When the list of models was last brought up to date, and the transcription model found.

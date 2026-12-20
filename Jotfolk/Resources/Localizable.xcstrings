@@ -15104,6 +15104,16 @@
           }
         }
       }
+    },
+    "Your OpenAI key isn't on this device. Add it again from the model menu.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu clave de OpenAI no está en este dispositivo. Vuelve a añadirla desde el menú de modelos."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

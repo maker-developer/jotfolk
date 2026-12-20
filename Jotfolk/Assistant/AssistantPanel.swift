@@ -1165,22 +1165,28 @@ struct AssistantPanel: View {
         AssistantModelChoice.chatModels(openAIModels.split(separator: "\n").map(String.init))
     }
 
+    /// With OpenAI's models listed, one of them is always the one picked.
+    private func settleModelChoice() {
+        let models = pickableModels
+        guard let first = models.first, !models.contains(modelChoice) else { return }
+        modelChoice = first
+    }
+
     private var modelMenuContent: some View {
         Menu {
-            Picker(selection: $modelChoice) {
-                Label { Text(verbatim: "Jotfolk") } icon: { Glyph.bulb.controlImage }
-                    .tag("")
-                if !pickableModels.isEmpty {
+            // Only OpenAI's models: Jotfolk's own isn't offered in the chat.
+            if !pickableModels.isEmpty {
+                Picker(selection: $modelChoice) {
                     Section("OpenAI") {
                         ForEach(pickableModels, id: \.self) { model in
                             Label { Text(verbatim: AssistantModelChoice.displayName(model)) } icon: { Image("OpenAIMark") }
                                 .tag(model)
                         }
                     }
-                }
-            } label: { EmptyView() }
-            .pickerStyle(.inline)
-            Divider()
+                } label: { EmptyView() }
+                .pickerStyle(.inline)
+                Divider()
+            }
             Button { isEnteringOpenAIKey = true } label: {
                 Label(openAIModels.isEmpty ? "Add OpenAI Key…" : "OpenAI Key…", glyph: .key)
             }
@@ -1203,6 +1209,8 @@ struct AssistantPanel: View {
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
+        .onAppear(perform: settleModelChoice)
+        .onChange(of: openAIModels) { settleModelChoice() }
         .accessibilityLabel(Text("Model"))
         .accessibilityValue(Text(verbatim: modelChoice.isEmpty ? "Jotfolk" : AssistantModelChoice.displayName(modelChoice)))
     }
