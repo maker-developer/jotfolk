@@ -166,7 +166,7 @@ struct AssistantDrawer: View {
                 .navigationDestination(for: AgentRoute.self) { route in
                     switch route {
                     case .agent(let id): AgentDetailView(id: id)
-                    case .run(let agent, let run): AgentRunView(agentID: agent, runID: run)
+                    case .run(let agent, _): AgentDetailView(id: agent)
                     }
                 }
         }

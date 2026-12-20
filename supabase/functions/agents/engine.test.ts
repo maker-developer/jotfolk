@@ -189,8 +189,24 @@ test("tools: reading always; writing only when allowed; the web when allowed", (
 test("instructions name the project and the person's day", () => {
   const text = instructions(agent({ write_root: ROOT, memory: ["Le gustan los capítulos cortos"] }), run({ request: "Solo el capítulo 3" }), "Libro", new Date("2026-12-20T08:00:00Z"));
   assert.match(text, /only inside the project “Libro”/);
-  assert.match(text, /Solo el capítulo 3/);
+  assert.match(text, /TALKING WITH THE PERSON/);
   assert.match(text, /1\. Le gustan los capítulos cortos/);
   assert.match(localNow("Europe/Madrid", new Date("2026-12-20T08:00:00Z")), /Sunday, 20 December 2026.*09:00/);
   assert.match(localNow("Not/AZone", new Date("2026-12-20T08:00:00Z")), /UTC/);
+});
+
+test("a message starts the run, after the earlier conversation", async () => {
+  const w = world([[call("c1", "finish", { summary: "Sí, mañana a las 8." })]]);
+  w.env.history = async () => [{ role: "user", content: "Do your task now." }, { role: "assistant", content: "Hecho el resumen." }];
+  const r = run({ request: "¿Lo harás mañana también?" });
+  await advance(r, w.env, 1_000_000 + 100_000);
+  assert.deepEqual(w.posts[0].input.map((i: any) => i.content), ["Do your task now.", "Hecho el resumen.", "¿Lo harás mañana también?"]);
+  assert.equal(w.steps.at(-1).kind, "done");
+});
+
+test("a plain reply to a message ends the run with those words", async () => {
+  const w = world([[{ type: "message", content: [{ type: "output_text", text: "¡Hola! Aquí estoy." }] }]]);
+  await advance(run({ request: "Hola" }), w.env, 1_000_000 + 100_000);
+  assert.equal(w.posts.length, 1);
+  assert.equal(w.saves.at(-1).summary, "¡Hola! Aquí estoy.");
 });

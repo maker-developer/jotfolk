@@ -82,7 +82,7 @@ final class AgentsStore {
     }
 
     func runs(of agent: Agent) async throws -> [AgentRun] {
-        if Self.isSample { return latest[agent.id].map { [$0] } ?? [] }
+        if Self.isSample { return (latest[agent.id].map { [$0] } ?? []) + Self.sampleConversation(agent) }
         return try AgentsAPI.runs(from: await send { AgentsAPI.runs($0, accessToken: $1, agent: agent.id) })
     }
 
@@ -176,6 +176,24 @@ final class AgentsStore {
             if let value = try? JSONValue(data: Data(text.utf8)), let parsed = AgentRun(row: value) { latest[agent.id] = parsed }
         }
         isLoaded = true
+    }
+
+    /// Earlier turns for the sample agent, newest first like the server's.
+    private static func sampleConversation(_ agent: Agent) -> [AgentRun] {
+        guard agent.name == "Escritor del libro" else { return [] }
+        func run(_ trigger: String, _ request: String, _ summary: String, ago: Double) -> AgentRun? {
+            let row: JSONValue = [
+                "id": .string(UUID().uuidString), "agent_id": .string(agent.id.uuidString), "trigger": .string(trigger),
+                "request": .string(request), "status": "done", "steps": 7, "input_tokens": 40000, "output_tokens": 4000,
+                "summary": .string(summary), "created_at": .string(SyncDates.string(.now.addingTimeInterval(-ago))),
+                "finished_at": .string(SyncDates.string(.now.addingTimeInterval(-ago + 140))),
+            ]
+            return AgentRun(row: row)
+        }
+        return [
+            run("manual", "Ahora el capítulo 5, que empiece con la tormenta.", "Escribí **«Capítulo 5: La tormenta»** en el proyecto Libro: 4.200 palabras, abre con el faro a oscuras y termina con la llegada del barco.", ago: 600),
+            run("schedule", "", "Revisé el capítulo 4 y corregí el ritmo del final. Lo siguiente es el capítulo 5.", ago: 86_400),
+        ].compactMap { $0 }
     }
 
     private static var sampleSteps: [AgentStep] {

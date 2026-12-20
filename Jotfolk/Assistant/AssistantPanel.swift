@@ -2257,7 +2257,7 @@ private struct VoiceBars: View {
 
 /// The person's words: a light blue bubble on the right, its corner nearest the field a little
 /// tighter.
-private struct PersonBubble: View {
+struct PersonBubble: View {
     let text: String
     /// Puts the words back in the field to change and send again. `nil` for the sample.
     var onEdit: (() -> Void)?
@@ -2301,7 +2301,7 @@ private struct PersonBubble: View {
 /// Jot's words: plain text on the paper, with light Markdown. Bold and italics inline; lists
 /// with real bullets and hanging indents, numbers that line up, and short headings, so a list
 /// reads as a list instead of lines that start with a dash.
-private struct JotText: View {
+struct JotText: View {
     let text: String
     var isError = false
     /// While Jot is still writing, its last words look like fresh ink that dries as more come.

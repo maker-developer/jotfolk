@@ -120,6 +120,19 @@ const env: Engine = {
   async addStep(run, step) {
     await must(admin.from("agent_steps").insert({ run_id: run.id, owner_id: run.owner_id, ...step }));
   },
+  async history(run) {
+    const rows = await must(
+      admin.from("agent_runs").select("trigger,request,summary,error,status")
+        .eq("agent_id", run.agent_id).neq("id", run.id).in("status", ["done", "failed"])
+        .order("created_at", { ascending: false }).limit(8),
+    );
+    return (rows as any[]).reverse().flatMap((past) => {
+      const asked = String(past.request ?? "").trim()
+        || (past.trigger === "schedule" ? "(Scheduled run) Do your task now." : "Do your task now.");
+      const replied = String(past.summary ?? (past.error ? `(I couldn't finish: ${past.error})` : "")).trim().slice(0, 3000);
+      return replied ? [{ role: "user", content: asked }, { role: "assistant", content: replied }] : [];
+    });
+  },
   async finishedAgent(agent) {
     await must(admin.from("agents").update({ last_run_at: new Date().toISOString() }).eq("id", agent.id));
   },

@@ -29,6 +29,8 @@ export interface Engine extends Store {
   saveRun(run: Run, patch: Partial<Run> & { status?: string; summary?: string | null; error?: string | null; finished?: boolean }): Promise<boolean>;
   addStep(run: Run, step: { kind: string; tool?: string | null; subject?: string | null; detail?: string | null; failed?: boolean }): Promise<void>;
   finishedAgent(agent: Agent): Promise<void>;
+  /** The agent's earlier runs, oldest first, as the conversation they make with the person. */
+  history?(run: Run): Promise<unknown[]>;
   now(): number;
   sleep(ms: number): Promise<void>;
   model: string;
@@ -118,10 +120,12 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
         return;
       }
       if (!state.response_id) {
-        const opening = run.trigger === "schedule"
-          ? "It's your scheduled time. Do your task now."
-          : "Do your task now.";
-        if (!(await submit([{ role: "user", content: opening }]))) return;
+        // The person's message starts the run; with none, it's the plain task. What came before
+        // (their messages and the agent's replies) goes first, so it's one conversation.
+        const opening = run.request.trim()
+          || (run.trigger === "schedule" ? "It's your scheduled time. Do your task now." : "Do your task now.");
+        const before = env.history ? await env.history(run) : [];
+        if (!(await submit([...before, { role: "user", content: opening }]))) return;
         continue;
       }
 
@@ -152,7 +156,8 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
           if (!(await submit([{ role: "user", content: "Your answer was cut off. Go on, in smaller parts." }]))) return;
           continue;
         }
-        if ((state.nudges ?? 0) >= 2) {
+        // In a conversation, words without tools are the reply: no need to push for finish.
+        if ((state.nudges ?? 0) >= 2 || (words && run.request.trim())) {
           await finish(words || "Done.");
           return;
         }
