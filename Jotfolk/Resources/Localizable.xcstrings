@@ -15124,6 +15124,806 @@
           }
         }
       }
+    },
+    "Sign in to use agents.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia sesión para usar agentes."
+          }
+        }
+      }
+    },
+    "Agents aren't ready on the server yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los agentes aún no están listos en el servidor."
+          }
+        }
+      }
+    },
+    "Give the agent a name.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponle un nombre al agente."
+          }
+        }
+      }
+    },
+    "Say what the agent does, in up to 8000 characters.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di qué hace el agente, en hasta 8000 caracteres."
+          }
+        }
+      }
+    },
+    "A schedule is every hour, every day or on some days of the week.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El horario puede ser cada hora, cada día o algunos días de la semana."
+          }
+        }
+      }
+    },
+    "Give the time as HH:MM.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe la hora como HH:MM."
+          }
+        }
+      }
+    },
+    "Pick at least one day of the week.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige al menos un día de la semana."
+          }
+        }
+      }
+    },
+    "Stop the run before undoing it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Detén la ejecución antes de deshacerla."
+          }
+        }
+      }
+    },
+    "The agent can only work in a project you can edit.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El agente solo puede trabajar en un proyecto que puedas editar."
+          }
+        }
+      }
+    },
+    "That agent no longer exists.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese agente ya no existe."
+          }
+        }
+      }
+    },
+    "That run no longer exists.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa ejecución ya no existe."
+          }
+        }
+      }
+    },
+    "This agent is already working. Wait for it to finish, or stop it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este agente ya está trabajando. Espera a que termine o detenlo."
+          }
+        }
+      }
+    },
+    "This run isn't waiting for an answer.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta ejecución no está esperando una respuesta."
+          }
+        }
+      }
+    },
+    "Three of your agents are working already. Try again when one finishes.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya hay tres de tus agentes trabajando. Vuelve a intentarlo cuando termine uno."
+          }
+        }
+      }
+    },
+    "Write an answer.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe una respuesta."
+          }
+        }
+      }
+    },
+    "You have 30 agents, the most there can be. Remove one to make another.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tienes 30 agentes, el máximo. Elimina uno para crear otro."
+          }
+        }
+      }
+    },
+    "Only when you ask": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo cuando se lo pidas"
+          }
+        }
+      }
+    },
+    "Every hour": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada hora"
+          }
+        }
+      }
+    },
+    "Every day at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada día a las %@"
+          }
+        }
+      }
+    },
+    "%@ at %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ a las %2$@"
+          }
+        }
+      }
+    },
+    "Starting…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empezando…"
+          }
+        }
+      }
+    },
+    "Working…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabajando…"
+          }
+        }
+      }
+    },
+    "Waiting for your answer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperando tu respuesta"
+          }
+        }
+      }
+    },
+    "Couldn't finish": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudo terminar"
+          }
+        }
+      }
+    },
+    "Searched your notes for “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Busqué en tus notas «%@»"
+          }
+        }
+      }
+    },
+    "Looked at your recent pages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miré tus páginas recientes"
+          }
+        }
+      }
+    },
+    "Read “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leí «%@»"
+          }
+        }
+      }
+    },
+    "Checked your to-dos": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisé tus tareas"
+          }
+        }
+      }
+    },
+    "Rewrote “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reescribí «%@»"
+          }
+        }
+      }
+    },
+    "Renamed a page to “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renombré una página a «%@»"
+          }
+        }
+      }
+    },
+    "Added the to-do “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadí la tarea «%@»"
+          }
+        }
+      }
+    },
+    "Checked off “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marqué «%@»"
+          }
+        }
+      }
+    },
+    "Remembered: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recordé: %@"
+          }
+        }
+      }
+    },
+    "Forgot: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Olvidé: %@"
+          }
+        }
+      }
+    },
+    "Searched the web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Busqué en la web"
+          }
+        }
+      }
+    },
+    "Searched the web for “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Busqué en la web «%@»"
+          }
+        }
+      }
+    },
+    "Ran code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecuté código"
+          }
+        }
+      }
+    },
+    "Agents": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agentes"
+          }
+        }
+      }
+    },
+    "New Agent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevo agente"
+          }
+        }
+      }
+    },
+    "Paused": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En pausa"
+          }
+        }
+      }
+    },
+    "Pause": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausar"
+          }
+        }
+      }
+    },
+    "Resume": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reanudar"
+          }
+        }
+      }
+    },
+    "Run Now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecutar ahora"
+          }
+        }
+      }
+    },
+    "Anything extra this time? (optional)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Algo extra esta vez? (opcional)"
+          }
+        }
+      }
+    },
+    "Run": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecutar"
+          }
+        }
+      }
+    },
+    "Delete this agent?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar este agente?"
+          }
+        }
+      }
+    },
+    "Its runs go too. What it wrote stays in your pages.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sus ejecuciones también se eliminan. Lo que escribió se queda en tus páginas."
+          }
+        }
+      }
+    },
+    "Task": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarea"
+          }
+        }
+      }
+    },
+    "What it can do": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué puede hacer"
+          }
+        }
+      }
+    },
+    "Reads and writes your pages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lee y escribe tus páginas"
+          }
+        }
+      }
+    },
+    "Reads your pages; writes only in its project": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lee tus páginas; escribe solo en su proyecto"
+          }
+        }
+      }
+    },
+    "Reads your pages, doesn't change them": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lee tus páginas sin cambiarlas"
+          }
+        }
+      }
+    },
+    "Searches the web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Busca en la web"
+          }
+        }
+      }
+    },
+    "Doesn't use the web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No usa la web"
+          }
+        }
+      }
+    },
+    "Runs code for numbers and tables": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecuta código para cálculos y tablas"
+          }
+        }
+      }
+    },
+    "What it remembers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que recuerda"
+          }
+        }
+      }
+    },
+    "Runs": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecuciones"
+          }
+        }
+      }
+    },
+    "Undo this run?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Deshacer esta ejecución?"
+          }
+        }
+      }
+    },
+    "The pages it made go to the trash, and what it changed goes back as it was.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las páginas que creó van a la papelera y lo que cambió vuelve a como estaba."
+          }
+        }
+      }
+    },
+    "%lld steps · %@ tokens": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld pasos · %2$@ tokens"
+          }
+        }
+      }
+    },
+    "What this run changed went back as it was.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que cambió esta ejecución volvió a como estaba."
+          }
+        }
+      }
+    },
+    "Icon": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Icono"
+          }
+        }
+      }
+    },
+    "What should it do? Be specific: what to read, what to make, where, and how.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Qué debe hacer? Sé concreto: qué leer, qué crear, dónde y cómo."
+          }
+        }
+      }
+    },
+    "Works": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabaja"
+          }
+        }
+      }
+    },
+    "Every day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada día"
+          }
+        }
+      }
+    },
+    "Some days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algunos días"
+          }
+        }
+      }
+    },
+    "At": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A las"
+          }
+        }
+      }
+    },
+    "Schedule": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Horario"
+          }
+        }
+      }
+    },
+    "Can change pages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede cambiar páginas"
+          }
+        }
+      }
+    },
+    "Writes in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe en"
+          }
+        }
+      }
+    },
+    "Let it write anywhere": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejar que escriba en cualquier lugar"
+          }
+        }
+      }
+    },
+    "Can search the web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede buscar en la web"
+          }
+        }
+      }
+    },
+    "Permissions": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permisos"
+          }
+        }
+      }
+    },
+    "Agents work on the server with your notes, even with the app closed. Every run can be undone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los agentes trabajan en el servidor con tus notas, aunque la app esté cerrada. Cada ejecución se puede deshacer."
+          }
+        }
+      }
+    },
+    "Edit Agent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar agente"
+          }
+        }
+      }
+    },
+    "Anywhere": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En cualquier lugar"
+          }
+        }
+      }
+    },
+    "A project": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un proyecto"
+          }
+        }
+      }
+    },
+    "Making the agent “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creando el agente «%@»"
+          }
+        }
+      }
+    },
+    "Looking at your agents": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando tus agentes"
+          }
+        }
+      }
+    },
+    "Starting “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciando «%@»"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

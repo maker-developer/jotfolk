@@ -124,6 +124,8 @@ struct AssistantDrawer: View {
     /// The conversation being renamed, and the name being typed.
     @State private var renaming: UUID?
     @State private var renameDraft = ""
+    @State private var agents = AgentsStore.shared
+    @State private var isCreatingAgent = false
 
     private var assistant: AssistantModel { appModel.assistant }
 
@@ -161,6 +163,12 @@ struct AssistantDrawer: View {
                     }
                 }
                 .animation(Theme.Motion.standard, value: isSearching)
+                .navigationDestination(for: AgentRoute.self) { route in
+                    switch route {
+                    case .agent(let id): AgentDetailView(id: id)
+                    case .run(let agent, let run): AgentRunView(agentID: agent, runID: run)
+                    }
+                }
         }
         .onChange(of: appModel.isAssistantDrawerOpen) { _, open in
             if !open {
@@ -198,10 +206,16 @@ struct AssistantDrawer: View {
     @ViewBuilder
     private var list: some View {
         let groups = ConversationGroups.make(assistant.conversations, query: query)
-        if assistant.conversations.isEmpty {
+        if assistant.conversations.isEmpty && (agents.agents.isEmpty || !query.isEmpty) {
             EmptyScreen(scene: .chat, width: 240, title: "No conversations yet",
-                        detail: "Your conversations stay on this device.")
-        } else if groups.isEmpty {
+                        detail: "Your conversations stay on this device.") {
+                if query.isEmpty, agents.isLoaded || AgentsStore.isSample {
+                    EmptyScreenButton("New Agent") { isCreatingAgent = true }
+                }
+            }
+            .sheet(isPresented: $isCreatingAgent) { AgentEditor(agent: nil) }
+            .task { await agents.refresh() }
+        } else if groups.isEmpty && !query.isEmpty {
             empty("No Results", detail: "Try other words.", art: true)
         } else {
             // Where each conversation sits in the list, for the stagger as the drawer opens.
@@ -209,6 +223,10 @@ struct AssistantDrawer: View {
                                    uniquingKeysWith: { first, _ in first })
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
+                    // The agents live here too, above the conversations; not while searching.
+                    if query.isEmpty {
+                        AgentsSection()
+                    }
                     ForEach(groups) { group in
                         Text(group.title)
                             .font(.jfSecondary)

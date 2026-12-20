@@ -1081,7 +1081,9 @@ final class AssistantModel {
             for (index, call) in calls.enumerated() {
                 let name = call["name"]?.stringValue ?? ""
                 let args = call["args"] ?? [:]
-                if name == AssistantTools.searchWebTool {
+                if AgentChatTools.names.contains(name) {
+                    outside[index] = await AgentChatTools.perform(name, args)
+                } else if name == AssistantTools.searchWebTool {
                     let search = await AssistantWeb.search(args["query"]?.stringValue ?? "")
                     outside[index] = search.response
                     if !search.sources.isEmpty {
@@ -1173,7 +1175,8 @@ final class AssistantModel {
                     }
                     continue
                 }
-                if name == AssistantTools.searchWebTool || name == AssistantTools.createImageTool || name == AssistantTools.readLinkTool {
+                if name == AssistantTools.searchWebTool || name == AssistantTools.createImageTool || name == AssistantTools.readLinkTool
+                    || AgentChatTools.names.contains(name) {
                     let response = outside.removeValue(forKey: index)
                         ?? ["error": "That didn't run this time: call it again."]
                     turn.results[index] = Self.result(of: call, response)
@@ -1694,7 +1697,8 @@ final class AssistantModel {
     private func stepActivity(for call: JSONValue) -> Step.Activity {
         switch call["name"]?.stringValue ?? "" {
         case "search_notes", "read_page", "list_tasks", "project_tree", "read_file", "check_web", "search_web", "read_link", JotDocument.tool: .reading
-        case "create_image", "save_link": .creating
+        case "create_image", "save_link", "create_agent", "run_agent": .creating
+        case "list_agents": .reading
         case "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
              "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file",
              "create_database", "add_rows", "update_rows", "add_property": .creating
@@ -1735,6 +1739,12 @@ final class AssistantModel {
             return query.isEmpty ? String(localized: "Searching the web") : String(localized: "Searching the web for “\(query)”")
         case "create_image":
             return String(localized: "Making a picture")
+        case "create_agent":
+            return String(localized: "Making the agent “\(args["name"]?.stringValue ?? "")”")
+        case "list_agents":
+            return String(localized: "Looking at your agents")
+        case "run_agent":
+            return String(localized: "Starting “\(args["agent"]?.stringValue ?? "")”")
         case "read_link", "save_link":
             let address = args["url"]?.stringValue ?? ""
             let site = Bookmark.normalized(address).map { Bookmark(url: $0.absoluteString).host } ?? address
@@ -1873,7 +1883,8 @@ final class AssistantModel {
     private static var offeredDeclarations: JSONValue {
         guard case .array(let base) = AssistantTools.declarations else { return AssistantTools.declarations }
         // Links need only the network; the web search and pictures need the owner's key.
-        return .array(base + AssistantTools.linkDeclarations + (AssistantWeb.isAvailable ? AssistantTools.webAndImageDeclarations : []))
+        return .array(base + AssistantTools.linkDeclarations + (AssistantWeb.isAvailable ? AssistantTools.webAndImageDeclarations : [])
+                      + AgentChatTools.declarations)
     }
 
     private static let lastWordDeclarations: JSONValue = .array(
@@ -2002,6 +2013,18 @@ final class AssistantModel {
     - When the person asks for an image, an illustration or a cover, call create_image with a \
     full description in English. The picture shows under your answer with buttons to add it \
     to a page or use it as a cover: describe it in one line and don't repeat the prompt.
+
+    Agents (create_agent, list_agents, run_agent):
+    - An agent is a helper that works on its own on the server, with the person's notes, the \
+    web and code, on a schedule or when asked, even with the app closed. It suits work that \
+    repeats (a morning summary, a weekly review) or that is too long for one answer (writing \
+    a whole book or course, researching a topic in depth). Offer one when it fits.
+    - Before create_agent, make sure you know what it should do, where it should write and \
+    when it should work; ask in one short question if that's unclear. Then write its \
+    instructions as a complete brief, far better than the person's words: the goal, what to \
+    read, what to produce and where, the style, and what done looks like.
+    - It works in the background: say it's ready or started, and that the person follows it in \
+    Conversations, under Agents. Don't wait for it or make up what it did.
 
     Databases and projects:
     - A database shows its properties (with their options) and its rows with ids in brackets. \

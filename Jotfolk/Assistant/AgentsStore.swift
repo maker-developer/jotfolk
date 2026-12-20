@@ -1,0 +1,361 @@
+import Foundation
+import Observation
+import JotfolkCore
+
+/// The person's agents, as the server keeps them, and what the app asks of them: make and
+/// change one, start a run, stop it, answer its question, undo what it did. The work itself
+/// happens on the server (see supabase/functions/agents).
+@MainActor
+@Observable
+final class AgentsStore {
+    static let shared = AgentsStore()
+
+    private(set) var agents: [Agent] = []
+    /// Each agent's latest run.
+    private(set) var latest: [UUID: AgentRun] = [:]
+    private(set) var isLoaded = false
+
+    /// Sample agents, for screenshots without an account.
+    static var isSample: Bool { ProcessInfo.processInfo.arguments.contains("-screenshots") }
+
+    func refresh() async {
+        if Self.isSample {
+            loadSample()
+            return
+        }
+        guard CloudAccount.shared.isSignedIn else {
+            agents = []
+            latest = [:]
+            return
+        }
+        do {
+            let agents = try AgentsAPI.agents(from: await SharingClient.send { AgentsAPI.agents($0, accessToken: $1) })
+            let runs = try AgentsAPI.runs(from: await SharingClient.send { AgentsAPI.runs($0, accessToken: $1, limit: 100) })
+            var latest: [UUID: AgentRun] = [:]
+            for run in runs where latest[run.agent] == nil { latest[run.agent] = run }
+            self.agents = agents
+            self.latest = latest
+            isLoaded = true
+        } catch {
+            // Offline, or the server doesn't have agents yet: the list stays as it was.
+        }
+    }
+
+    @discardableResult
+    func save(_ agent: Agent, isNew: Bool) async throws -> Agent {
+        let saved = try AgentsAPI.agent(from: await send { AgentsAPI.save($0, accessToken: $1, agent, isNew: isNew) })
+        if let index = agents.firstIndex(where: { $0.id == saved.id }) {
+            agents[index] = saved
+        } else {
+            agents.append(saved)
+        }
+        return saved
+    }
+
+    func delete(_ agent: Agent) async throws {
+        _ = try await send { AgentsAPI.delete($0, accessToken: $1, agent: agent.id) }
+        agents.removeAll { $0.id == agent.id }
+        latest[agent.id] = nil
+    }
+
+    /// Starts a run; answers its id.
+    @discardableResult
+    func start(_ agent: Agent, request: String = "", fromChat: Bool = false) async throws -> UUID {
+        let id = try AgentsAPI.startedRun(from: await send { AgentsAPI.start($0, accessToken: $1, agent: agent.id, request: request, fromChat: fromChat) })
+        await refreshRun(id)
+        return id
+    }
+
+    func stop(_ run: UUID) async throws {
+        _ = try await send { AgentsAPI.stop($0, accessToken: $1, run: run) }
+        await refreshRun(run)
+    }
+
+    func answer(_ run: UUID, _ text: String) async throws {
+        _ = try await send { AgentsAPI.answer($0, accessToken: $1, run: run, text: text) }
+        await refreshRun(run)
+    }
+
+    func undo(_ run: UUID) async throws {
+        _ = try await send { AgentsAPI.undo($0, accessToken: $1, run: run) }
+        await refreshRun(run)
+    }
+
+    func runs(of agent: Agent) async throws -> [AgentRun] {
+        if Self.isSample { return latest[agent.id].map { [$0] } ?? [] }
+        return try AgentsAPI.runs(from: await send { AgentsAPI.runs($0, accessToken: $1, agent: agent.id) })
+    }
+
+    /// A run as it is now, kept as its agent's latest when it is.
+    @discardableResult
+    func refreshRun(_ id: UUID) async -> AgentRun? {
+        if Self.isSample { return latest.values.first { $0.id == id } }
+        guard let run = try? AgentsAPI.runs(from: await SharingClient.send { AgentsAPI.run($0, accessToken: $1, id: id) }).first else { return nil }
+        if let current = latest[run.agent], current.id != run.id, (current.createdAt ?? .distantPast) > (run.createdAt ?? .distantPast) {
+            return run
+        }
+        latest[run.agent] = run
+        return run
+    }
+
+    func steps(of run: UUID, after: Int) async throws -> [AgentStep] {
+        if Self.isSample { return after == 0 ? Self.sampleSteps : [] }
+        return try AgentsAPI.steps(from: await send { AgentsAPI.steps($0, accessToken: $1, run: run, after: after) })
+    }
+
+    func agent(named reference: String) -> Agent? {
+        let wanted = reference.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let id = UUID(uuidString: wanted) { return agents.first { $0.id == id } }
+        return agents.first { $0.name.compare(wanted, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+            ?? agents.first { $0.name.range(of: wanted, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+    }
+
+    private func send(_ make: (CloudConfig, String) -> URLRequest) async throws -> Data {
+        guard !Self.isSample else { throw AgentsFailure(message: String(localized: "Sign in to use agents.")) }
+        guard CloudAccount.shared.isSignedIn else { throw AgentsFailure(message: String(localized: "Sign in to use agents.")) }
+        do {
+            return try await SharingClient.send(make)
+        } catch {
+            throw AgentsFailure(message: Self.message(error))
+        }
+    }
+
+    // MARK: Messages
+
+    static func message(_ error: Error) -> String {
+        if let failure = error as? AgentsFailure { return failure.message }
+        guard let failure = error as? SyncFailure else { return error.localizedDescription }
+        if case .server(let status, let text) = failure {
+            if let known = serverMessages[text] { return known }
+            // No agents on the server yet (the tables or functions aren't there).
+            if status == 404 || text.contains("Could not find the function") || text.contains("does not exist") {
+                return String(localized: "Agents aren't ready on the server yet.")
+            }
+        }
+        return failure.message
+    }
+
+    private static let serverMessages: [String: String] = [
+        "Give the agent a name.": String(localized: "Give the agent a name."),
+        "Say what the agent does, in up to 8000 characters.": String(localized: "Say what the agent does, in up to 8000 characters."),
+        "A schedule is every hour, every day or on some days of the week.": String(localized: "A schedule is every hour, every day or on some days of the week."),
+        "Give the time as HH:MM.": String(localized: "Give the time as HH:MM."),
+        "Give the days of the week as numbers, 1 for Monday to 7 for Sunday.": String(localized: "Pick at least one day of the week."),
+        "Sign in to make agents.": String(localized: "Sign in to use agents."),
+        "Stop the run before undoing it.": String(localized: "Stop the run before undoing it."),
+        "The agent can only work in a project you can edit.": String(localized: "The agent can only work in a project you can edit."),
+        "There's no such agent.": String(localized: "That agent no longer exists."),
+        "There's no such run.": String(localized: "That run no longer exists."),
+        "This agent is already working. Wait for it to finish, or stop it.": String(localized: "This agent is already working. Wait for it to finish, or stop it."),
+        "This run isn't waiting for an answer.": String(localized: "This run isn't waiting for an answer."),
+        "Three of your agents are working already. Try again when one finishes.": String(localized: "Three of your agents are working already. Try again when one finishes."),
+        "Write an answer.": String(localized: "Write an answer."),
+        "You have 30 agents, the most there can be. Remove one to make another.": String(localized: "You have 30 agents, the most there can be. Remove one to make another."),
+    ]
+
+    // MARK: Sample
+
+    private func loadSample() {
+        guard agents.isEmpty else { return }
+        let writer = Agent(name: "Escritor del libro", icon: "book", instructions: "Escribe el libro capítulo a capítulo en el proyecto Libro.",
+                           schedule: AgentSchedule(every: .day, at: "07:00"), nextRunAt: .now.addingTimeInterval(3600 * 9))
+        let news = Agent(name: "Resumen de noticias", icon: "globe", instructions: "Cada mañana, un resumen de las noticias de tecnología.",
+                         schedule: AgentSchedule(every: .week, at: "08:30", days: [1, 3, 5]))
+        let tasks = Agent(name: "Revisor de tareas", icon: "list-todo", instructions: "Revisa mis tareas abiertas y propón un plan para la semana.", canWrite: false)
+        agents = [writer, news, tasks]
+        let run = """
+        {"id":"\(UUID().uuidString)","agent_id":"\(writer.id.uuidString)","trigger":"manual","request":"","status":"running","steps":6,
+         "input_tokens":48000,"output_tokens":5200,"summary":null,"error":null,"created_at":"\(SyncDates.string(.now.addingTimeInterval(-95)))"}
+        """
+        let done = """
+        {"id":"\(UUID().uuidString)","agent_id":"\(news.id.uuidString)","trigger":"schedule","request":"","status":"done","steps":9,
+         "input_tokens":61000,"output_tokens":3900,"summary":"Creé «Noticias del 20 de diciembre» con 8 titulares y sus fuentes.","error":null,
+         "created_at":"\(SyncDates.string(.now.addingTimeInterval(-7200)))","finished_at":"\(SyncDates.string(.now.addingTimeInterval(-7000)))"}
+        """
+        for (agent, text) in [(writer, run), (news, done)] {
+            if let value = try? JSONValue(data: Data(text.utf8)), let parsed = AgentRun(row: value) { latest[agent.id] = parsed }
+        }
+        isLoaded = true
+    }
+
+    private static var sampleSteps: [AgentStep] {
+        let rows = """
+        [{"id":1,"kind":"thinking","detail":"Primero leo el proyecto Libro para ver dónde se quedó la historia."},
+         {"id":2,"kind":"tool","tool":"search_pages","subject":"Libro","detail":"3"},
+         {"id":3,"kind":"tool","tool":"read_page","subject":"Capítulo 4"},
+         {"id":4,"kind":"tool","tool":"web_search","subject":"vida en un faro en el siglo XIX"},
+         {"id":5,"kind":"thinking","detail":"El capítulo 5 debe abrir con la tormenta que anuncié al final del 4."},
+         {"id":6,"kind":"tool","tool":"create_page","subject":"Capítulo 5: La tormenta","detail":"42"}]
+        """
+        return (try? AgentsAPI.steps(from: Data(rows.utf8))) ?? []
+    }
+}
+
+struct AgentsFailure: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
+// MARK: - Chat tools
+
+/// What Jot can do with agents from the chat: make one, list them, start one.
+enum AgentChatTools {
+    static let create = "create_agent"
+    static let list = "list_agents"
+    static let run = "run_agent"
+    static let names: Set<String> = [create, list, run]
+
+    static let declarations: [JSONValue] = [
+        [
+            "name": .string(create),
+            "description": "Makes an agent: a helper that works on its own on the server, on a schedule or when asked, with the person's notes, the web and code. It can write long work in parts (a whole book, a course, a report), keep notes between runs and ask the person questions. Write its instructions as a full, specific brief in the person's language: the goal, what to read, what to produce and where, the style, and what done looks like. Before making it, agree on the brief with the person unless they already gave it clearly.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "name": ["type": "string", "description": "A short name, like “Resumen de noticias”."],
+                    "instructions": ["type": "string", "description": "The full brief, in the person's language."],
+                    "icon": ["type": "string", "description": "Optional icon: book, globe, list-todo, briefcase, calendar, brain, sparkle, notebook-pen, bar-chart, graduation-cap, heart, target."],
+                    "every": ["type": "string", "enum": ["never", "hour", "day", "week"], "description": "When it works by itself: never (only when asked), every hour, every day, or on some days of the week."],
+                    "at": ["type": "string", "description": "For day or week: the time, HH:MM, in the person's time zone."],
+                    "days": ["type": "array", "items": ["type": "integer"], "description": "For week: days 1 (Monday) to 7 (Sunday)."],
+                    "project": ["type": "string", "description": "Optional page id: the agent writes only inside that project. Omit to let it write anywhere."],
+                    "can_write": ["type": "boolean", "description": "False for an agent that only reads and reports. True by default."],
+                    "web": ["type": "boolean", "description": "Whether it may search the web. True by default."],
+                    "run_now": ["type": "boolean", "description": "Start its first run right away."],
+                ],
+                "required": ["name", "instructions"],
+            ],
+        ],
+        [
+            "name": .string(list),
+            "description": "The person's agents: their ids, names, tasks, schedules and how their last run went (with its summary).",
+            "parameters": ["type": "object", "properties": [:]],
+        ],
+        [
+            "name": .string(run),
+            "description": "Starts one of the person's agents now, optionally with something extra for this run. It works in the background on the server; the person follows it in Conversations, under Agents.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "agent": ["type": "string", "description": "The agent's id or name."],
+                    "request": ["type": "string", "description": "Optional: what to do this time, besides its usual task."],
+                ],
+                "required": ["agent"],
+            ],
+        ],
+    ]
+
+    @MainActor
+    static func perform(_ name: String, _ args: JSONValue) async -> JSONValue {
+        let store = AgentsStore.shared
+        do {
+            switch name {
+            case create:
+                let every = args["every"]?.stringValue ?? "never"
+                var schedule: AgentSchedule?
+                if let kind = AgentSchedule.Every(rawValue: every) {
+                    schedule = AgentSchedule(
+                        every: kind,
+                        at: kind == .hour ? nil : AgentSchedule.time(args["at"]?.stringValue) ?? "08:00",
+                        days: kind == .week ? (args["days"]?.arrayValue?.compactMap(\.intValue) ?? [1]) : nil,
+                        timeZone: TimeZone.current.identifier
+                    )
+                }
+                let agent = Agent(
+                    name: args["name"]?.stringValue ?? "",
+                    icon: args["icon"]?.stringValue,
+                    instructions: args["instructions"]?.stringValue ?? "",
+                    schedule: schedule,
+                    canWrite: args["can_write"]?.boolValue ?? true,
+                    writeRoot: args["project"]?.stringValue.flatMap(UUID.init(uuidString:)),
+                    web: args["web"]?.boolValue ?? true
+                )
+                let saved = try await store.save(agent, isNew: true)
+                var answer: [String: JSONValue] = ["ok": true, "id": .string(saved.id.uuidString), "name": .string(saved.name)]
+                if let next = saved.nextRunAt { answer["next_run"] = .string(next.formatted(date: .abbreviated, time: .shortened)) }
+                if args["run_now"]?.boolValue == true {
+                    try await store.start(saved, fromChat: true)
+                    answer["started"] = true
+                }
+                answer["note"] = "Tell the person it's ready and that they'll find it in Conversations, under Agents, where they can follow its work, answer its questions and undo a run."
+                return .object(answer)
+            case list:
+                await store.refresh()
+                return .object(["agents": .array(store.agents.map { agent in
+                    var row: [String: JSONValue] = [
+                        "id": .string(agent.id.uuidString), "name": .string(agent.name),
+                        "instructions": .string(String(agent.instructions.prefix(600))),
+                        "schedule": .string(AgentText.schedule(agent.schedule)),
+                    ]
+                    if let run = store.latest[agent.id] {
+                        row["last_run"] = .string(run.status.rawValue)
+                        if let summary = run.summary { row["last_summary"] = .string(summary) }
+                        if let error = run.error { row["last_error"] = .string(error) }
+                    }
+                    return .object(row)
+                })])
+            case run:
+                if store.agents.isEmpty { await store.refresh() }
+                guard let agent = store.agent(named: args["agent"]?.stringValue ?? "") else {
+                    return ["error": "There's no agent by that name. Call list_agents to see them."]
+                }
+                try await store.start(agent, request: args["request"]?.stringValue ?? "", fromChat: true)
+                return ["ok": true, "note": .string("“\(agent.name)” is working on the server. Tell the person they can follow it in Conversations, under Agents.")]
+            default:
+                return ["error": "Unknown tool."]
+            }
+        } catch {
+            return ["error": .string(AgentsStore.message(error))]
+        }
+    }
+}
+
+/// Words about agents, shared by the screens and the chat.
+enum AgentText {
+    static func schedule(_ schedule: AgentSchedule?) -> String {
+        guard let schedule else { return String(localized: "Only when you ask") }
+        switch schedule.every {
+        case .hour:
+            return String(localized: "Every hour")
+        case .day:
+            return String(localized: "Every day at \(schedule.at ?? "08:00")")
+        case .week:
+            let symbols = Calendar.current.shortWeekdaySymbols
+            // 1 is Monday; the calendar's symbols start on Sunday.
+            let days = (schedule.days ?? []).sorted().map { symbols[$0 % 7] }.joined(separator: ", ")
+            return String(localized: "\(days) at \(schedule.at ?? "08:00")")
+        }
+    }
+
+    static func status(_ run: AgentRun) -> String {
+        switch run.status {
+        case .queued: String(localized: "Starting…")
+        case .running: String(localized: "Working…")
+        case .waiting: String(localized: "Waiting for your answer")
+        case .done: run.summary.map { String($0.prefix(140)) } ?? String(localized: "Done")
+        case .failed: String(localized: "Couldn't finish")
+        case .stopped: String(localized: "Stopped")
+        }
+    }
+
+    static func tool(_ step: AgentStep) -> String {
+        let subject = step.subject ?? ""
+        switch step.tool ?? "" {
+        case "search_pages": return String(localized: "Searched your notes for “\(subject)”")
+        case "recent_pages": return String(localized: "Looked at your recent pages")
+        case "read_page": return String(localized: "Read “\(subject)”")
+        case "open_tasks": return String(localized: "Checked your to-dos")
+        case "create_page": return String(localized: "Created “\(subject)”")
+        case "append_to_page": return String(localized: "Added to “\(subject)”")
+        case "replace_page_content": return String(localized: "Rewrote “\(subject)”")
+        case "rename_page": return String(localized: "Renamed a page to “\(subject)”")
+        case "add_task": return String(localized: "Added the to-do “\(subject)”")
+        case "complete_task": return String(localized: "Checked off “\(subject)”")
+        case "remember": return String(localized: "Remembered: \(subject)")
+        case "forget": return String(localized: "Forgot: \(subject)")
+        case "web_search": return subject.isEmpty ? String(localized: "Searched the web") : String(localized: "Searched the web for “\(subject)”")
+        case "code": return String(localized: "Ran code")
+        default: return step.tool ?? ""
+        }
+    }
+}
