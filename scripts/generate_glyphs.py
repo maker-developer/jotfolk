@@ -149,6 +149,7 @@ def flatten_path(d):
     cx = cy = 0.0
     sx = sy = 0.0
     last_ctrl = None
+    last_quad = None
     cmd = None
 
     def take(k):
@@ -173,6 +174,8 @@ def flatten_path(d):
             raise ValueError('path data must start with a command')
         rel = cmd.islower()
         c = cmd.upper()
+        if c not in 'QT':
+            last_quad = None
         ox, oy = (cx, cy) if rel else (0.0, 0.0)
         if c == 'M':
             x, y = take(2)
@@ -212,6 +215,25 @@ def flatten_path(d):
             out.append(('C', *p))
             last_ctrl = (p[2], p[3])
             cx, cy = p[4], p[5]
+        elif c == 'Q':
+            qx, qy, x, y = take(4)
+            qx, qy, ex, ey = ox + qx, oy + qy, ox + x, oy + y
+            out.append(('C', cx + 2 / 3 * (qx - cx), cy + 2 / 3 * (qy - cy),
+                        ex + 2 / 3 * (qx - ex), ey + 2 / 3 * (qy - ey), ex, ey))
+            last_ctrl = None
+            last_quad = (qx, qy)
+            cx, cy = ex, ey
+            continue
+        elif c == 'T':
+            x, y = take(2)
+            qx, qy = (2 * cx - last_quad[0], 2 * cy - last_quad[1]) if last_quad else (cx, cy)
+            ex, ey = ox + x, oy + y
+            out.append(('C', cx + 2 / 3 * (qx - cx), cy + 2 / 3 * (qy - cy),
+                        ex + 2 / 3 * (qx - ex), ey + 2 / 3 * (qy - ey), ex, ey))
+            last_ctrl = None
+            last_quad = (qx, qy)
+            cx, cy = ex, ey
+            continue
         elif c == 'A':
             rx, ry, phi, large, sweep, x, y = take(7)
             ex, ey = ox + x, oy + y

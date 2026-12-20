@@ -19,7 +19,7 @@ let package = Package(
         // SwiftData schema, persistence and repositories. Designed for CloudKit sync from day one.
         .target(name: "JotfolkData", dependencies: ["JotfolkCore"]),
         // Design tokens (color, type, spacing) and Glyphfolk icons.
-        .target(name: "JotfolkDesign", dependencies: ["JotfolkCore"]),
+        .target(name: "JotfolkDesign", dependencies: ["JotfolkCore"], resources: [.copy("Resources/GlyphfolkCatalog.json")]),
         .testTarget(name: "JotfolkCoreTests", dependencies: ["JotfolkCore"]),
         .testTarget(name: "JotfolkDataTests", dependencies: ["JotfolkData"]),
     ]

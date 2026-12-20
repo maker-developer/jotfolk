@@ -189,7 +189,10 @@ public struct PageIconView: View {
     }
 
     public var body: some View {
-        if let glyph = Glyph(named: icon) {
+        // The catalog's own drawing first, so a project shows the very icon it was given.
+        if let icon = GlyphCatalog.icon(named: icon) {
+            CatalogIconView(icon, size: size, weight: weight)
+        } else if let glyph = Glyph(named: icon) {
             GlyphIcon(glyph, size: size, weight: weight)
         } else if let icon, !icon.isEmpty {
             Text(icon)
