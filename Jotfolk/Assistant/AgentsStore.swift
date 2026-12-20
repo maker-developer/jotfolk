@@ -16,6 +16,8 @@ final class AgentsStore {
     /// The agents' cards on Home, the newest first.
     private(set) var cards: [AgentCard] = []
     private(set) var isLoaded = false
+    /// An agent to open where agents open (the drawer's section), once made.
+    var openRequest: UUID?
 
     /// Sample agents, for screenshots without an account.
     static var isSample: Bool { ProcessInfo.processInfo.arguments.contains("-screenshots") }
@@ -72,6 +74,16 @@ final class AgentsStore {
         return saved
     }
 
+    /// A new agent with no task yet: its chat opens, and the person's first message tells it
+    /// what it's for (it names itself and sets its own task and schedule on the server).
+    @discardableResult
+    func makeNew() async throws -> Agent {
+        let blank = Agent(name: String(localized: "New Agent"), icon: "sparkles", instructions: Agent.newTask)
+        let saved = try await save(blank, isNew: true)
+        openRequest = saved.id
+        return saved
+    }
+
     func delete(_ agent: Agent) async throws {
         _ = try await send { AgentsAPI.delete($0, accessToken: $1, agent: agent.id) }
         agents.removeAll { $0.id == agent.id }
@@ -117,8 +129,8 @@ final class AgentsStore {
         }
         let finished = latest[run.agent]?.status.isOver == false && run.status.isOver
         latest[run.agent] = run
-        // A run that just ended may have left a new card for Home.
-        if finished { await refreshCards() }
+        // A run that just ended may have renamed the agent, set its schedule or left a card.
+        if finished { await refresh() }
         return run
     }
 
@@ -440,6 +452,8 @@ enum AgentText {
         case "move_page": return String(localized: "Moving a page…")
         case "trash_page": return String(localized: "Moving a page to the trash…")
         case "set_home_card", "clear_home_card": return String(localized: "Updating its card on Home…")
+        case "update_myself": return String(localized: "Getting ready for the job…")
+        case "set_my_schedule": return String(localized: "Setting when it works…")
         default: return String(localized: "Working…")
         }
     }
@@ -475,6 +489,8 @@ enum AgentText {
         case "trash_page": return String(localized: "Moved “\(subject)” to the trash")
         case "set_home_card": return String(localized: "Updated its card on Home: “\(subject)”")
         case "clear_home_card": return String(localized: "Took its card off Home")
+        case "update_myself": return String(localized: "Became “\(subject)”")
+        case "set_my_schedule": return subject == "never" ? String(localized: "Works only when you ask") : String(localized: "Set itself to work on its own")
         default: return step.tool ?? ""
         }
     }

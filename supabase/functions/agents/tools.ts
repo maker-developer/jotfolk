@@ -39,6 +39,8 @@ export interface AgentDesk {
   create(owner: string, fields: { name: string; instructions: string; icon: string | null; schedule: Record<string, unknown> | null; can_write: boolean; web: boolean; time_zone: string; write_root: string | null }): Promise<{ id: string; name: string }>;
   /** Starts a run of one of the person's agents; throws when it can't start now. */
   start(owner: string, agent: string, request: string): Promise<{ id: string }>;
+  /** Changes an agent's own name, icon or standing task. */
+  updateSelf?(owner: string, agent: string, fields: { name?: string; icon?: string; instructions?: string }): Promise<void>;
   /** Sets when an agent works on its own (null: only when asked). */
   schedule?(owner: string, agent: string, schedule: Record<string, unknown> | null): Promise<{ next_run_at: string | null }>;
   /** The agent's latest run: its status and reply. */
@@ -125,6 +127,11 @@ export function declarations(agent: Agent): unknown[] {
       page: { type: "string", description: "The id of a page the card opens. Optional." },
     }, ["title"]),
     fn("clear_home_card", "Takes your card off the person's Home, when it no longer has anything to show or they ask.", {}, []),
+    fn("update_myself", "Changes your own name, icon or standing task (the instructions you get every run). Use it when you're new and the person tells you what you're for, and whenever they change what you should do, so your next runs, including the ones on your own, do the new job.", {
+      name: { type: "string", description: "A short name for what you do, in their language (\u201cResumen de noticias\u201d). Optional." },
+      icon: { type: "string", description: "A Glyphfolk icon name (e.g. calendar, book-open, list-todo, newspaper, sun, wallet, sparkles). Optional." },
+      instructions: { type: "string", description: "Your whole standing task, written to yourself (\u201cYou \u2026\u201d): what, how often, where results go, what good looks like. Replaces the old one. Optional." },
+    }, []),
     fn("remember", "Keeps a short note for your next runs: a preference you learned, or where a long job got to.", {
       note: { type: "string", description: "One short sentence." },
     }, ["note"]),
@@ -448,6 +455,24 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       });
       step.subject = made.name;
       return { ok: true, id: made.id, name: made.name, note: "It's in the Conversations drawer. Hand it work with message_agent." };
+    }
+    case "update_myself": {
+      const desk = deskOf(store);
+      if (!desk.updateSelf) throw new Error("You can't change yourself here.");
+      const fields: { name?: string; icon?: string; instructions?: string } = {};
+      if (args.name != null && text(args.name, 80)) fields.name = text(args.name, 80);
+      if (args.icon != null && text(args.icon, 80)) fields.icon = text(args.icon, 80);
+      if (args.instructions != null && String(args.instructions).trim()) {
+        const task = String(args.instructions).trim().slice(0, 8000);
+        if (task.length < 10) throw new Error("Write your whole task: what you do and how.");
+        fields.instructions = task;
+      }
+      if (!Object.keys(fields).length) throw new Error("Give a new name, icon or instructions.");
+      await desk.updateSelf(owner, agent.id, fields);
+      if (fields.name) agent.name = fields.name;
+      if (fields.instructions) agent.instructions = fields.instructions;
+      step.subject = fields.name ?? agent.name;
+      return { ok: true, ...fields };
     }
     case "set_my_schedule": {
       const desk = deskOf(store);

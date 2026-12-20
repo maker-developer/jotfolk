@@ -16580,6 +16580,76 @@
           }
         }
       }
+    },
+    "Tell it what you want it to take care of. It works on its own from then on.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dile de qué quieres que se encargue. A partir de ahí trabaja solo."
+          }
+        }
+      }
+    },
+    "Getting ready for the job…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparándose para el trabajo…"
+          }
+        }
+      }
+    },
+    "Setting when it works…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decidiendo cuándo trabaja…"
+          }
+        }
+      }
+    },
+    "Became “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora es «%@»"
+          }
+        }
+      }
+    },
+    "Works only when you ask": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabaja solo cuando se lo pides"
+          }
+        }
+      }
+    },
+    "Set itself to work on its own": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se programó para trabajar solo"
+          }
+        }
+      }
+    },
+    "Tell it what to do": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dile qué hacer"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

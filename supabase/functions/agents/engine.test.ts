@@ -317,3 +317,28 @@ test("an agent keeps its own card on Home, even when it may only read", async ()
   assert.equal((await runTool("clear_home_card", {}, reader, run(), store)).result.ok, true);
   assert.equal(saved.at(-1), null);
 });
+
+test("a new agent learns its job from the person and sets itself up", async () => {
+  const { NEW_AGENT_TASK } = await import("./prompt.ts");
+  const fresh = agent({ name: "Agente nuevo", instructions: NEW_AGENT_TASK });
+  const told = instructions(fresh, run());
+  assert.match(told, /no task yet/);
+  assert.match(told, /update_myself/);
+  assert.doesNotMatch(told, /YOUR TASK/);
+
+  const updates: any[] = [];
+  const store: Store = {
+    async rpc() { return null; }, async recordUser() { return OWNER; }, async pageTitle() { return null; },
+    async blockPage() { return null; }, async addChange() {}, async saveMemory() {},
+    agents: {
+      async list() { return []; }, async create() { return { id: "x", name: "x" }; }, async start() { return { id: "r" }; },
+      async latest() { return null; }, async updateSelf(_o, id, fields) { updates.push({ id, fields }); },
+    },
+  };
+  const set = await runTool("update_myself", { name: "Noticias", icon: "newspaper", instructions: "You write a news brief every morning." }, fresh, run(), store);
+  assert.equal(set.result.ok, true);
+  assert.equal(updates[0].fields.name, "Noticias");
+  assert.equal(fresh.name, "Noticias");
+  assert.equal((await runTool("update_myself", {}, fresh, run(), store)).result.ok, false);
+  assert.equal((await runTool("update_myself", { instructions: "corto" }, fresh, run(), store)).result.ok, false);
+});

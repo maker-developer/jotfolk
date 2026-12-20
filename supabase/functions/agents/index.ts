@@ -169,6 +169,9 @@ const env: Engine = {
       const rows = await must(admin.from("agents").insert({ owner_id: owner, ...fields, next_run_at: next }).select("id,name"));
       return (rows as any[])[0];
     },
+    async updateSelf(owner, agent, fields) {
+      await must(admin.from("agents").update({ ...fields, updated_at: new Date().toISOString() }).eq("id", agent).eq("owner_id", owner));
+    },
     async schedule(owner, agent, schedule) {
       const next = schedule ? await must(admin.rpc("agent_next_run", { p_schedule: schedule, p_after: new Date().toISOString() })) : null;
       await must(admin.from("agents").update({ schedule, next_run_at: next }).eq("id", agent).eq("owner_id", owner));

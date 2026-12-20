@@ -126,6 +126,7 @@ struct AssistantDrawer: View {
     @State private var renameDraft = ""
     @State private var agents = AgentsStore.shared
     @State private var isCreatingAgent = false
+    @State private var agentFailure: String?
 
     private var assistant: AssistantModel { appModel.assistant }
 
@@ -170,7 +171,11 @@ struct AssistantDrawer: View {
                     }
                 }
         }
-        .sheet(isPresented: $isCreatingAgent) { AgentEditor(agent: nil) }
+        .alert("Agents", isPresented: Binding(get: { agentFailure != nil }, set: { if !$0 { agentFailure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(verbatim: agentFailure ?? "")
+        }
         .onChange(of: appModel.isAssistantDrawerOpen) { _, open in
             if !open {
                 query = ""
@@ -184,7 +189,8 @@ struct AssistantDrawer: View {
     private var newButton: some View {
         HStack {
             Menu {
-                Button { isCreatingAgent = true } label: { Label("New Agent", glyph: .sparkle) }
+                Button(action: newAgent) { Label("New Agent", glyph: .sparkle) }
+                    .disabled(isCreatingAgent)
                 Button(action: startNew) { Label("New Chat", glyph: .compose) }
                     .disabled(assistant.isThinking)
             } label: {
@@ -206,6 +212,25 @@ struct AssistantDrawer: View {
         .padding(.bottom, Theme.Space.s)
     }
 
+    /// Makes an agent with no task and opens its chat: the first message tells it what it's for.
+    private func newAgent() {
+        isCreatingAgent = true
+        Task {
+            do {
+                let made = try await agents.makeNew()
+                // On the phone its chat takes the Assistant tab at once, as from its row.
+                if appModel.usesTabs {
+                    agents.openRequest = nil
+                    appModel.openAgentID = made.id
+                    appModel.isAssistantDrawerOpen = false
+                }
+            } catch {
+                agentFailure = AgentsStore.message(error)
+            }
+            isCreatingAgent = false
+        }
+    }
+
     // MARK: List
 
     /// A title and the line under it, with their padding.
@@ -218,7 +243,7 @@ struct AssistantDrawer: View {
             EmptyScreen(scene: .chat, width: 240, title: "No conversations yet",
                         detail: "Your conversations stay on this device.") {
                 if query.isEmpty, agents.isLoaded || AgentsStore.isSample {
-                    EmptyScreenButton("New Agent") { isCreatingAgent = true }
+                    EmptyScreenButton("New Agent", action: newAgent)
                 }
             }
             .task { await agents.refresh() }
