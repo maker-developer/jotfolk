@@ -262,8 +262,7 @@ struct ModelMark: View {
                     .resizable()
                     .scaledToFit()
             } else {
-                Image(systemName: "lightbulb")
-                    .font(.system(size: size, weight: .regular))
+                ChatSymbol("lightbulb", size: (size) * 1.25, weight: .regular)
             }
         }
         .frame(width: size + 1, height: size + 1)

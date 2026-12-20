@@ -36,8 +36,7 @@ struct PendingAttachmentChip: View {
                 PageInk(progress: readShare, ink: .peach, size: Theme.Icon.m)
             } else if attachment.kind == .audio {
                 // While it is transcribed, the waveform moves; then it rests.
-                Image(systemName: "waveform")
-                    .font(.system(size: 15, weight: .regular))
+                ChatSymbol("waveform", size: 18.75, weight: .regular)
                     .foregroundStyle(attachment.isReady || attachment.failed ? Theme.graphite : Theme.accent)
                     .symbolEffect(.variableColor.iterative, isActive: !attachment.isReady && !attachment.failed)
                     .frame(width: Theme.Icon.m, height: Theme.Icon.m)

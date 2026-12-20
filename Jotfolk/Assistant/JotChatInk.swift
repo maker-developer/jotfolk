@@ -497,8 +497,9 @@ extension View {
 
 // MARK: - Symbols
 
-/// A native symbol in outline, the icons of the assistant's screens, in the square a glyph of
-/// that size took. `drawsOn`: it draws itself in when it appears, like a check made in ink.
+/// One of the assistant's icons, named as Apple's symbol and drawn as its Glyphfolk line (see
+/// `Glyph(chatSymbol:)`), in a square of `size`. `drawsOn`: it draws itself in when it
+/// appears, like a check made in ink.
 struct ChatSymbol: View {
     let name: String
     var size: CGFloat
@@ -516,10 +517,19 @@ struct ChatSymbol: View {
     }
 
     var body: some View {
-        Image(systemName: name)
-            .font(.system(size: size * 0.8, weight: weight))
-            .symbolEffect(.drawOn, isActive: isHidden)
+        Group {
+            if let glyph = Glyph(chatSymbol: name) {
+                GlyphShape(glyph)
+                    .trim(from: 0, to: isHidden ? 0 : 1)
+                    .stroke(style: StrokeStyle(lineWidth: weight.glyphStroke * size / 24, lineCap: .round, lineJoin: .round))
+            } else {
+                Image(systemName: name)
+                    .font(.system(size: size * 0.8, weight: weight))
+                    .symbolEffect(.drawOn, isActive: isHidden)
+            }
+        }
             .frame(width: size, height: size)
+            .accessibilityHidden(true)
             .onAppear {
                 guard isHidden else { return }
                 if reduceMotion { isHidden = false } else { withAnimation { isHidden = false } }

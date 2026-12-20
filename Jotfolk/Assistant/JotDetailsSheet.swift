@@ -158,8 +158,7 @@ struct JotDetailsSheet: View {
 
     private func actionLabel(_ title: LocalizedStringKey, symbol: String, isDestructive: Bool = false) -> some View {
         HStack(spacing: Theme.Space.m) {
-            Image(systemName: symbol)
-                .font(.system(size: 16, weight: .regular))
+            ChatSymbol(symbol, size: 20, weight: .regular)
                 .frame(width: 24)
                 .contentTransition(.symbolEffect(.replace))
             Text(title)

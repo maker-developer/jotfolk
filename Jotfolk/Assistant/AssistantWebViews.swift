@@ -20,8 +20,7 @@ struct WebSourceLinks: View {
                     openURL(source.url)
                 } label: {
                     HStack(spacing: Theme.Space.s + 2) {
-                        Image(systemName: "globe")
-                            .font(.system(size: 15, weight: .regular))
+                        ChatSymbol("globe", size: 18.75, weight: .regular)
                             .foregroundStyle(Theme.graphite)
                             .frame(width: 17)
                         VStack(alignment: .leading, spacing: 1) {
@@ -35,8 +34,7 @@ struct WebSourceLinks: View {
                                 .lineLimit(1)
                         }
                         Spacer(minLength: Theme.Space.s)
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 11, weight: .medium))
+                        ChatSymbol("arrow.up.right", size: 13.75, weight: .medium)
                             .foregroundStyle(Theme.graphite.opacity(0.7))
                     }
                     .frame(minHeight: 44)
@@ -238,8 +236,7 @@ struct GeneratedImageCard: View {
     /// A picture made on another device: its file stayed there.
     private var missing: some View {
         HStack(spacing: Theme.Space.s + 2) {
-            Image(systemName: "photo")
-                .font(.system(size: 17))
+            ChatSymbol("photo", size: 21.25)
                 .foregroundStyle(Theme.graphite)
             Text("This picture is on the device that made it.")
                 .font(.jfSecondary)
@@ -463,7 +460,7 @@ private struct GeneratedImageViewer: View {
                     }
                     ToolbarItem(placement: .primaryAction) {
                         ShareLink(item: GeneratedImageStore.fileURL(image.id)) {
-                            Image(systemName: "square.and.arrow.up")
+                            ChatSymbol("square.and.arrow.up", size: GlyphStroke.controlSize)
                         }
                         .accessibilityLabel(Text("Share"))
                     }

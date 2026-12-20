@@ -280,8 +280,7 @@ private struct ChoiceRow: View {
                 .strokeBorder(isOn ? Theme.accent : Theme.graphite.opacity(0.5), lineWidth: 1.5)
             if isOn {
                 shape.fill(Theme.accent)
-                Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .bold))
+                ChatSymbol("checkmark", size: 13.75, weight: .bold)
                     .foregroundStyle(Theme.onAccent)
                     .transition(.symbolEffect(.drawOn))
             }

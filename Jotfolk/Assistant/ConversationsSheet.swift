@@ -26,7 +26,7 @@ struct ConversationsSheet: View {
             Group {
                 if assistant.conversations.isEmpty {
                     ContentUnavailableView {
-                        Label { Text("No conversations yet") } icon: { Image(systemName: "bubble.left.and.bubble.right") }
+                        Label { Text("No conversations yet") } icon: { ChatSymbol("bubble.left.and.bubble.right", size: 44) }
                     } description: {
                         Text("Your conversations stay on this device.")
                     }

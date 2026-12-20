@@ -129,8 +129,7 @@ struct ProjectReviewCard: View {
             }
             Button { settle(.accepted) } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 12, weight: .semibold))
+                    ChatSymbol("checkmark", size: 15, weight: .semibold)
                     Text("Accept")
                 }
                 .font(.jfSecondary.weight(.medium))
@@ -142,8 +141,7 @@ struct ProjectReviewCard: View {
             }
             Button { isConfirmingUndo = true } label: {
                 HStack(spacing: Theme.Space.xs) {
-                    Image(systemName: "arrow.uturn.backward")
-                        .font(.system(size: 13, weight: .medium))
+                    ChatSymbol("arrow.uturn.backward", size: 16.25, weight: .medium)
                     if !compact {
                         Text("Undo All")
                     }
@@ -162,8 +160,7 @@ struct ProjectReviewCard: View {
 
     private func settled(_ changes: [ProjectFileChange]) -> some View {
         HStack(spacing: Theme.Space.s) {
-            Image(systemName: review.state == .accepted ? "checkmark.circle" : "arrow.uturn.backward.circle")
-                .font(.system(size: 15, weight: .regular))
+            ChatSymbol(review.state == .accepted ? "checkmark.circle" : "arrow.uturn.backward.circle", size: 18.75, weight: .regular)
                 .foregroundStyle(review.state == .accepted ? DiffInk.added : Theme.graphite)
             Text(review.state == .accepted ? "Changes accepted in “\(review.title)”" : "Changes undone in “\(review.title)”")
                 .font(.jfSecondary)

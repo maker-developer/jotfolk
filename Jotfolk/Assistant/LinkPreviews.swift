@@ -45,8 +45,7 @@ private struct LinkPreviewCard: View {
             openURL(url)
         } label: {
             HStack(spacing: Theme.Space.s) {
-                Image(systemName: bookmark.youTubeID != nil ? "play.rectangle" : "globe")
-                    .font(.system(size: 15, weight: .regular))
+                ChatSymbol(bookmark.youTubeID != nil ? "play.rectangle" : "globe", size: 18.75, weight: .regular)
                     .foregroundStyle(Theme.accent)
                     .frame(width: 20)
                 VStack(alignment: .leading, spacing: 1) {
@@ -61,8 +60,7 @@ private struct LinkPreviewCard: View {
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 11, weight: .semibold))
+                ChatSymbol("arrow.up.right", size: 13.75, weight: .semibold)
                     .foregroundStyle(Theme.graphite.opacity(0.7))
             }
             .padding(.horizontal, 12)

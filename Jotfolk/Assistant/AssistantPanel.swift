@@ -613,7 +613,7 @@ struct AssistantPanel: View {
             } else {
                 // The conversations, in the drawer behind the chat.
                 Button { appModel.isAssistantDrawerOpen.toggle() } label: {
-                    Image(systemName: "text.alignleft")
+                    ChatSymbol("text.alignleft", size: GlyphStroke.controlSize)
                 }
                 .buttonStyle(.glass)
                 .buttonBorderShape(.circle)
@@ -766,7 +766,7 @@ struct AssistantPanel: View {
 
     private func headerButton(glyph: Glyph, label: LocalizedStringResource, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: Self.systemSymbol(for: glyph))
+            GlyphIcon(glyph, size: GlyphStroke.controlSize, weight: glyph == .moreHorizontal ? 3.2 : GlyphStroke.control)
         }
         // The system's own glass button, at its own size, like the bars' buttons.
         .buttonStyle(.glass)
@@ -774,16 +774,6 @@ struct AssistantPanel: View {
         .controlSize(.large)
         .tint(Theme.ink)
         .accessibilityLabel(Text(label))
-    }
-
-    private static func systemSymbol(for glyph: Glyph) -> String {
-        switch glyph {
-        case .chevronLeft: "chevron.left"
-        case .chevronDown: "chevron.down"
-        case .close: "xmark"
-        case .plus: "plus"
-        default: "ellipsis"
-        }
     }
 
     private func startNewConversation() {
@@ -893,8 +883,7 @@ struct AssistantPanel: View {
         if let last = assistant.conversations.first(where: { $0.id != assistant.conversationID }) {
             Button { assistant.openConversation(last.id) } label: {
                 HStack(spacing: Theme.Space.m) {
-                    Image(systemName: "arrow.uturn.backward")
-                        .font(.system(size: 15, weight: .regular))
+                    ChatSymbol("arrow.uturn.backward", size: 18.75, weight: .regular)
                         .foregroundStyle(Theme.ink2)
                         .frame(width: 24)
                     VStack(alignment: .leading, spacing: 1) {
@@ -907,8 +896,7 @@ struct AssistantPanel: View {
                             .lineLimit(1)
                     }
                     Spacer(minLength: Theme.Space.s)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .medium))
+                    ChatSymbol("chevron.right", size: 15, weight: .medium)
                         .foregroundStyle(Theme.graphite.opacity(0.7))
                 }
                 .padding(.vertical, Theme.Space.s)
@@ -1134,8 +1122,7 @@ struct AssistantPanel: View {
     private var discardButton: AnyView {
         AnyView(
             Button { dictation.cancelRecording() } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 16, weight: .regular))
+                ChatSymbol("xmark", size: 20, weight: .regular)
                     .foregroundStyle(Theme.ink2)
                     .frame(width: Self.buttonSize, height: Self.buttonSize)
                     .contentShape(.circle)
@@ -1158,8 +1145,7 @@ struct AssistantPanel: View {
             Button { isPickingPhotos = true } label: { Label("Attach Photos", glyph: .image) }
 
         } label: {
-            Image(systemName: "plus")
-                .font(.system(size: 18, weight: .regular))
+            ChatSymbol("plus", size: 22.5, weight: .regular)
                 .foregroundStyle(Theme.ink2)
                 .frame(width: Self.buttonSize, height: Self.buttonSize)
                 .contentShape(.circle)
@@ -1182,7 +1168,7 @@ struct AssistantPanel: View {
     private var modelMenuContent: some View {
         Menu {
             Picker(selection: $modelChoice) {
-                Label { Text(verbatim: "Jotfolk") } icon: { Image(systemName: "lightbulb") }
+                Label { Text(verbatim: "Jotfolk") } icon: { Glyph.bulb.controlImage }
                     .tag("")
                 if !pickableModels.isEmpty {
                     Section("OpenAI") {
@@ -1204,8 +1190,7 @@ struct AssistantPanel: View {
                 Text(verbatim: modelChoice.isEmpty ? "Jotfolk" : AssistantModelChoice.displayName(modelChoice))
                     .font(.jfLabel.weight(.medium))
                     .lineLimit(1)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
+                ChatSymbol("chevron.down", size: 11.25, weight: .semibold)
                     .foregroundStyle(Theme.graphite)
             }
             .foregroundStyle(Theme.ink2)
@@ -1251,8 +1236,7 @@ struct AssistantPanel: View {
                 Text(page.displayTitle)
                     .font(.jfLabel.weight(.medium))
                     .lineLimit(1)
-                Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .semibold))
+                ChatSymbol("xmark", size: 11.25, weight: .semibold)
                     .foregroundStyle(Theme.accent.opacity(0.6))
             }
             .foregroundStyle(Theme.accent)
@@ -1314,18 +1298,15 @@ struct AssistantPanel: View {
                         .tint(Theme.onAccent)
                         .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
                 } else {
-                    // One symbol that turns into the next: the microphone, the arrow, the stop.
-                    Image(systemName: primarySymbol)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(primary == .dictate ? Theme.accent : Theme.onAccent)
-                        .opacity(primary == .dictate && dictation.state == .starting ? 0.5 : 1)
-                        .contentTransition(.symbolEffect(.replace.magic(fallback: .replace.downUp)))
+                    // The microphone, the arrow or the stop, each giving way to the next.
+                    primaryIcon
+                        .id(primary)
                         .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
                 }
             }
             .frame(width: Self.primarySize, height: Self.primarySize)
-            // At rest, the microphone on the accent's light tint; once there are words to send,
-            // listening or answering, the full accent with white on it.
+            // At rest, the microphone's line in ink on a soft gray circle; once there are words
+            // to send, listening or answering, the full accent with white on it.
             .background(primaryFill, in: .circle)
             .contentShape(.circle)
             .animation(Theme.Motion.pop, value: primary)
@@ -1339,20 +1320,32 @@ struct AssistantPanel: View {
 
     private var primaryFill: Color {
         switch primary {
-        case .dictate: Theme.accentTint
+        case .dictate: Theme.paper
         case .send: Theme.accent.opacity(canSend ? 1 : 0.35)
         case .stop, .listening, .finish: Theme.accent
         case .transcribing: Theme.accent.opacity(0.55)
         }
     }
 
-    private var primarySymbol: String {
+    /// The circle's icon, in Glyphfolk lines like every control: the microphone, the arrow up,
+    /// or a small rounded square to stop.
+    @ViewBuilder
+    private var primaryIcon: some View {
         switch primary {
-        case .stop: "stop.fill"
-        case .send: "arrow.up"
-        case .finish: "arrow.up"
-        case .transcribing: "ellipsis"
-        case .listening, .dictate: "mic"
+        case .stop:
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                .fill(Theme.onAccent)
+                .frame(width: 12, height: 12)
+        case .send, .finish:
+            GlyphIcon(.arrowUp, size: 22, weight: GlyphStroke.control + 0.6)
+                .foregroundStyle(Theme.onAccent)
+        case .transcribing:
+            GlyphIcon(.moreHorizontal, size: 22, weight: 3)
+                .foregroundStyle(Theme.onAccent)
+        case .listening, .dictate:
+            GlyphIcon(.mic, size: 24, weight: GlyphStroke.control)
+                .foregroundStyle(primary == .dictate ? Theme.ink : Theme.onAccent)
+                .opacity(primary == .dictate && dictation.state == .starting ? 0.5 : 1)
         }
     }
 
@@ -1376,8 +1369,7 @@ struct AssistantPanel: View {
     /// The system's glass button at its own size, like the bars' buttons: nothing drawn by hand.
     private var jumpToLatestButton: some View {
         Button(action: followLatest) {
-            Image(systemName: "arrow.down")
-                .symbolEffect(.bounce.down, value: assistant.messages.count)
+            ChatSymbol("arrow.down", size: GlyphStroke.controlSize)
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
@@ -1862,8 +1854,7 @@ private struct MessageView: View, Equatable {
                             Text("Answer")
                                 .font(.jfSecondary.weight(.semibold))
                                 .foregroundStyle(Theme.ink)
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 10, weight: .bold))
+                            ChatSymbol("chevron.right", size: 12.5, weight: .bold)
                                 .foregroundStyle(Theme.graphite)
                                 .rotationEffect(.degrees(showsSteps ? 90 : 0))
                         }
@@ -1879,8 +1870,7 @@ private struct MessageView: View, Equatable {
                 if hasSources {
                     Button { showsSources.toggle() } label: {
                         HStack(spacing: Theme.Space.xs) {
-                            Image(systemName: message.sources.isEmpty ? "globe" : "doc.text.magnifyingglass")
-                                .font(.system(size: 13))
+                            ChatSymbol(message.sources.isEmpty ? "globe" : "doc.text.magnifyingglass", size: 16.25)
                             Text("Sources")
                                 .font(.jfSecondary)
                             Text(verbatim: "\(message.sources.count + message.webSources.count)")
@@ -1954,8 +1944,7 @@ private struct FollowUpsList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Theme.Space.s) {
-                Image(systemName: "arrow.turn.down.right")
-                    .font(.system(size: 13, weight: .medium))
+                ChatSymbol("arrow.turn.down.right", size: 16.25, weight: .medium)
                 Text("For you to continue")
                     .font(.jfSecondary)
             }
@@ -1972,8 +1961,7 @@ private struct FollowUpsList: View {
                             .foregroundStyle(Theme.ink)
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: Theme.Space.s)
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 12, weight: .medium))
+                        ChatSymbol("arrow.up.right", size: 15, weight: .medium)
                             .foregroundStyle(Theme.graphite.opacity(0.7))
                     }
                     .padding(.vertical, Theme.Space.m)
@@ -3148,8 +3136,7 @@ private struct SuggestionRows: View {
                 }
                 Button { onSend(row.prompt) } label: {
                     HStack(spacing: Theme.Space.m) {
-                        Image(systemName: row.symbol)
-                            .font(.system(size: 16, weight: .regular))
+                        ChatSymbol(row.symbol, size: 20, weight: .regular)
                             .foregroundStyle(Theme.ink2)
                             .frame(width: 24)
                         Text(row.title)
@@ -3158,8 +3145,7 @@ private struct SuggestionRows: View {
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: Theme.Space.s)
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 12, weight: .medium))
+                        ChatSymbol("arrow.up.right", size: 15, weight: .medium)
                             .foregroundStyle(Theme.graphite.opacity(0.7))
                     }
                     .padding(.vertical, Theme.Space.m)
@@ -3275,8 +3261,7 @@ private struct NewChatPullHint: View {
                     .trim(from: 0, to: isArmed ? 1 : progress)
                     .stroke(isArmed ? Theme.onAccent : Theme.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                Image(systemName: "square.and.pencil")
-                    .font(.system(size: 12, weight: .semibold))
+                ChatSymbol("square.and.pencil", size: 15, weight: .semibold)
                     .foregroundStyle(isArmed ? Theme.onAccent : Theme.ink2)
                     .symbolEffect(.bounce, value: isArmed)
             }

@@ -142,8 +142,7 @@ struct ElementIcon: View {
     private var markView: some View {
         switch mark {
         case .symbol(let name, let color):
-            Image(systemName: name)
-                .font(.system(size: size * 0.86, weight: .regular))
+            ChatSymbol(name, size: (size * 0.86) * 1.25, weight: .regular)
                 .symbolRenderingMode(.monochrome)
                 .foregroundStyle(isFaded ? Theme.graphite : color)
         case .page(let icon):
@@ -154,8 +153,7 @@ struct ElementIcon: View {
 
     private func badgeView(_ symbol: String) -> some View {
         let diameter = max(14, size * 0.62)
-        return Image(systemName: symbol)
-            .font(.system(size: diameter * 0.5, weight: .bold))
+        return ChatSymbol(symbol, size: (diameter * 0.5) * 1.25, weight: .bold)
             .foregroundStyle(Theme.page)
             .symbolEffect(.drawOn, isActive: !badgeShown)
             .frame(width: diameter, height: diameter)
