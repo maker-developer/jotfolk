@@ -1,0 +1,278 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+// Agents: helpers the person makes (in the chat or by hand) that work on their own on the
+// server, on a schedule or when asked, reading and writing their pages. The server keeps them
+// and does the work; the app lists them, starts and stops runs, answers their questions and
+// undoes what a run did. See the migration `agents.sql` and supabase/functions/agents.
+
+/// When an agent works by itself.
+public struct AgentSchedule: Equatable, Codable, Sendable {
+    public enum Every: String, Codable, Sendable, CaseIterable { case hour, day, week }
+
+    public var every: Every
+    /// "HH:MM" in the person's time zone (not for every hour).
+    public var at: String?
+    /// For every week: the days, 1 for Monday to 7 for Sunday.
+    public var days: [Int]?
+    public var timeZone: String?
+
+    public init(every: Every, at: String? = nil, days: [Int]? = nil, timeZone: String? = nil) {
+        self.every = every
+        self.at = at
+        self.days = days
+        self.timeZone = timeZone
+    }
+
+    init?(json: JSONValue?) {
+        guard let json, let every = json["every"]?.stringValue.flatMap(Every.init(rawValue:)) else { return nil }
+        self.init(
+            every: every,
+            at: json["at"]?.stringValue,
+            days: json["days"]?.arrayValue?.compactMap(\.intValue),
+            timeZone: json["tz"]?.stringValue
+        )
+    }
+
+    var json: JSONValue {
+        var object: [String: JSONValue] = ["every": .string(every.rawValue)]
+        if every != .hour, let at { object["at"] = .string(at) }
+        if every == .week, let days, !days.isEmpty { object["days"] = .array(days.sorted().map { .number(Double($0)) }) }
+        if let timeZone { object["tz"] = .string(timeZone) }
+        return .object(object)
+    }
+
+    /// "HH:MM" from words like "8", "8:30", "08:30", "20h".
+    public static func time(_ text: String?) -> String? {
+        guard let text else { return nil }
+        let digits = text.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+        guard let hour = digits.first, (0...23).contains(hour) else { return nil }
+        let minute = digits.count > 1 ? digits[1] : 0
+        guard (0...59).contains(minute) else { return nil }
+        return String(format: "%02d:%02d", hour, minute)
+    }
+}
+
+public struct Agent: Identifiable, Equatable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var icon: String?
+    public var instructions: String
+    public var schedule: AgentSchedule?
+    public var nextRunAt: Date?
+    public var canWrite: Bool
+    public var writeRoot: UUID?
+    public var web: Bool
+    public var enabled: Bool
+    public var timeZone: String
+    public var memory: [String]
+    public var lastRunAt: Date?
+    public var createdAt: Date?
+
+    public init(
+        id: UUID = UUID(), name: String, icon: String? = nil, instructions: String, schedule: AgentSchedule? = nil,
+        nextRunAt: Date? = nil, canWrite: Bool = true, writeRoot: UUID? = nil, web: Bool = true, enabled: Bool = true,
+        timeZone: String = TimeZone.current.identifier, memory: [String] = [], lastRunAt: Date? = nil, createdAt: Date? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.icon = icon
+        self.instructions = instructions
+        self.schedule = schedule
+        self.nextRunAt = nextRunAt
+        self.canWrite = canWrite
+        self.writeRoot = writeRoot
+        self.web = web
+        self.enabled = enabled
+        self.timeZone = timeZone
+        self.memory = memory
+        self.lastRunAt = lastRunAt
+        self.createdAt = createdAt
+    }
+
+    public init?(row: JSONValue) {
+        guard let id = row["id"]?.stringValue.flatMap(UUID.init(uuidString:)),
+              let name = row["name"]?.stringValue,
+              let instructions = row["instructions"]?.stringValue
+        else { return nil }
+        self.init(
+            id: id, name: name, icon: row["icon"]?.stringValue, instructions: instructions,
+            schedule: AgentSchedule(json: row["schedule"]),
+            nextRunAt: row["next_run_at"]?.stringValue.flatMap(SyncDates.date),
+            canWrite: row["can_write"]?.boolValue ?? true,
+            writeRoot: row["write_root"]?.stringValue.flatMap(UUID.init(uuidString:)),
+            web: row["web"]?.boolValue ?? true,
+            enabled: row["enabled"]?.boolValue ?? true,
+            timeZone: row["time_zone"]?.stringValue ?? "UTC",
+            memory: row["memory"]?.arrayValue?.compactMap(\.stringValue) ?? [],
+            lastRunAt: row["last_run_at"]?.stringValue.flatMap(SyncDates.date),
+            createdAt: row["created_at"]?.stringValue.flatMap(SyncDates.date)
+        )
+    }
+}
+
+public struct AgentRun: Identifiable, Equatable, Sendable {
+    public enum Status: String, Sendable {
+        case queued, running, waiting, done, failed, stopped
+
+        /// Still working, or waiting to: the app keeps looking.
+        public var isActive: Bool { self == .queued || self == .running }
+        public var isOver: Bool { self == .done || self == .failed || self == .stopped }
+    }
+
+    public var id: UUID
+    public var agent: UUID
+    public var trigger: String
+    public var request: String
+    public var status: Status
+    public var steps: Int
+    public var inputTokens: Int
+    public var outputTokens: Int
+    public var summary: String?
+    public var error: String?
+    public var createdAt: Date?
+    public var finishedAt: Date?
+
+    public init?(row: JSONValue) {
+        guard let id = row["id"]?.stringValue.flatMap(UUID.init(uuidString:)),
+              let agent = row["agent_id"]?.stringValue.flatMap(UUID.init(uuidString:)),
+              let status = row["status"]?.stringValue.flatMap(Status.init(rawValue:))
+        else { return nil }
+        self.id = id
+        self.agent = agent
+        self.trigger = row["trigger"]?.stringValue ?? "manual"
+        self.request = row["request"]?.stringValue ?? ""
+        self.status = status
+        self.steps = row["steps"]?.intValue ?? 0
+        self.inputTokens = row["input_tokens"]?.intValue ?? 0
+        self.outputTokens = row["output_tokens"]?.intValue ?? 0
+        self.summary = row["summary"]?.stringValue
+        self.error = row["error"]?.stringValue
+        self.createdAt = row["created_at"]?.stringValue.flatMap(SyncDates.date)
+        self.finishedAt = row["finished_at"]?.stringValue.flatMap(SyncDates.date)
+    }
+}
+
+public struct AgentStep: Identifiable, Equatable, Sendable {
+    public enum Kind: String, Sendable { case thinking, tool, message, question, answer, error, done, undone }
+
+    public var id: Int
+    public var kind: Kind
+    public var tool: String?
+    public var subject: String?
+    public var detail: String?
+    public var failed: Bool
+    public var createdAt: Date?
+
+    public init?(row: JSONValue) {
+        guard let id = row["id"]?.intValue, let kind = row["kind"]?.stringValue.flatMap(Kind.init(rawValue:)) else { return nil }
+        self.id = id
+        self.kind = kind
+        self.tool = row["tool"]?.stringValue
+        self.subject = row["subject"]?.stringValue
+        self.detail = row["detail"]?.stringValue
+        self.failed = row["failed"]?.boolValue ?? false
+        self.createdAt = row["created_at"]?.stringValue.flatMap(SyncDates.date)
+    }
+}
+
+public enum AgentsAPI {
+    static let runColumns = "id,agent_id,trigger,request,status,steps,input_tokens,output_tokens,summary,error,created_at,finished_at"
+
+    public static func agents(_ config: CloudConfig, accessToken: String) -> URLRequest {
+        select(config, accessToken: accessToken, "agents", "select=*&order=created_at.asc")
+    }
+
+    /// The latest runs, of one agent or of all.
+    public static func runs(_ config: CloudConfig, accessToken: String, agent: UUID? = nil, limit: Int = 30) -> URLRequest {
+        var query = "select=\(runColumns)&order=created_at.desc&limit=\(limit)"
+        if let agent { query += "&agent_id=eq.\(agent.uuidString.lowercased())" }
+        return select(config, accessToken: accessToken, "agent_runs", query)
+    }
+
+    public static func run(_ config: CloudConfig, accessToken: String, id: UUID) -> URLRequest {
+        select(config, accessToken: accessToken, "agent_runs", "select=\(runColumns)&id=eq.\(id.uuidString.lowercased())")
+    }
+
+    /// A run's steps after `after` (the last one the app has), in order.
+    public static func steps(_ config: CloudConfig, accessToken: String, run: UUID, after: Int = 0) -> URLRequest {
+        select(config, accessToken: accessToken, "agent_steps",
+               "select=id,kind,tool,subject,detail,failed,created_at&run_id=eq.\(run.uuidString.lowercased())&id=gt.\(after)&order=id.asc&limit=500")
+    }
+
+    public static func save(_ config: CloudConfig, accessToken: String, _ agent: Agent, isNew: Bool) -> URLRequest {
+        SharingAPI.rpc(config, accessToken: accessToken, "agent_save", [
+            "p_id": isNew ? .null : SyncFields.uuid(agent.id),
+            "p_name": .string(agent.name),
+            "p_instructions": .string(agent.instructions),
+            "p_icon": SyncFields.optional(agent.icon),
+            "p_schedule": agent.schedule?.json ?? .null,
+            "p_can_write": .bool(agent.canWrite),
+            "p_write_root": SyncFields.uuid(agent.writeRoot),
+            "p_web": .bool(agent.web),
+            "p_enabled": .bool(agent.enabled),
+            "p_time_zone": .string(agent.timeZone),
+        ])
+    }
+
+    public static func delete(_ config: CloudConfig, accessToken: String, agent: UUID) -> URLRequest {
+        SharingAPI.rpc(config, accessToken: accessToken, "agent_delete", ["p_id": SyncFields.uuid(agent)])
+    }
+
+    public static func start(_ config: CloudConfig, accessToken: String, agent: UUID, request: String, fromChat: Bool) -> URLRequest {
+        SharingAPI.rpc(config, accessToken: accessToken, "agent_run", [
+            "p_agent": SyncFields.uuid(agent), "p_request": .string(request), "p_trigger": .string(fromChat ? "chat" : "manual"),
+        ])
+    }
+
+    public static func stop(_ config: CloudConfig, accessToken: String, run: UUID) -> URLRequest {
+        SharingAPI.rpc(config, accessToken: accessToken, "agent_stop", ["p_run": SyncFields.uuid(run)])
+    }
+
+    public static func answer(_ config: CloudConfig, accessToken: String, run: UUID, text: String) -> URLRequest {
+        SharingAPI.rpc(config, accessToken: accessToken, "agent_answer", ["p_run": SyncFields.uuid(run), "p_text": .string(text)])
+    }
+
+    public static func undo(_ config: CloudConfig, accessToken: String, run: UUID) -> URLRequest {
+        SharingAPI.rpc(config, accessToken: accessToken, "agent_undo", ["p_run": SyncFields.uuid(run)])
+    }
+
+    public static func agents(from data: Data) throws -> [Agent] {
+        try rows(data).compactMap(Agent.init(row:))
+    }
+
+    public static func agent(from data: Data) throws -> Agent {
+        guard let agent = Agent(row: try JSONValue(data: data)) else { throw SyncFailure.server(200, "Unexpected answer.") }
+        return agent
+    }
+
+    public static func runs(from data: Data) throws -> [AgentRun] {
+        try rows(data).compactMap(AgentRun.init(row:))
+    }
+
+    /// The run `start` made.
+    public static func startedRun(from data: Data) throws -> UUID {
+        guard let id = try JSONValue(data: data)["id"]?.stringValue.flatMap(UUID.init(uuidString:)) else {
+            throw SyncFailure.server(200, "Unexpected answer.")
+        }
+        return id
+    }
+
+    public static func steps(from data: Data) throws -> [AgentStep] {
+        try rows(data).compactMap(AgentStep.init(row:))
+    }
+
+    private static func rows(_ data: Data) throws -> [JSONValue] {
+        guard let rows = try JSONValue(data: data).arrayValue else { throw SyncFailure.server(200, "Unexpected answer.") }
+        return rows
+    }
+
+    private static func select(_ config: CloudConfig, accessToken: String, _ table: String, _ query: String) -> URLRequest {
+        var request = URLRequest(url: URL(string: config.url.appendingPathComponent("rest/v1/\(table)").absoluteString + "?" + query)!, timeoutInterval: 30)
+        request.setValue(config.publishableKey, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+        return request
+    }
+}
