@@ -70,6 +70,7 @@ struct PageView: View {
             }
             live?.show(page.uuid)
             PageHistoryStore.shared.record(page, repository: repository, force: true)
+            AccountSpaces.shared.current?.sync.published.renewIfOld(page, repository: repository)
         }
         .onDisappear {
             live?.show(nil, leaving: page.uuid)

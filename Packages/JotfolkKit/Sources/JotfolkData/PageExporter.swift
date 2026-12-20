@@ -30,19 +30,37 @@ public struct PageExporter {
     public var linkedTitle: (UUID) -> String?
     /// A database page's title and rows as a table, by page id.
     public var databaseTable: (UUID) -> (title: String, table: TableContent)?
+    /// The page's cover: a photo, or one of the app's colors as a CSS background.
+    public var cover: Cover?
+
+    public enum Cover {
+        case photo(data: Data, mime: String)
+        case colors(css: String)
+    }
 
     public init(
         page: Page,
         labels: Labels = .english,
         image: @escaping (Block) -> (data: Data, mime: String)? = { _ in nil },
         linkedTitle: @escaping (UUID) -> String? = { _ in nil },
-        databaseTable: @escaping (UUID) -> (title: String, table: TableContent)? = { _ in nil }
+        databaseTable: @escaping (UUID) -> (title: String, table: TableContent)? = { _ in nil },
+        cover: Cover? = nil
     ) {
+        self.cover = cover
         self.page = page
         self.labels = labels
         self.image = image
         self.linkedTitle = linkedTitle
         self.databaseTable = databaseTable
+    }
+
+    /// The kind of picture `data` holds, from its first bytes (JPEG when unsure).
+    public static func mime(of data: Data) -> String {
+        let head = [UInt8](data.prefix(12))
+        if head.starts(with: [0x89, 0x50, 0x4E, 0x47]) { return "image/png" }
+        if head.starts(with: [0x47, 0x49, 0x46]) { return "image/gif" }
+        if head.count >= 12, head[0...3] == [0x52, 0x49, 0x46, 0x46], head[8...11] == [0x57, 0x45, 0x42, 0x50] { return "image/webp" }
+        return "image/jpeg"
     }
 
     private var title: String { page.title.isEmpty ? "Untitled" : page.title }
@@ -145,7 +163,19 @@ public struct PageExporter {
     public var bodyHTML: String {
         let blocks = page.orderedBlocks
         let numbers = BlockEditing.listNumbers(blocks.map { BlockEditing.Shape($0.type, indent: $0.indent) })
-        var body = "<h1 class=\"title\">\(Self.escape(title))</h1>\n"
+        var body = ""
+        // The cover across the top, as on the page. Styled in place, so it shows the same on the
+        // web and in the PDF whatever their style sheets say.
+        let frame = "margin:0 0 32px;height:clamp(180px,38vw,300px);border-radius:14px;overflow:hidden;background:#F1EFEA"
+        switch cover {
+        case .photo(let data, let mime):
+            body += "<figure class=\"cover\" style=\"\(frame)\"><img src=\"data:\(mime);base64,\(data.base64EncodedString())\" alt=\"\" style=\"display:block;width:100%;height:100%;object-fit:cover;border-radius:0\"></figure>\n"
+        case .colors(let css):
+            body += "<figure class=\"cover\" style=\"\(frame);background:\(Self.escape(css))\"></figure>\n"
+        case nil:
+            break
+        }
+        body += "<h1 class=\"title\">\(Self.escape(title))</h1>\n"
         for (index, block) in blocks.enumerated() {
             let text = Self.htmlInline(block.plainText, rich: block.rich)
             let indent = block.indent > 0 ? " style=\"margin-left:\(block.indent * 22)px\"" : ""

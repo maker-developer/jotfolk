@@ -65,6 +65,24 @@ final class PublishStore {
         slugs[page] = nil
     }
 
+    /// What a published copy carries: 2 added the cover. A page published before is made again
+    /// once, the next time it is opened.
+    private static let format = 2
+    private static let formatKey = "publishedCopies.format\(format)"
+
+    /// Makes a published page's copy again if it was made before the current format.
+    func renewIfOld(_ page: Page, repository: PageRepository) {
+        let id = page.uuid
+        guard slugs[id] != nil else { return }
+        var renewed = Set(UserDefaults.standard.stringArray(forKey: Self.formatKey) ?? [])
+        guard !renewed.contains(id.uuidString) else { return }
+        Task { [weak self] in
+            guard let self, (try? await publish(page, repository: repository)) != nil else { return }
+            renewed.insert(id.uuidString)
+            UserDefaults.standard.set(Array(renewed), forKey: Self.formatKey)
+        }
+    }
+
     /// A page changed: if it's published, its copy is made again soon (or, in the trash, it
     /// comes off the web).
     func pageChanged(_ page: Page, repository: PageRepository) {

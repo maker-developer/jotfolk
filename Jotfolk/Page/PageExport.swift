@@ -51,8 +51,19 @@ enum PageExport {
             databaseTable: { id in
                 guard let target = repository.page(with: id), target.trashedAt == nil, let database = target.database else { return nil }
                 return (target.displayTitle, repository.tableContent(of: database, titleColumn: String(localized: "Name")))
-            }
+            },
+            cover: cover(of: page, repository: repository)
         )
+    }
+
+    /// The page's cover for the web and the PDF: its photo, or its colors as a CSS gradient.
+    private static func cover(of page: Page, repository: PageRepository) -> PageExporter.Cover? {
+        guard let asset = repository.cover(of: page) else { return nil }
+        if let name = PageRepository.coverPreset(of: asset) {
+            return CoverPreset(rawValue: name).map { .colors(css: $0.css) }
+        }
+        guard !asset.data.isEmpty else { return nil }
+        return .photo(data: asset.data, mime: PageExporter.mime(of: asset.data))
     }
 
     /// A photo as it is stored, or a canvas's handwriting drawn on white.
@@ -60,7 +71,7 @@ enum PageExport {
         switch block.type {
         case .image:
             guard let data = block.asset?.data, !data.isEmpty else { return nil }
-            return (data, "image/jpeg")
+            return (data, PageExporter.mime(of: data))
         case .canvas:
             guard let stored = block.canvas?.drawing, let drawing = try? PKDrawing(data: stored),
                   !drawing.strokes.isEmpty else { return nil }

@@ -33,6 +33,20 @@ enum CoverPreset: String, CaseIterable, Identifiable {
         }
         return LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
     }
+
+    /// The same gradient in CSS, for the page published to the web and its PDF (light colors).
+    var css: String {
+        let stops: (String, String) = switch self {
+        case .paper: ("#F4F4F4", "#EAEAEA")
+        case .dawn: ("#FADBC7", "#EDC7DB")
+        case .sky: ("#CCDBFF", "#9EADFF")
+        case .marker: ("#FCF2B3", "#F5DB7A")
+        case .sage: ("#D6E6D4", "#A8C4AD")
+        case .dusk: ("#5C619E", "#B385AD")
+        case .ink: ("#292926", "#4D4A45")
+        }
+        return "linear-gradient(135deg, \(stops.0), \(stops.1))"
+    }
 }
 
 /// The picture across the top of a page. Tap it to change or remove it.
