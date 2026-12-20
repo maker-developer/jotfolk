@@ -189,7 +189,7 @@ struct RootView: View {
                 appModel.open(page)
                 Task {
                     try? await Task.sleep(for: .seconds(3))
-                    withAnimation(Theme.Motion.quick) { repository.convertMarkdown(in: page) }
+                    withAnimation(Theme.Motion.quick) { _ = repository.convertMarkdown(in: page) }
                 }
             }
             // `-blocksDemo`: a page with a table, a quote, a toggle, a divider and a formula,
