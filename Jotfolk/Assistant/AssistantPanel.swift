@@ -51,6 +51,9 @@ struct AssistantPanel: View {
     /// The file picker is for audio or video to transcribe, rather than PDFs.
     @State private var importsAudio = false
     @State private var isPickingPhotos = false
+    /// The sheet + opens on the phone, and the camera it can open.
+    @State private var isShowingAdd = false
+    @State private var isTakingPhoto = false
     /// The OpenAI model that answers. On this device, where the chat reads it (like the key).
     @AppStorage(AssistantModelChoice.choiceKey, store: .standard) private var modelChoice = ""
     /// The OpenAI models the owner's key can use, one per line.
@@ -423,6 +426,26 @@ struct AssistantPanel: View {
             }
         }
         .photosPicker(isPresented: $isPickingPhotos, selection: $photoItems, maxSelectionCount: 10, matching: .images)
+        #if os(iOS)
+        .sheet(isPresented: $isShowingAdd) {
+            ComposerAddSheet(
+                currentPage: contextPage.flatMap { usesPage ? nil : $0.displayTitle },
+                onCurrentPage: { usesPage = true },
+                onChoosePage: { isPickingPage = true },
+                onFiles: { importsAudio = false; isImportingPDF = true },
+                onPhotos: { isPickingPhotos = true },
+                onCamera: { isTakingPhoto = true },
+                onPhoto: { data in read(data, name: String(localized: "Photo"), kind: .photo) }
+            )
+        }
+        .fullScreenCover(isPresented: $isTakingPhoto) {
+            CameraPicker { image in
+                guard let data = image.jpegData(compressionQuality: 0.85) else { return }
+                read(data, name: String(localized: "Photo"), kind: .photo)
+            }
+            .ignoresSafeArea()
+        }
+        #endif
         .onChange(of: photoItems) { _, items in
             guard !items.isEmpty else { return }
             photoItems = []
@@ -1150,7 +1173,17 @@ struct AssistantPanel: View {
     /// + : a page to look at, a PDF or photos.
     private var addMenu: AnyView { AnyView(addMenuContent) }
 
+    @ViewBuilder
     private var addMenuContent: some View {
+        #if os(iOS)
+        Button { isShowingAdd = true } label: {
+            ChatSymbol("plus", size: 22.5, weight: .regular)
+                .foregroundStyle(Theme.ink2)
+                .frame(width: Self.buttonSize, height: Self.buttonSize)
+                .contentShape(.circle)
+        }
+        .accessibilityLabel(Text("Add"))
+        #else
         Menu {
             if let page = contextPage, !usesPage {
                 Button { usesPage = true } label: { Label { Text(verbatim: page.displayTitle) } icon: { ChatSymbol("doc.text") } }
@@ -1168,6 +1201,7 @@ struct AssistantPanel: View {
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .accessibilityLabel(Text("Add"))
+        #endif
     }
 
     /// Which model answers: Jotfolk's (the bulb), or one of OpenAI's current models with the

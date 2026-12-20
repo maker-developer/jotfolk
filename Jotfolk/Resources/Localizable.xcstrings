@@ -16450,6 +16450,76 @@
           }
         }
       }
+    },
+    "Photos": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fotos"
+          }
+        }
+      }
+    },
+    "Camera": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cámara"
+          }
+        }
+      }
+    },
+    "Use the page you have open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa la página que tienes abierta"
+          }
+        }
+      }
+    },
+    "Jot reads it before answering": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot la lee antes de responder"
+          }
+        }
+      }
+    },
+    "PDFs to read and summarize": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF para leer y resumir"
+          }
+        }
+      }
+    },
+    "Previous Question": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta anterior"
+          }
+        }
+      }
+    },
+    "Next Question": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta siguiente"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

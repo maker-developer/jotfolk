@@ -228,6 +228,7 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Jotfolk;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Jotfolk uses the camera to add photos of the board, slides or documents to your pages.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Jotfolk shows your latest photos when you add one to a message for the assistant.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate a message to the assistant.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Jotfolk turns what you dictate to the assistant into text.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
@@ -277,6 +278,7 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Jotfolk;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Jotfolk uses the camera to add photos of the board, slides or documents to your pages.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Jotfolk shows your latest photos when you add one to a message for the assistant.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate a message to the assistant.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Jotfolk turns what you dictate to the assistant into text.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";

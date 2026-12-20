@@ -86,12 +86,7 @@ struct RequestCard<Content: View, Actions: View>: View {
                 .padding(.top, Theme.Space.l)
                 .padding(.bottom, Self.inset)
         }
-        .background(Theme.card, in: .rect(cornerRadius: Self.radius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                .strokeBorder(Theme.line.opacity(0.8), lineWidth: 0.75)
-        }
-        .shadow(color: .black.opacity(0.08), radius: 24, x: 0, y: 8)
+        .requestSurface()
     }
 }
 
@@ -144,6 +139,39 @@ struct RequestButton: View {
         case .primary: Theme.accent
         case .destructive: Theme.overdue
         }
+    }
+}
+
+extension View {
+    /// The cards where the assistant waits on the person: Liquid Glass, lightly papered so the
+    /// words read over anything, with a soft shadow.
+    func requestSurface() -> some View {
+        self
+            .glassEffect(.regular.tint(Theme.card.opacity(0.55)), in: .rect(cornerRadius: 34, style: .continuous))
+            .shadow(color: .black.opacity(0.06), radius: 22, x: 0, y: 8)
+    }
+}
+
+/// A quiet word button at a card's bottom right, like Skip.
+struct CardTextButton: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    init(_ title: LocalizedStringKey, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 17))
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 12)
+                .frame(height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.pressable)
     }
 }
 
@@ -271,12 +299,7 @@ CardSendButton(isEnabled: canSend, action: send)
             .padding(.top, Theme.Space.s)
             .padding(.bottom, Theme.Space.m)
         }
-        .background(Theme.card, in: .rect(cornerRadius: Self.radius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                .strokeBorder(Theme.line.opacity(0.8), lineWidth: 0.75)
-        }
-        .shadow(color: .black.opacity(0.08), radius: 24, x: 0, y: 8)
+        .requestSurface()
         .jfFeedback(.jfSelect, trigger: picked)
     }
 
@@ -317,11 +340,15 @@ CardSendButton(isEnabled: canSend, action: send)
 /// One option: its number in a soft gray circle and its words; picked, the circle fills with
 /// the accent and the number becomes a check.
 private struct NumberedOption: View {
+    /// In a quiz, once answered: the right option, the wrong pick, the rest faded.
+    enum Status { case open, right, wrong, faded }
+
     let number: Int
     let title: String
     var detail: String?
     var isOn = false
     var isRecommended = false
+    var status: Status = .open
     let action: () -> Void
 
     static let circle: CGFloat = 42
@@ -330,9 +357,13 @@ private struct NumberedOption: View {
         Button(action: action) {
             HStack(alignment: .center, spacing: Theme.Space.l) {
                 ZStack {
-                    Circle().fill(isOn ? Theme.accent : Theme.well)
-                    if isOn {
+                    Circle().fill(circleFill)
+                    if isOn || status == .right {
                         ChatSymbol("checkmark", size: 15, weight: .semibold)
+                            .foregroundStyle(Theme.onAccent)
+                            .transition(.symbolEffect(.drawOn))
+                    } else if status == .wrong {
+                        ChatSymbol("xmark", size: 14, weight: .semibold)
                             .foregroundStyle(Theme.onAccent)
                             .transition(.symbolEffect(.drawOn))
                     } else {
@@ -369,8 +400,19 @@ private struct NumberedOption: View {
             .contentShape(.rect(cornerRadius: 20))
         }
         .buttonStyle(.pressable)
+        .opacity(status == .faded ? 0.5 : 1)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityValue(status == .right ? Text("Right answer") : status == .wrong ? Text("Your answer, wrong") : Text(verbatim: ""))
         .animation(Theme.Motion.quick, value: isOn)
+        .animation(Theme.Motion.quick, value: status)
+    }
+
+    private var circleFill: Color {
+        switch status {
+        case .right: Theme.accent
+        case .wrong: Theme.overdue
+        default: isOn ? Theme.accent : Theme.well.opacity(0.85)
+        }
     }
 }
 
@@ -817,42 +859,36 @@ private struct QuizPanel: View {
     let onAnswer: (StudyAnswer) -> Void
     let onReply: (AssistantModel.RequestReply) -> Void
 
-    /// The question answered last, kept on screen with its result until Next.
-    @State private var shownID: Int?
+    /// The question on screen, by its place in the quiz.
+    @State private var index = 0
     /// A short answer or flashcard turned over, waiting for the person to say if they had it.
     @State private var isTurned = false
     @State private var typed = ""
-    @State private var contentHeight: CGFloat = 0
     @FocusState private var isTyping: Bool
-    private static let maxHeight: CGFloat = 360
+    private static let maxHeight: CGFloat = 380
 
-    private var question: StudyQuiz.Question? {
-        if let shownID, let shown = quiz.questions.first(where: { $0.id == shownID }) { return shown }
-        let done = Set(answers.map(\.questionID))
-        return quiz.questions.first { !done.contains($0.id) }
-    }
+    private var question: StudyQuiz.Question? { quiz.questions.indices.contains(index) ? quiz.questions[index] : nil }
     private var answer: StudyAnswer? {
         guard let question else { return nil }
         return answers.first { $0.questionID == question.id }
     }
     private var result: StudyResult { StudyResult(answers: answers, total: quiz.questions.count) }
-    private var isLast: Bool { answers.count >= quiz.questions.count }
+    private var isAllAnswered: Bool { answers.count >= quiz.questions.count }
+    private var hasTyped: Bool { !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        RequestCard(
-            title: Text(verbatim: quiz.title.isEmpty ? String(localized: "Quiz") : quiz.title),
-            subtitle: Text("Question \(min(answers.count + (answer == nil ? 1 : 0), quiz.questions.count)) of \(quiz.questions.count) · \(result.correctCount) right")
-        ) {
-            VStack(alignment: .leading, spacing: Theme.Space.l) {
-                QuizTrack(quiz: quiz, answers: answers, currentID: answer == nil ? question?.id : nil)
-                if let question {
-                    ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            if let question {
+                CappedScroll(maxHeight: Self.maxHeight) {
                     VStack(alignment: .leading, spacing: Theme.Space.m) {
                         if question.kind != .flashcard {
-                            Text(JotTextInline.parse(question.prompt))
-                                .font(.jfBody.weight(.medium))
+                            Text(JotTextInline.parse("\(question.id). \(question.prompt)"))
+                                .font(.system(size: 19, weight: .semibold))
                                 .foregroundStyle(Theme.ink)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 8)
                         }
                         answerArea(for: question)
                         if answer != nil || isTurned, !question.explanation.isEmpty {
@@ -860,28 +896,100 @@ private struct QuizPanel: View {
                                 .font(.jfSecondary)
                                 .foregroundStyle(Theme.graphite)
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 8)
                                 .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
                         }
                     }
-                    .padding(Theme.Space.xxs)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, Theme.Space.xs)
                 }
-                .frame(height: min(max(contentHeight, 1), Self.maxHeight))
-                .scrollBounceBehavior(.basedOnSize)
-                .scrollIndicators(.hidden)
                 .id(question.id)
                 .transition(AnyTransition.asymmetric(insertion: .opacity.combined(with: .offset(x: 24)), removal: .opacity.combined(with: .offset(x: -24))).jfMotion())
-                }
             }
-        } actions: {
-            actions
+            footer
         }
+        .requestSurface()
         .animation(Theme.Motion.quick, value: answers.count)
         .animation(Theme.Motion.quick, value: isTurned)
-        .animation(Theme.Motion.standard, value: question?.id)
+        .animation(Theme.Motion.standard, value: index)
+        .onAppear { index = firstOpen(after: -1) ?? 0 }
         .jfFeedback(trigger: answers.count) { _, _ in
             guard let last = answers.last, quiz.questions.first(where: { $0.id == last.questionID })?.isChecked == true else { return nil }
             return last.isCorrect ? .jfSuccess : .jfError
+        }
+    }
+
+    /// ‹ 1/3 › to move between the questions, and ✕ to end the quiz where it is.
+    private var header: some View {
+        HStack(spacing: Theme.Space.s) {
+            stepButton("chevron.left", label: "Previous Question", isEnabled: index > 0) { go(to: index - 1) }
+            Text(verbatim: "\(index + 1)/\(quiz.questions.count)")
+                .font(.system(size: 18, weight: .semibold).monospacedDigit())
+                .foregroundStyle(Theme.ink)
+                .contentTransition(.numericText())
+                .frame(minWidth: 44)
+            stepButton("chevron.right", label: "Next Question", isEnabled: index < quiz.questions.count - 1) { go(to: index + 1) }
+            Spacer(minLength: 0)
+            CardCloseButton { finish() }
+                .accessibilityHint(Text("Ends the quiz now and shows how it went."))
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 18)
+        .padding(.top, 18)
+        .padding(.bottom, Theme.Space.m)
+    }
+
+    private func stepButton(_ symbol: String, label: LocalizedStringKey, isEnabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            ChatSymbol(symbol, size: 17, weight: .regular)
+                .foregroundStyle(isEnabled ? Theme.ink : Theme.graphite.opacity(0.5))
+                .frame(width: 36, height: 36)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.pressable)
+        .disabled(!isEnabled)
+        .accessibilityLabel(Text(label))
+    }
+
+    /// The pencil and a line to write the answer (or one's own words), and at the end Omit,
+    /// Send, Next or See Results, as fits.
+    private var footer: some View {
+        HStack(spacing: Theme.Space.m) {
+            GlyphIcon(.pencil, size: 22)
+                .foregroundStyle(Theme.ink2)
+                .frame(width: NumberedOption.circle)
+            TextField(question?.kind == .shortAnswer ? "Your answer" : "Add something else", text: $typed, axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(.system(size: 18))
+                .lineLimit(1...4)
+                .focused($isTyping)
+                .disabled(answer != nil || isTurned)
+                .submitLabel(.send)
+                .onSubmit(sendTyped)
+            trailing
+        }
+        .padding(.leading, 24)
+        .padding(.trailing, Theme.Space.m)
+        .padding(.top, Theme.Space.s)
+        .padding(.bottom, Theme.Space.m)
+    }
+
+    @ViewBuilder
+    private var trailing: some View {
+        if let question, answer == nil, !isTurned {
+            if hasTyped {
+                CardSendButton(action: sendTyped)
+            } else if question.kind == .flashcard {
+                CardTextButton("Show Answer", action: turn)
+            } else {
+                CardTextButton("Skip") { skip() }
+            }
+        } else if answer != nil {
+            if isAllAnswered {
+                CardSendButton(title: String(localized: "See Results")) { finish() }
+            } else {
+                CardSendButton(title: String(localized: "Next")) { skip() }
+            }
         }
     }
 
@@ -889,106 +997,62 @@ private struct QuizPanel: View {
     private func answerArea(for question: StudyQuiz.Question) -> some View {
         switch question.kind {
         case .multipleChoice:
-            GlassEffectContainer(spacing: Theme.Space.s) {
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    ForEach(Array(question.options.enumerated()), id: \.element) { index, option in
-                        QuizOptionRow(title: option, letter: Self.letter(index), state: state(of: option, in: question), shortcut: index) {
-                            record(question, given: option)
-                        }
-                        .allowsHitTesting(answer == nil)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(question.options.enumerated()), id: \.element) { place, option in
+                    NumberedOption(number: place + 1, title: option, status: status(of: option, in: question)) {
+                        record(question, given: option)
                     }
+                    .allowsHitTesting(answer == nil)
+                    .modifier(NumberShortcut(index: answer == nil ? place : nil))
                 }
             }
         case .trueFalse:
-            GlassEffectContainer(spacing: Theme.Space.s) {
-                HStack(spacing: Theme.Space.s) {
-                    ForEach(Array(["true", "false"].enumerated()), id: \.element) { index, value in
-                        QuizOptionRow(title: StudyQuiz.displayTruth(value), state: state(of: value, in: question), isCentered: true, shortcut: index) {
-                            record(question, given: value)
-                        }
-                        .allowsHitTesting(answer == nil)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(["true", "false"].enumerated()), id: \.element) { place, value in
+                    NumberedOption(number: place + 1, title: StudyQuiz.displayTruth(value), status: status(of: value, in: question)) {
+                        record(question, given: value)
                     }
+                    .allowsHitTesting(answer == nil)
+                    .modifier(NumberShortcut(index: answer == nil ? place : nil))
                 }
             }
         case .shortAnswer:
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                TextField("Your answer", text: $typed, axis: .vertical)
-                    .textFieldStyle(.plain)
-                    .font(.jfBody)
-                    .lineLimit(1...4)
-                    .focused($isTyping)
-                    .disabled(isTurned)
-                    .padding(.horizontal, Theme.Space.m)
-                    .padding(.vertical, Theme.Space.s + 4)
-                    .background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
-                    .onSubmit(turn)
-                if isTurned {
+            if isTurned || answer != nil {
+                VStack(alignment: .leading, spacing: Theme.Space.s) {
                     ExpectedAnswer(text: question.answer)
-                        .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
+                    if answer == nil { selfGrade(question) }
                 }
+                .padding(.horizontal, 8)
+                .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
             }
         case .flashcard:
-            FlipCard(front: question.prompt, back: question.answer, isFlipped: isTurned || answer != nil) {
-                if answer == nil, !isTurned { turn() }
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                FlipCard(front: question.prompt, back: question.answer, isFlipped: isTurned || answer != nil) {
+                    if answer == nil, !isTurned { turn() }
+                }
+                if isTurned, answer == nil { selfGrade(question) }
             }
+            .padding(.horizontal, 8)
         }
     }
 
-    /// The card's two capsules. Turned over, a short answer or flashcard asks whether the
-    /// person had it; otherwise Finish (until the last) and the next step.
-    @ViewBuilder
-    private var actions: some View {
-        if let question, answer == nil, isTurned, question.kind == .shortAnswer || question.kind == .flashcard {
+    /// Turned over, a short answer or flashcard asks whether the person had it.
+    private func selfGrade(_ question: StudyQuiz.Question) -> some View {
+        HStack(spacing: Theme.Space.s) {
             RequestButton(LocalizedStringKey(question.kind == .flashcard ? "Didn't Know It" : "I Missed It"), kind: .quiet) {
                 record(question, given: typed, isCorrect: false)
             }
-            RequestButton(LocalizedStringKey(question.kind == .flashcard ? "Knew It" : "I Had It")) {
+            RequestButton(LocalizedStringKey(question.kind == .flashcard ? "Knew It" : "I Had It"), kind: .quiet) {
                 record(question, given: typed, isCorrect: true)
             }
-        } else {
-            if !isLast {
-                RequestButton("Finish", kind: .quiet) { finish() }
-                    .accessibilityHint(Text("Ends the quiz now and shows how it went."))
-            }
-            primaryAction
         }
     }
 
-    @ViewBuilder
-    private var primaryAction: some View {
-        if let question {
-            if answer != nil {
-                if isLast {
-                    RequestButton("See Results") { finish() }
-                        .keyboardShortcut(.return, modifiers: .command)
-                } else {
-                    RequestButton("Next") { next() }
-                        .keyboardShortcut(.return, modifiers: .command)
-                }
-            } else if question.kind == .flashcard {
-                RequestButton("Show Answer", action: turn)
-                    .keyboardShortcut(.return, modifiers: .command)
-            } else if question.kind == .shortAnswer {
-                RequestButton("Check", action: turn)
-                    .keyboardShortcut(.return, modifiers: .command)
-            } else {
-                // Waiting on a tap above.
-                RequestButton("Next", isEnabled: false) {}
-            }
-        } else {
-            RequestButton("See Results") { finish() }
-        }
-    }
-
-    private func state(of option: String, in question: StudyQuiz.Question) -> QuizOptionRow.Status {
+    private func status(of option: String, in question: StudyQuiz.Question) -> NumberedOption.Status {
         guard let answer else { return .open }
         if question.check(option) == true { return .right }
         if StudyQuiz.fold(option) == StudyQuiz.fold(answer.given) { return .wrong }
         return .faded
-    }
-
-    private static func letter(_ index: Int) -> String {
-        String(UnicodeScalar(UInt8(65 + min(index, 25))))
     }
 
     private func turn() {
@@ -996,25 +1060,66 @@ private struct QuizPanel: View {
         isTurned = true
     }
 
-    /// Keeps the answer and leaves the question on screen with its result. A short answer or
-    /// flashcard already showed its answer, so the quiz moves on at once.
-    private func record(_ question: StudyQuiz.Question, given: String, isCorrect: Bool? = nil) {
-        let correct = isCorrect ?? question.check(given) ?? false
-        onAnswer(StudyAnswer(questionID: question.id, given: given, isCorrect: correct))
-        if question.isChecked || answers.count + 1 >= quiz.questions.count {
-            // Stays on screen: with its result, or as the last one before See Results.
-            shownID = question.id
+    /// Words written in the line: a short answer turns over to compare; for options, they're
+    /// the answer as given, checked like a tap.
+    private func sendTyped() {
+        guard let question, answer == nil, hasTyped else { return }
+        isTyping = false
+        if question.kind == .shortAnswer || question.kind == .flashcard {
+            turn()
         } else {
-            typed = ""
-            isTurned = false
-            shownID = nil
+            record(question, given: typed.trimmingCharacters(in: .whitespacesAndNewlines))
         }
     }
 
-    private func next() {
+    /// Keeps the answer. A checked one stays on screen with its result until Next; a
+    /// self-graded one moves on at once.
+    private func record(_ question: StudyQuiz.Question, given: String, isCorrect: Bool? = nil) {
+        let correct = isCorrect ?? question.check(given) ?? false
+        onAnswer(StudyAnswer(questionID: question.id, given: given, isCorrect: correct))
+        if !question.isChecked {
+            if answers.count + 1 >= quiz.questions.count {
+                finishSoon()
+            } else {
+                skip()
+            }
+        }
+    }
+
+    /// On to the next question not yet answered (going round), or the results when all are.
+    private func skip() {
+        if let next = firstOpen(after: index) {
+            go(to: next)
+        } else if isAllAnswered {
+            finish()
+        } else {
+            go(to: min(index + 1, quiz.questions.count - 1))
+        }
+    }
+
+    private func firstOpen(after place: Int) -> Int? {
+        let done = Set(answers.map(\.questionID))
+        let count = quiz.questions.count
+        guard count > 0 else { return nil }
+        for step in 1...count {
+            let candidate = (place + step) % count
+            if candidate >= 0, !done.contains(quiz.questions[candidate].id), candidate != place { return candidate }
+        }
+        return nil
+    }
+
+    private func go(to place: Int) {
+        guard quiz.questions.indices.contains(place) else { return }
         typed = ""
         isTurned = false
-        shownID = nil
+        index = place
+    }
+
+    private func finishSoon() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            finish()
+        }
     }
 
     private func finish() {
