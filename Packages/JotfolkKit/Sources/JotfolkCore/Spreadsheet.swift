@@ -269,8 +269,9 @@ public struct Workbook: Codable, Hashable, Sendable {
     private mutating func shiftOthers(than index: Int, _ shift: (String, String, String) -> String) {
         let changed = sheets[index].name
         for i in sheets.indices where i != index {
+            let own = sheets[i].name
             for (key, cell) in sheets[i].cells where cell.input.hasPrefix("=") {
-                sheets[i].cells[key]?.input = shift(cell.input, changed, sheets[i].name)
+                sheets[i].cells[key]?.input = shift(cell.input, changed, own)
             }
         }
     }
