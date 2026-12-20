@@ -1814,18 +1814,18 @@ private struct MessageView: View, Equatable {
     /// right how much Jot did, which opens its steps below.
     private var footer: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack(spacing: Theme.Space.xxs) {
+            HStack(spacing: 6) {
                 if !message.isError, !message.text.isEmpty {
                     CopyButton(text: message.text)
                         .chatArrival(1, isOn: isJustFinished)
                     ShareLink(item: BackgroundAnswer.plainText(of: message.text)) {
-                        AnswerIconLabel(symbol: "square.and.arrow.up")
+                        AnswerIconLabel(glyph: .upload)
                     }
                     .buttonStyle(.pressable)
                     .accessibilityLabel(Text("Share"))
                     .chatArrival(2, isOn: isJustFinished)
                     Button(action: onSaveAsPage) {
-                        AnswerIconLabel(symbol: "doc.text")
+                        AnswerIconLabel(glyph: .fileText)
                     }
                     .buttonStyle(.pressable)
                     .accessibilityLabel(Text("Save as Page"))
@@ -1834,7 +1834,7 @@ private struct MessageView: View, Equatable {
                 }
                 if canAnswerAgain, !canRetry {
                     Button(action: onAnswerAgain) {
-                        AnswerIconLabel(symbol: "arrow.clockwise")
+                        AnswerIconLabel(glyph: .refresh)
                     }
                     .buttonStyle(.pressable)
                     .accessibilityLabel(Text("Answer Again"))
@@ -1843,9 +1843,9 @@ private struct MessageView: View, Equatable {
                 }
                 Spacer(minLength: Theme.Space.s)
             }
-            // The icons sit in 32-point squares: pulled back so the first glyph lines up with
+            // The icons sit in 40-point squares: pulled back so the first line lines up with
             // the answer's left edge.
-            .padding(.leading, -8)
+            .padding(.leading, -11)
         }
     }
 
@@ -2014,16 +2014,16 @@ private struct CopyButton: View {
             HStack(spacing: Theme.Space.xxs) {
                 ZStack {
                     if didCopy {
-                        ChatSymbol("checkmark", size: Theme.Icon.s, weight: .semibold, drawsOn: true)
+                        ChatSymbol("checkmark", size: AnswerIconLabel.glyphSize, weight: .regular, drawsOn: true)
                             .foregroundStyle(InkPaint.sage.rim)
                             .transition(.opacity)
                     } else {
-                        ChatSymbol("doc.on.doc", size: Theme.Icon.s, weight: .medium)
-                            .foregroundStyle(Theme.graphite)
+                        GlyphIcon(.copy, size: AnswerIconLabel.glyphSize, weight: AnswerIconLabel.stroke)
+                            .foregroundStyle(Theme.ink)
                             .transition(.opacity)
                     }
                 }
-                .frame(width: 32, height: 32)
+                .frame(width: AnswerIconLabel.square, height: AnswerIconLabel.square)
                 if didCopy {
                     Text("Copied")
                         .font(.jfLabel)

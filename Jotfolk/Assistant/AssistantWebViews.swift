@@ -223,8 +223,7 @@ struct GeneratedImageCard: View {
             ShareLink(item: GeneratedImageStore.fileURL(image.id)) { Label("Share", systemImage: "square.and.arrow.up") }
             Button { isViewing = true } label: { Label("View Full Size", systemImage: "arrow.up.left.and.arrow.down.right") }
         } label: {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 16, weight: .semibold))
+            GlyphIcon(.moreHorizontal, size: 20, weight: 3.2)
                 .foregroundStyle(Theme.ink)
                 .frame(width: 38, height: 38)
                 .contentShape(.circle)

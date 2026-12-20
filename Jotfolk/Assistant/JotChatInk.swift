@@ -246,12 +246,18 @@ struct JotThinking: View {
 
 /// A quiet round icon button under an answer: graphite, no label on screen (VoiceOver reads it).
 struct AnswerIconLabel: View {
-    let symbol: String
+    let glyph: Glyph
+
+    /// The answer's icons: open line drawings in ink, a size up from the text around them,
+    /// each in its own roomy square, with nothing behind them until a finger presses.
+    static let glyphSize: CGFloat = 22
+    static let stroke: CGFloat = 1.55
+    static let square: CGFloat = 40
 
     var body: some View {
-        ChatSymbol(symbol, size: Theme.Icon.s, weight: .medium)
-            .foregroundStyle(Theme.graphite)
-            .frame(width: 32, height: 32)
+        GlyphIcon(glyph, size: Self.glyphSize, weight: Self.stroke)
+            .foregroundStyle(Theme.ink)
+            .frame(width: Self.square, height: Self.square)
             .chatHover(Circle())
             .contentShape(.circle)
     }
