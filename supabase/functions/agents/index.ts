@@ -19,6 +19,8 @@ const openAIKey = Deno.env.get("OPENAI_API_KEY") ?? "";
 /// from a secret on purpose, so a typo there can't make every run cost many times more.
 const MODEL = "gpt-6-luna";
 const model = MODEL;
+/// The pictures agents make, with the same model the app's chat uses.
+const IMAGE_MODEL = "gpt-image-1";
 
 /// How long one wake works: the platform ends a function after 150 s.
 const WAKE_MS = 115_000;
@@ -132,6 +134,26 @@ const env: Engine = {
       const replied = String(past.summary ?? (past.error ? `(I couldn't finish: ${past.error})` : "")).trim().slice(0, 3000);
       return replied ? [{ role: "user", content: asked }, { role: "assistant", content: replied }] : [];
     });
+  },
+  async makeImage(owner, prompt, shape) {
+    const size = shape === "portrait" ? "1024x1536" : shape === "landscape" ? "1536x1024" : "1024x1024";
+    const made = await fetch("https://api.openai.com/v1/images/generations", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${openAIKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: IMAGE_MODEL, prompt, size, n: 1, quality: "medium", output_format: "jpeg" }),
+      signal: AbortSignal.timeout(120_000),
+    });
+    const json: any = await made.json().catch(() => null);
+    if (!made.ok) throw new Error(`The picture couldn't be made: ${json?.error?.message ?? made.status}`);
+    const base64 = json?.data?.[0]?.b64_json;
+    if (typeof base64 !== "string") throw new Error("The picture couldn't be made this time.");
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    const hash = [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const file = `${owner.toLowerCase()}/${hash}`;
+    const { error } = await admin.storage.from("user-files").upload(file, bytes, { contentType: "application/octet-stream", upsert: true });
+    if (error) throw new Error(`The picture couldn't be kept: ${error.message}`);
+    return { file, prompt: json?.data?.[0]?.revised_prompt ?? prompt };
   },
   agents: {
     async list(owner) {

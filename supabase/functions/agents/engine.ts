@@ -171,9 +171,15 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
       for (const call of calls) {
         if (outputs.some((o) => o.call_id === call.call_id)) continue;
         const args = parse(call.arguments);
-        if (call.name === "ask_user") {
-          const question = String(args.question ?? "").trim().slice(0, 2000);
-          await env.addStep(run, { kind: "question", detail: question || "?" });
+        if (call.name === "ask_user" || call.name === "ask_choice" || call.name === "start_quiz") {
+          // The app shows these as it does in the chat: options to pick, or a quiz to take.
+          // The run waits; the answer (or the quiz's results) comes back as the person's words.
+          const asked = waitingStep(call.name, args);
+          if (!asked) {
+            outputs.push(output(call.call_id, { ok: false, error: call.name === "start_quiz" ? "Give at least one question, each with its answer." : "Write the question, and for ask_choice two or more options." }));
+            continue;
+          }
+          await env.addStep(run, asked);
           state.outputs = outputs;
           state.ask_call = call.call_id;
           await save({ status: "waiting", lease_until: null });
@@ -214,6 +220,26 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
       await safely(() => save({ lease_until: null }));
     }
   }
+}
+
+/// The step a question or a quiz waits on: plain words for ask_user; for the others, the
+/// question's subject and its whole content as JSON in detail, for the app to show.
+export function waitingStep(name: string, args: Record<string, unknown>): { kind: string; tool: string | null; subject: string | null; detail: string } | null {
+  if (name === "ask_user") {
+    const question = String(args.question ?? "").trim().slice(0, 2000);
+    return question ? { kind: "question", tool: null, subject: null, detail: question } : null;
+  }
+  if (name === "ask_choice") {
+    const question = String(args.question ?? "").trim().slice(0, 500);
+    const options = (Array.isArray(args.options) ? args.options : []).map((o) => String(o ?? "").trim().slice(0, 80)).filter(Boolean).slice(0, 8);
+    if (!question || options.length < 2) return null;
+    const recommended = typeof args.recommended === "string" && options.includes(args.recommended) ? args.recommended : null;
+    return { kind: "question", tool: "ask_choice", subject: question, detail: JSON.stringify({ question, options, allows_multiple: args.allows_multiple === true, recommended }) };
+  }
+  const questions = (Array.isArray(args.questions) ? args.questions : []).filter((q: any) => q && String(q.question ?? "").trim() && String(q.answer ?? "").trim()).slice(0, 30);
+  if (!questions.length) return null;
+  const title = String(args.title ?? "").trim().slice(0, 120) || "Quiz";
+  return { kind: "question", tool: "start_quiz", subject: title, detail: JSON.stringify({ title, questions }) };
 }
 
 function output(callID: string, value: unknown) {

@@ -273,6 +273,8 @@ struct AgentDetailView: View {
     @State private var isLoaded = false
     @State private var isPickingPage = false
     @State private var dictation = Dictation()
+    /// The answers given so far in a quiz the agent set.
+    @State private var quizAnswers: [StudyAnswer] = []
     @FocusState private var isFocused: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -438,7 +440,21 @@ struct AgentDetailView: View {
                 withAnimation(Theme.Motion.gentle) { proxy.scrollTo("end", anchor: .bottom) }
             }
         }
-        .safeAreaBar(edge: .bottom, spacing: 0) { composer(agent) }
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            if let request = pendingRequest {
+                // Options or a quiz the agent set, as the chat shows them: they bring their own
+                // way to answer, so they take the field's place.
+                RequestPanel(request: request, quizAnswers: quizAnswers, onQuizAnswer: { quizAnswers.append($0) }) { reply in
+                    answer(request, with: reply)
+                }
+                .padding(.horizontal, Theme.Space.l)
+                .padding(.bottom, Theme.Space.s)
+                .transition(AnyTransition.opacity.combined(with: .offset(y: 16)).jfMotion())
+            } else {
+                composer(agent)
+            }
+        }
+        .animation(Theme.Motion.standard, value: pendingRequest)
         // The words soften under the bars, the system's own way, as in a chat: no band.
         .scrollEdgeEffectStyle(.soft, for: .top)
         .scrollEdgeEffectStyle(.soft, for: .bottom)
@@ -571,6 +587,30 @@ struct AgentDetailView: View {
         .disabled(isBusy && kind != .listening)
         .sensoryFeedback(.jfSend, trigger: runs.count) { old, new in new > old && old > 0 }
         .accessibilityLabel(kind == .stop ? Text("Stop") : kind == .send ? Text("Send") : kind == .listening ? Text("Stop Dictation") : Text("Dictate"))
+    }
+
+    /// What the waiting run asks, when it's options to pick or a quiz to take.
+    private var pendingRequest: AssistantRequest? {
+        guard isWaiting, let latest, let step = steps[latest.id]?.last(where: { $0.kind == .question }) else { return nil }
+        return AgentAsk.request(step)
+    }
+
+    /// Sends the pick, the words written instead, or the quiz's results, as the answer.
+    private func answer(_ request: AssistantRequest, with reply: AssistantModel.RequestReply) {
+        guard let latest else { return }
+        let words: String
+        switch (request, reply) {
+        case (_, .answer(.selected(let picked))): words = picked.joined(separator: "; ")
+        case (_, .answer(.typed(let text))), (_, .typed(let text)): words = text
+        case (_, .answer(.values(let values))): words = values.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: "; ")
+        case (.quiz(let quiz), .quizFinished(let result)): words = AgentAsk.results(result, of: quiz)
+        default: words = String(localized: "(Skipped)")
+        }
+        quizAnswers = []
+        perform {
+            try await store.answer(latest.id, words)
+            await refresh()
+        }
     }
 
     private func send(_ agent: Agent, text: String) {
@@ -824,7 +864,7 @@ private struct AgentTurn: View {
             )
         case .waiting:
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                WrittenText(text: steps?.last(where: { $0.kind == .question })?.detail ?? String(localized: "Waiting for your answer"), isFresh: isFresh || freshAfter == 0)
+                WrittenText(text: steps?.last(where: { $0.kind == .question }).map(AgentAsk.words) ?? String(localized: "Waiting for your answer"), isFresh: isFresh || freshAfter == 0)
                 Label { Text("Waiting for your answer") } icon: { GlyphIcon(.reply, size: 12) }
                     .font(.jfLabel.weight(.medium))
                     .foregroundStyle(InkPaint.honey.deep)
@@ -836,6 +876,7 @@ private struct AgentTurn: View {
         case .done:
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 WrittenText(text: run.summary ?? String(localized: "Done"), isFresh: isFresh)
+                pictures
                 made
             }
         case .failed:
@@ -850,6 +891,13 @@ private struct AgentTurn: View {
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
         }
+    }
+
+    /// The pictures it made, as the chat shows them: to add to a page, make a cover or share.
+    @ViewBuilder
+    private var pictures: some View {
+        let made = (steps ?? []).filter { $0.kind == .tool && !$0.failed && $0.tool == "create_image" }
+        ForEach(made) { step in AgentPicture(step: step) }
     }
 
     /// The pages it made or changed, as small painted cards that bloom in one after another.
@@ -1227,6 +1275,7 @@ private struct TrailRow: View {
         case "project_tree", "move_page": return .folder
         case "read_link": return .globe
         case "list_agents", "create_agent", "check_agent": return .users
+        case "create_image": return .image
         case "message_agent": return .send
         case "update_task": return .pencil
         case "trash_page": return .trash
@@ -1424,5 +1473,97 @@ struct AgentEditor: View {
             }
             isSaving = false
         }
+    }
+}
+
+
+// MARK: - Asking and pictures
+
+/// Reads what an agent's question step asks: plain words, options to pick, or a quiz.
+enum AgentAsk {
+    static func request(_ step: AgentStep) -> AssistantRequest? {
+        guard let tool = step.tool, let detail = step.detail, let json = try? JSONValue(data: Data(detail.utf8)) else { return nil }
+        switch tool {
+        case AssistantQuestion.choiceTool:
+            return AssistantQuestion(tool: tool, args: json).map { .question($0) }
+        case StudyQuiz.tool:
+            return StudyQuiz(args: json).map { .quiz($0) }
+        default:
+            return nil
+        }
+    }
+
+    /// What the thread says while it waits.
+    static func words(_ step: AgentStep) -> String {
+        switch step.tool {
+        case StudyQuiz.tool: String(localized: "I made you a quiz: \(step.subject ?? "")")
+        case AssistantQuestion.choiceTool: step.subject ?? ""
+        default: step.detail ?? ""
+        }
+    }
+
+    /// A finished quiz, in words the agent reads: the score, then each question missed.
+    static func results(_ result: StudyResult, of quiz: StudyQuiz) -> String {
+        var lines = ["Quiz \u{201C}\(quiz.title)\u{201D}: \(result.correctCount) of \(result.total) right (\(result.answeredCount) answered)."]
+        let given = Dictionary(result.answers.map { ($0.questionID, $0.given) }, uniquingKeysWith: { _, last in last })
+        for question in result.missed(in: quiz) {
+            let said = given[question.id].map { $0.isEmpty ? "" : "; they said \u{201C}\($0)\u{201D}" } ?? ""
+            lines.append("Missed \(question.id). \(question.prompt) (answer: \(question.answer)\(said))")
+        }
+        if let reply = result.reply, !reply.isEmpty { lines.append("They stopped early and wrote: \(reply)") }
+        lines.append("The app already showed the score and the answers: in one to three sentences, say what to review.")
+        return String(lines.joined(separator: "\n").prefix(3900))
+    }
+}
+
+/// A picture an agent made: fetched once from the person's files into the pictures the chat
+/// keeps, then shown with the chat's own card.
+private struct AgentPicture: View {
+    let step: AgentStep
+    @State private var image: GeneratedImage?
+    @Environment(AppModel.self) private var appModel
+    @Environment(\.modelContext) private var modelContext
+
+    private var file: (folder: String, hash: String)? {
+        guard let detail = step.detail, let json = try? JSONValue(data: Data(detail.utf8)),
+              let path = json["file"]?.stringValue else { return nil }
+        let parts = path.split(separator: "/").map(String.init)
+        return parts.count == 2 ? (parts[0], parts[1]) : nil
+    }
+
+    private var aspect: Double {
+        guard let detail = step.detail, let json = try? JSONValue(data: Data(detail.utf8)) else { return 1 }
+        switch json["shape"]?.stringValue {
+        case "portrait": return 2.0 / 3
+        case "landscape": return 3.0 / 2
+        default: return 1
+        }
+    }
+
+    var body: some View {
+        GeneratedImageCard(image: image, aspect: aspect) { pageID in
+            guard let page = PageRepository(context: modelContext).page(with: pageID), !page.isTrashed else { return }
+            appModel.open(page)
+        }
+        .task(id: step.id) { await load() }
+    }
+
+    private func load() async {
+        guard image == nil, let file else { return }
+        // The same id every time for the same file, so it's fetched once.
+        let id = UUID(uuidString: AgentPicture.uuid(from: file.hash)) ?? UUID()
+        let made = GeneratedImage(id: id, prompt: step.subject ?? "", model: "gpt-image-1")
+        if GeneratedImageStore.data(id) == nil {
+            guard let data = try? await SharingClient.send({ SyncAPI.download($0, accessToken: $1, userID: file.folder, hash: file.hash) }) else { return }
+            try? GeneratedImageStore.save(data, id: id)
+        }
+        image = made
+    }
+
+    static func uuid(from hash: String) -> String {
+        let hex = Array(hash.prefix(32))
+        guard hex.count == 32 else { return "" }
+        let s = String(hex)
+        return "\(s.prefix(8))-\(s.dropFirst(8).prefix(4))-\(s.dropFirst(12).prefix(4))-\(s.dropFirst(16).prefix(4))-\(s.dropFirst(20))"
     }
 }

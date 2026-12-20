@@ -16394,6 +16394,46 @@
           }
         }
       }
+    },
+    "Painting a picture…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pintando una imagen…"
+          }
+        }
+      }
+    },
+    "Made a picture": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hizo una imagen"
+          }
+        }
+      }
+    },
+    "I made you a quiz: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te preparé un test: %@"
+          }
+        }
+      }
+    },
+    "(Skipped)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(Omitido)"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

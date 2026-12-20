@@ -16,6 +16,8 @@ export interface Store {
   blockPage(id: string): Promise<string | null>;
   addChange(run: Run, change: { kind: string; record_user: string; page: string; data: Record<string, unknown> }): Promise<void>;
   saveMemory(agent: Agent, memory: string[]): Promise<void>;
+  /** Makes a picture and keeps it in the person's files; answers where it is kept. */
+  makeImage?(owner: string, prompt: string, shape: "square" | "portrait" | "landscape"): Promise<{ file: string; prompt: string }>;
   /** The person's agents, for working with other agents. */
   agents?: AgentDesk;
 }
@@ -100,6 +102,29 @@ export function declarations(agent: Agent): unknown[] {
     fn("ask_user", "Asks the person one question and waits for their answer (it can take hours). Only for a decision that is truly theirs and blocks the work.", {
       question: { type: "string", description: "One clear question, in their language." },
     }, ["question"]),
+    fn("ask_choice", "Asks the person to pick from a few options, shown as tappable choices (they can also write their own). The run waits for the pick. Use it instead of listing options in words whenever you need them to choose.", {
+      question: { type: "string", description: "The question, short." },
+      options: { type: "array", items: { type: "string" }, description: "2 to 8 short options." },
+      allows_multiple: { type: "boolean", description: "True when they may pick several." },
+      recommended: { type: "string", description: "The option you suggest, word for word. Optional." },
+    }, ["question", "options"]),
+    fn("start_quiz", "Gives the person a real quiz in the app, one question at a time, checked as they go, with their score at the end. Use it whenever they ask for a test, quiz, exam practice or flashcards; never write the questions as text. Build it from their notes when they're about a topic in them (read them first), else from what you know. The run waits; their results come back as their answer.", {
+      title: { type: "string", description: "Short title, like the topic." },
+      questions: {
+        type: "array", description: "5 to 10 questions unless they ask for another number (at most 30).",
+        items: {
+          type: "object",
+          properties: {
+            type: { type: "string", enum: ["multiple_choice", "true_false", "short_answer", "flashcard"] },
+            question: { type: "string" },
+            options: { type: "array", items: { type: "string" }, description: "For multiple_choice: 3 or 4 short options, one right." },
+            answer: { type: "string", description: "multiple_choice: the right option's exact text. true_false: true or false. Others: the expected answer, short." },
+            explanation: { type: "string", description: "One short sentence on why." },
+          },
+          required: ["type", "question", "answer"],
+        },
+      },
+    }, ["title", "questions"]),
     fn("finish", "Ends the run, once the task is done and checked. The summary is what the person reads first.", {
       summary: { type: "string", description: "What you did, which pages you made or changed (by title), and anything they should look at. A few sentences." },
     }, ["summary"]),
@@ -130,6 +155,10 @@ export function declarations(agent: Agent): unknown[] {
       fn("trash_page", "Moves a page, with what's under it, to the trash (the person can bring it back, and undoing the run does). Only when the task asks for it.", { page }, ["page"]),
     );
   }
+  tools.push(fn("create_image", "Makes a real picture from a description and shows it in your chat, where the person can add it to a page, make it a page's cover or share it. Use it whenever they ask for an image, drawing, illustration, cover or icon; never draw with text characters. Describe it fully in English: subject, style, colors, composition, any text word for word. One picture per call; it takes up to a minute.", {
+    prompt: { type: "string", description: "The full description of the picture." },
+    shape: { type: "string", enum: ["square", "portrait", "landscape"], description: "square by default; landscape suits a page cover." },
+  }, ["prompt"]));
   if (agent.web) tools.push({ type: "web_search" });
   tools.push({ type: "code_interpreter", container: { type: "auto" } });
   return tools;
@@ -339,6 +368,16 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       await store.addChange(run, { kind: "trashed_page", record_user: trashed.user, page: id, data: {} });
       step.subject = title(trashed.title);
       return { ok: true, page: id, title: title(trashed.title), trashed: true };
+    }
+    case "create_image": {
+      if (!store.makeImage) throw new Error("Pictures can't be made here.");
+      const prompt = String(args.prompt ?? "").trim().slice(0, 4000);
+      if (!prompt) throw new Error("Describe the picture.");
+      const shape = args.shape === "portrait" || args.shape === "landscape" ? args.shape : "square";
+      const made = await store.makeImage(owner, prompt, shape);
+      step.subject = made.prompt.slice(0, 300);
+      step.detail = JSON.stringify({ file: made.file, shape });
+      return { ok: true, note: "The picture is in your chat now. Say a word about it; the person can add it to a page from there." };
     }
     case "list_agents": {
       const desk = deskOf(store);

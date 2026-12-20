@@ -99,7 +99,7 @@ final class AgentsStore {
     }
 
     func steps(of run: UUID, after: Int) async throws -> [AgentStep] {
-        if Self.isSample { return after == 0 ? Self.sampleSteps : [] }
+        if Self.isSample { return after == 0 ? (run == Self.quizRunID ? Self.sampleQuizSteps : Self.sampleSteps) : [] }
         return try AgentsAPI.steps(from: await send { AgentsAPI.steps($0, accessToken: $1, run: run, after: after) })
     }
 
@@ -172,7 +172,14 @@ final class AgentsStore {
          "input_tokens":61000,"output_tokens":3900,"summary":"Creé «Noticias del 20 de diciembre» con 8 titulares y sus fuentes.","error":null,
          "created_at":"\(SyncDates.string(.now.addingTimeInterval(-7200)))","finished_at":"\(SyncDates.string(.now.addingTimeInterval(-7000)))"}
         """
-        for (agent, text) in [(writer, run), (news, done)] {
+        // With -agentQuiz the task reviewer waits on a quiz it set, to see the quiz card.
+        let waiting = """
+        {"id":"\(Self.quizRunID.uuidString)","agent_id":"\(tasks.id.uuidString)","trigger":"chat","request":"Hazme un test de conocimiento","status":"waiting","steps":2,
+         "input_tokens":9000,"output_tokens":900,"summary":null,"error":null,"created_at":"\(SyncDates.string(.now.addingTimeInterval(-40)))"}
+        """
+        var pairs = [(writer, run), (news, done)]
+        if ProcessInfo.processInfo.arguments.contains("-agentQuiz") { pairs.append((tasks, waiting)) }
+        for (agent, text) in pairs {
             if let value = try? JSONValue(data: Data(text.utf8)), let parsed = AgentRun(row: value) { latest[agent.id] = parsed }
         }
         isLoaded = true
@@ -194,6 +201,15 @@ final class AgentsStore {
             run("manual", "Ahora el capítulo 5, que empiece con la tormenta.", "Escribí **«Capítulo 5: La tormenta»** en el proyecto Libro: 4.200 palabras, abre con el faro a oscuras y termina con la llegada del barco.", ago: 600),
             run("schedule", "", "Revisé el capítulo 4 y corregí el ritmo del final. Lo siguiente es el capítulo 5.", ago: 86_400),
         ].compactMap { $0 }
+    }
+
+    private static let quizRunID = UUID()
+
+    private static var sampleQuizSteps: [AgentStep] {
+        let quiz = #"{"title":"Cultura general","questions":[{"type":"multiple_choice","question":"¿Cuál es el planeta más grande del sistema solar?","options":["Saturno","Júpiter","Neptuno"],"answer":"Júpiter","explanation":"Júpiter tiene más masa que todos los demás planetas juntos."},{"type":"true_false","question":"Un hexágono tiene seis lados.","answer":"true"},{"type":"short_answer","question":"¿Quién escribió Don Quijote?","answer":"Miguel de Cervantes"}]}"#
+        let row: JSONValue = [["id": 1, "kind": "thinking", "detail": "Le preparo un test corto de cultura general."],
+                              ["id": 2, "kind": "question", "tool": "start_quiz", "subject": "Cultura general", "detail": .string(quiz)]]
+        return (try? AgentsAPI.steps(from: row.data())) ?? []
     }
 
     private static var sampleSteps: [AgentStep] {
@@ -376,6 +392,7 @@ enum AgentText {
         case "project_tree": return String(localized: "Looking over your pages…")
         case "read_link": return String(localized: "Reading a web page…")
         case "list_agents": return String(localized: "Looking over your agents…")
+        case "create_image": return String(localized: "Painting a picture…")
         case "create_agent": return String(localized: "Making a new agent…")
         case "message_agent": return String(localized: "Handing work to another agent…")
         case "check_agent": return String(localized: "Checking on another agent…")
@@ -406,6 +423,7 @@ enum AgentText {
         case "project_tree": return subject.isEmpty ? String(localized: "Looked over your pages") : String(localized: "Looked over “\(subject)”")
         case "read_link": return String(localized: "Read the page “\(subject)”")
         case "list_agents": return String(localized: "Looked over your agents")
+        case "create_image": return String(localized: "Made a picture")
         case "create_agent": return String(localized: "Made the agent “\(subject)”")
         case "message_agent": return String(localized: "Asked “\(subject)” to work on it")
         case "check_agent": return String(localized: "Checked on “\(subject)”")

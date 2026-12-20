@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advance, OpenAIError, type Engine } from "./engine.ts";
+import { advance, OpenAIError, waitingStep, type Engine } from "./engine.ts";
 import { declarations, runTool, type Store } from "./tools.ts";
 import { instructions, localNow, type Agent, type Run } from "./prompt.ts";
 
@@ -263,4 +263,15 @@ test("a dated to-do with no page goes to Tareas, and agents can make and message
   assert.equal(sent.result.ok, true);
   assert.match(started[0].r, /Escritor.*Busca vuelos/);
   assert.equal((await runTool("check_agent", { agent: "55555555-5555-4555-8555-555555555555" }, agent(), run, store)).result.ok, true);
+});
+
+test("choices and quizzes wait as steps the app can show", () => {
+  const choice = waitingStep("ask_choice", { question: "¿Qué tipo?", options: ["Test", "Tarjetas", ""], recommended: "Test" })!;
+  assert.equal(choice.tool, "ask_choice");
+  assert.deepEqual(JSON.parse(choice.detail).options, ["Test", "Tarjetas"]);
+  assert.equal(waitingStep("ask_choice", { question: "¿?", options: ["Solo una"] }), null);
+  const quiz = waitingStep("start_quiz", { title: "Cultura", questions: [{ type: "true_false", question: "¿El sol es una estrella?", answer: "true" }, { question: "sin respuesta" }] })!;
+  assert.equal(quiz.tool, "start_quiz");
+  assert.equal(JSON.parse(quiz.detail).questions.length, 1);
+  assert.equal(waitingStep("ask_user", { question: "¿Cuándo?" })!.detail, "¿Cuándo?");
 });
