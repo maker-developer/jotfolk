@@ -8,6 +8,10 @@ verify_jwt = false
 [functions.delete-account]
 verify_jwt = false
 
+[functions.agents]
+# Woken by the database (pg_cron and the app's RPCs) with a secret from the vault, not a session.
+verify_jwt = false
+
 [functions.share-link]
 # Opened by anyone with a share link, signed in or not: it only redirects into the app.
 verify_jwt = false

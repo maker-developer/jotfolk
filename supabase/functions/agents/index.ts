@@ -1,0 +1,164 @@
+// The agents' worker. pg_cron wakes it every minute while there is work, and the app wakes it
+// at once when a run starts or gets an answer (both through public.agents_wake(), with the
+// secret kept in the vault). Each wake: makes runs for the agents whose time came, takes the
+// runs no other wake holds, and carries each forward for about a minute and a half, in the
+// background, so the caller isn't kept waiting. See supabase/migrations/20261227120000_agents.sql.
+//
+// Secrets: OPENAI_API_KEY (the account that pays for the agents' work). AGENT_MODEL (optional):
+// the model they think with.
+
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { advance, OpenAIError, type Engine } from "./engine.ts";
+import type { Agent, Run } from "./prompt.ts";
+
+const url = Deno.env.get("SUPABASE_URL")!;
+const secretKey = readKey("SUPABASE_SECRET_KEYS") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const admin = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
+const openAIKey = Deno.env.get("OPENAI_API_KEY") ?? "";
+const model = Deno.env.get("AGENT_MODEL") || "gpt-6.3-astra";
+
+/// How long one wake works: the platform ends a function after 150 s.
+const WAKE_MS = 115_000;
+/// Runs carried at once in one wake.
+const AT_ONCE = 4;
+
+function readKey(name: string): string | undefined {
+  try {
+    return JSON.parse(Deno.env.get(name) ?? "{}")["default"];
+  } catch {
+    return undefined;
+  }
+}
+
+let tickSecret: string | null = null;
+
+async function expectedSecret(): Promise<string | null> {
+  if (tickSecret) return tickSecret;
+  const { data } = await admin.rpc("agents_tick_secret");
+  tickSecret = typeof data === "string" && data ? data : null;
+  return tickSecret;
+}
+
+function same(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function openai(method: "GET" | "POST", path: string, body?: unknown): Promise<any> {
+  const response = await fetch(`https://api.openai.com/v1${path}`, {
+    method,
+    headers: { "Authorization": `Bearer ${openAIKey}`, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(40_000),
+  });
+  const text = await response.text();
+  let json: any = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // Not JSON: the status says enough.
+  }
+  if (!response.ok) {
+    throw new OpenAIError(json?.error?.message ?? `HTTP ${response.status}`, response.status);
+  }
+  return json;
+}
+
+async function must<T>(query: PromiseLike<{ data: T; error: any }>): Promise<T> {
+  const { data, error } = await query;
+  if (error) throw new Error(error.message ?? String(error));
+  return data;
+}
+
+const env: Engine = {
+  model,
+  openai,
+  now: () => Date.now(),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  rpc: (name, args) => must(admin.rpc(name, args)),
+  async recordUser(kind, id) {
+    const rows = await must(admin.from("sync_records").select("user_id").eq("kind", kind).eq("id", id).limit(1));
+    return (rows as any[])[0]?.user_id ?? null;
+  },
+  async pageTitle(id) {
+    const rows = await must(admin.from("sync_records").select("data->>title").eq("kind", "page").eq("id", id).limit(1));
+    const title = (rows as any[])[0]?.title;
+    return typeof title === "string" ? title.trim() || "Untitled" : null;
+  },
+  async blockPage(id) {
+    const rows = await must(admin.from("sync_records").select("data->>page").eq("kind", "block").eq("id", id).eq("deleted", false).limit(1));
+    return (rows as any[])[0]?.page ?? null;
+  },
+  async addChange(run, change) {
+    await must(admin.from("agent_changes").insert({ run_id: run.id, owner_id: run.owner_id, ...change }));
+  },
+  async saveMemory(agent, memory) {
+    await must(admin.from("agents").update({ memory }).eq("id", agent.id));
+  },
+  async loadAgent(id) {
+    const rows = await must(admin.from("agents").select("*").eq("id", id).limit(1));
+    const agent = (rows as any[])[0];
+    return agent ? { ...agent, memory: Array.isArray(agent.memory) ? agent.memory : [] } as Agent : null;
+  },
+  async saveRun(run, patch) {
+    const { finished, ...fields } = patch as Record<string, unknown>;
+    const update: Record<string, unknown> = { ...fields, updated_at: new Date().toISOString() };
+    if (finished) {
+      update.finished_at = new Date().toISOString();
+      update.lease_until = null;
+    }
+    const rows = await must(
+      admin.from("agent_runs").update(update).eq("id", run.id).eq("status", "running").select("id"),
+    );
+    return (rows as any[]).length > 0;
+  },
+  async addStep(run, step) {
+    await must(admin.from("agent_steps").insert({ run_id: run.id, owner_id: run.owner_id, ...step }));
+  },
+  async finishedAgent(agent) {
+    await must(admin.from("agents").update({ last_run_at: new Date().toISOString() }).eq("id", agent.id));
+  },
+};
+
+async function work(): Promise<void> {
+  const deadline = Date.now() + WAKE_MS;
+  await admin.rpc("agents_enqueue_due");
+  if (!openAIKey) {
+    // Nothing can think without the key: the runs say so instead of waiting for ever.
+    const runs = await must(admin.rpc("agents_lease", { p_limit: 10, p_seconds: 60 }));
+    for (const run of runs as Run[]) {
+      await env.addStep(run, { kind: "error", detail: "The agents aren't set up on the server yet (no OpenAI key).", failed: true });
+      await env.saveRun(run, { status: "failed", error: "The agents aren't set up on the server yet (no OpenAI key).", finished: true });
+    }
+    return;
+  }
+  // Keep taking runs while there's time: a run that ends early frees its place.
+  const running = new Set<Promise<void>>();
+  while (Date.now() < deadline - 20_000) {
+    const room = AT_ONCE - running.size;
+    if (room > 0) {
+      const runs = await must(admin.rpc("agents_lease", { p_limit: room, p_seconds: Math.ceil((deadline - Date.now()) / 1000) + 30 }));
+      for (const run of runs as Run[]) {
+        const task = advance({ ...run, state: run.state ?? {} }, env, deadline).catch((error) => console.error("agent run", run.id, error));
+        running.add(task);
+        task.finally(() => running.delete(task));
+      }
+      if (!(runs as Run[]).length && running.size === 0) break;
+    }
+    await Promise.race([...running, new Promise((resolve) => setTimeout(resolve, 3_000))]);
+  }
+  await Promise.allSettled(running);
+}
+
+Deno.serve(async (request) => {
+  if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+  const expected = await expectedSecret();
+  const given = request.headers.get("x-agents-tick") ?? "";
+  if (!expected || !same(given, expected)) return new Response("Unauthorized", { status: 401 });
+  // Answer at once; the work goes on after the answer.
+  // @ts-ignore EdgeRuntime is the Supabase Edge Runtime's global.
+  EdgeRuntime.waitUntil(work().catch((error) => console.error("agents wake", error)));
+  return new Response(null, { status: 202 });
+});

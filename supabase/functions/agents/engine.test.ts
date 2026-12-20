@@ -1,0 +1,196 @@
+// node --test supabase/functions/agents/engine.test.ts
+// The engine against a pretend OpenAI and database: a whole run, a question, a resume.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { advance, OpenAIError, type Engine } from "./engine.ts";
+import { declarations } from "./tools.ts";
+import { instructions, localNow, type Agent, type Run } from "./prompt.ts";
+
+const OWNER = "11111111-1111-4111-8111-111111111111";
+const ROOT = "22222222-2222-4222-8222-222222222222";
+const OUTSIDE = "33333333-3333-4333-8333-333333333333";
+
+function agent(extra: Partial<Agent> = {}): Agent {
+  return {
+    id: "a1", owner_id: OWNER, name: "Escritor", instructions: "Escribe el libro entero.", schedule: null,
+    can_write: true, write_root: null, web: true, time_zone: "Europe/Madrid", memory: [], ...extra,
+  };
+}
+
+function run(extra: Partial<Run> = {}): Run {
+  return { id: "r1", agent_id: "a1", owner_id: OWNER, trigger: "manual", request: "", status: "running", state: {}, steps: 0, input_tokens: 0, output_tokens: 0, ...extra };
+}
+
+/// A pretend world: OpenAI answers from a script, one response per request.
+function world(script: any[][], theAgent = agent(), alreadyMade = 0) {
+  const posts: any[] = [];
+  const steps: any[] = [];
+  const changes: any[] = [];
+  const rpcs: any[] = [];
+  const saves: any[] = [];
+  let clock = 1_000_000;
+  let made = alreadyMade;
+  const env: Engine = {
+    model: "test-model",
+    now: () => clock,
+    sleep: async (ms) => { clock += ms; },
+    async openai(method, path, body) {
+      if (method === "POST") {
+        posts.push(body);
+        made += 1;
+        return { id: `resp${made}`, status: "queued" };
+      }
+      const index = Number(path.replace("/responses/resp", "")) - 1;
+      const output = script[index];
+      if (!output) throw new Error(`No scripted response ${index + 1}`);
+      return { id: `resp${index + 1}`, status: "completed", output, usage: { input_tokens: 100, output_tokens: 10 } };
+    },
+    async rpc(name, args) {
+      rpcs.push({ name, args });
+      switch (name) {
+        case "page_search_as": return [{ id: ROOT, title: "Libro", snippet: "Había una vez" }];
+        case "page_create_as": return { id: "44444444-4444-4444-8444-444444444444", title: args.p_title, shared: false };
+        case "page_append_as": return { page: args.p_page, title: "Libro", blocks: ["b1", "b2"] };
+        case "page_is_under": return args.p_page === ROOT;
+        default: throw new Error(`unexpected rpc ${name}`);
+      }
+    },
+    async recordUser() { return OWNER; },
+    async pageTitle() { return "Libro"; },
+    async blockPage() { return ROOT; },
+    async addChange(_run, change) { changes.push(change); },
+    async saveMemory(a, memory) { a.memory = memory; },
+    async loadAgent() { return theAgent; },
+    async saveRun(_run, patch) { saves.push(structuredClone(patch)); return true; },
+    async addStep(_run, step) { steps.push(step); },
+    async finishedAgent() {},
+  };
+  return { env, posts, steps, changes, rpcs, saves };
+}
+
+const call = (id: string, name: string, args: unknown) => ({ type: "function_call", call_id: id, name, arguments: JSON.stringify(args) });
+
+test("a whole run: thinks, searches, writes, is told to finish, finishes", async () => {
+  const w = world([
+    [{ type: "reasoning", summary: [{ type: "summary_text", text: "Primero busco el libro." }] }, call("c1", "search_pages", { query: "libro" })],
+    [call("c2", "create_page", { title: "Capítulo 2", content: "# Capítulo 2\n\nTexto completo." }), call("c3", "append_to_page", { page: ROOT, content: "Más texto" })],
+    [{ type: "message", content: [{ type: "output_text", text: "He terminado." }] }],
+    [call("c4", "finish", { summary: "Escribí el capítulo 2." })],
+  ]);
+  const r = run();
+  await advance(r, w.env, 10_000_000);
+
+  assert.equal(w.posts.length, 4);
+  assert.equal(w.posts[0].previous_response_id, undefined);
+  assert.equal(w.posts[1].previous_response_id, "resp1");
+  assert.deepEqual(w.posts[1].input.map((i: any) => i.call_id), ["c1"]);
+  assert.deepEqual(w.posts[2].input.map((i: any) => i.call_id), ["c2", "c3"]);
+  assert.match(w.posts[3].input[0].content, /without calling finish/);
+  assert.equal(w.posts[0].background, true);
+  assert.match(w.posts[0].instructions, /Escribe el libro entero/);
+
+  const last = w.saves.at(-1);
+  assert.equal(last.status, "done");
+  assert.equal(last.summary, "Escribí el capítulo 2.");
+  assert.equal(r.steps, 4);
+  assert.equal(r.input_tokens, 400);
+  assert.deepEqual(w.steps.map((s) => s.kind), ["thinking", "tool", "tool", "tool", "message", "done"]);
+  assert.deepEqual(w.changes.map((c) => c.kind), ["created_page", "added_blocks"]);
+});
+
+test("asks the person, waits, and goes on with the answer", async () => {
+  const w = world([
+    [call("c1", "search_pages", { query: "libro" }), call("c2", "ask_user", { question: "¿Primera o tercera persona?" })],
+    [call("c3", "finish", { summary: "Listo." })],
+  ]);
+  const r = run();
+  await advance(r, w.env, 10_000_000);
+  assert.equal(w.saves.at(-1).status, "waiting");
+  assert.equal(r.state.ask_call, "c2");
+  assert.equal(r.state.outputs?.length, 1);
+  assert.equal(w.posts.length, 1);
+
+  // The person answers (agent_answer sets it), and a later wake takes the run again.
+  r.state.answer = "Tercera persona";
+  await advance(r, w.env, 20_000_000);
+  assert.equal(w.posts.length, 2);
+  assert.deepEqual(w.posts[1].input.map((i: any) => i.call_id), ["c1", "c2"]);
+  assert.match(w.posts[1].input[1].output, /Tercera persona/);
+  assert.equal(w.saves.at(-1).status, "done");
+});
+
+test("a resumed wake doesn't run a tool twice", async () => {
+  const w = world([
+    [call("c1", "create_page", { title: "Uno" }), call("c2", "create_page", { title: "Dos" })],
+    [call("c3", "finish", { summary: "Hecho." })],
+  ], agent(), 1);
+  const r = run({ state: { response_id: "resp1", logged: "resp1", outputs: [{ type: "function_call_output", call_id: "c1", output: "{\"ok\":true}" }] }, steps: 1 });
+  await advance(r, w.env, 10_000_000);
+  const created = w.rpcs.filter((c) => c.name === "page_create_as").map((c) => c.args.p_title);
+  assert.deepEqual(created, ["Dos"]);
+  assert.deepEqual(w.posts[0].input.map((i: any) => i.call_id), ["c1", "c2"]);
+});
+
+test("an agent with a project can't write outside it, and is told so", async () => {
+  const w = world([
+    [call("c1", "append_to_page", { page: OUTSIDE, content: "x" }), call("c2", "create_page", { title: "Nueva" })],
+    [call("c3", "finish", { summary: "Ok." })],
+  ], agent({ write_root: ROOT }));
+  await advance(run(), w.env, 10_000_000);
+  const results = w.posts[1].input.map((i: any) => JSON.parse(i.output));
+  assert.equal(results[0].ok, false);
+  assert.match(results[0].error, /outside the project/);
+  assert.equal(results[1].ok, true);
+  assert.equal(w.rpcs.find((c) => c.name === "page_create_as").args.p_parent, ROOT);
+  assert.equal(w.rpcs.some((c) => c.name === "page_append_as"), false);
+});
+
+test("a wrong key or no credit ends the run with OpenAI's words", async () => {
+  const w = world([]);
+  w.env.openai = async () => { throw new OpenAIError("You exceeded your current quota.", 401); };
+  await advance(run(), w.env, 10_000_000);
+  assert.equal(w.saves.at(-1).status, "failed");
+  assert.match(w.saves.at(-1).error, /quota/);
+});
+
+test("a model that refuses the reasoning setting is asked again without it", async () => {
+  const w = world([[call("c1", "finish", { summary: "Ok." })]]);
+  const post = w.env.openai;
+  let refused = false;
+  w.env.openai = async (method, path, body: any) => {
+    if (method === "POST" && body.reasoning && !refused) { refused = true; throw new OpenAIError("Unsupported parameter: 'reasoning.summary'", 400); }
+    return post(method, path, body);
+  };
+  const r = run();
+  await advance(r, w.env, 10_000_000);
+  assert.equal(r.state.plain, true);
+  assert.equal(w.saves.at(-1).status, "done");
+});
+
+test("time runs out: the run is let go for the next wake", async () => {
+  const w = world([]);
+  w.env.openai = async (method) => method === "POST" ? { id: "resp1", status: "queued" } : { id: "resp1", status: "in_progress" };
+  const r = run();
+  await advance(r, w.env, 1_000_000 + 60_000);
+  assert.equal(w.saves.at(-1).lease_until, null);
+  assert.equal(w.saves.at(-1).status, undefined);
+  assert.equal(r.state.response_id, "resp1");
+});
+
+test("tools: reading always; writing only when allowed; the web when allowed", () => {
+  const names = (a: Agent) => declarations(a).map((t: any) => t.name ?? t.type);
+  assert.ok(names(agent()).includes("create_page"));
+  assert.ok(names(agent()).includes("web_search"));
+  assert.ok(!names(agent({ can_write: false })).includes("create_page"));
+  assert.ok(!names(agent({ web: false })).includes("web_search"));
+});
+
+test("instructions name the project and the person's day", () => {
+  const text = instructions(agent({ write_root: ROOT, memory: ["Le gustan los capítulos cortos"] }), run({ request: "Solo el capítulo 3" }), "Libro", new Date("2026-12-20T08:00:00Z"));
+  assert.match(text, /only inside the project “Libro”/);
+  assert.match(text, /Solo el capítulo 3/);
+  assert.match(text, /1\. Le gustan los capítulos cortos/);
+  assert.match(localNow("Europe/Madrid", new Date("2026-12-20T08:00:00Z")), /Sunday, 20 December 2026.*09:00/);
+  assert.match(localNow("Not/AZone", new Date("2026-12-20T08:00:00Z")), /UTC/);
+});

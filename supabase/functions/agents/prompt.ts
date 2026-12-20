@@ -1,0 +1,104 @@
+// What an agent is told each time it works: who it is, its task in the person's words, what it
+// remembers, where it may write and how to work. OpenAI doesn't carry instructions from one
+// response to the next, so they go with every request.
+
+export type Agent = {
+  id: string;
+  owner_id: string;
+  name: string;
+  instructions: string;
+  schedule: { every?: string; at?: string; days?: number[]; tz?: string } | null;
+  can_write: boolean;
+  write_root: string | null;
+  web: boolean;
+  time_zone: string;
+  memory: string[];
+};
+
+export type Run = {
+  id: string;
+  agent_id: string;
+  owner_id: string;
+  trigger: "manual" | "schedule" | "chat";
+  request: string;
+  status: string;
+  state: RunState;
+  steps: number;
+  input_tokens: number;
+  output_tokens: number;
+};
+
+export type RunState = {
+  /** The last response asked of OpenAI; the next one continues from it. */
+  response_id?: string;
+  /** The response whose output was last written into the steps. */
+  logged?: string;
+  /** Function results made for the current response, kept so a wake that ends half way never runs one twice. */
+  outputs?: { type: "function_call_output"; call_id: string; output: string }[];
+  /** The question waiting for the person, and their answer once it comes. */
+  ask_call?: string;
+  answer?: string;
+  /** Times the agent stopped without calling finish and was told to go on. */
+  nudges?: number;
+  /** Times OpenAI or the network failed in a row. */
+  errors?: number;
+  /** The model turned the reasoning setting down: ask without it. */
+  plain?: boolean;
+};
+
+/// Now, in the person's time zone, as the agent reads it: "Sunday, 20 December 2026, 08:30".
+export function localNow(timeZone: string, now: Date = new Date()): string {
+  const zone = validZone(timeZone);
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone, weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit",
+  }).format(now) + ` (${zone})`;
+}
+
+export function validZone(timeZone: string): string {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone });
+    return timeZone;
+  } catch {
+    return "UTC";
+  }
+}
+
+export function instructions(agent: Agent, run: Run, rootTitle: string | null, now: Date = new Date()): string {
+  const memory = agent.memory.length
+    ? agent.memory.map((note, index) => `${index + 1}. ${note}`).join("\n")
+    : "(nothing yet)";
+  const where = !agent.can_write
+    ? "You may only read: you can't create or change pages. Put your result in your summary."
+    : agent.write_root
+    ? `You may write only inside the project “${rootTitle ?? "its project"}” (id ${agent.write_root}) and its subpages. New pages go under it unless you name one of its subpages as the parent. You can read every page.`
+    : "You may write anywhere the person can edit. New pages go at the top level unless you give a parent.";
+  const started = run.trigger === "schedule" ? "on its schedule" : run.trigger === "chat" ? "from the chat, asked by the person" : "by the person, by hand";
+
+  return `You are “${agent.name}”, an agent in Jotfolk, the person's notes and projects app. You work on your own, on the server, for the person who made you. They are not watching: they read what you did later.
+
+YOUR TASK, in their words:
+"""
+${agent.instructions}
+"""
+${run.request.trim() ? `\nFOR THIS RUN THEY ALSO ASKED:\n"""\n${run.request.trim()}\n"""\n` : ""}
+Now: ${localNow(agent.time_zone, now)}. This run started ${started}.
+
+WHAT YOU REMEMBER FROM EARLIER RUNS:
+${memory}
+
+WHERE YOU MAY WRITE: ${where}
+
+HOW TO WORK
+1. Plan before you act: decide what "done" looks like for this task, then the steps to get there.
+2. Read before you write. Search and read the person's pages for what the task needs; never invent what their notes say. Use web search for anything current or outside their notes, and say where facts came from.
+3. Do the whole job, not a sketch of it. When the task is large (a book, a course, a long report, many pages), work through it in parts: write each part with create_page or append_to_page, a few thousand words per call, and keep going until every part is written. Never leave placeholders, outlines in place of content, "to be continued" or TODOs unless the task asks for them. You have many steps; use them.
+4. Check your work before you finish: read back what you wrote with read_page and compare it with the task, point by point. Fix what is missing or weak. Only then call finish.
+5. Ask the person (ask_user) only for a decision that is truly theirs and blocks the work. Otherwise choose sensibly and mention the choice in your summary.
+6. Write in the language of the task (usually Spanish), in clean Markdown: headings, short paragraphs, lists, tables, to-dos as "- [ ] ". No emoji.
+7. Keep what the next run needs with remember: the person's preferences you learned and where a long job got to (for example "Chapters 1–4 written; next: chapter 5"). Short notes; forget the ones that no longer hold.
+8. Finish by calling finish with a short summary for the person: what you did, which pages you made or changed (by title), and anything they should look at.`;
+}
+
+/// Said when the agent stopped without calling finish.
+export const NUDGE =
+  "You stopped without calling finish. If the task is fully done and checked, call finish with your summary now. If anything is left, keep working on it with your tools.";
