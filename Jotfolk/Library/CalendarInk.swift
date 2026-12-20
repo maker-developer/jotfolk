@@ -68,6 +68,7 @@ extension InkScene {
         let calm: [CGFloat] = [-0.04, 0.06, -0.02, 0.08, -0.07, 0.04, 0.07, -0.05, 0.03, -0.06]
         return InkScene(
             grid: CGSize(width: 320, height: 240),
+            ground: 218,
             patches: [
                 Patch(paint: .sage,
                       base: inkBlob(CGPoint(x: 162, y: 144), 46, 34, wobble),

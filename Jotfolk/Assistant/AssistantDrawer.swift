@@ -195,7 +195,8 @@ struct AssistantDrawer: View {
     private var list: some View {
         let groups = ConversationGroups.make(assistant.conversations, query: query)
         if assistant.conversations.isEmpty {
-            empty("No conversations yet", detail: "Your conversations stay on this device.")
+            EmptyScreen(scene: .chat, width: 240, title: "No conversations yet",
+                        detail: "Your conversations stay on this device.")
         } else if groups.isEmpty {
             empty("No Results", detail: "Try other words.", art: true)
         } else {

@@ -16,6 +16,8 @@ struct InkScene: Sendable {
     }
 
     let grid: CGSize
+    /// Where the ground runs, on the grid: empty screens line their pictures up by it.
+    var ground: CGFloat = 0
     let patches: [Patch]
     let lines: Path
     /// Lines drawn in short dashes, like writing only begun.
@@ -70,23 +72,9 @@ struct NoResultsInk: View {
     }
 }
 
-/// Before the first page: a desk with an open notebook, a pencil, a mug and a plant.
-struct EmptyPagesInk: View {
-    var width: CGFloat = 260
-
-    var body: some View {
-        InkSceneView(scene: .desk, width: width)
-    }
-}
-
-/// Home before the first page: a pile of books with reading glasses on top and a clock on the wall.
-struct EmptyHomeInk: View {
-    var width: CGFloat = 240
-
-    var body: some View {
-        InkSceneView(scene: .study, width: width)
-    }
-}
+// Before the first page, on Projects: a desk with an open notebook, a pencil, a mug and a
+// plant (`desk`). Home before the first page: a pile of books with reading glasses on top and
+// a clock on the wall (`study`). Both shown through `EmptyScreen`.
 
 // MARK: - The pictures
 
@@ -361,6 +349,7 @@ extension InkScene {
 
         return InkScene(
             grid: CGSize(width: 480, height: 320),
+            ground: 262,
             patches: [
                 Patch(paint: .sky, base: {
                     var base = Path()
@@ -636,6 +625,7 @@ extension InkScene {
 
         return InkScene(
             grid: CGSize(width: 400, height: 280),
+            ground: 230,
             patches: [
                 Patch(paint: .peach, base: {
                     var base = Path()

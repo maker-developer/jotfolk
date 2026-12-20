@@ -329,31 +329,9 @@ struct CalendarEmptyState: View {
     let newTask: () -> Void
 
     var body: some View {
-        VStack(spacing: Theme.Space.s) {
-            CalendarInk(width: 240)
-                .padding(.bottom, Theme.Space.xs)
-            Text("Nothing due")
-                .font(.jfHeading3)
-                .foregroundStyle(Theme.ink)
-            Text("Give a to-do a date from the ⋯ menu while you write, and it shows up here.")
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 300)
-            Button(action: newTask) {
-                Text("New Task")
-                    .font(.jfBody.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .padding(.horizontal, Theme.Space.l + Theme.Space.xs)
-                    .frame(height: Theme.Control.touch)
-                    .background(Theme.paper, in: .capsule)
-            }
-            .buttonStyle(.pressable)
-            .padding(.top, Theme.Space.m)
+        EmptyScreen(scene: .day, width: 240, title: "Nothing due",
+                    detail: "Give a to-do a date from the ⋯ menu while you write, and it shows up here.") {
+            EmptyScreenButton("New Task", action: newTask)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, Theme.Space.xl)
-        .padding(.vertical, Theme.Space.xxl)
-        .jfArrival(0)
     }
 }

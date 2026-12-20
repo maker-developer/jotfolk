@@ -115,6 +115,12 @@ struct ProjectsView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.page)
         .pullToSync()
+        // Laid over the list, so the picture sits where the other tabs' do.
+        .overlay {
+            if query.isEmpty && rootPages.isEmpty && sharedPages.isEmpty {
+                ProjectsEmptyState { createPage(parent: nil) }
+            }
+        }
         .navigationTitle("Projects")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.large)
@@ -185,13 +191,7 @@ struct ProjectsView: View {
             .listSectionSeparator(.hidden)
         }
 
-        if rootPages.isEmpty && sharedPages.isEmpty {
-            Section {
-                ProjectsEmptyState { createPage(parent: nil) }
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
-        } else if !rootPages.isEmpty {
+        if !rootPages.isEmpty {
             Section {
                 ProjectsTree(pages: rootPages, actions: actions, sort: sort, arrival: favoritePages.count)
             } header: {

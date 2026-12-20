@@ -121,11 +121,7 @@ struct AssistantPanel: View {
                         }
                         .frame(maxWidth: .infinity)
                         .containerRelativeFrame(.vertical, alignment: .center) { length, _ in length * 0.82 }
-                        // The sample shows what the assistant does until there are real
-                        // conversations to come back to.
-                        if assistant.conversations.isEmpty {
-                            ExampleConversation()
-                        } else if style == .panel {
+                        if style == .panel, !assistant.conversations.isEmpty {
                             // Full screen, the list of chats is one step back.
                             recentConversations
                         }
@@ -3218,66 +3214,6 @@ private struct JotGreeting: View {
         .multilineTextAlignment(.leading)
         .frame(maxWidth: ChatInk.readingWidth, alignment: .leading)
         .animation(Theme.Motion.standard, value: mood)
-    }
-}
-
-/// What a conversation with Jot looks like, shown until the first message. Written in Spanish,
-/// like the sample pages.
-private struct ExampleConversation: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.l) {
-            // A plain gray heading, as every other section in the app writes its own.
-            Text("Example")
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
-            PersonBubble(text: "Ponme repasar Krebs el jueves a las 9")
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                ChangeCard(change: Self.sampleTask, isSample: true)
-                JotText(text: "Listo. Lo puse en **Mi semana** con aviso a las 9:00.")
-            }
-            VStack(alignment: .trailing, spacing: Theme.Space.xs) {
-                SentAttachments(attachments: [AssistantModel.Attachment(id: UUID(), name: "Tema 5 · Fisiología renal", kind: .pdf, pages: 42)])
-                PersonBubble(text: "Hazme una guía de estudio")
-            }
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                ChangeCard(change: Self.sampleGuide, isSample: true)
-                JotText(text: "Leí las 42 páginas. La guía tiene **6 apartados**, los términos clave en negrita y **12 preguntas** para repasar, con la página del PDF en cada idea.")
-            }
-            PersonBubble(text: "Anota el examen de Anatomía el 3 de febrero")
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                ChangeCard(change: Self.sampleRow, isSample: true)
-                JotText(text: "Añadido a **Exámenes** con estado *Pendiente*.")
-            }
-        }
-        .opacity(0.85)
-        .accessibilityElement(children: .combine)
-    }
-
-    private static let sampleRow: AssistantChange = {
-        var edit = DatabaseEdit()
-        edit.addedRows = [UUID()]
-        return AssistantChange(kind: .editedDatabase, pageID: UUID(), pageTitle: "Exámenes", database: edit)
-    }()
-
-    private static let sampleGuide = AssistantChange(
-        kind: .createdPage,
-        pageID: UUID(),
-        pageTitle: "Guía · Fisiología renal",
-        detail: "38"
-    )
-
-    private static var sampleTask: AssistantChange {
-        let today = DueDay.today()
-        // The coming Thursday (weekday 5), or a week from today if today is Thursday.
-        let thursday = RepeatRule.weekly(weekday: 5).first(onOrAfter: today.adding(days: 1))
-        return AssistantChange(
-            kind: .addedTask,
-            pageID: UUID(),
-            pageTitle: "Mi semana",
-            detail: "Repasar Krebs",
-            due: thursday,
-            reminder: ReminderTime(hour: 9)
-        )
     }
 }
 

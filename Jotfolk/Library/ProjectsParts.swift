@@ -464,33 +464,27 @@ struct ProjectsEmptyState: View {
     let newPage: () -> Void
 
     var body: some View {
-        VStack(spacing: Theme.Space.s) {
-            EmptyPagesInk(width: 260)
-                .padding(.bottom, Theme.Space.xs)
-            Text("Nothing here yet")
-                .font(.jfHeading3)
-                .foregroundStyle(Theme.ink)
-            Text("Start with a new project.")
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
-            NewProjectButton(action: newPage)
-                .padding(.top, Theme.Space.m)
+        EmptyScreen(scene: .desk, width: 260, title: "Nothing here yet", detail: "Start with a new project.") {
+            EmptyScreenButton("New Project", action: newPage)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, Theme.Space.xxl)
-        .jfArrival(0)
     }
 }
 
-/// "New Project" with its +, in a capsule of Liquid Glass: how an empty screen starts one.
-struct NewProjectButton: View {
+/// A + and what it starts, in a capsule of Liquid Glass: how an empty screen begins.
+struct EmptyScreenButton: View {
+    let title: LocalizedStringKey
     let action: () -> Void
+
+    init(_ title: LocalizedStringKey, action: @escaping () -> Void) {
+        self.title = title
+        self.action = action
+    }
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: Theme.Space.s) {
                 GlyphIcon(.plus, size: 20, weight: GlyphStroke.control)
-                Text("New Project")
+                Text(title)
                     .font(.jfBody.weight(.semibold))
             }
             .foregroundStyle(Theme.ink)

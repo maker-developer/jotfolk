@@ -79,9 +79,6 @@ struct HomeView: View {
                         .jfArrival(0)
                 }
 
-                if documents.isEmpty {
-                    emptyState
-                }
 
                 if glance.total > 0 || !glance.items.isEmpty {
                     todaySection(glance)
@@ -102,6 +99,11 @@ struct HomeView: View {
         }
         .pullToSync()
         .scrollIndicators(.hidden)
+        .overlay {
+            if documents.isEmpty && glance.total == 0 && glance.items.isEmpty {
+                emptyState
+            }
+        }
         .background(Theme.page)
         .navigationTitle("Home")
         #if os(iOS)
@@ -385,23 +387,12 @@ struct HomeView: View {
         appModel.open(page)
     }
 
-    /// Before the first project: a pile of books in ink and watercolor, and the glass + that starts one.
+    /// Before the first project: a pile of books in ink and watercolor, and the glass + that
+    /// starts one, laid over the screen where the other tabs keep their pictures.
     private var emptyState: some View {
-        VStack(spacing: Theme.Space.s) {
-            EmptyHomeInk(width: 240)
-                .padding(.bottom, Theme.Space.xs)
-            Text("Nothing here yet")
-                .font(.jfHeading3)
-                .foregroundStyle(Theme.ink)
-            Text("Start with a new project.")
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
-            NewProjectButton { appModel.newPageRequest += 1 }
-                .padding(.top, Theme.Space.m)
+        EmptyScreen(scene: .study, width: 240, title: "Nothing here yet", detail: "Start with a new project.") {
+            EmptyScreenButton("New Project") { appModel.newPageRequest += 1 }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, Theme.Space.xl)
-        .jfArrival(2)
     }
 
     // MARK: - Page actions
