@@ -132,7 +132,7 @@ struct HomeView: View {
                 .accessibilityValue(Text("\(NotificationBadge.count(todos: openTodos))"))
                 // On iPhone the + lives in the tab bar; iPad and Mac keep it here.
                 if !appModel.usesTabs {
-                    InkPlusButton(title: "New Page") {
+                    InkPlusButton(title: "New Project") {
                         appModel.newPageRequest += 1
                     }
                 }
@@ -385,7 +385,7 @@ struct HomeView: View {
         appModel.open(page)
     }
 
-    /// Before the first page: a pile of books in ink and watercolor, and a quiet button that starts one.
+    /// Before the first project: a pile of books in ink and watercolor, and the glass + that starts one.
     private var emptyState: some View {
         VStack(spacing: Theme.Space.s) {
             EmptyHomeInk(width: 240)
@@ -393,21 +393,11 @@ struct HomeView: View {
             Text("Nothing here yet")
                 .font(.jfHeading3)
                 .foregroundStyle(Theme.ink)
-            Text("Start with a new page.")
+            Text("Start with a new project.")
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
-            Button {
-                appModel.newPageRequest += 1
-            } label: {
-                Text("New Page")
-                    .font(.jfBody.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .padding(.horizontal, Theme.Space.l + Theme.Space.xs)
-                    .frame(height: Theme.Control.touch)
-                    .background(Theme.paper, in: .capsule)
-            }
-            .buttonStyle(.pressable)
-            .padding(.top, Theme.Space.m)
+            NewProjectButton { appModel.newPageRequest += 1 }
+                .padding(.top, Theme.Space.m)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, Theme.Space.xl)

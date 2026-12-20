@@ -10,9 +10,9 @@ import JotfolkDesign
 /// the white page, with no lines between them. Under the title, how many pages there are; the
 /// search field is always there and covers titles and text, with the words found set in ink.
 /// Favorites first, then every page as a tree whose subpages hang from fine ink guides, then
-/// what others shared, then the trash with how much is in it. The menu at the top orders the
-/// pages (by hand, by name or by last edit) and opens or folds every page at once. New pages
-/// come from the + in the tab bar. Tapping a page pushes it; a long press peeks at it with its
+/// what others shared. The menu at the top orders the pages (by hand, by name or by last edit),
+/// opens or folds every page at once and leads to the trash, with how much is in it. New
+/// projects come from the + in the tab bar. Tapping a page pushes it; a long press peeks at it with its
 /// menu, a swipe left trashes it, a swipe right adds it to Favorites, and in the manual order
 /// rows are dragged to reorder.
 ///
@@ -208,15 +208,6 @@ struct ProjectsView: View {
             }
             .listSectionSeparator(.hidden)
         }
-
-        Section {
-            ProjectsTrashRow(count: trashCount)
-                .tag(SidebarItem.trash)
-                .listRowBackground(Color.clear)
-                .listRowInsets(ProjectsRowMetrics.insets)
-                .listRowSeparator(.hidden)
-        }
-        .listSectionSeparator(.hidden)
     }
 
     // MARK: - Search
@@ -264,7 +255,7 @@ struct ProjectsView: View {
 
     // MARK: - Menu
 
-    /// The order of the pages, and every page opened or folded at once.
+    /// The order of the pages, every page opened or folded at once, and the trash.
     private var menu: some View {
         Menu {
             Picker(selection: $sort.animation(Theme.Motion.standard)) {
@@ -278,6 +269,18 @@ struct ProjectsView: View {
             Section {
                 Button { setAllOpen(true) } label: { Label("Expand All", glyph: .indent) }
                 Button { setAllOpen(false) } label: { Label("Collapse All", glyph: .list) }
+            }
+            Section {
+                Button {
+                    appModel.show(.trash)
+                } label: {
+                    Label {
+                        Text("Trash")
+                        if trashCount > 0 { Text("\(trashCount) pages") }
+                    } icon: {
+                        Glyph.trash.controlImage
+                    }
+                }
             }
         } label: {
             Label("More", glyph: .moreHorizontal)

@@ -179,7 +179,7 @@ public struct PageRepository {
 
     /// Deletes a page, its subpages and its content for good.
     public func deletePermanently(_ page: Page) {
-        context.delete(page)
+        purge([page])
     }
 
     // MARK: - Blank pages
@@ -226,17 +226,42 @@ public struct PageRepository {
 
     /// Deletes everything in the trash.
     public func emptyTrash() {
-        for page in trashedRoots() {
-            context.delete(page)
-        }
+        purge(trashedRoots())
     }
 
     /// Deletes pages that have been in the trash for more than `days` days.
     public func purgeTrash(olderThan days: Int, now: Date = .now) {
         let cutoff = now.addingTimeInterval(-Double(days) * 24 * 60 * 60)
-        for page in trashedRoots() where (page.trashedAt ?? now) < cutoff {
+        purge(trashedRoots().filter { ($0.trashedAt ?? now) < cutoff })
+    }
+
+    /// Deletes pages for good, with their subpages and blocks, outside undo.
+    ///
+    /// Deleting for good can't be undone anyway, and leaving it to undo crashes SwiftData: the
+    /// cascade removes subpages and blocks undo never took a snapshot of, and the undo group's
+    /// checkpoint then fails ("A snapshot should exist before creating a new snapshot for
+    /// undo"). So undo is off the context while each page goes, deepest first with its blocks,
+    /// and the change is saved at once.
+    private func purge(_ roots: [Page]) {
+        guard !roots.isEmpty else { return }
+        // What is pending (moving these pages to the trash, say) is saved first, then undo is
+        // taken off the context while the pages go, and given back, empty, after.
+        try? context.save()
+        let undo = context.undoManager
+        undo?.removeAllActions()
+        context.undoManager = nil
+        defer {
+            context.undoManager = undo
+        }
+        var pages: [Page] = []
+        for root in roots { forEachInSubtree(of: root) { pages.append($0) } }
+        for page in pages.reversed() where !page.isDeleted {
+            for block in page.blocks ?? [] where !block.isDeleted {
+                context.delete(block)
+            }
             context.delete(page)
         }
+        try? context.save()
     }
 
     // MARK: - Helpers

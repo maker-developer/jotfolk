@@ -42,7 +42,14 @@ final class AccountSpace {
         People.currentID = id
         let context = container.mainContext
         let name = defaults.string(forKey: AccountSpace.nameKey) ?? ""
+        #if DEBUG
+        // `-emptyLibrary`: no sample pages, to see the empty screens.
+        if !ProcessInfo.processInfo.arguments.contains("-emptyLibrary") {
+            SampleContent.seedIfNeeded(in: context, defaults: defaults, me: (id, name))
+        }
+        #else
         SampleContent.seedIfNeeded(in: context, defaults: defaults, me: (id, name))
+        #endif
         // Undo and redo for edits made in the app (registered after seeding, so the welcome
         // pages can't be undone away).
         context.undoManager = UndoManager()

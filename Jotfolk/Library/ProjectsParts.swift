@@ -456,41 +456,10 @@ struct PagePeek: View {
     }
 }
 
-// MARK: - Trash
-
-/// The trash, at the foot of the list, with how many pages wait in it.
-struct ProjectsTrashRow: View {
-    var count = 0
-
-    var body: some View {
-        HStack(spacing: Theme.Space.m) {
-            GlyphIcon(.trash, size: ProjectsRowMetrics.badge(depth: 0) * 0.72, weight: GlyphStroke.control)
-                .foregroundStyle(Theme.ink)
-                .frame(width: ProjectsRowMetrics.badge(depth: 0), height: ProjectsRowMetrics.badge(depth: 0))
-                .accessibilityHidden(true)
-            Text("Trash")
-                .font(.jfBody)
-                .foregroundStyle(Theme.ink)
-            Spacer(minLength: Theme.Space.s)
-            if count > 0 {
-                Text(count, format: .number)
-                    .font(.footnote.monospacedDigit())
-                    .foregroundStyle(Theme.graphite.opacity(0.8))
-                    .contentTransition(.numericText(value: Double(count)))
-            }
-            GlyphIcon(.chevronRight, size: 16, weight: GlyphStroke.control + 0.25)
-                .foregroundStyle(Theme.graphite.opacity(0.6))
-                .padding(.trailing, Theme.Space.s)
-        }
-        .frame(minHeight: 32)
-        .contentShape(.rect)
-    }
-}
-
 // MARK: - Empty
 
-/// Before the first page: the desk in ink and watercolor, a short note and a quiet way to start
-/// one. The + in the tab bar starts one too, so the button doesn't need to shout.
+/// Before the first project: the desk in ink and watercolor, a short note and a way to start
+/// one, a + in Liquid Glass. The + in the tab bar starts one too, so the button doesn't shout.
 struct ProjectsEmptyState: View {
     let newPage: () -> Void
 
@@ -501,22 +470,34 @@ struct ProjectsEmptyState: View {
             Text("Nothing here yet")
                 .font(.jfHeading3)
                 .foregroundStyle(Theme.ink)
-            Text("Start with a new page.")
+            Text("Start with a new project.")
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
-            Button(action: newPage) {
-                Text("New Page")
-                    .font(.jfBody.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                    .padding(.horizontal, Theme.Space.l + Theme.Space.xs)
-                    .frame(height: Theme.Control.touch)
-                    .background(Theme.paper, in: .capsule)
-            }
-            .buttonStyle(.pressable)
-            .padding(.top, Theme.Space.m)
+            NewProjectButton(action: newPage)
+                .padding(.top, Theme.Space.m)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, Theme.Space.xxl)
         .jfArrival(0)
+    }
+}
+
+/// "New Project" with its +, in a capsule of Liquid Glass: how an empty screen starts one.
+struct NewProjectButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Space.s) {
+                GlyphIcon(.plus, size: 20, weight: GlyphStroke.control)
+                Text("New Project")
+                    .font(.jfBody.weight(.semibold))
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, Theme.Space.s)
+            .frame(height: Theme.Control.touch)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
     }
 }

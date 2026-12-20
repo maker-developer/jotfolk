@@ -420,7 +420,7 @@ private struct AppTabs: View {
             Tab(value: AppTab.create, role: createRole) {
                 Color.clear
             } label: {
-                OutlineTabLabel("New Page", glyph: .plus)
+                OutlineTabLabel("New Project", glyph: .plus)
             }
         }
         // The bar tucks to the sides on scroll everywhere but the assistant: there the field

@@ -931,6 +931,16 @@
         }
       }
     },
+    "Start with a new project.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empieza con un proyecto nuevo."
+          }
+        }
+      }
+    },
     "Study": {
       "localizations": {
         "es": {
@@ -11255,6 +11265,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Página nueva «%@»"
+          }
+        }
+      }
+    },
+    "New Project “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevo proyecto «%@»"
           }
         }
       }

@@ -162,7 +162,7 @@ struct AppCommands: Commands {
         let appModel = focusedModel ?? spaces.current?.appModel
         let isOpen = appModel != nil
         CommandGroup(replacing: .newItem) {
-            Button("New Page") {
+            Button("New Project") {
                 appModel?.newPageRequest += 1
             }
             .keyboardShortcut("n", modifiers: .command)
