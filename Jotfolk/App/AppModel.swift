@@ -5,7 +5,7 @@ import JotfolkData
 /// What the sidebar has selected; drives the detail column on iPad and Mac.
 enum SidebarItem: Hashable {
     case home
-    case today
+    case calendar
     case trash
     case page(UUID)
 }
@@ -14,7 +14,7 @@ enum SidebarItem: Hashable {
 /// open tab.
 enum AppTab: Hashable {
     case home
-    case today
+    case calendar
     case pages
     case jot
     case create
@@ -76,7 +76,7 @@ final class AppModel {
 
     var tab: AppTab = .home
     var homePath: [Route] = []
-    var todayPath: [Route] = []
+    var calendarPath: [Route] = []
     var pagesPath: [Route] = []
     var jotPath: [Route] = []
     /// The assistant's drawer of conversations, behind the chat.
@@ -133,7 +133,7 @@ final class AppModel {
         if usesTabs {
             switch item {
             case .home: tab = .home
-            case .today: tab = .today
+            case .calendar: tab = .calendar
             case .trash: show(.trash)
             case .page(let id): show(.page(id))
             }
@@ -187,7 +187,7 @@ final class AppModel {
     /// Whether a page is still on screen, or in a navigation stack to go back to.
     func isShowing(pageID id: UUID) -> Bool {
         if usesTabs {
-            return [homePath, todayPath, pagesPath, jotPath].contains { $0.contains(.page(id)) }
+            return [homePath, calendarPath, pagesPath, jotPath].contains { $0.contains(.page(id)) }
         }
         return selection == .page(id)
     }
@@ -197,7 +197,7 @@ final class AppModel {
             if case .page(let id) = route { ids.contains(id) } else { false }
         }
         if let index = homePath.firstIndex(where: isGone) { homePath.removeSubrange(index...) }
-        if let index = todayPath.firstIndex(where: isGone) { todayPath.removeSubrange(index...) }
+        if let index = calendarPath.firstIndex(where: isGone) { calendarPath.removeSubrange(index...) }
         if let index = pagesPath.firstIndex(where: isGone) { pagesPath.removeSubrange(index...) }
         if let index = jotPath.firstIndex(where: isGone) { jotPath.removeSubrange(index...) }
         backStack.removeAll(where: isGoneItem(ids))
@@ -230,7 +230,7 @@ final class AppModel {
         get {
             switch tab {
             case .home: homePath
-            case .today: todayPath
+            case .calendar: calendarPath
             case .pages: pagesPath
             case .jot: jotPath
             case .create: []
@@ -239,7 +239,7 @@ final class AppModel {
         set {
             switch tab {
             case .home: homePath = newValue
-            case .today: todayPath = newValue
+            case .calendar: calendarPath = newValue
             case .pages: pagesPath = newValue
             case .jot: jotPath = newValue
             case .create: break

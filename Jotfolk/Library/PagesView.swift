@@ -88,7 +88,7 @@ struct PagesView: View {
             switch item {
             case .page(let id): appModel.show(.page(id))
             case .trash: appModel.show(.trash)
-            case .home, .today, nil: break
+            case .home, .calendar, nil: break
             }
         })
     }

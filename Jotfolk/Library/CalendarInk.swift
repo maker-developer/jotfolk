@@ -3,7 +3,7 @@ import JotfolkDesign
 
 /// Today with nothing due: a desk calendar with its day ticked off, a sun coming up and a
 /// sprig by the ground, in the same ink and watercolor as the other quiet pictures (`InkScene`).
-struct TodayInk: View {
+struct CalendarInk: View {
     var width: CGFloat = 240
 
     var body: some View {

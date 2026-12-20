@@ -16,7 +16,7 @@ import JotfolkDesign
 /// Tapping a task opens its page; swiping left postpones it by a day, swiping right checks it
 /// off; a long press shows the task larger, with every way to move it. Overdue tasks can all
 /// come to today at once.
-struct TodayView: View {
+struct CalendarView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
@@ -130,7 +130,7 @@ struct TodayView: View {
                         assignedRow(item, arrival: index)
                     }
                 } header: {
-                    TodaySectionHeader("Assigned to You", count: assigned.count)
+                    CalendarSectionHeader("Assigned to You", count: assigned.count)
                 }
                 .listSectionSeparator(.hidden)
             }
@@ -158,11 +158,11 @@ struct TodayView: View {
         .pullToSync()
         .overlay {
             if shown.isEmpty && visibleAssigned.isEmpty {
-                TodayEmptyState { newTask = .todo(withReminder: false) }
+                CalendarEmptyState { newTask = .todo(withReminder: false) }
             }
         }
         .animation(Theme.Motion.quick, value: all.map(\.id))
-        .navigationTitle("Today")
+        .navigationTitle("Calendar")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.large)
         #endif
@@ -211,7 +211,7 @@ struct TodayView: View {
             .onTapGesture { appModel.open(item.row) }
             .jfArrival(arrival)
             .listRowBackground(Color.clear)
-            .listRowInsets(TodayRowMetrics.insets)
+            .listRowInsets(CalendarRowMetrics.insets)
             .listRowSeparator(.hidden)
             .contextMenu {
                 Button { appModel.open(item.row) } label: { Label("Open", glyph: .fileText) }
@@ -222,7 +222,7 @@ struct TodayView: View {
 
     private func row(_ item: Item, in bucket: Bucket, arrival: Int) -> some View {
         let showsDay = bucket == .overdue || bucket == .later
-        return TodayTaskRow(
+        return CalendarTaskRow(
             block: item.block,
             page: item.page,
             due: item.due,
@@ -233,7 +233,7 @@ struct TodayView: View {
         .onTapGesture { open(item) }
         .jfArrival(arrival)
         .listRowBackground(Color.clear)
-        .listRowInsets(TodayRowMetrics.insets)
+        .listRowInsets(CalendarRowMetrics.insets)
         .listRowSeparator(.hidden)
         .swipeActions(edge: .trailing) {
             if !item.block.isChecked {
@@ -283,24 +283,24 @@ struct TodayView: View {
     private func header(for group: DayGroup, tally: (done: Int, total: Int)) -> some View {
         switch group.bucket {
         case .overdue:
-            TodaySectionHeader("Overdue", count: group.items.count, tint: Theme.overdue) {
+            CalendarSectionHeader("Overdue", count: group.items.count, tint: Theme.overdue) {
                 Button("Move to Today") { moveToToday(group.items) }
                     .font(.jfSecondary.weight(.medium))
                     .foregroundStyle(Theme.accent)
                     .buttonStyle(.borderless)
             }
         case .day(0):
-            TodaySectionHeader("Today") {
+            CalendarSectionHeader("Today") {
                 if tally.total > 0 {
                     DayTally(done: tally.done, total: tally.total)
                 }
             }
         case .day(1):
-            TodaySectionHeader("Tomorrow", count: group.items.count)
+            CalendarSectionHeader("Tomorrow", count: group.items.count)
         case .day(let offset):
-            TodaySectionHeader(Text(today.adding(days: offset).date(), format: .dateTime.weekday(.wide).day()), count: group.items.count)
+            CalendarSectionHeader(Text(today.adding(days: offset).date(), format: .dateTime.weekday(.wide).day()), count: group.items.count)
         case .later:
-            TodaySectionHeader("Later", count: group.items.count)
+            CalendarSectionHeader("Later", count: group.items.count)
         }
     }
 

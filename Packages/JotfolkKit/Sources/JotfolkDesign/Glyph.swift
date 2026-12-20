@@ -2,6 +2,7 @@
 
 /// Glyphfolk icons bundled with the app (outline style, drawn on a 24 x 24 grid).
 public enum Glyph: String, CaseIterable, Sendable {
+    case alarm = "alarm"
     case archive = "archive"
     case arrowDown = "arrow-down"
     case arrowRight = "arrow-right"
@@ -170,6 +171,7 @@ public enum Glyph: String, CaseIterable, Sendable {
     /// The icon's outline as a drawing program on the 24 x 24 grid. See `GlyphOutline`.
     var program: String {
         switch self {
+        case .alarm: "E 12 13 7.5 7.5 M 12 9.5 L 12 13 L 14.5 14.5 M 4 5.5 L 6.5 3.5 M 20 5.5 L 17.5 3.5 M 6.5 19.5 L 5 21 M 17.5 19.5 L 19 21"
         case .archive: "R 3 4 18 5 1.5 M 5 9 L 5 18.5 C 5 19.328 5.672 20 6.5 20 L 17.5 20 C 18.328 20 19 19.328 19 18.5 L 19 9 M 10 13 L 14 13"
         case .arrowDown: "M 12 4 L 12 20 M 6 14 L 12 20 L 18 14"
         case .arrowRight: "M 4 12 L 20 12 M 14 6 L 20 12 L 14 18"

@@ -11029,12 +11029,12 @@
         }
       }
     },
-    "Usual time, alarms, Today": {
+    "Usual time, alarms, Calendar": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hora habitual, alarmas, Hoy"
+            "value": "Hora habitual, alarmas, Calendario"
           }
         }
       }
@@ -11089,12 +11089,12 @@
         }
       }
     },
-    "When Jotfolk reminds you, and what Today keeps.": {
+    "When Jotfolk reminds you, and what Calendar keeps.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuándo te avisa Jotfolk y qué guarda Hoy."
+            "value": "Cuándo te avisa Jotfolk y qué guarda Calendario."
           }
         }
       }
@@ -12489,12 +12489,12 @@
         }
       }
     },
-    "%lld more in Today": {
+    "%lld more in Calendar": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld más en Hoy"
+            "value": "%lld más en Calendario"
           }
         }
       }

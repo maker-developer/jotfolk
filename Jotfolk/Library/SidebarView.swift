@@ -78,7 +78,7 @@ struct SidebarView: View {
                 switch item {
                 case .page(let id): appModel.show(.page(id))
                 case .trash: appModel.show(.trash)
-                case .home, .today, nil: break
+                case .home, .calendar, nil: break
                 }
             })
         }
@@ -147,13 +147,13 @@ struct SidebarView: View {
                         }
                         .tag(SidebarItem.home)
                         Label {
-                            Text("Today")
+                            Text("Calendar")
                         } icon: {
-                            SidebarInkIcon(paint: .sage, isOpen: appModel.selection == .today) {
+                            SidebarInkIcon(paint: .sage, isOpen: appModel.selection == .calendar) {
                                 GlyphIcon(.calendarCheck, size: Theme.Icon.m)
                             }
                         }
-                        .tag(SidebarItem.today)
+                        .tag(SidebarItem.calendar)
                         // Jot opens beside whatever is selected, so it doesn't take the selection.
                         Button {
                             withAnimation(Theme.Motion.standard) { appModel.toggleJot() }

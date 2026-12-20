@@ -40,9 +40,6 @@ struct RootView: View {
         // Icons and bar buttons are ink, like the line drawings they are; blue is kept for
         // what says "on" or "go": switches and the prominent buttons, which ask for it.
         .tint(Theme.ink)
-        #if os(iOS)
-        .toggleStyle(AccentSwitchStyle())
-        #endif
         .environment(\.calendar, weekStart.applied(to: .current))
         // ⌘K: jump anywhere (Mac and iPad with a keyboard).
         .overlay {
@@ -157,7 +154,7 @@ struct RootView: View {
             // screenshots of the whole app.
             if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count {
                 switch arguments[index + 1] {
-                case "today": appModel.tab = .today
+                case "calendar", "today": appModel.tab = .calendar
                 case "pages": appModel.tab = .pages
                 case "jot": appModel.tab = .jot
                 default: break
@@ -291,8 +288,8 @@ private struct AppSplitView: View {
                     switch appModel.selection {
                     case .home, nil:
                         HomeView()
-                    case .today:
-                        TodayView()
+                    case .calendar:
+                        CalendarView()
                     case .trash:
                         TrashView()
                     case .page(let id):
@@ -346,7 +343,7 @@ private struct AppSplitView: View {
 // MARK: - iPhone
 
 #if os(iOS)
-/// The bar along the bottom: Home, Today, Pages and Jot together, and + (a new page)
+/// The bar along the bottom: Home, Calendar, Pages and Jot together, and + (a new page)
 /// apart at its end. Each place has its own stack. The icons are open line drawings, the same
 /// family and weight as the chat's, in outline even when open.
 private struct AppTabs: View {
@@ -384,12 +381,12 @@ private struct AppTabs: View {
                     .accessibilityLabel(Text("Home"))
             }
 
-            Tab(value: AppTab.today) {
-                NavigationStack(path: $appModel.todayPath) {
-                    TodayView().withRoutes()
+            Tab(value: AppTab.calendar) {
+                NavigationStack(path: $appModel.calendarPath) {
+                    CalendarView().withRoutes()
                 }
             } label: {
-                OutlineTabLabel("Today", glyph: .calendar)
+                OutlineTabLabel("Calendar", glyph: .calendar)
             }
 
             Tab(value: AppTab.pages) {
@@ -434,15 +431,6 @@ private struct AppTabs: View {
         }
         // A light tap in the hand as + opens its sheet.
         .jfFeedback(.jfSelect, trigger: appModel.isCreating) { _, isOpen in isOpen }
-    }
-}
-
-/// A switch that stays blue when on, under the app's ink tint.
-struct AccentSwitchStyle: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Toggle(configuration)
-            .toggleStyle(.switch)
-            .tint(Theme.accent)
     }
 }
 

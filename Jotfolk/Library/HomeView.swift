@@ -255,7 +255,7 @@ struct HomeView: View {
 
     private func todaySection(_ glance: (items: [GlanceItem], more: Int, done: Int, total: Int)) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            HomeSectionTitle("Today", action: { appModel.go(to: .today) }) {
+            HomeSectionTitle("Today", action: { appModel.go(to: .calendar) }) {
                 if glance.total > 0 {
                     DayTally(done: glance.done, total: glance.total)
                 }
@@ -275,11 +275,11 @@ struct HomeView: View {
                     }
                 }
                 if glance.more > 0 {
-                    Button { appModel.go(to: .today) } label: {
-                        Text("\(glance.more) more in Today")
+                    Button { appModel.go(to: .calendar) } label: {
+                        Text("\(glance.more) more in Calendar")
                             .font(.jfSecondary)
                             .foregroundStyle(Theme.graphite)
-                            .padding(.leading, TodayRowMetrics.lead + Theme.Space.m)
+                            .padding(.leading, CalendarRowMetrics.lead + Theme.Space.m)
                             .padding(.vertical, Theme.Space.xs)
                             .contentShape(.rect)
                     }
@@ -292,7 +292,7 @@ struct HomeView: View {
     }
 
     private func glanceRow(_ item: GlanceItem) -> some View {
-        TodayTaskRow(
+        CalendarTaskRow(
             block: item.block,
             page: item.page,
             due: item.due,

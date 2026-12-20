@@ -355,6 +355,7 @@ struct PropertyValueEditor: View {
                     Text("End Date")
                 }
                 .font(.jfSecondary)
+                .tint(Theme.accent)
                 if let end = value.dateEnd {
                     DatePicker(
                         "Ends",

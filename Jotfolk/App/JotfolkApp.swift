@@ -196,7 +196,7 @@ struct AppCommands: Commands {
             Button("Home") { appModel?.go(to: .home) }
                 .keyboardShortcut("1", modifiers: .command)
                 .disabled(!isOpen)
-            Button("Today") { appModel?.go(to: .today) }
+            Button("Calendar") { appModel?.go(to: .calendar) }
                 .keyboardShortcut("2", modifiers: .command)
                 .disabled(!isOpen)
             Button("Assistant") { appModel?.toggleJot() }

@@ -91,6 +91,7 @@ struct PageLinkPicker: View {
                     Toggle(isOn: $remind) {
                         Label { Text("Remind Me at \(ReminderFormat.label(for: AccountPreferences.current.reminderTime))") } icon: { GlyphIcon(.bellClassic, size: Theme.Icon.m) }
                     }
+                    .tint(Theme.accent)
                 }
             } header: {
                 Text("Date")

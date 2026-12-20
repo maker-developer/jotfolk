@@ -2,13 +2,13 @@ import SwiftUI
 import JotfolkData
 import JotfolkDesign
 
-/// The to-do checkbox: a rounded square that fills with the accent, and a check drawn into it
+/// The to-do checkbox: a rounded square that fills with ink, and a check drawn into it
 /// with a pen stroke when the task is done.
 struct Checkbox: View {
     let isChecked: Bool
 
     @State private var progress: CGFloat
-    /// A ring of the accent that spreads out and fades when the task is checked.
+    /// A ring of ink that spreads out and fades when the task is checked.
     @State private var ripple: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -21,19 +21,19 @@ struct Checkbox: View {
         let fill = min(1, progress * 2.2)
         ZStack {
             RoundedRectangle(cornerRadius: Theme.Radius.tag)
-                .stroke(Theme.accent, lineWidth: 1.5)
+                .stroke(Theme.ink, lineWidth: 1.5)
                 .scaleEffect(1 + ripple * 0.9)
                 .opacity(0.4 * (1 - ripple))
                 .allowsHitTesting(false)
             RoundedRectangle(cornerRadius: Theme.Radius.small)
-                .fill(Theme.accent)
+                .fill(Theme.ink)
                 .scaleEffect(0.55 + 0.45 * fill)
                 .opacity(fill)
             RoundedRectangle(cornerRadius: Theme.Radius.small)
-                .strokeBorder(isChecked ? Theme.accent : Theme.graphite, lineWidth: 1.5)
+                .strokeBorder(isChecked ? Theme.ink : Theme.ink2, lineWidth: 1.5)
             HandCheck()
                 .trim(from: 0, to: max(0, (progress - 0.25) / 0.75))
-                .stroke(Theme.onAccent, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                .stroke(Theme.page, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
                 .padding(3.5)
         }
         .frame(width: 18, height: 18)

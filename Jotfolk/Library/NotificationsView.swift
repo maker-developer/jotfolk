@@ -206,7 +206,7 @@ struct NotificationsView: View {
                     Button { open(entry.page) } label: {
                         NoticeRow(
                             icon: NoticeIcon(.symbol(ReminderFormat.symbol(for: entry.block))),
-                            title: TodayTaskRow.text(of: entry.block),
+                            title: CalendarTaskRow.text(of: entry.block),
                             subtitle: entry.page.displayTitle,
                             when: DueFormat.label(for: entry.day, today: today),
                             time: ReminderFormat.label(for: entry.time)
@@ -226,7 +226,7 @@ struct NotificationsView: View {
 
     private func group<Content: View>(_ title: LocalizedStringKey, count: Int, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-            TodaySectionHeader(title, count: count)
+            CalendarSectionHeader(title, count: count)
             VStack(spacing: 0) {
                 content()
             }
@@ -235,7 +235,7 @@ struct NotificationsView: View {
 
     /// A due to-do: its checkbox, to check it off here; tapping the line opens its page.
     private func dueRow(_ entry: DueEntry) -> some View {
-        TodayTaskRow(
+        CalendarTaskRow(
             block: entry.block,
             page: entry.page,
             due: entry.day,

@@ -3,24 +3,30 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-// The pieces of the Today screen (`TodayView`): its plain headings, the day's progress, the
+// The pieces of the Today screen (`CalendarView`): its plain headings, the day's progress, the
 // rows given to the person, the task rows, the card a long press shows and the empty page.
 // Quiet rows straight on the white page, like Pages and the assistant's drawer.
 
 // MARK: - Metrics
 
-enum TodayRowMetrics {
+enum CalendarRowMetrics {
     /// The column on the left, for a checkbox or a database's icon, as wide as the icons in
     /// Pages so the words of every row start on the same line.
     static let lead: CGFloat = 30
     static let insets = EdgeInsets(top: Theme.Space.s, leading: Theme.Space.m + Theme.Space.xxs, bottom: Theme.Space.s, trailing: Theme.Space.l)
+
+    /// A small line drawing beside a row's secondary text (a bell, the repeat, a person), at the
+    /// controls' line, in the text's own color.
+    static func glyph(_ glyph: Glyph) -> some View {
+        GlyphIcon(glyph, size: 15, weight: GlyphStroke.control + 0.15)
+    }
 }
 
 // MARK: - Heading
 
 /// A section's name, with how many it holds in a lighter tone, and on the right whatever the
 /// section offers (the day's progress, a button). Plain gray, as Pages and the drawer write theirs.
-struct TodaySectionHeader<Accessory: View>: View {
+struct CalendarSectionHeader<Accessory: View>: View {
     let title: Text
     var count: Int?
     var tint: Color = Theme.graphite
@@ -47,7 +53,7 @@ struct TodaySectionHeader<Accessory: View>: View {
     }
 }
 
-extension TodaySectionHeader where Accessory == EmptyView {
+extension CalendarSectionHeader where Accessory == EmptyView {
     init(_ title: LocalizedStringKey, count: Int? = nil, tint: Color = Theme.graphite) {
         self.init(title: Text(title), count: count, tint: tint) { EmptyView() }
     }
@@ -57,7 +63,7 @@ extension TodaySectionHeader where Accessory == EmptyView {
     }
 }
 
-extension TodaySectionHeader {
+extension CalendarSectionHeader {
     init(_ title: LocalizedStringKey, count: Int? = nil, tint: Color = Theme.graphite, @ViewBuilder accessory: () -> Accessory) {
         self.init(title: Text(title), count: count, tint: tint, accessory: accessory)
     }
@@ -86,7 +92,7 @@ struct DayTally: View {
             Text("\(done) of \(total) done")
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(done)))
-                .foregroundStyle(isComplete ? Theme.accent : Theme.graphite)
+                .foregroundStyle(isComplete ? Theme.ink : Theme.graphite)
             Capsule()
                 .fill(Theme.line)
                 .frame(width: Self.width, height: 4)
@@ -111,7 +117,7 @@ private struct DrawnCheck: View {
     var body: some View {
         Image(systemName: "checkmark")
             .font(.caption.weight(.semibold))
-            .foregroundStyle(Theme.accent)
+            .foregroundStyle(Theme.ink)
             .symbolEffect(.drawOn, isActive: !drawn)
             .onAppear { drawn = true }
     }
@@ -120,7 +126,7 @@ private struct DrawnCheck: View {
 // MARK: - Assigned row
 
 /// A database row given to the person: its database's icon in the left column, its title, the
-/// database it lives in, and on the right its day (brick red when late, the accent when today).
+/// database it lives in, and on the right its day (brick red when late, ink when today).
 struct AssignedTaskRow: View {
     let item: AssignedRow
     let today: DueDay
@@ -129,19 +135,19 @@ struct AssignedTaskRow: View {
 
     private var dueColor: Color {
         if due < today { return Theme.overdue }
-        return due == today ? Theme.accent : Theme.graphite
+        return due == today ? Theme.ink : Theme.graphite
     }
 
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.m) {
-            PageBadge(page: item.database, size: TodayRowMetrics.lead, radius: 9, plain: true)
+            PageBadge(page: item.database, size: CalendarRowMetrics.lead, radius: 9, plain: true)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(item.row.displayTitle)
                     .font(.jfBody)
                     .foregroundStyle(item.row.title.isEmpty ? Theme.graphite : Theme.ink)
                     .lineLimit(2)
                 HStack(spacing: Theme.Space.xs) {
-                    Image(systemName: "person")
+                    CalendarRowMetrics.glyph(.user)
                     Text(item.database.displayTitle)
                         .lineLimit(1)
                 }
@@ -166,7 +172,7 @@ struct AssignedTaskRow: View {
 
 /// One task: its checkbox, its text and the page it lives in, and on the right its time (or
 /// its day, under Overdue and Later, brick red while late).
-struct TodayTaskRow: View {
+struct CalendarTaskRow: View {
     let block: Block
     let page: Page
     let due: DueDay
@@ -182,7 +188,7 @@ struct TodayTaskRow: View {
         HStack(alignment: .center, spacing: Theme.Space.m) {
             Button(action: toggle) {
                 Checkbox(isChecked: isDone)
-                    .frame(width: TodayRowMetrics.lead, height: TodayRowMetrics.lead)
+                    .frame(width: CalendarRowMetrics.lead, height: CalendarRowMetrics.lead)
                     .contentShape(.rect.inset(by: -Theme.Space.s))
             }
             .buttonStyle(.pressable)
@@ -200,12 +206,12 @@ struct TodayTaskRow: View {
                         .lineLimit(1)
                     if showsDay, let time = block.reminderTime {
                         Text(verbatim: "·")
-                        Image(systemName: ReminderFormat.symbol(for: block))
+                        CalendarRowMetrics.glyph(ReminderFormat.glyph(for: block))
                         Text(verbatim: ReminderFormat.label(for: time))
                             .lineLimit(1)
                     }
                     if let rule = block.repeatRule {
-                        Image(systemName: "repeat")
+                        CalendarRowMetrics.glyph(.sync)
                             .accessibilityLabel(Text(verbatim: RepeatFormat.label(for: rule)))
                     }
                 }
@@ -232,10 +238,10 @@ struct TodayTaskRow: View {
                 .foregroundStyle(isLate ? Theme.overdue : Theme.graphite)
         } else if let time = block.reminderTime {
             HStack(spacing: Theme.Space.xxs) {
-                Image(systemName: ReminderFormat.symbol(for: block))
+                CalendarRowMetrics.glyph(ReminderFormat.glyph(for: block))
                 Text(verbatim: ReminderFormat.label(for: time))
             }
-            .foregroundStyle(isDone ? Theme.graphite : Theme.accent)
+            .foregroundStyle(isDone ? Theme.graphite : Theme.ink)
         }
     }
 
@@ -270,20 +276,20 @@ struct TaskPeek: View {
                     .foregroundStyle(Theme.graphite)
                     .lineLimit(1)
             }
-            Text(TodayTaskRow.text(of: block))
+            Text(CalendarTaskRow.text(of: block))
                 .font(.jfHeading3)
                 .foregroundStyle(block.isChecked ? Theme.graphite : Theme.ink)
                 .strikethrough(block.isChecked)
                 .lineLimit(4)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Theme.Space.m) {
-                detail(DueFormat.label(for: due, today: today), symbol: "calendar")
+                detail(DueFormat.label(for: due, today: today), glyph: .calendar)
                     .foregroundStyle(isLate ? Theme.overdue : Theme.graphite)
                 if let time = block.reminderTime {
-                    detail(ReminderFormat.label(for: time), symbol: ReminderFormat.symbol(for: block))
+                    detail(ReminderFormat.label(for: time), glyph: ReminderFormat.glyph(for: block))
                 }
                 if let rule = block.repeatRule {
-                    detail(RepeatFormat.label(for: rule), symbol: "repeat")
+                    detail(RepeatFormat.label(for: rule), glyph: .sync)
                 }
             }
             .font(.footnote)
@@ -306,9 +312,9 @@ struct TaskPeek: View {
         .background(Theme.page)
     }
 
-    private func detail(_ text: String, symbol: String) -> some View {
+    private func detail(_ text: String, glyph: Glyph) -> some View {
         HStack(spacing: Theme.Space.xxs) {
-            Image(systemName: symbol)
+            CalendarRowMetrics.glyph(glyph)
             Text(verbatim: text)
                 .lineLimit(1)
         }
@@ -319,12 +325,12 @@ struct TaskPeek: View {
 
 /// Nothing dated yet: a desk calendar with its day ticked off, a sun and a sprig, and a way to
 /// add the first task.
-struct TodayEmptyState: View {
+struct CalendarEmptyState: View {
     let newTask: () -> Void
 
     var body: some View {
         VStack(spacing: Theme.Space.s) {
-            TodayInk(width: 240)
+            CalendarInk(width: 240)
                 .padding(.bottom, Theme.Space.xs)
             Text("Nothing due")
                 .font(.jfHeading3)

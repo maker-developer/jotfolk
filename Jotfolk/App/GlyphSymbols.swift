@@ -81,7 +81,8 @@ extension Glyph {
 
     /// The icon for a menu or a bar: the Glyphfolk drawing at the controls' line and size.
     var controlImage: Image {
-        image(size: GlyphStroke.controlSize, weight: GlyphStroke.control)
+        // The three dots are points, not lines: at the fine line they'd be specks.
+        image(size: GlyphStroke.controlSize, weight: self == .moreHorizontal ? 3.2 : GlyphStroke.control)
     }
 }
 

@@ -342,6 +342,7 @@ struct ViewSettingsSheet: View {
                 )) {
                     Label(verbatim: property.name, glyph: property.type.glyph)
                 }
+                .tint(Theme.accent)
             }
             AddPropertyMenu(database: database) {
                 Label("Add a Property", glyph: .plus)

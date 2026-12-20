@@ -37,7 +37,7 @@ enum ReminderFormat {
     /// A clock for a reminder that rings as an alarm here, a bell for a notification.
     @MainActor
     static func glyph(for block: Block) -> Glyph {
-        block.isAlarm && AlarmRinger.isAvailable ? .clock : .bellClassic
+        block.isAlarm && AlarmRinger.isAvailable ? .alarm : .bellClassic
     }
 
     /// The same, as an outline Apple symbol: an alarm clock or a bell.

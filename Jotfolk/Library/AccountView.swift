@@ -59,7 +59,7 @@ struct AccountView: View {
                         .buttonStyle(.pressableRow)
 
                         NavigationLink { TaskSettings() } label: {
-                            AccountRow(title: Text("Tasks and Reminders"), subtitle: Text("Usual time, alarms, Today"), opens: true) {
+                            AccountRow(title: Text("Tasks and Reminders"), subtitle: Text("Usual time, alarms, Calendar"), opens: true) {
                                 AccountIcon(.listTodo)
                             }
                         }

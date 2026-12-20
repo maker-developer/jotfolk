@@ -234,7 +234,7 @@ struct CreateSheet: View {
         try? modelContext.save()
         Sounds.play(.create)
         dismiss()
-        appModel.tab = .today
+        appModel.tab = .calendar
     }
 
     private static let day: DateFormatter = {

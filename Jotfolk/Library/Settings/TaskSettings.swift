@@ -3,7 +3,7 @@ import JotfolkCore
 import JotfolkDesign
 
 /// Account › Settings › Tasks and Reminders: the time reminders take unless another is picked,
-/// alarms, and what Today keeps.
+/// alarms, and what Calendar keeps.
 struct TaskSettings: View {
     @AppStorage(Preferences.Key.reminderTime) private var reminderTime = ReminderTime.morning.string
     @AppStorage(Preferences.Key.alarmByDefault) private var alarmByDefault = false
@@ -12,7 +12,7 @@ struct TaskSettings: View {
     private var time: ReminderTime { ReminderTime(string: reminderTime) ?? .morning }
 
     var body: some View {
-        SettingsPage("Tasks and Reminders", summary: "When Jotfolk reminds you, and what Today keeps.", ink: .sage, glyph: .listTodo) {
+        SettingsPage("Tasks and Reminders", summary: "When Jotfolk reminds you, and what Calendar keeps.", ink: .sage, glyph: .listTodo) {
             SettingsGroup("Reminders", footer: Text(DayLine.text(for: time))) {
                 SettingsRow(Text("Usual Time"), subtitle: Text("For “Remind Me” and the first quick choice.")) {
                     DatePicker(
@@ -34,7 +34,7 @@ struct TaskSettings: View {
             }
             .animation(Theme.Motion.standard, value: reminderTime)
 
-            SettingsGroup("Today", footer: Text("Tasks checked off today stay, crossed out, so the day’s progress shows.")) {
+            SettingsGroup("Calendar", footer: Text("Tasks checked off today stay, crossed out, so the day’s progress shows.")) {
                 SettingsToggle(Text("Keep Done Tasks"), isOn: $showDoneInToday)
             }
         }
