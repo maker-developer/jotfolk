@@ -183,7 +183,7 @@ struct PageRepositoryTests {
 
         let week = try #require(repository.page(with: SampleContent.IDs.week))
         let reminders = week.orderedBlocks.filter { $0.reminderTime != nil }
-        #expect(reminders.count == 4)
+        #expect(reminders.count == 5)
         for block in reminders {
             let due = try #require(block.dueDay)
             let time = try #require(block.reminderTime)
@@ -191,7 +191,7 @@ struct PageRepositoryTests {
         }
 
         SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
-        #expect(week.orderedBlocks.filter { $0.reminderTime != nil }.count == 4)
+        #expect(week.orderedBlocks.filter { $0.reminderTime != nil }.count == 5)
     }
 
     /// The handwriting sample lands under Medicina › Fisiología with two drawn canvases, once.
