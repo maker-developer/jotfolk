@@ -60,7 +60,8 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
     if (!ok) throw new Stop();
   };
 
-  const finish = async (summary: string) => {
+  const finish = async (said: string) => {
+    const summary = cleanText(said).trim() || "Done.";
     await env.addStep(run, { kind: "done", detail: summary.slice(0, 4000) });
     await save({ status: "done", summary: summary.slice(0, 4000), finished: true });
     await env.finishedAgent(agent);
@@ -255,13 +256,23 @@ function parse(text: unknown): Record<string, unknown> {
   }
 }
 
+/// Drops the citation marks OpenAI's web search leaves in the words (private-use characters
+/// around "cite" and result ids), which would show as junk.
+export function cleanText(text: string): string {
+  return text
+    .replace(/\uE200[^\uE201]*\uE201/g, "")
+    .replace(/[\uE200-\uE2FF]/g, "")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/ {2,}/g, " ");
+}
+
 function messageText(items: any[]): string {
-  return items
+  return cleanText(items
     .filter((item) => item.type === "message")
     .flatMap((item) => item.content ?? [])
     .filter((part: any) => part.type === "output_text")
     .map((part: any) => part.text)
-    .join("\n")
+    .join("\n"))
     .trim();
 }
 

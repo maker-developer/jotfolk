@@ -28,6 +28,8 @@ export interface AgentDesk {
   create(owner: string, fields: { name: string; instructions: string; icon: string | null; schedule: Record<string, unknown> | null; can_write: boolean; web: boolean; time_zone: string; write_root: string | null }): Promise<{ id: string; name: string }>;
   /** Starts a run of one of the person's agents; throws when it can't start now. */
   start(owner: string, agent: string, request: string): Promise<{ id: string }>;
+  /** Sets when an agent works on its own (null: only when asked). */
+  schedule?(owner: string, agent: string, schedule: Record<string, unknown> | null): Promise<{ next_run_at: string | null }>;
   /** The agent's latest run: its status and reply. */
   latest(owner: string, agent: string): Promise<{ status: string; summary: string | null; error: string | null; question: string | null; finished_at: string | null } | null>;
 }
@@ -93,6 +95,11 @@ export function declarations(agent: Agent): unknown[] {
     fn("check_agent", "How another agent's latest work went: still working, its reply, or the question it's waiting on.", {
       agent: { type: "string", description: "The agent's id." },
     }, ["agent"]),
+    fn("set_my_schedule", "Sets when you yourself work on your own, without being asked: every hour, every day or some days of the week, at a time. Use it when the person asks you to do something regularly (\u201ccada mañana\u201d, \u201ccada hora\u201d). The most often is every hour; for anything more often, use every hour and say so. every \u201cnever\u201d: only when asked.", {
+      every: { type: "string", enum: ["hour", "day", "week", "never"], description: "How often." },
+      at: { type: "string", description: "HH:MM, for every day or week. Optional." },
+      days: { type: "array", items: { type: "integer" }, description: "For every week: days 1 (Monday) to 7." },
+    }, ["every"]),
     fn("remember", "Keeps a short note for your next runs: a preference you learned, or where a long job got to.", {
       note: { type: "string", description: "One short sentence." },
     }, ["note"]),
@@ -391,27 +398,21 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       const task = String(args.instructions ?? "").trim().slice(0, 8000);
       if (!agentName) throw new Error("Give the agent a name.");
       if (task.length < 10) throw new Error("Write the agent's instructions: what it does and how.");
-      let schedule: Record<string, unknown> | null = null;
-      if (args.every != null && args.every !== "") {
-        const every = String(args.every);
-        if (!["hour", "day", "week"].includes(every)) throw new Error("every is hour, day or week.");
-        schedule = { every, tz: agent.time_zone };
-        if (args.at != null && args.at !== "") {
-          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(args.at))) throw new Error("Give the time as HH:MM.");
-          schedule.at = String(args.at);
-        }
-        if (every === "week") {
-          const days = Array.isArray(args.days) ? args.days.map(Number).filter((d) => d >= 1 && d <= 7) : [];
-          if (!days.length) throw new Error("For every week, give the days: 1 for Monday to 7 for Sunday.");
-          schedule.days = [...new Set(days)];
-        }
-      }
+      const schedule = scheduleOf(args, agent.time_zone);
       const made = await desk.create(owner, {
         name: agentName, instructions: task, icon: args.icon ? text(args.icon, 80) : null, schedule,
         can_write: args.can_write !== false, web: args.web !== false, time_zone: agent.time_zone, write_root: null,
       });
       step.subject = made.name;
       return { ok: true, id: made.id, name: made.name, note: "It's in the Conversations drawer. Hand it work with message_agent." };
+    }
+    case "set_my_schedule": {
+      const desk = deskOf(store);
+      if (!desk.schedule) throw new Error("Schedules can't be changed here.");
+      const schedule = args.every === "never" ? null : scheduleOf(args, agent.time_zone);
+      const set = await desk.schedule(owner, agent.id, schedule);
+      step.subject = schedule ? String(schedule.every) : "never";
+      return { ok: true, schedule, next_run_at: set.next_run_at };
     }
     case "message_agent": {
       const desk = deskOf(store);
@@ -438,6 +439,24 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
     default:
       throw new Error(`There's no tool called ${name}.`);
   }
+}
+
+/// A schedule from a tool's every / at / days, in the agent's time zone; null when none.
+function scheduleOf(args: Record<string, unknown>, tz: string): Record<string, unknown> | null {
+  if (args.every == null || args.every === "") return null;
+  const every = String(args.every);
+  if (!["hour", "day", "week"].includes(every)) throw new Error("every is hour, day or week.");
+  const schedule: Record<string, unknown> = { every, tz };
+  if (args.at != null && args.at !== "") {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(args.at))) throw new Error("Give the time as HH:MM.");
+    schedule.at = String(args.at);
+  }
+  if (every === "week") {
+    const days = Array.isArray(args.days) ? args.days.map(Number).filter((d) => d >= 1 && d <= 7) : [];
+    if (!days.length) throw new Error("For every week, give the days: 1 for Monday to 7 for Sunday.");
+    schedule.days = [...new Set(days)];
+  }
+  return schedule;
 }
 
 function deskOf(store: Store): AgentDesk {

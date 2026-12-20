@@ -1024,13 +1024,21 @@ private struct MadeCard: View {
 /// Words that write themselves in when they just arrived, a few at a time like a pen keeping
 /// pace, in Jot's answer style; already there, they simply show.
 private struct WrittenText: View {
+    /// Without the citation marks web search leaves in replies (private-use characters around
+    /// "cite" and result ids), which would show as junk.
+    static func clean(_ text: String) -> String {
+        var out = text.replacingOccurrences(of: "\u{E200}[^\u{E201}]*\u{E201}", with: "", options: .regularExpression)
+        out = out.replacingOccurrences(of: "[\u{E200}-\u{E2FF}]", with: "", options: .regularExpression)
+        return out.replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression)
+    }
+
     let text: String
     let isFresh: Bool
     @State private var count: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(text: String, isFresh: Bool) {
-        self.text = text
+        self.text = Self.clean(text)
         self.isFresh = isFresh
         _count = State(initialValue: isFresh ? 0 : Int.max)
     }

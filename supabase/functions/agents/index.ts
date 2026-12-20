@@ -169,6 +169,11 @@ const env: Engine = {
       const rows = await must(admin.from("agents").insert({ owner_id: owner, ...fields, next_run_at: next }).select("id,name"));
       return (rows as any[])[0];
     },
+    async schedule(owner, agent, schedule) {
+      const next = schedule ? await must(admin.rpc("agent_next_run", { p_schedule: schedule, p_after: new Date().toISOString() })) : null;
+      await must(admin.from("agents").update({ schedule, next_run_at: next }).eq("id", agent).eq("owner_id", owner));
+      return { next_run_at: (next as string | null) ?? null };
+    },
     async start(owner, agent, request) {
       const busy = await must(admin.from("agent_runs").select("agent_id").eq("owner_id", owner).in("status", ["queued", "running", "waiting"]));
       if ((busy as any[]).some((r) => r.agent_id === agent)) throw new Error("That agent is already working. Check it later with check_agent.");

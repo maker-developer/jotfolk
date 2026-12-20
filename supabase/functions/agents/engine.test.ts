@@ -275,3 +275,9 @@ test("choices and quizzes wait as steps the app can show", () => {
   assert.equal(JSON.parse(quiz.detail).questions.length, 1);
   assert.equal(waitingStep("ask_user", { question: "¿Cuándo?" })!.detail, "¿Cuándo?");
 });
+
+test("citation marks from web search are dropped", async () => {
+  const { cleanText } = await import("./engine.ts");
+  const said = "Cinco titulares.\uE200cite\uE202turn341782news11\uE202turn341782news13\uE201 Listo.";
+  assert.equal(cleanText(said), "Cinco titulares. Listo.");
+});
