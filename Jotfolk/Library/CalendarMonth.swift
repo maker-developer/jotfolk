@@ -80,7 +80,7 @@ struct CalendarMonthView: View {
                 .id(selected)
                 .transition(AnyTransition.opacity.combined(with: .offset(y: 8)).jfMotion())
             }
-            .padding(.horizontal, Theme.Space.l)
+            .padding(.horizontal, Theme.Space.m)
             .padding(.top, Theme.Space.s)
             .padding(.bottom, Theme.Space.xxxl)
             .frame(maxWidth: Theme.readingWidth)
@@ -168,38 +168,39 @@ struct CalendarMonthView: View {
         .accessibilityHidden(true)
     }
 
-    /// The month's days in weeks, with blanks before the first so it falls on its weekday.
-    private var cells: [DueDay?] {
+    /// The month's days in whole weeks, with the neighbouring months' days filling the first
+    /// and last weeks, as a wall calendar prints them.
+    private var cells: [DueDay] {
         let start = month.date()
         let weekday = calendar.component(.weekday, from: start)
         let lead = (weekday - calendar.firstWeekday + 7) % 7
         let count = calendar.range(of: .day, in: .month, for: start)?.count ?? 30
-        let days = (0..<count).map { Optional(month.adding(days: $0)) }
-        let all = Array(repeating: DueDay?.none, count: lead) + days
-        // Whole weeks, so the grid keeps its height within the month.
-        return all + Array(repeating: nil, count: (7 - all.count % 7) % 7)
+        let total = Int((Double(lead + count) / 7).rounded(.up)) * 7
+        return (0..<total).map { month.adding(days: $0 - lead) }
     }
 
     private func grid(_ byDay: [DueDay: [Block]]) -> some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
-        return LazyVGrid(columns: columns, spacing: 2) {
-            ForEach(Array(cells.enumerated()), id: \.offset) { _, day in
-                if let day {
-                    Button {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: CalendarDayCell.gap), count: 7)
+        return LazyVGrid(columns: columns, spacing: CalendarDayCell.gap) {
+            ForEach(cells, id: \.self) { day in
+                let inMonth = day.month == month.month && day.year == month.year
+                Button {
+                    if inMonth {
                         withAnimation(Theme.Motion.lively) { selected = day }
-                    } label: {
-                        CalendarDayCell(
-                            day: day,
-                            today: today,
-                            isSelected: day == selected,
-                            blocks: byDay[day] ?? [],
-                            selection: selection
-                        )
+                    } else {
+                        go(to: day)
                     }
-                    .buttonStyle(.pressable)
-                } else {
-                    Color.clear.frame(height: CalendarDayCell.height)
+                } label: {
+                    CalendarDayCell(
+                        day: day,
+                        today: today,
+                        isSelected: day == selected,
+                        isInMonth: inMonth,
+                        blocks: byDay[day] ?? [],
+                        selection: selection
+                    )
                 }
+                .buttonStyle(.pressable)
             }
         }
     }
@@ -241,74 +242,101 @@ struct CalendarMonthView: View {
 
 // MARK: - A day
 
-/// One day of the grid: its number, today in paper on a round of ink, the chosen day on a soft
-/// round, and under it a drop of paint for each task (three at most).
+/// One day of the grid, a small square tile like a wall calendar's: its number at the top left
+/// and, under it, its first tasks written in as tiny lines, each with a drop of its paint, and
+/// "+2" for the rest. Today's number sits on a round of ink; the chosen day is outlined in ink,
+/// the outline gliding from day to day. Days of the months around are faint, done tasks gray
+/// and crossed out, late ones in brick red.
 struct CalendarDayCell: View {
     let day: DueDay
     let today: DueDay
     let isSelected: Bool
+    let isInMonth: Bool
     let blocks: [Block]
     let selection: Namespace.ID
 
-    static let height: CGFloat = 50
-    private static let round: CGFloat = 36
+    static let height: CGFloat = 78
+    static let gap: CGFloat = 4
+    private static let radius: CGFloat = 10
+    /// The task lines a tile has room for.
+    private static let lines = 2
 
     private var isToday: Bool { day == today }
+    private var isPast: Bool { day < today }
+
+    private var shown: [Block] {
+        let open = blocks.filter { !$0.isChecked }
+        return Array((open + blocks.filter(\.isChecked)).prefix(Self.lines))
+    }
 
     var body: some View {
-        VStack(spacing: 3) {
-            ZStack {
-                if isSelected && !isToday {
-                    Circle()
-                        .fill(Theme.ink.opacity(0.07))
-                        .matchedGeometryEffect(id: "selected", in: selection)
-                }
-                if isToday {
-                    Circle()
-                        .fill(Theme.ink)
-                        .scaleEffect(isSelected ? 1 : 0.86)
-                }
-                Text(verbatim: "\(day.day)")
-                    .font(.system(size: 17, weight: isToday || isSelected ? .semibold : .regular, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(numberColor)
+        let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+        VStack(alignment: .leading, spacing: 3) {
+            number
+            ForEach(Array(shown.enumerated()), id: \.element.uuid) { index, block in
+                line(block, index)
             }
-            .frame(width: Self.round, height: Self.round)
-            drops
+            if blocks.count > Self.lines {
+                Text(verbatim: "+\(blocks.count - Self.lines)")
+                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Theme.graphite)
+                    .padding(.leading, 2)
+            }
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity)
+        .padding(5)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .frame(height: Self.height)
-        .contentShape(.rect)
+        .background(shape.fill(fill))
+        .overlay {
+            if isSelected {
+                shape
+                    .strokeBorder(Theme.ink, lineWidth: 1.5)
+                    .matchedGeometryEffect(id: "selected", in: selection)
+            }
+        }
+        .opacity(isInMonth ? 1 : 0.4)
+        .contentShape(shape)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(day.date(), format: .dateTime.weekday(.wide).day().month(.wide)))
         .accessibilityValue(blocks.isEmpty ? Text(verbatim: "") : Text("\(blocks.count) tasks"))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
-    private var numberColor: Color {
-        if isToday { return Theme.page }
-        return day < today ? Theme.graphite : Theme.ink
+    /// Today a little warmer than the rest; past days a shade quieter.
+    private var fill: Color {
+        if isToday { return Theme.ink.opacity(0.07) }
+        return isPast && isInMonth ? Theme.paper.opacity(0.6) : Theme.paper
     }
 
-    /// One drop per task: open ones in the app's watercolors (brick red when late), done ones
-    /// in a quiet gray, open first.
-    private var drops: some View {
-        let open = blocks.filter { !$0.isChecked }
-        let shown = Array((open + blocks.filter(\.isChecked)).prefix(3))
-        return HStack(spacing: 3) {
-            ForEach(Array(shown.enumerated()), id: \.offset) { index, block in
-                Circle()
-                    .fill(color(block, index))
-                    .frame(width: 5, height: 5)
+    private var number: some View {
+        Text(verbatim: "\(day.day)")
+            .font(.system(size: 13, weight: isToday ? .bold : .semibold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(isToday ? Theme.page : (isPast ? Theme.graphite : Theme.ink))
+            .frame(minWidth: 20, minHeight: 20)
+            .background {
+                if isToday { Circle().fill(Theme.ink) }
             }
+    }
+
+    private func line(_ block: Block, _ index: Int) -> some View {
+        HStack(spacing: 3) {
+            Capsule()
+                .fill(color(block, index))
+                .frame(width: 2.5, height: 9)
+            Text(verbatim: CalendarTaskRow.text(of: block))
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(block.isChecked ? Theme.graphite : Theme.ink2)
+                .strikethrough(block.isChecked, color: Theme.graphite)
+                .lineLimit(1)
         }
-        .frame(height: 5)
-        .animation(Theme.Motion.standard, value: shown.map(\.isChecked))
+        .padding(.leading, 2)
     }
 
     private func color(_ block: Block, _ index: Int) -> Color {
-        if block.isChecked { return Theme.graphite.opacity(0.3) }
-        if day < today { return Theme.overdue }
+        if block.isChecked { return Theme.graphite.opacity(0.35) }
+        if isPast { return Theme.overdue }
         let paints = AssistantRing.paintColors
         return paints[index % paints.count]
     }
