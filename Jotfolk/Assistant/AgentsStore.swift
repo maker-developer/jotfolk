@@ -13,6 +13,8 @@ final class AgentsStore {
     private(set) var agents: [Agent] = []
     /// Each agent's latest run.
     private(set) var latest: [UUID: AgentRun] = [:]
+    /// The agents' cards on Home, the newest first.
+    private(set) var cards: [AgentCard] = []
     private(set) var isLoaded = false
 
     /// Sample agents, for screenshots without an account.
@@ -26,6 +28,7 @@ final class AgentsStore {
         guard CloudAccount.shared.isSignedIn else {
             agents = []
             latest = [:]
+            cards = []
             return
         }
         do {
@@ -39,6 +42,23 @@ final class AgentsStore {
         } catch {
             // Offline, or the server doesn't have agents yet: the list stays as it was.
         }
+        await refreshCards()
+    }
+
+    /// The cards alone, after a run that may have changed one.
+    func refreshCards() async {
+        guard !Self.isSample, CloudAccount.shared.isSignedIn else { return }
+        // A server without cards yet answers an error: Home shows none.
+        guard let cards = try? AgentsAPI.cards(from: await SharingClient.send { AgentsAPI.cards($0, accessToken: $1) }) else { return }
+        let known = Set(agents.map(\.id))
+        self.cards = cards.filter { known.isEmpty || known.contains($0.id) }
+    }
+
+    /// Takes an agent's card off Home, until the agent sets it again.
+    func removeCard(_ card: AgentCard) async throws {
+        cards.removeAll { $0.id == card.id }
+        if Self.isSample { return }
+        _ = try await send { AgentsAPI.removeCard($0, accessToken: $1, agent: card.id) }
     }
 
     @discardableResult
@@ -56,6 +76,7 @@ final class AgentsStore {
         _ = try await send { AgentsAPI.delete($0, accessToken: $1, agent: agent.id) }
         agents.removeAll { $0.id == agent.id }
         latest[agent.id] = nil
+        cards.removeAll { $0.id == agent.id }
     }
 
     /// Starts a run; answers its id.
@@ -94,7 +115,10 @@ final class AgentsStore {
         if let current = latest[run.agent], current.id != run.id, (current.createdAt ?? .distantPast) > (run.createdAt ?? .distantPast) {
             return run
         }
+        let finished = latest[run.agent]?.status.isOver == false && run.status.isOver
         latest[run.agent] = run
+        // A run that just ended may have left a new card for Home.
+        if finished { await refreshCards() }
         return run
     }
 
@@ -182,6 +206,22 @@ final class AgentsStore {
         for (agent, text) in pairs {
             if let value = try? JSONValue(data: Data(text.utf8)), let parsed = AgentRun(row: value) { latest[agent.id] = parsed }
         }
+        cards = [
+            AgentCard(id: news.id, title: "Tecnología hoy",
+                      body: "Apple prepara su evento de primavera y la UE aprueba la nueva ley de IA.",
+                      items: [AgentCard.Item(text: "Apple confirma el evento de marzo", detail: "The Verge"),
+                              AgentCard.Item(text: "La UE aprueba la ley de IA", detail: "El País"),
+                              AgentCard.Item(text: "OpenAI estrena modelos más baratos", detail: "Reuters")],
+                      updatedAt: .now.addingTimeInterval(-7000)),
+            AgentCard(id: tasks.id, title: "Tu semana",
+                      figures: [AgentCard.Figure(label: "Pendientes", value: "7", note: "+2"),
+                                AgentCard.Figure(label: "Hechas", value: "12"),
+                                AgentCard.Figure(label: "Atrasadas", value: "1")],
+                      items: [AgentCard.Item(text: "Enviar el presupuesto", detail: "lunes"),
+                              AgentCard.Item(text: "Renovar el pasaporte", detail: "jueves"),
+                              AgentCard.Item(text: "Llamar al banco", done: true)],
+                      updatedAt: .now.addingTimeInterval(-1800)),
+        ]
         isLoaded = true
     }
 
@@ -399,6 +439,7 @@ enum AgentText {
         case "update_task": return String(localized: "Changing a to-do…")
         case "move_page": return String(localized: "Moving a page…")
         case "trash_page": return String(localized: "Moving a page to the trash…")
+        case "set_home_card", "clear_home_card": return String(localized: "Updating its card on Home…")
         default: return String(localized: "Working…")
         }
     }
@@ -432,6 +473,8 @@ enum AgentText {
             let into = step.detail ?? ""
             return into.isEmpty ? String(localized: "Moved “\(subject)” to the top") : String(localized: "Moved “\(subject)” into “\(into)”")
         case "trash_page": return String(localized: "Moved “\(subject)” to the trash")
+        case "set_home_card": return String(localized: "Updated its card on Home: “\(subject)”")
+        case "clear_home_card": return String(localized: "Took its card off Home")
         default: return step.tool ?? ""
         }
     }

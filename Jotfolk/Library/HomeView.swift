@@ -11,6 +11,8 @@ import JotfolkDesign
 ///   to Today.
 /// - Recent: each page as a small sheet of paper, the page in miniature; the page grows out of
 ///   its sheet when opened. The title goes to Pages (iPhone).
+/// - Agents: each agent's own card, like a widget, with what its task leaves to glance at
+///   (`HomeAgentCards`); a card opens the agent's chat.
 /// - Favorites: rows, as in Pages.
 ///
 /// A long press on any page shows it first, with the same menu as Pages. On iPad and Mac a
@@ -44,6 +46,7 @@ struct HomeView: View {
     @State private var moving: Page?
     /// A project shared with this account, about to be left.
     @State private var leaving: Page?
+    @State private var agents = AgentsStore.shared
 
     private var documents: [Page] {
         pages.filter { $0.kind != .row }
@@ -79,6 +82,8 @@ struct HomeView: View {
                 if glance.total > 0 || !glance.items.isEmpty {
                     todaySection(glance)
                 }
+                // Each agent's own card, kept current as it works.
+                HomeAgentCards(openPage: openPage)
                 if !recents.isEmpty {
                     recentSection
                 }
@@ -96,7 +101,7 @@ struct HomeView: View {
         .pullToSync()
         .scrollIndicators(.hidden)
         .overlay {
-            if documents.isEmpty && glance.total == 0 && glance.items.isEmpty {
+            if documents.isEmpty && glance.total == 0 && glance.items.isEmpty && agents.cards.isEmpty {
                 emptyState
             }
         }
@@ -374,6 +379,13 @@ struct HomeView: View {
                 }
             }
         }
+    }
+
+    /// Opens a page an agent's card points to, when this device has it.
+    private func openPage(_ id: UUID) -> Bool {
+        guard let page = pages.first(where: { $0.uuid == id }) else { return false }
+        appModel.open(page)
+        return true
     }
 
     /// Opens a page; on iPhone it grows out of the sheet or row it was opened from.

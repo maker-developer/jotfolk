@@ -20,7 +20,18 @@ export interface Store {
   makeImage?(owner: string, prompt: string, shape: "square" | "portrait" | "landscape"): Promise<{ file: string; prompt: string }>;
   /** The person's agents, for working with other agents. */
   agents?: AgentDesk;
+  /** Puts the agent's card on the person's Home, replacing the one it had; null takes it away. */
+  saveCard?(agent: Agent, run: Run, card: HomeCard | null): Promise<void>;
 }
+
+/// An agent's card on Home: what its task leaves to glance at, without a page.
+export type HomeCard = {
+  title: string;
+  body: string;
+  figures: { label: string; value: string; note?: string }[];
+  items: { text: string; detail?: string; done?: boolean }[];
+  page: string | null;
+};
 
 /// What an agent needs to make other agents and hand them work, as the same person.
 export interface AgentDesk {
@@ -100,6 +111,20 @@ export function declarations(agent: Agent): unknown[] {
       at: { type: "string", description: "HH:MM, for every day or week. Optional." },
       days: { type: "array", items: { type: "integer" }, description: "For every week: days 1 (Monday) to 7." },
     }, ["every"]),
+    fn("set_home_card", "Puts your card on the person's Home screen, replacing the one you had: what your task leaves to glance at (a short summary, a few figures, a list of what's pending or what's new), kept current each time you work. Use it whenever the result is something to check at a glance rather than a document to keep: a daily brief, a tracker, a count, a short list. It needs no page; give a page only when the full result lives in one.", {
+      title: { type: "string", description: "A short title, like a widget's (“Hoy”, “Gastos de diciembre”)." },
+      body: { type: "string", description: "One to three short sentences, light Markdown. Optional." },
+      figures: {
+        type: "array", description: "Up to 4 figures, each a short label and its value. Optional.",
+        items: { type: "object", properties: { label: { type: "string" }, value: { type: "string" }, note: { type: "string", description: "A short change or context, like “+2” or “esta semana”. Optional." } }, required: ["label", "value"] },
+      },
+      items: {
+        type: "array", description: "Up to 8 short lines. Optional.",
+        items: { type: "object", properties: { text: { type: "string" }, detail: { type: "string", description: "A word or two on the right, like a day or an amount. Optional." }, done: { type: "boolean" } }, required: ["text"] },
+      },
+      page: { type: "string", description: "The id of a page the card opens. Optional." },
+    }, ["title"]),
+    fn("clear_home_card", "Takes your card off the person's Home, when it no longer has anything to show or they ask.", {}, []),
     fn("remember", "Keeps a short note for your next runs: a preference you learned, or where a long job got to.", {
       note: { type: "string", description: "One short sentence." },
     }, ["note"]),
@@ -386,6 +411,24 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       step.detail = JSON.stringify({ file: made.file, shape });
       return { ok: true, note: "The picture is in your chat now. Say a word about it; the person can add it to a page from there." };
     }
+    case "set_home_card": {
+      if (!store.saveCard) throw new Error("Home cards aren't available here.");
+      const card = homeCard(args);
+      if (card.page) {
+        // A page the person can open: the tree of it alone answers nothing otherwise.
+        const seen = await store.rpc("page_tree_as", { p_owner: owner, p_root: card.page, p_depth: 1 });
+        if (!Array.isArray(seen) || !seen.length) throw new Error("There's no page with that id. Leave page out, or use one from search_pages.");
+      }
+      await store.saveCard(agent, run, card);
+      step.subject = card.title;
+      step.detail = JSON.stringify({ figures: card.figures.length, items: card.items.length });
+      return { ok: true, note: "Your card is on the person's Home now. Set it again on later runs to keep it current." };
+    }
+    case "clear_home_card": {
+      if (!store.saveCard) throw new Error("Home cards aren't available here.");
+      await store.saveCard(agent, run, null);
+      return { ok: true };
+    }
     case "list_agents": {
       const desk = deskOf(store);
       const agents = (await desk.list(owner)).filter((a) => a.id !== agent.id);
@@ -457,6 +500,25 @@ function scheduleOf(args: Record<string, unknown>, tz: string): Record<string, u
     schedule.days = [...new Set(days)];
   }
   return schedule;
+}
+
+/// A card from set_home_card's arguments, trimmed to what Home shows.
+export function homeCard(args: Record<string, unknown>): HomeCard {
+  const cardTitle = text(args.title, 80);
+  if (!cardTitle) throw new Error("Give the card a short title.");
+  const list = (value: unknown, max: number) => (Array.isArray(value) ? value : []).filter((x) => x && typeof x === "object").slice(0, max) as Record<string, unknown>[];
+  const figures = list(args.figures, 4).map((f) => {
+    const note = text(f.note, 30);
+    return { label: text(f.label, 40), value: text(f.value, 24), ...(note ? { note } : {}) };
+  }).filter((f) => f.label && f.value);
+  const items = list(args.items, 8).map((i) => {
+    const detail = text(i.detail, 30);
+    return { text: text(i.text, 140), ...(detail ? { detail } : {}), ...(i.done === true ? { done: true } : {}) };
+  }).filter((i) => i.text);
+  const body = String(args.body ?? "").trim().slice(0, 1200);
+  if (!body && !figures.length && !items.length) throw new Error("Give the card something to show: body, figures or items.");
+  const page = args.page == null || args.page === "" ? null : pageID(args.page);
+  return { title: cardTitle, body, figures, items, page };
 }
 
 function deskOf(store: Store): AgentDesk {

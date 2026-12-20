@@ -178,6 +178,74 @@ public struct AgentStep: Identifiable, Equatable, Sendable {
     }
 }
 
+/// An agent's card on Home: what its task leaves to glance at, kept current by the agent each
+/// time it works (a short summary, a few figures, a list), without a page.
+public struct AgentCard: Identifiable, Equatable, Sendable {
+    public struct Figure: Equatable, Sendable {
+        public var label: String
+        public var value: String
+        public var note: String?
+
+        public init(label: String, value: String, note: String? = nil) {
+            self.label = label
+            self.value = value
+            self.note = note
+        }
+    }
+
+    public struct Item: Equatable, Sendable {
+        public var text: String
+        public var detail: String?
+        public var done: Bool
+
+        public init(text: String, detail: String? = nil, done: Bool = false) {
+            self.text = text
+            self.detail = detail
+            self.done = done
+        }
+    }
+
+    /// The agent's id: an agent has one card.
+    public var id: UUID
+    public var title: String
+    public var body: String
+    public var figures: [Figure]
+    public var items: [Item]
+    public var page: UUID?
+    public var updatedAt: Date?
+
+    public init(id: UUID, title: String, body: String = "", figures: [Figure] = [], items: [Item] = [], page: UUID? = nil, updatedAt: Date? = nil) {
+        self.id = id
+        self.title = title
+        self.body = body
+        self.figures = figures
+        self.items = items
+        self.page = page
+        self.updatedAt = updatedAt
+    }
+
+    public init?(row: JSONValue) {
+        guard let id = row["agent_id"]?.stringValue.flatMap(UUID.init(uuidString:)),
+              let title = row["title"]?.stringValue
+        else { return nil }
+        self.init(
+            id: id,
+            title: title,
+            body: row["body"]?.stringValue ?? "",
+            figures: (row["figures"]?.arrayValue ?? []).compactMap { figure in
+                guard let label = figure["label"]?.stringValue, let value = figure["value"]?.stringValue else { return nil }
+                return Figure(label: label, value: value, note: figure["note"]?.stringValue)
+            },
+            items: (row["items"]?.arrayValue ?? []).compactMap { item in
+                guard let text = item["text"]?.stringValue else { return nil }
+                return Item(text: text, detail: item["detail"]?.stringValue, done: item["done"]?.boolValue ?? false)
+            },
+            page: row["page"]?.stringValue.flatMap(UUID.init(uuidString:)),
+            updatedAt: row["updated_at"]?.stringValue.flatMap(SyncDates.date)
+        )
+    }
+}
+
 public enum AgentsAPI {
     static let runColumns = "id,agent_id,trigger,request,status,steps,input_tokens,output_tokens,summary,error,created_at,finished_at"
 
@@ -200,6 +268,18 @@ public enum AgentsAPI {
     public static func steps(_ config: CloudConfig, accessToken: String, run: UUID, after: Int = 0) -> URLRequest {
         select(config, accessToken: accessToken, "agent_steps",
                "select=id,kind,tool,subject,detail,failed,created_at&run_id=eq.\(run.uuidString.lowercased())&id=gt.\(after)&order=id.asc&limit=500")
+    }
+
+    /// The agents' cards on Home, the newest first.
+    public static func cards(_ config: CloudConfig, accessToken: String) -> URLRequest {
+        select(config, accessToken: accessToken, "agent_cards", "select=agent_id,title,body,figures,items,page,updated_at&order=updated_at.desc")
+    }
+
+    /// Takes an agent's card off Home (until the agent sets it again).
+    public static func removeCard(_ config: CloudConfig, accessToken: String, agent: UUID) -> URLRequest {
+        var request = select(config, accessToken: accessToken, "agent_cards", "agent_id=eq.\(agent.uuidString.lowercased())")
+        request.httpMethod = "DELETE"
+        return request
     }
 
     public static func save(_ config: CloudConfig, accessToken: String, _ agent: Agent, isNew: Bool) -> URLRequest {
@@ -246,6 +326,10 @@ public enum AgentsAPI {
     public static func agent(from data: Data) throws -> Agent {
         guard let agent = Agent(row: try JSONValue(data: data)) else { throw SyncFailure.server(200, "Unexpected answer.") }
         return agent
+    }
+
+    public static func cards(from data: Data) throws -> [AgentCard] {
+        try rows(data).compactMap(AgentCard.init(row:))
     }
 
     public static func runs(from data: Data) throws -> [AgentRun] {

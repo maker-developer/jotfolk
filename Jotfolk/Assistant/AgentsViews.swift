@@ -1280,7 +1280,7 @@ private struct TrailRow: View {
     private var paint: InkPaint {
         switch step.tool ?? "" {
         case "search_pages", "recent_pages", "read_page", "create_page", "project_tree", "move_page": .sky
-        case "open_tasks", "add_task", "complete_task", "update_task", "remember", "forget": .sage
+        case "open_tasks", "add_task", "complete_task", "update_task", "remember", "forget", "set_home_card", "clear_home_card": .sage
         case "code", "list_agents", "create_agent", "message_agent", "check_agent": .honey
         default: .peach
         }
@@ -1298,6 +1298,7 @@ private struct TrailRow: View {
         case "message_agent": return .send
         case "update_task": return .pencil
         case "trash_page": return .trash
+        case "set_home_card", "clear_home_card": return .home
         case "read_page": return .fileText
         case "open_tasks", "add_task", "complete_task": return .listTodo
         case "create_page": return .filePlus

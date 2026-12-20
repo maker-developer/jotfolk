@@ -16520,6 +16520,66 @@
           }
         }
       }
+    },
+    "Open Chat": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir chat"
+          }
+        }
+      }
+    },
+    "Open Page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir página"
+          }
+        }
+      }
+    },
+    "Remove from Home": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar de Inicio"
+          }
+        }
+      }
+    },
+    "Updating its card on Home…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizando su tarjeta en Inicio…"
+          }
+        }
+      }
+    },
+    "Updated its card on Home: “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizó su tarjeta en Inicio: «%@»"
+          }
+        }
+      }
+    },
+    "Took its card off Home": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitó su tarjeta de Inicio"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
