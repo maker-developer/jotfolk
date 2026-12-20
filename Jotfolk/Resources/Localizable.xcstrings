@@ -16304,6 +16304,16 @@
           }
         }
       }
+    },
+    "Add something else": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agrega algo más"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -970,9 +970,20 @@ struct AssistantPanel: View {
                         .combined(with: .scale(scale: 0.94, anchor: .bottom))
                         .combined(with: .offset(y: 16)).jfMotion())
             }
-            fieldGlass
+            // Options bring their own line to write something else, like a good assistant's: the
+            // field steps aside meanwhile.
+            if !isAskingChoice {
+                fieldGlass
+                    .transition(AnyTransition.opacity.combined(with: .offset(y: 12)).jfMotion())
+            }
         }
         .animation(Theme.Motion.standard, value: assistant.openRequest)
+    }
+
+    private var isAskingChoice: Bool {
+        // Options and forms bring their own way to answer.
+        if case .question = assistant.openRequest { return true }
+        return false
     }
 
     private var fieldGlass: some View {

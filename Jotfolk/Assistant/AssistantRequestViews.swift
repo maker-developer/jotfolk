@@ -45,17 +45,19 @@ struct RequestCard<Content: View, Actions: View>: View {
     var subtitle: Text?
     /// False when there is nothing between the title and the buttons.
     var hasContent = true
+    /// Shows ✕ beside the title: the quiet way out, instead of a Skip button.
+    var onClose: (() -> Void)?
     @ViewBuilder var content: Content
     @ViewBuilder var actions: Actions
 
-    static var inset: CGFloat { 20 }
-    static var radius: CGFloat { 28 }
+    static var inset: CGFloat { 24 }
+    static var radius: CGFloat { 34 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 title
-                    .font(.jfHeading3)
+                    .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle {
@@ -66,18 +68,18 @@ struct RequestCard<Content: View, Actions: View>: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Self.inset)
-            .padding(.top, Self.inset)
-            .padding(.bottom, hasContent ? Theme.Space.l : 0)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
+            .padding(.trailing, onClose == nil ? 0 : 40)
+            .overlay(alignment: .topTrailing) {
+                if let onClose { CardCloseButton(action: onClose).offset(x: 6, y: -4) }
+            }
+            .padding(.horizontal, Self.inset)
+            .padding(.top, Self.inset + 2)
+            .padding(.bottom, hasContent ? Theme.Space.l : 0)
             if hasContent {
-                Rectangle()
-                    .fill(Theme.line)
-                    .frame(height: 1)
                 content
                     .padding(.horizontal, Self.inset)
-                    .padding(.top, Theme.Space.l)
             }
             HStack(spacing: Theme.Space.m) { actions }
                 .padding(.horizontal, Self.inset)
@@ -87,9 +89,9 @@ struct RequestCard<Content: View, Actions: View>: View {
         .background(Theme.card, in: .rect(cornerRadius: Self.radius, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                .strokeBorder(Theme.line)
+                .strokeBorder(Theme.line.opacity(0.8), lineWidth: 0.75)
         }
-        .shadow(color: .black.opacity(0.07), radius: 18, x: 0, y: 6)
+        .shadow(color: .black.opacity(0.08), radius: 24, x: 0, y: 8)
     }
 }
 
@@ -126,7 +128,7 @@ struct RequestButton: View {
                 .minimumScaleFactor(0.85)
                 .padding(.horizontal, Theme.Space.m)
                 .frame(maxWidth: .infinity)
-                .frame(height: 50)
+                .frame(height: 48)
                 .background(fill, in: .capsule)
                 .contentShape(.capsule)
         }
@@ -142,6 +144,46 @@ struct RequestButton: View {
         case .primary: Theme.accent
         case .destructive: Theme.overdue
         }
+    }
+}
+
+/// ✕ at a card's top right: leaves the question without answering.
+struct CardCloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ChatSymbol("xmark", size: 19, weight: .regular)
+                .foregroundStyle(Theme.ink)
+                .frame(width: 32, height: 32)
+                .contentShape(.circle)
+        }
+        .buttonStyle(.pressable)
+        .keyboardShortcut(.escape, modifiers: [])
+        .accessibilityLabel(Text("Skip"))
+    }
+}
+
+/// Send, as a soft gray capsule at the card's bottom right.
+struct CardSendButton: View {
+    var title: String = String(localized: "Send")
+    var isEnabled = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(verbatim: title)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(isEnabled ? Theme.ink : Theme.graphite)
+                .padding(.horizontal, 18)
+                .frame(height: 44)
+                .background(Theme.well, in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.pressable)
+        .disabled(!isEnabled)
+        .keyboardShortcut(.return, modifiers: .command)
+        .animation(Theme.Motion.quick, value: isEnabled)
     }
 }
 
@@ -164,128 +206,171 @@ private struct CappedScroll<Content: View>: View {
 
 // MARK: - Options
 
-/// A few options, as rows under the question. A tap picks one (the one the assistant suggests
-/// starts picked) and Send answers; with several allowed, each row checks on its own. Skip
-/// leaves it. ⌘1 to ⌘9 pick from the keyboard, ⌘↩ sends.
+/// A few options, the way a good assistant asks: the question with ✕ beside it, each option on
+/// its own line after its number in a soft gray circle, and at the bottom a line to write
+/// something else, with Send. One choice answers at a tap; with several allowed, each tap marks
+/// its number and Send answers. ⌘1 to ⌘9 pick from the keyboard.
 private struct ChoicePanel: View {
     let question: AssistantQuestion
     let onReply: (AssistantModel.RequestReply) -> Void
     @State private var picked: [String] = []
+    @State private var other = ""
+    @State private var sent: String?
+    @FocusState private var isWriting: Bool
+
+    private var hasOther: Bool { !other.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        RequestCard(
-            title: Text(JotTextInline.parse(question.prompt)),
-            subtitle: Text(question.allowsMultiple ? "Pick one or more." : "Pick one, or write your own below.")
-        ) {
-            CappedScroll {
-                VStack(spacing: Theme.Space.s) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: Theme.Space.m) {
+                Text(JotTextInline.parse(question.prompt))
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+CardCloseButton { onReply(.answer(.dismissed)) }
+                    .padding(.top, -4)
+                    .padding(.trailing, -6)
+            }
+            .padding(.horizontal, Self.inset)
+            .padding(.top, Self.inset + 2)
+            .padding(.bottom, Theme.Space.m)
+
+            CappedScroll(maxHeight: 340) {
+                VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(question.options.enumerated()), id: \.element) { index, option in
-                        ChoiceRow(
+                        NumberedOption(
+                            number: index + 1,
                             title: option,
                             detail: question.detail(of: option),
-                            isOn: picked.contains(option),
-                            isRecommended: question.recommended == option,
-                            isMultiple: question.allowsMultiple,
-                            shortcut: index
-                        ) {
-                            if question.allowsMultiple {
-                                if let index = picked.firstIndex(of: option) { picked.remove(at: index) } else { picked.append(option) }
-                            } else {
-                                picked = picked == [option] ? [] : [option]
-                            }
-                        }
+                            isOn: picked.contains(option) || sent == option,
+                            isRecommended: question.recommended == option
+                        ) { tap(option) }
+                        .modifier(NumberShortcut(index: index))
                     }
                 }
+                .padding(.horizontal, Self.inset - 8)
             }
-        } actions: {
-            RequestButton("Skip", kind: .quiet) { onReply(.answer(.dismissed)) }
-            RequestButton(verbatim: question.submitLabel.isEmpty ? String(localized: "Send") : question.submitLabel,
-                          isEnabled: !picked.isEmpty) {
-                // In the order they are offered, not the order they were tapped.
-                onReply(.answer(.selected(question.options.filter(picked.contains))))
+
+            HStack(spacing: Theme.Space.m) {
+                GlyphIcon(.pencil, size: 21)
+                    .foregroundStyle(Theme.graphite)
+                    .frame(width: NumberedOption.circle)
+                TextField("Add something else", text: $other, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 18))
+                    .lineLimit(1...4)
+                    .focused($isWriting)
+                    .submitLabel(.send)
+                    .onSubmit(send)
+CardSendButton(isEnabled: canSend, action: send)
             }
-            .keyboardShortcut(.return, modifiers: .command)
+            .padding(.leading, Self.inset - 8 + Theme.Space.s)
+            .padding(.trailing, Theme.Space.m)
+            .padding(.top, Theme.Space.s)
+            .padding(.bottom, Theme.Space.m)
         }
-        .onAppear {
-            if !question.allowsMultiple, let recommended = question.recommended, question.options.contains(recommended) {
-                picked = [recommended]
-            }
+        .background(Theme.card, in: .rect(cornerRadius: Self.radius, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                .strokeBorder(Theme.line.opacity(0.8), lineWidth: 0.75)
         }
+        .shadow(color: .black.opacity(0.08), radius: 24, x: 0, y: 8)
         .jfFeedback(.jfSelect, trigger: picked)
+    }
+
+    private static let inset: CGFloat = 24
+    private static let radius: CGFloat = 34
+
+    private var canSend: Bool { hasOther || (question.allowsMultiple && !picked.isEmpty) }
+
+    private func tap(_ option: String) {
+        guard sent == nil else { return }
+        if question.allowsMultiple {
+            if let index = picked.firstIndex(of: option) { picked.remove(at: index) } else { picked.append(option) }
+        } else {
+            // One choice: it lights up for a moment, then answers.
+            sent = option
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(180))
+                onReply(.answer(.selected([option])))
+            }
+        }
+    }
+
+    private func send() {
+        let words = other.trimmingCharacters(in: .whitespacesAndNewlines)
+        // In the order they are offered, not the order they were tapped.
+        let chosen = question.options.filter(picked.contains)
+        if words.isEmpty {
+            guard !chosen.isEmpty else { return }
+            onReply(.answer(.selected(chosen)))
+        } else if chosen.isEmpty {
+            onReply(.answer(.typed(words)))
+        } else {
+            onReply(.answer(.typed((chosen + [words]).joined(separator: "; "))))
+        }
     }
 }
 
-/// One option: a round mark (or a square one when several can be picked), the words, a line
-/// of detail if it has one, and "Recommended" on the one the assistant suggests. Picked, it
-/// takes the accent's pale wash and a fine accent edge.
-private struct ChoiceRow: View {
+/// One option: its number in a soft gray circle and its words; picked, the circle fills with
+/// the accent and the number becomes a check.
+private struct NumberedOption: View {
+    let number: Int
     let title: String
     var detail: String?
     var isOn = false
     var isRecommended = false
-    var isMultiple = false
-    var shortcut: Int?
     let action: () -> Void
+
+    static let circle: CGFloat = 42
 
     var body: some View {
         Button(action: action) {
-            HStack(alignment: detail == nil ? .center : .top, spacing: Theme.Space.m) {
-                mark
-                    .padding(.top, detail == nil ? 0 : 1)
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .center, spacing: Theme.Space.l) {
+                ZStack {
+                    Circle().fill(isOn ? Theme.accent : Theme.well)
+                    if isOn {
+                        ChatSymbol("checkmark", size: 15, weight: .semibold)
+                            .foregroundStyle(Theme.onAccent)
+                            .transition(.symbolEffect(.drawOn))
+                    } else {
+                        Text(verbatim: "\(number)")
+                            .font(.system(size: 18, weight: .regular).monospacedDigit())
+                            .foregroundStyle(Theme.ink)
+                    }
+                }
+                .frame(width: Self.circle, height: Self.circle)
+                VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.jfBody)
+                        .font(.system(size: 19))
                         .foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let detail {
                         Text(detail)
                             .font(.jfSecondary)
                             .foregroundStyle(Theme.graphite)
                             .multilineTextAlignment(.leading)
                     }
+                    if isRecommended {
+                        Text("Recommended")
+                            .font(.jfLabel)
+                            .foregroundStyle(Theme.graphite)
+                    }
                 }
                 Spacer(minLength: 0)
-                if isRecommended {
-                    Text("Recommended")
-                        .font(.jfLabel)
-                        .foregroundStyle(Theme.accent)
-                        .padding(.top, detail == nil ? 0 : 2)
-                }
             }
-            .padding(.horizontal, Theme.Space.m)
-            .padding(.vertical, Theme.Space.m)
-            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-            .background(isOn ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: Self.radius, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                    .strokeBorder(isOn ? Theme.accent : .clear, lineWidth: 1.5)
-            }
-            .contentShape(.rect(cornerRadius: Self.radius))
+            .padding(.horizontal, Theme.Space.s)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(isOn ? Theme.accentWash.opacity(0.6) : .clear, in: .rect(cornerRadius: 20, style: .continuous))
+            .contentShape(.rect(cornerRadius: 20))
         }
         .buttonStyle(.pressable)
-        .modifier(NumberShortcut(index: shortcut))
         .accessibilityAddTraits(isOn ? .isSelected : [])
-        .accessibilityHint(isRecommended ? Text("Recommended") : Text(verbatim: ""))
         .animation(Theme.Motion.quick, value: isOn)
-    }
-
-    private static let radius: CGFloat = 16
-
-    /// A ring that fills with the accent and a white check when picked; a rounded square for
-    /// several.
-    private var mark: some View {
-        let shape = RoundedRectangle(cornerRadius: isMultiple ? 6 : 11, style: .continuous)
-        return ZStack {
-            shape
-                .strokeBorder(isOn ? Theme.accent : Theme.graphite.opacity(0.5), lineWidth: 1.5)
-            if isOn {
-                shape.fill(Theme.accent)
-                ChatSymbol("checkmark", size: 13.75, weight: .bold)
-                    .foregroundStyle(Theme.onAccent)
-                    .transition(.symbolEffect(.drawOn))
-            }
-        }
-        .frame(width: 22, height: 22)
     }
 }
 
@@ -300,7 +385,7 @@ private struct FormPanel: View {
     var body: some View {
         RequestCard(
             title: Text(JotTextInline.parse(question.prompt)),
-            subtitle: Text("Fill it in and send it.")
+            onClose: { onReply(.answer(.dismissed)) }
         ) {
             CappedScroll {
                 VStack(alignment: .leading, spacing: Theme.Space.l) {
@@ -311,8 +396,8 @@ private struct FormPanel: View {
                 .padding(.bottom, Theme.Space.xxs)
             }
         } actions: {
-            RequestButton("Skip", kind: .quiet) { onReply(.answer(.dismissed)) }
-            RequestButton(verbatim: question.submitLabel.isEmpty ? String(localized: "Send") : question.submitLabel) {
+            Spacer(minLength: 0)
+            CardSendButton(title: question.submitLabel.isEmpty ? String(localized: "Send") : question.submitLabel) {
                 let found = question.problems(in: values)
                 if found.isEmpty {
                     onReply(.answer(.values(values)))
@@ -320,7 +405,6 @@ private struct FormPanel: View {
                     withAnimation(Theme.Motion.quick) { problems = Set(found.map(\.id)) }
                 }
             }
-            .keyboardShortcut(.return, modifiers: .command)
         }
         .onAppear { values = question.initialValues }
         .jfFeedback(.jfError, trigger: problems) { _, new in !new.isEmpty }
