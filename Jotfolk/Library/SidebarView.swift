@@ -32,6 +32,8 @@ struct SidebarView: View {
     @State private var renaming: Page?
     @State private var renameDraft = ""
     @State private var moving: Page?
+    /// A project shared with this account, about to be left.
+    @State private var leaving: Page?
     @State private var showsAccount = false
     @AppStorage("account.name") private var accountName = ""
 
@@ -253,6 +255,7 @@ struct SidebarView: View {
                 }
             }
         }
+        .leaveProjectConfirmation($leaving)
         .alert("Rename Page", isPresented: isRenaming) {
             TextField("Untitled", text: $renameDraft)
             Button("Rename") {
@@ -281,7 +284,8 @@ struct SidebarView: View {
                 let copy = repository.duplicate(page, title: String(localized: "\(page.displayTitle) (copy)"))
                 appModel.open(copy)
             },
-            trash: trash
+            trash: trash,
+            leave: { leaving = $0 }
         )
     }
 
@@ -313,6 +317,8 @@ struct PageActions {
     var move: (Page) -> Void
     var duplicate: (Page) -> Void
     var trash: (Page) -> Void
+    /// Leaving a project shared with this account, from its top (with a confirmation).
+    var leave: ((Page) -> Void)? = nil
 }
 
 /// The context-menu items for a page.
@@ -353,6 +359,11 @@ struct PageMenuItems: View {
             Button { actions.move(page) } label: { Label("Move To…", glyph: .folder) }
             Divider()
             Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", glyph: .trash) }
+        }
+        // Someone else's project can't be trashed from here; it can be left.
+        if isSharedRoot, let leave = actions.leave {
+            Divider()
+            Button(role: .destructive) { leave(page) } label: { Label("Leave Project", glyph: .logOut) }
         }
     }
 }

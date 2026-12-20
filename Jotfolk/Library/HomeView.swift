@@ -42,6 +42,8 @@ struct HomeView: View {
     @State private var renaming: Page?
     @State private var renameDraft = ""
     @State private var moving: Page?
+    /// A project shared with this account, about to be left.
+    @State private var leaving: Page?
 
     private var documents: [Page] {
         pages.filter { $0.kind != .row }
@@ -150,6 +152,7 @@ struct HomeView: View {
         .sheet(isPresented: $showsAccount) {
             AccountView().presentationBackground(Theme.page)
         }
+        .leaveProjectConfirmation($leaving)
         .alert("Rename Page", isPresented: isRenaming) {
             TextField("Untitled", text: $renameDraft)
             Button("Rename") {
@@ -415,7 +418,8 @@ struct HomeView: View {
                 appModel.leave(pageIDs: page.subtreeIDs)
                 Sounds.delete()
                 withAnimation { repository.trash(page) }
-            }
+            },
+            leave: { leaving = $0 }
         )
     }
 

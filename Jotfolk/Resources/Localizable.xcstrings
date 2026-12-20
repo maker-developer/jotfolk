@@ -14844,6 +14844,46 @@
           }
         }
       }
+    },
+    "Leave Project": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandonar proyecto"
+          }
+        }
+      }
+    },
+    "Leave this project?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Abandonar este proyecto?"
+          }
+        }
+      }
+    },
+    "It goes from your projects on all your devices. The owner and everyone else keep it, with what you added. The owner can invite you again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desaparece de tus proyectos en todos tus dispositivos. El dueño y los demás lo conservan, con lo que tú añadiste. El dueño puede volver a invitarte."
+          }
+        }
+      }
+    },
+    "Couldn't leave the project": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo abandonar el proyecto"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -39,6 +39,8 @@ struct ProjectsView: View {
     @State private var renaming: Page?
     @State private var renameDraft = ""
     @State private var moving: Page?
+    /// A project shared with this account, about to be left.
+    @State private var leaving: Page?
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
@@ -133,6 +135,7 @@ struct ProjectsView: View {
             ToolbarItem(placement: .primaryAction) { menu }
         }
         // No + here: the one in the tab bar opens Create.
+        .leaveProjectConfirmation($leaving)
         .alert("Rename Page", isPresented: isRenaming) {
             TextField("Untitled", text: $renameDraft)
             Button("Rename") {
@@ -313,7 +316,8 @@ struct ProjectsView: View {
                 let copy = repository.duplicate(page, title: String(localized: "\(page.displayTitle) (copy)"))
                 appModel.open(copy)
             },
-            trash: trash
+            trash: trash,
+            leave: { leaving = $0 }
         )
     }
 
