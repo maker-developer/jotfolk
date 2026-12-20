@@ -39,6 +39,8 @@ enum CoverPreset: String, CaseIterable, Identifiable {
 struct PageCover: View {
     let page: Page
     let asset: Asset
+    /// Room added on top, for a cover that runs up under the status bar and the bar.
+    var extraHeight: CGFloat = 0
     @Binding var isPickingPhoto: Bool
     let onPreset: (CoverPreset) -> Void
     let onRemove: () -> Void
@@ -55,10 +57,21 @@ struct PageCover: View {
                 Label("Remove Cover", glyph: .trash)
             }
         } label: {
-            artwork
+            // The picture fills a frame of the page's width: laid over it, so a wide photo never
+            // widens the page under it.
+            Color.clear
                 .frame(maxWidth: .infinity)
-                .frame(height: Self.height)
+                .frame(height: Self.height + extraHeight)
+                .overlay { artwork }
                 .clipped()
+                // Pulled down past the top, the picture stretches to fill the gap instead of
+                // leaving the page's paper above it.
+                .visualEffect { content, proxy in
+                    let pull = max(0, proxy.frame(in: .scrollView).minY)
+                    let height = max(proxy.size.height, 1)
+                    return content
+                        .scaleEffect((height + pull) / height, anchor: .bottom)
+                }
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)

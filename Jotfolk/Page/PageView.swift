@@ -17,6 +17,10 @@ struct PageView: View {
     @State private var isPickingCoverPhoto = false
     @State private var coverPhotoItem: PhotosPickerItem?
     @State private var isPickingIcon = false
+    /// The status bar and the bar's height, measured: a cover runs up under both.
+    @State private var topInset: CGFloat = 0
+    /// True once the cover has scrolled away under the bar.
+    @State private var isPastCover = false
     @State private var moving: Page?
     @State private var isShowingTemplates = false
     @State private var isShowingHistory = false
@@ -101,6 +105,20 @@ struct PageView: View {
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        #if os(iOS)
+        // A cover runs to the top of the screen, under the status bar and the bar's buttons,
+        // with no bar drawn over it.
+        // No bar over the cover; once it has scrolled away, the system's soft edge comes back
+        // so the page's words don't run into the clock.
+        .scrollEdgeEffectHidden(hasCover && !isPastCover, for: .top)
+        // Soft, like the chat's: a fade under the bar, never a line.
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y + geometry.contentInsets.top > PageCover.height - 8
+        } action: { _, passed in
+            isPastCover = passed
+        }
+        #endif
         .onChange(of: editor.focusedBlockID) {
             guard let id = editor.focusedBlockID else { return }
             withAnimation(Theme.Motion.quick) {
@@ -115,6 +133,10 @@ struct PageView: View {
         }
         }
         .background(Theme.page)
+        #if os(iOS)
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
+        .toolbarBackgroundVisibility(hasCover ? .hidden : .automatic, for: .navigationBar)
+        #endif
         .safeAreaInset(edge: .top) {
             if editor.isFinding {
                 FindBar(editor: editor)
@@ -214,10 +236,13 @@ struct PageView: View {
             PageCover(
                 page: page,
                 asset: cover,
+                extraHeight: coverExtraHeight,
                 isPickingPhoto: $isPickingCoverPhoto,
                 onPreset: { repository.setCover(page, preset: $0.rawValue) },
                 onRemove: { withAnimation(Theme.Motion.quick) { repository.removeCover(page) } }
             )
+            // Up under the status bar and the bar: the scroll view runs beneath them.
+            .padding(.top, -coverExtraHeight)
             .transition(.opacity)
         }
         VStack(alignment: .leading, spacing: 0) {
@@ -389,6 +414,19 @@ struct PageView: View {
         .foregroundStyle(Theme.graphite)
         .padding(.top, Theme.Space.xs)
         .animation(Theme.Motion.gentle, value: live?.devices(on: page.uuid))
+    }
+
+    /// A cover of its own, drawn edge to edge from the top of the screen.
+    private var hasCover: Bool { page.coverAssetUUID != nil }
+
+    /// How much taller the cover is than its own height: the part under the status bar and
+    /// the bar, so what shows below them stays the same.
+    private var coverExtraHeight: CGFloat {
+        #if os(iOS)
+        topInset
+        #else
+        0
+        #endif
     }
 
     private var iconButton: some View {
