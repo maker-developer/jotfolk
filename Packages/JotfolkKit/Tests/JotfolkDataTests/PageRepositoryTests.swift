@@ -169,6 +169,12 @@ struct PageRepositoryTests {
         defaults.set(true, forKey: SampleContent.repeatsKey)
         defaults.set(true, forKey: SampleContent.canvasKey)
         defaults.set(true, forKey: SampleContent.assistantKey)
+        // Samples added later have tests of their own.
+        for key in [SampleContent.studyPlanKey, SampleContent.groupsKey, SampleContent.roadmapKey, SampleContent.peopleKey,
+                    SampleContent.templatesKey, SampleContent.chartsKey, SampleContent.formsKey, SampleContent.macGuideKey,
+                    SampleContent.projectKey, SampleContent.webProjectKey] {
+            defaults.set(true, forKey: key)
+        }
         let pages = try container.mainContext.fetchCount(FetchDescriptor<Page>())
 
         let now = Date.now
@@ -215,15 +221,21 @@ struct PageRepositoryTests {
         for key in [SampleContent.seededKey, SampleContent.dueDatesKey, SampleContent.remindersKey, SampleContent.repeatsKey, SampleContent.canvasKey] {
             defaults.set(true, forKey: key)
         }
+        // Samples added later have tests of their own.
+        for key in [SampleContent.studyPlanKey, SampleContent.groupsKey, SampleContent.roadmapKey, SampleContent.peopleKey,
+                    SampleContent.templatesKey, SampleContent.chartsKey, SampleContent.formsKey, SampleContent.macGuideKey,
+                    SampleContent.projectKey, SampleContent.webProjectKey] {
+            defaults.set(true, forKey: key)
+        }
 
         SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
         let guide = try #require(repository.page(with: SampleContent.IDs.assistant))
-        #expect(guide.title == "Conoce a Jot")
+        #expect(guide.title == "Tu asistente")
         #expect(guide.isFavorite)
         #expect(guide.plainTextCache.contains("Ponme repasar Krebs el jueves a las 9"))
 
         SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
-        #expect(repository.rootPages().filter { $0.title == "Conoce a Jot" }.count == 1)
+        #expect(repository.rootPages().filter { $0.title == "Tu asistente" }.count == 1)
     }
 
     /// Repeat samples join "Mi semana": one of each kind, each on a day its rule allows.
