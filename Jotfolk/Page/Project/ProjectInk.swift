@@ -61,30 +61,6 @@ struct FileSymbol: View {
     }
 }
 
-/// A page's mark in lists: its own icon, or, for a file left with the default icon, the
-/// file's symbol, so ContentView.swift shows the Swift bird.
-struct PageGlyph: View {
-    let page: Page
-    var size: CGFloat = 20
-    var weight: CGFloat = GlyphStroke.weight
-
-    var body: some View {
-        if let type = page.fileType, page.icon == nil || page.icon == Glyph.fileText.rawValue {
-            // A file's kind, drawn in the page's ink like every other mark.
-            if let glyph = Glyph(chatSymbol: type.symbol) {
-                GlyphIcon(glyph, size: size, weight: weight)
-            } else {
-                Image(systemName: type.symbol)
-                    .font(.system(size: size * 0.86, weight: .regular))
-                    .frame(width: size, height: size)
-                    .accessibilityHidden(true)
-            }
-        } else {
-            PageIconView(page.icon, size: size, weight: weight)
-        }
-    }
-}
-
 /// A file's name with its extension set back in gray: ContentView .swift.
 struct FileNameText: View {
     let name: String

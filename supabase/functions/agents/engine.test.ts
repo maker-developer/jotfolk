@@ -281,3 +281,80 @@ test("citation marks from web search are dropped", async () => {
   const said = "Cinco titulares.\uE200cite\uE202turn341782news11\uE202turn341782news13\uE201 Listo.";
   assert.equal(cleanText(said), "Cinco titulares. Listo.");
 });
+
+test("an agent keeps its own card on Home, even when it may only read", async () => {
+  const saved: any[] = [];
+  const store: Store = {
+    async rpc(name, args) {
+      assert.equal(name, "page_tree_as");
+      return args.p_root === ROOT ? [{ id: ROOT, title: "Libro", depth: 0 }] : [];
+    },
+    async recordUser() { return OWNER; },
+    async pageTitle() { return "Libro"; },
+    async blockPage() { return null; },
+    async addChange() {},
+    async saveMemory() {},
+    async saveCard(_agent, _run, card) { saved.push(card); },
+  };
+  const reader = agent({ can_write: false });
+  assert.ok((declarations(reader) as any[]).some((t) => t.name === "set_home_card"));
+
+  const set = await runTool("set_home_card", {
+    title: "Hoy", body: "Tres cosas pendientes.",
+    figures: [{ label: "Pendientes", value: "3", note: "+1" }, { label: "", value: "x" }, ...Array(6).fill({ label: "a", value: "b" })],
+    items: [{ text: "Llamar al banco", detail: "hoy" }, { text: "Pagar luz", done: true }, { text: "" }],
+    page: ROOT,
+  }, reader, run(), store);
+  assert.equal(set.result.ok, true);
+  assert.equal(set.step.subject, "Hoy");
+  assert.deepEqual(saved[0].figures[0], { label: "Pendientes", value: "3", note: "+1" });
+  assert.equal(saved[0].figures.length, 3);
+  assert.deepEqual(saved[0].items, [{ text: "Llamar al banco", detail: "hoy" }, { text: "Pagar luz", done: true }]);
+  assert.equal(saved[0].page, ROOT);
+  assert.deepEqual(saved[0].links, []);
+
+  const news = await runTool("set_home_card", {
+    title: "Noticias",
+    links: [
+      { url: "https://example.com/a", title: "Primera", text: "Qué pasó.", source: "El País", image: "https://example.com/a.jpg" },
+      { url: "javascript:alert(1)", title: "Mala" },
+      { url: "https://example.com/b", title: "" },
+      { url: "https://example.com/c", title: "Tercera", image: "file:///etc/passwd" },
+    ],
+  }, reader, run(), store);
+  assert.equal(news.result.ok, true);
+  assert.deepEqual(saved.at(-1).links, [
+    { url: "https://example.com/a", title: "Primera", text: "Qué pasó.", source: "El País", image: "https://example.com/a.jpg" },
+    { url: "https://example.com/c", title: "Tercera" },
+  ]);
+
+  assert.equal((await runTool("set_home_card", { title: "Vacía" }, reader, run(), store)).result.ok, false);
+  assert.equal((await runTool("set_home_card", { title: "Otra", body: "x", page: OUTSIDE }, reader, run(), store)).result.ok, false);
+  assert.equal((await runTool("clear_home_card", {}, reader, run(), store)).result.ok, true);
+  assert.equal(saved.at(-1), null);
+});
+
+test("a new agent learns its job from the person and sets itself up", async () => {
+  const { NEW_AGENT_TASK } = await import("./prompt.ts");
+  const fresh = agent({ name: "Agente nuevo", instructions: NEW_AGENT_TASK });
+  const told = instructions(fresh, run());
+  assert.match(told, /no task yet/);
+  assert.match(told, /update_myself/);
+  assert.doesNotMatch(told, /YOUR TASK/);
+
+  const updates: any[] = [];
+  const store: Store = {
+    async rpc() { return null; }, async recordUser() { return OWNER; }, async pageTitle() { return null; },
+    async blockPage() { return null; }, async addChange() {}, async saveMemory() {},
+    agents: {
+      async list() { return []; }, async create() { return { id: "x", name: "x" }; }, async start() { return { id: "r" }; },
+      async latest() { return null; }, async updateSelf(_o, id, fields) { updates.push({ id, fields }); },
+    },
+  };
+  const set = await runTool("update_myself", { name: "Noticias", icon: "newspaper", instructions: "You write a news brief every morning." }, fresh, run(), store);
+  assert.equal(set.result.ok, true);
+  assert.equal(updates[0].fields.name, "Noticias");
+  assert.equal(fresh.name, "Noticias");
+  assert.equal((await runTool("update_myself", {}, fresh, run(), store)).result.ok, false);
+  assert.equal((await runTool("update_myself", { instructions: "corto" }, fresh, run(), store)).result.ok, false);
+});

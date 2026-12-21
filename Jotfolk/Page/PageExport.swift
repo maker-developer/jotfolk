@@ -73,6 +73,10 @@ enum PageExport {
             guard let data = block.asset?.data, !data.isEmpty else { return nil }
             return (data, PageExporter.mime(of: data))
         case .canvas:
+            #if os(iOS)
+            // With notes, shapes or photos on it, the whole board.
+            if !block.board.items.isEmpty { return BoardPicture.image(of: block, dark: false, longest: 2400)?.pngData().map { ($0, "image/png") } }
+            #endif
             guard let stored = block.canvas?.drawing, let drawing = try? PKDrawing(data: stored),
                   !drawing.strokes.isEmpty else { return nil }
             let bounds = drawing.bounds.insetBy(dx: -16, dy: -16)
@@ -208,13 +212,16 @@ struct ShareSheet: UIViewControllerRepresentable {
 
 /// A file to save with the Mac's save panel.
 struct ExportDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.pdf, .plainText, .zip] }
+    static var readableContentTypes: [UTType] { [.pdf, .plainText, .zip, .commaSeparatedText, excel] }
+    static let excel = UTType("org.openxmlformats.spreadsheetml.sheet") ?? .data
 
     /// What the save panel saves the file as: a PDF, a ZIP, or text.
     static func contentType(for url: URL?) -> UTType {
         switch url?.pathExtension.lowercased() {
         case "pdf": .pdf
         case "zip": .zip
+        case "csv": .commaSeparatedText
+        case "xlsx": excel
         default: .plainText
         }
     }

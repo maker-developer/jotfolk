@@ -33,7 +33,7 @@ nonisolated enum AssistantModelChoice {
     }
 
     /// While agents are tried as the powerful way to work, the chat answers with Jotfolk's own
-    /// model (Cloudflare's, through Jotfolk's server) and offers no other. The OpenAI models,
+    /// model (OpenAI's, through Jotfolk's server) and offers no other. The OpenAI models,
     /// the key and everything that uses it (web search, pictures, transcription) stay as they
     /// are; turn this off to offer them in the chat again.
     static let basicOnly = true

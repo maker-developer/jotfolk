@@ -20,7 +20,22 @@ export interface Store {
   makeImage?(owner: string, prompt: string, shape: "square" | "portrait" | "landscape"): Promise<{ file: string; prompt: string }>;
   /** The person's agents, for working with other agents. */
   agents?: AgentDesk;
+  /** Puts the agent's card on the person's Home, replacing the one it had; null takes it away. */
+  saveCard?(agent: Agent, run: Run, card: HomeCard | null): Promise<void>;
 }
+
+/// An agent's card on Home: what its task leaves to glance at, without a page.
+export type HomeCard = {
+  title: string;
+  body: string;
+  figures: { label: string; value: string; note?: string }[];
+  items: { text: string; detail?: string; done?: boolean }[];
+  links: CardLink[];
+  page: string | null;
+};
+
+/// Something on the web the card points to: a story, an article, a video, a product.
+export type CardLink = { url: string; title: string; text?: string; source?: string; image?: string };
 
 /// What an agent needs to make other agents and hand them work, as the same person.
 export interface AgentDesk {
@@ -28,6 +43,8 @@ export interface AgentDesk {
   create(owner: string, fields: { name: string; instructions: string; icon: string | null; schedule: Record<string, unknown> | null; can_write: boolean; web: boolean; time_zone: string; write_root: string | null }): Promise<{ id: string; name: string }>;
   /** Starts a run of one of the person's agents; throws when it can't start now. */
   start(owner: string, agent: string, request: string): Promise<{ id: string }>;
+  /** Changes an agent's own name, icon or standing task. */
+  updateSelf?(owner: string, agent: string, fields: { name?: string; icon?: string; instructions?: string }): Promise<void>;
   /** Sets when an agent works on its own (null: only when asked). */
   schedule?(owner: string, agent: string, schedule: Record<string, unknown> | null): Promise<{ next_run_at: string | null }>;
   /** The agent's latest run: its status and reply. */
@@ -100,6 +117,39 @@ export function declarations(agent: Agent): unknown[] {
       at: { type: "string", description: "HH:MM, for every day or week. Optional." },
       days: { type: "array", items: { type: "integer" }, description: "For every week: days 1 (Monday) to 7." },
     }, ["every"]),
+    fn("set_home_card", "Puts your card on the person's Home screen, replacing the one you had. Home is the person's quick daily summary: your card is your bulletin there, whatever your job is (news, a project, money, studies, tasks, prices, a topic you watch). Show what's new since last time, at a glance: a short summary, a few figures, a list, and the web pages it comes from as links (one link per story, article or thing to open; the person swipes through them inside the card and taps one to read it). Keep it current each time you work. It needs no page; give a page only when the full result lives in one.", {
+      title: { type: "string", description: "A short title, like a widget's (“Hoy”, “Gastos de diciembre”)." },
+      body: { type: "string", description: "One to three short sentences, light Markdown. Optional." },
+      figures: {
+        type: "array", description: "Up to 4 figures, each a short label and its value. Optional.",
+        items: { type: "object", properties: { label: { type: "string" }, value: { type: "string" }, note: { type: "string", description: "A short change or context, like “+2” or “esta semana”. Optional." } }, required: ["label", "value"] },
+      },
+      items: {
+        type: "array", description: "Up to 8 short lines. Optional.",
+        items: { type: "object", properties: { text: { type: "string" }, detail: { type: "string", description: "A word or two on the right, like a day or an amount. Optional." }, done: { type: "boolean" } }, required: ["text"] },
+      },
+      links: {
+        type: "array", description: "Up to 10 web pages, the most important first, each shown as a preview with its picture. Use them for anything that has its own page on the web (each news story, article, video, listing), instead of putting addresses in body or items. Optional.",
+        items: {
+          type: "object",
+          properties: {
+            url: { type: "string", description: "The page's full address, as you found it (https://…)." },
+            title: { type: "string", description: "Its headline, in the person's language." },
+            text: { type: "string", description: "One or two sentences on what it says and why it matters. Optional." },
+            source: { type: "string", description: "Who published it, like \u201cEl País\u201d. Optional." },
+            image: { type: "string", description: "The address of its main picture, when you have one. Optional: the app finds it otherwise." },
+          },
+          required: ["url", "title"],
+        },
+      },
+      page: { type: "string", description: "The id of a page the card opens. Optional." },
+    }, ["title"]),
+    fn("clear_home_card", "Takes your card off the person's Home, when it no longer has anything to show or they ask.", {}, []),
+    fn("update_myself", "Changes your own name, icon or standing task (the instructions you get every run). Use it when you're new and the person tells you what you're for, and whenever they change what you should do, so your next runs, including the ones on your own, do the new job.", {
+      name: { type: "string", description: "A short name for what you do, in their language (\u201cResumen de noticias\u201d). Optional." },
+      icon: { type: "string", description: "A Glyphfolk icon name (e.g. calendar, book-open, list-todo, newspaper, sun, wallet, sparkles). Optional." },
+      instructions: { type: "string", description: "Your whole standing task, written to yourself (\u201cYou \u2026\u201d): what, how often, where results go, what good looks like. Replaces the old one. Optional." },
+    }, []),
     fn("remember", "Keeps a short note for your next runs: a preference you learned, or where a long job got to.", {
       note: { type: "string", description: "One short sentence." },
     }, ["note"]),
@@ -386,6 +436,24 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       step.detail = JSON.stringify({ file: made.file, shape });
       return { ok: true, note: "The picture is in your chat now. Say a word about it; the person can add it to a page from there." };
     }
+    case "set_home_card": {
+      if (!store.saveCard) throw new Error("Home cards aren't available here.");
+      const card = homeCard(args);
+      if (card.page) {
+        // A page the person can open: the tree of it alone answers nothing otherwise.
+        const seen = await store.rpc("page_tree_as", { p_owner: owner, p_root: card.page, p_depth: 1 });
+        if (!Array.isArray(seen) || !seen.length) throw new Error("There's no page with that id. Leave page out, or use one from search_pages.");
+      }
+      await store.saveCard(agent, run, card);
+      step.subject = card.title;
+      step.detail = JSON.stringify({ figures: card.figures.length, items: card.items.length, links: card.links.length });
+      return { ok: true, note: "Your card is on the person's Home now. Set it again on later runs to keep it current." };
+    }
+    case "clear_home_card": {
+      if (!store.saveCard) throw new Error("Home cards aren't available here.");
+      await store.saveCard(agent, run, null);
+      return { ok: true };
+    }
     case "list_agents": {
       const desk = deskOf(store);
       const agents = (await desk.list(owner)).filter((a) => a.id !== agent.id);
@@ -405,6 +473,24 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       });
       step.subject = made.name;
       return { ok: true, id: made.id, name: made.name, note: "It's in the Conversations drawer. Hand it work with message_agent." };
+    }
+    case "update_myself": {
+      const desk = deskOf(store);
+      if (!desk.updateSelf) throw new Error("You can't change yourself here.");
+      const fields: { name?: string; icon?: string; instructions?: string } = {};
+      if (args.name != null && text(args.name, 80)) fields.name = text(args.name, 80);
+      if (args.icon != null && text(args.icon, 80)) fields.icon = text(args.icon, 80);
+      if (args.instructions != null && String(args.instructions).trim()) {
+        const task = String(args.instructions).trim().slice(0, 8000);
+        if (task.length < 10) throw new Error("Write your whole task: what you do and how.");
+        fields.instructions = task;
+      }
+      if (!Object.keys(fields).length) throw new Error("Give a new name, icon or instructions.");
+      await desk.updateSelf(owner, agent.id, fields);
+      if (fields.name) agent.name = fields.name;
+      if (fields.instructions) agent.instructions = fields.instructions;
+      step.subject = fields.name ?? agent.name;
+      return { ok: true, ...fields };
     }
     case "set_my_schedule": {
       const desk = deskOf(store);
@@ -457,6 +543,45 @@ function scheduleOf(args: Record<string, unknown>, tz: string): Record<string, u
     schedule.days = [...new Set(days)];
   }
   return schedule;
+}
+
+/// A card from set_home_card's arguments, trimmed to what Home shows.
+export function homeCard(args: Record<string, unknown>): HomeCard {
+  const cardTitle = text(args.title, 80);
+  if (!cardTitle) throw new Error("Give the card a short title.");
+  const list = (value: unknown, max: number) => (Array.isArray(value) ? value : []).filter((x) => x && typeof x === "object").slice(0, max) as Record<string, unknown>[];
+  const figures = list(args.figures, 4).map((f) => {
+    const note = text(f.note, 30);
+    return { label: text(f.label, 40), value: text(f.value, 24), ...(note ? { note } : {}) };
+  }).filter((f) => f.label && f.value);
+  const items = list(args.items, 8).map((i) => {
+    const detail = text(i.detail, 30);
+    return { text: text(i.text, 140), ...(detail ? { detail } : {}), ...(i.done === true ? { done: true } : {}) };
+  }).filter((i) => i.text);
+  const links = list(args.links, 10).map((l) => {
+    const url = cardAddress(l.url);
+    const linkTitle = text(l.title, 160);
+    if (!url || !linkTitle) return null;
+    const about = text(l.text, 400);
+    const source = text(l.source, 40);
+    const image = cardAddress(l.image);
+    return { url, title: linkTitle, ...(about ? { text: about } : {}), ...(source ? { source } : {}), ...(image ? { image } : {}) };
+  }).filter((l): l is CardLink => l !== null);
+  const body = String(args.body ?? "").trim().slice(0, 1200);
+  if (!body && !figures.length && !items.length && !links.length) throw new Error("Give the card something to show: body, figures, items or links.");
+  const page = args.page == null || args.page === "" ? null : pageID(args.page);
+  return { title: cardTitle, body, figures, items, links, page };
+}
+
+/// An address on the open web as text, or "" when it isn't one.
+function cardAddress(value: unknown): string {
+  const raw = String(value ?? "").trim();
+  if (!raw || raw.length > 2000) return "";
+  try {
+    return webAddress(raw).toString();
+  } catch {
+    return "";
+  }
 }
 
 function deskOf(store: Store): AgentDesk {

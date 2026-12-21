@@ -3,10 +3,8 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-// The pieces of Home (`HomeView`): the greeting, the section titles and the recent pages as
-// small sheets of paper, each the page in miniature. Favorites are rows (`ProjectsRow`), as in
-// Pages. Each page keeps a soft color of its own (`homeTint`), which Trash still shows; Home and
-// Pages show icons on plain paper.
+// What Home shares with other screens: the greeting, section titles, and a page in miniature on
+// its sheet of paper (`PageMiniature`), which the widgets show.
 
 // MARK: - Greeting
 
@@ -79,7 +77,7 @@ struct PageBadge: View {
     var plain = false
 
     var body: some View {
-        PageGlyph(page: page, size: size * 0.72, weight: GlyphStroke.control)
+        PageGlyph(page: page, size: size * 0.92)
             .foregroundStyle(Theme.ink)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
@@ -87,6 +85,21 @@ struct PageBadge: View {
 }
 
 // MARK: - Section title
+
+/// A small gray section title.
+struct SectionLabel: View {
+    private let title: LocalizedStringKey
+
+    init(_ title: LocalizedStringKey) {
+        self.title = title
+    }
+
+    var body: some View {
+        Text(title)
+            .jfText(.sectionLabel)
+            .foregroundStyle(Theme.graphite)
+    }
+}
 
 /// A section's name in plain gray. When the section has more somewhere else (Today, Pages), the
 /// name is a button with a small chevron, as Apple's apps do; on the right, whatever the section
@@ -134,64 +147,40 @@ extension HomeSectionTitle {
     }
 }
 
-// MARK: - Recent
+// MARK: - Miniature
 
-/// A recent page as a sheet of paper with the page itself on it, set like the page and made
-/// small: its headings, lines, to-dos and pictures (a file shows its code, a database the lines
-/// of a table, an empty page its icon). Under the sheet, the page's icon, title and when it
-/// was edited. The page grows out of the sheet when opened.
-struct HomePageThumb: View {
+/// A page as a sheet of paper with the page itself on it, set like the page and made small: its
+/// headings, lines, to-dos and pictures (a file shows its code, a database the lines of a table,
+/// an empty page its face). The page can grow out of the sheet when opened.
+struct PageMiniature: View {
     let page: Page
-    let zoomID: String
-
-    static let size = CGSize(width: 132, height: 172)
-    private static let radius: CGFloat = 14
+    let size: CGSize
+    var radius: CGFloat = 12
     /// The miniature is laid out on a sheet this many times larger, then shrunk to fit, so it
     /// reads as the page itself rather than as tiny type.
-    private static let scale: CGFloat = 0.6
+    var scale: CGFloat = 0.6
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            sheet
-                .pageZoomSource(zoomID)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 5) {
-                    PageGlyph(page: page, size: 14, weight: GlyphStroke.control)
-                        .foregroundStyle(Theme.ink)
-                    Text(page.displayTitle)
-                        .font(.jfSecondary.weight(.semibold))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
-                }
-                Text(page.updatedAt, format: .relative(presentation: .named))
-                    .font(.footnote)
-                    .foregroundStyle(Theme.graphite)
-                    .lineLimit(1)
-            }
-            .padding(.horizontal, Theme.Space.xxs)
-        }
-        .frame(width: Self.size.width, alignment: .leading)
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
-    }
-
-    private var sheet: some View {
-        let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-        let large = CGSize(width: Self.size.width / Self.scale, height: Self.size.height / Self.scale)
-        return ZStack(alignment: .topLeading) {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let large = CGSize(width: size.width / scale, height: size.height / scale)
+        ZStack(alignment: .topLeading) {
             Theme.page
             if page.kind == .database {
                 MiniTable()
                     .padding(14)
             } else if HomeMiniature.isEmpty(page) {
-                PageGlyph(page: page, size: 30, weight: GlyphStroke.weight)
-                    .foregroundStyle(Theme.graphite.opacity(0.35))
+                PageGlyph(page: page, size: min(size.width, size.height) * 0.42)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let drawing = HomeMiniature.drawing(page) {
+                #if os(iOS)
+                // All of it, on its own paper from edge to edge.
+                BoardThumbnail(block: drawing)
+                #endif
             } else {
                 HomeMiniature(page: page)
                     .frame(width: large.width, height: large.height, alignment: .topLeading)
-                    .scaleEffect(Self.scale, anchor: .topLeading)
-                    .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+                    .scaleEffect(scale, anchor: .topLeading)
+                    .frame(width: size.width, height: size.height, alignment: .topLeading)
                     // The page runs on past the foot of the sheet.
                     .mask {
                         LinearGradient(stops: [.init(color: .black, location: 0.72), .init(color: .clear, location: 1)],
@@ -199,10 +188,9 @@ struct HomePageThumb: View {
                     }
             }
         }
-        .frame(width: Self.size.width, height: Self.size.height)
+        .frame(width: size.width, height: size.height)
         .clipShape(shape)
         .overlay { shape.strokeBorder(Theme.line, lineWidth: 1) }
-        .shadow(color: .black.opacity(0.05), radius: 12, y: 5)
         .accessibilityHidden(true)
     }
 }
@@ -226,6 +214,18 @@ private struct HomeMiniature: View {
                 true
             }
         }
+    }
+
+    /// The drawing that is all a page holds.
+    static func drawing(_ page: Page) -> Block? {
+        #if os(iOS)
+        let blocks = (page.blocks ?? []).filter { $0.type != .paragraph || !$0.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard blocks.count == 1, let first = blocks.first, first.type == .canvas,
+              first.canvas?.drawing.isEmpty == false || !first.board.items.isEmpty else { return nil }
+        return first
+        #else
+        return nil
+        #endif
     }
 
     var body: some View {
@@ -344,6 +344,13 @@ private struct HomeMiniature: View {
                 .background(Theme.paper, in: .rect(cornerRadius: 10, style: .continuous))
         case .divider:
             Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 4)
+        #if os(iOS)
+        case .canvas where block.canvas?.drawing.isEmpty == false || !block.board.items.isEmpty:
+            BoardThumbnail(block: block, fills: true)
+                .frame(height: 150)
+                .frame(maxWidth: .infinity)
+                .clipShape(.rect(cornerRadius: 10, style: .continuous))
+        #endif
         case .image, .canvas, .pdf, .table, .databaseEmbed:
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(Theme.paper)
@@ -380,6 +387,7 @@ private struct HomeMiniature: View {
         case .canvas: .penNib
         case .pdf: .fileText
         case .table, .databaseEmbed: .table
+        case .sheet: .spreadsheet
         case .pageLink: .fileText
         case .bookmark: .link
         case .file: .paperclip

@@ -8,11 +8,14 @@ import JotfolkDesign
 struct JotfolkApp: App {
     init() {
         Sounds.prepare()
+        DatabaseFormulas.connect()
         #if os(iOS)
         // Large titles sit a little tighter, like display type. Only the text is touched, so the
         // bars keep their system glass.
         UINavigationBar.appearance().largeTitleTextAttributes = [.kern: -0.6]
         UINavigationBar.appearance().titleTextAttributes = [.kern: -0.2]
+        // Pulling to refresh grows a garden instead (`PullGarden`).
+        UIRefreshControl.appearance().tintColor = .clear
         #endif
         // Before launch finishes, so a tap on a reminder that started the app gets through,
         // and the signed-in account's space is open for it.

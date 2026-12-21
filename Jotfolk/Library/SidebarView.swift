@@ -32,6 +32,7 @@ struct SidebarView: View {
     @State private var renaming: Page?
     @State private var renameDraft = ""
     @State private var moving: Page?
+    @State private var folderDraft: FolderDraft?
     /// A project shared with this account, about to be left.
     @State private var leaving: Page?
     @State private var showsAccount = false
@@ -79,8 +80,9 @@ struct SidebarView: View {
             Binding(get: { nil }, set: { item in
                 switch item {
                 case .page(let id): appModel.show(.page(id))
+                case .folder(let id): appModel.show(.folder(id))
                 case .trash: appModel.show(.trash)
-                case .home, .calendar, nil: break
+                case .home, .calendar, .library, nil: break
                 }
             })
         }
@@ -100,6 +102,11 @@ struct SidebarView: View {
                 // The account, at the foot of the sidebar.
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     accountButton
+                        .background {
+                            LinearGradient(stops: [.init(color: Theme.page.opacity(0), location: 0), .init(color: Theme.page, location: 0.24)], startPoint: .top, endPoint: .bottom)
+                                .padding(.top, -16)
+                                .ignoresSafeArea(edges: .bottom)
+                        }
                 }
                 .sheet(isPresented: $showsAccount) {
                     AccountView().presentationBackground(Theme.page)
@@ -149,6 +156,14 @@ struct SidebarView: View {
                         }
                         .tag(SidebarItem.home)
                         Label {
+                            Text("Projects")
+                        } icon: {
+                            SidebarInkIcon(paint: .sky, isOpen: appModel.selection == .library) {
+                                GlyphIcon(.notebook, size: Theme.Icon.m)
+                            }
+                        }
+                        .tag(SidebarItem.library)
+                        Label {
                             Text("Calendar")
                         } icon: {
                             SidebarInkIcon(paint: .sage, isOpen: appModel.selection == .calendar) {
@@ -197,7 +212,7 @@ struct SidebarView: View {
                         .listRowBackground(rowBackground)
                 } header: {
                     HStack {
-                        sectionTitle("Projects")
+                        sectionTitle("All Pages")
                         Spacer()
                         if mode == .sidebar {
                         Button {
@@ -265,8 +280,9 @@ struct SidebarView: View {
             Button("Cancel", role: .cancel) { renaming = nil }
         }
         .sheet(item: $moving) { page in
-            MovePageSheet(page: page)
+            MovePageSheet(pages: [page])
         }
+        .sheet(item: $folderDraft) { FolderSheet(draft: $0) }
     }
 
     // MARK: - Actions
@@ -285,7 +301,9 @@ struct SidebarView: View {
                 appModel.open(copy)
             },
             trash: trash,
-            leave: { leaving = $0 }
+            leave: { leaving = $0 },
+            look: { folderDraft = FolderDraft(page: $0) },
+            newFolder: { folderDraft = FolderDraft(parent: $0) }
         )
     }
 
@@ -319,6 +337,9 @@ struct PageActions {
     var trash: (Page) -> Void
     /// Leaving a project shared with this account, from its top (with a confirmation).
     var leave: ((Page) -> Void)? = nil
+    /// Its icon and its paint.
+    var look: ((Page) -> Void)? = nil
+    var newFolder: ((Page) -> Void)? = nil
 }
 
 /// The context-menu items for a page.
@@ -344,8 +365,14 @@ struct PageMenuItems: View {
             Divider()
         }
         if canEdit {
-            Button { actions.newSubpage(page) } label: { Label("New Subpage", glyph: .plus) }
+            Button { actions.newSubpage(page) } label: { Label(page.isFolder ? "New Page Inside" : "New Subpage", glyph: .plus) }
+            if page.isFolder, let newFolder = actions.newFolder {
+                Button { newFolder(page) } label: { Label("New Folder Inside", glyph: .folder) }
+            }
             Button { actions.rename(page) } label: { Label("Rename…", glyph: .pencil) }
+            if let look = actions.look {
+                Button { look(page) } label: { Label("Icon and Color…", glyph: .image) }
+            }
         }
         if !isSharedRoot {
             Button { actions.toggleFavorite(page) } label: {

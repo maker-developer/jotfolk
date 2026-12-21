@@ -11,6 +11,8 @@ struct TrashView: View {
     private var trashed: [Page]
 
     @State private var isConfirmingEmpty = false
+    /// The trash was just emptied here: the picture comes in with a puff of watercolor.
+    @State private var justEmptied = false
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
@@ -24,17 +26,12 @@ struct TrashView: View {
     var body: some View {
         Group {
             if trashedRoots.isEmpty {
-                ContentUnavailableView {
-                    Label {
-                        Text("The trash is empty")
-                    } icon: {
-                        InkMark(.mist, glyph: .trash, size: Theme.Icon.empty, splashes: false)
-                    }
-                } description: {
-                    Text("Pages in the trash are deleted after 30 days.")
-                }
-                .foregroundStyle(Theme.graphite)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                InkVignette(
+                    scene: .emptyTrash, width: 250, accent: .fallingLeaf,
+                    title: Text("The trash is empty"),
+                    detail: Text("Pages in the trash are deleted after 30 days."),
+                    puff: justEmptied
+                )
             } else {
                 // Quiet rows on the white page, like Pages.
                 List {
@@ -73,6 +70,7 @@ struct TrashView: View {
         .confirmationDialog("Empty the trash?", isPresented: $isConfirmingEmpty, titleVisibility: .visible) {
             Button("Empty Trash", role: .destructive) {
                 Sounds.delete()
+                justEmptied = true
                 withAnimation { repository.emptyTrash() }
             }
             Button("Cancel", role: .cancel) {}

@@ -13,6 +13,7 @@ struct AgentsSection: View {
     @State private var store = AgentsStore.shared
     @Environment(AppModel.self) private var appModel
     @State private var opened: OpenedAgent?
+    @State private var deleting: Agent?
     @Namespace private var zoom
 
     var body: some View {
@@ -30,6 +31,10 @@ struct AgentsSection: View {
                     AgentRow(agent: agent, run: store.latest[agent.id])
                 }
                 .buttonStyle(.pressableRow)
+                // A long press, as for a chat: the one thing to do with an agent besides talking.
+                .contextMenu {
+                    Button(role: .destructive) { deleting = agent } label: { Label("Delete", glyph: .trash) }
+                }
                 .matchedTransitionSource(id: agent.id, in: zoom) { source in
                     source.clipShape(.rect(cornerRadius: 14, style: .continuous)).background(Theme.paper)
                 }
@@ -44,6 +49,21 @@ struct AgentsSection: View {
         }
         .task {
             await store.refresh()
+        }
+        // A new agent opens at once, to be told what it's for.
+        .onChange(of: store.openRequest) { _, id in
+            guard let id else { return }
+            store.openRequest = nil
+            open(id)
+        }
+        .alert("Delete this agent?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            Button("Delete", role: .destructive) {
+                guard let agent = deleting else { return }
+                Task { try? await store.delete(agent) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Its runs go too. What it wrote stays in your pages.")
         }
     }
 }
@@ -131,7 +151,7 @@ private struct AgentRow: View {
     }
 
     private var line: String {
-        if !agent.enabled { return String(localized: "Paused") }
+        if agent.isNew && run == nil { return String(localized: "Tell it what to do") }
         if let run, !(run.status == .done && agent.schedule != nil) { return AgentText.status(run) }
         return AgentText.schedule(agent.schedule)
     }
@@ -140,6 +160,12 @@ private struct AgentRow: View {
 // MARK: - Paint
 
 extension Agent {
+    /// The task a new agent starts with until the person tells it what it's for (the server
+    /// knows the same words: NEW_AGENT_TASK in supabase/functions/agents/prompt.ts).
+    static let newTask = "(New agent: no task yet.)"
+
+    var isNew: Bool { instructions.trimmingCharacters(in: .whitespacesAndNewlines) == Self.newTask }
+
     /// The agent's own watercolor, the same each time: its portrait, its avatar beside each
     /// reply and its row in the drawer.
     var paint: InkPaint {
@@ -267,8 +293,6 @@ struct AgentDetailView: View {
     @State private var justFinished: Set<UUID> = []
     @State private var finishes = 0
     @State private var draft = ""
-    @State private var isEditing = false
-    @State private var confirmDelete = false
     @State private var undoing: AgentRun?
     @State private var failure: String?
     @State private var isBusy = false
@@ -288,34 +312,7 @@ struct AgentDetailView: View {
     private var isWaiting: Bool { latest?.status == .waiting }
 
     var body: some View {
-        Group {
-            if let agent {
-                thread(agent)
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        .background(Theme.paper)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-        #endif
-        .toolbar { toolbar }
-        .sheet(isPresented: $isEditing) {
-            if let agent { AgentEditor(agent: agent) }
-        }
-        .alert("Delete this agent?", isPresented: $confirmDelete) {
-            Button("Delete", role: .destructive) {
-                guard let agent else { return }
-                perform {
-                    try await store.delete(agent)
-                    if showsMenu { appModel.openAgentID = nil } else { dismiss() }
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Its runs go too. What it wrote stays in your pages.")
-        }
+        screen
         .alert("Undo this run?", isPresented: Binding(get: { undoing != nil }, set: { if !$0 { undoing = nil } })) {
             Button("Undo", role: .destructive) {
                 guard let run = undoing else { return }
@@ -334,10 +331,46 @@ struct AgentDetailView: View {
             Text(verbatim: failure ?? "")
         }
         .sensoryFeedback(.jfSuccess, trigger: finishes)
-        .sensoryFeedback(.jfSelect, trigger: latest.flatMap { steps[$0.id]?.count } ?? 0) { old, new in
+        .sensoryFeedback(.jfSelect, trigger: latestStepCount) { old, new in
             isWorking && new > old && old > 0
         }
         .task { await follow() }
+    }
+
+    /// The thread, its bar and what happens when the agent is deleted; `body` adds the alerts,
+    /// in two parts so older Swift compilers can type-check it.
+    private var screen: some View {
+        Group {
+            if let agent {
+                thread(agent)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .background(Theme.paper)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+        #endif
+        .toolbar { toolbar }
+        // Deleted from the drawer while open here: back to Jot's chat.
+        .onChange(of: agent == nil) { _, gone in
+            guard gone, isLoaded else { return }
+            closeAfterDelete()
+        }
+    }
+
+    private var latestStepCount: Int {
+        guard let latest else { return 0 }
+        return steps[latest.id]?.count ?? 0
+    }
+
+    private func closeAfterDelete() {
+        if showsMenu {
+            appModel.openAgentID = nil
+        } else {
+            dismiss()
+        }
     }
 
     @ToolbarContentBuilder
@@ -357,43 +390,24 @@ struct AgentDetailView: View {
         }
         if let agent {
             // Its icon and name on glass, like a chat's name, level with the buttons beside it.
+            // Its icon and name on glass, like a chat's name: nothing to set, only to talk.
             ToolbarItem(placement: .principal) {
-                Button { isEditing = true } label: {
-                    HStack(spacing: 7) {
-                        AgentIcon(icon: agent.icon, size: 17)
-                            .foregroundStyle(Theme.ink)
-                        Text(verbatim: agent.name)
-                            .font(.jfSecondary.weight(.semibold))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                            .frame(maxWidth: 200)
-                            .fixedSize(horizontal: true, vertical: false)
-                    }
-                    .modifier(BarTitleCapsule())
+                HStack(spacing: 7) {
+                    AgentIcon(icon: agent.icon, size: 17)
+                        .foregroundStyle(Theme.ink)
+                    Text(verbatim: agent.name)
+                        .font(.jfSecondary.weight(.semibold))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .frame(maxWidth: 200)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
-                .buttonStyle(.plain)
+                .modifier(BarTitleCapsule())
                 .accessibilityElement(children: .combine)
-                .accessibilityHint(Text("Edit"))
+                .contentTransition(.opacity)
+                .animation(Theme.Motion.standard, value: agent.name)
             }
             .sharedBackgroundVisibility(.hidden)
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button { send(agent, text: "") } label: { Label("Run Now", glyph: .play) }
-                        .disabled(isWorking || isWaiting || isBusy)
-                    Button { isEditing = true } label: { Label("Edit", glyph: .pencil) }
-                    Button {
-                        var changed = agent
-                        changed.enabled.toggle()
-                        perform { _ = try await store.save(changed, isNew: false) }
-                    } label: {
-                        Label(agent.enabled ? "Pause" : "Resume", glyph: agent.enabled ? .clock : .play)
-                    }
-                    Divider()
-                    Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", glyph: .trash) }
-                } label: {
-                    Label("More", glyph: .moreHorizontal)
-                }
-            }
         }
     }
 
@@ -405,8 +419,12 @@ struct AgentDetailView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                    AgentIntro(agent: agent, run: latest, finishes: finishes, onEdit: { isEditing = true })
-                        .padding(.bottom, Theme.Space.s)
+                    // Before the first message, as a new chat greets: who it is and what to say.
+                    if runs.isEmpty && isLoaded {
+                        AgentIntro(agent: agent, run: latest, finishes: finishes)
+                            .padding(.top, Theme.Space.xxxl)
+                            .transition(.opacity)
+                    }
                     ForEach(runs) { run in
                         AgentTurn(
                             agent: agent,
@@ -723,75 +741,32 @@ private struct AgentIntro: View {
     let agent: Agent
     let run: AgentRun?
     let finishes: Int
-    let onEdit: () -> Void
 
-    private var isWorking: Bool { run?.status.isActive == true }
+    private var isNew: Bool { agent.isNew }
 
     var body: some View {
         VStack(spacing: Theme.Space.m) {
-            AgentPortrait(agent: agent, size: 76, isWorking: isWorking, finishes: finishes)
+            AgentPortrait(agent: agent, size: 76, isWorking: run?.status.isActive == true, finishes: finishes)
                 .padding(.bottom, -Theme.Space.s)
-            VStack(spacing: 4) {
-                Text(verbatim: agent.name)
-                    .font(.jfHeading2)
-                    .foregroundStyle(Theme.ink)
-                    .multilineTextAlignment(.center)
-                Group {
-                    if isWorking, let run {
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(agent.paint.rim)
-                                .frame(width: 7, height: 7)
-                                .phaseAnimator([0.35, 1]) { dot, phase in dot.opacity(phase) } animation: { _ in .easeInOut(duration: 0.8) }
-                            Text("Working")
-                            ElapsedTime(since: run.createdAt ?? .now)
-                        }
-                        .foregroundStyle(agent.paint.deep)
-                    } else {
-                        HStack(spacing: 5) {
-                            GlyphIcon(agent.schedule == nil ? .play : .clock, size: 12)
-                            Text(verbatim: agent.enabled ? AgentText.schedule(agent.schedule) : String(localized: "Paused"))
-                        }
-                        .foregroundStyle(Theme.graphite)
-                    }
-                }
+            Text(verbatim: agent.name)
+                .font(.jfHeading2)
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.center)
+            Text(verbatim: isNew
+                 ? String(localized: "Tell it what you want it to take care of. It works on its own from then on.")
+                 : agent.instructions)
                 .font(.jfSecondary)
-                .contentTransition(.opacity)
-                .animation(Theme.Motion.standard, value: isWorking)
+                .foregroundStyle(Theme.graphite)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+                .padding(.horizontal, Theme.Space.xl)
+            // Never run yet: it dozes until it's told what to do.
+            if run == nil {
+                InkSceneDrawIn(scene: .sleepingBot, width: 170, accent: .zzz, delay: 0.3)
+                    .padding(.top, Theme.Space.s)
             }
-            Button(action: onEdit) {
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Text(verbatim: agent.instructions)
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.ink2)
-                        .lineLimit(4)
-                        .multilineTextAlignment(.leading)
-                    HStack(spacing: Theme.Space.s) {
-                        ability(.sky, .fileText, agent.canWrite ? "Writes" : "Reads", 0)
-                        if agent.web { ability(.peach, .globe, "Web", 1) }
-                        ability(.honey, .code, "Code", 2)
-                        if !agent.memory.isEmpty { ability(.sage, .bookmark, "\(agent.memory.count)", 3) }
-                        Spacer(minLength: 0)
-                    }
-                }
-                .padding(Theme.Space.m)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(Theme.card))
-                .contentShape(.rect(cornerRadius: Theme.Radius.card))
-            }
-            .buttonStyle(.pressable)
-            .accessibilityLabel(Text("Edit"))
         }
         .frame(maxWidth: .infinity)
-    }
-
-    private func ability(_ paint: InkPaint, _ glyph: Glyph, _ text: LocalizedStringKey, _ index: Int) -> some View {
-        HStack(spacing: 5) {
-            InkBadge(paint: paint, glyph: glyph, size: 20, variant: index, isFresh: true)
-            Text(text)
-                .font(.jfLabel.weight(.medium))
-                .foregroundStyle(Theme.graphite)
-        }
     }
 }
 
@@ -1280,7 +1255,7 @@ private struct TrailRow: View {
     private var paint: InkPaint {
         switch step.tool ?? "" {
         case "search_pages", "recent_pages", "read_page", "create_page", "project_tree", "move_page": .sky
-        case "open_tasks", "add_task", "complete_task", "update_task", "remember", "forget": .sage
+        case "open_tasks", "add_task", "complete_task", "update_task", "remember", "forget", "set_home_card", "clear_home_card": .sage
         case "code", "list_agents", "create_agent", "message_agent", "check_agent": .honey
         default: .peach
         }
@@ -1298,6 +1273,7 @@ private struct TrailRow: View {
         case "message_agent": return .send
         case "update_task": return .pencil
         case "trash_page": return .trash
+        case "set_home_card", "clear_home_card": return .home
         case "read_page": return .fileText
         case "open_tasks", "add_task", "complete_task": return .listTodo
         case "create_page": return .filePlus
@@ -1315,186 +1291,6 @@ private extension AgentStep {
         kind == .tool && !failed && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "complete_task", "update_task", "move_page", "trash_page"].contains(tool ?? "")
     }
 }
-
-// MARK: - Editor
-
-struct AgentEditor: View {
-    let agent: Agent?
-    @State private var store = AgentsStore.shared
-    @State private var name = ""
-    @State private var icon: String?
-    @State private var instructions = ""
-    @State private var every: String = "never"
-    @State private var time = Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: .now) ?? .now
-    @State private var days: Set<Int> = [1, 2, 3, 4, 5]
-    @State private var canWrite = true
-    @State private var project: UUID?
-    @State private var web = true
-    @State private var isPickingIcon = false
-    @State private var isPickingProject = false
-    @State private var isSaving = false
-    @State private var failure: String?
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    HStack(spacing: Theme.Space.m) {
-                        Button { isPickingIcon = true } label: { AgentMark(icon: icon, size: 44) }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(Text("Icon"))
-                        TextField("Name", text: $name)
-                            .font(.jfBody)
-                    }
-                }
-                Section {
-                    TextField("What should it do? Be specific: what to read, what to make, where, and how.", text: $instructions, axis: .vertical)
-                        .font(.jfBody)
-                        .lineLimit(5...14)
-                } header: {
-                    Text("Task")
-                }
-                Section {
-                    Picker("Works", selection: $every) {
-                        Text("Only when you ask").tag("never")
-                        Text("Every hour").tag("hour")
-                        Text("Every day").tag("day")
-                        Text("Some days").tag("week")
-                    }
-                    if every == "day" || every == "week" {
-                        DatePicker("At", selection: $time, displayedComponents: .hourAndMinute)
-                    }
-                    if every == "week" {
-                        HStack(spacing: 6) {
-                            ForEach(1...7, id: \.self) { day in
-                                let on = days.contains(day)
-                                Button {
-                                    if on { days.remove(day) } else { days.insert(day) }
-                                } label: {
-                                    Text(verbatim: String(Calendar.current.veryShortWeekdaySymbols[day % 7]))
-                                        .font(.jfSecondary.weight(.semibold))
-                                        .frame(maxWidth: .infinity, minHeight: 34)
-                                        .foregroundStyle(on ? Theme.paper : Theme.ink)
-                                        .background(Circle().fill(on ? Theme.ink : Theme.ink.opacity(0.06)))
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                } header: {
-                    Text("Schedule")
-                }
-                Section {
-                    Toggle("Can change pages", isOn: $canWrite)
-                    if canWrite {
-                        Button { isPickingProject = true } label: {
-                            HStack {
-                                Text("Writes in")
-                                    .foregroundStyle(Theme.ink)
-                                Spacer()
-                                Text(verbatim: projectTitle)
-                                    .foregroundStyle(Theme.graphite)
-                            }
-                        }
-                        if project != nil {
-                            Button("Let it write anywhere") { project = nil }
-                                .foregroundStyle(Theme.graphite)
-                        }
-                    }
-                    Toggle("Can search the web", isOn: $web)
-                } header: {
-                    Text("Permissions")
-                } footer: {
-                    Text("Agents work on the server with your notes, even with the app closed. Every run can be undone.")
-                }
-            }
-            .tint(Theme.ink)
-            .navigationTitle(agent == nil ? Text("New Agent") : Text("Edit Agent"))
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(agent == nil ? "Create" : "Save") { save() }
-                        .disabled(isSaving || name.trimmingCharacters(in: .whitespaces).isEmpty
-                                  || instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-            .sheet(isPresented: $isPickingIcon) {
-                IconPicker(selection: icon) { picked in
-                    icon = picked
-                    isPickingIcon = false
-                }
-                .presentationDetents([.medium, .large])
-            }
-            .sheet(isPresented: $isPickingProject) {
-                JotPagePicker(current: project) { project = $0 }
-            }
-            .alert("Agents", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(verbatim: failure ?? "")
-            }
-        }
-        .onAppear(perform: load)
-    }
-
-    private var projectTitle: String {
-        guard let project else { return String(localized: "Anywhere") }
-        return PageRepository(context: modelContext).page(with: project)?.displayTitle ?? String(localized: "A project")
-    }
-
-    private func load() {
-        guard let agent else { return }
-        name = agent.name
-        icon = agent.icon
-        instructions = agent.instructions
-        canWrite = agent.canWrite
-        project = agent.writeRoot
-        web = agent.web
-        if let schedule = agent.schedule {
-            every = schedule.every.rawValue
-            if let at = schedule.at {
-                let parts = at.split(separator: ":").compactMap { Int($0) }
-                if parts.count == 2, let date = Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: .now) { time = date }
-            }
-            if let chosen = schedule.days, !chosen.isEmpty { days = Set(chosen) }
-        }
-    }
-
-    private func save() {
-        let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
-        let at = String(format: "%02d:%02d", parts.hour ?? 8, parts.minute ?? 0)
-        let schedule = AgentSchedule.Every(rawValue: every).map {
-            AgentSchedule(every: $0, at: $0 == .hour ? nil : at, days: $0 == .week ? Array(days).sorted() : nil, timeZone: TimeZone.current.identifier)
-        }
-        var edited = agent ?? Agent(name: "", instructions: "")
-        edited.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        edited.icon = icon
-        edited.instructions = instructions.trimmingCharacters(in: .whitespacesAndNewlines)
-        edited.schedule = schedule
-        edited.canWrite = canWrite
-        edited.writeRoot = canWrite ? project : nil
-        edited.web = web
-        edited.timeZone = TimeZone.current.identifier
-        isSaving = true
-        Task {
-            do {
-                try await store.save(edited, isNew: agent == nil)
-                dismiss()
-            } catch {
-                failure = AgentsStore.message(error)
-            }
-            isSaving = false
-        }
-    }
-}
-
 
 // MARK: - Asking and pictures
 

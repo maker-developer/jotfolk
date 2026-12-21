@@ -47,4 +47,35 @@ struct AgentsTests {
         """.utf8))
         #expect(steps.map(\.id) == [7])
     }
+
+    @Test func readsCardsForHome() throws {
+        let cards = try AgentsAPI.cards(from: Data("""
+        [{"agent_id":"0b5c8a8e-6d1f-4a51-9a4d-1d2a3b4c5d6e","title":"Hoy","body":"Tres cosas.",
+          "figures":[{"label":"Pendientes","value":"3","note":"+1"},{"label":"sin valor"}],
+          "items":[{"text":"Llamar al banco","detail":"hoy"},{"text":"Pagar luz","done":true},{"detail":"sin texto"}],
+          "page":null,"updated_at":"2026-12-20T10:00:00+00:00"},
+         {"title":"sin agente"}]
+        """.utf8))
+        #expect(cards.count == 1)
+        #expect(cards[0].figures == [AgentCard.Figure(label: "Pendientes", value: "3", note: "+1")])
+        #expect(cards[0].items.map(\.text) == ["Llamar al banco", "Pagar luz"])
+        #expect(cards[0].items[1].done)
+        #expect(cards[0].page == nil)
+        #expect(cards[0].links.isEmpty)
+    }
+
+    @Test func readsCardLinks() throws {
+        let cards = try AgentsAPI.cards(from: Data("""
+        [{"agent_id":"0b5c8a8e-6d1f-4a51-9a4d-1d2a3b4c5d6e","title":"Noticias","body":"",
+          "links":[{"url":"https://www.elpais.com/a","title":"Primera","text":"Qué pasó.","image":"https://elpais.com/a.jpg"},
+                   {"url":"https://example.com/b","title":"Segunda","source":"Reuters","image":"file:///x"},
+                   {"url":"javascript:alert(1)","title":"Mala"},
+                   {"url":"https://example.com/c"}]}]
+        """.utf8))
+        #expect(cards[0].links.map(\.title) == ["Primera", "Segunda"])
+        #expect(cards[0].links[0].host == "elpais.com")
+        #expect(cards[0].links[0].image?.absoluteString == "https://elpais.com/a.jpg")
+        #expect(cards[0].links[1].source == "Reuters")
+        #expect(cards[0].links[1].image == nil)
+    }
 }

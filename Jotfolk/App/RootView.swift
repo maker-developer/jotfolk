@@ -155,7 +155,7 @@ struct RootView: View {
             if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count {
                 switch arguments[index + 1] {
                 case "calendar", "today": appModel.tab = .calendar
-                case "projects", "pages": appModel.tab = .projects
+                case "projects", "pages": appModel.go(to: .library)
                 case "jot": appModel.tab = .jot
                 default: break
                 }
@@ -174,12 +174,14 @@ struct RootView: View {
             // `-openTrash`: the trash.
             if arguments.contains("-openTrash") { appModel.show(.trash) }
             if arguments.contains("-drawer") { appModel.isAssistantDrawerOpen = true }
-            // `-create [todo|reminder]`: the sheet + opens, with that form open.
+            // `-create [todo|reminder|project]`: the + open, or that form.
             if let index = arguments.firstIndex(of: "-create") {
                 let next = index + 1 < arguments.count ? arguments[index + 1] : ""
-                if next == "todo" || next == "reminder" { CreateSheet.debugStep = .todo(withReminder: next == "reminder") }
-                if next == "project" { CreateSheet.debugStep = .project }
-                appModel.isCreating = true
+                switch next {
+                case "todo", "reminder": appModel.createStep = .todo(withReminder: next == "reminder")
+                case "project": appModel.createStep = .project
+                default: appModel.isCreating = true
+                }
             }
             // `-markdownDemo`: a page written as Markdown, converted three seconds later.
             if arguments.contains("-markdownDemo") {
@@ -189,7 +191,7 @@ struct RootView: View {
                 appModel.open(page)
                 Task {
                     try? await Task.sleep(for: .seconds(3))
-                    withAnimation(Theme.Motion.quick) { repository.convertMarkdown(in: page) }
+                    withAnimation(Theme.Motion.quick) { _ = repository.convertMarkdown(in: page) }
                 }
             }
             // `-blocksDemo`: a page with a table, a quote, a toggle, a divider and a formula,
@@ -209,6 +211,69 @@ struct RootView: View {
                 last = repository.insertBlock(in: page, after: last, type: .divider, text: "")
                 last = repository.insertBlock(in: page, after: last, type: .equation, text: "Q = FC \\times VS")
                 last = repository.insertBlock(in: page, after: last, type: .todo, text: "Repasar la tabla")
+                appModel.open(page)
+            }
+            // `-sheetDemo`: a spreadsheet page with a month's money, formulas included, and a
+            // cell chosen, for reviewing the grid, the bar and the strip.
+            // `-sheetNew`: an empty spreadsheet, as Create makes it. `-sheetState …` goes with both.
+            if arguments.contains("-sheetNew") {
+                let repository = PageRepository(context: modelContext)
+                let page = repository.createPage(icon: Glyph.spreadsheet.rawValue)
+                repository.insertSheet(in: page, after: nil, sheetName: String(localized: "Sheet 1"))
+                appModel.open(page)
+            }
+            // `-boardNew`: an empty drawing, as Create makes it. `-boardState …` goes with it.
+            if arguments.contains("-boardNew") {
+                let repository = PageRepository(context: modelContext)
+                let page = repository.createPage(icon: Glyph.penNib.rawValue)
+                repository.insertCanvas(in: page, after: nil)
+                appModel.open(page)
+            }
+            // `-codeNew groups,loan`: a page with those ready-made functions; `code` and `sql` for a
+            // block of one's own, `sheet` for a spreadsheet they read.
+            if let index = arguments.firstIndex(of: "-codeNew"), index + 1 < arguments.count {
+                CodeDemo.open(arguments[index + 1], in: modelContext, appModel: appModel)
+            }
+            // `-dbNew`: an empty database, as Create makes it. `-dbState …` goes with it.
+            if arguments.contains("-dbNew") {
+                appModel.open(PageRepository(context: modelContext).createDatabase(parent: nil, names: .localized))
+            }
+            // `-sheetBase`: a sheet whose formulas read a database.
+            if arguments.contains("-sheetBase"), let plan = TablePlan(rows: [["Qué", "Tipo", "Precio"], ["Pan", "Comida", "2 €"], ["Bus", "Transporte", "5 €"], ["Cena", "Comida", "20 €"], ["Metro", "Transporte", "3 €"]]) {
+                let repository = PageRepository(context: modelContext)
+                repository.createDatabase(from: plan, title: "Gastos", names: .localized)
+                let page = repository.createPage(title: "Resumen", icon: Glyph.spreadsheet.rawValue)
+                var book = Workbook.blank(sheetName: "Resumen")
+                for (row, cells) in [["Total", "=SUMA(BASE(\"Gastos\";\"Precio\"))"], ["Comida", "=SUMAR.SI(BASE(\"Gastos\";\"Tipo\");\"Comida\";BASE(\"Gastos\";\"Precio\"))"], ["Filas", "=CONTARA(BASE(\"Gastos\";\"Tipo\"))"]].enumerated() {
+                    for (column, input) in cells.enumerated() { book.sheets[0][CellAddress(column: column, row: row)] = SheetCell(input: input) }
+                }
+                repository.setWorkbook(repository.insertSheet(in: page, after: nil), book)
+                appModel.open(page)
+            }
+            if arguments.contains("-sheetDemo") {
+                let repository = PageRepository(context: modelContext)
+                let page = repository.createPage(title: "Mis finanzas", icon: Glyph.spreadsheet.rawValue)
+                let block = repository.insertSheet(in: page, after: nil, sheetName: "Resumen")
+                let rows: [[String]] = [
+                    ["Concepto", "Enero", "Febrero", "Marzo"],
+                    ["Sueldo", "$2,400", "$2,400", "$2,550"],
+                    ["Alquiler", "$900", "$900", "$900"],
+                    ["Comida", "$320", "$295", "$340"],
+                    ["Transporte", "$80", "$95", "$70"],
+                    ["Ahorro", "=B2-SUM(B3:B5)", "=C2-SUM(C3:C5)", "=D2-SUM(D3:D5)"],
+                    ["% ahorrado", "=B6/B2", "=C6/C2", "=D6/D2"],
+                ]
+                var book = Workbook(sheets: [Sheet(name: "Resumen"), Sheet(name: "Movimientos")])
+                for (r, row) in rows.enumerated() {
+                    for (c, input) in row.enumerated() {
+                        book.sheets[0][CellAddress(column: c, row: r)] = SheetCell(input: input, bold: r == 0 || r == 5, format: r == 6 && c > 0 ? .percent : .automatic)
+                    }
+                }
+                repository.setWorkbook(block, book)
+                // `-sheetInPage`: the same, among a page's words.
+                if arguments.contains("-sheetInPage") {
+                    repository.insertBlock(in: page, after: nil, text: "Lo que entra y lo que sale cada mes.")
+                }
                 appModel.open(page)
             }
             // `-codeDemo`: a page of code blocks in a few languages, one left to guess its own.
@@ -290,6 +355,11 @@ private struct AppSplitView: View {
                         HomeView()
                     case .calendar:
                         CalendarView()
+                    case .library:
+                        ProjectsView()
+                    case .folder(let id):
+                        FolderDetail(id: id)
+                            .id(id)
                     case .trash:
                         TrashView()
                     case .page(let id):
@@ -331,8 +401,11 @@ private struct AppSplitView: View {
                 }
             }
             .inspector(isPresented: $appModel.isAssistantPresented) {
-                AssistantDrawerHost {
-                    AssistantPanel(pageID: appModel.visiblePageID)
+                // Only while it's open: closed, its search field would show up over the page.
+                Group {
+                    if appModel.isAssistantPresented { AssistantDrawerHost {
+                        AssistantPanel(pageID: appModel.visiblePageID)
+                    } }
                 }
                 .inspectorColumnWidth(min: 300, ideal: 360, max: 480)
             }
@@ -348,23 +421,33 @@ private struct AppSplitView: View {
 /// family and weight as the chat's, in outline even when open.
 private struct AppTabs: View {
     @Environment(AppModel.self) private var appModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var homeZoom
+    @State private var showsImport = false
+    /// How far the + has turned into a × (`PlusTabIcon`).
+    @State private var turn = 0
 
     /// The + : a new page, opened on the tab in front (Home when Jot is in front).
     private var selection: Binding<AppTab> {
         Binding(get: { appModel.tab }, set: { tab in
             guard tab == .create else {
+                appModel.isCreating = false
                 appModel.tab = tab
                 return
             }
-            // + asks what to make first: a page, a to-do, a reminder, a question…
-            appModel.isCreating = true
+            // + lets out what it can make, and the × it became puts it away.
+            appModel.isCreating.toggle()
         })
     }
 
     /// The + stands apart in the system's prominent style where there is one.
+    /// Only Xcode 27's SDK knows `.prominent`; older Xcodes (GitHub's runner) build without it.
     private var createRole: TabRole? {
+        #if compiler(>=6.4)
         if #available(iOS 27.0, *) { .prominent } else { nil }
+        #else
+        nil
+        #endif
     }
 
     var body: some View {
@@ -375,26 +458,32 @@ private struct AppTabs: View {
                     HomeView().withRoutes()
                 }
                 .environment(\.pageZoom, homeZoom)
+                .accessibilityHidden(appModel.isCreating)
+                .overlay { createMenu(over: .home) }
             } label: {
                 // Apple Music's house, in outline (HomeTabIcon), at the other icons' line.
                 HomeTabIcon.image(size: OutlineTabLabel.size, weight: OutlineTabLabel.size * OutlineTabLabel.stroke / 24)
                     .accessibilityLabel(Text("Home"))
             }
 
-            Tab(value: AppTab.calendar) {
-                NavigationStack(path: $appModel.calendarPath) {
-                    CalendarView().withRoutes()
-                }
-            } label: {
-                OutlineTabLabel("Calendar", glyph: .calendar)
-            }
-
             Tab(value: AppTab.projects) {
                 NavigationStack(path: $appModel.projectsPath) {
                     SidebarView(mode: .tab).withRoutes()
                 }
+                .accessibilityHidden(appModel.isCreating)
+                .overlay { createMenu(over: .projects) }
             } label: {
                 OutlineTabLabel("Projects", glyph: .notebook)
+            }
+
+            Tab(value: AppTab.calendar) {
+                NavigationStack(path: $appModel.calendarPath) {
+                    CalendarView().withRoutes()
+                }
+                .accessibilityHidden(appModel.isCreating)
+                .overlay { createMenu(over: .calendar) }
+            } label: {
+                OutlineTabLabel("Calendar", glyph: .calendar)
             }
 
             Tab(value: AppTab.jot) {
@@ -420,6 +509,8 @@ private struct AppTabs: View {
                         .withRoutes()
                     }
                 }
+                .accessibilityHidden(appModel.isCreating)
+                .overlay { createMenu(over: .jot) }
             } label: {
                 // The assistant's bulb, drawn like its neighbours; it lights up, rays and all,
                 // while the assistant is open, the bulb itself staying the same size.
@@ -429,17 +520,36 @@ private struct AppTabs: View {
             Tab(value: AppTab.create, role: createRole) {
                 Color.clear
             } label: {
-                OutlineTabLabel("New Project", glyph: .plus)
+                PlusTabIcon.image(step: turn, size: OutlineTabLabel.size, weight: OutlineTabLabel.stroke)
+                    .accessibilityLabel(appModel.isCreating ? Text("Close") : Text("Create"))
             }
         }
         // The bar tucks to the sides on scroll everywhere but the assistant: there the field
         // sits right above it, and a tucked bar would leave an empty strip under the field.
         .tabBarMinimizeBehavior(appModel.tab == .jot ? .never : .onScrollDown)
-        .sheet(isPresented: $appModel.isCreating) {
-            CreateSheet()
-        }
-        // A light tap in the hand as + opens its sheet.
+        .sheet(item: $appModel.createStep) { CreateSheet(step: $0) }
+        .sheet(isPresented: $showsImport) { ImportPagesSheet() }
+        // A light tap in the hand as + opens.
         .jfFeedback(.jfSelect, trigger: appModel.isCreating) { _, isOpen in isOpen }
+        .task(id: appModel.isCreating) { await turnPlus() }
+    }
+
+    /// Over the screen of the tab in front only, and under the bar.
+    @ViewBuilder
+    private func createMenu(over tab: AppTab) -> some View {
+        if appModel.tab == tab {
+            CreateMenu { appModel.createStep = $0 } onImport: { showsImport = true }
+        }
+    }
+
+    private func turnPlus() async {
+        let end = appModel.isCreating ? PlusTabIcon.steps : 0
+        if reduceMotion { turn = end }
+        while turn != end {
+            turn += turn < end ? 1 : -1
+            try? await Task.sleep(for: .milliseconds(22))
+            if Task.isCancelled { return }
+        }
     }
 }
 
@@ -475,6 +585,9 @@ extension View {
                 PageDetail(id: id)
                     .glyphBackButton()
                     .pageZoomDestination(id)
+            case .folder(let id):
+                FolderDetail(id: id)
+                    .glyphBackButton()
             case .trash:
                 TrashView()
                     .glyphBackButton()

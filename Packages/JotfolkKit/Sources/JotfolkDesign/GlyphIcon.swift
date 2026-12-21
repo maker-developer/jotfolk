@@ -1,3 +1,4 @@
+import JotfolkCore
 import SwiftUI
 import Foundation
 
@@ -183,7 +184,9 @@ public struct PageIconView: View {
     private let weight: CGFloat
 
     public init(_ icon: String?, size: CGFloat = 20, weight: CGFloat = GlyphStroke.weight) {
-        self.icon = icon
+        // Only the sign: its paint and its folder are the app's to draw.
+        let mark = PageMark(icon)
+        self.icon = mark.sign ?? (mark.isFolder ? "folder" : nil)
         self.size = size
         self.weight = weight
     }

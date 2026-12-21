@@ -6,6 +6,9 @@ import JotfolkData
 enum SidebarItem: Hashable {
     case home
     case calendar
+    /// Every folder and page, to look through and put in order.
+    case library
+    case folder(UUID)
     case trash
     case page(UUID)
 }
@@ -14,8 +17,8 @@ enum SidebarItem: Hashable {
 /// open tab.
 enum AppTab: Hashable {
     case home
-    case calendar
     case projects
+    case calendar
     case jot
     case create
 }
@@ -23,6 +26,7 @@ enum AppTab: Hashable {
 /// A screen pushed onto a tab's navigation stack on iPhone.
 enum Route: Hashable {
     case page(UUID)
+    case folder(UUID)
     case trash
     /// The open conversation with Jot, full screen (iPhone).
     case jotChat
@@ -85,8 +89,12 @@ final class AppModel {
     var openAgentID: UUID?
     /// Raised to put the cursor in the assistant's field (a new conversation from the drawer).
     var composerFocusRequest = 0
+    /// Words to leave in the assistant's field, ready to send.
+    var composerDraft: String?
     /// What + offers, before anything is made (iPhone).
     var isCreating = false
+    /// The form of a to-do, a reminder or a project, once picked there.
+    var createStep: CreateSheet.Step?
     /// The Home card the last page was opened from, so it can grow out of it (iPhone).
     var zoomSource: PageZoomSource?
     /// A code project whose history should open once its page shows.
@@ -100,6 +108,11 @@ final class AppModel {
             expandedPages.insert(ancestor.uuid)
         }
         show(.page(page.uuid))
+    }
+
+    /// Opens a folder on what it holds.
+    func openFolder(_ folder: Page) {
+        show(.folder(folder.uuid))
     }
 
     /// Opens a code project with its history of restore points over it.
@@ -136,6 +149,8 @@ final class AppModel {
             switch item {
             case .home: tab = .home
             case .calendar: tab = .calendar
+            case .library: tab = .projects
+            case .folder(let id): show(.folder(id))
             case .trash: show(.trash)
             case .page(let id): show(.page(id))
             }
@@ -179,6 +194,7 @@ final class AppModel {
         } else {
             switch route {
             case .page(let id): selection = .page(id)
+            case .folder(let id): selection = .folder(id)
             case .trash: selection = .trash
             case .jotChat: isAssistantPresented = true
             }
@@ -196,7 +212,10 @@ final class AppModel {
 
     func leave(pageIDs ids: Set<UUID>) {
         let isGone: (Route) -> Bool = { route in
-            if case .page(let id) = route { ids.contains(id) } else { false }
+            switch route {
+            case .page(let id), .folder(let id): ids.contains(id)
+            default: false
+            }
         }
         if let index = homePath.firstIndex(where: isGone) { homePath.removeSubrange(index...) }
         if let index = calendarPath.firstIndex(where: isGone) { calendarPath.removeSubrange(index...) }
@@ -207,11 +226,15 @@ final class AppModel {
         if let selected = selectedPageID, ids.contains(selected) {
             selection = .home
         }
+        if case .folder(let id) = selection, ids.contains(id) { selection = .library }
     }
 
     private func isGoneItem(_ ids: Set<UUID>) -> (SidebarItem) -> Bool {
         { item in
-            if case .page(let id) = item { ids.contains(id) } else { false }
+            switch item {
+            case .page(let id), .folder(let id): ids.contains(id)
+            default: false
+            }
         }
     }
 

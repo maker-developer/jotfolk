@@ -18,11 +18,13 @@ public struct PageSnapshot: Codable, Identifiable, Hashable, Sendable {
         public var canvasHeight: Double?
         public var paper: String?
         public var asset: UUID?
+        /// The photos on a canvas (`PageCanvas.pictures`, packed).
+        public var pictures: Data?
 
         public init(
             id: UUID, type: String, text: String, rich: Data = Data(), indent: Int = 0,
             checked: Bool = false, collapsed: Bool = false, payload: Data = Data(),
-            drawing: Data? = nil, canvasHeight: Double? = nil, paper: String? = nil, asset: UUID? = nil
+            drawing: Data? = nil, canvasHeight: Double? = nil, paper: String? = nil, asset: UUID? = nil, pictures: Data? = nil
         ) {
             self.id = id
             self.type = type
@@ -36,6 +38,7 @@ public struct PageSnapshot: Codable, Identifiable, Hashable, Sendable {
             self.canvasHeight = canvasHeight
             self.paper = paper
             self.asset = asset
+            self.pictures = pictures
         }
     }
 

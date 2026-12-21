@@ -197,6 +197,7 @@ struct PropertyValueEditor: View {
     @State private var newOption = ""
     @State private var draft = ""
     @FocusState private var isFocused: Bool
+    @ScaledMetric(relativeTo: .body) private var firstBaseline: CGFloat = 16
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
     private var value: CellValue { repository.value(of: property.uuid, in: row) }
@@ -263,6 +264,8 @@ struct PropertyValueEditor: View {
             .font(compact ? .jfSecondary : .jfBody)
             .foregroundStyle(Theme.ink)
             .textFieldStyle(.plain)
+            // An empty field of several lines says its words are lower than they are.
+            .alignmentGuide(.firstTextBaseline) { $0[.top] + firstBaseline }
     }
 
     private var urlField: some View {
@@ -291,7 +294,19 @@ struct PropertyValueEditor: View {
         return URL(string: full)
     }
 
+    /// The number as its property draws it, until it's being written.
     private var numberField: some View {
+        let look = isFocused ? nil : property.settings.number
+        return numberEntry
+            .opacity(look != nil && value.number != nil ? 0.02 : 1)
+            .overlay(alignment: .leading) {
+                if let look, let number = value.number {
+                    NumberFace(value: number, look: look, size: compact ? 14 : 17).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
+    }
+
+    private var numberEntry: some View {
         TextField("Empty", text: $draft)
             .font(compact ? .jfSecondary : .jfBody)
             .monospacedDigit()

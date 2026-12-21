@@ -213,28 +213,7 @@ struct DatabaseView: View {
     /// Makes a row that the view shows and opens it. `template`: `nil` = the view's default,
     /// `.some(nil)` = an empty row.
     private func newRow(in database: Database, view: ViewDefinition?, template: Page?? = nil) {
-        var values: [UUID: CellValue] = [:]
-        // With "any", one filter is enough, so none of them says what a new row must be.
-        let filters = view?.settings.filterMatch == .any ? [] : view?.settings.filters ?? []
-        for filter in filters {
-            guard let property = database.property(filter.property) else { continue }
-            switch (property.type, filter.op) {
-            case (.select, .equals), (.status, .equals), (.multiSelect, .contains):
-                if let id = filter.optionID { values[property.uuid] = CellValue(optionIDs: [id]) }
-            case (.person, .contains):
-                // "Me": the new row is the person's own, and they become one of its people.
-                if filter.optionID == People.me, let me = PeopleDirectory.shared.me {
-                    repository.addPeople([(me.id, me.name)], to: property)
-                    values[property.uuid] = CellValue(optionIDs: [me.id])
-                } else if let id = filter.optionID {
-                    values[property.uuid] = CellValue(optionIDs: [id])
-                }
-            case (.checkbox, .checked):
-                values[property.uuid] = CellValue(bool: true)
-            default:
-                break
-            }
-        }
+        let values = repository.startingValues(in: database, view: view)
         let row = withAnimation(Theme.Motion.quick) {
             switch template {
             case .none: repository.newRow(in: database, view: view, values: values)
@@ -671,6 +650,8 @@ struct CardValue: View {
                 .font(.jfLabel)
                 .foregroundStyle(Theme.graphite)
             }
+        case .number where property.settings.number != nil && value.number != nil:
+            NumberFace(value: value.number ?? 0, look: property.settings.number!)
         default:
             Text(value.display(for: property.type))
                 .font(.jfLabel)

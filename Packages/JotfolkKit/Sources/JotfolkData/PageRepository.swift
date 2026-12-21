@@ -188,12 +188,24 @@ public struct PageRepository {
     /// line. A "New Page" opened by mistake, and left, is removed (see `removeIfBlank`), so
     /// blank pages don't pile up.
     public func isBlank(_ page: Page) -> Bool {
+        // A new database at the top level nobody named, filled or changed.
+        if page.kind == .database, page.trashedAt == nil, page.parent == nil, !page.isFavorite, page.title.isEmpty,
+           let database = page.database { return isUntouched(database) }
         guard page.kind == .document, page.trashedAt == nil, !page.isTemplate, !page.isFavorite,
               page.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              page.icon == nil, page.coverAssetUUID == nil, page.database == nil,
+              page.coverAssetUUID == nil, page.database == nil,
               (page.children ?? []).isEmpty
         else { return false }
         let blocks = page.blocks ?? []
+        // A new spreadsheet comes with its icon, and is as blank while nothing is written in it.
+        if blocks.count == 1, blocks[0].type == .sheet {
+            return blocks[0].plainText.isEmpty && blocks[0].workbook.sheets.allSatisfy { $0.cells.isEmpty && $0.charts.isEmpty }
+        }
+        // And so is a new drawing with nothing on it.
+        if page.icon == "pen-nib", blocks.count == 1, blocks[0].type == .canvas, let canvas = blocks[0].canvas {
+            return canvas.drawing.isEmpty && blocks[0].board.items.isEmpty
+        }
+        guard page.icon == nil else { return false }
         return blocks.count <= 1 && blocks.allSatisfy {
             $0.type == .paragraph && $0.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }

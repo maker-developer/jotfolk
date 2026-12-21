@@ -18,8 +18,8 @@ extension EnvironmentValues {
 
 extension View {
     /// Marks this card as the place a page opened from it grows out of.
-    func pageZoomSource(_ id: String) -> some View {
-        modifier(PageZoomSourceModifier(id: id))
+    func pageZoomSource(_ id: String, radius: CGFloat = Theme.Radius.card) -> some View {
+        modifier(PageZoomSourceModifier(id: id, radius: radius))
     }
 
     /// Grows the pushed page out of the card it was opened from, if it was.
@@ -30,13 +30,14 @@ extension View {
 
 private struct PageZoomSourceModifier: ViewModifier {
     let id: String
+    let radius: CGFloat
     @Environment(\.pageZoom) private var namespace
 
     func body(content: Content) -> some View {
         #if os(iOS)
         if let namespace {
             content.matchedTransitionSource(id: id, in: namespace) { source in
-                source.clipShape(RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+                source.clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             }
         } else {
             content

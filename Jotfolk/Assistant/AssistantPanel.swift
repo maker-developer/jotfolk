@@ -110,6 +110,119 @@ struct AssistantPanel: View {
     private var assistant: AssistantModel { appModel.assistant }
 
     var body: some View {
+        presented
+        // A page Jot moved to the Trash can't stay open.
+        .onChange(of: assistant.trashedPages) { _, ids in
+            if !ids.isEmpty { appModel.leave(pageIDs: ids) }
+        }
+        // A question or permission appeared where the person types: keep it in view.
+        .onChange(of: assistant.openRequest != nil) { _, isOpen in
+            if isOpen {
+                isFieldFocused = false
+                followLatest()
+            }
+        }
+        // Anything the person does, or Jot starting to work, keeps it awake.
+        .onChange(of: draft) {
+            savedDraft = draft
+            noteActivity()
+        }
+        .onChange(of: isFieldFocused) { noteActivity() }
+        .onChange(of: isPersonScrolling) { noteActivity() }
+        .onChange(of: assistant.isThinking) { noteActivity() }
+        .task { await watchActivity() }
+        .onDisappear {
+            lastOpened = Date.now.timeIntervalSince1970
+            dictation.stop()
+        }
+    }
+
+    /// The conversation with its sheets and its taps in the hand; `body` adds the rest, in two
+    /// parts so older Swift compilers can type-check it.
+    private var presented: some View {
+        conversation
+        // Presented from the panel itself, not from inside the bar, so they always open.
+        .sheet(isPresented: $isEnteringOpenAIKey) {
+            OpenAIKeySheet(models: $openAIModels, choice: $modelChoice)
+        }
+        .sheet(isPresented: $isPickingPage) {
+            JotPagePicker(current: chosenPageID ?? pageID) { id in
+                chosenPageID = id == pageID ? nil : id
+                usesPage = true
+            }
+        }
+        .fileImporter(isPresented: $isImportingPDF, allowedContentTypes: importsAudio ? [.audio, .movie] : [.pdf], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            if importsAudio {
+                for url in urls.prefix(3) { transcribeFile(at: url) }
+            } else {
+                for url in urls.prefix(5) { attachPDF(at: url) }
+            }
+        }
+        .photosPicker(isPresented: $isPickingPhotos, selection: $photoItems, maxSelectionCount: 10, matching: .images)
+        #if os(iOS)
+        .sheet(isPresented: $isShowingAdd) {
+            ComposerAddSheet(
+                currentPage: contextPage.flatMap { usesPage ? nil : $0.displayTitle },
+                onCurrentPage: { usesPage = true },
+                onChoosePage: { isPickingPage = true },
+                onFiles: { importsAudio = false; isImportingPDF = true },
+                onPhotos: { isPickingPhotos = true },
+                onCamera: { isTakingPhoto = true },
+                onPhoto: { data in read(data, name: String(localized: "Photo"), kind: .photo) }
+            )
+        }
+        .fullScreenCover(isPresented: $isTakingPhoto) {
+            CameraPicker { image in
+                guard let data = image.jpegData(compressionQuality: 0.85) else { return }
+                read(data, name: String(localized: "Photo"), kind: .photo)
+            }
+            .ignoresSafeArea()
+        }
+        #endif
+        .onChange(of: photoItems) { _, items in
+            guard !items.isEmpty else { return }
+            photoItems = []
+            attachPhotos(items)
+        }
+        .alert("Dictation", isPresented: Binding(get: { dictation.problem != nil }, set: { if !$0 { dictation.problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(dictation.problem ?? "")
+        }
+        .sheet(isPresented: $isShowingConversations) {
+            ConversationsSheet()
+                .onDisappear { followLatest() }
+        }
+        .onChange(of: assistant.isThinking) { wasThinking, isThinking in
+            guard wasThinking, !isThinking, let last = assistant.messages.last, last.role == .jot else { return }
+            if last.isError || last.wasStopped {
+                showAfterglow(.sad)
+            } else if !last.changes.isEmpty {
+                showAfterglow(.happy)
+            } else {
+                Sounds.play(.reply)
+            }
+        }
+        .onChange(of: assistant.changeCount) { old, new in
+            if new > old { Sounds.play(.create) }
+        }
+        // Another conversation: nothing of this one is being edited any more.
+        .onChange(of: assistant.conversationID) {
+            editingID = nil
+            // Another conversation opens on its newest words, like the first one did.
+            isFollowing = true
+            Task {
+                await Task.yield()
+                scrollToLatest()
+            }
+        }
+        // A light tap in the hand when an answer is done.
+        .jfFeedback(.jfSelect, trigger: assistant.isThinking) { wasThinking, isThinking in wasThinking && !isThinking }
+    }
+
+    /// The messages, the field and how they scroll.
+    private var conversation: some View {
         ScrollView {
             // Lazy: a long conversation only builds the messages near the screen.
             LazyVStack(alignment: .leading, spacing: Theme.Space.xl) {
@@ -215,6 +328,7 @@ struct AssistantPanel: View {
         }
         .animation(Theme.Motion.quick, value: showsJumpToLatest)
         .onChange(of: appModel.composerFocusRequest) {
+            takeDraft()
             // After the drawer has slid shut.
             Task {
                 try? await Task.sleep(for: .milliseconds(380))
@@ -407,122 +521,37 @@ struct AssistantPanel: View {
                 isShowingDetails = true
             }
         }
-        // Presented from the panel itself, not from inside the bar, so they always open.
-        .sheet(isPresented: $isEnteringOpenAIKey) {
-            OpenAIKeySheet(models: $openAIModels, choice: $modelChoice)
+    }
+
+    /// Brings the models up to date, wakes Jot after a long time away, and lets it nap when
+    /// nothing happens for a while.
+    private func watchActivity() async {
+        // OpenAI's models change: the list is brought up to date once a day.
+        Task { await AssistantModelChoice.refreshIfStale() }
+        if draft.isEmpty, !savedDraft.isEmpty { draft = savedDraft }
+        takeDraft()
+        // Opened after a long time away: Jot stretches and yawns.
+        let now = Date.now.timeIntervalSince1970
+        if lastOpened > 0, now - lastOpened > 3600 { wake() }
+        lastOpened = now
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(5))
+            if shouldNap { withAnimation(Theme.Motion.gentle) { isNapping = true } }
         }
-        .sheet(isPresented: $isPickingPage) {
-            JotPagePicker(current: chosenPageID ?? pageID) { id in
-                chosenPageID = id == pageID ? nil : id
-                usesPage = true
-            }
-        }
-        .fileImporter(isPresented: $isImportingPDF, allowedContentTypes: importsAudio ? [.audio, .movie] : [.pdf], allowsMultipleSelection: true) { result in
-            guard case .success(let urls) = result else { return }
-            if importsAudio {
-                for url in urls.prefix(3) { transcribeFile(at: url) }
-            } else {
-                for url in urls.prefix(5) { attachPDF(at: url) }
-            }
-        }
-        .photosPicker(isPresented: $isPickingPhotos, selection: $photoItems, maxSelectionCount: 10, matching: .images)
-        #if os(iOS)
-        .sheet(isPresented: $isShowingAdd) {
-            ComposerAddSheet(
-                currentPage: contextPage.flatMap { usesPage ? nil : $0.displayTitle },
-                onCurrentPage: { usesPage = true },
-                onChoosePage: { isPickingPage = true },
-                onFiles: { importsAudio = false; isImportingPDF = true },
-                onPhotos: { isPickingPhotos = true },
-                onCamera: { isTakingPhoto = true },
-                onPhoto: { data in read(data, name: String(localized: "Photo"), kind: .photo) }
-            )
-        }
-        .fullScreenCover(isPresented: $isTakingPhoto) {
-            CameraPicker { image in
-                guard let data = image.jpegData(compressionQuality: 0.85) else { return }
-                read(data, name: String(localized: "Photo"), kind: .photo)
-            }
-            .ignoresSafeArea()
-        }
-        #endif
-        .onChange(of: photoItems) { _, items in
-            guard !items.isEmpty else { return }
-            photoItems = []
-            attachPhotos(items)
-        }
-        .alert("Dictation", isPresented: Binding(get: { dictation.problem != nil }, set: { if !$0 { dictation.problem = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(dictation.problem ?? "")
-        }
-        .sheet(isPresented: $isShowingConversations) {
-            ConversationsSheet()
-                .onDisappear { followLatest() }
-        }
-        .onChange(of: assistant.isThinking) { wasThinking, isThinking in
-            guard wasThinking, !isThinking, let last = assistant.messages.last, last.role == .jot else { return }
-            if last.isError || last.wasStopped {
-                showAfterglow(.sad)
-            } else if !last.changes.isEmpty {
-                showAfterglow(.happy)
-            } else {
-                Sounds.play(.reply)
-            }
-        }
-        .onChange(of: assistant.changeCount) { old, new in
-            if new > old { Sounds.play(.create) }
-        }
-        // Another conversation: nothing of this one is being edited any more.
-        .onChange(of: assistant.conversationID) {
-            editingID = nil
-            // Another conversation opens on its newest words, like the first one did.
-            isFollowing = true
-            Task {
-                await Task.yield()
-                scrollToLatest()
-            }
-        }
-        // A light tap in the hand when an answer is done.
-        .jfFeedback(.jfSelect, trigger: assistant.isThinking) { wasThinking, isThinking in wasThinking && !isThinking }
-        // A page Jot moved to the Trash can't stay open.
-        .onChange(of: assistant.trashedPages) { _, ids in
-            if !ids.isEmpty { appModel.leave(pageIDs: ids) }
-        }
-        // A question or permission appeared where the person types: keep it in view.
-        .onChange(of: assistant.openRequest != nil) { _, isOpen in
-            if isOpen {
-                isFieldFocused = false
-                followLatest()
-            }
-        }
-        // Anything the person does, or Jot starting to work, keeps it awake.
-        .onChange(of: draft) {
-            savedDraft = draft
-            noteActivity()
-        }
-        .onChange(of: isFieldFocused) { noteActivity() }
-        .onChange(of: isPersonScrolling) { noteActivity() }
-        .onChange(of: assistant.isThinking) { noteActivity() }
-        .task {
-            // OpenAI's models change: the list is brought up to date once a day.
-            Task { await AssistantModelChoice.refreshIfStale() }
-            if draft.isEmpty, !savedDraft.isEmpty { draft = savedDraft }
-            // Opened after a long time away: Jot stretches and yawns.
-            let away = Date.now.timeIntervalSince1970 - lastOpened
-            if lastOpened > 0, away > 3600 { wake() }
-            lastOpened = Date.now.timeIntervalSince1970
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(5))
-                guard !isNapping, !assistant.isThinking, !isFieldFocused,
-                      Date.now.timeIntervalSince(lastActivity) > Self.napAfter else { continue }
-                withAnimation(Theme.Motion.gentle) { isNapping = true }
-            }
-        }
-        .onDisappear {
-            lastOpened = Date.now.timeIntervalSince1970
-            dictation.stop()
-        }
+    }
+
+    private var shouldNap: Bool {
+        if isNapping || assistant.isThinking || isFieldFocused { return false }
+        let idle: TimeInterval = Date.now.timeIntervalSince(lastActivity)
+        return idle > Self.napAfter
+    }
+
+    /// Words left for the field from elsewhere (a widget's question).
+    private func takeDraft() {
+        guard let words = appModel.composerDraft else { return }
+        appModel.composerDraft = nil
+        // What was half written stays.
+        draft = draft.isEmpty ? words : draft + "\n" + words
     }
 
     private func noteActivity() {
@@ -1649,6 +1678,11 @@ struct AssistantPanel: View {
 // MARK: - Messages
 
 private struct MessageView: View, Equatable {
+    /// The error was that the assistant couldn't be reached at all (offline, or its service down).
+    static func isNoConnection(_ text: String) -> Bool {
+        [AssistantFailure.offline, .unavailable].contains { $0.errorDescription == text }
+    }
+
     let message: AssistantModel.Message
     var canRetry = false
     let onOpen: (UUID) -> Void
@@ -1747,6 +1781,12 @@ private struct MessageView: View, Equatable {
                             .transition(.opacity)
                     }
                 }
+            }
+            if message.isError, Self.isNoConnection(message.text) {
+                // No way through to the assistant: the unplugged cable, sparking now and then.
+                InkSceneDrawIn(scene: .unplugged, width: 150, accent: .sparks)
+                    .padding(.leading, -Theme.Space.m)
+                    .transition(.opacity)
             }
             if !message.text.isEmpty {
                 JotText(text: FollowUps.visible(message.text), isError: message.isError, isLive: message.isLive)

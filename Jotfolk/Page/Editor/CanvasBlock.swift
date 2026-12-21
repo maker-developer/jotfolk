@@ -47,7 +47,7 @@ struct CanvasBlockView: View {
         .onAppear { openIfJustInserted() }
         #if os(iOS)
         .fullScreenCover(isPresented: $isFullScreen) {
-            CanvasScreen(canvas: canvas, editor: editor)
+            BoardCover(block: block, editor: editor)
         }
         #endif
     }
@@ -55,17 +55,29 @@ struct CanvasBlockView: View {
     @ViewBuilder
     private func surface(_ canvas: PageCanvas, scale: CGFloat, height: Double) -> some View {
         #if os(iOS)
+        if goesBeyond(canvas) {
+            // More than ink on this strip of paper: all of it, seen from afar.
+            BoardThumbnail(block: block)
+                .contentShape(.rect)
+                .onTapGesture { isFullScreen = true }
+                .accessibilityAddTraits(.isButton)
+        } else {
         PencilCanvas(
             canvas: canvas,
             policy: .pencilOnly,
             scale: scale,
             height: height,
             isDrawing: $isDrawing,
-            onTap: Self.opensOnTap ? { isFullScreen = true } : nil,
+            opensOnTap: Self.opensOnTap,
             onSave: { data, bottom in
                 editor.saveDrawing(data, contentBottom: bottom, in: canvas)
             }
         )
+        // The tap is taken outside the canvas: inside, PencilKit answers it too, with its own menu.
+        .contentShape(.rect)
+        .gesture(TapGesture().onEnded { isFullScreen = true }, isEnabled: Self.opensOnTap)
+        .accessibilityAddTraits(Self.opensOnTap ? .isButton : [])
+        }
         #else
         ZStack(alignment: .topLeading) {
             CanvasPaper(paper: canvas.paper, scale: scale)
@@ -73,6 +85,15 @@ struct CanvasBlockView: View {
         }
         #endif
     }
+
+    #if os(iOS)
+    /// Whether it holds notes, shapes or photos, or ink drawn past its edges.
+    private func goesBeyond(_ canvas: PageCanvas) -> Bool {
+        if !block.board.items.isEmpty { return true }
+        guard !canvas.drawing.isEmpty, !isDrawing, let drawing = try? PKDrawing(data: canvas.drawing), !drawing.strokes.isEmpty else { return false }
+        return !CGRect(x: -40, y: -40, width: CanvasMetrics.width + 80, height: canvas.height + 80).contains(drawing.bounds)
+    }
+    #endif
 
     // MARK: - Controls
 
@@ -294,48 +315,41 @@ private struct CanvasPicture: View {
 #if os(iOS)
 // MARK: - Full screen
 
-/// A canvas filling the screen, where a finger draws too. Two fingers scroll.
-private struct CanvasScreen: View {
-    let canvas: PageCanvas
+/// A page's canvas opened whole, on the board with all its instruments.
+private struct BoardCover: View {
+    let block: Block
     let editor: PageEditor
     @Environment(\.dismiss) private var dismiss
-    @State private var isDrawing = false
+    @State private var request: BoardRequest?
 
     var body: some View {
         NavigationStack {
-            GeometryReader { proxy in
-                let scale = proxy.size.width / CGFloat(CanvasMetrics.width)
-                PencilCanvas(
-                    canvas: canvas,
-                    policy: .anyInput,
-                    scale: scale,
-                    height: max(canvas.height, Double(proxy.size.height / max(scale, 0.01))),
-                    scrolls: true,
-                    showsToolsAtStart: true,
-                    isDrawing: $isDrawing,
-                    onSave: { data, bottom in
-                        editor.saveDrawing(data, contentBottom: bottom, in: canvas)
+            BoardScreen(block: block, editor: editor, request: $request)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(role: .close) { dismiss() }
+                            .accessibilityLabel(Text("Done"))
                     }
-                )
-            }
-            .ignoresSafeArea(edges: .bottom)
-            .background(Theme.paper)
-            .navigationTitle(Text("Canvas"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) { dismiss() }
-                        .accessibilityLabel(Text("Done"))
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        PaperMenuItems(paper: canvas.paper) { editor.setPaper($0, of: canvas) }
-                    } label: {
-                        ChatSymbol("squareshape.split.3x3", size: GlyphStroke.controlSize)
+                    ToolbarItem(placement: .primaryAction) {
+                        Menu {
+                            Button { request = .fit } label: { Label("Show Everything", glyph: .maximize) }
+                            Section {
+                                PaperMenuItems(paper: block.canvas?.paper ?? .dots) { request = .paper($0) }
+                            }
+                            Section {
+                                ForEach(BoardTone.allCases, id: \.self) { tone in
+                                    Button { request = .tone(tone) } label: {
+                                        if block.board.tone == tone { Label { Text(tone.name) } icon: { Glyph.check.image } } else { Text(tone.name) }
+                                    }
+                                }
+                            }
+                        } label: {
+                            ChatSymbol("squareshape.split.3x3", size: GlyphStroke.controlSize)
+                        }
+                        .accessibilityLabel(Text("Paper"))
                     }
-                    .accessibilityLabel(Text("Paper"))
                 }
-            }
         }
     }
 }
@@ -353,7 +367,8 @@ private struct PencilCanvas: UIViewRepresentable {
     var scrolls = false
     var showsToolsAtStart = false
     @Binding var isDrawing: Bool
-    var onTap: (() -> Void)?
+    /// Touches go past it to the page, which opens it full screen.
+    var opensOnTap = false
     let onSave: (Data, Double) -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -383,11 +398,7 @@ private struct PencilCanvas: UIViewRepresentable {
         coordinator.toolPicker.addObserver(coordinator)
         coordinator.toolPicker.setVisible(true, forFirstResponder: view)
 
-        if onTap != nil {
-            let tap = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.tapped))
-            tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
-            view.addGestureRecognizer(tap)
-        }
+        view.isUserInteractionEnabled = !opensOnTap
         if showsToolsAtStart {
             // Once the full-screen cover is on screen, bring up the tools.
             Task { @MainActor [weak view] in
@@ -447,10 +458,6 @@ private struct PencilCanvas: UIViewRepresentable {
             loadedDrawing = drawing
             loadedStamp = canvas.updatedAt
             view.drawing = drawing
-        }
-
-        @objc func tapped() {
-            parent.onTap?()
         }
 
         // MARK: Saving

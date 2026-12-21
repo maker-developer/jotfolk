@@ -13,7 +13,11 @@ final class AgentsStore {
     private(set) var agents: [Agent] = []
     /// Each agent's latest run.
     private(set) var latest: [UUID: AgentRun] = [:]
+    /// The agents' cards on Home, the newest first.
+    private(set) var cards: [AgentCard] = []
     private(set) var isLoaded = false
+    /// An agent to open where agents open (the drawer's section), once made.
+    var openRequest: UUID?
 
     /// Sample agents, for screenshots without an account.
     static var isSample: Bool { ProcessInfo.processInfo.arguments.contains("-screenshots") }
@@ -26,6 +30,7 @@ final class AgentsStore {
         guard CloudAccount.shared.isSignedIn else {
             agents = []
             latest = [:]
+            cards = []
             return
         }
         do {
@@ -39,6 +44,23 @@ final class AgentsStore {
         } catch {
             // Offline, or the server doesn't have agents yet: the list stays as it was.
         }
+        await refreshCards()
+    }
+
+    /// The cards alone, after a run that may have changed one.
+    func refreshCards() async {
+        guard !Self.isSample, CloudAccount.shared.isSignedIn else { return }
+        // A server without cards yet answers an error: Home shows none.
+        guard let cards = try? AgentsAPI.cards(from: await SharingClient.send { AgentsAPI.cards($0, accessToken: $1) }) else { return }
+        let known = Set(agents.map(\.id))
+        self.cards = cards.filter { known.isEmpty || known.contains($0.id) }
+    }
+
+    /// Takes an agent's card off Home, until the agent sets it again.
+    func removeCard(_ card: AgentCard) async throws {
+        cards.removeAll { $0.id == card.id }
+        if Self.isSample { return }
+        _ = try await send { AgentsAPI.removeCard($0, accessToken: $1, agent: card.id) }
     }
 
     @discardableResult
@@ -52,10 +74,21 @@ final class AgentsStore {
         return saved
     }
 
+    /// A new agent with no task yet: its chat opens, and the person's first message tells it
+    /// what it's for (it names itself and sets its own task and schedule on the server).
+    @discardableResult
+    func makeNew() async throws -> Agent {
+        let blank = Agent(name: String(localized: "New Agent"), icon: "sparkles", instructions: Agent.newTask)
+        let saved = try await save(blank, isNew: true)
+        openRequest = saved.id
+        return saved
+    }
+
     func delete(_ agent: Agent) async throws {
         _ = try await send { AgentsAPI.delete($0, accessToken: $1, agent: agent.id) }
         agents.removeAll { $0.id == agent.id }
         latest[agent.id] = nil
+        cards.removeAll { $0.id == agent.id }
     }
 
     /// Starts a run; answers its id.
@@ -94,7 +127,10 @@ final class AgentsStore {
         if let current = latest[run.agent], current.id != run.id, (current.createdAt ?? .distantPast) > (run.createdAt ?? .distantPast) {
             return run
         }
+        let finished = latest[run.agent]?.status.isOver == false && run.status.isOver
         latest[run.agent] = run
+        // A run that just ended may have renamed the agent, set its schedule or left a card.
+        if finished { await refresh() }
         return run
     }
 
@@ -182,8 +218,46 @@ final class AgentsStore {
         for (agent, text) in pairs {
             if let value = try? JSONValue(data: Data(text.utf8)), let parsed = AgentRun(row: value) { latest[agent.id] = parsed }
         }
+        cards = [
+            AgentCard(id: news.id, title: "Tecnología hoy",
+                      body: "Tres noticias que importan esta mañana: la IA en Europa, Apple y el precio de los modelos.",
+                      links: Self.sampleLinks,
+                      updatedAt: .now.addingTimeInterval(-7000)),
+            AgentCard(id: writer.id, title: "Capítulo 4 escrito",
+                      body: "Terminé **«El viaje»** (3.200 palabras). Mañana sigo con el capítulo 5, donde Marta vuelve al pueblo y descubre la carta de su abuela. Dejé dos notas al final del capítulo con dudas sobre el tono del diálogo, por si quieres revisarlas antes. El libro va por 14.800 palabras de las 40.000 previstas, a buen ritmo para terminar en febrero.",
+                      figures: [AgentCard.Figure(label: "Capítulos", value: "4", note: "de 12"),
+                                AgentCard.Figure(label: "Palabras", value: "14.800")],
+                      links: [AgentCard.Link(url: URL(string: "https://es.wikipedia.org/wiki/Novela")!,
+                                             title: "Cómo se estructura una novela", text: "La referencia que usé para el ritmo de los capítulos.",
+                                             source: "Wikipedia")],
+                      updatedAt: .now.addingTimeInterval(-3600)),
+            AgentCard(id: tasks.id, title: "Tu semana",
+                      figures: [AgentCard.Figure(label: "Pendientes", value: "7", note: "+2"),
+                                AgentCard.Figure(label: "Hechas", value: "12"),
+                                AgentCard.Figure(label: "Atrasadas", value: "1")],
+                      items: [AgentCard.Item(text: "Enviar el presupuesto", detail: "lunes"),
+                              AgentCard.Item(text: "Renovar el pasaporte", detail: "jueves"),
+                              AgentCard.Item(text: "Llamar al banco", done: true)],
+                      updatedAt: .now.addingTimeInterval(-1800)),
+        ]
         isLoaded = true
     }
+
+    /// The sample news card's stories, real pages so their pictures load.
+    private static let sampleLinks: [AgentCard.Link] = [
+        AgentCard.Link(url: URL(string: "https://es.wikipedia.org/wiki/Ley_de_Inteligencia_Artificial_de_la_Uni%C3%B3n_Europea")!,
+                       title: "Europa aplica la ley de IA: qué cambia para las apps",
+                       text: "Las obligaciones para los modelos de uso general ya están en vigor y afectan a quien los ofrece en la UE.",
+                       source: "Wikipedia"),
+        AgentCard.Link(url: URL(string: "https://www.apple.com/newsroom/")!,
+                       title: "Apple presenta sus novedades de primavera",
+                       text: "Nuevos equipos y funciones de IA en el sistema, según su sala de prensa.",
+                       source: "Apple Newsroom"),
+        AgentCard.Link(url: URL(string: "https://openai.com/news/")!,
+                       title: "Los modelos pequeños bajan de precio otra vez",
+                       text: "Usar IA en una app cuesta menos cada mes: la carrera ahora es por modelos rápidos y baratos.",
+                       source: "OpenAI"),
+    ]
 
     /// Earlier turns for the sample agent, newest first like the server's.
     private static func sampleConversation(_ agent: Agent) -> [AgentRun] {
@@ -399,6 +473,9 @@ enum AgentText {
         case "update_task": return String(localized: "Changing a to-do…")
         case "move_page": return String(localized: "Moving a page…")
         case "trash_page": return String(localized: "Moving a page to the trash…")
+        case "set_home_card", "clear_home_card": return String(localized: "Updating its card on Home…")
+        case "update_myself": return String(localized: "Getting ready for the job…")
+        case "set_my_schedule": return String(localized: "Setting when it works…")
         default: return String(localized: "Working…")
         }
     }
@@ -432,6 +509,10 @@ enum AgentText {
             let into = step.detail ?? ""
             return into.isEmpty ? String(localized: "Moved “\(subject)” to the top") : String(localized: "Moved “\(subject)” into “\(into)”")
         case "trash_page": return String(localized: "Moved “\(subject)” to the trash")
+        case "set_home_card": return String(localized: "Updated its card on Home: “\(subject)”")
+        case "clear_home_card": return String(localized: "Took its card off Home")
+        case "update_myself": return String(localized: "Became “\(subject)”")
+        case "set_my_schedule": return subject == "never" ? String(localized: "Works only when you ask") : String(localized: "Set itself to work on its own")
         default: return step.tool ?? ""
         }
     }

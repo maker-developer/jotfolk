@@ -12,6 +12,8 @@ struct WebPreviewSheet: View {
     let root: Page
     /// The page to open first; index.html when nil.
     var path: String?
+    /// Beside the code it's made of, with no bar of its own.
+    var isBeside = false
 
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var appModel
@@ -26,7 +28,25 @@ struct WebPreviewSheet: View {
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
     var body: some View {
-        NavigationStack {
+        Group {
+            if isBeside { stage } else {
+                NavigationStack {
+                    stage
+                        #if os(iOS)
+                        .navigationBarTitleDisplayMode(.inline)
+                        #endif
+                        .toolbar { toolbar }
+                }
+            }
+        }
+        .task { start() }
+        .task(id: root.uuid) { await watch() }
+        #if os(macOS)
+        .frame(minWidth: 820, minHeight: 620)
+        #endif
+    }
+
+    private var stage: some View {
             ZStack(alignment: .bottom) {
                 if let runtime {
                     WebViewHost(webView: runtime.webView)
@@ -46,16 +66,6 @@ struct WebPreviewSheet: View {
                 }
             }
             .background(Color.white)
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar { toolbar }
-        }
-        .task { start() }
-        .task(id: root.uuid) { await watch() }
-        #if os(macOS)
-        .frame(minWidth: 820, minHeight: 620)
-        #endif
     }
 
     // MARK: - Bar
@@ -226,7 +236,7 @@ struct WebPreviewSheet: View {
         let request = String(localized: "The preview of “\(entry)” in “\(root.displayTitle)” shows these errors:")
             + "\n" + lines.joined(separator: "\n") + "\n"
             + String(localized: "Fix them and check the page again.")
-        dismiss()
+        if !isBeside { dismiss() }
         appModel.openJot()
         appModel.assistant.send(request, openPageID: root.uuid, context: modelContext)
     }

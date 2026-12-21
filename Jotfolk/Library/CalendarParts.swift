@@ -201,7 +201,7 @@ struct CalendarTaskRow: View {
                     .animatedStrikethrough(isDone)
                     .lineLimit(3)
                 HStack(spacing: Theme.Space.xs) {
-                    PageIconView(page.icon, size: Theme.Icon.xs)
+                    PageGlyph(page: page, size: Theme.Icon.xs)
                     Text(page.displayTitle)
                         .lineLimit(1)
                     if showsDay, let time = block.reminderTime {

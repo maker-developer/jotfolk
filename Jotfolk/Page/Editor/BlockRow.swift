@@ -48,6 +48,8 @@ struct BlockRow: View {
                 CanvasBlockView(block: block, editor: editor)
             case .table:
                 TableBlockView(block: block, editor: editor)
+            case .sheet:
+                SheetBlockView(block: block, editor: editor)
             case .pdf:
                 PDFBlockView(block: block, editor: editor)
             case .databaseEmbed:
@@ -80,13 +82,7 @@ struct BlockRow: View {
             case .code where isCodeFile:
                 text
             case .code:
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    CodeBlockHeader(block: block, editor: editor)
-                    text
-                }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                    .background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
+                CodeCard(block: block, editor: editor) { text }
             case .bulleted, .numbered, .todo, .toggle:
                 HStack(alignment: .top, spacing: Theme.Space.xs) {
                     marker
@@ -227,8 +223,10 @@ private struct PageLinkRow: View {
             if let target, target.trashedAt == nil { appModel.open(target) }
         } label: {
             HStack(spacing: Theme.Space.s) {
-                PageIconView(target?.icon, size: 18)
-                    .foregroundStyle(Theme.graphite)
+                Group {
+                    if let target { PageGlyph(page: target, size: 20) } else { PageIconView(nil, size: 18) }
+                }
+                .foregroundStyle(Theme.graphite)
                 if let target, target.trashedAt == nil {
                     // The page's name and a small arrow that says it leads somewhere.
                     Text(target.displayTitle)

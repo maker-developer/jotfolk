@@ -42,9 +42,43 @@ extension PageRepository {
         markEdited(canvas)
     }
 
+    /// Stores what lies on a canvas besides its ink; its words become the block's, for search.
+    public func setBoard(_ block: Block, _ board: Board) {
+        guard block.type == .canvas, block.board != board else { return }
+        block.board = board
+        block.plainText = board.plainText
+        block.updatedAt = .now
+        block.page?.updatedAt = .now
+        if let page = block.page { refreshPlainText(of: page) }
+    }
+
+    /// Adds a photo to a canvas and answers its key.
+    public func addPicture(_ data: Data, to canvas: PageCanvas) -> String {
+        let key = UUID().uuidString
+        var pictures = canvas.pictures
+        pictures[key] = data
+        canvas.pictures = pictures
+        canvas.updatedAt = .now
+        markEdited(canvas)
+        return key
+    }
+
     private func markEdited(_ canvas: PageCanvas) {
         guard let block = canvas.block else { return }
         block.updatedAt = .now
         block.page?.updatedAt = .now
+    }
+}
+
+extension PageCanvas {
+    /// The photos on the canvas, by key, packed in one file so they sync as the drawing does:
+    /// it goes up again only when a photo is added. (Kept in `thumbnail`, never used for one.)
+    public var pictures: [String: Data] {
+        get { thumbnail.flatMap { try? PropertyListDecoder().decode([String: Data].self, from: $0) } ?? [:] }
+        set {
+            let encoder = PropertyListEncoder()
+            encoder.outputFormat = .binary
+            thumbnail = newValue.isEmpty ? nil : try? encoder.encode(newValue)
+        }
     }
 }

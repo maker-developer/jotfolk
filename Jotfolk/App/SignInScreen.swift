@@ -45,7 +45,7 @@ struct SignInScreen: View {
                 }
             }
             .padding(.horizontal, Theme.Space.xl)
-            .padding(.top, Theme.Space.xxxl * 2)
+            .padding(.top, Theme.Space.xxxl)
             .padding(.bottom, Theme.Space.xxl)
             .frame(maxWidth: 440, alignment: .leading)
             .frame(maxWidth: .infinity)
@@ -62,6 +62,23 @@ struct SignInScreen: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
+            // A desk with its lamp on to come in; then the code's letter, flying off.
+            Group {
+                if step == .email {
+                    InkSceneDrawIn(scene: .welcome, width: 220, accent: .glow)
+                } else {
+                    InkSceneDrawIn(scene: .letter, width: 220)
+                        .transition(.asymmetric(
+                            insertion: .offset(x: -60).combined(with: .opacity),
+                            removal: .opacity
+                        ))
+                        .phaseAnimator([0.0, 1.0]) { content, phase in
+                            content.offset(y: phase * -5).rotationEffect(.degrees(phase * 1.5))
+                        } animation: { _ in .easeInOut(duration: 1.6) }
+                }
+            }
+            .padding(.leading, -Theme.Space.l)
+            .padding(.bottom, Theme.Space.s)
             Text(step == .email ? "Welcome to Jotfolk" : "Check your email")
                 .jfText(.heading1)
                 .foregroundStyle(Theme.ink)

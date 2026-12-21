@@ -284,6 +284,24 @@ extension PageRepository {
         if let page = block.page { refreshPlainText(of: page) }
     }
 
+    /// Stores a spreadsheet's workbook; its words and numbers become the block's text, for
+    /// search and previews.
+    public func setWorkbook(_ block: Block, _ workbook: Workbook) {
+        guard block.type == .sheet, block.workbook != workbook || block.payload.isEmpty else { return }
+        block.workbook = workbook
+        block.plainText = workbook.plainText
+        block.updatedAt = .now
+        if let page = block.page { refreshPlainText(of: page) }
+    }
+
+    /// Inserts a spreadsheet with one blank sheet after `previous`.
+    @discardableResult
+    public func insertSheet(in page: Page, after previous: Block?, sheetName: String = "Sheet 1") -> Block {
+        let block = insertBlock(in: page, after: previous, type: .sheet, indent: previous?.indent ?? 0)
+        block.workbook = .blank(sheetName: sheetName)
+        return block
+    }
+
     /// Inserts a link to another page after `previous`.
     @discardableResult
     public func insertPageLink(in page: Page, after previous: Block?, to target: Page) -> Block {

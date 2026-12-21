@@ -4,19 +4,13 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// The Pages tab on iPhone: every page, quietly, like Home.
+/// Projects: every folder and page, on iPhone's tab and on iPad's sidebar place.
 ///
-/// Like the assistant's drawer: plain gray headings and quiet rows, one line each, straight on
-/// the white page, with no lines between them. Under the title, how many pages there are; the
-/// search field is always there and covers titles and text, with the words found set in ink.
-/// Favorites first, then every page as a tree whose subpages hang from fine ink guides, then
-/// what others shared. The menu at the top orders the pages (by hand, by name or by last edit),
-/// opens or folds every page at once and leads to the trash, with how much is in it. New
-/// projects come from the + in the tab bar. Tapping a page pushes it; a long press peeks at it with its
-/// menu, a swipe left trashes it, a swipe right adds it to Favorites, and in the manual order
-/// rows are dragged to reorder.
-///
-/// The iPad and Mac sidebar (`SidebarView` in `.sidebar` mode) keeps the system's own look.
+/// Two ways to see them, from the button in the bar: as folders, with the papers they hold
+/// standing in them, the favorites on top and the loose pages after (`LibraryShelf`); or as a tree,
+/// all at once, whose subpages hang from fine ink guides. The search field covers titles and text,
+/// with the words found set in ink. The menu makes a folder, chooses several pages at once, orders
+/// them and leads to the trash.
 struct ProjectsView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
@@ -36,11 +30,8 @@ struct ProjectsView: View {
     @AppStorage("pages.sort") private var sort: ProjectsSort = .manual
 
     @State private var searchText = ""
-    @State private var renaming: Page?
-    @State private var renameDraft = ""
-    @State private var moving: Page?
-    /// A project shared with this account, about to be left.
-    @State private var leaving: Page?
+    @State private var desk = LibraryDesk()
+    @AppStorage("pages.look") private var look: LibraryLook = .folders
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
@@ -89,27 +80,34 @@ struct ProjectsView: View {
         Binding(get: { nil }, set: { item in
             switch item {
             case .page(let id): appModel.show(.page(id))
+            case .folder(let id): appModel.show(.folder(id))
             case .trash: appModel.show(.trash)
-            case .home, .calendar, nil: break
+            case .home, .calendar, .library, nil: break
             }
         })
     }
 
     var body: some View {
-        List(selection: selection) {
-            if query.isEmpty {
-                library
+        Group {
+            if query.isEmpty, look == .folders {
+                shelves
             } else {
-                results
+                List(selection: selection) {
+                    if query.isEmpty {
+                        library
+                    } else {
+                        results
+                    }
+                }
+                // Pages as quiet rows straight on the white page, like Today and Jot's conversations.
+                .listStyle(.plain)
+                // Rows set their own heights, so the subtitle line can sit close under the title.
+                .environment(\.defaultMinListRowHeight, 0)
+                #if os(iOS)
+                .listSectionSpacing(Theme.Space.s)
+                #endif
             }
         }
-        // Pages as quiet rows straight on the white page, like Today and Jot's conversations.
-        .listStyle(.plain)
-        // Rows set their own heights, so the subtitle line can sit close under the title.
-        .environment(\.defaultMinListRowHeight, 0)
-        #if os(iOS)
-        .listSectionSpacing(Theme.Space.s)
-        #endif
         .scrollContentBackground(.hidden)
         .background(Theme.page)
         .pullToSync()
@@ -131,22 +129,23 @@ struct ProjectsView: View {
         .navigationSubtitle(Text("\(pageCount) pages"))
         #endif
         .animation(Theme.Motion.standard, value: query.isEmpty)
+        .animation(Theme.Motion.standard, value: look)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { menu }
-        }
-        // No + here: the one in the tab bar opens Create.
-        .leaveProjectConfirmation($leaving)
-        .alert("Rename Page", isPresented: isRenaming) {
-            TextField("Untitled", text: $renameDraft)
-            Button("Rename") {
-                if let renaming { repository.rename(renaming, to: renameDraft) }
-                renaming = nil
+            if desk.chosen != nil {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { withAnimation(Theme.Motion.standard) { desk.chosen = nil } } }
+            } else {
+                // No + for pages here: the one in the tab bar opens Create.
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button { look = look == .folders ? .tree : .folders } label: {
+                        Label(look == .folders ? "Show as Tree" : "Show as Folders", glyph: look == .folders ? .indent : .grid)
+                    }
+                    menu
+                }
             }
-            Button("Cancel", role: .cancel) { renaming = nil }
         }
-        .sheet(item: $moving) { page in
-            MovePageSheet(page: page)
-        }
+        .tint(Theme.ink)
+        .choosingBar(desk)
+        .libraryDesk(desk)
         #if DEBUG
         // Screenshots: `-search <text>` fills the search field.
         .onAppear {
@@ -155,12 +154,41 @@ struct ProjectsView: View {
                 searchText = arguments[index + 1]
             }
             // `-expandPages`: every page open, for the tree's guides.
-            if arguments.contains("-expandPages") { setAllOpen(true) }
+            if arguments.contains("-expandPages") { look = .tree; setAllOpen(true) }
+            // `-projects choose|folder|new|move`: choosing, a folder open, a new one, where to move.
+            if let index = arguments.firstIndex(of: "-projects"), index + 1 < arguments.count, let first = rootPages.first(where: \.isFolder) {
+                switch arguments[index + 1] {
+                case "choose": desk.chosen = [first.uuid]
+                case "folder": Task { appModel.openFolder(first) }
+                case "new": desk.draft = FolderDraft()
+                case "look": desk.draft = FolderDraft(page: first)
+                case "move": desk.moving = [first]
+                default: break
+                }
+            }
         }
         #endif
     }
 
-    // MARK: - Library
+    // MARK: - Folders
+
+    private var shelves: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                if !favoritePages.isEmpty { FavoriteStrip(pages: favoritePages, desk: desk) }
+                LibraryShelf(pages: rootPages, desk: desk)
+                if !sharedPages.isEmpty { LibraryShelf(pages: sharedPages, desk: desk, pagesTitle: "Shared with Me") }
+            }
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.top, Theme.Space.s)
+            .padding(.bottom, Theme.Space.xxxl)
+            .frame(maxWidth: 1100)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    // MARK: - Tree
 
     @ViewBuilder
     private var library: some View {
@@ -259,17 +287,16 @@ struct ProjectsView: View {
     /// The order of the pages, every page opened or folded at once, and the trash.
     private var menu: some View {
         Menu {
-            Picker(selection: $sort.animation(Theme.Motion.standard)) {
-                ForEach(ProjectsSort.allCases) { option in
-                    Label(option.title, glyph: option.glyph).tag(option)
-                }
-            } label: {
-                Label("Sort By", glyph: .sort)
+            Button { desk.draft = FolderDraft() } label: { Label("New Folder…", glyph: .folder) }
+            if look == .folders {
+                Button { withAnimation(Theme.Motion.standard) { desk.chosen = [] } } label: { Label("Choose Several", glyph: .checkCircle) }
             }
-            .pickerStyle(.menu)
-            Section {
-                Button { setAllOpen(true) } label: { Label("Expand All", glyph: .indent) }
-                Button { setAllOpen(false) } label: { Label("Collapse All", glyph: .list) }
+            SortPicker(sort: $sort)
+            if look == .tree {
+                Section {
+                    Button { setAllOpen(true) } label: { Label("Expand All", glyph: .indent) }
+                    Button { setAllOpen(false) } label: { Label("Collapse All", glyph: .list) }
+                }
             }
             Section {
                 Button {
@@ -301,42 +328,44 @@ struct ProjectsView: View {
 
     // MARK: - Actions
 
-    private var actions: PageActions {
-        PageActions(
-            newSubpage: { createPage(parent: $0) },
-            rename: { page in
-                renameDraft = page.title
-                renaming = page
-            },
-            toggleFavorite: { page in
-                withAnimation(Theme.Motion.quick) { repository.setFavorite(page, !page.isFavorite) }
-            },
-            move: { moving = $0 },
-            duplicate: { page in
-                let copy = repository.duplicate(page, title: String(localized: "\(page.displayTitle) (copy)"))
-                appModel.open(copy)
-            },
-            trash: trash,
-            leave: { leaving = $0 }
-        )
-    }
-
-    private var isRenaming: Binding<Bool> {
-        Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })
-    }
+    private var actions: PageActions { desk.actions(modelContext, appModel) }
 
     private func createPage(parent: Page?) {
         let page = repository.createPage(parent: parent)
         if let parent { appModel.expandedPages.insert(parent.uuid) }
         appModel.open(page)
     }
+}
 
-    private func trash(_ page: Page) {
-        // Leave the page if it (or an ancestor of it) is being trashed.
-        appModel.leave(pageIDs: page.subtreeIDs)
-        Sounds.delete()
-        withAnimation {
-            repository.trash(page)
+/// The favorites side by side, each its face and its name.
+private struct FavoriteStrip: View {
+    let pages: [Page]
+    let desk: LibraryDesk
+    @Environment(\.modelContext) private var modelContext
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.m) {
+            ShelfTitle("Favorites")
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: Theme.Space.m) {
+                    ForEach(Array(pages.enumerated()), id: \.element.uuid) { index, page in
+                        Button { page.isFolder ? appModel.openFolder(page) : appModel.open(page) } label: {
+                            VStack(spacing: 6) {
+                                PageGlyph(page: page, size: 54)
+                                Text(page.displayTitle).font(.caption.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.center)
+                            }
+                            .frame(width: 78)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.pressableCard)
+                        .contextMenu { PageMenuItems(page: page, actions: desk.actions(modelContext, appModel)) } preview: { PagePeek(page: page) }
+                        .jfArrival(index, rise: 8)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
         }
     }
 }

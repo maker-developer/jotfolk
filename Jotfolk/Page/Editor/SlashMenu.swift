@@ -8,12 +8,14 @@ enum SlashCommand: Hashable, Identifiable {
     case table
     case database
     case canvas
+    case spreadsheet
     case photo
     case camera
     case pdf
     case linkPage
     case subpage
     case equation
+    case recipe
 
     var id: String {
         switch self {
@@ -21,19 +23,21 @@ enum SlashCommand: Hashable, Identifiable {
         case .table: "table"
         case .database: "database"
         case .canvas: "canvas"
+        case .spreadsheet: "spreadsheet"
         case .photo: "photo"
         case .camera: "camera"
         case .pdf: "pdf"
         case .linkPage: "link"
         case .subpage: "subpage"
         case .equation: "equation"
+        case .recipe: "recipe"
         }
     }
 
     /// Every command, in the order the menu shows them.
     static var all: [SlashCommand] {
         var commands = BlockTypeOption.all.map { SlashCommand.type($0.type) }
-        commands += [.table, .database, .canvas, .equation, .photo]
+        commands += [.table, .spreadsheet, .database, .recipe, .canvas, .equation, .photo]
         #if os(iOS)
         if CameraPicker.isAvailable { commands.append(.camera) }
         #endif
@@ -62,12 +66,14 @@ enum SlashCommand: Hashable, Identifiable {
         case .table: String(localized: "Table")
         case .database: String(localized: "Database")
         case .canvas: String(localized: "Canvas")
+        case .spreadsheet: String(localized: "Spreadsheet")
         case .photo: String(localized: "Photo Library")
         case .camera: String(localized: "Take Photo")
         case .pdf: String(localized: "PDF")
         case .linkPage: String(localized: "Link to Page")
         case .subpage: String(localized: "Subpage")
         case .equation: String(localized: "Formula")
+        case .recipe: String(localized: "Ready-made Function")
         }
     }
 
@@ -85,19 +91,21 @@ enum SlashCommand: Hashable, Identifiable {
             case .toggle: String(localized: "Question and hidden answer")
             case .quote: String(localized: "Words from someone else")
             case .callout: String(localized: "A note that stands out")
-            case .code: String(localized: "Code or formulas, in monospace")
+            case .code: String(localized: "Write it and run it here")
             case .divider: String(localized: "A line between sections")
             default: ""
             }
         case .table: String(localized: "Rows and columns of text")
         case .database: String(localized: "Pages with properties, as a table or board")
         case .canvas: String(localized: "Write or draw with Apple Pencil")
+        case .spreadsheet: String(localized: "Cells with formulas, like Excel")
         case .photo: String(localized: "A picture from your library")
         case .camera: String(localized: "The board or a slide")
         case .pdf: String(localized: "Read and write on a PDF")
         case .linkPage: String(localized: "Point to another page")
         case .subpage: String(localized: "A new page inside this one")
         case .equation: String(localized: "Math with fractions, roots and symbols")
+        case .recipe: String(localized: "Charts and answers from your data, no code needed")
         }
     }
 
@@ -107,12 +115,14 @@ enum SlashCommand: Hashable, Identifiable {
         case .table: .table
         case .database: .layoutList
         case .canvas: .pencil
+        case .spreadsheet: .spreadsheet
         case .photo: .images
         case .camera: .camera
         case .pdf: .fileText
         case .linkPage: .link
         case .subpage: .file
         case .equation: .sparkle
+        case .recipe: .barChart
         }
     }
 
@@ -138,12 +148,14 @@ enum SlashCommand: Hashable, Identifiable {
         case .table: ["table", "grid", "tabla", "cuadro"]
         case .database: ["database", "board", "kanban", "db", "base de datos", "tablero"]
         case .canvas: ["canvas", "draw", "pencil", "handwriting", "lienzo", "dibujo", "lapiz"]
+        case .spreadsheet: ["spreadsheet", "sheet", "excel", "numbers", "formula", "hoja", "calculo", "hoja de calculo"]
         case .photo: ["photo", "image", "picture", "foto", "imagen"]
         case .camera: ["camera", "photo", "camara", "foto"]
         case .pdf: ["pdf", "document", "documento"]
         case .linkPage: ["link", "page", "mention", "enlace", "pagina"]
         case .subpage: ["page", "subpage", "pagina", "subpagina"]
         case .equation: ["equation", "math", "latex", "formula", "ecuacion", "matematicas", "tex"]
+        case .recipe: ["function", "calculator", "chart", "analyze", "run", "funcion", "calculadora", "grafico", "analizar", "ejecutar", "prestamo"]
         }
     }
 
@@ -180,11 +192,15 @@ struct SlashMenu: View {
         let commands = SlashCommand.matching(request.query)
         VStack(spacing: 0) {
             if commands.isEmpty {
-                Text("No results")
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(Theme.Space.m)
+                HStack(spacing: Theme.Space.s) {
+                    InkSceneDrawIn(scene: .noResults, width: 64)
+                    Text("No results")
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.graphite)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Theme.Space.s)
+                .padding(.vertical, Theme.Space.xs)
             } else {
                 ScrollView {
                     VStack(spacing: 0) {

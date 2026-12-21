@@ -77,6 +77,8 @@ final class PageEditor {
     var isPickingPhoto = false
     var isTakingPhoto = false
     var isPickingPDF = false
+    /// The ready-made functions, to add one.
+    var isPickingRecipe = false
     var isOrganizing = false
     var dueDateRequest: DueDateRequest?
     var reminderRequest: ReminderRequest?
@@ -732,6 +734,12 @@ final class PageEditor {
         }
     }
 
+    /// Stores what lies on a drawing besides its ink. The board has its own undo.
+    func saveBoard(_ board: Board, in block: Block) {
+        guard let repository else { return }
+        withoutUndo { repository.setBoard(block, board) }
+    }
+
     func setHeight(_ height: Double, of canvas: PageCanvas) {
         guard let repository else { return }
         withoutUndo { repository.setHeight(canvas, height) }
@@ -739,6 +747,38 @@ final class PageEditor {
 
     func setPaper(_ paper: PaperStyle, of canvas: PageCanvas) {
         repository?.setPaper(canvas, paper)
+    }
+
+    /// Keeps what running a code block gave. Results come and go, so they stay out of undo.
+    func saveRun(_ state: CodeRunState?, in block: Block) {
+        guard let repository else { return }
+        withoutUndo { repository.setCodeRun(block, state) }
+    }
+
+    /// Adds a ready-made function after the focused block, its code hidden, reading `source`.
+    func insertRecipe(_ recipe: CodeRecipe, source: String?) {
+        guard let repository else { return }
+        let anchor = focusedBlock ?? blocks.last
+        let block = repository.insertBlock(in: page, after: anchor, type: .code, text: recipe.code(spanish: SheetWords.isSpanish), indent: anchor?.indent ?? 0)
+        repository.setCodeLanguage(block, .javascript)
+        repository.setCodeRun(block, CodeRunState(recipe: recipe.rawValue, source: recipe.usesData ? source : nil))
+        if let anchor, anchor.type == .paragraph, anchor.plainText.isEmpty { repository.deleteBlock(anchor) }
+        if nextBlock(of: block) == nil { repository.insertBlock(in: page, after: block) }
+    }
+
+    /// Another piece of code in the page, under the last.
+    func addCode(after anchor: Block?, language: CodeLanguage) -> Block? {
+        guard let repository else { return nil }
+        let block = repository.insertBlock(in: page, after: anchor ?? blocks.last, type: .code)
+        repository.setCodeLanguage(block, language)
+        return block
+    }
+
+    /// Keeps a result as a spreadsheet under its code.
+    func keepAsSheet(_ output: CodeOutput, from block: Block) {
+        guard let repository, let sheet = output.sheet(named: output.title ?? String(localized: "Result")) else { return }
+        let made = repository.insertSheet(in: page, after: block)
+        repository.setWorkbook(made, Workbook(sheets: [sheet]))
     }
 
     private func withoutUndo(_ change: () -> Void) {
@@ -854,6 +894,9 @@ final class PageEditor {
         case .canvas:
             insertCanvas()
             if isEmptyLine, block.type == .paragraph { repository.deleteBlock(block) }
+        case .spreadsheet:
+            insertSpreadsheet()
+            if isEmptyLine, block.type == .paragraph { repository.deleteBlock(block) }
         case .photo:
             isPickingPhoto = true
         case .camera:
@@ -867,6 +910,8 @@ final class PageEditor {
             insertLink(to: child, for: LinkRequest(blockID: block.uuid))
         case .equation:
             insertEquation()
+        case .recipe:
+            isPickingRecipe = true
         }
     }
 
@@ -966,6 +1011,31 @@ final class PageEditor {
     }
 
     /// Changes a table's cells in one step (one undo).
+    /// Whether the block is all the page holds (empty lines after it aside): a spreadsheet
+    /// alone on its page takes the screen.
+    func isOnlyContent(_ block: Block) -> Bool {
+        guard blocks.first?.uuid == block.uuid else { return false }
+        return blocks.dropFirst().allSatisfy { $0.type == .paragraph && $0.plainText.isEmpty }
+    }
+
+    /// Changes a spreadsheet's workbook and saves it.
+    func editSheet(_ block: Block, _ change: (inout Workbook) -> Void) {
+        var workbook = block.workbook
+        change(&workbook)
+        repository?.setWorkbook(block, workbook)
+    }
+
+    /// Adds a spreadsheet after the focused block (or at the end), with a line after it.
+    func insertSpreadsheet() {
+        guard let repository else { return }
+        let anchor = focusedBlock ?? blocks.last
+        let block = repository.insertSheet(in: page, after: anchor, sheetName: String(localized: "Sheet 1"))
+        if nextBlock(of: block) == nil {
+            repository.insertBlock(in: page, after: block)
+        }
+        dismissKeyboard()
+    }
+
     func editTable(_ block: Block, _ change: (inout TableContent) -> Void) {
         var table = block.table
         change(&table)
