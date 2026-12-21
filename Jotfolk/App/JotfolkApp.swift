@@ -44,6 +44,10 @@ struct JotfolkApp: App {
             AppCommands(spaces: AccountSpaces.shared)
             PageCommands()
         }
+        #if os(iOS)
+        // Now and then, with the app closed, a look for what the agents brought.
+        .backgroundTask(.appRefresh(AgentNotices.taskID)) { await AgentNotices.refreshInBackground() }
+        #endif
         #if os(macOS)
         // ⌘, : the settings from Account, in a window of their own.
         Settings {
@@ -93,6 +97,9 @@ struct SignInGate: View {
                 }
             case .background:
                 spaces.current?.sync.pause()
+                #if os(iOS)
+                AgentNotices.schedule()
+                #endif
             default:
                 break
             }

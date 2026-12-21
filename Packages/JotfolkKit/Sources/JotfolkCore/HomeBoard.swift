@@ -78,8 +78,13 @@ extension HomeWidget.Kind {
 /// Home, as it's kept.
 public struct HomeBoard: Codable, Equatable, Sendable {
     public var widgets: [HomeWidget]
+    /// The agents that were given their own widget once: one the person removed stays removed.
+    public var placedAgents: [UUID] = []
 
-    public init(widgets: [HomeWidget]) { self.widgets = widgets }
+    public init(widgets: [HomeWidget], placedAgents: [UUID] = []) {
+        self.widgets = widgets
+        self.placedAgents = placedAgents
+    }
 
     private struct Lenient: Decodable {
         var widget: HomeWidget?
@@ -90,6 +95,22 @@ public struct HomeBoard: Codable, Equatable, Sendable {
     public init(from decoder: any Decoder) throws {
         let box = try decoder.container(keyedBy: CodingKeys.self)
         widgets = try box.decode([Lenient].self, forKey: .widgets).compactMap(\.widget)
+        placedAgents = try box.decodeIfPresent([UUID].self, forKey: .placedAgents) ?? []
+    }
+
+    /// Gives each agent with a card its own Agent widget, the first time it has one: it takes
+    /// over an Agent widget that shows no one in particular, or comes in after the other agents'.
+    public mutating func place(agents: [UUID]) {
+        for agent in agents where !placedAgents.contains(agent) {
+            placedAgents.append(agent)
+            if widgets.contains(where: { $0.kind == .agent && $0.target == agent }) { continue }
+            if let free = widgets.firstIndex(where: { $0.kind == .agent && $0.target == nil }) {
+                widgets[free].target = agent
+                continue
+            }
+            let after = widgets.lastIndex { $0.kind == .agent }.map { $0 + 1 } ?? min(2, widgets.count)
+            widgets.insert(HomeWidget(kind: .agent, size: .medium, target: agent), at: after)
+        }
     }
 
     /// What Home starts with.

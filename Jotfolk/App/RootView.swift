@@ -41,6 +41,9 @@ struct RootView: View {
         // what says "on" or "go": switches and the prominent buttons, which ask for it.
         .tint(Theme.ink)
         .environment(\.calendar, weekStart.applied(to: .current))
+        .fullScreenCover(item: Binding(get: { appModel.coverAgentID.map(OpenedAgent.init(id:)) }, set: { appModel.coverAgentID = $0?.id })) { open in
+            NavigationStack { AgentDetailView(id: open.id, isCover: true) }
+        }
         // ⌘K: jump anywhere (Mac and iPad with a keyboard).
         .overlay {
             if appModel.isQuickOpenPresented {

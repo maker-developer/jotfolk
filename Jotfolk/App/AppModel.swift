@@ -87,6 +87,19 @@ final class AppModel {
     var isAssistantDrawerOpen = false
     /// The agent whose chat fills the Assistant tab instead of Jot's, when one is open there.
     var openAgentID: UUID?
+    /// An agent's chat opened over everything where there are no tabs (from a notice).
+    var coverAgentID: UUID?
+
+    /// Opens an agent's chat: in the Assistant tab on the phone, over everything elsewhere.
+    func openAgent(_ id: UUID) {
+        if usesTabs {
+            openAgentID = id
+            isAssistantDrawerOpen = false
+            tab = .jot
+        } else {
+            coverAgentID = id
+        }
+    }
     /// Raised to put the cursor in the assistant's field (a new conversation from the drawer).
     var composerFocusRequest = 0
     /// Words to leave in the assistant's field, ready to send.

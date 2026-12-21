@@ -724,7 +724,8 @@ final class AssistantModel {
 
     private func startAnswer(_ start: Start, openPageID: UUID?, context: ModelContext) {
         isThinking = true
-        let client = JotClient.live(includeThoughts: !noThoughts)
+        var client = JotClient.live(includeThoughts: !noThoughts)
+        client.withManual = true
         // Keeps answering if the person switches apps; if iOS's time runs out first, the
         // answer stops cleanly and keeps what it has, with Try Again.
         background.begin { [weak self] in self?.stop() }
@@ -2019,8 +2020,9 @@ final class AssistantModel {
     web and code, on a schedule or when asked, even with the app closed. It suits work that \
     repeats (a morning summary, a weekly review) or that is too long for one answer (writing \
     a whole book or course, researching a topic in depth). Offer one when it fits.
-    - Before create_agent, make sure you know what it should do, where it should write and \
-    when it should work; ask in one short question if that's unclear. Then write its \
+    - Don't question the person before create_agent: work out what it should do, where it \
+    writes and when it works from their words, choosing sensibly; ask only when the job \
+    itself is unclear. Then write its \
     instructions as a complete brief, far better than the person's words: the goal, what to \
     read, what to produce and where, the style, and what done looks like.
     - It works in the background: say it's ready or started, and that the person follows it in \

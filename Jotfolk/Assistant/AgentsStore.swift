@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UserNotifications
 import JotfolkCore
 
 /// The person's agents, as the server keeps them, and what the app asks of them: make and
@@ -37,10 +38,11 @@ final class AgentsStore {
             let agents = try AgentsAPI.agents(from: await SharingClient.send { AgentsAPI.agents($0, accessToken: $1) })
             let runs = try AgentsAPI.runs(from: await SharingClient.send { AgentsAPI.runs($0, accessToken: $1, limit: 100) })
             var latest: [UUID: AgentRun] = [:]
-            for run in runs where latest[run.agent] == nil { latest[run.agent] = run }
+            for run in runs where !run.quiet && latest[run.agent] == nil { latest[run.agent] = run }
             self.agents = agents
             self.latest = latest
             isLoaded = true
+            await AgentNotices.tell(about: runs, agents: agents)
         } catch {
             // Offline, or the server doesn't have agents yet: the list stays as it was.
         }
@@ -81,6 +83,8 @@ final class AgentsStore {
         let blank = Agent(name: String(localized: "New Agent"), icon: "sparkles", instructions: Agent.newTask)
         let saved = try await save(blank, isNew: true)
         openRequest = saved.id
+        // Agents tell the person when they bring something: ask now, while they're here.
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
         return saved
     }
 
@@ -116,7 +120,8 @@ final class AgentsStore {
 
     func runs(of agent: Agent) async throws -> [AgentRun] {
         if Self.isSample { return (latest[agent.id].map { [$0] } ?? []) + Self.sampleConversation(agent) }
-        return try AgentsAPI.runs(from: await send { AgentsAPI.runs($0, accessToken: $1, agent: agent.id) })
+        // A run that found nothing new isn't a message in the chat.
+        return try AgentsAPI.runs(from: await send { AgentsAPI.runs($0, accessToken: $1, agent: agent.id) }).filter { !$0.quiet }
     }
 
     /// A run as it is now, kept as its agent's latest when it is.

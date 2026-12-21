@@ -81,4 +81,25 @@ struct HomeBoardTests {
         let points = HomeFigure.points(table, column: "Gasto", limit: 5)
         #expect(points.map(\.label) == ["Ene", "Feb"] && points.map(\.value) == [15, 30])
     }
+
+    @Test func eachAgentGetsItsOwnWidgetOnce() throws {
+        let news = UUID(), money = UUID()
+        var board = HomeBoard.start
+        board.place(agents: [news, money])
+        let agents = board.widgets.filter { $0.kind == .agent }
+        // The Agent widget that showed anyone is now the first agent's; the second gets one after it.
+        #expect(agents.map(\.target) == [news, money])
+        #expect(board.widgets.firstIndex { $0.target == money } == board.widgets.firstIndex { $0.target == news }.map { $0 + 1 })
+
+        // Removed by the person, it doesn't come back; the list survives being kept.
+        board.widgets.removeAll { $0.target == money }
+        board.place(agents: [news, money])
+        #expect(!board.widgets.contains { $0.target == money })
+        let kept = try JSONDecoder().decode(HomeBoard.self, from: JSONEncoder().encode(board))
+        #expect(kept.placedAgents == [news, money])
+
+        // A board kept before this knew nothing of placed agents.
+        let old = try JSONDecoder().decode(HomeBoard.self, from: Data(#"{"widgets":[]}"#.utf8))
+        #expect(old.placedAgents.isEmpty)
+    }
 }

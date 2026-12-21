@@ -18,6 +18,8 @@ nonisolated struct JotClient: Sendable {
     var onAllowance: @Sendable (JotAllowance) -> Void
     /// Stream the model's reasoning, shown as Jot's "Thinking" step.
     var includeThoughts = true
+    /// The server adds the manual of the app that the agents read too (the chat asks for it).
+    var withManual = false
     /// When the owner picked an OpenAI model: straight to OpenAI with their own key, instead
     /// of Jotfolk's server.
     var openAI: (key: String, model: String)?
@@ -168,6 +170,7 @@ nonisolated struct JotClient: Sendable {
             // starts looping can't stream on without end. The server caps it too.
             "max_tokens": .number(Double(maxTokens)),
             "jot_thoughts": .bool(includeThoughts),
+            "jot_manual": .bool(withManual),
         ]
         if tools.arrayValue?.isEmpty == false {
             body["tools"] = ChatCompletions.tools(tools)

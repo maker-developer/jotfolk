@@ -15,10 +15,12 @@
 // key, ran out or is down), INVALID_ARGUMENT (a request the server won't send on).
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { MANUAL } from "../_shared/manual.ts";
 
 const MAX_BODY_BYTES = 2_000_000;
 const MAX_OUTPUT_TOKENS = 8192;
 const ALLOWED_FIELDS = new Set(["messages", "tools", "tool_choice", "max_tokens"]);
+// Also read, never sent on: jot_thoughts, jot_manual.
 
 type Backend = { name: "openai"; url: string; key: string; model: string };
 
@@ -79,6 +81,8 @@ function prepare(body: Record<string, unknown>, service: Backend): Record<string
   // OpenAI's reasoning models take max_completion_tokens, not max_tokens.
   clean.max_completion_tokens = Math.min(Number.isFinite(asked) && asked > 0 ? asked : 4096, MAX_OUTPUT_TOKENS);
   clean.model = service.model;
+  // The app's chat asks for the manual of the app the agents read too, so both know it alike.
+  if (body.jot_manual === true && Array.isArray(clean.messages)) clean.messages = withManual(clean.messages);
   clean.stream = true;
   clean.stream_options = { include_usage: true };
   // With tools, OpenAI's chat completions only take reasoning off for this model; without
@@ -86,6 +90,18 @@ function prepare(body: Record<string, unknown>, service: Backend): Record<string
   const hasTools = Array.isArray(clean.tools) && clean.tools.length > 0;
   clean.reasoning_effort = hasTools || body.jot_thoughts === false ? "none" : "low";
   return clean;
+}
+
+/// The conversation with the app's manual after its first system message (or as one).
+export function withManual(messages: unknown[]): unknown[] {
+  const copy = [...messages];
+  const first = copy.findIndex((m: any) => m?.role === "system" || m?.role === "developer");
+  if (first >= 0 && typeof (copy[first] as any).content === "string") {
+    copy[first] = { ...(copy[first] as any), content: `${(copy[first] as any).content}\n\n${MANUAL}` };
+  } else {
+    copy.unshift({ role: "system", content: MANUAL });
+  }
+  return copy;
 }
 
 /// Reads token counts out of the streamed chunks as they pass, without changing them. When the

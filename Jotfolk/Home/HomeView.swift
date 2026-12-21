@@ -97,6 +97,8 @@ struct HomeView: View {
             NavigationStack { AgentDetailView(id: open.id, isCover: true) }
         }
         .task { await AgentsStore.shared.refresh() }
+        // Each agent that keeps a card gets its own widget, the first time.
+        .onChange(of: AgentsStore.shared.cards.map(\.id), initial: true) { _, agents in store.board.place(agents: agents) }
         .onAppear { refresh() }
         .onDisappear {
             justDone = []

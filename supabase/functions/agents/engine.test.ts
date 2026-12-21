@@ -358,3 +358,21 @@ test("a new agent learns its job from the person and sets itself up", async () =
   assert.equal((await runTool("update_myself", {}, fresh, run(), store)).result.ok, false);
   assert.equal((await runTool("update_myself", { instructions: "corto" }, fresh, run(), store)).result.ok, false);
 });
+
+test("a scheduled run with nothing new stays quiet; one the person asked for never does", async () => {
+  const quiet = world([[call("c1", "finish", { summary: "Nada nuevo hoy.", nothing_new: true })]]);
+  await advance(run({ trigger: "schedule" }), quiet.env, 10_000_000);
+  assert.equal(quiet.saves.at(-1).quiet, true);
+
+  const asked = world([[call("c1", "finish", { summary: "Nada nuevo hoy.", nothing_new: true })]]);
+  await advance(run({ trigger: "chat" }), asked.env, 10_000_000);
+  assert.equal(asked.saves.at(-1).status, "done");
+  assert.equal(asked.saves.at(-1).quiet, undefined);
+});
+
+test("agents read the one manual of the app", () => {
+  const said = instructions(agent(), run(), null);
+  assert.match(said, /Code notes/);
+  assert.match(said, /Añadir widget/);
+  assert.match(said, /nothing_new/);
+});

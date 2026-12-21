@@ -171,9 +171,12 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         let userInfo = response.notification.request.content.userInfo
         let opensAssistant = userInfo[BackgroundAnswer.userInfoKey] != nil
         let pageID = (userInfo[Self.pageKey] as? String).flatMap(UUID.init(uuidString:))
+        let agentID = (userInfo[AgentNotices.agentKey] as? String).flatMap(UUID.init(uuidString:))
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
-                if opensAssistant {
+                if let agentID {
+                    self.appModel?.openAgent(agentID)
+                } else if opensAssistant {
                     self.appModel?.openJot()
                 } else if let pageID {
                     self.appModel?.pendingPageID = pageID

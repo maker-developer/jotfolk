@@ -134,6 +134,11 @@ public struct AgentRun: Identifiable, Equatable, Sendable {
     public var error: String?
     public var createdAt: Date?
     public var finishedAt: Date?
+    /// A run on its schedule that found nothing new: it stays out of the chat and sends no notice.
+    public var quiet = false
+
+    /// A run on its schedule that brought something: the person is told.
+    public var isNews: Bool { trigger == "schedule" && status == .done && !quiet }
 
     public init?(row: JSONValue) {
         guard let id = row["id"]?.stringValue.flatMap(UUID.init(uuidString:)),
@@ -152,6 +157,7 @@ public struct AgentRun: Identifiable, Equatable, Sendable {
         self.error = row["error"]?.stringValue
         self.createdAt = row["created_at"]?.stringValue.flatMap(SyncDates.date)
         self.finishedAt = row["finished_at"]?.stringValue.flatMap(SyncDates.date)
+        self.quiet = row["quiet"]?.boolValue ?? false
     }
 }
 
@@ -283,7 +289,7 @@ public struct AgentCard: Identifiable, Equatable, Sendable {
 }
 
 public enum AgentsAPI {
-    static let runColumns = "id,agent_id,trigger,request,status,steps,input_tokens,output_tokens,summary,error,created_at,finished_at"
+    static let runColumns = "id,agent_id,trigger,request,status,steps,input_tokens,output_tokens,summary,error,created_at,finished_at,quiet"
 
     public static func agents(_ config: CloudConfig, accessToken: String) -> URLRequest {
         select(config, accessToken: accessToken, "agents", "select=*&order=created_at.asc")

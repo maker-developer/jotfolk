@@ -60,10 +60,12 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
     if (!ok) throw new Stop();
   };
 
-  const finish = async (said: string) => {
+  const finish = async (said: string, nothingNew = false) => {
     const summary = cleanText(said).trim() || "Done.";
     await env.addStep(run, { kind: "done", detail: summary.slice(0, 4000) });
-    await save({ status: "done", summary: summary.slice(0, 4000), finished: true });
+    // Only a run on its schedule may stay quiet: whatever the person asked gets its reply.
+    const quiet = nothingNew && run.trigger === "schedule";
+    await save({ status: "done", summary: summary.slice(0, 4000), finished: true, ...(quiet ? { quiet: true } : {}) });
     await env.finishedAgent(agent);
   };
 
@@ -169,6 +171,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
 
       const outputs = [...(state.outputs ?? [])];
       let summary: string | null = null;
+      let nothingNew = false;
       for (const call of calls) {
         if (outputs.some((o) => o.call_id === call.call_id)) continue;
         const args = parse(call.arguments);
@@ -188,6 +191,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
         }
         if (call.name === "finish") {
           summary = String(args.summary ?? "").trim() || "Done.";
+          nothingNew = args.nothing_new === true;
           outputs.push(output(call.call_id, { ok: true }));
           continue;
         }
@@ -199,7 +203,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
       }
       if (summary !== null) {
         state.outputs = undefined;
-        await finish(summary);
+        await finish(summary, nothingNew);
         return;
       }
       state.outputs = undefined;
