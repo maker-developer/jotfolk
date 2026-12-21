@@ -76,6 +76,7 @@ struct CodeMenuItems: View {
 
     var body: some View {
         Button { send(.find) } label: { Label(canEdit ? "Find and Replace" : "Find", glyph: .searchSoft) }
+        if isNote, canEdit { Button { send(.explain) } label: { Label("Explain the Code", glyph: .bulbLit) } }
         if isNote, canEdit { Button { send(.guide) } label: { Label("What I Can Write", glyph: .bulb) } }
         Section {
             if canEdit { Button { send(.comment) } label: { Label("Comment Lines", glyph: .message) } }
@@ -149,6 +150,9 @@ private struct CodeWorkspace: View {
     @State private var dragStart: CGFloat?
     @State private var width: CGFloat = 0
     @State private var height: CGFloat = 0
+    /// How wide the code's own column is.
+    @State private var room: CGFloat = 0
+    @ScaledMetric(relativeTo: .subheadline) private var textScale: CGFloat = 1
 
     private var isWide: Bool { sizeClass == .regular && width >= 680 }
     private var isWeb: Bool { !model.isNote && [.html, .css, .javascript, .typescript, .json].contains(model.language) }
@@ -159,7 +163,10 @@ private struct CodeWorkspace: View {
     }
     private var gives: Bool { model.runs || isWeb }
     private var hasFiles: Bool { root != nil || model.editor.blocks.count { $0.type == .code } > 1 || (!isFile && model.canEdit) }
-    private var showsFiles: Bool { isWide && hasFiles && wantsFiles && width >= 940 }
+    private var showsFiles: Bool { isWide && hasFiles && wantsFiles && width >= 940 && !hasJotBeside }
+    /// The assistant has a column of its own where there's room for three.
+    private var fitsJot: Bool { isWide && width >= 940 }
+    private var hasJotBeside: Bool { fitsJot && model.runner.jot.isOpen }
     private var showsResult: Bool { isWide && gives && wantsResult }
     private var spring: Animation? { reduceMotion ? nil : .spring(duration: 0.36, bounce: 0.12) }
 
@@ -172,16 +179,25 @@ private struct CodeWorkspace: View {
                     .transition(.move(edge: .leading).combined(with: .opacity))
                 Theme.line.frame(width: 0.5).ignoresSafeArea()
             }
+            if hasJotBeside {
+                CodeJotSheet(jot: model.runner.jot, runner: model.runner, isBeside: true)
+                    .frame(width: 344)
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+                Theme.line.frame(width: 0.5).ignoresSafeArea()
+            }
             writing
             if showsResult {
                 Theme.line.frame(width: 0.5).ignoresSafeArea()
                 result
-                    .frame(width: min(max(width * 0.36, 300), 460))
+                    .frame(width: hasJotBeside ? 320 : min(max(width * 0.36, 300), 460))
                     .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
         .animation(spring, value: showsFiles)
         .animation(spring, value: showsResult)
+        .animation(spring, value: hasJotBeside)
+        // Beside the code it follows what's selected there.
+        .onChange(of: model.picked) { if hasJotBeside, !model.runner.jot.isWorking { model.runner.jot.part = model.picked } }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { width = $0.width; if !hasKeyboard { height = $0.height } }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             // A keyboard on the desk leaves at most a thin bar on screen.
@@ -209,6 +225,7 @@ private struct CodeWorkspace: View {
             .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $model.showsGuide) { CodeGuide(language: model.language) { model.insert($0) } }
+        .modifier(AsksJot(runner: model.runner, isBeside: fitsJot))
         .modifier(Preview(isOn: $isPreviewing, root: root, path: webPath))
         .onAppear {
             if model.canEdit, model.block.plainText.isEmpty { Task { try? await Task.sleep(for: .milliseconds(450)); model.view?.becomeFirstResponder() } }
@@ -253,6 +270,7 @@ private struct CodeWorkspace: View {
                 .allowsHitTesting(false)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { foot }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: model.suggestions == nil)
     }
 
@@ -273,7 +291,7 @@ private struct CodeWorkspace: View {
                         }
                         HStack(spacing: Theme.Space.s) {
                             CodeKeys(model: model)
-                            if gives { go(isRound: true) }
+                            if model.asks, model.block.plainText.isEmpty || model.picked != nil { ask } else if gives { go(isRound: true) }
                         }
                     } else {
                         bar
@@ -288,11 +306,8 @@ private struct CodeWorkspace: View {
 
     /// At rest: files and undo on the left, where the caret is, and what it gives on the right.
     private var bar: some View {
-        ViewThatFits(in: .horizontal) {
-            bar(names: true, isRound: false)
-            bar(names: false, isRound: false)
-            bar(names: false, isRound: true)
-        }
+        // By its room rather than with ViewThatFits, which over glass can go on measuring forever.
+        bar(names: room >= 530 * textScale, isRound: room < 465 * textScale)
     }
 
     private func bar(names: Bool, isRound: Bool) -> some View {
@@ -300,7 +315,7 @@ private struct CodeWorkspace: View {
             HStack(spacing: 0) {
                 if hasFiles {
                     button("Files", .sidebar, isOn: showsFiles) {
-                        if isWide, width >= 940 { wantsFiles.toggle() } else { picksFile = true }
+                        if hasJotBeside { model.runner.jot.stop(); model.runner.jot.isOpen = false; wantsFiles = true } else if isWide, width >= 940 { wantsFiles.toggle() } else { picksFile = true }
                     }
                 }
                 if model.canEdit {
@@ -311,12 +326,13 @@ private struct CodeWorkspace: View {
             .padding(.horizontal, 3)
             .glassEffect(.regular.interactive(), in: .capsule)
             Spacer(minLength: 0)
-            if isWide, !(showsFiles && showsResult) {
+            if isWide, room >= 700 * textScale {
                 Text("Line \(model.line) of \(model.lineCount)")
                     .font(.jfLabel).monospacedDigit().foregroundStyle(Theme.graphite).lineLimit(1).fixedSize()
                     .padding(.horizontal, 14).frame(height: 44)
                     .glassEffect(.regular, in: .capsule)
             }
+            if model.asks { ask }
             language(named: names)
             if gives {
                 if isWide {
@@ -327,6 +343,11 @@ private struct CodeWorkspace: View {
                 if model.runs || !isWide { go(isRound: isRound) }
             }
         }
+    }
+
+    /// The assistant, to write it or change it.
+    private var ask: some View {
+        button("Write with the Assistant", .bulbLit, isOn: hasJotBeside) { if hasJotBeside { model.runner.jot.stop(); model.runner.jot.isOpen = false } else { model.openJot() } }.glassEffect(.regular.interactive(), in: .circle)
     }
 
     /// What it's written in. A file's says its name; a note's can be changed.
@@ -456,6 +477,13 @@ private struct CodeWorkspace: View {
                 switch state {
                 case "write": model.view?.becomeFirstResponder(); model.view?.selectedRange = NSRange(location: model.block.plainText.utf16.count, length: 0)
                 case "run": model.run()
+                case "ask": model.openJot()
+                case "pick": model.view?.becomeFirstResponder(); model.view?.selectedRange = (model.block.plainText as NSString).lineRange(for: NSRange(location: 40, length: 70)); model.look()
+                case "explain": model.take(.explain)
+                case "undo": try? await Task.sleep(for: .seconds(4)); model.undo()
+                case "write1": model.view?.resignFirstResponder(); model.runner.jot.isOpen = true; model.runner.jot.ask(ProcessInfo.processInfo.environment["CODE_ASK"] ?? "Hazme un gráfico de mis gastos por tipo y avísame si paso de un límite")
+                case "fix": while model.runner.state.result == nil { try? await Task.sleep(for: .seconds(0.3)) }; model.runner.jot.fix()
+                case "accept": try? await Task.sleep(for: .seconds(7)); model.runner.jot.accept()
                 case "fold": model.take(.foldAll)
                 case "files": picksFile = true
                 case "find": take(.find)

@@ -6,7 +6,7 @@ import Observation
 import SwiftUI
 
 /// What a page's menu asks of the code it shows.
-enum CodeRequest: Equatable { case find, bigger, smaller, foldAll, unfoldAll, comment, guide, line(Int) }
+enum CodeRequest: Equatable { case find, bigger, smaller, foldAll, unfoldAll, comment, guide, explain, line(Int) }
 
 /// One piece of code being written on the whole screen: its text view, what it offers to
 /// finish, and its run.
@@ -32,6 +32,8 @@ final class CodeModel {
     private(set) var caret: CGRect = .zero
     private(set) var line = 1
     private(set) var lineCount = 1
+    /// The lines selected, from 1, while there's something selected.
+    private(set) var picked: ClosedRange<Int>?
     var showsGuide = false
 
     @ObservationIgnored private var thinking: Task<Void, Never>?
@@ -44,11 +46,20 @@ final class CodeModel {
         self.canEdit = canEdit
         self.isNote = isNote
         runner = CodeRunner(block: block, editor: editor)
+        runner.canAsk = canEdit
+        runner.write = { [weak self] code in
+            guard let view = self?.view, view.isEditable else { return false }
+            view.resignFirstResponder()
+            view.rewrite(code)
+            return true
+        }
         runner.showLine = { [weak self] line in self?.view?.show(line: line) }
     }
 
     var language: CodeLanguage { block.effectiveCodeLanguage }
     var runs: Bool { isNote && language.runs }
+    /// Where the assistant can write: code that runs, or a note's that isn't written yet.
+    var asks: Bool { isNote && canEdit && (language.runs || block.plainText.isEmpty) }
     /// The line of the last error, until something is written.
     var errorLine: Int? { runs ? runner.state.result?.outputs.last { $0.kind == .error }?.line : nil }
 
@@ -67,6 +78,7 @@ final class CodeModel {
         set(\.canRedo, view.undoManager?.canRedo ?? false)
         set(\.line, view.caretLine + 1)
         set(\.lineCount, view.lineCount)
+        set(\.picked, view.pickedLines)
         if suggestions != nil { set(\.caret, view.caretFrame) }
     }
 
@@ -145,6 +157,15 @@ final class CodeModel {
         runner.run()
     }
 
+    /// Opens the assistant over what's selected, or all of it.
+    func openJot() {
+        let part = asks && !block.plainText.isEmpty ? picked : nil
+        view?.resignFirstResponder()
+        if part != nil, !runner.jot.isWorking { runner.jot.forget() }
+        runner.jot.part = part
+        runner.jot.isOpen = true
+    }
+
     func undo() { view?.undoManager?.undo() }
     func redo() { view?.undoManager?.redo() }
 
@@ -182,6 +203,9 @@ final class CodeModel {
         case .unfoldAll: view?.unfoldAll()
         case .comment: edit { CodeTyping.toggleComment(in: $0, selection: $1, language: $2) }
         case .guide: showsGuide = true
+        case .explain:
+            openJot()
+            runner.jot.explain()
         case .line(let line): view?.show(line: line)
         }
     }

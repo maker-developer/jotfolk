@@ -295,6 +295,18 @@ final class CodeTextView: UITextView, UITextViewDelegate, @preconcurrency NSLayo
         model.think()
     }
 
+    /// Puts other code in place of all there is, to the letter: `replace` would go through the
+    /// keyboard, which can curl its quotes while a sheet with a text field is closing.
+    func rewrite(_ code: String) {
+        guard isEditable, let old = text, old != code else { return }
+        undoManager?.registerUndo(withTarget: self) { $0.rewrite(old) }
+        unfoldAll()
+        storage.replaceCharacters(in: NSRange(location: 0, length: storage.length), with: NSAttributedString(string: code, attributes: base))
+        changed()
+        selectedRange = NSRange(location: 0, length: 0)
+        setContentOffset(CGPoint(x: 0, y: -adjustedContentInset.top), animated: false)
+    }
+
     func type(_ sign: String) {
         guard isEditable else { return }
         let selection = Range(selectedRange) ?? 0..<0
@@ -373,6 +385,18 @@ final class CodeTextView: UITextView, UITextViewDelegate, @preconcurrency NSLayo
 
     var lineCount: Int { starts.count }
     var caretLine: Int { CodeFold.line(of: min(selectedRange.location, storage.length), in: starts) }
+
+    /// The lines what's selected touches, from 1.
+    var pickedLines: ClosedRange<Int>? {
+        guard selectedRange.length > 0, NSMaxRange(selectedRange) <= storage.length else { return nil }
+        return CodeFold.line(of: selectedRange.location, in: starts) + 1...CodeFold.line(of: NSMaxRange(selectedRange) - 1, in: starts) + 1
+    }
+
+    func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard model.asks, range.length > 0 else { return nil }
+        let ask = UIAction(title: String(localized: "Assistant"), image: UIImage(systemName: "lightbulb")) { [weak self] _ in self?.model.openJot() }
+        return UIMenu(children: [ask] + suggestedActions)
+    }
 
     /// The caret, in the view's window onto the text.
     var caretFrame: CGRect {
