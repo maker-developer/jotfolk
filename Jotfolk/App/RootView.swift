@@ -191,7 +191,7 @@ struct RootView: View {
                 appModel.open(page)
                 Task {
                     try? await Task.sleep(for: .seconds(3))
-                    withAnimation(Theme.Motion.quick) { repository.convertMarkdown(in: page) }
+                    withAnimation(Theme.Motion.quick) { _ = repository.convertMarkdown(in: page) }
                 }
             }
             // `-blocksDemo`: a page with a table, a quote, a toggle, a divider and a formula,
@@ -441,8 +441,13 @@ private struct AppTabs: View {
     }
 
     /// The + stands apart in the system's prominent style where there is one.
+    /// Only Xcode 27's SDK knows `.prominent`; older Xcodes (GitHub's runner) build without it.
     private var createRole: TabRole? {
+        #if compiler(>=6.4)
         if #available(iOS 27.0, *) { .prominent } else { nil }
+        #else
+        nil
+        #endif
     }
 
     var body: some View {

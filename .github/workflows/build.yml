@@ -31,7 +31,7 @@ jobs:
         with:
           xcode-version: latest
       - name: Xcode version
-        run: xcodebuild -version && xcrun --sdk iphonesimulator --show-sdk-version
+        run: xcodebuild -version && xcrun --sdk iphonesimulator --show-sdk-version && swift --version
       - name: JotfolkKit tests
         run: swift test --package-path Packages/JotfolkKit
       - name: Build the app for iOS Simulator
