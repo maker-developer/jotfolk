@@ -1,13 +1,16 @@
 import SwiftUI
+import SwiftData
+import JotfolkCore
+import JotfolkData
 import JotfolkDesign
 
 /// The whole Glyphfolk catalog, for a project's mark: in Glyphfolk's own families (productivity,
 /// education, business…), with a field to find one by its Spanish or English words. Icons are
-/// drawn at the controls' line, in ink; the chosen one sits in a quiet rounded well.
+/// drawn at the controls' line, in ink; the chosen one is painted, as the page will wear it.
 struct IconPicker: View {
     let selection: String?
     /// The page's own paint, for the chosen icon.
-    var ink: AccountInk = .sky
+    var paint: Gouache = .sky
     let onPick: (String?) -> Void
 
     @State private var query = ""
@@ -100,27 +103,48 @@ struct IconPicker: View {
         return Button {
             onPick(icon.name)
         } label: {
-            CatalogIconView(icon, size: 26, weight: GlyphStroke.control)
-                .foregroundStyle(Theme.ink)
-                .frame(width: 48, height: 48)
-                // The chosen icon sits in a quiet rounded well: no paint, so the icon itself is
-                // never blurred.
-                .background {
-                    if isChosen {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Theme.paper)
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(Theme.accent.opacity(0.55), lineWidth: 1.5)
-                            }
-                    }
+            // The chosen one is seen as the page will wear it.
+            Group {
+                if isChosen {
+                    SignFace(sign: icon.name, paint: paint, size: 44)
+                } else {
+                    CatalogIconView(icon, size: 26, weight: GlyphStroke.control).foregroundStyle(Theme.ink)
                 }
+            }
+                .frame(width: 48, height: 48)
                 .frame(maxWidth: .infinity)
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(Text(verbatim: icon.tags.split(separator: " ").first.map(String.init) ?? icon.name))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+}
+
+/// A page's icon: its paint on top, and every sign under it. Its place as a folder is kept.
+struct PageIconPicker: View {
+    let page: Page
+    let done: () -> Void
+    @Environment(\.modelContext) private var modelContext
+
+    var body: some View {
+        let mark = page.mark
+        VStack(spacing: 0) {
+            PaintJars(paint: Binding(get: { page.gouache.rawValue }, set: { set(PageMark(sign: mark.sign ?? plain, paint: $0, isFolder: mark.isFolder)) }), hasPaper: false)
+                .padding(.horizontal, Theme.Space.l)
+                .padding(.top, Theme.Space.l)
+            IconPicker(selection: mark.sign, paint: page.gouache) { sign in
+                set(PageMark(sign: sign, paint: mark.paint, isFolder: mark.isFolder))
+                done()
+            }
+        }
+    }
+
+    /// A database without an icon of its own keeps looking like one once it's painted.
+    private var plain: String? { page.kind == .database ? Glyph.layoutList.rawValue : nil }
+
+    private func set(_ mark: PageMark) {
+        withAnimation(Theme.Motion.lively) { PageRepository(context: modelContext).setIcon(page, to: mark.icon) }
     }
 }
 

@@ -232,16 +232,13 @@ struct PageView: View {
         #if os(iOS)
         // Every icon, from the mark in the bar.
         .sheet(isPresented: $isPickingIcon) {
-            IconPicker(selection: page.icon, ink: page.homeTint.ink) { icon in
-                withAnimation(Theme.Motion.lively) { repository.setIcon(page, to: icon) }
-                isPickingIcon = false
-            }
+            PageIconPicker(page: page) { isPickingIcon = false }
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
         #endif
         .sheet(item: $moving) { page in
-            MovePageSheet(page: page)
+            MovePageSheet(pages: [page])
         }
         .sheet(isPresented: $isShowingTemplates) {
             TemplatesSheet(page: page)
@@ -513,10 +510,7 @@ struct PageView: View {
         .help(Text("Change Icon"))
         .accessibilityLabel(Text("Change Icon"))
         .popover(isPresented: $isPickingIcon) {
-            IconPicker(selection: page.icon, ink: page.homeTint.ink) { icon in
-                repository.setIcon(page, to: icon)
-                isPickingIcon = false
-            }
+            PageIconPicker(page: page) { isPickingIcon = false }
             .presentationCompactAdaptation(.popover)
         }
     }
@@ -696,7 +690,20 @@ struct PageView: View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             if !children.isEmpty {
                 // Quiet lines on the page, as in Pages, not cards.
-                InkSectionLabel("Subpages", paint: .sky)
+                HStack {
+                    InkSectionLabel("Subpages", paint: .sky)
+                    Spacer()
+                    if page.isFolder {
+                        Button { appModel.openFolder(page) } label: {
+                            HStack(spacing: 6) {
+                                FolderFace(paint: page.gouache, size: 20)
+                                Text("Open as Folder").font(.jfSecondary).foregroundStyle(Theme.graphite)
+                            }
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.pressable)
+                    }
+                }
                 PageLines(pages: children) { appModel.open($0) }
             }
             Button {

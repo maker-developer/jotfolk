@@ -96,6 +96,9 @@ struct AccountActivity: Equatable {
 /// left when the sheet opens, like paint spreading on wet paper.
 struct ActivityMap: View {
     let activity: AccountActivity
+    var color: Color = Theme.accent
+    /// A day with nothing written.
+    var blank: Color = Theme.line
 
     @State private var reveal: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -118,7 +121,7 @@ struct ActivityMap: View {
                         let rect = Self.rect(index, cell: cell)
                         if count == 0 {
                             paint.fill(Path(roundedRect: rect.insetBy(dx: cell * 0.3, dy: cell * 0.3), cornerRadius: cell),
-                                       with: .color(Theme.line))
+                                       with: .color(blank))
                             continue
                         }
                         let level = min(4, Int((4 * Double(count) / Double(peak)).rounded(.up)))
@@ -127,12 +130,12 @@ struct ActivityMap: View {
                         let wobble = CGFloat((index * 37) % 7) / 7 - 0.5
                         let drop = rect.insetBy(dx: cell * (0.06 + 0.03 * wobble), dy: cell * (0.06 - 0.03 * wobble))
                         paint.fill(Path(roundedRect: drop, cornerRadius: cell * 0.42, style: .continuous),
-                                   with: .color(Theme.accent.opacity(opacity)))
+                                   with: .color(color.opacity(opacity)))
                     }
                 }
                 let ring = Self.rect(activity.todayIndex, cell: cell).insetBy(dx: -1.5, dy: -1.5)
                 context.stroke(Path(roundedRect: ring, cornerRadius: cell * 0.5, style: .continuous),
-                               with: .color(Theme.accent), lineWidth: 1.2)
+                               with: .color(color), lineWidth: 1.2)
             }
             .mask(alignment: .leading) {
                 // Starts well to the left so its soft edge never dims the first week.

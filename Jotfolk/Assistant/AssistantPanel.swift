@@ -215,6 +215,7 @@ struct AssistantPanel: View {
         }
         .animation(Theme.Motion.quick, value: showsJumpToLatest)
         .onChange(of: appModel.composerFocusRequest) {
+            takeDraft()
             // After the drawer has slid shut.
             Task {
                 try? await Task.sleep(for: .milliseconds(380))
@@ -508,6 +509,7 @@ struct AssistantPanel: View {
             // OpenAI's models change: the list is brought up to date once a day.
             Task { await AssistantModelChoice.refreshIfStale() }
             if draft.isEmpty, !savedDraft.isEmpty { draft = savedDraft }
+            takeDraft()
             // Opened after a long time away: Jot stretches and yawns.
             let away = Date.now.timeIntervalSince1970 - lastOpened
             if lastOpened > 0, away > 3600 { wake() }
@@ -523,6 +525,14 @@ struct AssistantPanel: View {
             lastOpened = Date.now.timeIntervalSince1970
             dictation.stop()
         }
+    }
+
+    /// Words left for the field from elsewhere (a widget's question).
+    private func takeDraft() {
+        guard let words = appModel.composerDraft else { return }
+        appModel.composerDraft = nil
+        // What was half written stays.
+        draft = draft.isEmpty ? words : draft + "\n" + words
     }
 
     private func noteActivity() {

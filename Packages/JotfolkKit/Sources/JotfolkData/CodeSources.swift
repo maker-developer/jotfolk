@@ -16,10 +16,10 @@ public struct CodeSource: Hashable, Identifiable, Sendable {
 
 extension PageRepository {
     /// All the data code in `page` can name, that page's first and then the latest changed.
-    /// Two with one name keep the nearest.
-    public func codeSources(for page: Page, untitled: String, tableName: String, exampleName: String) -> [CodeSource] {
+    /// Two with one name keep the nearest. Without a page, all there is anywhere.
+    public func codeSources(for page: Page?, untitled: String, tableName: String, exampleName: String) -> [CodeSource] {
         var found: [(source: CodeSource, at: Date)] = []
-        let embedded = Set(page.orderedBlocks.filter { $0.type == .databaseEmbed }.compactMap(\.linkedPageID))
+        let embedded = Set((page?.orderedBlocks ?? []).filter { $0.type == .databaseEmbed }.compactMap(\.linkedPageID))
         for database in databasePages() where !database.isTrashed && !database.title.isEmpty {
             found.append((CodeSource(name: database.title, kind: .database, isHere: embedded.contains(database.uuid)), database.updatedAt))
         }
@@ -31,10 +31,10 @@ extension PageRepository {
             let book = block.workbook
             for (index, sheet) in book.sheets.enumerated() where sheet.usedExtent != nil {
                 let name = book.sheets.count > 1 ? "\(title) · \(sheet.name)" : title
-                found.append((CodeSource(name: name, kind: .sheet, isHere: owner.uuid == page.uuid, block: block.uuid, place: index), block.updatedAt))
+                found.append((CodeSource(name: name, kind: .sheet, isHere: owner.uuid == page?.uuid, block: block.uuid, place: index), block.updatedAt))
             }
         }
-        for (index, block) in page.orderedBlocks.filter({ $0.type == .table }).enumerated() {
+        for (index, block) in (page?.orderedBlocks ?? []).filter({ $0.type == .table }).enumerated() {
             found.append((CodeSource(name: "\(tableName) \(index + 1)", kind: .table, isHere: true, block: block.uuid), block.updatedAt))
         }
         found.sort { $0.source.isHere != $1.source.isHere ? $0.source.isHere : $0.at > $1.at }

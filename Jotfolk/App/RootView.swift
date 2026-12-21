@@ -155,7 +155,7 @@ struct RootView: View {
             if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count {
                 switch arguments[index + 1] {
                 case "calendar", "today": appModel.tab = .calendar
-                case "projects", "pages": appModel.tab = .projects
+                case "projects", "pages": appModel.go(to: .library)
                 case "jot": appModel.tab = .jot
                 default: break
                 }
@@ -355,6 +355,11 @@ private struct AppSplitView: View {
                         HomeView()
                     case .calendar:
                         CalendarView()
+                    case .library:
+                        ProjectsView()
+                    case .folder(let id):
+                        FolderDetail(id: id)
+                            .id(id)
                     case .trash:
                         TrashView()
                     case .page(let id):
@@ -575,6 +580,9 @@ extension View {
                 PageDetail(id: id)
                     .glyphBackButton()
                     .pageZoomDestination(id)
+            case .folder(let id):
+                FolderDetail(id: id)
+                    .glyphBackButton()
             case .trash:
                 TrashView()
                     .glyphBackButton()

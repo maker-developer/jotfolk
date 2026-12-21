@@ -70,24 +70,6 @@ enum PageFormat: String, CaseIterable, Identifiable {
     static let cream = Color.dynamic(light: 0xFFFAEF, dark: 0xFFF7E8)
 }
 
-extension Page {
-    /// The format whose face this page wears: its own while its icon hasn't been changed for
-    /// another, else none (the icon the person chose always wins).
-    var format: PageFormat? {
-        if kind == .database { return icon == nil || icon == Glyph.layoutList.rawValue ? .database : nil }
-        switch icon {
-        case nil, Glyph.fileText.rawValue: return fileType == nil ? .document : nil
-        case Glyph.spreadsheet.rawValue: return .sheet
-        case Glyph.listTodo.rawValue: return .checklist
-        case Glyph.penNib.rawValue: return .drawing
-        case "folder":
-            guard let modelContext else { return nil }
-            return PageRepository(context: modelContext).isProjectRoot(self) ? .project : nil
-        default: return nil
-        }
-    }
-}
-
 // MARK: - The face
 
 struct FormatFace: View {
@@ -95,6 +77,10 @@ struct FormatFace: View {
     var size: CGFloat = 32
     /// How much of its sign is painted, 0 to 1: the brush writes it as the face arrives.
     var painted: CGFloat = 1
+
+    /// A sheet of paper and its turned corner, for the faces of files.
+    static let sheet = FaceArt.of(.document).body
+    static let fold = FaceArt.of(.document).fold ?? Path()
 
     var body: some View {
         FaceCanvas(format: format, painted: painted)
@@ -120,19 +106,7 @@ private struct FaceCanvas: View, @MainActor Animatable {
             context.scaleBy(x: unit, y: unit)
             let art = FaceArt.of(format)
 
-            context.fill(art.body, with: .color(format.under))
-            var coat = context
-            coat.clip(to: art.body)
-            coat.translateBy(x: isSmall ? 0 : -0.7, y: -2)
-            coat.fill(art.body, with: .color(format.paint))
-            if !isSmall {
-                // The dry brush: a few thin streaks where the paint ran out.
-                coat.clip(to: art.body)
-                for (index, streak) in FaceArt.streaks.enumerated() {
-                    coat.stroke(streak, with: .color(.white.opacity(index.isMultiple(of: 2) ? 0.17 : 0.11)),
-                                style: StrokeStyle(lineWidth: index.isMultiple(of: 2) ? 1.5 : 0.8, lineCap: .round))
-                }
-            }
+            HandCut.coat(&context, body: art.body, paint: format.paint, under: format.under, isSmall: isSmall)
             if let fold = art.fold {
                 context.fill(fold, with: .color(PageFormat.cream.opacity(0.62)))
             }
@@ -148,32 +122,14 @@ private struct FaceCanvas: View, @MainActor Animatable {
     }
 }
 
-// MARK: - The drawings
+// MARK: - By hand
 
-/// One face's shapes: its cut-out body, a folded corner, its sign in line and its spots of paint.
-private struct FaceArt {
-    var body: Path
-    var fold: Path?
-    var sign = Path()
-    var weight: CGFloat = 3.2
-    var spots: [(Path, Color)] = []
-
-    static func of(_ format: PageFormat) -> FaceArt { all[format]! }
-    private static let all = Dictionary(uniqueKeysWithValues: PageFormat.allCases.map { ($0, make($0)) })
-
-    private static func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-
-    private static func line(_ path: inout Path, _ points: CGPoint...) {
-        path.move(to: points[0])
-        for point in points.dropFirst() { path.addLine(to: point) }
-    }
-
-    private static func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path {
-        Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
-    }
+/// What every face is made with: paper cut by hand and two coats of gouache.
+enum HandCut {
+    static func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
 
     /// Rounded and cut by hand: no side is quite straight and no corner quite like the next.
-    private static func tile(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint, _ d: CGPoint, radius: CGFloat, bow: CGFloat = 0.8) -> Path {
+    static func tile(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint, _ d: CGPoint, radius: CGFloat, bow: CGFloat = 0.8) -> Path {
         var path = Path()
         let corners = [a, b, c, d]
         let radii = [radius, radius * 1.12, radius * 0.94, radius * 1.06]
@@ -200,6 +156,47 @@ private struct FaceArt {
         path.move(to: p(from, y + 0.7))
         path.addQuadCurve(to: p(to, y - 0.9), control: p((from + to) / 2, y - 1.1))
         return path
+    }
+
+    /// The first coat, the second a hair higher, and the dry brush over it.
+    static func coat(_ context: inout GraphicsContext, body: Path, paint: Color, under: Color, isSmall: Bool, streaks: [Path] = HandCut.streaks, lift: CGFloat = 2) {
+        context.fill(body, with: .color(under))
+        var coat = context
+        coat.clip(to: body)
+        coat.translateBy(x: isSmall ? 0 : -0.35 * lift, y: -lift)
+        coat.fill(body, with: .color(paint))
+        guard !isSmall else { return }
+        // The dry brush: a few thin streaks where the paint ran out.
+        coat.clip(to: body)
+        for (index, streak) in streaks.enumerated() {
+            coat.stroke(streak, with: .color(.white.opacity(index.isMultiple(of: 2) ? 0.17 : 0.11)),
+                        style: StrokeStyle(lineWidth: index.isMultiple(of: 2) ? 1.5 : 0.8, lineCap: .round))
+        }
+    }
+}
+
+// MARK: - The drawings
+
+/// One face's shapes: its cut-out body, a folded corner, its sign in line and its spots of paint.
+private struct FaceArt {
+    var body: Path
+    var fold: Path?
+    var sign = Path()
+    var weight: CGFloat = 3.2
+    var spots: [(Path, Color)] = []
+
+    static func of(_ format: PageFormat) -> FaceArt { all[format]! }
+    private static let all = Dictionary(uniqueKeysWithValues: PageFormat.allCases.map { ($0, make($0)) })
+
+    private static func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
+
+    private static func line(_ path: inout Path, _ points: CGPoint...) {
+        path.move(to: points[0])
+        for point in points.dropFirst() { path.addLine(to: point) }
+    }
+
+    private static func dot(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path {
+        Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
     }
 
     private static func make(_ format: PageFormat) -> FaceArt {
@@ -232,7 +229,7 @@ private struct FaceArt {
 
         case .checklist:
             // A card with one thing done and one to go.
-            art = FaceArt(body: tile(p(5.5, 4), p(43, 5), p(42, 44), p(4.6, 43.4), radius: 14))
+            art = FaceArt(body: HandCut.tile(p(5.5, 4), p(43, 5), p(42, 44), p(4.6, 43.4), radius: 14))
             line(&art.sign, p(11.8, 17), p(15.4, 20.8), p(21.4, 12.8))
             line(&art.sign, p(27.4, 17), p(36, 16.8))
             art.sign.addEllipse(in: CGRect(x: 12.6, y: 27, width: 7.6, height: 7.6))
@@ -258,18 +255,18 @@ private struct FaceArt {
             ]
         case .sheet:
             // A block of cells: the headings pale, the cells bright.
-            art = FaceArt(body: tile(p(3.6, 5), p(44, 4), p(44.4, 43.4), p(4.2, 44.2), radius: 11))
+            art = FaceArt(body: HandCut.tile(p(3.6, 5), p(44, 4), p(44.4, 43.4), p(4.2, 44.2), radius: 11))
             for (row, y) in [10.2, 20, 29.8].enumerated() {
                 let pale = PageFormat.cream.opacity(0.55)
-                art.spots.append((tile(p(10, y), p(18.6, y), p(18.6, y + 6.8), p(10, y + 6.8), radius: 2.2, bow: 0), pale))
-                art.spots.append((tile(p(22, y), p(38.4, y), p(38.4, y + 6.8), p(22, y + 6.8), radius: 2.2, bow: 0), row == 0 ? pale : PageFormat.cream))
+                art.spots.append((HandCut.tile(p(10, y), p(18.6, y), p(18.6, y + 6.8), p(10, y + 6.8), radius: 2.2, bow: 0), pale))
+                art.spots.append((HandCut.tile(p(22, y), p(38.4, y), p(38.4, y + 6.8), p(22, y + 6.8), radius: 2.2, bow: 0), row == 0 ? pale : PageFormat.cream))
             }
 
         case .database:
             // Three records, stacked by hand.
-            var body = tile(p(4.6, 3.6), p(42.4, 4), p(42.2, 16), p(4.4, 15.8), radius: 5, bow: 0.4)
-            body.addPath(tile(p(6.4, 18.4), p(44.4, 18), p(44.6, 30.2), p(6.2, 30.4), radius: 5, bow: 0.4))
-            body.addPath(tile(p(3.6, 32.8), p(41.4, 33), p(41.6, 45.2), p(3.8, 45), radius: 5, bow: 0.4))
+            var body = HandCut.tile(p(4.6, 3.6), p(42.4, 4), p(42.2, 16), p(4.4, 15.8), radius: 5, bow: 0.4)
+            body.addPath(HandCut.tile(p(6.4, 18.4), p(44.4, 18), p(44.6, 30.2), p(6.2, 30.4), radius: 5, bow: 0.4))
+            body.addPath(HandCut.tile(p(3.6, 32.8), p(41.4, 33), p(41.6, 45.2), p(3.8, 45), radius: 5, bow: 0.4))
             art = FaceArt(body: body)
             art.spots = [(dot(11.4, 8.8, 2.3), PageFormat.cream), (dot(13.4, 23.3, 2.3), PageFormat.cream), (dot(10.6, 37.9, 2.3), PageFormat.cream)]
             line(&art.sign, p(19, 8.8), p(35, 8.8))
@@ -279,7 +276,7 @@ private struct FaceArt {
 
         case .project:
             // A window with code in it.
-            art = FaceArt(body: tile(p(2.6, 8), p(45, 7), p(45.6, 41), p(3.2, 41.8), radius: 11))
+            art = FaceArt(body: HandCut.tile(p(2.6, 8), p(45, 7), p(45.6, 41), p(3.2, 41.8), radius: 11))
             line(&art.sign, p(16.4, 17), p(10.4, 23.6), p(16.6, 30.2))
             line(&art.sign, p(26.6, 14.6), p(21.6, 32.6))
             line(&art.sign, p(31.8, 17), p(37.8, 23.6), p(31.6, 30.2))
