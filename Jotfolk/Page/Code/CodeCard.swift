@@ -12,6 +12,7 @@ struct CodeCard<Code: View>: View {
     @ViewBuilder let code: Code
     @Environment(\.isEnabled) private var isEnabled
     @State private var runner: CodeRunner?
+    @State private var isOpen = false
 
     var body: some View {
         let state = block.codeRun
@@ -21,11 +22,18 @@ struct CodeCard<Code: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 if let recipe {
-                    RecipeHeader(recipe: recipe, runner: runner, showsCode: showsCode)
+                    RecipeHeader(recipe: recipe, runner: runner, showsCode: showsCode) { isOpen = true }
                     if showsCode { code.padding(.top, Theme.Space.s).transition(.opacity) }
                 } else {
                     HStack(spacing: Theme.Space.s) {
                         CodeBlockHeader(block: block, editor: editor)
+                        #if os(iOS)
+                        Button { isOpen = true } label: {
+                            ControlSymbol(.maximize, size: Theme.Icon.s).foregroundStyle(Theme.graphite).frame(width: 28, height: 30).contentShape(.rect)
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(Text("Open Full Screen"))
+                        #endif
                         if runs, let runner { RunButton(runner: runner) }
                     }
                     code
@@ -43,6 +51,13 @@ struct CodeCard<Code: View>: View {
             // A function just added answers by itself.
             if recipe != nil, isEnabled, state?.result == nil { runner.run() }
         }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $isOpen) { CodeCover(block: block, editor: editor, canEdit: isEnabled) }
+        #if DEBUG
+        // Screenshots: `-codeOpen` opens the first one whole.
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("-codeOpen"), editor.blocks.first(where: { $0.type == .code })?.uuid == block.uuid { isOpen = true } }
+        #endif
+        #endif
         .jfFeedback(trigger: runner?.finished ?? 0) { _, _ in block.codeRun?.result?.failed == true ? .jfSelect : .jfSuccess }
     }
 }
@@ -76,6 +91,7 @@ private struct RecipeHeader: View {
     let recipe: CodeRecipe
     let runner: CodeRunner?
     let showsCode: Bool
+    let onOpen: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
@@ -91,6 +107,9 @@ private struct RecipeHeader: View {
                 Menu {
                     Button { runner.run() } label: { Label("Run Again", glyph: .refresh) }
                     Button { runner.toggleCode() } label: { Label(showsCode ? "Hide Code" : "Show Code", glyph: .code) }
+                    #if os(iOS)
+                    Button(action: onOpen) { Label("Open Full Screen", glyph: .maximize) }
+                    #endif
                     Button { Clipboard.copy(runner.block.plainText) } label: { Label("Copy Code", glyph: .copy) }
                     Divider()
                     Button(role: .destructive) { runner.editor.delete(runner.block) } label: { Label("Delete", glyph: .trash) }
@@ -122,8 +141,10 @@ struct RecipeMark: View {
 }
 
 /// Under the code: its data, its questions as controls, and what it showed.
-private struct CodeAnswers: View {
+struct CodeAnswers: View {
     @Bindable var runner: CodeRunner
+    /// Without its own card, when it has a place of its own.
+    var isPlain = false
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
@@ -143,10 +164,10 @@ private struct CodeAnswers: View {
                 }
                 if let result { ResultView(result: result, runner: runner) }
             }
-            .padding(14)
+            .padding(isPlain ? 0 : 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: .rect(cornerRadius: 13, style: .continuous))
-            .padding(3)
+            .background(isPlain ? .clear : Theme.card, in: .rect(cornerRadius: 13, style: .continuous))
+            .padding(isPlain ? 0 : 3)
             .opacity(runner.isRunning ? 0.75 : 1)
         }
     }
@@ -392,7 +413,17 @@ private struct ResultView: View {
 
     private func problem(_ output: CodeOutput) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            if let line = output.line { Text("Line \(line)").font(.jfLabel).foregroundStyle(Theme.overdue) }
+            if let line = output.line {
+                if let show = runner.showLine {
+                    Button { show(line) } label: {
+                        HStack(spacing: 4) { Text("Line \(line)"); ControlSymbol(.arrowUpRight, size: Theme.Icon.xs) }.contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .font(.jfLabel).foregroundStyle(Theme.overdue)
+                } else {
+                    Text("Line \(line)").font(.jfLabel).foregroundStyle(Theme.overdue)
+                }
+            }
             Text(verbatim: output.text ?? "").font(.jfSecondary).foregroundStyle(Theme.ink).textSelection(.enabled)
         }
         .padding(12)
@@ -407,8 +438,18 @@ private struct ResultTable: View {
     let runner: CodeRunner
     @Environment(\.isEnabled) private var isEnabled
     @State private var showsAll = false
+    @State private var kept = false
 
     private static let few = 8
+
+    private func keep() {
+        guard !kept else { return }
+        withAnimation(.snappy) { runner.editor.keepAsSheet(output, from: runner.block); kept = true }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            withAnimation(.snappy) { kept = false }
+        }
+    }
 
     var body: some View {
         let columns = output.columns ?? [], rows = output.rows ?? []
@@ -418,11 +459,11 @@ private struct ResultTable: View {
             HStack {
                 if let title = output.title { Text(verbatim: title).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Theme.ink) }
                 Spacer(minLength: 0)
-                if isEnabled, !rows.isEmpty {
-                    Button { withAnimation(.snappy) { runner.editor.keepAsSheet(output, from: runner.block) } } label: {
+                if isEnabled, !rows.isEmpty, runner.canKeep {
+                    Button { keep() } label: {
                         HStack(spacing: 5) {
-                            GlyphIcon(.spreadsheet, size: 14, weight: GlyphStroke.control)
-                            Text("Keep as Spreadsheet")
+                            GlyphIcon(kept ? .check : .spreadsheet, size: 14, weight: GlyphStroke.control)
+                            Text(kept ? "Kept in the Note" : "Keep as Spreadsheet")
                         }
                         .font(.jfLabel)
                         .foregroundStyle(Theme.accent)

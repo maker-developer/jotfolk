@@ -33,6 +33,8 @@ struct PageView: View {
     #if os(iOS)
     /// And of the drawing.
     @State private var boardRequest: BoardRequest?
+    /// And of the code.
+    @State private var codeRequest: CodeRequest?
     #endif
     @State private var isRenaming = false
     @State private var newTitle = ""
@@ -86,8 +88,19 @@ struct PageView: View {
         #endif
     }
 
-    /// A spreadsheet, a database or a drawing: it takes the whole screen, and is named from the bar.
-    private var isWhole: Bool { page.kind == .database || spreadsheet != nil || wholeDrawing != nil }
+    /// The code of a page that is a file: it's written on the whole screen.
+    private var wholeCode: Block? {
+        #if os(iOS)
+        guard page.kind == .document, page.coverAssetUUID == nil, page.visibleChildren.isEmpty, projectPlace.isCode else { return nil }
+        let blocks = editor.blocks
+        return blocks.count == 1 && blocks[0].type == .code ? blocks[0] : nil
+        #else
+        return nil
+        #endif
+    }
+
+    /// A spreadsheet, a database, a drawing or a file of code: it takes the whole screen, and is named from the bar.
+    private var isWhole: Bool { page.kind == .database || spreadsheet != nil || wholeDrawing != nil || wholeCode != nil }
 
     var body: some View {
         let spreadsheet = spreadsheet
@@ -100,6 +113,11 @@ struct PageView: View {
                 #if os(iOS)
                 BoardScreen(block: wholeDrawing, editor: editor, canEdit: canEdit, request: $boardRequest)
                     .id(wholeDrawing.uuid)
+                #endif
+            } else if let wholeCode {
+                #if os(iOS)
+                CodeScreen(block: wholeCode, editor: editor, canEdit: canEdit, isFile: true, request: $codeRequest)
+                    .id(wholeCode.uuid)
                 #endif
             } else if page.kind == .database, let database = page.database {
                 DatabaseScreen(page: page, database: database, canEdit: canEdit, request: $databaseRequest)
@@ -790,6 +808,40 @@ struct PageView: View {
     }
 
     #if os(iOS)
+    /// What a file of code offers.
+    @ViewBuilder
+    private func codeMenu(_ block: Block) -> some View {
+        CodeMenuItems(canEdit: canEdit, isNote: block.effectiveCodeLanguage == .javascript && projectPlace.root == nil) { codeRequest = $0 }
+        Section {
+            Button { Clipboard.copy(block.plainText) } label: { Label("Copy All", glyph: .copy) }
+            if canEdit { Button { rename() } label: { Label("Rename", glyph: .type) } }
+            Button { isSharing = true } label: { Label("Share…", glyph: .users) }
+            if isOwnPage {
+                Button { isPublishing = true } label: { Label("Publish to Web…", glyph: .globe) }
+            }
+            Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
+        }
+        if canEdit {
+            Section {
+                if !isSharedWithMeRoot {
+                    Button { repository.setFavorite(page, !page.isFavorite) } label: {
+                        Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
+                    }
+                }
+                Button { duplicatePage() } label: { Label("Duplicate", glyph: .copy) }
+                Button { isShowingHistory = true } label: { Label("Page History", glyph: .clock) }
+                if !isSharedWithMeRoot {
+                    Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
+                    Button(role: .destructive) {
+                        appModel.leave(pageIDs: page.subtreeIDs)
+                        Sounds.delete()
+                        repository.trash(page)
+                    } label: { Label("Move to Trash", glyph: .trash) }
+                }
+            }
+        }
+    }
+
     /// What a drawing offers: its paper, and ways to take it elsewhere.
     @ViewBuilder
     private func drawingMenu(_ block: Block) -> some View {
@@ -972,6 +1024,10 @@ struct PageView: View {
                 if let spreadsheet { sheetMenu(spreadsheet) } else if let wholeDrawing {
                     #if os(iOS)
                     drawingMenu(wholeDrawing)
+                    #endif
+                } else if let wholeCode {
+                    #if os(iOS)
+                    codeMenu(wholeCode)
                     #endif
                 } else if page.kind == .database, let database = page.database { databaseMenu(database) } else {
                 Button { isSharing = true } label: { Label("Share…", glyph: .users) }

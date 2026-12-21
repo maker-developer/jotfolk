@@ -13,6 +13,10 @@ final class CodeRunner {
     private(set) var finished = 0
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var turn = 0
+    /// Takes the person to a line of the code, where the screen can.
+    @ObservationIgnored var showLine: ((Int) -> Void)?
+    /// Whether a result can become a spreadsheet of its page.
+    @ObservationIgnored var canKeep = true
 
     init(block: Block, editor: PageEditor) {
         self.block = block

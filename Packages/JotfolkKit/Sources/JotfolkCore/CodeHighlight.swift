@@ -109,7 +109,7 @@ public enum CodeHighlighter {
     /// The most text colored at once; longer blocks stay plain past it.
     public static let limit = 20_000
 
-    public static func tokens(in code: String, language: CodeLanguage) -> [Token] {
+    public static func tokens(in code: String, language: CodeLanguage, limit: Int = limit) -> [Token] {
         guard language != .plain else { return [] }
         let units = Array(code.utf16.prefix(limit))
         switch language {

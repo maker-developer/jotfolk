@@ -766,6 +766,14 @@ final class PageEditor {
         if nextBlock(of: block) == nil { repository.insertBlock(in: page, after: block) }
     }
 
+    /// Another piece of code in the page, under the last.
+    func addCode(after anchor: Block?, language: CodeLanguage) -> Block? {
+        guard let repository else { return nil }
+        let block = repository.insertBlock(in: page, after: anchor ?? blocks.last, type: .code)
+        repository.setCodeLanguage(block, language)
+        return block
+    }
+
     /// Keeps a result as a spreadsheet under its code.
     func keepAsSheet(_ output: CodeOutput, from block: Block) {
         guard let repository, let sheet = output.sheet(named: output.title ?? String(localized: "Result")) else { return }
