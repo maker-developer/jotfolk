@@ -51,7 +51,7 @@ struct CodeCard<Code: View>: View {
             // A function just added answers by itself.
             if recipe != nil, isEnabled, state?.result == nil { runner.run() }
         }
-        .modifier(AsksJot(jot: runner?.jot))
+        .modifier(AsksJot(runner: runner))
         #if os(iOS)
         .fullScreenCover(isPresented: $isOpen) { CodeCover(block: block, editor: editor, canEdit: isEnabled) }
         #if DEBUG
@@ -67,9 +67,13 @@ struct CodeCard<Code: View>: View {
 
 /// The assistant's sheet over code in a page.
 struct AsksJot: ViewModifier {
-    let jot: CodeJot?
+    let runner: CodeRunner?
+    /// It stands beside the code instead.
+    var isBeside = false
     func body(content: Content) -> some View {
-        content.sheet(isPresented: Binding(get: { jot?.isOpen == true }, set: { jot?.isOpen = $0 }), onDismiss: { jot?.stop() }) { if let jot { CodeJotSheet(jot: jot) } }
+        content.sheet(isPresented: Binding(get: { runner?.jot.isOpen == true && !isBeside }, set: { runner?.jot.isOpen = $0 }), onDismiss: { if runner?.jot.isOpen == false { runner?.jot.stop() } }) {
+            if let runner { CodeJotSheet(jot: runner.jot, runner: runner) }
+        }
     }
 }
 

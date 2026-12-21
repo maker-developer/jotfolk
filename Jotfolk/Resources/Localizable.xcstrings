@@ -1,6 +1,126 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "What does this do?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Qué hace esto?"
+          }
+        }
+      }
+    },
+    "What does this part do?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Qué hace esta parte?"
+          }
+        }
+      }
+    },
+    "Explain it to me": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explícamelo"
+          }
+        }
+      }
+    },
+    "Explain this part": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explícame esta parte"
+          }
+        }
+      }
+    },
+    "Explain the Code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Explicar el código"
+          }
+        }
+      }
+    },
+    "Make it simpler": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hazlo más sencillo"
+          }
+        }
+      }
+    },
+    "Let me choose the value": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déjame elegir el valor"
+          }
+        }
+      }
+    },
+    "Reading the code…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo el código…"
+          }
+        }
+      }
+    },
+    "Lines %lld–%lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Líneas %1$lld–%2$lld"
+          }
+        }
+      }
+    },
+    "Only line %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo la línea %lld"
+          }
+        }
+      }
+    },
+    "Only lines %lld–%lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo las líneas %1$lld–%2$lld"
+          }
+        }
+      }
+    },
+    "Asks about all the code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta por todo el código"
+          }
+        }
+      }
+    },
     "Fix": {
       "localizations": {
         "es": {

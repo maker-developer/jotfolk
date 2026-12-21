@@ -386,6 +386,18 @@ final class CodeTextView: UITextView, UITextViewDelegate, @preconcurrency NSLayo
     var lineCount: Int { starts.count }
     var caretLine: Int { CodeFold.line(of: min(selectedRange.location, storage.length), in: starts) }
 
+    /// The lines what's selected touches, from 1.
+    var pickedLines: ClosedRange<Int>? {
+        guard selectedRange.length > 0, NSMaxRange(selectedRange) <= storage.length else { return nil }
+        return CodeFold.line(of: selectedRange.location, in: starts) + 1...CodeFold.line(of: NSMaxRange(selectedRange) - 1, in: starts) + 1
+    }
+
+    func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard model.asks, range.length > 0 else { return nil }
+        let ask = UIAction(title: String(localized: "Assistant"), image: UIImage(systemName: "lightbulb")) { [weak self] _ in self?.model.openJot() }
+        return UIMenu(children: [ask] + suggestedActions)
+    }
+
     /// The caret, in the view's window onto the text.
     var caretFrame: CGRect {
         guard let position = selectedTextRange?.start else { return .zero }

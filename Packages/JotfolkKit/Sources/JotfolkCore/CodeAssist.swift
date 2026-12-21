@@ -47,7 +47,7 @@ public enum CodeAssist {
         var text = """
         You write code that runs inside a note of the Jotfolk app, for a person who may not know how to program. You are given what they ask for, the code there is, and the names of their data.
 
-        Answer with one or two short sentences in \(words), in plain words with no jargon, saying what the code does or what was wrong, and then the WHOLE code in a single fenced block marked with its language. No other code, no lists, no headings. If what they ask can't be done here, say why in one sentence and give no code.
+        Answer with one or two short sentences in \(words), in plain words with no jargon, saying what the code does or what was wrong, and then the WHOLE code in a single fenced block marked with its language. No other code, no lists, no headings. If what they ask can't be done here, say why in one sentence and give no code. If they only ask something about the code, answer in a few plain sentences and give no code.
 
         Keep what they have that still works, including its names and comments: change only what's needed. Write comments and texts people see in \(words). Write short, clear code. Never make up columns: use the ones given, spelled exactly. The data may have blanks. You don't see the rows, so don't guess what they hold: when a value of theirs is needed, let them choose it with a control.
         """
@@ -79,9 +79,12 @@ public enum CodeAssist {
     }
 
     /// What it's asked: the request, the code, what went wrong and the data's names.
-    public static func ask(_ request: String, code: String, language: CodeLanguage, error: String? = nil, line: Int? = nil, tables: [CodeTableSketch]) -> String {
+    public static func ask(_ request: String, code: String, language: CodeLanguage, error: String? = nil, line: Int? = nil, part: ClosedRange<Int>? = nil, tables: [CodeTableSketch]) -> String {
         var parts = [request]
         if !code.isEmpty { parts.append("The code there is:\n" + fenced(code, language)) }
+        if let part, let text = lines(part, of: code) {
+            parts.append("They picked lines \(part.lowerBound) to \(part.upperBound), and mean only those:\n" + fenced(text, language) + "\nLeave every other line exactly as it is, unless the change can't work without it. Still give the whole code.")
+        }
         if let error { parts.append("Running it gives this error" + (line.map { " on line \($0)" } ?? "") + ":\n" + error) }
         parts.append(tables.isEmpty ? "There is no data to read." : "Their data (names and columns only):\n" + tables.map(\.line).joined(separator: "\n"))
         return parts.joined(separator: "\n\n")
@@ -89,6 +92,56 @@ public enum CodeAssist {
 
     private static func fenced(_ code: String, _ language: CodeLanguage) -> String {
         "````\(language.rawValue)\n\(code)\n````"
+    }
+
+    /// Some lines of a code, from 1.
+    public static func lines(_ range: ClosedRange<Int>, of code: String) -> String? {
+        let all = code.components(separatedBy: "\n")
+        guard range.lowerBound >= 1, range.lowerBound <= all.count else { return nil }
+        return all[(range.lowerBound - 1)...(min(range.upperBound, all.count) - 1)].joined(separator: "\n")
+    }
+
+    // MARK: - Explaining
+
+    /// What a few lines of the code do.
+    public struct Note: Equatable, Sendable, Identifiable {
+        public var lines: ClosedRange<Int>
+        public var text: String
+        public var id: Int { lines.lowerBound }
+    }
+
+    public static func explainer(spanish: Bool) -> String {
+        """
+        You explain code from a note of the Jotfolk app to someone who has never programmed. Write in \(spanish ? "Spanish" : "English"), warmly and plainly, with no jargon; when a programming word is unavoidable, say what it means.
+
+        Answer with one sentence that says what it all does. Then go through it in order, a line of text for each part, written exactly like this:
+        3-5 | What those lines do and why.
+        The numbers are the first and last line of the part, or one number for one line. Group lines that work together, skip blank ones, and use at most 12 parts of one or two short sentences. No code blocks, no lists, no headings, nothing else.
+        """
+    }
+
+    /// The code with its lines numbered, to be explained whole or in part.
+    public static func explain(_ code: String, language: CodeLanguage, part: ClosedRange<Int>?) -> String {
+        let numbered = code.components(separatedBy: "\n").enumerated().map { "\($0.offset + 1)\t\($0.element)" }.joined(separator: "\n")
+        return (part.map { "Explain only lines \($0.lowerBound) to \($0.upperBound) of this code:" } ?? "Explain this code:") + "\n" + fenced(numbered, language)
+    }
+
+    /// The sentence about it all, and its parts in order. Lines that aren't there are left out.
+    public static func notes(_ text: String, lineCount: Int) -> (summary: String, notes: [Note]) {
+        var summary: [String] = [], notes: [Note] = []
+        for line in text.components(separatedBy: .newlines) {
+            let line = line.trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty, !line.hasPrefix("```") else { continue }
+            if let match = line.wholeMatch(of: /[^\d|]{0,10}(\d+)(?:\s*[-–]\s*(\d+))?\s*\|\s*(.+)/), let first = Int(match.1) {
+                let last = min(match.2.flatMap { Int($0) } ?? first, lineCount)
+                if first >= 1, first <= last, !notes.contains(where: { $0.id == first }) { notes.append(Note(lines: first...last, text: String(match.3))) }
+            } else if notes.isEmpty {
+                summary.append(line)
+            } else {
+                notes[notes.count - 1].text += " " + line
+            }
+        }
+        return (summary.joined(separator: "\n"), notes.sorted { $0.id < $1.id })
     }
 
     // MARK: - Its answer

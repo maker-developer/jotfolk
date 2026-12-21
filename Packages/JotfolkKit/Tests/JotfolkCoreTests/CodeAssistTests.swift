@@ -36,4 +36,18 @@ struct CodeAssistTests {
         #expect(!CodeAssist.system(language: .sql, isOpen: false, spanish: true).contains("grafico("))
         #expect(CodeAssist.system(language: .javascript, isOpen: true, spanish: false).contains("chart("))
     }
+
+    @Test func aPickedPartIsSaid() {
+        let asked = CodeAssist.ask("Ponlo por semanas", code: "a\nb\nc\nd", language: .javascript, part: 2...3, tables: [])
+        #expect(asked.contains("lines 2 to 3") && asked.contains("b\nc\n````"))
+        #expect(CodeAssist.lines(3...9, of: "a\nb\nc") == "c")
+        #expect(CodeAssist.lines(5...6, of: "a") == nil)
+    }
+
+    @Test func explanationsComeApart() {
+        let read = CodeAssist.notes("Suma tus gastos.\n\n1 | Pide el límite.\n2-4 | Recorre las filas\ny las suma.\n40 | No existe.\nLíneas 6–9 | Lo dibuja.", lineCount: 7)
+        #expect(read.summary == "Suma tus gastos.")
+        #expect(read.notes == [.init(lines: 1...1, text: "Pide el límite."), .init(lines: 2...4, text: "Recorre las filas y las suma."), .init(lines: 6...7, text: "Lo dibuja.")])
+        #expect(CodeAssist.notes("No es código.", lineCount: 1).notes.isEmpty)
+    }
 }
