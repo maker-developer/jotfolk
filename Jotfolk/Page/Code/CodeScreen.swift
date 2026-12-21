@@ -209,6 +209,7 @@ private struct CodeWorkspace: View {
             .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $model.showsGuide) { CodeGuide(language: model.language) { model.insert($0) } }
+        .modifier(AsksJot(jot: model.runner.jot))
         .modifier(Preview(isOn: $isPreviewing, root: root, path: webPath))
         .onAppear {
             if model.canEdit, model.block.plainText.isEmpty { Task { try? await Task.sleep(for: .milliseconds(450)); model.view?.becomeFirstResponder() } }
@@ -273,7 +274,7 @@ private struct CodeWorkspace: View {
                         }
                         HStack(spacing: Theme.Space.s) {
                             CodeKeys(model: model)
-                            if gives { go(isRound: true) }
+                            if model.asks, model.block.plainText.isEmpty { ask } else if gives { go(isRound: true) }
                         }
                     } else {
                         bar
@@ -317,6 +318,7 @@ private struct CodeWorkspace: View {
                     .padding(.horizontal, 14).frame(height: 44)
                     .glassEffect(.regular, in: .capsule)
             }
+            if model.asks { ask }
             language(named: names)
             if gives {
                 if isWide {
@@ -327,6 +329,11 @@ private struct CodeWorkspace: View {
                 if model.runs || !isWide { go(isRound: isRound) }
             }
         }
+    }
+
+    /// The assistant, to write it or change it.
+    private var ask: some View {
+        button("Write with the Assistant", .bulbLit) { model.view?.resignFirstResponder(); model.runner.jot.isOpen = true }.glassEffect(.regular.interactive(), in: .circle)
     }
 
     /// What it's written in. A file's says its name; a note's can be changed.
@@ -456,6 +463,11 @@ private struct CodeWorkspace: View {
                 switch state {
                 case "write": model.view?.becomeFirstResponder(); model.view?.selectedRange = NSRange(location: model.block.plainText.utf16.count, length: 0)
                 case "run": model.run()
+                case "ask": model.runner.jot.isOpen = true
+                case "undo": try? await Task.sleep(for: .seconds(4)); model.undo()
+                case "write1": model.view?.resignFirstResponder(); model.runner.jot.isOpen = true; model.runner.jot.ask(ProcessInfo.processInfo.environment["CODE_ASK"] ?? "Hazme un gráfico de mis gastos por tipo y avísame si paso de un límite")
+                case "fix": while model.runner.state.result == nil { try? await Task.sleep(for: .seconds(0.3)) }; model.runner.jot.fix()
+                case "accept": try? await Task.sleep(for: .seconds(7)); model.runner.jot.accept()
                 case "fold": model.take(.foldAll)
                 case "files": picksFile = true
                 case "find": take(.find)

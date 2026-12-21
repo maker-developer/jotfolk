@@ -295,6 +295,18 @@ final class CodeTextView: UITextView, UITextViewDelegate, @preconcurrency NSLayo
         model.think()
     }
 
+    /// Puts other code in place of all there is, to the letter: `replace` would go through the
+    /// keyboard, which can curl its quotes while a sheet with a text field is closing.
+    func rewrite(_ code: String) {
+        guard isEditable, let old = text, old != code else { return }
+        undoManager?.registerUndo(withTarget: self) { $0.rewrite(old) }
+        unfoldAll()
+        storage.replaceCharacters(in: NSRange(location: 0, length: storage.length), with: NSAttributedString(string: code, attributes: base))
+        changed()
+        selectedRange = NSRange(location: 0, length: 0)
+        setContentOffset(CGPoint(x: 0, y: -adjustedContentInset.top), animated: false)
+    }
+
     func type(_ sign: String) {
         guard isEditable else { return }
         let selection = Range(selectedRange) ?? 0..<0

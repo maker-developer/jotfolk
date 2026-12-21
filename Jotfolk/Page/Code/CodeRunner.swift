@@ -1,5 +1,6 @@
 import JotfolkCore
 import JotfolkData
+import SwiftData
 import SwiftUI
 
 /// Runs one code block and keeps what it gave in the note.
@@ -17,6 +18,12 @@ final class CodeRunner {
     @ObservationIgnored var showLine: ((Int) -> Void)?
     /// Whether a result can become a spreadsheet of its page.
     @ObservationIgnored var canKeep = true
+
+    /// Whether the assistant may write in it.
+    @ObservationIgnored var canAsk = true
+    /// Writes code where it's being edited, so it can be undone there; the note itself otherwise.
+    @ObservationIgnored var write: ((String) -> Bool)?
+    @ObservationIgnored private(set) lazy var jot = CodeJot(runner: self)
 
     init(block: Block, editor: PageEditor) {
         self.block = block
@@ -52,25 +59,11 @@ final class CodeRunner {
         guard let context = block.modelContext else { return }
         let language = block.effectiveCodeLanguage
         guard language.runs else { return }
-        let repository = PageRepository(context: context)
-        let code = block.plainText
         let state = state
-        let sources = editor.page.modelContext == nil ? [] : Self.sources(for: editor.page)
-        let names = sources.map(\.name)
-        var wanted = Set(CodeTables.mentioned(in: code, of: names.filter { $0.count > 1 }))
-        if CodeTables.readsChosen(code, language: language), let chosen = state.source { wanted.insert(chosen) }
-        var tables: [String: SheetTable] = [:]
-        for source in sources where wanted.contains(source.name) {
-            tables[source.name] = repository.codeTable(source, titleColumn: String(localized: "Name"), spanish: SheetWords.isSpanish)
-        }
-        let job = CodeJob(code: code, tables: tables, names: names, source: state.source, inputs: state.inputs, spanish: SheetWords.isSpanish, today: DueDay(.now, calendar: .current).string)
+        let job = job(block.plainText, language: language, source: state.source, inputs: state.inputs, context: context)
         withAnimation(.snappy) { isRunning = true }
         Task {
-            let result = switch language {
-            case .sql: await Task.detached(priority: .userInitiated) { CodeSQL.run(job) }.value
-            case .python: await PythonSandbox.shared.run(job)
-            default: await CodeSandbox.shared.run(job)
-            }
+            let result = await Self.execute(job, language: language)
             // A later run answers instead.
             guard mine == turn, block.modelContext != nil else { return }
             var state = self.state
@@ -81,6 +74,65 @@ final class CodeRunner {
             }
             finished += 1
         }
+    }
+
+    /// The code with the data it names, ready to run.
+    private func job(_ code: String, language: CodeLanguage, source: String?, inputs: [String: RunValue], context: ModelContext) -> CodeJob {
+        let repository = PageRepository(context: context)
+        let sources = editor.page.modelContext == nil ? [] : Self.sources(for: editor.page)
+        let names = sources.map(\.name)
+        var wanted = Set(CodeTables.mentioned(in: code, of: names.filter { $0.count > 1 }))
+        if CodeTables.readsChosen(code, language: language), let chosen = source { wanted.insert(chosen) }
+        var tables: [String: SheetTable] = [:]
+        for source in sources where wanted.contains(source.name) {
+            tables[source.name] = repository.codeTable(source, titleColumn: String(localized: "Name"), spanish: SheetWords.isSpanish)
+        }
+        return CodeJob(code: code, tables: tables, names: names, source: source, inputs: inputs, spanish: SheetWords.isSpanish, today: DueDay(.now, calendar: .current).string)
+    }
+
+    private static func execute(_ job: CodeJob, language: CodeLanguage) async -> CodeResult {
+        switch language {
+        case .sql: await Task.detached(priority: .userInitiated) { CodeSQL.run(job) }.value
+        case .python: await PythonSandbox.shared.run(job)
+        default: await CodeSandbox.shared.run(job)
+        }
+    }
+
+    // MARK: - For the assistant
+
+    /// Runs code that isn't in the note, and keeps nothing of it.
+    func trial(_ code: String, language: CodeLanguage, source: String?) async -> CodeResult {
+        guard let context = block.modelContext else { return CodeResult(outputs: []) }
+        return await Self.execute(job(code, language: language, source: source, inputs: state.inputs, context: context), language: language)
+    }
+
+    /// The data the assistant hears of: what's chosen, what's on this page and what the words
+    /// name; without any of those, the latest there is.
+    func nearData(for words: String) -> (chosen: String?, sketches: [CodeTableSketch], tables: [SheetTable]) {
+        guard let context = block.modelContext else { return (nil, [], []) }
+        let repository = PageRepository(context: context)
+        let sources = editor.page.modelContext == nil ? [] : Self.sources(for: editor.page)
+        let named = Set(CodeTables.mentioned(in: words, of: sources.map(\.name).filter { $0.count > 2 }))
+        var near = sources.filter { $0.name == state.source || $0.isHere || named.contains($0.name) }
+        if near.isEmpty { near = Array(sources.filter { $0.kind != .example }.prefix(5)) }
+        if near.isEmpty { near = Array(sources.suffix(1)) }
+        let chosen = state.source ?? near.first { named.contains($0.name) }?.name ?? near.first?.name
+        near = Array(near.filter { $0.name == chosen } + near.filter { $0.name != chosen }).prefix(8).map(\.self)
+        var sketches: [CodeTableSketch] = [], tables: [SheetTable] = []
+        for source in near {
+            guard let table = repository.codeTable(source, titleColumn: String(localized: "Name"), spanish: SheetWords.isSpanish) else { continue }
+            tables.append(table)
+            sketches.append(CodeTableSketch(name: source.name, table: table, isChosen: source.name == chosen))
+        }
+        return (chosen, sketches, tables)
+    }
+
+    /// Puts accepted code in the note and runs it.
+    func take(_ code: String, language: CodeLanguage, source: String?) {
+        if block.effectiveCodeLanguage != language || block.codeLanguage == nil { editor.setCodeLanguage(language, for: block) }
+        if write?(code) != true { editor.textDidChange(block, to: code) }
+        if state.source == nil, let source, CodeTables.readsChosen(code, language: language) { change { $0.source = source } }
+        run()
     }
 
     func answer(_ name: String, _ value: RunValue) {

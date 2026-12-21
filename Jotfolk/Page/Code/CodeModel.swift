@@ -44,11 +44,20 @@ final class CodeModel {
         self.canEdit = canEdit
         self.isNote = isNote
         runner = CodeRunner(block: block, editor: editor)
+        runner.canAsk = canEdit
+        runner.write = { [weak self] code in
+            guard let view = self?.view, view.isEditable else { return false }
+            view.resignFirstResponder()
+            view.rewrite(code)
+            return true
+        }
         runner.showLine = { [weak self] line in self?.view?.show(line: line) }
     }
 
     var language: CodeLanguage { block.effectiveCodeLanguage }
     var runs: Bool { isNote && language.runs }
+    /// Where the assistant can write: code that runs, or a note's that isn't written yet.
+    var asks: Bool { isNote && canEdit && (language.runs || block.plainText.isEmpty) }
     /// The line of the last error, until something is written.
     var errorLine: Int? { runs ? runner.state.result?.outputs.last { $0.kind == .error }?.line : nil }
 

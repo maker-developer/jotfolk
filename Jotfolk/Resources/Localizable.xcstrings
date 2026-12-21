@@ -1,6 +1,226 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Fix": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arreglar"
+          }
+        }
+      }
+    },
+    "Fix the error": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arregla el error"
+          }
+        }
+      }
+    },
+    "Fix the Code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arreglar el código"
+          }
+        }
+      }
+    },
+    "Write with the Assistant": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribir con el asistente"
+          }
+        }
+      }
+    },
+    "The code changed meanwhile. Look at the changes again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código ha cambiado mientras tanto. Mira otra vez los cambios."
+          }
+        }
+      }
+    },
+    "A chart of my data by category": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un gráfico de mis datos por categoría"
+          }
+        }
+      }
+    },
+    "How much I spend each month, with a warning past a limit": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuánto gasto cada mes, con aviso si paso de un límite"
+          }
+        }
+      }
+    },
+    "A calculator with a slider": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una calculadora con un control deslizante"
+          }
+        }
+      }
+    },
+    "Add a chart": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade un gráfico"
+          }
+        }
+      }
+    },
+    "Let me choose what to look at": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déjame elegir qué mirar"
+          }
+        }
+      }
+    },
+    "Add comments that explain it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añade comentarios que lo expliquen"
+          }
+        }
+      }
+    },
+    "Say what you want in your own words. It’s tried here before you see it, and nothing changes until you accept.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di lo que quieres con tus palabras. Se prueba aquí antes de que lo veas y nada cambia hasta que lo aceptes."
+          }
+        }
+      }
+    },
+    "The AI gets your code, any error and the names of your data and columns, never the rows.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A la IA le llegan tu código, el error si lo hay y los nombres de tus datos y columnas, nunca las filas."
+          }
+        }
+      }
+    },
+    "Writing the code…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribiendo el código…"
+          }
+        }
+      }
+    },
+    "Trying it…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probándolo…"
+          }
+        }
+      }
+    },
+    "It didn’t run. Correcting it…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No funcionó. Corrigiéndolo…"
+          }
+        }
+      }
+    },
+    "Tried: it runs": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probado: funciona"
+          }
+        }
+      }
+    },
+    "Tried: it still fails": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probado: aún falla"
+          }
+        }
+      }
+    },
+    "The code stays as it is.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código se queda como está."
+          }
+        }
+      }
+    },
+    "What it gives": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que da"
+          }
+        }
+      }
+    },
+    "What should it do?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Qué quieres que haga?"
+          }
+        }
+      }
+    },
+    "Change something…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia algo…"
+          }
+        }
+      }
+    },
     "tasks this month": {
       "localizations": {
         "es": {

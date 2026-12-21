@@ -51,6 +51,7 @@ struct CodeCard<Code: View>: View {
             // A function just added answers by itself.
             if recipe != nil, isEnabled, state?.result == nil { runner.run() }
         }
+        .modifier(AsksJot(jot: runner?.jot))
         #if os(iOS)
         .fullScreenCover(isPresented: $isOpen) { CodeCover(block: block, editor: editor, canEdit: isEnabled) }
         #if DEBUG
@@ -61,6 +62,14 @@ struct CodeCard<Code: View>: View {
         #endif
         #endif
         .jfFeedback(trigger: runner?.finished ?? 0) { _, _ in block.codeRun?.result?.failed == true ? .jfSelect : .jfSuccess }
+    }
+}
+
+/// The assistant's sheet over code in a page.
+struct AsksJot: ViewModifier {
+    let jot: CodeJot?
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: Binding(get: { jot?.isOpen == true }, set: { jot?.isOpen = $0 }), onDismiss: { jot?.stop() }) { if let jot { CodeJotSheet(jot: jot) } }
     }
 }
 
@@ -344,9 +353,10 @@ private struct InputRow: View {
 }
 
 /// What the code showed, in its order; figures one after another share a row.
-private struct ResultView: View {
+struct ResultView: View {
     let result: CodeResult
     let runner: CodeRunner
+    @Environment(\.isEnabled) private var isEnabled
 
     private struct Part: Identifiable {
         let id: Int
@@ -427,6 +437,21 @@ private struct ResultView: View {
                 }
             }
             Text(verbatim: output.text ?? "").font(.jfSecondary).foregroundStyle(Theme.ink).textSelection(.enabled)
+            if isEnabled, runner.canAsk {
+                Button { runner.jot.fix() } label: {
+                    HStack(spacing: 6) {
+                        GlyphIcon(.bulbLit, size: 16, weight: GlyphStroke.control)
+                        Text("Fix").font(.system(.subheadline, weight: .semibold))
+                    }
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 14)
+                    .frame(height: 34)
+                    .background(Theme.accentWash, in: .capsule)
+                    .contentShape(.capsule)
+                }
+                .buttonStyle(.pressable)
+                .padding(.top, 6)
+            }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
