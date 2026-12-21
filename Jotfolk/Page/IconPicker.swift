@@ -24,11 +24,15 @@ struct IconPicker: View {
                 LazyVStack(alignment: .leading, spacing: Theme.Space.l) {
                     let families = IconPickerFamilies.matching(query)
                     if families.isEmpty {
-                        Text("No icons match.")
-                            .font(.jfSecondary)
-                            .foregroundStyle(Theme.graphite)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, Theme.Space.xl)
+                        VStack(spacing: Theme.Space.s) {
+                            InkSceneDrawIn(scene: .noResults, width: 150)
+                            Text("No icons match.")
+                                .font(.jfSecondary)
+                                .foregroundStyle(Theme.graphite)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, Theme.Space.xl)
+                        .id(query)
                     }
                     ForEach(families) { family in
                         VStack(alignment: .leading, spacing: Theme.Space.xs) {

@@ -6,11 +6,8 @@
 // plus `jot_thoughts` (false when the app asks for no thinking). The server picks the service
 // and the model, and streams the service's answer back unchanged as server-sent events.
 //
-// The service is chosen by the function's secrets, so it can change without a new app:
-//   JOT_BACKEND = "cloudflare" | "gemini"  (optional; by default the first one configured)
-//   Cloudflare Workers AI: CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN
-//   Gemini (its OpenAI-compatible endpoint): GEMINI_API_KEY
-//   JOT_MODEL (optional): the model id for the chosen service.
+// The service is OpenAI, with the same key the agents use (OPENAI_API_KEY), so all of
+// Jotfolk's AI is paid from one account. JOT_MODEL (optional) changes the model.
 //
 // Errors use the shape {"error": {"code", "message", "status"}}, with these statuses:
 // UNAUTHENTICATED (no or expired session), JOT_DAILY_LIMIT (allowance used up),
@@ -23,33 +20,20 @@ const MAX_BODY_BYTES = 2_000_000;
 const MAX_OUTPUT_TOKENS = 8192;
 const ALLOWED_FIELDS = new Set(["messages", "tools", "tool_choice", "max_tokens"]);
 
-type Backend = { name: "cloudflare" | "gemini"; url: string; key: string; model: string };
+type Backend = { name: "openai"; url: string; key: string; model: string };
+
+/// The chat's model: light and quick, like the agents'.
+const DEFAULT_MODEL = "gpt-6-luna";
 
 function backend(): Backend | null {
-  const wanted = (Deno.env.get("JOT_BACKEND") ?? "").toLowerCase();
-  const account = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") ?? "";
-  const cloudflareToken = Deno.env.get("CLOUDFLARE_API_TOKEN") ?? "";
-  const geminiKey = Deno.env.get("GEMINI_API_KEY") ?? "";
-  const model = Deno.env.get("JOT_MODEL") ?? "";
-  const cloudflare: Backend | null = account && cloudflareToken
-    ? {
-      name: "cloudflare",
-      url: `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/v1/chat/completions`,
-      key: cloudflareToken,
-      model: model || "@cf/zai-org/glm-4.7-flash",
-    }
-    : null;
-  const gemini: Backend | null = geminiKey
-    ? {
-      name: "gemini",
-      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-      key: geminiKey,
-      model: model || "gemini-3.6-flash",
-    }
-    : null;
-  if (wanted === "gemini") return gemini;
-  if (wanted === "cloudflare") return cloudflare;
-  return cloudflare ?? gemini;
+  const key = Deno.env.get("OPENAI_API_KEY") ?? "";
+  if (!key) return null;
+  return {
+    name: "openai",
+    url: "https://api.openai.com/v1/chat/completions",
+    key,
+    model: Deno.env.get("JOT_MODEL") || DEFAULT_MODEL,
+  };
 }
 
 const url = Deno.env.get("SUPABASE_URL")!;
@@ -91,25 +75,16 @@ function prepare(body: Record<string, unknown>, service: Backend): Record<string
     if (ALLOWED_FIELDS.has(key)) clean[key] = value;
   }
   const asked = Number(clean.max_tokens ?? 4096);
-  clean.max_tokens = Math.min(Number.isFinite(asked) && asked > 0 ? asked : 4096, MAX_OUTPUT_TOKENS);
+  delete clean.max_tokens;
+  // OpenAI's reasoning models take max_completion_tokens, not max_tokens.
+  clean.max_completion_tokens = Math.min(Number.isFinite(asked) && asked > 0 ? asked : 4096, MAX_OUTPUT_TOKENS);
   clean.model = service.model;
   clean.stream = true;
   clean.stream_options = { include_usage: true };
-  const thoughts = body.jot_thoughts !== false;
-  const model = service.model.toLowerCase();
-  if (service.name === "cloudflare") {
-    // The small models here can fall into loops: a cooler temperature and a light penalty on
-    // repeats keep them on track.
-    clean.temperature = 0.6;
-    clean.frequency_penalty = 0.3;
-    // Short reasoning keeps answers quick and saves the daily Neurons.
-    if (model.includes("gpt-oss")) clean.reasoning_effort = "low";
-    // GLM thinks by default and its thinking leaks into short answers; Jot does better
-    // without it. Left out when the app asks again after the service refused the setting.
-    if (model.includes("glm") && thoughts) clean.chat_template_kwargs = { enable_thinking: false };
-  } else if (service.name === "gemini" && thoughts) {
-    clean.reasoning_effort = "low";
-  }
+  // With tools, OpenAI's chat completions only take reasoning off for this model; without
+  // them, short reasoning keeps answers quick and cheap.
+  const hasTools = Array.isArray(clean.tools) && clean.tools.length > 0;
+  clean.reasoning_effort = hasTools || body.jot_thoughts === false ? "none" : "low";
   return clean;
 }
 
@@ -226,7 +201,7 @@ Deno.serve(async (req) => {
     // A request the model can't take (a setting it refuses, a malformed turn) goes back as
     // is, so the app can ask again without it. The server's own key, credit or quota failing
     // is not the person's problem to fix.
-    const isAboutKeyOrQuota = /api key|authentication|token|neuron|allocation|quota|credit/i.test(detail);
+    const isAboutKeyOrQuota = /api key|invalid_api_key|authentication|billing|quota|credit/i.test(detail);
     if ((upstream.status === 400 || upstream.status === 422) && !isAboutKeyOrQuota) {
       return new Response(detail, { status: 400, headers: { "Content-Type": "application/json" } });
     }

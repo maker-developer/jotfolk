@@ -103,8 +103,8 @@ struct ProjectHistorySheet: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
-            ChatSymbol("clock.arrow.circlepath", size: 37.5, weight: .light)
-                .foregroundStyle(Theme.graphite)
+            InkSceneDrawIn(scene: .noHistory, width: 150)
+                .padding(.leading, -Theme.Space.m)
             Text("No points yet")
                 .font(.jfHeading3)
                 .foregroundStyle(Theme.ink)

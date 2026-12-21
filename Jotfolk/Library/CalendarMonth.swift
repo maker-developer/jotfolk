@@ -305,7 +305,7 @@ struct CalendarMonthView: View {
 /// One day of the grid: its number at the top left and, under it, its first tasks as soft
 /// pills tinted with their project's color. On iPhone a pill is a short bar with its dot; on
 /// iPad and Mac it carries the task's words, with the reminder time first. "+2" for the rest.
-/// Today's number sits on a round of the accent over a drop of watercolor; the chosen day is
+/// Today's number sits over a little twig of sage watercolor, painted in once; the chosen day is
 /// washed in the accent's lightest tint, gliding from day to day. Weekends a shade warmer,
 /// days of the months around on paper and faint.
 struct CalendarDayCell: View {
@@ -338,7 +338,7 @@ struct CalendarDayCell: View {
     var body: some View {
         VStack(alignment: .leading, spacing: isWide ? 4 : 3) {
             number
-                .padding(.bottom, isWide ? 2 : 1)
+                .padding(.bottom, isToday ? (isWide ? 7 : 5) : (isWide ? 2 : 1))
             ForEach(Array(shown.enumerated()), id: \.element.uuid) { index, block in
                 pill(block)
                     .opacity(arrived ? 1 : 0)
@@ -382,7 +382,7 @@ struct CalendarDayCell: View {
     }
 
     private var numberColor: Color {
-        if isToday { return .white }
+        if isToday { return Theme.ink }
         if !isInMonth { return Theme.graphite.opacity(0.6) }
         return isPast ? Theme.graphite : Theme.ink
     }
@@ -393,15 +393,13 @@ struct CalendarDayCell: View {
             .font(.system(size: isWide ? 14 : 13, weight: isToday ? .bold : .medium))
             .monospacedDigit()
             .foregroundStyle(numberColor)
-            .frame(minWidth: size, minHeight: size, alignment: isToday ? .center : .leading)
-            .padding(.leading, isToday ? 0 : 3)
-            .background {
+            .frame(minWidth: size, minHeight: size, alignment: .leading)
+            .padding(.leading, 3)
+            .overlay(alignment: .bottomLeading) {
                 if isToday {
-                    ZStack {
-                        TodayBloom(reduceMotion: reduceMotion)
-                            .frame(width: size + 16, height: size + 16)
-                        Circle().fill(Theme.accent)
-                    }
+                    TodayTwig(reduceMotion: reduceMotion, blooms: !blocks.isEmpty && blocks.allSatisfy(\.isChecked))
+                        .frame(width: isWide ? 32 : 26, height: isWide ? 10 : 8)
+                        .offset(x: 1, y: isWide ? 5 : 4)
                 }
             }
     }
@@ -449,31 +447,136 @@ struct CalendarDayCell: View {
     }
 }
 
-/// A drop of the accent's watercolor behind today's number that blooms once when it appears,
-/// soft at the edge like wet paint.
-private struct TodayBloom: View {
+/// A little twig of sage watercolor under today's number: an uneven stem with three leaves,
+/// each a wash with a darker rim where the paint dried, painted in once from left to right.
+private struct TodayTwig: View {
     let reduceMotion: Bool
-    @State private var open = false
+    /// Every task of the day is done: the twig flowers.
+    var blooms = false
+    @State private var painted = false
+    @State private var flowered = false
+
+    private let paint = InkPaint.sage
 
     var body: some View {
-        Circle()
-            .fill(RadialGradient(
-                colors: [Theme.accentTint.opacity(0.95), Theme.accentTint.opacity(0.45), Theme.accentTint.opacity(0)],
-                center: UnitPoint(x: 0.42, y: 0.4),
-                startRadius: 0,
-                endRadius: 22
-            ))
-            .blur(radius: 1.5)
-            .scaleEffect(open ? 1 : 0.55)
-            .opacity(open ? 1 : 0)
-            .onAppear {
-                if reduceMotion {
-                    open = true
-                } else {
-                    withAnimation(.easeOut(duration: 1.2)) { open = true }
+        ZStack {
+            // The wet wash spreading under it all.
+            TwigLeaves()
+                .fill(paint.fill.opacity(0.35))
+                .blur(radius: 1.2)
+            TwigStem()
+                .trim(from: 0, to: painted ? 1 : 0)
+                .stroke(paint.rim.opacity(0.85), style: StrokeStyle(lineWidth: 1.1, lineCap: .round, lineJoin: .round))
+            TwigLeaves()
+                .fill(paint.fill.opacity(0.8))
+                .opacity(painted ? 1 : 0)
+            TwigLeaves()
+                .stroke(paint.rim.opacity(0.45), lineWidth: 0.6)
+                .opacity(painted ? 1 : 0)
+            // Three small blossoms along the stem, opening one after another.
+            GeometryReader { proxy in
+                let w = proxy.size.width, h = proxy.size.height
+                ForEach(Array(Self.blossoms.enumerated()), id: \.offset) { index, spot in
+                    TwigBlossom(paint: spot.paint)
+                        .frame(width: h * 0.95, height: h * 0.95)
+                        .scaleEffect(flowered ? 1 : 0.01)
+                        .rotationEffect(.degrees(flowered ? 0 : -60))
+                        .position(x: w * spot.x / 30, y: h * spot.y / 10)
+                        .animation(
+                            reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.55).delay(Double(index) * 0.12),
+                            value: flowered
+                        )
                 }
             }
-            .accessibilityHidden(true)
+        }
+        .onAppear {
+            if reduceMotion {
+                painted = true
+                flowered = blooms
+            } else {
+                withAnimation(.easeOut(duration: 0.9).delay(0.15)) { painted = true }
+                if blooms {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { flowered = true }
+                }
+            }
+        }
+        .onChange(of: blooms) { _, now in flowered = now }
+        .accessibilityHidden(true)
+    }
+}
+
+extension TodayTwig {
+    /// Where the blossoms open, on the twig's 30×10 box, and their paint.
+    static let blossoms: [(x: CGFloat, y: CGFloat, paint: InkPaint)] = [
+        (12.5, 3.0, .peach), (21, 5.6, .honey), (29, 3.2, .peach),
+    ]
+}
+
+/// A blossom of five round petals in watercolor around an ink dot.
+private struct TwigBlossom: View {
+    let paint: InkPaint
+
+    var body: some View {
+        GeometryReader { proxy in
+            let side = min(proxy.size.width, proxy.size.height)
+            let petal = side * 0.46
+            ZStack {
+                ForEach(0..<5, id: \.self) { index in
+                    let angle = Double(index) / 5 * 2 * .pi - .pi / 2
+                    Circle()
+                        .fill(paint.fill.opacity(0.9))
+                        .overlay(Circle().stroke(paint.rim.opacity(0.5), lineWidth: 0.4))
+                        .frame(width: petal, height: petal)
+                        .offset(x: cos(angle) * side * 0.27, y: sin(angle) * side * 0.27)
+                }
+                Circle().fill(Theme.ink).frame(width: side * 0.2, height: side * 0.2)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+    }
+}
+
+/// The twig's stem: a little uneven, dipping and rising like a hand-drawn line. Drawn in a
+/// 30×10 box, stretched to its rect.
+private struct TwigStem: Shape {
+    func path(in rect: CGRect) -> Path {
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + x * rect.width / 30, y: rect.minY + y * rect.height / 10)
+        }
+        var path = Path()
+        path.move(to: p(1, 7.2))
+        path.addCurve(to: p(14, 6.1), control1: p(5, 8.4), control2: p(9.5, 6.4))
+        path.addCurve(to: p(29, 3.6), control1: p(19, 5.8), control2: p(24.5, 5.4))
+        // A small sprig off the stem.
+        path.move(to: p(10.5, 6.6))
+        path.addQuadCurve(to: p(12.5, 3.2), control: p(10.8, 4.4))
+        return path
+    }
+}
+
+/// The twig's three leaves, each a pointed oval of its own size and slant, none quite the same.
+private struct TwigLeaves: Shape {
+    func path(in rect: CGRect) -> Path {
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + x * rect.width / 30, y: rect.minY + y * rect.height / 10)
+        }
+        var path = Path()
+        func leaf(from a: CGPoint, to b: CGPoint, bulge: CGFloat, lean: CGFloat) {
+            let mid = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
+            let dx = b.x - a.x, dy = b.y - a.y
+            let length = max(sqrt(dx * dx + dy * dy), 0.001)
+            let normal = CGPoint(x: -dy / length, y: dx / length)
+            let side1 = CGPoint(x: mid.x + normal.x * bulge + dx * lean, y: mid.y + normal.y * bulge + dy * lean)
+            let side2 = CGPoint(x: mid.x - normal.x * bulge * 0.8 - dx * lean, y: mid.y - normal.y * bulge * 0.8 - dy * lean)
+            path.move(to: a)
+            path.addQuadCurve(to: b, control: side1)
+            path.addQuadCurve(to: a, control: side2)
+            path.closeSubpath()
+        }
+        leaf(from: p(12.5, 3.4), to: p(16.5, 0.6), bulge: rect.height * 0.22, lean: 0.05)
+        leaf(from: p(19.5, 5.6), to: p(23.5, 8.9), bulge: rect.height * 0.2, lean: -0.08)
+        leaf(from: p(28.2, 3.8), to: p(29.8, 0.4), bulge: rect.height * 0.15, lean: 0.1)
+        return path
     }
 }
 
@@ -514,13 +617,18 @@ struct CalendarDayAgenda: View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
             heading
             if blocks.isEmpty {
-                HStack(spacing: Theme.Space.s) {
-                    GlyphIcon(.calendar, size: 16, weight: GlyphStroke.control)
+                // A quiet picture in the app's ink and watercolor: a free day ahead, or a past
+                // day ticked off.
+                VStack(spacing: Theme.Space.s) {
+                    InkSceneDrawIn(scene: day < today ? .day : .freeDay, width: 150)
                     Text(day < today ? LocalizedStringKey("Nothing was due this day") : LocalizedStringKey("Nothing planned"))
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.graphite)
                 }
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
+                .frame(maxWidth: .infinity)
                 .padding(.vertical, Theme.Space.m)
+                .id(day)
+                .jfArrival(0, rise: 8)
             } else {
                 VStack(spacing: 6) {
                     ForEach(Array(sorted.enumerated()), id: \.element.uuid) { index, block in

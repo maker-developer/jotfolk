@@ -77,7 +77,7 @@ struct CommentsSheet: View {
     private var content: some View {
         if threads.isEmpty {
             VStack(spacing: Theme.Space.s) {
-                InkMark(.sky, glyph: .message, size: 48, splashes: false)
+                InkSceneDrawIn(scene: .noComments, width: 190)
                     .padding(.bottom, Theme.Space.xs)
                 Text("No comments yet")
                     .font(.jfBody)

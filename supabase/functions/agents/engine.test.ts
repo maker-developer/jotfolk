@@ -311,6 +311,22 @@ test("an agent keeps its own card on Home, even when it may only read", async ()
   assert.equal(saved[0].figures.length, 3);
   assert.deepEqual(saved[0].items, [{ text: "Llamar al banco", detail: "hoy" }, { text: "Pagar luz", done: true }]);
   assert.equal(saved[0].page, ROOT);
+  assert.deepEqual(saved[0].links, []);
+
+  const news = await runTool("set_home_card", {
+    title: "Noticias",
+    links: [
+      { url: "https://example.com/a", title: "Primera", text: "Qué pasó.", source: "El País", image: "https://example.com/a.jpg" },
+      { url: "javascript:alert(1)", title: "Mala" },
+      { url: "https://example.com/b", title: "" },
+      { url: "https://example.com/c", title: "Tercera", image: "file:///etc/passwd" },
+    ],
+  }, reader, run(), store);
+  assert.equal(news.result.ok, true);
+  assert.deepEqual(saved.at(-1).links, [
+    { url: "https://example.com/a", title: "Primera", text: "Qué pasó.", source: "El País", image: "https://example.com/a.jpg" },
+    { url: "https://example.com/c", title: "Tercera" },
+  ]);
 
   assert.equal((await runTool("set_home_card", { title: "Vacía" }, reader, run(), store)).result.ok, false);
   assert.equal((await runTool("set_home_card", { title: "Otra", body: "x", page: OUTSIDE }, reader, run(), store)).result.ok, false);

@@ -58,10 +58,14 @@ struct ProjectPanel: View {
             .padding(.bottom, Theme.Space.xs)
 
             if shown.isEmpty {
-                Text("No files yet. Add one, or ask the assistant to write them.")
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-                    .padding(.vertical, Theme.Space.s)
+                HStack(spacing: Theme.Space.m) {
+                    InkSceneDrawIn(scene: .emptyFolder, width: 96)
+                    Text("No files yet. Add one, or ask the assistant to write them.")
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.graphite)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, Theme.Space.s)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     let rows = visibleRows(shown, baseDepth: shown.first?.depth ?? 0)

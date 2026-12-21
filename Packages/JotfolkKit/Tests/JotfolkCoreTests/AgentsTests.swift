@@ -61,5 +61,21 @@ struct AgentsTests {
         #expect(cards[0].items.map(\.text) == ["Llamar al banco", "Pagar luz"])
         #expect(cards[0].items[1].done)
         #expect(cards[0].page == nil)
+        #expect(cards[0].links.isEmpty)
+    }
+
+    @Test func readsCardLinks() throws {
+        let cards = try AgentsAPI.cards(from: Data("""
+        [{"agent_id":"0b5c8a8e-6d1f-4a51-9a4d-1d2a3b4c5d6e","title":"Noticias","body":"",
+          "links":[{"url":"https://www.elpais.com/a","title":"Primera","text":"Qué pasó.","image":"https://elpais.com/a.jpg"},
+                   {"url":"https://example.com/b","title":"Segunda","source":"Reuters","image":"file:///x"},
+                   {"url":"javascript:alert(1)","title":"Mala"},
+                   {"url":"https://example.com/c"}]}]
+        """.utf8))
+        #expect(cards[0].links.map(\.title) == ["Primera", "Segunda"])
+        #expect(cards[0].links[0].host == "elpais.com")
+        #expect(cards[0].links[0].image?.absoluteString == "https://elpais.com/a.jpg")
+        #expect(cards[0].links[1].source == "Reuters")
+        #expect(cards[0].links[1].image == nil)
     }
 }

@@ -220,11 +220,17 @@ final class AgentsStore {
         }
         cards = [
             AgentCard(id: news.id, title: "Tecnología hoy",
-                      body: "Apple prepara su evento de primavera y la UE aprueba la nueva ley de IA.",
-                      items: [AgentCard.Item(text: "Apple confirma el evento de marzo", detail: "The Verge"),
-                              AgentCard.Item(text: "La UE aprueba la ley de IA", detail: "El País"),
-                              AgentCard.Item(text: "OpenAI estrena modelos más baratos", detail: "Reuters")],
+                      body: "Tres noticias que importan esta mañana: la IA en Europa, Apple y el precio de los modelos.",
+                      links: Self.sampleLinks,
                       updatedAt: .now.addingTimeInterval(-7000)),
+            AgentCard(id: writer.id, title: "Capítulo 4 escrito",
+                      body: "Terminé **«El viaje»** (3.200 palabras). Mañana sigo con el capítulo 5, donde Marta vuelve al pueblo y descubre la carta de su abuela. Dejé dos notas al final del capítulo con dudas sobre el tono del diálogo, por si quieres revisarlas antes. El libro va por 14.800 palabras de las 40.000 previstas, a buen ritmo para terminar en febrero.",
+                      figures: [AgentCard.Figure(label: "Capítulos", value: "4", note: "de 12"),
+                                AgentCard.Figure(label: "Palabras", value: "14.800")],
+                      links: [AgentCard.Link(url: URL(string: "https://es.wikipedia.org/wiki/Novela")!,
+                                             title: "Cómo se estructura una novela", text: "La referencia que usé para el ritmo de los capítulos.",
+                                             source: "Wikipedia")],
+                      updatedAt: .now.addingTimeInterval(-3600)),
             AgentCard(id: tasks.id, title: "Tu semana",
                       figures: [AgentCard.Figure(label: "Pendientes", value: "7", note: "+2"),
                                 AgentCard.Figure(label: "Hechas", value: "12"),
@@ -236,6 +242,22 @@ final class AgentsStore {
         ]
         isLoaded = true
     }
+
+    /// The sample news card's stories, real pages so their pictures load.
+    private static let sampleLinks: [AgentCard.Link] = [
+        AgentCard.Link(url: URL(string: "https://es.wikipedia.org/wiki/Ley_de_Inteligencia_Artificial_de_la_Uni%C3%B3n_Europea")!,
+                       title: "Europa aplica la ley de IA: qué cambia para las apps",
+                       text: "Las obligaciones para los modelos de uso general ya están en vigor y afectan a quien los ofrece en la UE.",
+                       source: "Wikipedia"),
+        AgentCard.Link(url: URL(string: "https://www.apple.com/newsroom/")!,
+                       title: "Apple presenta sus novedades de primavera",
+                       text: "Nuevos equipos y funciones de IA en el sistema, según su sala de prensa.",
+                       source: "Apple Newsroom"),
+        AgentCard.Link(url: URL(string: "https://openai.com/news/")!,
+                       title: "Los modelos pequeños bajan de precio otra vez",
+                       text: "Usar IA en una app cuesta menos cada mes: la carrera ahora es por modelos rápidos y baratos.",
+                       source: "OpenAI"),
+    ]
 
     /// Earlier turns for the sample agent, newest first like the server's.
     private static func sampleConversation(_ agent: Agent) -> [AgentRun] {

@@ -111,3 +111,81 @@ func inkTurn(_ degrees: CGFloat, about center: CGPoint) -> CGAffineTransform {
         .rotated(by: degrees * .pi / 180)
         .translatedBy(x: -center.x, y: -center.y)
 }
+
+extension InkScene {
+    /// A free day: a cup of tea steaming on its saucer, a sprig in a little pot beside it and a
+    /// cloud passing, for a day with nothing planned in the month view.
+    static let freeDay: InkScene = {
+        var path = Path()
+        // The ground.
+        path.move(to: CGPoint(x: 40, y: 218))
+        path.addCurve(to: CGPoint(x: 286, y: 217), control1: CGPoint(x: 120, y: 216), control2: CGPoint(x: 214, y: 219))
+        // The saucer.
+        path.move(to: CGPoint(x: 112, y: 206))
+        path.addCurve(to: CGPoint(x: 226, y: 206), control1: CGPoint(x: 140, y: 214), control2: CGPoint(x: 198, y: 214))
+        // The cup: its rim, its sides narrowing to the foot, and the handle.
+        path.addEllipse(in: CGRect(x: 124, y: 132, width: 90, height: 18))
+        path.move(to: CGPoint(x: 124, y: 141))
+        path.addCurve(to: CGPoint(x: 150, y: 202), control1: CGPoint(x: 125, y: 172), control2: CGPoint(x: 134, y: 196))
+        path.addLine(to: CGPoint(x: 188, y: 202))
+        path.addCurve(to: CGPoint(x: 214, y: 141), control1: CGPoint(x: 204, y: 196), control2: CGPoint(x: 213, y: 172))
+        path.move(to: CGPoint(x: 212, y: 156))
+        path.addCurve(to: CGPoint(x: 236, y: 166), control1: CGPoint(x: 230, y: 150), control2: CGPoint(x: 240, y: 156))
+        path.addCurve(to: CGPoint(x: 206, y: 184), control1: CGPoint(x: 232, y: 178), control2: CGPoint(x: 220, y: 184))
+        // Steam, in two loose curls.
+        path.move(to: CGPoint(x: 156, y: 122))
+        path.addCurve(to: CGPoint(x: 160, y: 92), control1: CGPoint(x: 146, y: 110), control2: CGPoint(x: 170, y: 104))
+        path.addCurve(to: CGPoint(x: 162, y: 66), control1: CGPoint(x: 152, y: 82), control2: CGPoint(x: 168, y: 74))
+        path.move(to: CGPoint(x: 182, y: 120))
+        path.addCurve(to: CGPoint(x: 186, y: 96), control1: CGPoint(x: 174, y: 110), control2: CGPoint(x: 194, y: 104))
+        // The pot and its sprig.
+        path.move(to: CGPoint(x: 58, y: 182))
+        path.addLine(to: CGPoint(x: 92, y: 182))
+        path.addLine(to: CGPoint(x: 87, y: 214))
+        path.addLine(to: CGPoint(x: 63, y: 214))
+        path.closeSubpath()
+        path.move(to: CGPoint(x: 75, y: 182))
+        path.addCurve(to: CGPoint(x: 78, y: 132), control1: CGPoint(x: 73, y: 164), control2: CGPoint(x: 73, y: 146))
+        path.move(to: CGPoint(x: 75, y: 164))
+        path.addCurve(to: CGPoint(x: 54, y: 146), control1: CGPoint(x: 63, y: 163), control2: CGPoint(x: 54, y: 156))
+        path.addCurve(to: CGPoint(x: 75, y: 164), control1: CGPoint(x: 66, y: 146), control2: CGPoint(x: 75, y: 154))
+        path.closeSubpath()
+        path.move(to: CGPoint(x: 76, y: 150))
+        path.addCurve(to: CGPoint(x: 96, y: 128), control1: CGPoint(x: 90, y: 148), control2: CGPoint(x: 98, y: 138))
+        path.addCurve(to: CGPoint(x: 76, y: 150), control1: CGPoint(x: 86, y: 129), control2: CGPoint(x: 76, y: 140))
+        path.closeSubpath()
+        // A cloud passing, top right.
+        path.move(to: CGPoint(x: 236, y: 78))
+        path.addCurve(to: CGPoint(x: 252, y: 62), control1: CGPoint(x: 234, y: 68), control2: CGPoint(x: 242, y: 60))
+        path.addCurve(to: CGPoint(x: 280, y: 64), control1: CGPoint(x: 258, y: 50), control2: CGPoint(x: 276, y: 52))
+        path.addCurve(to: CGPoint(x: 282, y: 80), control1: CGPoint(x: 290, y: 66), control2: CGPoint(x: 292, y: 78))
+        path.addLine(to: CGPoint(x: 236, y: 80))
+        // Specks.
+        path.move(to: CGPoint(x: 252, y: 128))
+        path.addLine(to: CGPoint(x: 252, y: 140))
+        path.move(to: CGPoint(x: 246, y: 134))
+        path.addLine(to: CGPoint(x: 258, y: 134))
+        var dots = Path()
+        dots.addEllipse(in: CGRect(x: 106, y: 86, width: 6, height: 6))
+
+        let wobble: [CGFloat] = [0.06, -0.07, 0.1, -0.04, 0.05, 0.08, -0.06, 0.03, -0.08, 0.04]
+        let calm: [CGFloat] = [-0.05, 0.05, -0.03, 0.07, -0.06, 0.03, 0.06, -0.04, 0.02, -0.05]
+        return InkScene(
+            grid: CGSize(width: 320, height: 240),
+            ground: 218,
+            patches: [
+                Patch(paint: .peach,
+                      base: inkBlob(CGPoint(x: 170, y: 172), 46, 30, wobble),
+                      inner: inkBlob(CGPoint(x: 166, y: 168), 26, 16, calm)),
+                Patch(paint: .sage,
+                      base: inkBlob(CGPoint(x: 76, y: 152), 22, 26, calm),
+                      inner: inkBlob(CGPoint(x: 78, y: 148), 11, 13, wobble)),
+                Patch(paint: .sky,
+                      base: inkBlob(CGPoint(x: 262, y: 70), 30, 15, wobble),
+                      inner: inkBlob(CGPoint(x: 260, y: 68), 15, 8, calm)),
+            ],
+            lines: path,
+            dots: dots
+        )
+    }()
+}

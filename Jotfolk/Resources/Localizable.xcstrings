@@ -591,6 +591,26 @@
         }
       }
     },
+    "Check the spelling or try a new search.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa cómo está escrito o prueba otra búsqueda."
+          }
+        }
+      }
+    },
+    "No Results for “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin resultados para “%@”"
+          }
+        }
+      }
+    },
     "No results": {
       "localizations": {
         "es": {
@@ -12449,6 +12469,36 @@
         }
       }
     },
+    "Hide Done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar hechas"
+          }
+        }
+      }
+    },
+    "Overdue to Today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vencidas a hoy"
+          }
+        }
+      }
+    },
+    "Show Done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver hechas"
+          }
+        }
+      }
+    },
     "Show Completed": {
       "localizations": {
         "es": {
@@ -16527,6 +16577,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir chat"
+          }
+        }
+      }
+    },
+    "Show less": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver menos"
+          }
+        }
+      }
+    },
+    "Show more": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver más"
           }
         }
       }

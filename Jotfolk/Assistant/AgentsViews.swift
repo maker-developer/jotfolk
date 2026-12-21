@@ -741,6 +741,11 @@ private struct AgentIntro: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .padding(.horizontal, Theme.Space.xl)
+            // Never run yet: it dozes until it's told what to do.
+            if run == nil {
+                InkSceneDrawIn(scene: .sleepingBot, width: 170, accent: .zzz, delay: 0.3)
+                    .padding(.top, Theme.Space.s)
+            }
         }
         .frame(maxWidth: .infinity)
     }

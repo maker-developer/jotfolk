@@ -348,19 +348,23 @@ struct CalendarView: View {
 
     /// New tasks, everything late brought to today, and whether done tasks stay in the list.
     private func menu(overdue: [Item]) -> some View {
+        // Plain buttons with short words: a toggle would make the menu keep a column for its
+        // check mark, pushing every row to the middle, and long words break in two.
         Menu {
-            Section {
-                Button { newTask = .todo(withReminder: false) } label: { Label("New Task", glyph: .checkCircle) }
-                Button { newTask = .todo(withReminder: true) } label: { Label("New Reminder", glyph: .bellClassic) }
+            Section("Add") {
+                Button { newTask = .todo(withReminder: false) } label: { Label("Task", glyph: .checkCircle) }
+                Button { newTask = .todo(withReminder: true) } label: { Label("Reminder", glyph: .bellClassic) }
             }
             if !overdue.isEmpty {
                 Section {
-                    Button { moveToToday(overdue) } label: { Label("Move Overdue to Today", glyph: .sun) }
+                    Button { moveToToday(overdue) } label: { Label("Overdue to Today", glyph: .sun) }
                 }
             }
             Section {
-                Toggle(isOn: $showsDone.animation(Theme.Motion.standard)) {
-                    Label("Show Completed", glyph: .eye)
+                Button {
+                    withAnimation(Theme.Motion.standard) { showsDone.toggle() }
+                } label: {
+                    Label(showsDone ? "Hide Done" : "Show Done", glyph: .eye)
                 }
             }
         } label: {

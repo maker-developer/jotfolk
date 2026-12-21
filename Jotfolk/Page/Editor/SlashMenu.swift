@@ -186,11 +186,15 @@ struct SlashMenu: View {
         let commands = SlashCommand.matching(request.query)
         VStack(spacing: 0) {
             if commands.isEmpty {
-                Text("No results")
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(Theme.Space.m)
+                HStack(spacing: Theme.Space.s) {
+                    InkSceneDrawIn(scene: .noResults, width: 64)
+                    Text("No results")
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.graphite)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Theme.Space.s)
+                .padding(.vertical, Theme.Space.xs)
             } else {
                 ScrollView {
                     VStack(spacing: 0) {

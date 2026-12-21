@@ -406,20 +406,20 @@ private struct AppTabs: View {
                     .accessibilityLabel(Text("Home"))
             }
 
-            Tab(value: AppTab.calendar) {
-                NavigationStack(path: $appModel.calendarPath) {
-                    CalendarView().withRoutes()
-                }
-            } label: {
-                OutlineTabLabel("Calendar", glyph: .calendar)
-            }
-
             Tab(value: AppTab.projects) {
                 NavigationStack(path: $appModel.projectsPath) {
                     SidebarView(mode: .tab).withRoutes()
                 }
             } label: {
                 OutlineTabLabel("Projects", glyph: .notebook)
+            }
+
+            Tab(value: AppTab.calendar) {
+                NavigationStack(path: $appModel.calendarPath) {
+                    CalendarView().withRoutes()
+                }
+            } label: {
+                OutlineTabLabel("Calendar", glyph: .calendar)
             }
 
             Tab(value: AppTab.jot) {

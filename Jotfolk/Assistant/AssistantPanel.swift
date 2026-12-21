@@ -1649,6 +1649,11 @@ struct AssistantPanel: View {
 // MARK: - Messages
 
 private struct MessageView: View, Equatable {
+    /// The error was that the assistant couldn't be reached at all (offline, or its service down).
+    static func isNoConnection(_ text: String) -> Bool {
+        [AssistantFailure.offline, .unavailable].contains { $0.errorDescription == text }
+    }
+
     let message: AssistantModel.Message
     var canRetry = false
     let onOpen: (UUID) -> Void
@@ -1747,6 +1752,12 @@ private struct MessageView: View, Equatable {
                             .transition(.opacity)
                     }
                 }
+            }
+            if message.isError, Self.isNoConnection(message.text) {
+                // No way through to the assistant: the unplugged cable, sparking now and then.
+                InkSceneDrawIn(scene: .unplugged, width: 150, accent: .sparks)
+                    .padding(.leading, -Theme.Space.m)
+                    .transition(.opacity)
             }
             if !message.text.isEmpty {
                 JotText(text: FollowUps.visible(message.text), isError: message.isError, isLive: message.isLive)

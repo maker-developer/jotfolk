@@ -205,21 +205,52 @@ public struct AgentCard: Identifiable, Equatable, Sendable {
         }
     }
 
+    /// A web page the card points to: a news story, an article, a video.
+    public struct Link: Equatable, Sendable {
+        public var url: URL
+        public var title: String
+        public var text: String?
+        public var source: String?
+        public var image: URL?
+
+        public init(url: URL, title: String, text: String? = nil, source: String? = nil, image: URL? = nil) {
+            self.url = url
+            self.title = title
+            self.text = text
+            self.source = source
+            self.image = image
+        }
+
+        /// The address's site without "www.", for when no source is given.
+        public var host: String {
+            let host = url.host() ?? url.absoluteString
+            return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        }
+
+        static func web(_ text: String?) -> URL? {
+            guard let text, let url = URL(string: text), let scheme = url.scheme?.lowercased(),
+                  scheme == "https" || scheme == "http", url.host() != nil else { return nil }
+            return url
+        }
+    }
+
     /// The agent's id: an agent has one card.
     public var id: UUID
     public var title: String
     public var body: String
     public var figures: [Figure]
     public var items: [Item]
+    public var links: [Link]
     public var page: UUID?
     public var updatedAt: Date?
 
-    public init(id: UUID, title: String, body: String = "", figures: [Figure] = [], items: [Item] = [], page: UUID? = nil, updatedAt: Date? = nil) {
+    public init(id: UUID, title: String, body: String = "", figures: [Figure] = [], items: [Item] = [], links: [Link] = [], page: UUID? = nil, updatedAt: Date? = nil) {
         self.id = id
         self.title = title
         self.body = body
         self.figures = figures
         self.items = items
+        self.links = links
         self.page = page
         self.updatedAt = updatedAt
     }
@@ -239,6 +270,11 @@ public struct AgentCard: Identifiable, Equatable, Sendable {
             items: (row["items"]?.arrayValue ?? []).compactMap { item in
                 guard let text = item["text"]?.stringValue else { return nil }
                 return Item(text: text, detail: item["detail"]?.stringValue, done: item["done"]?.boolValue ?? false)
+            },
+            links: (row["links"]?.arrayValue ?? []).compactMap { link in
+                guard let url = Link.web(link["url"]?.stringValue), let title = link["title"]?.stringValue, !title.isEmpty else { return nil }
+                return Link(url: url, title: title, text: link["text"]?.stringValue, source: link["source"]?.stringValue,
+                            image: Link.web(link["image"]?.stringValue))
             },
             page: row["page"]?.stringValue.flatMap(UUID.init(uuidString:)),
             updatedAt: row["updated_at"]?.stringValue.flatMap(SyncDates.date)
@@ -272,7 +308,7 @@ public enum AgentsAPI {
 
     /// The agents' cards on Home, the newest first.
     public static func cards(_ config: CloudConfig, accessToken: String) -> URLRequest {
-        select(config, accessToken: accessToken, "agent_cards", "select=agent_id,title,body,figures,items,page,updated_at&order=updated_at.desc")
+        select(config, accessToken: accessToken, "agent_cards", "select=agent_id,title,body,figures,items,links,page,updated_at&order=updated_at.desc")
     }
 
     /// Takes an agent's card off Home (until the agent sets it again).

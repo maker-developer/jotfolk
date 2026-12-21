@@ -25,13 +25,18 @@ struct ConversationsSheet: View {
         NavigationStack {
             Group {
                 if assistant.conversations.isEmpty {
-                    ContentUnavailableView {
-                        Label { Text("No conversations yet") } icon: { ChatSymbol("bubble.left.and.bubble.right", size: 44) }
-                    } description: {
-                        Text("Your conversations stay on this device.")
-                    }
+                    InkVignette(
+                        scene: .chat, width: 220,
+                        title: Text("No conversations yet"),
+                        detail: Text("Your conversations stay on this device.")
+                    )
                 } else if shown.isEmpty {
-                    ContentUnavailableView.search(text: query)
+                    InkVignette(
+                        scene: .noResults, width: 180,
+                        title: Text("No Results for “\(query)”"),
+                        detail: Text("Check the spelling or try a new search.")
+                    )
+                    .id(query)
                 } else {
                     List {
                         ForEach(shown) { conversation in

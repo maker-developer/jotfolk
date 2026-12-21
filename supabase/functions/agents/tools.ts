@@ -30,8 +30,12 @@ export type HomeCard = {
   body: string;
   figures: { label: string; value: string; note?: string }[];
   items: { text: string; detail?: string; done?: boolean }[];
+  links: CardLink[];
   page: string | null;
 };
+
+/// Something on the web the card points to: a story, an article, a video, a product.
+export type CardLink = { url: string; title: string; text?: string; source?: string; image?: string };
 
 /// What an agent needs to make other agents and hand them work, as the same person.
 export interface AgentDesk {
@@ -113,7 +117,7 @@ export function declarations(agent: Agent): unknown[] {
       at: { type: "string", description: "HH:MM, for every day or week. Optional." },
       days: { type: "array", items: { type: "integer" }, description: "For every week: days 1 (Monday) to 7." },
     }, ["every"]),
-    fn("set_home_card", "Puts your card on the person's Home screen, replacing the one you had: what your task leaves to glance at (a short summary, a few figures, a list of what's pending or what's new), kept current each time you work. Use it whenever the result is something to check at a glance rather than a document to keep: a daily brief, a tracker, a count, a short list. It needs no page; give a page only when the full result lives in one.", {
+    fn("set_home_card", "Puts your card on the person's Home screen, replacing the one you had. Home is the person's quick daily summary: your card is your bulletin there, whatever your job is (news, a project, money, studies, tasks, prices, a topic you watch). Show what's new since last time, at a glance: a short summary, a few figures, a list, and the web pages it comes from as links (one link per story, article or thing to open; the person swipes through them inside the card and taps one to read it). Keep it current each time you work. It needs no page; give a page only when the full result lives in one.", {
       title: { type: "string", description: "A short title, like a widget's (“Hoy”, “Gastos de diciembre”)." },
       body: { type: "string", description: "One to three short sentences, light Markdown. Optional." },
       figures: {
@@ -123,6 +127,20 @@ export function declarations(agent: Agent): unknown[] {
       items: {
         type: "array", description: "Up to 8 short lines. Optional.",
         items: { type: "object", properties: { text: { type: "string" }, detail: { type: "string", description: "A word or two on the right, like a day or an amount. Optional." }, done: { type: "boolean" } }, required: ["text"] },
+      },
+      links: {
+        type: "array", description: "Up to 10 web pages, the most important first, each shown as a preview with its picture. Use them for anything that has its own page on the web (each news story, article, video, listing), instead of putting addresses in body or items. Optional.",
+        items: {
+          type: "object",
+          properties: {
+            url: { type: "string", description: "The page's full address, as you found it (https://…)." },
+            title: { type: "string", description: "Its headline, in the person's language." },
+            text: { type: "string", description: "One or two sentences on what it says and why it matters. Optional." },
+            source: { type: "string", description: "Who published it, like \u201cEl País\u201d. Optional." },
+            image: { type: "string", description: "The address of its main picture, when you have one. Optional: the app finds it otherwise." },
+          },
+          required: ["url", "title"],
+        },
       },
       page: { type: "string", description: "The id of a page the card opens. Optional." },
     }, ["title"]),
@@ -428,7 +446,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       }
       await store.saveCard(agent, run, card);
       step.subject = card.title;
-      step.detail = JSON.stringify({ figures: card.figures.length, items: card.items.length });
+      step.detail = JSON.stringify({ figures: card.figures.length, items: card.items.length, links: card.links.length });
       return { ok: true, note: "Your card is on the person's Home now. Set it again on later runs to keep it current." };
     }
     case "clear_home_card": {
@@ -540,10 +558,30 @@ export function homeCard(args: Record<string, unknown>): HomeCard {
     const detail = text(i.detail, 30);
     return { text: text(i.text, 140), ...(detail ? { detail } : {}), ...(i.done === true ? { done: true } : {}) };
   }).filter((i) => i.text);
+  const links = list(args.links, 10).map((l) => {
+    const url = cardAddress(l.url);
+    const linkTitle = text(l.title, 160);
+    if (!url || !linkTitle) return null;
+    const about = text(l.text, 400);
+    const source = text(l.source, 40);
+    const image = cardAddress(l.image);
+    return { url, title: linkTitle, ...(about ? { text: about } : {}), ...(source ? { source } : {}), ...(image ? { image } : {}) };
+  }).filter((l): l is CardLink => l !== null);
   const body = String(args.body ?? "").trim().slice(0, 1200);
-  if (!body && !figures.length && !items.length) throw new Error("Give the card something to show: body, figures or items.");
+  if (!body && !figures.length && !items.length && !links.length) throw new Error("Give the card something to show: body, figures, items or links.");
   const page = args.page == null || args.page === "" ? null : pageID(args.page);
-  return { title: cardTitle, body, figures, items, page };
+  return { title: cardTitle, body, figures, items, links, page };
+}
+
+/// An address on the open web as text, or "" when it isn't one.
+function cardAddress(value: unknown): string {
+  const raw = String(value ?? "").trim();
+  if (!raw || raw.length > 2000) return "";
+  try {
+    return webAddress(raw).toString();
+  } catch {
+    return "";
+  }
 }
 
 function deskOf(store: Store): AgentDesk {

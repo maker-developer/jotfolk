@@ -14,8 +14,8 @@ enum SidebarItem: Hashable {
 /// open tab.
 enum AppTab: Hashable {
     case home
-    case calendar
     case projects
+    case calendar
     case jot
     case create
 }
