@@ -73,6 +73,10 @@ enum PageExport {
             guard let data = block.asset?.data, !data.isEmpty else { return nil }
             return (data, PageExporter.mime(of: data))
         case .canvas:
+            #if os(iOS)
+            // With notes, shapes or photos on it, the whole board.
+            if !block.board.items.isEmpty { return BoardPicture.image(of: block, dark: false, longest: 2400)?.pngData().map { ($0, "image/png") } }
+            #endif
             guard let stored = block.canvas?.drawing, let drawing = try? PKDrawing(data: stored),
                   !drawing.strokes.isEmpty else { return nil }
             let bounds = drawing.bounds.insetBy(dx: -16, dy: -16)

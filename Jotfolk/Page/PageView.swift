@@ -30,6 +30,10 @@ struct PageView: View {
     @State private var sheetRequest: SheetRequest?
     /// And of the database.
     @State private var databaseRequest: DatabaseRequest?
+    #if os(iOS)
+    /// And of the drawing.
+    @State private var boardRequest: BoardRequest?
+    #endif
     @State private var isRenaming = false
     @State private var newTitle = ""
     @State private var isSavingTemplate = false
@@ -70,8 +74,20 @@ struct PageView: View {
         return first
     }
 
-    /// A spreadsheet or a database: it takes the whole screen, and is named from the bar.
-    private var isWhole: Bool { page.kind == .database || spreadsheet != nil }
+    /// The drawing that is all this page holds, shown whole too. (The Mac shows drawings in
+    /// their page: it doesn't draw.)
+    private var wholeDrawing: Block? {
+        #if os(iOS)
+        guard page.kind == .document, page.coverAssetUUID == nil, let first = editor.blocks.first, first.type == .canvas, first.canvas != nil,
+              editor.isOnlyContent(first), page.visibleChildren.isEmpty else { return nil }
+        return first
+        #else
+        return nil
+        #endif
+    }
+
+    /// A spreadsheet, a database or a drawing: it takes the whole screen, and is named from the bar.
+    private var isWhole: Bool { page.kind == .database || spreadsheet != nil || wholeDrawing != nil }
 
     var body: some View {
         let spreadsheet = spreadsheet
@@ -80,6 +96,11 @@ struct PageView: View {
             if let spreadsheet {
                 SheetScreen(block: spreadsheet, editor: editor, canEdit: canEdit, request: $sheetRequest)
                     .id(spreadsheet.uuid)
+            } else if let wholeDrawing {
+                #if os(iOS)
+                BoardScreen(block: wholeDrawing, editor: editor, canEdit: canEdit, request: $boardRequest)
+                    .id(wholeDrawing.uuid)
+                #endif
             } else if page.kind == .database, let database = page.database {
                 DatabaseScreen(page: page, database: database, canEdit: canEdit, request: $databaseRequest)
                     .id(database.uuid)
@@ -700,6 +721,7 @@ struct PageView: View {
 
     private var barTitle: String {
         guard page.title.isEmpty, isWhole else { return page.displayTitle }
+        if wholeDrawing != nil { return String(localized: "New Drawing") }
         return page.kind == .database ? String(localized: "New Database") : String(localized: "New Spreadsheet")
     }
 
@@ -766,6 +788,71 @@ struct PageView: View {
             }
         }
     }
+
+    #if os(iOS)
+    /// What a drawing offers: its paper, and ways to take it elsewhere.
+    @ViewBuilder
+    private func drawingMenu(_ block: Block) -> some View {
+        Button { boardRequest = .fit } label: { Label("Show Everything", glyph: .maximize) }
+        if canEdit {
+            Button { boardRequest = .selectAll } label: { Label("Select All", glyph: .lasso) }
+            Menu {
+                PaperMenuItems(paper: block.canvas?.paper ?? .dots) { boardRequest = .paper($0) }
+                Divider()
+                ForEach(BoardTone.allCases, id: \.self) { tone in
+                    Button { boardRequest = .tone(tone) } label: {
+                        if block.board.tone == tone { Label { Text(tone.name) } icon: { Glyph.check.image } } else { Text(tone.name) }
+                    }
+                }
+            } label: { Label("Paper", glyph: .grid) }
+            Button { rename() } label: { Label("Rename", glyph: .type) }
+            Button { isPickingIcon = true } label: { Label("Change Icon", glyph: .image) }
+        }
+        Section {
+            Menu {
+                Button { exportDrawing(block, asPDF: false) } label: { Label("Image", glyph: .image) }
+                Button { exportDrawing(block, asPDF: true) } label: { Label("PDF", glyph: .fileText) }
+            } label: {
+                Label("Export", glyph: .upload)
+            }
+            Button { isSharing = true } label: { Label("Share…", glyph: .users) }
+            if isOwnPage {
+                Button { isPublishing = true } label: { Label("Publish to Web…", glyph: .globe) }
+            }
+            Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
+        }
+        if canEdit {
+            Section {
+                if !isSharedWithMeRoot {
+                    Button { repository.setFavorite(page, !page.isFavorite) } label: {
+                        Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
+                    }
+                }
+                Button { duplicatePage() } label: { Label("Duplicate", glyph: .copy) }
+                Button { isShowingHistory = true } label: { Label("Page History", glyph: .clock) }
+                if !isSharedWithMeRoot {
+                    Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
+                    Button(role: .destructive) {
+                        appModel.leave(pageIDs: page.subtreeIDs)
+                        Sounds.delete()
+                        repository.trash(page)
+                    } label: { Label("Move to Trash", glyph: .trash) }
+                }
+            }
+        }
+    }
+
+    /// All of the drawing as one file, whatever part of it is on screen.
+    private func exportDrawing(_ block: Block, asPDF: Bool) {
+        guard let data = asPDF ? BoardPicture.pdf(of: block) : BoardPicture.image(of: block, dark: false, longest: 4096)?.pngData() else { return }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Export-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = page.title.isEmpty ? String(localized: "Drawing") : page.title.map { "/:\\".contains($0) ? "-" : String($0) }.joined()
+        let url = folder.appendingPathComponent("\(name.prefix(80)).\(asPDF ? "pdf" : "png")")
+        guard (try? data.write(to: url)) != nil else { return }
+        exported = ExportedFile(url: url)
+    }
+    #endif
 
     /// What a database offers: its tools are on the screen itself.
     @ViewBuilder
@@ -882,7 +969,11 @@ struct PageView: View {
         #endif
         ToolbarItemGroup(placement: .primaryAction) {
             Menu {
-                if let spreadsheet { sheetMenu(spreadsheet) } else if page.kind == .database, let database = page.database { databaseMenu(database) } else {
+                if let spreadsheet { sheetMenu(spreadsheet) } else if let wholeDrawing {
+                    #if os(iOS)
+                    drawingMenu(wholeDrawing)
+                    #endif
+                } else if page.kind == .database, let database = page.database { databaseMenu(database) } else {
                 Button { isSharing = true } label: { Label("Share…", glyph: .users) }
                 if isOwnPage {
                     Button { isPublishing = true } label: { Label("Publish to Web…", glyph: .globe) }

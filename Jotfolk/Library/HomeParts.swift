@@ -187,6 +187,11 @@ struct HomePageThumb: View {
                 PageGlyph(page: page, size: 30, weight: GlyphStroke.weight)
                     .foregroundStyle(Theme.graphite.opacity(0.35))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let drawing = HomeMiniature.drawing(page) {
+                #if os(iOS)
+                // All of it, on its own paper from edge to edge.
+                BoardThumbnail(block: drawing)
+                #endif
             } else {
                 HomeMiniature(page: page)
                     .frame(width: large.width, height: large.height, alignment: .topLeading)
@@ -226,6 +231,18 @@ private struct HomeMiniature: View {
                 true
             }
         }
+    }
+
+    /// The drawing that is all a page holds.
+    static func drawing(_ page: Page) -> Block? {
+        #if os(iOS)
+        let blocks = (page.blocks ?? []).filter { $0.type != .paragraph || !$0.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard blocks.count == 1, let first = blocks.first, first.type == .canvas,
+              first.canvas?.drawing.isEmpty == false || !first.board.items.isEmpty else { return nil }
+        return first
+        #else
+        return nil
+        #endif
     }
 
     var body: some View {
@@ -344,6 +361,13 @@ private struct HomeMiniature: View {
                 .background(Theme.paper, in: .rect(cornerRadius: 10, style: .continuous))
         case .divider:
             Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 4)
+        #if os(iOS)
+        case .canvas where block.canvas?.drawing.isEmpty == false || !block.board.items.isEmpty:
+            BoardThumbnail(block: block, fills: true)
+                .frame(height: 150)
+                .frame(maxWidth: .infinity)
+                .clipShape(.rect(cornerRadius: 10, style: .continuous))
+        #endif
         case .image, .canvas, .pdf, .table, .databaseEmbed:
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(Theme.paper)

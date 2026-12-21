@@ -732,6 +732,12 @@ final class PageEditor {
         }
     }
 
+    /// Stores what lies on a drawing besides its ink. The board has its own undo.
+    func saveBoard(_ board: Board, in block: Block) {
+        guard let repository else { return }
+        withoutUndo { repository.setBoard(block, board) }
+    }
+
     func setHeight(_ height: Double, of canvas: PageCanvas) {
         guard let repository else { return }
         withoutUndo { repository.setHeight(canvas, height) }

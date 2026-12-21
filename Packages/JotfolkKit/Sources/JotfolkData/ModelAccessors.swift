@@ -149,6 +149,16 @@ extension Block {
         }
     }
 
+    /// What lies on a `.canvas` block besides its ink.
+    public var board: Board {
+        get { payloadValue.board ?? Board() }
+        set {
+            var value = payloadValue
+            value.board = newValue.isEmpty ? nil : newValue
+            payloadValue = value
+        }
+    }
+
     public var table: TableContent {
         get { payloadValue.table ?? .empty() }
         set {
@@ -204,6 +214,7 @@ extension Block {
         var lang: String?
         var table: TableContent?
         var sheet: Workbook?
+        var board: Board?
         var bookmark: Bookmark?
         var toggle: Bool?
         var view: String?
@@ -211,7 +222,7 @@ extension Block {
         var syncConflict: ConflictMark?
 
         enum CodingKeys: String, CodingKey {
-            case page, due, remind, alarm, lang, table, sheet, bookmark, toggle, view, syncConflict
+            case page, due, remind, alarm, lang, table, sheet, board, bookmark, toggle, view, syncConflict
             case repeatRule = "repeat"
         }
     }

@@ -222,6 +222,13 @@ struct RootView: View {
                 repository.insertSheet(in: page, after: nil, sheetName: String(localized: "Sheet 1"))
                 appModel.open(page)
             }
+            // `-boardNew`: an empty drawing, as Create makes it. `-boardState …` goes with it.
+            if arguments.contains("-boardNew") {
+                let repository = PageRepository(context: modelContext)
+                let page = repository.createPage(icon: Glyph.penNib.rawValue)
+                repository.insertCanvas(in: page, after: nil)
+                appModel.open(page)
+            }
             // `-dbNew`: an empty database, as Create makes it. `-dbState …` goes with it.
             if arguments.contains("-dbNew") {
                 appModel.open(PageRepository(context: modelContext).createDatabase(parent: nil, names: .localized))
@@ -384,8 +391,11 @@ private struct AppSplitView: View {
                 }
             }
             .inspector(isPresented: $appModel.isAssistantPresented) {
-                AssistantDrawerHost {
-                    AssistantPanel(pageID: appModel.visiblePageID)
+                // Only while it's open: closed, its search field would show up over the page.
+                Group {
+                    if appModel.isAssistantPresented { AssistantDrawerHost {
+                        AssistantPanel(pageID: appModel.visiblePageID)
+                    } }
                 }
                 .inspectorColumnWidth(min: 300, ideal: 360, max: 480)
             }

@@ -20,7 +20,8 @@ extension PageRepository {
                 drawing: block.canvas?.drawing,
                 canvasHeight: block.canvas?.height,
                 paper: block.canvas?.paperRaw,
-                asset: block.asset?.uuid
+                asset: block.asset?.uuid,
+                pictures: block.canvas?.thumbnail
             )
         }
         return PageSnapshot(date: date, title: page.title, icon: page.icon, items: items)
@@ -81,6 +82,12 @@ extension PageRepository {
             }
             if let height = item.canvasHeight { canvas.height = height }
             if let paper = item.paper { canvas.paperRaw = paper }
+            // Photos added since stay: other versions may still show them.
+            if let pictures = item.pictures, canvas.thumbnail != pictures {
+                let old = PageCanvas()
+                old.thumbnail = pictures
+                canvas.pictures = canvas.pictures.merging(old.pictures) { mine, _ in mine }
+            }
             canvas.updatedAt = .now
         }
         if let id = item.asset, block.asset?.uuid != id {

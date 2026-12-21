@@ -201,6 +201,10 @@ public struct PageRepository {
         if blocks.count == 1, blocks[0].type == .sheet {
             return blocks[0].plainText.isEmpty && blocks[0].workbook.sheets.allSatisfy { $0.cells.isEmpty && $0.charts.isEmpty }
         }
+        // And so is a new drawing with nothing on it.
+        if page.icon == "pen-nib", blocks.count == 1, blocks[0].type == .canvas, let canvas = blocks[0].canvas {
+            return canvas.drawing.isEmpty && blocks[0].board.items.isEmpty
+        }
         guard page.icon == nil else { return false }
         return blocks.count <= 1 && blocks.allSatisfy {
             $0.type == .paragraph && $0.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
