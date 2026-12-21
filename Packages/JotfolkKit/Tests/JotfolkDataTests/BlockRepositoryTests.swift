@@ -34,6 +34,17 @@ struct BlockRepositoryTests {
         #expect(page.orderedBlocks.isEmpty)
     }
 
+    @Test func aSpreadsheetLeftEmptyIsBlank() {
+        let made = repository.createPage(icon: "spreadsheet")
+        let block = repository.insertSheet(in: made, after: nil)
+        #expect(repository.isBlank(made))
+        var book = block.workbook
+        book.sheets[0][CellAddress(column: 0, row: 0)].input = "=1+1"
+        repository.setWorkbook(block, book)
+        #expect(!repository.isBlank(made))
+        #expect(!repository.isBlank(repository.createPage(icon: "star")))
+    }
+
     @Test func pdfsKeepHandwritingPerPage() throws {
         let block = repository.insertPDF(in: page, after: nil, data: Data([0x25]), filename: "Tema 4.pdf", pageCount: 3)
         let asset = try #require(block.asset)

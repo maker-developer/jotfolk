@@ -26,6 +26,12 @@ struct PageView: View {
     @State private var isShowingHistory = false
     @State private var isSharing = false
     @State private var isPublishing = false
+    /// What the menu asks of the spreadsheet on screen.
+    @State private var sheetRequest: SheetRequest?
+    /// And of the database.
+    @State private var databaseRequest: DatabaseRequest?
+    @State private var isRenaming = false
+    @State private var newTitle = ""
     @State private var isSavingTemplate = false
     @State private var templateName = ""
     /// A PDF or Markdown file of this page, ready to share.
@@ -57,12 +63,33 @@ struct PageView: View {
     /// The top of a page someone else shared with this account.
     private var isSharedWithMeRoot: Bool { share.map { !$0.isMine && $0.rootPage == page.uuid } ?? false }
 
+    /// The spreadsheet that is all this page holds: it's shown whole, with no page around it.
+    private var spreadsheet: Block? {
+        guard page.kind == .document, page.coverAssetUUID == nil, let first = editor.blocks.first, first.type == .sheet,
+              editor.isOnlyContent(first), page.visibleChildren.isEmpty else { return nil }
+        return first
+    }
+
+    /// A spreadsheet or a database: it takes the whole screen, and is named from the bar.
+    private var isWhole: Bool { page.kind == .database || spreadsheet != nil }
+
     var body: some View {
+        let spreadsheet = spreadsheet
         ScrollViewReader { proxy in
-        ScrollView {
-            scrollContent
+        Group {
+            if let spreadsheet {
+                SheetScreen(block: spreadsheet, editor: editor, canEdit: canEdit, request: $sheetRequest)
+                    .id(spreadsheet.uuid)
+            } else if page.kind == .database, let database = page.database {
+                DatabaseScreen(page: page, database: database, canEdit: canEdit, request: $databaseRequest)
+                    .id(database.uuid)
+            } else {
+                ScrollView {
+                    scrollContent
+                }
+                .pullToSync()
+            }
         }
-        .pullToSync()
         .onAppear {
             if appModel.pendingCommentsPageID == page.uuid {
                 appModel.pendingCommentsPageID = nil
@@ -147,7 +174,7 @@ struct PageView: View {
             Group {
                 if editor.isSelecting {
                     SelectionBar(editor: editor)
-                } else {
+                } else if !isWhole {
                     EditorToolbar(editor: editor)
                 }
             }
@@ -195,6 +222,11 @@ struct PageView: View {
         .sheet(item: $editor.commentRequest) { request in
             CommentsSheet(page: page, start: request)
         }
+        .alert("Rename", isPresented: $isRenaming) {
+            TextField("Name", text: $newTitle)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") { repository.rename(page, to: newTitle.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        }
         .alert("Save as Template", isPresented: $isSavingTemplate) {
             TextField("Name", text: $templateName)
             Button("Cancel", role: .cancel) {}
@@ -217,7 +249,7 @@ struct PageView: View {
             showHistory: { isShowingHistory = true }
         ) : nil)
         .onAppear {
-            if page.title.isEmpty { isTitleFocused = true }
+            if page.title.isEmpty, !isWhole { isTitleFocused = true }
         }
         .task(id: page.uuid) {
             backlinks = repository.backlinks(to: page)
@@ -292,15 +324,10 @@ struct PageView: View {
                 RowProperties(row: page, database: database)
                     .padding(.top, Theme.Space.l)
             }
-            if page.kind == .database {
-                DatabaseView(page: page)
-                    .padding(.top, Theme.Space.xl)
-            } else {
-                content(place)
-                    .codeFileSheet(place.isCode)
-                    .padding(.top, place.fileMode != nil ? Theme.Space.s : (place.isFolder ? Theme.Space.l : Theme.Space.xl))
-                    .jfArrival(3, rise: 12, blur: false)
-            }
+            content(place)
+                .codeFileSheet(place.isCode)
+                .padding(.top, place.fileMode != nil ? Theme.Space.s : (place.isFolder ? Theme.Space.l : Theme.Space.xl))
+                .jfArrival(3, rise: 12, blur: false)
             // A project's files are its panel; a file has no subpages.
             if page.kind == .document, !place.isFolder, place.fileMode == nil {
                 subpages
@@ -418,7 +445,7 @@ struct PageView: View {
     }
 
     /// A cover of its own, drawn edge to edge from the top of the screen.
-    private var hasCover: Bool { page.coverAssetUUID != nil }
+    private var hasCover: Bool { page.coverAssetUUID != nil && page.kind != .database }
 
     /// How much taller the cover is than its own height: the part under the status bar and
     /// the bar, so what shows below them stays the same.
@@ -671,6 +698,154 @@ struct PageView: View {
         appModel.open(copy)
     }
 
+    private var barTitle: String {
+        guard page.title.isEmpty, isWhole else { return page.displayTitle }
+        return page.kind == .database ? String(localized: "New Database") : String(localized: "New Spreadsheet")
+    }
+
+    private func rename() {
+        newTitle = page.title
+        isRenaming = true
+    }
+
+    /// What a spreadsheet offers: nothing about blocks, covers or subpages.
+    @ViewBuilder
+    private func sheetMenu(_ sheet: Block) -> some View {
+        Button { sheetRequest = .find } label: { Label("Find in Sheet", glyph: .searchSoft) }
+        if canEdit {
+            Button { rename() } label: { Label("Rename", glyph: .type) }
+            Button { isPickingIcon = true } label: { Label("Change Icon", glyph: .image) }
+        }
+        Section {
+            if canEdit {
+                Button { sheetRequest = .importFile } label: { Label("Import Excel or CSV…", glyph: .filePlus) }
+            }
+            Menu {
+                Button { exportSheet(sheet, as: "xlsx") } label: { Label("Excel", glyph: .spreadsheet) }
+                Button { exportSheet(sheet, as: "csv") } label: { Label("CSV", glyph: .table) }
+                Button { export(.pdf) } label: { Label("PDF", glyph: .fileText) }
+                Button { export(.markdown) } label: { Label("Markdown", glyph: .code) }
+            } label: {
+                Label("Export", glyph: .upload)
+            }
+            let sheets = sheet.workbook.sheets
+            if sheets.count == 1 {
+                Button { makeDatabase(from: sheet, sheet: 0) } label: { Label("Make a Database", glyph: .layoutList) }
+            } else {
+                Menu {
+                    ForEach(sheets.indices, id: \.self) { index in
+                        Button { makeDatabase(from: sheet, sheet: index) } label: { Text(verbatim: sheets[index].name) }
+                    }
+                } label: { Label("Make a Database", glyph: .layoutList) }
+            }
+        }
+        Section {
+            Button { isSharing = true } label: { Label("Share…", glyph: .users) }
+            if isOwnPage {
+                Button { isPublishing = true } label: { Label("Publish to Web…", glyph: .globe) }
+            }
+            Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
+        }
+        if canEdit {
+            Section {
+                if !isSharedWithMeRoot {
+                    Button { repository.setFavorite(page, !page.isFavorite) } label: {
+                        Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
+                    }
+                }
+                Button { duplicatePage() } label: { Label("Duplicate", glyph: .copy) }
+                Button { isShowingHistory = true } label: { Label("Page History", glyph: .clock) }
+                if !isSharedWithMeRoot {
+                    Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
+                    Button(role: .destructive) {
+                        appModel.leave(pageIDs: page.subtreeIDs)
+                        Sounds.delete()
+                        repository.trash(page)
+                    } label: { Label("Move to Trash", glyph: .trash) }
+                }
+            }
+        }
+    }
+
+    /// What a database offers: its tools are on the screen itself.
+    @ViewBuilder
+    private func databaseMenu(_ database: Database) -> some View {
+        Button { databaseRequest = .find } label: { Label("Find in Database", glyph: .searchSoft) }
+        if canEdit {
+            Button { rename() } label: { Label("Rename", glyph: .type) }
+            Button { isPickingIcon = true } label: { Label("Change Icon", glyph: .image) }
+        }
+        Section {
+            if canEdit {
+                Button { databaseRequest = .importFile } label: { Label("Import Excel or CSV…", glyph: .filePlus) }
+            }
+            Menu {
+                Button { exportWorkbook(workbook(of: database), as: "xlsx") } label: { Label("Excel", glyph: .spreadsheet) }
+                Button { exportWorkbook(workbook(of: database), as: "csv") } label: { Label("CSV", glyph: .table) }
+                Button { export(.pdf) } label: { Label("PDF", glyph: .fileText) }
+                Button { export(.markdown) } label: { Label("Markdown", glyph: .code) }
+            } label: {
+                Label("Export", glyph: .upload)
+            }
+            Button {
+                let copy = repository.createPage(title: page.title, icon: Glyph.spreadsheet.rawValue)
+                repository.setWorkbook(repository.insertSheet(in: copy, after: nil, sheetName: String(localized: "Sheet 1")), workbook(of: database))
+                Sounds.play(.create)
+                appModel.open(copy)
+            } label: { Label("Copy to a Spreadsheet", glyph: .spreadsheet) }
+        }
+        Section {
+            Button { isSharing = true } label: { Label("Share…", glyph: .users) }
+            if isOwnPage {
+                Button { isPublishing = true } label: { Label("Publish to Web…", glyph: .globe) }
+            }
+            Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
+        }
+        if canEdit, !isSharedWithMeRoot {
+            Section {
+                Button { repository.setFavorite(page, !page.isFavorite) } label: {
+                    Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
+                }
+                Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
+                Button(role: .destructive) {
+                    appModel.leave(pageIDs: page.subtreeIDs)
+                    Sounds.delete()
+                    repository.trash(page)
+                } label: { Label("Move to Trash", glyph: .trash) }
+            }
+        }
+    }
+
+    private func workbook(of database: Database) -> Workbook {
+        repository.workbook(of: database, titleColumn: String(localized: "Name"), sheetName: String(localized: "Sheet 1"))
+    }
+
+    /// A database with a sheet's rows, its columns typed from what's in them.
+    private func makeDatabase(from sheet: Block, sheet index: Int) {
+        let book = sheet.workbook
+        guard let plan = TableFile.plan(book, sheet: index) else { return }
+        let name = book.sheets.count > 1 ? book.sheets[index].name : page.title
+        let made = repository.createDatabase(from: plan, title: name, names: .localized)
+        Sounds.play(.create)
+        appModel.open(made)
+    }
+
+    /// The spreadsheet as a file: all its sheets for Excel, the first for CSV.
+    private func exportSheet(_ sheet: Block, as kind: String) { exportWorkbook(sheet.workbook, as: kind) }
+
+    private func exportWorkbook(_ book: Workbook, as kind: String) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Export-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = page.title.isEmpty ? barTitle : page.title.map { "/:\\".contains($0) ? "-" : String($0) }.joined()
+        let url = folder.appendingPathComponent("\(name.prefix(80)).\(kind)")
+        let data = kind == "xlsx" ? book.xlsx() : Data(book.csv(sheet: 0).utf8)
+        guard (try? data.write(to: url)) != nil else { return }
+        exported = ExportedFile(url: url)
+        #if os(macOS)
+        isSavingExport = true
+        #endif
+    }
+
     // MARK: - Toolbar
 
     @ToolbarContentBuilder
@@ -679,13 +854,16 @@ struct PageView: View {
         // The project's mark and name on glass, always there, like the assistant's name; a tap
         // on it chooses another icon.
         ToolbarItem(placement: .principal) {
-            Button { isPickingIcon = true } label: {
+            Button {
+                // A spreadsheet has no title to write in below, so its name is changed here.
+                if isWhole { rename() } else { isPickingIcon = true }
+            } label: {
                 HStack(spacing: Theme.Space.s) {
                     PageGlyph(page: page, size: 20, weight: GlyphStroke.control)
                         .foregroundStyle(Theme.ink)
                         .id(page.icon)
                         .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity))
-                    Text(verbatim: page.displayTitle)
+                    Text(verbatim: barTitle)
                         .font(.jfSecondary.weight(.semibold))
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
@@ -698,12 +876,13 @@ struct PageView: View {
             .disabled(!canEdit)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
-            .accessibilityHint(canEdit ? Text("Change Icon") : Text(verbatim: ""))
+            .accessibilityHint(canEdit ? (isWhole ? Text("Rename") : Text("Change Icon")) : Text(verbatim: ""))
         }
         .sharedBackgroundVisibility(.hidden)
         #endif
         ToolbarItemGroup(placement: .primaryAction) {
             Menu {
+                if let spreadsheet { sheetMenu(spreadsheet) } else if page.kind == .database, let database = page.database { databaseMenu(database) } else {
                 Button { isSharing = true } label: { Label("Share…", glyph: .users) }
                 if isOwnPage {
                     Button { isPublishing = true } label: { Label("Publish to Web…", glyph: .globe) }
@@ -798,6 +977,7 @@ struct PageView: View {
                     } label: {
                         Label("Move to Trash", glyph: .trash)
                     }
+                }
                 }
                 }
             } label: {

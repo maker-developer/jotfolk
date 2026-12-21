@@ -64,32 +64,58 @@ public struct CellAddress: Hashable, Comparable, Sendable, CustomStringConvertib
 /// What a person typed in a cell, and how it is drawn.
 public struct SheetCell: Codable, Hashable, Sendable {
     public enum Align: String, Codable, Sendable { case left, center, right }
-    public enum Format: String, Codable, Sendable, CaseIterable { case automatic, number, currency, percent }
+    public enum Format: String, Codable, Sendable, CaseIterable { case automatic, number, currency, percent, date }
 
     public var input: String
     public var bold: Bool
     public var italic: Bool
+    public var strike: Bool
     public var align: Align?
     public var format: Format
+    /// Decimals always shown, when chosen.
+    public var decimals: Int?
+    /// The currency of a price ("EUR"), when not the person's own.
+    public var currency: String?
+    /// The wash behind the cell and the colour of its words.
+    public var fill: OptionColor?
+    public var ink: OptionColor?
 
-    public init(input: String = "", bold: Bool = false, italic: Bool = false, align: Align? = nil, format: Format = .automatic) {
+    public init(input: String = "", bold: Bool = false, italic: Bool = false, strike: Bool = false, align: Align? = nil,
+                format: Format = .automatic, decimals: Int? = nil, currency: String? = nil, fill: OptionColor? = nil, ink: OptionColor? = nil) {
         self.input = input
         self.bold = bold
         self.italic = italic
+        self.strike = strike
         self.align = align
         self.format = format
+        self.decimals = decimals
+        self.currency = currency
+        self.fill = fill
+        self.ink = ink
     }
 
     /// Whether the cell holds nothing worth keeping.
-    public var isBlank: Bool { input.isEmpty && !bold && !italic && align == nil && format == .automatic }
+    public var isBlank: Bool { input.isEmpty && isPlain }
 
-    enum CodingKeys: String, CodingKey { case input = "v", bold = "b", italic = "i", align = "a", format = "f" }
+    /// Whether it is drawn as any new cell.
+    public var isPlain: Bool {
+        !bold && !italic && !strike && align == nil && format == .automatic && decimals == nil && currency == nil && fill == nil && ink == nil
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case input = "v", bold = "b", italic = "i", strike = "s", align = "a", format = "f", decimals = "d", currency = "m", fill = "c", ink = "t"
+    }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         input = try container.decodeIfPresent(String.self, forKey: .input) ?? ""
         bold = try container.decodeIfPresent(Bool.self, forKey: .bold) ?? false
         italic = try container.decodeIfPresent(Bool.self, forKey: .italic) ?? false
+        strike = (try? container.decodeIfPresent(Bool.self, forKey: .strike)) ?? false
+        decimals = (try? container.decodeIfPresent(Int.self, forKey: .decimals)).flatMap { $0 }.map { min(max($0, 0), 8) }
+        currency = (try? container.decodeIfPresent(String.self, forKey: .currency)) ?? nil
+        fill = (try? container.decodeIfPresent(OptionColor.self, forKey: .fill)) ?? nil
+        ink = (try? container.decodeIfPresent(OptionColor.self, forKey: .ink)) ?? nil
         align = try? container.decodeIfPresent(Align.self, forKey: .align)
         format = (try? container.decodeIfPresent(Format.self, forKey: .format)) ?? .automatic
     }
@@ -101,6 +127,11 @@ public struct SheetCell: Codable, Hashable, Sendable {
         if italic { try container.encode(true, forKey: .italic) }
         try container.encodeIfPresent(align, forKey: .align)
         if format != .automatic { try container.encode(format, forKey: .format) }
+        if strike { try container.encode(true, forKey: .strike) }
+        try container.encodeIfPresent(decimals, forKey: .decimals)
+        try container.encodeIfPresent(currency, forKey: .currency)
+        try container.encodeIfPresent(fill, forKey: .fill)
+        try container.encodeIfPresent(ink, forKey: .ink)
     }
 }
 
@@ -114,10 +145,15 @@ public struct Sheet: Codable, Hashable, Sendable, Identifiable {
     public var columns: Int
     /// Column widths in points, by column letter, where not the usual.
     public var widths: [String: Double]
+    /// Rows and columns that stay in view while the rest moves.
+    public var frozenRows = 0
+    public var frozenColumns = 0
+    public var charts: [SheetChart] = []
+    public var rules: [SheetRule] = []
 
     public static let defaultRows = 60
     public static let defaultColumns = 12
-    public static let maxRows = 2000
+    public static let maxRows = 5000
     public static let maxColumns = 100
 
     public init(id: String = UUID().uuidString, name: String, cells: [String: SheetCell] = [:],
@@ -130,7 +166,7 @@ public struct Sheet: Codable, Hashable, Sendable, Identifiable {
         self.widths = widths
     }
 
-    enum CodingKeys: String, CodingKey { case id, name, cells, rows, columns, widths }
+    enum CodingKeys: String, CodingKey { case id, name, cells, rows, columns, widths, frozenRows, frozenColumns, charts, rules }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -140,6 +176,24 @@ public struct Sheet: Codable, Hashable, Sendable, Identifiable {
         rows = min(max(try container.decodeIfPresent(Int.self, forKey: .rows) ?? Self.defaultRows, 1), Self.maxRows)
         columns = min(max(try container.decodeIfPresent(Int.self, forKey: .columns) ?? Self.defaultColumns, 1), Self.maxColumns)
         widths = try container.decodeIfPresent([String: Double].self, forKey: .widths) ?? [:]
+        frozenRows = max((try? container.decodeIfPresent(Int.self, forKey: .frozenRows)) ?? 0, 0)
+        frozenColumns = max((try? container.decodeIfPresent(Int.self, forKey: .frozenColumns)) ?? 0, 0)
+        charts = (try? container.decodeIfPresent([SheetChart].self, forKey: .charts)) ?? []
+        rules = (try? container.decodeIfPresent([SheetRule].self, forKey: .rules)) ?? []
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(cells, forKey: .cells)
+        try container.encode(rows, forKey: .rows)
+        try container.encode(columns, forKey: .columns)
+        try container.encode(widths, forKey: .widths)
+        if frozenRows > 0 { try container.encode(frozenRows, forKey: .frozenRows) }
+        if frozenColumns > 0 { try container.encode(frozenColumns, forKey: .frozenColumns) }
+        if !charts.isEmpty { try container.encode(charts, forKey: .charts) }
+        if !rules.isEmpty { try container.encode(rules, forKey: .rules) }
     }
 
     public subscript(address: CellAddress) -> SheetCell {
@@ -192,6 +246,9 @@ public struct Sheet: Codable, Hashable, Sendable, Identifiable {
             moved[CellAddress(column: address.column, row: row).description] = cell
         }
         cells = moved
+        frozenRows = Self.frozen(frozenRows, from: start, by: delta)
+        let own = name
+        moveMarks { SheetFormula.shifted($0, sheet: nil, own: own, rowsFrom: start, by: delta) }
     }
 
     private mutating func move(columnsFrom start: Int, by delta: Int) {
@@ -211,6 +268,32 @@ public struct Sheet: Codable, Hashable, Sendable, Identifiable {
         }
         cells = moved
         widths = movedWidths
+        frozenColumns = Self.frozen(frozenColumns, from: start, by: delta)
+        let own = name
+        moveMarks { SheetFormula.shifted($0, sheet: nil, own: own, columnsFrom: start, by: delta) }
+    }
+
+    /// A frozen band grows or shrinks with the lines put in or taken out of it.
+    private static func frozen(_ count: Int, from start: Int, by delta: Int) -> Int {
+        guard start < count else { return count }
+        return delta > 0 ? count + delta : count - min(count - start, -delta)
+    }
+
+    /// Charts and colour rules follow their cells; one whose cells are all gone goes too.
+    private mutating func moveMarks(_ shift: (String) -> String) {
+        func moved(_ range: SheetRange) -> SheetRange? { SheetRange(String(shift("=" + range.description).dropFirst())) }
+        charts = charts.compactMap { chart in
+            guard let range = moved(chart.range) else { return nil }
+            var chart = chart
+            chart.range = range
+            return chart
+        }
+        rules = rules.compactMap { rule in
+            guard let range = moved(rule.range) else { return nil }
+            var rule = rule
+            rule.range = range
+            return rule
+        }
     }
 }
 
@@ -397,10 +480,36 @@ public enum SheetNumber {
             text = text.replacingOccurrences(of: symbol, with: "")
             format = .currency
         }
-        text = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: "")
+        text = plainDecimal(text.trimmingCharacters(in: .whitespaces))
         guard !text.isEmpty, text.allSatisfy({ $0.isNumber || $0 == "." || $0 == "-" || $0 == "+" || $0 == "e" || $0 == "E" }),
               let value = Double(text) else { return nil }
         return (value * scale, format)
+    }
+
+    /// "1,234.5", "1.234,5" and "1,5" with a point for the decimals and nothing between the
+    /// thousands. A lone comma before exactly three digits reads as thousands ("1,234").
+    private static func plainDecimal(_ text: String) -> String {
+        guard let comma = text.lastIndex(of: ",") else {
+            return text.count(where: { $0 == "." }) > 1 ? text.replacingOccurrences(of: ".", with: "") : text
+        }
+        if let dot = text.lastIndex(of: ".") {
+            return dot > comma ? text.replacingOccurrences(of: ",", with: "")
+                : text.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".")
+        }
+        let whole = text[..<comma].filter(\.isNumber)
+        let digits = text[text.index(after: comma)...].count
+        let isDecimal = text.count(where: { $0 == "," }) == 1 && (digits != 3 || whole == "0" || whole.isEmpty)
+        return text.replacingOccurrences(of: ",", with: isDecimal ? "." : "")
+    }
+
+    /// The currency a typed price names: "€12" is EUR; "$" is the person's own when theirs
+    /// is written with it, or US dollars.
+    public static func currency(in text: String, locale: Locale = .current) -> String? {
+        if text.contains("€") { return "EUR" }
+        if text.contains("£") { return "GBP" }
+        if text.contains("US$") { return "USD" }
+        guard text.contains("$") else { return nil }
+        return locale.currencySymbol?.contains("$") == true ? locale.currency?.identifier : "USD"
     }
 
     /// Up to ten significant digits, without trailing zeros: "3", "0.25", "1234.5".
@@ -417,17 +526,26 @@ public enum SheetNumber {
     }
 
     /// The value drawn in its cell's format, in the person's locale.
-    public static func formatted(_ value: Double, _ format: SheetCell.Format, locale: Locale = .current) -> String {
+    public static func formatted(_ value: Double, _ format: SheetCell.Format, decimals: Int? = nil, currency: String? = nil, locale: Locale = .current) -> String {
+        let places = decimals.map { $0...$0 } ?? 0...2
         switch format {
         case .automatic:
-            return plain(value)
+            if let decimals { return value.formatted(.number.grouping(.never).precision(.fractionLength(decimals)).locale(locale)) }
+            let text = plain(value)
+            guard let mark = locale.decimalSeparator, mark != ".", !text.contains("e") else { return text }
+            return text.replacingOccurrences(of: ".", with: mark)
         case .number:
-            return value.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
+            return value.formatted(.number.precision(.fractionLength(places)).locale(locale))
         case .currency:
-            let code = locale.currency?.identifier ?? "USD"
-            return value.formatted(.currency(code: code).locale(locale))
+            let code = currency ?? locale.currency?.identifier ?? "USD"
+            let style = FloatingPointFormatStyle<Double>.Currency(code: code, locale: locale).presentation(.narrow)
+            if let decimals { return value.formatted(style.precision(.fractionLength(decimals))) }
+            return value.formatted(style)
         case .percent:
-            return value.formatted(.percent.precision(.fractionLength(0...2)).locale(locale))
+            return value.formatted(.percent.precision(.fractionLength(places)).locale(locale))
+        case .date:
+            guard abs(value) < 3_000_000 else { return plain(value) }
+            return SheetDate.shown(Int(value.rounded(.down)), locale: locale)
         }
     }
 }
@@ -455,6 +573,10 @@ public enum SheetFormula {
     static func tokens(_ text: String) throws -> [Located] {
         var out: [Located] = []
         var i = text.startIndex
+        // "1,5" is a number where a comma can't be parting a function's values: outside any
+        // brackets, or when ";" does that job.
+        let partsWithSemicolon = text.contains(";")
+        var depth = 0
         func peek(_ offset: Int = 0) -> Character? {
             guard let index = text.index(i, offsetBy: offset, limitedBy: text.endIndex), index < text.endIndex else { return nil }
             return text[index]
@@ -491,8 +613,14 @@ public enum SheetFormula {
             }
             if c.isNumber || (c == "." && (peek(1)?.isNumber ?? false)) {
                 var number = ""
-                while i < text.endIndex, text[i].isNumber || text[i] == "." {
-                    number.append(text[i])
+                while i < text.endIndex {
+                    if text[i].isNumber || text[i] == "." {
+                        number.append(text[i])
+                    } else if text[i] == ",", partsWithSemicolon || depth == 0, !number.contains("."), peek(1)?.isNumber == true {
+                        number.append(".")
+                    } else {
+                        break
+                    }
                     i = text.index(after: i)
                 }
                 if i < text.endIndex, text[i] == "e" || text[i] == "E" {
@@ -570,8 +698,12 @@ public enum SheetFormula {
                 continue
             }
             switch c {
-            case "(": out.append(Located(token: .open, range: start..<text.index(after: i)))
-            case ")": out.append(Located(token: .close, range: start..<text.index(after: i)))
+            case "(":
+                depth += 1
+                out.append(Located(token: .open, range: start..<text.index(after: i)))
+            case ")":
+                depth -= 1
+                out.append(Located(token: .close, range: start..<text.index(after: i)))
             case ",", ";": out.append(Located(token: .separator, range: start..<text.index(after: i)))
             case "<", ">":
                 let next = peek(1)
@@ -639,6 +771,7 @@ public enum SheetFormula {
             }
             let original = String(body[item.range])
             let prefix = original.lastIndex(of: "!").map { String(original[...$0]) } ?? ""
+            let pieces = original.dropFirst(prefix.count).split(separator: ":").map(String.init)
             let replacement: String
             if let to {
                 let low = CellAddress(column: min(from.column, to.column), row: min(from.row, to.row))
@@ -647,12 +780,12 @@ public enum SheetFormula {
                 if let a = move(low) ?? clampStart(low, rowsFrom: rowsFrom, columnsFrom: columnsFrom),
                    let b = move(high) ?? clampEnd(high, rowsFrom: rowsFrom, columnsFrom: columnsFrom),
                    a.row <= b.row, a.column <= b.column {
-                    replacement = prefix + "\(a):\(b)"
+                    replacement = prefix + written(a, like: pieces[0]) + ":" + written(b, like: pieces.count > 1 ? pieces[1] : pieces[0])
                 } else {
                     replacement = SheetError.reference.rawValue
                 }
             } else if let moved = move(from) {
-                replacement = prefix + moved.description
+                replacement = prefix + written(moved, like: pieces[0])
             } else {
                 replacement = SheetError.reference.rawValue
             }
@@ -684,9 +817,11 @@ public enum SheetFormula {
         guard let located = try? tokens(body) else { return input }
         var result = body
         for item in located.reversed() {
-            guard case .reference(let name?, let from, let to) = item.token,
+            guard case .reference(let name?, _, _) = item.token,
                   name.compare(old, options: .caseInsensitive) == .orderedSame else { continue }
-            result.replaceSubrange(item.range, with: quoted(new) + "!" + from.description + (to.map { ":\($0)" } ?? ""))
+            let original = String(body[item.range])
+            let cells = original.lastIndex(of: "!").map { String(original[original.index(after: $0)...]) } ?? original
+            result.replaceSubrange(item.range, with: quoted(new) + "!" + cells)
         }
         return "=" + result
     }
@@ -703,7 +838,8 @@ public final class SheetCalculator {
     public let workbook: Workbook
     private var values: [Key: SheetValue] = [:]
     private var visiting: Set<Key> = []
-    private let today: Date
+    private var formulaCells: [Int: [CellAddress]] = [:]
+    let today: Date
 
     private struct Key: Hashable {
         let sheet: Int
@@ -718,6 +854,55 @@ public final class SheetCalculator {
     public func value(sheet: Int, _ address: CellAddress) -> SheetValue {
         let key = Key(sheet: sheet, address: address)
         if let known = values[key] { return known }
+        if visiting.isEmpty { settle(key) }
+        return values[key] ?? workOut(key)
+    }
+
+    /// Works out what a formula needs before the formula itself, one at a time, so a running
+    /// total down thousands of rows never piles up calls.
+    private func settle(_ key: Key) {
+        guard isFormula(key) else { return }
+        var pending = [key]
+        var opened: Set<Key> = []
+        while let next = pending.last {
+            if values[next] != nil || opened.contains(next) {
+                pending.removeLast()
+                if values[next] == nil { _ = workOut(next) }
+                continue
+            }
+            opened.insert(next)
+            pending += needs(next).filter { values[$0] == nil && !opened.contains($0) }
+        }
+    }
+
+    private func isFormula(_ key: Key) -> Bool {
+        workbook.sheets.indices.contains(key.sheet) && workbook.sheets[key.sheet][key.address].input.hasPrefix("=")
+    }
+
+    /// The other formulas a formula reads.
+    private func needs(_ key: Key) -> [Key] {
+        guard let tokens = try? SheetFormula.tokens(String(workbook.sheets[key.sheet][key.address].input.dropFirst())) else { return [] }
+        return tokens.flatMap { located -> [Key] in
+            guard case .reference(let name, let from, let to) = located.token else { return [] }
+            guard let index = name.map({ workbook.index(ofSheetNamed: $0) }) ?? key.sheet else { return [] }
+            guard let to else {
+                let one = Key(sheet: index, address: from)
+                return isFormula(one) ? [one] : []
+            }
+            let range = SheetRange(from, to)
+            return formulas(in: index).filter(range.contains).map { Key(sheet: index, address: $0) }
+        }
+    }
+
+    private func formulas(in sheet: Int) -> [CellAddress] {
+        if let known = formulaCells[sheet] { return known }
+        let found = workbook.sheets[sheet].cells.compactMap { $0.value.input.hasPrefix("=") ? CellAddress($0.key) : nil }.sorted()
+        formulaCells[sheet] = found
+        return found
+    }
+
+    private func workOut(_ key: Key) -> SheetValue {
+        let (sheet, address) = (key.sheet, key.address)
         guard workbook.sheets.indices.contains(sheet) else { return .error(.reference) }
         let cell = workbook.sheets[sheet][address]
         let input = cell.input
@@ -746,19 +931,27 @@ public final class SheetCalculator {
     /// A formula that only adds and subtracts takes the format of the first cell it uses, so
     /// a sum of prices reads as a price, as in Excel.
     public func format(sheet: Int, _ address: CellAddress) -> SheetCell.Format {
-        format(sheet: sheet, address, depth: 0)
+        look(sheet: sheet, address, depth: 0).format
     }
 
-    private func format(sheet: Int, _ address: CellAddress, depth: Int) -> SheetCell.Format {
-        guard workbook.sheets.indices.contains(sheet) else { return .automatic }
+    /// The format, with the currency of a price.
+    private func look(sheet: Int, _ address: CellAddress, depth: Int) -> (format: SheetCell.Format, currency: String?) {
+        let plain = (format: SheetCell.Format.automatic, currency: String?.none)
+        guard workbook.sheets.indices.contains(sheet) else { return plain }
         let cell = workbook.sheets[sheet][address]
-        if cell.format != .automatic { return cell.format }
-        guard cell.input.hasPrefix("="), depth < 8 else { return SheetNumber.parse(cell.input)?.format ?? .automatic }
-        guard let tokens = try? SheetFormula.tokens(String(cell.input.dropFirst())).map(\.token) else { return .automatic }
+        if cell.format != .automatic, cell.format != .currency || cell.currency != nil { return (cell.format, cell.currency) }
+        guard cell.input.hasPrefix("="), depth < 8 else {
+            let typed = SheetNumber.parse(cell.input)?.format ?? .automatic
+            return (cell.format == .automatic ? typed : cell.format, SheetNumber.currency(in: cell.input))
+        }
+        if cell.format == .currency { return (.currency, nil) }
+        guard let tokens = try? SheetFormula.tokens(String(cell.input.dropFirst())).map(\.token) else { return plain }
+        // Counting prices doesn't give a price.
+        if case .name(let name)? = tokens.first, !SheetFunctions.keepsFormat(name) { return plain }
         for token in tokens {
             switch token {
             case .op(let op) where ["*", "/", "^", "%", "×", "÷"].contains(op):
-                return .automatic
+                return plain
             default:
                 continue
             }
@@ -766,17 +959,21 @@ public final class SheetCalculator {
         for token in tokens {
             guard case .reference(let name, let from, _) = token else { continue }
             let target = name.flatMap { workbook.index(ofSheetNamed: $0) } ?? (name == nil ? sheet : nil)
-            guard let target else { return .automatic }
-            return format(sheet: target, from, depth: depth + 1)
+            guard let target else { return plain }
+            return look(sheet: target, from, depth: depth + 1)
         }
-        return .automatic
+        return plain
     }
 
     /// What the cell shows.
     public func display(sheet: Int, _ address: CellAddress, locale: Locale = .current) -> String {
         let value = value(sheet: sheet, address)
         if case .number(let number) = value {
-            return SheetNumber.formatted(number, format(sheet: sheet, address), locale: locale)
+            let look = look(sheet: sheet, address, depth: 0)
+            return SheetNumber.formatted(number, look.format, decimals: workbook.sheets[sheet][address].decimals, currency: look.currency, locale: locale)
+        }
+        if case .text(let text) = value, workbook.sheets[sheet][address].format == .date, let day = SheetDate.parse(text) {
+            return SheetDate.shown(day, locale: locale)
         }
         if case .bool(let truth) = value {
             let spanish = locale.language.languageCode?.identifier == "es"
@@ -886,7 +1083,7 @@ private struct Parser {
         while case .op(let op) = current, op == "+" || op == "-" {
             position += 1
             let right = try multiplicative()
-            left = .value(arithmetic(left.single, right.single) { op == "+" ? $0 + $1 : $0 - $1 })
+            left = .value(days(left.single, right.single, op) ?? arithmetic(left.single, right.single) { op == "+" ? $0 + $1 : $0 - $1 })
         }
         return left
     }
@@ -961,6 +1158,21 @@ private struct Parser {
         }
     }
 
+    /// Dates add and take away days; a date less another is the days between them.
+    private func days(_ a: SheetValue, _ b: SheetValue, _ op: String) -> SheetValue? {
+        let first = SheetDate.day(a), second = SheetDate.day(b)
+        switch (first, second) {
+        case (let first?, let second?): return op == "-" ? .number(Double(first - second)) : .error(.value)
+        case (let first?, nil):
+            guard let count = b.number, abs(count) < 1_000_000 else { return nil }
+            return .text(SheetDate.iso(first + Int(op == "+" ? count : -count)))
+        case (nil, let second?):
+            guard op == "+", let count = a.number, abs(count) < 1_000_000 else { return nil }
+            return .text(SheetDate.iso(second + Int(count)))
+        default: return nil
+        }
+    }
+
     private func arithmetic(_ a: SheetValue, _ b: SheetValue, _ operation: (Double, Double) -> Double) -> SheetValue {
         if case .error = a { return a }
         if case .error = b { return b }
@@ -974,6 +1186,8 @@ private struct Parser {
         if case .error = b { return b }
         let order: ComparisonResult
         if let x = SheetFunctions.numeric(a), let y = SheetFunctions.numeric(b) {
+            order = x < y ? .orderedAscending : (x > y ? .orderedDescending : .orderedSame)
+        } else if let x = SheetDate.day(a), let y = SheetDate.day(b) {
             order = x < y ? .orderedAscending : (x > y ? .orderedDescending : .orderedSame)
         } else {
             order = a.text.compare(b.text, options: [.caseInsensitive, .diacriticInsensitive])
@@ -991,20 +1205,19 @@ private struct Parser {
 
 /// The functions formulas can call, by their English and Spanish names.
 enum SheetFunctions {
-    /// Every name a formula can call, for suggestions as it's typed.
-    static let names: [String] = [
-        "SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "IF", "IFERROR", "AND", "OR", "NOT", "ROUND", "ABS", "SQRT",
-        "POWER", "MOD", "INT", "PRODUCT", "MEDIAN", "SUMIF", "COUNTIF", "AVERAGEIF", "CONCAT", "LEN", "UPPER", "LOWER", "TRIM",
-        "LEFT", "RIGHT", "TODAY",
-    ]
+    /// Spanish names, and a few other spellings, to the name the engine knows.
+    private static let aliases: [String: String] = {
+        var out = ["CONCATENATE": "CONCAT", "INDICE": "INDEX", "RAÍZ": "SQRT", "ANO": "YEAR", "STDEV.S": "STDEV", "DESVEST.M": "STDEV"]
+        for function in SheetFunctionGuide.all where function.spanish != function.name { out[function.spanish] = function.name }
+        return out
+    }()
 
-    private static let aliases: [String: String] = [
-        "SUMA": "SUM", "PROMEDIO": "AVERAGE", "CONTAR": "COUNT", "CONTARA": "COUNTA", "SI": "IF", "SI.ERROR": "IFERROR",
-        "Y": "AND", "O": "OR", "NO": "NOT", "REDONDEAR": "ROUND", "RAIZ": "SQRT", "RAÍZ": "SQRT", "POTENCIA": "POWER",
-        "RESIDUO": "MOD", "ENTERO": "INT", "PRODUCTO": "PRODUCT", "MEDIANA": "MEDIAN", "SUMAR.SI": "SUMIF",
-        "CONTAR.SI": "COUNTIF", "PROMEDIO.SI": "AVERAGEIF", "CONCATENAR": "CONCAT", "LARGO": "LEN", "MAYUSC": "UPPER",
-        "MINUSC": "LOWER", "ESPACIOS": "TRIM", "IZQUIERDA": "LEFT", "DERECHA": "RIGHT", "HOY": "TODAY", "CONCATENATE": "CONCAT",
-    ]
+    static func known(_ name: String) -> String { aliases[name] ?? name }
+
+    /// Whether a sum, a maximum… of prices is itself a price.
+    static func keepsFormat(_ name: String) -> Bool {
+        !["COUNT", "COUNTA", "COUNTIF", "COUNTIFS", "COUNTBLANK", "LEN", "MATCH", "RANK", "SIGN", "YEAR", "MONTH", "DAY", "DAYS", "WEEKDAY", "VAR"].contains(known(name))
+    }
 
     /// A value as a number when it is one (typed numbers and results, not words).
     static func numeric(_ value: SheetValue) -> Double? {
@@ -1017,7 +1230,7 @@ enum SheetFunctions {
     }
 
     static func call(_ rawName: String, _ args: [SheetCalculator.Operand], calculator: SheetCalculator) throws -> SheetCalculator.Operand {
-        let name = aliases[rawName] ?? rawName
+        let name = known(rawName)
         func need(_ range: ClosedRange<Int>) throws {
             guard range.contains(args.count) else { throw SheetError.value }
         }
@@ -1155,7 +1368,7 @@ enum SheetFunctions {
         case "TODAY":
             return .value(calculator.todayText)
         default:
-            throw SheetError.name
+            return try more(name, args, calculator: calculator)
         }
     }
 
@@ -1177,6 +1390,14 @@ enum SheetFunctions {
             case "<>": return number != target
             default: return number == target
             }
+        }
+        if text.contains("*") {
+            let pattern = "^" + NSRegularExpression.escapedPattern(for: text).replacingOccurrences(of: "\\*", with: ".*") + "$"
+            let found = value.text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+            return op == "<>" ? !found : (op == "=" && found)
+        }
+        if op != "=", op != "<>", let day = SheetDate.day(value), let target = SheetDate.parse(text) {
+            return op == ">" ? day > target : op == "<" ? day < target : op == ">=" ? day >= target : day <= target
         }
         let same = value.text.compare(text, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
         return op == "<>" ? !same : (op == "=" && same)

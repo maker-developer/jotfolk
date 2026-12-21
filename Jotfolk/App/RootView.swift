@@ -213,6 +213,29 @@ struct RootView: View {
             }
             // `-sheetDemo`: a spreadsheet page with a month's money, formulas included, and a
             // cell chosen, for reviewing the grid, the bar and the strip.
+            // `-sheetNew`: an empty spreadsheet, as Create makes it. `-sheetState …` goes with both.
+            if arguments.contains("-sheetNew") {
+                let repository = PageRepository(context: modelContext)
+                let page = repository.createPage(icon: Glyph.spreadsheet.rawValue)
+                repository.insertSheet(in: page, after: nil, sheetName: String(localized: "Sheet 1"))
+                appModel.open(page)
+            }
+            // `-dbNew`: an empty database, as Create makes it. `-dbState …` goes with it.
+            if arguments.contains("-dbNew") {
+                appModel.open(PageRepository(context: modelContext).createDatabase(parent: nil, names: .localized))
+            }
+            // `-sheetBase`: a sheet whose formulas read a database.
+            if arguments.contains("-sheetBase"), let plan = TablePlan(rows: [["Qué", "Tipo", "Precio"], ["Pan", "Comida", "2 €"], ["Bus", "Transporte", "5 €"], ["Cena", "Comida", "20 €"], ["Metro", "Transporte", "3 €"]]) {
+                let repository = PageRepository(context: modelContext)
+                repository.createDatabase(from: plan, title: "Gastos", names: .localized)
+                let page = repository.createPage(title: "Resumen", icon: Glyph.spreadsheet.rawValue)
+                var book = Workbook.blank(sheetName: "Resumen")
+                for (row, cells) in [["Total", "=SUMA(BASE(\"Gastos\";\"Precio\"))"], ["Comida", "=SUMAR.SI(BASE(\"Gastos\";\"Tipo\");\"Comida\";BASE(\"Gastos\";\"Precio\"))"], ["Filas", "=CONTARA(BASE(\"Gastos\";\"Tipo\"))"]].enumerated() {
+                    for (column, input) in cells.enumerated() { book.sheets[0][CellAddress(column: column, row: row)] = SheetCell(input: input) }
+                }
+                repository.setWorkbook(repository.insertSheet(in: page, after: nil), book)
+                appModel.open(page)
+            }
             if arguments.contains("-sheetDemo") {
                 let repository = PageRepository(context: modelContext)
                 let page = repository.createPage(title: "Mis finanzas", icon: Glyph.spreadsheet.rawValue)
@@ -233,7 +256,10 @@ struct RootView: View {
                     }
                 }
                 repository.setWorkbook(block, book)
-                SheetBlockView.debugSelection = CellAddress(column: 1, row: 5)
+                // `-sheetInPage`: the same, among a page's words.
+                if arguments.contains("-sheetInPage") {
+                    repository.insertBlock(in: page, after: nil, text: "Lo que entra y lo que sale cada mes.")
+                }
                 appModel.open(page)
             }
             // `-codeDemo`: a page of code blocks in a few languages, one left to guess its own.

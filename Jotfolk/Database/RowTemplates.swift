@@ -12,6 +12,34 @@ extension PageRepository {
         }
         return addRow(to: database, values: values)
     }
+
+    /// What a new row needs to meet the view's filters where it can, so it doesn't vanish as
+    /// it's made.
+    func startingValues(in database: Database, view: ViewDefinition?) -> [UUID: CellValue] {
+        var values: [UUID: CellValue] = [:]
+        // With "any", one filter is enough, so none of them says what a new row must be.
+        let filters = view?.settings.filterMatch == .any ? [] : view?.settings.filters ?? []
+        for filter in filters {
+            guard let property = database.property(filter.property) else { continue }
+            switch (property.type, filter.op) {
+            case (.select, .equals), (.status, .equals), (.multiSelect, .contains):
+                if let id = filter.optionID { values[property.uuid] = CellValue(optionIDs: [id]) }
+            case (.person, .contains):
+                // "Me": the new row is the person's own, and they become one of its people.
+                if filter.optionID == People.me, let me = PeopleDirectory.shared.me {
+                    addPeople([(me.id, me.name)], to: property)
+                    values[property.uuid] = CellValue(optionIDs: [me.id])
+                } else if let id = filter.optionID {
+                    values[property.uuid] = CellValue(optionIDs: [id])
+                }
+            case (.checkbox, .checked):
+                values[property.uuid] = CellValue(bool: true)
+            default:
+                break
+            }
+        }
+        return values
+    }
 }
 
 /// The database's "New": a tap makes a row (from the view's default template, if any); the

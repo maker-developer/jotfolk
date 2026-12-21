@@ -365,11 +365,15 @@ extension PageRepository {
     /// rollups, relations, dates of the row and IDs are worked out here.
     public func value(of id: UUID, in row: Page) -> CellValue {
         if id == DatabaseField.title { return CellValue(text: row.title) }
-        if let property = row.rowOf?.property(id), property.type.isComputed || property.type == .relation {
-            var visiting: Set<String> = []
-            return computed(property, in: row, visiting: &visiting)
-        }
+        if let property = row.rowOf?.property(id) { return value(of: property, in: row) }
         return storedValue(of: id, in: row)
+    }
+
+    /// The same for a property already at hand, without looking it up: for tables of many rows.
+    public func value(of property: PropertyDefinition, in row: Page) -> CellValue {
+        guard property.type.isComputed || property.type == .relation else { return storedValue(of: property.uuid, in: row) }
+        var visiting: Set<String> = []
+        return computed(property, in: row, visiting: &visiting)
     }
 
     /// Works out a formula for a row before it's saved, for the formula editor.
@@ -379,7 +383,7 @@ extension PageRepository {
         return formula(source, in: row, database: database, visiting: &visiting)
     }
 
-    private func storedValue(of id: UUID, in row: Page) -> CellValue {
+    public func storedValue(of id: UUID, in row: Page) -> CellValue {
         guard let stored = (row.propertyValues ?? []).first(where: { $0.propertyUUID == id && !$0.isDeleted }) else {
             return CellValue()
         }
@@ -491,7 +495,7 @@ extension PageRepository {
         store(value, for: property, in: row)
     }
 
-    private func store(_ value: CellValue, for property: PropertyDefinition, in row: Page) {
+    func store(_ value: CellValue, for property: PropertyDefinition, in row: Page) {
         let stored: PropertyValue
         if let existing = (row.propertyValues ?? []).first(where: { $0.propertyUUID == property.uuid && !$0.isDeleted }) {
             stored = existing
@@ -646,29 +650,31 @@ extension PageRepository {
         func type(of id: UUID) -> PropertyType? { id == DatabaseField.title ? nil : properties[id]?.type }
         func known(_ id: UUID) -> Bool { id == DatabaseField.title || properties[id] != nil }
 
-        var shown = rows.filter { row in
-            config.passes(value: { value(of: $0, in: row) }, type: { known($0) ? .some(type(of: $0)) : nil })
+        func value(_ id: UUID, _ row: Page) -> CellValue {
+            properties[id].map { self.value(of: $0, in: row) } ?? CellValue(text: row.title)
+        }
+        let shown = config.filterCount == 0 ? rows : rows.filter { row in
+            config.passes(value: { value($0, row) }, type: { known($0) ? .some(type(of: $0)) : nil })
         }
         let sorts = config.sorts.filter { known($0.property) }
         guard !sorts.isEmpty else { return shown }
-        let position = Dictionary(rows.enumerated().map { ($1.uuid, $0) }, uniquingKeysWith: { a, _ in a })
-        shown.sort { a, b in
-            for sort in sorts {
-                let kind = type(of: sort.property)
-                let left = value(of: sort.property, in: a)
-                let right = value(of: sort.property, in: b)
+        // Each row's values are read once, not at every comparison.
+        let kinds = sorts.map { type(of: $0.property) }
+        let options = sorts.map { properties[$0.property]?.settings.options ?? [] }
+        let keyed = shown.enumerated().map { place, row in (place: place, row: row, values: sorts.map { value($0.property, row) }) }
+        return keyed.sorted { a, b in
+            for (index, sort) in sorts.enumerated() {
+                let left = a.values[index], right = b.values[index], kind = kinds[index]
                 // Blanks go last either way.
                 let leftEmpty = left.isEmpty(for: kind), rightEmpty = right.isEmpty(for: kind)
                 if leftEmpty != rightEmpty, kind != .checkbox { return rightEmpty }
-                let options = properties[sort.property]?.settings.options ?? []
-                let order = CellValue.compare(left, right, type: kind, options: options)
+                let order = CellValue.compare(left, right, type: kind, options: options[index])
                 if order != .orderedSame {
                     return sort.ascending ? order == .orderedAscending : order == .orderedDescending
                 }
             }
-            return (position[a.uuid] ?? 0) < (position[b.uuid] ?? 0)
-        }
-        return shown
+            return a.place < b.place
+        }.map(\.row)
     }
 
     /// Board columns: one per option of the grouping property, then rows without one.
@@ -677,7 +683,7 @@ extension PageRepository {
         var buckets: [String: [Page]] = [:]
         var none: [Page] = []
         for row in rows {
-            if let id = value(of: property.uuid, in: row).optionIDs.first, options.contains(where: { $0.id == id }) {
+            if let id = value(of: property, in: row).optionIDs.first, options.contains(where: { $0.id == id }) {
                 buckets[id, default: []].append(row)
             } else {
                 none.append(row)
@@ -695,7 +701,7 @@ extension PageRepository {
         let known = Set(options.map(\.id))
         var buckets: [GroupKey: [Page]] = [:]
         for row in rows {
-            var key = DatabaseGrouping.key(of: value(of: property.uuid, in: row), type: property.type, dates: dates)
+            var key = DatabaseGrouping.key(of: value(of: property, in: row), type: property.type, dates: dates)
             if case .option(let id) = key, !known.contains(id) { key = .none }
             buckets[key, default: []].append(row)
         }
@@ -708,7 +714,7 @@ extension PageRepository {
     public func calculate(_ function: RollupFunction, of id: UUID, in rows: [Page], database: Database) -> FormulaValue {
         let property = id == DatabaseField.title ? nil : database.property(id)
         if id != DatabaseField.title, property == nil { return .empty }
-        let values = rows.map { row in property == nil ? CellValue(text: row.title) : value(of: id, in: row) }
+        let values = rows.map { row in property == nil ? CellValue(text: row.title) : value(of: property!, in: row) }
         return Rollup.compute(function, values: values, type: property?.type, options: property?.settings.options ?? [])
     }
 
@@ -761,7 +767,7 @@ extension PageRepository {
         return lines.joined(separator: "\n")
     }
 
-    private func touch(_ database: Database) {
+    func touch(_ database: Database) {
         database.hostPage?.updatedAt = .now
     }
 }

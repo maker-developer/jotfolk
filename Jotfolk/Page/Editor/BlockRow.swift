@@ -49,7 +49,7 @@ struct BlockRow: View {
             case .table:
                 TableBlockView(block: block, editor: editor)
             case .sheet:
-                SheetBlockView(block: block, editor: editor, fillsPage: editor.isOnlyContent(block))
+                SheetBlockView(block: block, editor: editor)
             case .pdf:
                 PDFBlockView(block: block, editor: editor)
             case .databaseEmbed:

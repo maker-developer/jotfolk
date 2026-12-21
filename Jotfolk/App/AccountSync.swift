@@ -282,13 +282,6 @@ extension AccountSync {
     }
 }
 
-extension View {
-    /// Pull down to sync now: what changed on the account's other devices comes in.
-    func pullToSync() -> some View {
-        refreshable { await AccountSpaces.shared.current?.sync.refresh() }
-    }
-}
-
 extension SyncFailure {
     var message: String {
         switch self {
