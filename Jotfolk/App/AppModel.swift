@@ -87,6 +87,8 @@ final class AppModel {
     var composerFocusRequest = 0
     /// What + offers, before anything is made (iPhone).
     var isCreating = false
+    /// The form of a to-do, a reminder or a project, once picked there.
+    var createStep: CreateSheet.Step?
     /// The Home card the last page was opened from, so it can grow out of it (iPhone).
     var zoomSource: PageZoomSource?
     /// A code project whose history should open once its page shows.

@@ -174,12 +174,14 @@ struct RootView: View {
             // `-openTrash`: the trash.
             if arguments.contains("-openTrash") { appModel.show(.trash) }
             if arguments.contains("-drawer") { appModel.isAssistantDrawerOpen = true }
-            // `-create [todo|reminder]`: the sheet + opens, with that form open.
+            // `-create [todo|reminder|project]`: the + open, or that form.
             if let index = arguments.firstIndex(of: "-create") {
                 let next = index + 1 < arguments.count ? arguments[index + 1] : ""
-                if next == "todo" || next == "reminder" { CreateSheet.debugStep = .todo(withReminder: next == "reminder") }
-                if next == "project" { CreateSheet.debugStep = .project }
-                appModel.isCreating = true
+                switch next {
+                case "todo", "reminder": appModel.createStep = .todo(withReminder: next == "reminder")
+                case "project": appModel.createStep = .project
+                default: appModel.isCreating = true
+                }
             }
             // `-markdownDemo`: a page written as Markdown, converted three seconds later.
             if arguments.contains("-markdownDemo") {
@@ -399,17 +401,22 @@ private struct AppSplitView: View {
 /// family and weight as the chat's, in outline even when open.
 private struct AppTabs: View {
     @Environment(AppModel.self) private var appModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var homeZoom
+    @State private var showsImport = false
+    /// How far the + has turned into a × (`PlusTabIcon`).
+    @State private var turn = 0
 
     /// The + : a new page, opened on the tab in front (Home when Jot is in front).
     private var selection: Binding<AppTab> {
         Binding(get: { appModel.tab }, set: { tab in
             guard tab == .create else {
+                appModel.isCreating = false
                 appModel.tab = tab
                 return
             }
-            // + asks what to make first: a page, a to-do, a reminder, a question…
-            appModel.isCreating = true
+            // + lets out what it can make, and the × it became puts it away.
+            appModel.isCreating.toggle()
         })
     }
 
@@ -426,6 +433,8 @@ private struct AppTabs: View {
                     HomeView().withRoutes()
                 }
                 .environment(\.pageZoom, homeZoom)
+                .accessibilityHidden(appModel.isCreating)
+                .overlay { createMenu(over: .home) }
             } label: {
                 // Apple Music's house, in outline (HomeTabIcon), at the other icons' line.
                 HomeTabIcon.image(size: OutlineTabLabel.size, weight: OutlineTabLabel.size * OutlineTabLabel.stroke / 24)
@@ -436,6 +445,8 @@ private struct AppTabs: View {
                 NavigationStack(path: $appModel.projectsPath) {
                     SidebarView(mode: .tab).withRoutes()
                 }
+                .accessibilityHidden(appModel.isCreating)
+                .overlay { createMenu(over: .projects) }
             } label: {
                 OutlineTabLabel("Projects", glyph: .notebook)
             }
@@ -444,6 +455,8 @@ private struct AppTabs: View {
                 NavigationStack(path: $appModel.calendarPath) {
                     CalendarView().withRoutes()
                 }
+                .accessibilityHidden(appModel.isCreating)
+                .overlay { createMenu(over: .calendar) }
             } label: {
                 OutlineTabLabel("Calendar", glyph: .calendar)
             }
@@ -471,6 +484,8 @@ private struct AppTabs: View {
                         .withRoutes()
                     }
                 }
+                .accessibilityHidden(appModel.isCreating)
+                .overlay { createMenu(over: .jot) }
             } label: {
                 // The assistant's bulb, drawn like its neighbours; it lights up, rays and all,
                 // while the assistant is open, the bulb itself staying the same size.
@@ -480,17 +495,36 @@ private struct AppTabs: View {
             Tab(value: AppTab.create, role: createRole) {
                 Color.clear
             } label: {
-                OutlineTabLabel("New Project", glyph: .plus)
+                PlusTabIcon.image(step: turn, size: OutlineTabLabel.size, weight: OutlineTabLabel.stroke)
+                    .accessibilityLabel(appModel.isCreating ? Text("Close") : Text("Create"))
             }
         }
         // The bar tucks to the sides on scroll everywhere but the assistant: there the field
         // sits right above it, and a tucked bar would leave an empty strip under the field.
         .tabBarMinimizeBehavior(appModel.tab == .jot ? .never : .onScrollDown)
-        .sheet(isPresented: $appModel.isCreating) {
-            CreateSheet()
-        }
-        // A light tap in the hand as + opens its sheet.
+        .sheet(item: $appModel.createStep) { CreateSheet(step: $0) }
+        .sheet(isPresented: $showsImport) { ImportPagesSheet() }
+        // A light tap in the hand as + opens.
         .jfFeedback(.jfSelect, trigger: appModel.isCreating) { _, isOpen in isOpen }
+        .task(id: appModel.isCreating) { await turnPlus() }
+    }
+
+    /// Over the screen of the tab in front only, and under the bar.
+    @ViewBuilder
+    private func createMenu(over tab: AppTab) -> some View {
+        if appModel.tab == tab {
+            CreateMenu { appModel.createStep = $0 } onImport: { showsImport = true }
+        }
+    }
+
+    private func turnPlus() async {
+        let end = appModel.isCreating ? PlusTabIcon.steps : 0
+        if reduceMotion { turn = end }
+        while turn != end {
+            turn += turn < end ? 1 : -1
+            try? await Task.sleep(for: .milliseconds(22))
+            if Task.isCancelled { return }
+        }
     }
 }
 

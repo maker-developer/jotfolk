@@ -150,9 +150,7 @@ struct CalendarView: View {
             ToolbarItem(placement: .navigation) { viewSwitch }
             ToolbarItem(placement: .primaryAction) { menu(overdue: overdue) }
         }
-        .sheet(isPresented: isAddingTask) {
-            CreateSheet(start: newTask)
-        }
+        .sheet(item: $newTask) { CreateSheet(step: $0) }
         .jfFeedback(.jfSelect, trigger: moved)
         .sensoryFeedback(.selection, trigger: showsMonth)
         .onAppear {
@@ -240,10 +238,6 @@ struct CalendarView: View {
     #else
     private var visibleAssigned: [AssignedRow] { assigned }
     #endif
-
-    private var isAddingTask: Binding<Bool> {
-        Binding(get: { newTask != nil }, set: { if !$0 { newTask = nil } })
-    }
 
     // MARK: - Parts
 

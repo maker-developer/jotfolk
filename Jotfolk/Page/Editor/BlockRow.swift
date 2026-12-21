@@ -229,8 +229,10 @@ private struct PageLinkRow: View {
             if let target, target.trashedAt == nil { appModel.open(target) }
         } label: {
             HStack(spacing: Theme.Space.s) {
-                PageIconView(target?.icon, size: 18)
-                    .foregroundStyle(Theme.graphite)
+                Group {
+                    if let target { PageGlyph(page: target, size: 20) } else { PageIconView(nil, size: 18) }
+                }
+                .foregroundStyle(Theme.graphite)
                 if let target, target.trashedAt == nil {
                     // The page's name and a small arrow that says it leads somewhere.
                     Text(target.displayTitle)

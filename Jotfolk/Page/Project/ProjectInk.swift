@@ -61,7 +61,8 @@ struct FileSymbol: View {
     }
 }
 
-/// A page's mark in lists: its own icon, or, for a file left with the default icon, the
+/// A page's mark in lists: the face of its format (`FormatFace`) until it's given an icon of its
+/// own, or, for a file left with the default icon, the
 /// file's symbol, so ContentView.swift shows the Swift bird.
 struct PageGlyph: View {
     let page: Page
@@ -79,6 +80,8 @@ struct PageGlyph: View {
                     .frame(width: size, height: size)
                     .accessibilityHidden(true)
             }
+        } else if let format = page.format {
+            FormatFace(format: format, size: size)
         } else {
             PageIconView(page.icon, size: size, weight: weight)
         }
