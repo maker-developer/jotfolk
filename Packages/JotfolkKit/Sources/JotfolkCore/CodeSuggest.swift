@@ -38,9 +38,9 @@ public struct CodeSuggestions: Equatable, Sendable {
             let line = text.lineRange(for: NSRange(location: start, length: 0)).location
             let before = text.substring(with: NSRange(location: line, length: start - 1 - line))
             var items: [CodeSuggestion]
-            if language == .javascript, before.range(of: #"\b(data|datos)\s*\(\s*$"#, options: .regularExpression) != nil {
+            if language != .sql, before.range(of: #"\b(data|datos|df)\s*\(\s*$"#, options: .regularExpression) != nil {
                 items = order.map { CodeSuggestion(label: $0, insert: $0, kind: .data) }
-            } else if language == .javascript, before.range(of: #"\b(chart|grafico|gráfico)\s*\(\s*$"#, options: .regularExpression) != nil {
+            } else if language != .sql, before.range(of: #"\b(chart|grafico|gráfico)\s*\(\s*$"#, options: .regularExpression) != nil {
                 items = (spanish ? ["barras", "linea", "area", "rosquilla"] : ["bars", "line", "area", "donut"]).map { CodeSuggestion(label: $0, insert: $0, kind: .word) }
             } else if language == .sql {
                 items = order.map { CodeSuggestion(label: $0, insert: $0, kind: .data) } + columns(in: code, data: data, chosen: chosen).map { CodeSuggestion(label: $0, insert: $0, kind: .column) }
@@ -60,10 +60,10 @@ public struct CodeSuggestions: Equatable, Sendable {
         if isMember {
             if runs {
                 items += columns(in: code, data: data, chosen: chosen).filter(isPlainName).map { CodeSuggestion(label: $0, insert: $0, kind: .column) }
-                if language == .javascript { items += members.map { CodeSuggestion(label: $0.0, insert: $0.0 + $0.1, back: $0.1.isEmpty ? 0 : 1, kind: .function) } }
+                if language == .javascript || language == .python { items += (language == .python ? pythonMembers : members).map { CodeSuggestion(label: $0.0, insert: $0.0 + $0.1, back: $0.1.isEmpty ? 0 : 1, kind: .function) } }
             }
         } else {
-            if runs, language == .javascript { items += CodeFunction.all.map { $0.suggestion(spanish: spanish) } }
+            if runs, language != .sql { items += CodeFunction.all(for: language).map { $0.suggestion(spanish: spanish) } }
             if runs, language == .sql {
                 items += [CodeSuggestion(label: spanish ? "datos" : "data", insert: spanish ? "datos" : "data", detail: spanish ? "Los datos elegidos" : "The chosen data", kind: .data)]
                 items += order.map { CodeSuggestion(label: $0, insert: isPlainName($0) ? $0 : "\"\($0)\"", kind: .data) }
@@ -135,6 +135,7 @@ public struct CodeSuggestions: Equatable, Sendable {
         return found.sorted { $0.value < $1.value }.map(\.key)
     }
 
+    private static let pythonMembers: [(String, String)] = [("append", "()"), ("items", "()"), ("keys", "()"), ("values", "()"), ("get", "()"), ("split", "()"), ("join", "()"), ("strip", "()"), ("replace", "()"), ("lower", "()"), ("upper", "()"), ("format", "()"), ("groupby", "()"), ("sum", "()"), ("mean", "()"), ("sort_values", "()"), ("head", "()"), ("describe", "()"), ("merge", "()"), ("dt", ""), ("loc", "")]
     private static let members: [(String, String)] = [("map", "()"), ("filter", "()"), ("sort", "()"), ("slice", "()"), ("find", "()"), ("forEach", "()"), ("reduce", "()"), ("join", "()"), ("push", "()"), ("includes", "()"), ("length", ""), ("toUpperCase", "()"), ("toLowerCase", "()"), ("split", "()")]
 }
 
@@ -157,6 +158,15 @@ public struct CodeFunction: Sendable, Identifiable {
         // The first thing it asks for is where the caret waits, in quotes when it's a name.
         let quoted = form.hasPrefix("(\"")
         return CodeSuggestion(label: name, insert: name + (quoted ? "(\"\")" : "()"), back: quoted ? 2 : 1, detail: purpose(spanish: spanish), kind: .function)
+    }
+
+    /// Those of a language: Python has pandas' tables too, and writes its own way.
+    public static func all(for language: CodeLanguage) -> [CodeFunction] {
+        guard language == .python else { return all }
+        var list = all
+        list.insert(.init(name: "df", nombre: "df", form: "()", purpose: ("Your data as a pandas table", "Tus datos como tabla de pandas")), at: 1)
+        if let chart = list.firstIndex(where: { $0.name == "chart" }) { list[chart].form = "(\"{{bars|barras}}\", {\"A\": 3, \"B\": 5})" }
+        return list
     }
 
     public static let all: [CodeFunction] = [

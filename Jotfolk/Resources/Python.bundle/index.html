@@ -1,0 +1,24 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script>
+var worker = null, waiting = null;
+function stop() { if (worker) worker.terminate(); worker = null; }
+function start() {
+  if (worker) return worker;
+  worker = new Worker('worker.mjs', { type: 'module' });
+  worker.onmessage = function (m) { if (waiting) waiting(m.data); };
+  worker.onerror = function (e) { e.preventDefault(); stop(); if (waiting) waiting({ end: 'error:' + (e.message || '') }); };
+  return worker;
+}
+// `wait` counts once Python and what the code imports are ready; `ready` is how long that may take.
+function runJob(job, wait, ready) {
+  return new Promise(function (resolve) {
+    var clock = setTimeout(late, ready);
+    function late() { waiting = null; stop(); resolve('timeout'); }
+    waiting = function (m) {
+      clearTimeout(clock);
+      if (m.ready) { clock = setTimeout(late, wait); return; }
+      waiting = null; resolve(m.end);
+    };
+    start().postMessage(job);
+  });
+}
+</script></body></html>

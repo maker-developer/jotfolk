@@ -208,7 +208,7 @@ private struct CodeWorkspace: View {
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
-        .sheet(isPresented: $model.showsGuide) { CodeGuide { model.insert($0) } }
+        .sheet(isPresented: $model.showsGuide) { CodeGuide(language: model.language) { model.insert($0) } }
         .modifier(Preview(isOn: $isPreviewing, root: root, path: webPath))
         .onAppear {
             if model.canEdit, model.block.plainText.isEmpty { Task { try? await Task.sleep(for: .milliseconds(450)); model.view?.becomeFirstResponder() } }

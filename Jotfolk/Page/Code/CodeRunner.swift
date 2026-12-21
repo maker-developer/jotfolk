@@ -66,9 +66,11 @@ final class CodeRunner {
         let job = CodeJob(code: code, tables: tables, names: names, source: state.source, inputs: state.inputs, spanish: SheetWords.isSpanish, today: DueDay(.now, calendar: .current).string)
         withAnimation(.snappy) { isRunning = true }
         Task {
-            let result = language == .sql
-                ? await Task.detached(priority: .userInitiated) { CodeSQL.run(job) }.value
-                : await CodeSandbox.shared.run(job)
+            let result = switch language {
+            case .sql: await Task.detached(priority: .userInitiated) { CodeSQL.run(job) }.value
+            case .python: await PythonSandbox.shared.run(job)
+            default: await CodeSandbox.shared.run(job)
+            }
             // A later run answers instead.
             guard mine == turn, block.modelContext != nil else { return }
             var state = self.state

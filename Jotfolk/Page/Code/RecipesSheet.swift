@@ -153,13 +153,22 @@ enum CodeDemo {
             case "loop": text = "while (true) {}"
             case "net": text = "const w = []; try { fetch('https://example.com') } catch (e) { w.push('fetch: ' + e.message) }\nw.push(typeof XMLHttpRequest); w"
             case "sql": text = "SELECT Tipo, SUM(Importe) AS Total\nFROM datos GROUP BY Tipo ORDER BY Total DESC"
+            case "py": text = "# Reparte el sueldo\nsueldo = entrada(\"Sueldo\", 1500)\nocio = entrada(\"Ocio %\", 30, min=0, max=60)\n\ncifra(\"Ocio\", sueldo * ocio / 100)\ngrafico(\"rosquilla\", {\"Vivir\": 50, \"Ocio\": ocio, \"Ahorro\": 50 - ocio})\nfor i in range(3):\n    print(\"Mes\", i + 1, sueldo * (i + 1))"
+            case "pydf": text = "import pandas as pd\n\ngastos = df()\ntotales = gastos.groupby(\"Tipo\")[\"Importe\"].sum().sort_values(ascending=False)\ngrafico(\"barras\", totales)\ntotales"
+            case "pynp": text = "import numpy as np\nx = np.linspace(0, 6.28, 40)\ngrafico(\"linea\", {\"x\": list(x), \"seno\": list(np.sin(x)), \"coseno\": list(np.cos(x))})\ncifra(\"Media\", np.mean(x))"
+            case "pybad": text = "total = 5\nprint(\"antes\")\nmostrar(totl)"
+            case "pysyn": text = "a = 1\nif a == 1\n    print(a)"
+            case "pyloop": text = "while True:\n    pass"
+            case "pynet": text = "import js, asyncio\nseen = js.eval(\"self.seen=[]; self.addEventListener('securitypolicyviolation', e => self.seen.push(e.violatedDirective)); self.seen\")\nr = []\nfor name, code in {\"fetch\": \"fetch('http://127.0.0.1:8799/f')\", \"xhr\": \"new Promise((y,n)=>{const x=new XMLHttpRequest(); x.onload=()=>y(1); x.onerror=()=>n('no'); x.open('GET','http://127.0.0.1:8799/x'); x.send()})\", \"ws\": \"new Promise((y,n)=>{const w=new WebSocket('ws://127.0.0.1:8799/w'); w.onopen=()=>y(1); w.onerror=()=>n('no')})\", \"import\": \"import('http://127.0.0.1:8799/i.mjs')\"}.items():\n    try:\n        await asyncio.wait_for(js.eval(code), 2)\n        r.append(name + \" SALE\")\n    except BaseException as e:\n        r.append(name + \" cerrado \" + type(e).__name__)\nprint(r, list(seen))"
+            case "pyoff": text = "import js\nawait js.fetch(\"https://example.com\")"
+            case "pymod": text = "import requests"
             default:
                 guard let recipe = CodeRecipe(rawValue: name) else { continue }
                 text = recipe.code(spanish: SheetWords.isSpanish)
                 state.recipe = name
             }
             let block = repository.insertBlock(in: page, after: last, type: .code, text: text)
-            repository.setCodeLanguage(block, name == "sql" ? .sql : .javascript)
+            repository.setCodeLanguage(block, name == "sql" ? .sql : name.hasPrefix("py") ? .python : .javascript)
             repository.setCodeRun(block, state)
             last = block
         }

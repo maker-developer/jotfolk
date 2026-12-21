@@ -818,7 +818,7 @@ struct PageView: View {
     /// What a file of code offers.
     @ViewBuilder
     private func codeMenu(_ block: Block) -> some View {
-        CodeMenuItems(canEdit: canEdit, isNote: block.effectiveCodeLanguage == .javascript && projectPlace.root == nil) { codeRequest = $0 }
+        CodeMenuItems(canEdit: canEdit, isNote: [.javascript, .python].contains(block.effectiveCodeLanguage) && projectPlace.root == nil) { codeRequest = $0 }
         Section {
             Button { Clipboard.copy(block.plainText) } label: { Label("Copy All", glyph: .copy) }
             if canEdit { Button { rename() } label: { Label("Rename", glyph: .type) } }

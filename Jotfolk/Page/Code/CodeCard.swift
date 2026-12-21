@@ -54,6 +54,8 @@ struct CodeCard<Code: View>: View {
         #if os(iOS)
         .fullScreenCover(isPresented: $isOpen) { CodeCover(block: block, editor: editor, canEdit: isEnabled) }
         #if DEBUG
+        // Screenshots: `-codeRunAll` runs every one.
+        .task { if ProcessInfo.processInfo.arguments.contains("-codeRunAll") { try? await Task.sleep(for: .milliseconds(300)); runner?.run() } }
         // Screenshots: `-codeOpen` opens the first one whole.
         .onAppear { if ProcessInfo.processInfo.arguments.contains("-codeOpen"), editor.blocks.first(where: { $0.type == .code })?.uuid == block.uuid { isOpen = true } }
         #endif
