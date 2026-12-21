@@ -281,6 +281,7 @@ struct CodeFiles: View {
 
 /// What a note's code can call, each with a line to try it: a tap writes it.
 struct CodeGuide: View {
+    var language: CodeLanguage = .javascript
     let onPick: (CodeFunction) -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -288,11 +289,11 @@ struct CodeGuide: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: Theme.Space.s) {
-                    ForEach(CodeFunction.all) { function in
+                    ForEach(CodeFunction.all(for: language)) { function in
                         Button { dismiss(); onPick(function) } label: {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(verbatim: function.purpose(spanish: SheetWords.isSpanish)).font(.system(.headline)).foregroundStyle(Theme.ink)
-                                Text(CodeColors.attributed(function.example(spanish: SheetWords.isSpanish), language: .javascript))
+                                Text(CodeColors.attributed(function.example(spanish: SheetWords.isSpanish), language: language))
                                     .font(.system(.footnote, design: .monospaced)).foregroundStyle(Theme.ink2)
                             }
                             .multilineTextAlignment(.leading)

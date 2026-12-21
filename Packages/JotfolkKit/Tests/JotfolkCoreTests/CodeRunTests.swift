@@ -147,4 +147,18 @@ struct CodeRunTests {
         #expect(try JSONDecoder().decode(CodeRunState.self, from: JSONEncoder().encode(state)) == state)
         #expect(state.result?.outputs[0].sheet(named: "S")?[CellAddress(column: 0, row: 2)].input == "2")
     }
+
+    @Test func pythonRunsAndReadsItsData() {
+        #expect(CodeLanguage.python.runs)
+        #expect(CodeTables.readsChosen("gastos = df()", language: .python))
+        #expect(CodeTables.readsChosen("for r in datos():", language: .python))
+        #expect(!CodeTables.readsChosen("print(1)", language: .python))
+        let functions = CodeFunction.all(for: .python)
+        #expect(functions.contains { $0.name == "df" })
+        #expect(!CodeFunction.all(for: .javascript).contains { $0.name == "df" })
+        // A dict's keys are in quotes.
+        #expect(functions.first { $0.name == "chart" }?.example(spanish: true).contains("{\"A\": 3") == true)
+        let named = CodeSuggestions.at(4, in: "df(\"", language: .python, order: ["Gastos"], spanish: true, all: true)
+        #expect(named?.items.first?.label == "Gastos")
+    }
 }

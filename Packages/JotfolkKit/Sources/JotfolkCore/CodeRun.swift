@@ -157,7 +157,7 @@ public struct CodeRunState: Codable, Hashable, Sendable {
 
 extension CodeLanguage {
     /// Whether the device runs it.
-    public var runs: Bool { self == .javascript || self == .sql }
+    public var runs: Bool { self == .javascript || self == .python || self == .sql }
 }
 
 /// What code is given to run with.
@@ -206,7 +206,7 @@ public enum CodeTables {
 
     /// Whether the code reads the block's chosen data, `data()`, rather than one by its name.
     public static func readsChosen(_ code: String, language: CodeLanguage) -> Bool {
-        let pattern = language == .sql ? #"(?i)\b(from|join)\s+"?(data|datos)\b"# : #"\b(data|datos|column|columna)\s*\("#
+        let pattern = language == .sql ? #"(?i)\b(from|join)\s+"?(data|datos)\b"# : #"\b(data|datos|df|column|columna)\s*\("#
         return code.range(of: pattern, options: .regularExpression) != nil
     }
 
