@@ -12,6 +12,8 @@ struct SheetChartCard: View {
     let data: SheetChartData
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isGrown = false
+    /// As wide as it's drawn, for how many labels fit under it.
+    @State private var width: CGFloat = 292
 
     private static let paints: [OptionColor] = [.blue, .orange, .green, .purple, .pink, .yellow, .red, .brown]
     private func paint(_ index: Int) -> Color { Self.paints[index % Self.paints.count].chart }
@@ -65,8 +67,9 @@ struct SheetChartCard: View {
     @ViewBuilder
     private var drawing: some View {
         if chart.kind == .donut { donut } else {
-            let step = max((data.labels.count + 5) / 6, 1)
-            let room = 262 / CGFloat(max((data.labels.count + step - 1) / step, 1)) - 4
+            let fits = max(Int((width - 30) / 44), 2)
+            let step = max((data.labels.count + fits - 1) / fits, 1)
+            let room = (width - 30) / CGFloat(max((data.labels.count + step - 1) / step, 1)) - 4
             Chart(points) { point in
                 switch chart.kind {
                 case .bars, .donut:
@@ -95,7 +98,7 @@ struct SheetChartCard: View {
             .chartXAxis {
                 AxisMarks(values: stride(from: 0, to: data.labels.count, by: step).map { String($0) }) { mark in
                     AxisValueLabel {
-                        if let place = mark.as(String.self).flatMap({ Int($0) }), data.labels.indices.contains(place) {
+                        if let place = mark.as(String.self).flatMap({ Int($0) }), data.labels.indices.contains(place), place % step == 0 {
                             Text(verbatim: data.labels[place]).font(.system(size: 10)).foregroundStyle(Theme.graphite).lineLimit(1).frame(width: room)
                         }
                     }
@@ -112,6 +115,7 @@ struct SheetChartCard: View {
                 }
             }
             .chartLegend(.hidden)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         }
     }
 
@@ -138,6 +142,7 @@ struct SheetChartCard: View {
                     .foregroundStyle(Theme.ink)
                 }
             }
+            .frame(maxWidth: 230)
         }
         .frame(maxHeight: .infinity)
     }

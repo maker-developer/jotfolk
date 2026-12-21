@@ -229,6 +229,11 @@ struct RootView: View {
                 repository.insertCanvas(in: page, after: nil)
                 appModel.open(page)
             }
+            // `-codeNew groups,loan`: a page with those ready-made functions; `code` and `sql` for a
+            // block of one's own, `sheet` for a spreadsheet they read.
+            if let index = arguments.firstIndex(of: "-codeNew"), index + 1 < arguments.count {
+                CodeDemo.open(arguments[index + 1], in: modelContext, appModel: appModel)
+            }
             // `-dbNew`: an empty database, as Create makes it. `-dbState …` goes with it.
             if arguments.contains("-dbNew") {
                 appModel.open(PageRepository(context: modelContext).createDatabase(parent: nil, names: .localized))

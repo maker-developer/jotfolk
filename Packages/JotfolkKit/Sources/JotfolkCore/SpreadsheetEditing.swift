@@ -74,9 +74,11 @@ public struct SheetChartData: Equatable, Sendable {
     public struct Series: Equatable, Sendable {
         public var name: String
         public var values: [Double?]
+        public init(name: String, values: [Double?]) { self.name = name; self.values = values }
     }
     public var labels: [String]
     public var series: [Series]
+    public init(labels: [String], series: [Series]) { self.labels = labels; self.series = series }
     public var isEmpty: Bool { series.allSatisfy { $0.values.allSatisfy { $0 == nil } } }
 }
 

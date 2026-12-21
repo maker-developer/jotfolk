@@ -1,6 +1,436 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Write it and run it here": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escríbelo y ejecútalo aquí"
+          }
+        }
+      }
+    },
+    "Ready-made Function": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Función lista"
+          }
+        }
+      }
+    },
+    "Ready-made Functions": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funciones listas"
+          }
+        }
+      }
+    },
+    "Charts and answers from your data, no code needed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gráficos y respuestas con tus datos, sin programar"
+          }
+        }
+      }
+    },
+    "This code couldn't be run. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha podido ejecutar este código. Inténtalo otra vez."
+          }
+        }
+      }
+    },
+    "Result": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resultado"
+          }
+        }
+      }
+    },
+    "Run Again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecutar otra vez"
+          }
+        }
+      }
+    },
+    "Hide Code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar código"
+          }
+        }
+      }
+    },
+    "Show Code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver código"
+          }
+        }
+      }
+    },
+    "On This Page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En esta página"
+          }
+        }
+      }
+    },
+    "It ran, but showed nothing. Use show(…) to see something here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se ha ejecutado, pero no ha mostrado nada. Usa mostrar(…) para ver algo aquí."
+          }
+        }
+      }
+    },
+    "Updated": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualizado"
+          }
+        }
+      }
+    },
+    "Keep as Spreadsheet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar como hoja"
+          }
+        }
+      }
+    },
+    "No rows.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay filas."
+          }
+        }
+      }
+    },
+    "Show Less": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver menos"
+          }
+        }
+      }
+    },
+    "Show All %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver las %lld"
+          }
+        }
+      }
+    },
+    "And %lld more rows.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Y %lld filas más."
+          }
+        }
+      }
+    },
+    "Where It Goes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En qué se va"
+          }
+        }
+      }
+    },
+    "Month by Month": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mes a mes"
+          }
+        }
+      }
+    },
+    "What's Coming": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que viene"
+          }
+        }
+      }
+    },
+    "Key Figures": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cifras clave"
+          }
+        }
+      }
+    },
+    "Highest and Lowest": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Más altos y más bajos"
+          }
+        }
+      }
+    },
+    "Find Duplicates": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar repetidos"
+          }
+        }
+      }
+    },
+    "Cross Two Columns": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cruzar dos columnas"
+          }
+        }
+      }
+    },
+    "Loan": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Préstamo"
+          }
+        }
+      }
+    },
+    "Savings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahorros"
+          }
+        }
+      }
+    },
+    "Selling Price": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Precio de venta"
+          }
+        }
+      }
+    },
+    "Split Expenses": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repartir gastos"
+          }
+        }
+      }
+    },
+    "Grade You Need": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nota que necesitas"
+          }
+        }
+      }
+    },
+    "Adds up each group and draws it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suma cada grupo y lo dibuja"
+          }
+        }
+      }
+    },
+    "Totals for each month, in a chart": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El total de cada mes, en un gráfico"
+          }
+        }
+      }
+    },
+    "Estimates the next months": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estima los próximos meses"
+          }
+        }
+      }
+    },
+    "Average, extremes and what's unusual": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media, extremos y lo que se sale de lo normal"
+          }
+        }
+      }
+    },
+    "The rows that stand out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las filas que más destacan"
+          }
+        }
+      }
+    },
+    "What's written more than once": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que está escrito más de una vez"
+          }
+        }
+      }
+    },
+    "A table of totals, one against the other": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Una tabla de totales, una contra otra"
+          }
+        }
+      }
+    },
+    "The monthly payment and the interest": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cuota mensual y los intereses"
+          }
+        }
+      }
+    },
+    "How they grow over the years": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo crecen con los años"
+          }
+        }
+      }
+    },
+    "From your cost and margin": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A partir de tu coste y tu margen"
+          }
+        }
+      }
+    },
+    "Who owes whom": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quién debe a quién"
+          }
+        }
+      }
+    },
+    "To finish the course as you want": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para acabar el curso como quieres"
+          }
+        }
+      }
+    },
+    "With Your Data": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con tus datos"
+          }
+        }
+      }
+    },
+    "Calculators": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calculadoras"
+          }
+        }
+      }
+    },
     "White": {
       "localizations": {
         "es": {

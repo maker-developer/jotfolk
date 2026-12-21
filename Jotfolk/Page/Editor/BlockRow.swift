@@ -82,13 +82,7 @@ struct BlockRow: View {
             case .code where isCodeFile:
                 text
             case .code:
-                VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    CodeBlockHeader(block: block, editor: editor)
-                    text
-                }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                    .background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
+                CodeCard(block: block, editor: editor) { text }
             case .bulleted, .numbered, .todo, .toggle:
                 HStack(alignment: .top, spacing: Theme.Space.xs) {
                     marker

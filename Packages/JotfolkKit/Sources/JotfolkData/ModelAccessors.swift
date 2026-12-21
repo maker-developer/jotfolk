@@ -159,6 +159,16 @@ extension Block {
         }
     }
 
+    /// What a `.code` block keeps about running: its data, its answers and its last result.
+    public var codeRun: CodeRunState? {
+        get { payloadValue.run }
+        set {
+            var value = payloadValue
+            value.run = newValue
+            payloadValue = value
+        }
+    }
+
     public var table: TableContent {
         get { payloadValue.table ?? .empty() }
         set {
@@ -218,11 +228,12 @@ extension Block {
         var bookmark: Bookmark?
         var toggle: Bool?
         var view: String?
+        var run: CodeRunState?
         /// Set on a block a sync kept as the other version of a conflict (see `SyncConflict`).
         var syncConflict: ConflictMark?
 
         enum CodingKeys: String, CodingKey {
-            case page, due, remind, alarm, lang, table, sheet, board, bookmark, toggle, view, syncConflict
+            case page, due, remind, alarm, lang, table, sheet, board, bookmark, toggle, view, run, syncConflict
             case repeatRule = "repeat"
         }
     }

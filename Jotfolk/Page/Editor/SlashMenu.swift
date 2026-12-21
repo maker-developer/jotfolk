@@ -15,6 +15,7 @@ enum SlashCommand: Hashable, Identifiable {
     case linkPage
     case subpage
     case equation
+    case recipe
 
     var id: String {
         switch self {
@@ -29,13 +30,14 @@ enum SlashCommand: Hashable, Identifiable {
         case .linkPage: "link"
         case .subpage: "subpage"
         case .equation: "equation"
+        case .recipe: "recipe"
         }
     }
 
     /// Every command, in the order the menu shows them.
     static var all: [SlashCommand] {
         var commands = BlockTypeOption.all.map { SlashCommand.type($0.type) }
-        commands += [.table, .spreadsheet, .database, .canvas, .equation, .photo]
+        commands += [.table, .spreadsheet, .database, .recipe, .canvas, .equation, .photo]
         #if os(iOS)
         if CameraPicker.isAvailable { commands.append(.camera) }
         #endif
@@ -71,6 +73,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .linkPage: String(localized: "Link to Page")
         case .subpage: String(localized: "Subpage")
         case .equation: String(localized: "Formula")
+        case .recipe: String(localized: "Ready-made Function")
         }
     }
 
@@ -88,7 +91,7 @@ enum SlashCommand: Hashable, Identifiable {
             case .toggle: String(localized: "Question and hidden answer")
             case .quote: String(localized: "Words from someone else")
             case .callout: String(localized: "A note that stands out")
-            case .code: String(localized: "Code or formulas, in monospace")
+            case .code: String(localized: "Write it and run it here")
             case .divider: String(localized: "A line between sections")
             default: ""
             }
@@ -102,6 +105,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .linkPage: String(localized: "Point to another page")
         case .subpage: String(localized: "A new page inside this one")
         case .equation: String(localized: "Math with fractions, roots and symbols")
+        case .recipe: String(localized: "Charts and answers from your data, no code needed")
         }
     }
 
@@ -118,6 +122,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .linkPage: .link
         case .subpage: .file
         case .equation: .sparkle
+        case .recipe: .barChart
         }
     }
 
@@ -150,6 +155,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .linkPage: ["link", "page", "mention", "enlace", "pagina"]
         case .subpage: ["page", "subpage", "pagina", "subpagina"]
         case .equation: ["equation", "math", "latex", "formula", "ecuacion", "matematicas", "tex"]
+        case .recipe: ["function", "calculator", "chart", "analyze", "run", "funcion", "calculadora", "grafico", "analizar", "ejecutar", "prestamo"]
         }
     }
 

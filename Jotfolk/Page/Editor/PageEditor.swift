@@ -77,6 +77,8 @@ final class PageEditor {
     var isPickingPhoto = false
     var isTakingPhoto = false
     var isPickingPDF = false
+    /// The ready-made functions, to add one.
+    var isPickingRecipe = false
     var isOrganizing = false
     var dueDateRequest: DueDateRequest?
     var reminderRequest: ReminderRequest?
@@ -747,6 +749,30 @@ final class PageEditor {
         repository?.setPaper(canvas, paper)
     }
 
+    /// Keeps what running a code block gave. Results come and go, so they stay out of undo.
+    func saveRun(_ state: CodeRunState?, in block: Block) {
+        guard let repository else { return }
+        withoutUndo { repository.setCodeRun(block, state) }
+    }
+
+    /// Adds a ready-made function after the focused block, its code hidden, reading `source`.
+    func insertRecipe(_ recipe: CodeRecipe, source: String?) {
+        guard let repository else { return }
+        let anchor = focusedBlock ?? blocks.last
+        let block = repository.insertBlock(in: page, after: anchor, type: .code, text: recipe.code(spanish: SheetWords.isSpanish), indent: anchor?.indent ?? 0)
+        repository.setCodeLanguage(block, .javascript)
+        repository.setCodeRun(block, CodeRunState(recipe: recipe.rawValue, source: recipe.usesData ? source : nil))
+        if let anchor, anchor.type == .paragraph, anchor.plainText.isEmpty { repository.deleteBlock(anchor) }
+        if nextBlock(of: block) == nil { repository.insertBlock(in: page, after: block) }
+    }
+
+    /// Keeps a result as a spreadsheet under its code.
+    func keepAsSheet(_ output: CodeOutput, from block: Block) {
+        guard let repository, let sheet = output.sheet(named: output.title ?? String(localized: "Result")) else { return }
+        let made = repository.insertSheet(in: page, after: block)
+        repository.setWorkbook(made, Workbook(sheets: [sheet]))
+    }
+
     private func withoutUndo(_ change: () -> Void) {
         let undoManager = page.modelContext?.undoManager
         undoManager?.disableUndoRegistration()
@@ -876,6 +902,8 @@ final class PageEditor {
             insertLink(to: child, for: LinkRequest(blockID: block.uuid))
         case .equation:
             insertEquation()
+        case .recipe:
+            isPickingRecipe = true
         }
     }
 

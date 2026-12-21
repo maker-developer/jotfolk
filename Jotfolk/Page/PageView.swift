@@ -1092,6 +1092,9 @@ private struct EditorSheets: ViewModifier {
             .sheet(item: $editor.linkRequest) { request in
                 PageLinkPicker(editor: editor, request: request)
             }
+            .sheet(isPresented: $editor.isPickingRecipe) {
+                RecipesSheet(editor: editor)
+            }
             .sheet(isPresented: $editor.isOrganizing) {
                 BlockOrganizer(editor: editor)
             }
