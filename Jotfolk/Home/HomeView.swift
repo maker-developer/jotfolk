@@ -5,10 +5,10 @@ import JotfolkData
 import JotfolkDesign
 
 /// Home: a board of widgets, each with something live to see or do, as big and in the order the
-/// person wants. A long press on one offers its sizes and settings; "Edit Home", or a long press
-/// on the page, sets them all loose: they're dragged about, resized by their corner, taken off
-/// with −, and + opens the gallery. The greeting stays under the title, with the account and the
-/// bell in the bar.
+/// person wants. It's all done by hand. Holding one lifts it with its menu beside it; moving on
+/// without letting go drags it away. Holding an empty spot sets them all loose: they're dragged
+/// about, resized by a pinch or by their corner, dropped on one another to share a place, taken
+/// off with −, and + opens the gallery; a touch on the page ends it.
 struct HomeView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
@@ -36,6 +36,11 @@ struct HomeView: View {
     @State private var showsNotifications = false
     @State private var showsAccount = false
     @State private var openedAgent: OpenedAgent?
+    /// How tall the screen is, so there's always page to hold under the widgets.
+    @State private var tall: CGFloat = 0
+    /// How Home is arranged, said once.
+    @AppStorage("home.gesturesSaid") private var hasSaidGestures = false
+    @State private var saysGestures = false
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
@@ -43,23 +48,28 @@ struct HomeView: View {
         let data = HomeData.read(pages: pages, todos: todos, justDone: justDone, activity: activity, today: today)
         ScrollView {
             VStack(spacing: Theme.Space.xl) {
-                WidgetBoard(store: store, data: data, actions: actions, isEditing: $isEditing, reach: reach) { distance in
+                WidgetBoard(store: store, data: data, actions: actions, floating: appModel.floating, isEditing: $isEditing, reach: reach) { distance in
                     // As far as the page goes, and no more.
                     let next = min(max(reach.offset + distance, -reach.inset), max(reach.length - reach.height, -reach.inset))
                     scroll.scrollTo(y: next + reach.inset)
                 }
-                editButton
             }
             .padding(.horizontal, Theme.Space.l)
             .padding(.top, Theme.Space.m)
             .padding(.bottom, Theme.Space.xxxl)
             .frame(maxWidth: 1320)
             .frame(maxWidth: .infinity)
+            .frame(minHeight: tall, alignment: .top)
             .background {
-                // The page between the widgets, for a long press as on the Home Screen.
-                Color.clear.contentShape(.rect).onLongPressGesture { edit(true) }
+                // The page between the widgets, held as on the Home Screen; touched, it's done.
+                Color.clear
+                    .contentShape(.rect)
+                    .onTapGesture { if isEditing { edit(false) } else if store.board.widgets.isEmpty { showsGallery = true } }
+                    .gesture(PagePress { edit(true) })
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height - $0.safeAreaInsets.top - $0.safeAreaInsets.bottom } action: { tall = max(0, $0) }
+        .overlay(alignment: .bottom) { word }
         .scrollPosition($scroll)
         .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { _, geometry in
             reach.offset = geometry.contentOffset.y
@@ -81,11 +91,11 @@ struct HomeView: View {
         .sheet(isPresented: $showsGallery) {
             WidgetGallery(data: data) { widget in
                 withAnimation(Theme.Motion.lively) { store.add(widget) }
-            }
+            } start: { store.start(from: $0) }
             .presentationBackground(Theme.page)
         }
         .sheet(item: $configured) { widget in
-            WidgetSettings(widget: widget, data: data, actions: actions) { changed in
+            WidgetSettings(widget: widget, isPiled: store.board.widgets.contains { $0.under != nil && $0.pile.contains { $0.id == widget.id } }, data: data, actions: actions) { changed in
                 withAnimation(Theme.Motion.lively) { store.update(changed) }
             }
             .presentationBackground(Theme.page)
@@ -97,6 +107,7 @@ struct HomeView: View {
             NavigationStack { AgentDetailView(id: open.id, isCover: true) }
         }
         .task { await AgentsStore.shared.refresh() }
+        .task { await sayGestures() }
         // Each agent that keeps a card gets its own widget, the first time.
         .onChange(of: AgentsStore.shared.cards.map(\.id), initial: true) { _, agents in store.board.place(agents: agents) }
         .onAppear { refresh() }
@@ -146,18 +157,42 @@ struct HomeView: View {
         }
     }
 
-    private var editButton: some View {
-        Button { isEditing ? (showsGallery = true) : edit(true) } label: {
-            HStack(spacing: Theme.Space.s) {
-                GlyphIcon(isEditing ? .plus : .grid, size: 17, weight: GlyphStroke.control)
-                Text(isEditing ? "Add Widget" : "Edit Home").font(.subheadline.weight(.medium))
+    /// What was just done and can be taken back, or how Home is arranged, the first time.
+    @ViewBuilder
+    private var word: some View {
+        Group {
+            if let undoable = store.undoable {
+                HStack(spacing: 14) {
+                    Text(undoable.words).font(.subheadline)
+                    Button { store.takeBack() } label: { Text("Undo").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent).contentShape(.rect.inset(by: -12)) }
+                        .buttonStyle(.plain)
+                }
+                .id(undoable.id)
+            } else if saysGestures, !isEditing {
+                HStack(spacing: 10) {
+                    GlyphIcon(.grid, size: 18, weight: GlyphStroke.control)
+                    Text("Hold an empty spot to arrange Home").font(.subheadline)
+                }
+                .onTapGesture { withAnimation(Theme.Motion.standard) { saysGestures = false } }
             }
-            .foregroundStyle(Theme.ink)
-            .padding(.horizontal, Theme.Space.xs)
-            .frame(height: 30)
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.capsule)
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 20)
+        .frame(height: 46)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .opacity(store.undoable != nil || (saysGestures && !isEditing) ? 1 : 0)
+        .padding(.bottom, Theme.Space.l)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    private func sayGestures() async {
+        guard !hasSaidGestures, !store.board.widgets.isEmpty else { return }
+        try? await Task.sleep(for: .seconds(1.6))
+        guard !Task.isCancelled, !isEditing else { return }
+        hasSaidGestures = true
+        withAnimation(Theme.Motion.pop) { saysGestures = true }
+        try? await Task.sleep(for: .seconds(6))
+        withAnimation(Theme.Motion.standard) { saysGestures = false }
     }
 
     private func edit(_ on: Bool) {
@@ -194,18 +229,65 @@ struct HomeView: View {
                 appModel.openAgentID = nil
                 appModel.composerFocusRequest += 1
             },
-            jot: { text in
-                Jot.create(from: text, in: modelContext)
+            send: { question in
+                let assistant = appModel.assistant
+                appModel.openAgentID = nil
+                if assistant.isThinking {
+                    appModel.composerDraft = question
+                } else {
+                    if !assistant.messages.isEmpty { assistant.startNewConversation() }
+                    assistant.send(question, openPageID: nil, context: modelContext)
+                }
+                appModel.openJot()
+            },
+            jot: { text, place in
+                if let page = place.flatMap(repository.page(with:)), page.trashedAt == nil {
+                    for line in text.split(separator: "\n") where !line.allSatisfy(\.isWhitespace) { repository.appendBlock(to: page, text: String(line)) }
+                    page.updatedAt = .now
+                } else {
+                    Jot.create(from: text, in: modelContext)
+                }
                 Sounds.play(.create)
                 refresh()
             },
+            addTask: addTask,
+            postpone: postpone,
+            newPage: { folder in appModel.open(repository.createPage(parent: folder)) },
+            openAgent: openAgent,
             agents: {
                 appModel.openJot()
                 if appModel.usesTabs { appModel.isAssistantDrawerOpen = true }
             },
-            configure: { configured = $0 },
+            configure: { configured = store.front(of: $0) },
+            front: { store.fronts[$0] = $1 },
             folder: { appModel.openFolder($0) }
         )
+    }
+
+    /// A task for today: in the page asked for, else with the rest, where the assistant puts them.
+    private func addTask(_ text: String, in place: UUID?) {
+        let tools = AssistantTools(repository: repository, edits: EditSession())
+        var args: [String: JSONValue] = ["text": .string(text), "due": .string(today.string)]
+        if let place {
+            args["page"] = .string(place.uuidString)
+        } else {
+            let list = tools.run("create_page", ["title": "Tareas"]).response
+            if let id = (list["created_page_id"] ?? list["existing_page_id"])?.stringValue { args["page"] = .string(id) }
+        }
+        withAnimation(Theme.Motion.lively) { _ = tools.run("create_task", .object(args)) }
+        try? modelContext.save()
+        Sounds.play(.create)
+    }
+
+    private func postpone(_ block: Block) {
+        let before = block.dueDay, rule = block.repeatRule
+        func put(_ day: DueDay?) {
+            repository.setDue(block, day)
+            if let rule { repository.setRepeat(block, rule) }
+            ReminderScheduler.shared.refreshSoon()
+        }
+        withAnimation(Theme.Motion.lively) { put(today.adding(days: 1)) }
+        store.offer("Moved to tomorrow") { put(before) }
     }
 
     private func toggle(_ block: Block) {
@@ -261,6 +343,24 @@ struct HomeView: View {
         case "notifications": showsNotifications = true
         case "gallery": showsGallery = true
         case "edit": isEditing = true
+        case "pile":
+            let same = store.board.widgets.filter { $0.size == .medium }
+            if same.count > 1 { store.board.pile(same[1].id, on: same[0].id) }
+        case "photo":
+            // A made-up picture behind the first widgets, and each hand of lettering.
+            let picture = UIGraphicsImageRenderer(size: CGSize(width: 900, height: 600)).image { context in
+                let colors = [UIColor(red: 0.98, green: 0.72, blue: 0.45, alpha: 1).cgColor, UIColor(red: 0.32, green: 0.42, blue: 0.66, alpha: 1).cgColor] as CFArray
+                context.cgContext.drawLinearGradient(CGGradient(colorsSpace: nil, colors: colors, locations: [0, 1])!, start: .zero, end: CGPoint(x: 300, y: 600), options: [])
+            }
+            let hands: [HomeWidget.Lettering?] = [.serif, .rounded, .mono, nil]
+            for (index, widget) in store.board.widgets.enumerated() {
+                var widget = widget
+                if index < 3 { widget.photo = picture.jpegData(compressionQuality: 0.8).flatMap(HomePhotos.keep) }
+                widget.lettering = hands[index % 4]
+                widget.goal = widget.kind == .data ? 60 : nil
+                store.update(widget)
+            }
+        case "hint": hasSaidGestures = false
         case "settings": configured = store.board.widgets.first
         case "bulletin": Task { try? await Task.sleep(for: .seconds(1)); bulletin = AgentsStore.shared.cards.first }
         default: break
@@ -284,6 +384,7 @@ private struct WidgetBoard: View {
     let store: HomeStore
     let data: HomeData
     let actions: HomeActions
+    let floating: FloatingMenu
     @Binding var isEditing: Bool
     let reach: BoardReach
     /// Scrolls the page by this much.
@@ -297,6 +398,13 @@ private struct WidgetBoard: View {
     @State private var finger = CGPoint.zero
     @State private var grip = CGSize.zero
     @State private var resizing: UUID?
+    /// The widget the held one would share a place with, let go now.
+    @State private var joining: UUID?
+    /// Where the rest will make room, if it stays there a moment.
+    @State private var waiting: (index: Int, task: Task<Void, Never>)?
+    /// Where a press that opened a menu began.
+    @State private var pressed: CGPoint?
+    @State private var hasPinched = false
 
     private static let space = "homeBoard"
 
@@ -314,12 +422,19 @@ private struct WidgetBoard: View {
                     let place = CGPoint(x: CGFloat(cell.column) * (side + WidgetMetrics.gap), y: CGFloat(cell.row) * (side + WidgetMetrics.gap))
                     let isHeld = held == widget.id
                     item(widget, size: size, index: index, side: side, columns: columns)
-                        .scaleEffect(isHeld ? 1.05 : 1)
+                        .scaleEffect(isHeld ? (joining == nil ? 1.05 : 0.86) : joining == widget.id ? 0.94 : 1)
+                        .overlay {
+                            if joining == widget.id {
+                                RoundedRectangle(cornerRadius: WidgetMetrics.radius + 5, style: .continuous).stroke(Theme.accent, lineWidth: 3).padding(-6).transition(.opacity)
+                            }
+                        }
+                        .animation(Theme.Motion.quick, value: joining)
+                        .opacity(floating.shown?.id == widget.id ? 0 : 1)
                         .shadow(color: .black.opacity(isHeld ? 0.2 : 0), radius: 22, y: 12)
                         .offset(isHeld ? CGSize(width: finger.x - grip.width, height: finger.y - grip.height) : CGSize(width: place.x, height: place.y))
                         .zIndex(isHeld ? 2 : resizing == widget.id ? 1 : 0)
-                        .modifier(Holding(isOn: isEditing, space: Self.space) { phase, point in
-                            hold(widget, phase: phase, at: point, place: place, size: size, side: side, columns: columns)
+                        .modifier(Holding(isQuick: isEditing, space: Self.space) { phase, point, screen in
+                            hold(widget, phase: phase, at: point, screen: screen, place: place, size: size, side: side, columns: columns)
                         })
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
@@ -370,7 +485,7 @@ private struct WidgetBoard: View {
             }
             .overlay(alignment: .topLeading) {
                 if isEditing {
-                    Button { withAnimation(Theme.Motion.lively) { store.remove(widget.id) } } label: {
+                    Button { store.remove(store.front(of: widget).id) } label: {
                         GlyphIcon(.minus, size: 15, weight: 3)
                             .foregroundStyle(Theme.ink)
                             .frame(width: 28, height: 28)
@@ -384,13 +499,22 @@ private struct WidgetBoard: View {
                 }
             }
             .overlay(alignment: .bottomTrailing) {
-                if isEditing, widget.kind.sizes.count > 1 { corner(widget, size: size, side: side, columns: columns) }
+                if isEditing, HomeStore.sizes(widget, columns: columns).count > 1 { corner(widget, size: size, side: side, columns: columns) }
             }
             .modifier(Shaking(isOn: isEditing && held != widget.id && resizing != widget.id, phase: index))
-            .contentShape(.contextMenuPreview, .rect(cornerRadius: WidgetMetrics.radius, style: .continuous))
-            .modifier(WidgetMenu(widget: widget, isOn: !isEditing, columns: columns, store: store, actions: actions) {
-                withAnimation(Theme.Motion.standard) { isEditing = true }
-            })
+            .simultaneousGesture(
+                MagnifyGesture(minimumScaleDelta: 0.05)
+                    .onChanged { pinch in
+                        guard !hasPinched, pinch.magnification > 1.22 || pinch.magnification < 0.82 else { return }
+                        hasPinched = true
+                        withAnimation(Theme.Motion.lively) { store.step(widget.id, by: pinch.magnification > 1 ? 1 : -1, columns: columns) }
+                    }
+                    .onEnded { _ in hasPinched = false },
+                including: isEditing ? .all : .subviews
+            )
+            .accessibilityAction(named: Text("Edit Widget")) { actions.configure(widget) }
+            .accessibilityAction(named: Text("Edit Home")) { isEditing = true }
+            .accessibilityAction(named: Text("Remove Widget")) { store.remove(store.front(of: widget).id) }
             .jfArrival(index, rise: 14)
     }
 
@@ -411,14 +535,14 @@ private struct WidgetBoard: View {
                         guard let index = store.board.widgets.firstIndex(where: { $0.id == widget.id }) else { return }
                         let origin = CGPoint(x: CGFloat(cells[index].column) * (side + WidgetMetrics.gap), y: CGFloat(cells[index].row) * (side + WidgetMetrics.gap))
                         let wanted = CGSize(width: value.location.x - origin.x, height: value.location.y - origin.y)
-                        let sizes = widget.kind.sizes.filter { $0 != .extraLarge || columns >= 4 }
+                        let sizes = HomeStore.sizes(widget, columns: columns)
                         let nearest = sizes.min { distance($0, wanted, side, columns) < distance($1, wanted, side, columns) }
                         if let nearest { store.resize(widget.id, to: nearest) }
                     }
                     .onEnded { _ in resizing = nil }
             )
             .onTapGesture {
-                let sizes = HomeWidget.Size.allCases.filter { widget.kind.sizes.contains($0) && ($0 != .extraLarge || columns >= 4) }
+                let sizes = HomeStore.sizes(widget, columns: columns)
                 store.resize(widget.id, to: sizes[((sizes.firstIndex(of: widget.size) ?? 0) + 1) % sizes.count])
             }
             .accessibilityLabel(Text("Size"))
@@ -430,104 +554,163 @@ private struct WidgetBoard: View {
         return hypot(real.width - wanted.width, real.height - wanted.height)
     }
 
-    /// Held a moment, a widget comes off the page and the rest make room for it. Near the top or
-    /// the bottom, the page moves along.
-    private func hold(_ widget: HomeWidget, phase: Holding.Phase, at point: CGPoint, place: CGPoint, size: CGSize, side: CGFloat, columns: Int) {
+    /// Held a moment, a widget lifts with its menu beside it; moved on, or while Home is being
+    /// arranged, it comes off the page and the rest make room for it. Near the top or the bottom,
+    /// the page moves along.
+    private func hold(_ widget: HomeWidget, phase: Holding.Phase, at point: CGPoint, screen: CGPoint, place: CGPoint, size: CGSize, side: CGFloat, columns: Int) {
         switch phase {
         case .began:
-            // Its corner is for its size.
-            guard resizing == nil, held == nil, point.x < place.x + size.width - 34 || point.y < place.y + size.height - 34 else { return }
-            grip = CGSize(width: point.x - place.x, height: point.y - place.y)
-            finger = point
-            withAnimation(Theme.Motion.quick) { held = widget.id }
+            guard isEditing else {
+                pressed = point
+                let corner = CGPoint(x: screen.x - (point.x - place.x), y: screen.y - (point.y - place.y))
+                floating.show(widget.id, at: CGRect(origin: corner, size: size),
+                              lifted: LiftedWidget(id: widget.id, store: store, data: data, side: side, columns: columns),
+                              menu: WidgetMenuPanel(id: widget.id, store: store, columns: columns, actions: actions) {
+                                  withAnimation(Theme.Motion.standard) { isEditing = true }
+                              })
+                return
+            }
+            take(widget, at: point, place: place, size: size)
         case .moved:
+            if let start = pressed {
+                guard hypot(point.x - start.x, point.y - start.y) > 12 else { return }
+                pressed = nil
+                floating.drop()
+                withAnimation(Theme.Motion.standard) { isEditing = true }
+                take(widget, at: start, place: place, size: size)
+            }
             guard held == widget.id else { return }
             finger = point
             let height = finger.y + reach.top - reach.offset
             edge = height < reach.inset + 70 ? -1 : height > reach.height - 130 ? 1 : 0
             settle(widget, side: side, columns: columns)
         case .ended:
+            pressed = nil
             guard held == widget.id else { return }
             edge = 0
-            withAnimation(Theme.Motion.lively) { held = nil }
+            waiting?.task.cancel()
+            waiting = nil
+            let before = store.board
+            withAnimation(Theme.Motion.lively) {
+                if let joining {
+                    store.board.pile(widget.id, on: joining)
+                    store.offer("Widgets stacked") { store.board = before }
+                }
+                joining = nil
+                held = nil
+            }
         }
     }
 
-    /// Puts the held widget in the order whose place for it is nearest to where it is.
+    private func take(_ widget: HomeWidget, at point: CGPoint, place: CGPoint, size: CGSize) {
+        // Its corner is for its size.
+        guard resizing == nil, held == nil, point.x < place.x + size.width - 34 || point.y < place.y + size.height - 34 else { return }
+        grip = CGSize(width: point.x - place.x, height: point.y - place.y)
+        finger = point
+        withAnimation(Theme.Motion.quick) { held = widget.id }
+    }
+
+    /// Puts the held widget in the order whose place for it is nearest to where it is, once it has
+    /// been there a moment. Right over one of its size, it would share its place instead.
     private func settle(_ widget: HomeWidget, side: CGFloat, columns: Int) {
         let widgets = store.board.widgets
         guard let from = widgets.firstIndex(where: { $0.id == widget.id }) else { return }
         let corner = CGPoint(x: finger.x - grip.width, y: finger.y - grip.height)
+        let step = side + WidgetMetrics.gap
+
+        let cells = HomeLayout.place(widgets.map(\.size), columns: columns)
+        let near = widgets.indices.filter { widgets[from].canPile(on: widgets[$0]) }
+            .map { ($0, hypot(CGFloat(cells[$0].column) * step - corner.x, CGFloat(cells[$0].row) * step - corner.y)) }
+            .min { $0.1 < $1.1 }
+        if let near, near.1 < side * 0.24 {
+            waiting?.task.cancel()
+            waiting = nil
+            if joining != widgets[near.0].id { joining = widgets[near.0].id }
+            return
+        }
+        if joining != nil { joining = nil }
+
         var best = from, nearest = CGFloat.infinity
         for index in widgets.indices {
             var board = store.board
             board.move(widget.id, to: index)
             let cell = HomeLayout.place(board.widgets.map(\.size), columns: columns)[index]
-            let gap = hypot(CGFloat(cell.column) * (side + WidgetMetrics.gap) - corner.x, CGFloat(cell.row) * (side + WidgetMetrics.gap) - corner.y)
+            let gap = hypot(CGFloat(cell.column) * step - corner.x, CGFloat(cell.row) * step - corner.y)
             // Staying put wins a tie, so nothing flutters.
             if gap + (index == from ? -12 : 0) < nearest {
                 nearest = gap + (index == from ? -12 : 0)
                 best = index
             }
         }
-        if best != from { store.board.move(widget.id, to: best) }
+        guard best != waiting?.index else { return }
+        waiting?.task.cancel()
+        waiting = nil
+        guard best != from else { return }
+        // On its way over one it could join, it's given time to get there.
+        let isOnTheWay = near.map { $0.1 < side * 0.95 } ?? false
+        waiting = (best, Task {
+            try? await Task.sleep(for: .milliseconds(isOnTheWay ? 380 : 110))
+            guard !Task.isCancelled, held == widget.id else { return }
+            store.board.move(widget.id, to: best)
+            waiting = nil
+        })
     }
 }
 
-/// A press that turns into a drag. On iPhone and iPad it's the system's own recognizer, which
-/// leaves the page free to scroll until the press is held.
-private struct Holding: ViewModifier {
-    enum Phase { case began, moved, ended }
-    let isOn: Bool
-    let space: String
-    let action: (Phase, CGPoint) -> Void
+/// The page itself held. The system's recognizer again: SwiftUI's own gives way to the touch.
+private struct PagePress: UIGestureRecognizerRepresentable {
+    let action: () -> Void
 
-    func body(content: Content) -> some View {
-        #if os(iOS)
-        content.gesture(Press(isOn: isOn, space: space, action: action))
-        #else
-        content.gesture(
-            LongPressGesture(minimumDuration: 0.14)
-                .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(space)))
-                .onChanged { value in
-                    guard case .second(true, let drag?) = value else { return }
-                    action(.began, drag.startLocation)
-                    action(.moved, drag.location)
-                }
-                .onEnded { _ in action(.ended, .zero) },
-            including: isOn ? .all : .subviews
-        )
-        #endif
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let press = UILongPressGestureRecognizer()
+        press.minimumPressDuration = 0.36
+        return press
     }
 
-    #if os(iOS)
+    func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
+        if press.state == .began { action() }
+    }
+}
+
+/// A press that can turn into a drag. It's the system's own recognizer, which leaves the page free
+/// to scroll until the press is held. `point` is on the board, `screen` on the screen.
+private struct Holding: ViewModifier {
+    enum Phase { case began, moved, ended }
+    /// Home is being arranged: a widget comes off at once.
+    let isQuick: Bool
+    let space: String
+    let action: (Phase, _ point: CGPoint, _ screen: CGPoint) -> Void
+
+    func body(content: Content) -> some View {
+        content.gesture(Press(isQuick: isQuick, space: space, action: action))
+    }
+
     private struct Press: UIGestureRecognizerRepresentable {
-        let isOn: Bool
+        let isQuick: Bool
         let space: String
-        let action: (Phase, CGPoint) -> Void
+        let action: (Phase, CGPoint, CGPoint) -> Void
 
         func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
             let press = UILongPressGestureRecognizer()
-            press.minimumPressDuration = 0.16
-            press.isEnabled = isOn
+            press.minimumPressDuration = isQuick ? 0.16 : 0.36
             return press
         }
 
         func updateUIGestureRecognizer(_ press: UILongPressGestureRecognizer, context: Context) {
-            if press.isEnabled != isOn { press.isEnabled = isOn }
+            let time = isQuick ? 0.16 : 0.36
+            if press.state == .possible, press.minimumPressDuration != time { press.minimumPressDuration = time }
         }
 
         func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
-            let point = context.converter.location(in: .named(space))
+            let point = context.converter.location(in: .named(space)), screen = context.converter.location(in: .global)
             switch press.state {
-            case .began: action(.began, point)
-            case .changed: action(.moved, point)
-            case .ended, .cancelled, .failed: action(.ended, point)
+            case .began: action(.began, point, screen)
+            case .changed: action(.moved, point, screen)
+            case .ended, .cancelled, .failed: action(.ended, point, screen)
             default: break
             }
         }
     }
-    #endif
 }
 
 private struct CornerMark: Shape {
@@ -554,32 +737,90 @@ private struct Shaking: ViewModifier {
     }
 }
 
-/// A long press on a widget: its settings, its sizes, and Home's own editing.
-private struct WidgetMenu: ViewModifier {
-    let widget: HomeWidget
-    let isOn: Bool
-    let columns: Int
+/// The widget held, off the page, as it changes.
+private struct LiftedWidget: View {
+    let id: UUID
     let store: HomeStore
+    let data: HomeData
+    let side: CGFloat
+    let columns: Int
+
+    var body: some View {
+        if let widget = store.board.widgets.first(where: { $0.id == id }) {
+            WidgetView(widget: widget, space: WidgetSpace(size: columns < 4 && widget.size == .extraLarge ? .large : widget.size, frame: WidgetMetrics.size(widget.size, side: side, columns: columns)), data: data)
+                .animation(Theme.Motion.lively, value: widget)
+        }
+    }
+}
+
+/// What a widget's menu offers: its size and its paint at a touch, seen on it at once, and the
+/// rest in rows.
+private struct WidgetMenuPanel: View {
+    let id: UUID
+    let store: HomeStore
+    let columns: Int
     let actions: HomeActions
     let edit: () -> Void
 
-    func body(content: Content) -> some View {
-        if isOn {
-            content.contextMenu {
-                Button { actions.configure(widget) } label: { Label("Edit Widget", glyph: .settings) }
-                Picker("Size", selection: Binding(get: { widget.size }, set: { store.resize(widget.id, to: $0) })) {
-                    ForEach(HomeWidget.Size.allCases.filter { widget.kind.sizes.contains($0) && ($0 != .extraLarge || columns >= 4) }, id: \.self) {
-                        Text($0.title).tag($0)
+    var body: some View {
+        if let place = store.board.widgets.first(where: { $0.id == id }) {
+            let widget = store.front(of: place), sizes = HomeStore.sizes(place, columns: columns)
+            VStack(alignment: .leading, spacing: 0) {
+                if sizes.count > 1 {
+                    HStack(spacing: 6) {
+                        ForEach(sizes, id: \.self) { size in
+                            Button { withAnimation(Theme.Motion.lively) { store.resize(id, to: size) } } label: {
+                                SizeMark(size: size)
+                                    .foregroundStyle(size == place.size ? Theme.onAccent : Theme.ink)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: 50)
+                                    .background(size == place.size ? Theme.accent : Theme.ink.opacity(0.06), in: .rect(cornerRadius: 18, style: .continuous))
+                                    .contentShape(.rect)
+                            }
+                            .buttonStyle(.pressable)
+                            .accessibilityLabel(Text(size.title))
+                            .accessibilityAddTraits(size == place.size ? .isSelected : [])
+                        }
                     }
+                    .padding(.bottom, 4)
+                    .jfFeedback(.jfSelect, trigger: place.size)
                 }
-                .pickerStyle(.inline)
-                Button(action: edit) { Label("Edit Home", glyph: .grid) }
-                Divider()
-                Button(role: .destructive) { withAnimation(Theme.Motion.lively) { store.remove(widget.id) } } label: { Label("Remove Widget", glyph: .minus) }
+                ScrollView(.horizontal) {
+                    PaintRow(paint: Binding(get: { widget.photo == nil ? widget.paint : "photo" }, set: { paint in
+                        var changed = widget
+                        changed.paint = paint
+                        changed.photo = nil
+                        withAnimation(Theme.Motion.standard) { store.update(changed) }
+                    }))
+                    .padding(.horizontal, 4)
+                }
+                .scrollIndicators(.hidden)
+                .clipShape(.rect(cornerRadius: 20, style: .continuous))
+                .padding(.bottom, 2)
+                FloatingMenuRow(title: "Edit Widget", glyph: .customize) { actions.configure(place) }
+                if place.under != nil {
+                    FloatingMenuRow(title: "Unstack", glyph: .stack) { withAnimation(Theme.Motion.lively) { store.board.spread(id) } }
+                }
+                FloatingMenuRow(title: "Edit Home", glyph: .grid, action: edit)
+                FloatingMenuRow(title: "Remove Widget", glyph: .trash, isDestructive: true) { store.remove(widget.id) }
             }
-        } else {
-            content
+            .padding(10)
         }
+    }
+}
+
+/// The shape of a size.
+private struct SizeMark: View {
+    let size: HomeWidget.Size
+
+    var body: some View {
+        let shape: CGSize = switch size {
+        case .small: CGSize(width: 14, height: 14)
+        case .medium: CGSize(width: 28, height: 14)
+        case .large: CGSize(width: 26, height: 26)
+        case .extraLarge: CGSize(width: 40, height: 20)
+        }
+        RoundedRectangle(cornerRadius: 4.5, style: .continuous).strokeBorder(lineWidth: 2).frame(width: shape.width, height: shape.height)
     }
 }
 

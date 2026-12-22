@@ -102,4 +102,52 @@ struct HomeBoardTests {
         let old = try JSONDecoder().decode(HomeBoard.self, from: Data(#"{"widgets":[]}"#.utf8))
         #expect(old.placedAgents.isEmpty)
     }
+
+    @Test func widgetsPileUpAndComeApart() throws {
+        let day = HomeWidget(kind: .today, size: .medium), recent = HomeWidget(kind: .recent, size: .medium)
+        let note = HomeWidget(kind: .jot, size: .small), smart = HomeWidget(kind: .smart, size: .medium)
+        var board = HomeBoard(widgets: [day, note, recent, smart])
+        board.pile(note.id, on: day.id)
+        board.pile(day.id, on: smart.id)
+        #expect(board.widgets.count == 4)
+
+        board.pile(recent.id, on: day.id)
+        #expect(board.widgets.map(\.id) == [recent.id, note.id, smart.id])
+        #expect(board.widgets[0].pile.map(\.id) == [recent.id, day.id])
+
+        // One under another is changed and found like any, and the pile survives being kept.
+        var painted = day
+        painted.paint = "sea"
+        board.update(painted)
+        #expect(board.widget(day.id)?.paint == "sea")
+        var front = recent
+        front.paint = "rose"
+        board.update(front)
+        #expect(board.widgets[0].pile.count == 2)
+        board = try JSONDecoder().decode(HomeBoard.self, from: JSONEncoder().encode(board))
+        #expect(board.widgets[0].pile.count == 2)
+
+        // Taking the front off leaves the one under it in its place.
+        var less = board
+        less.remove(recent.id)
+        #expect(less.widgets.map(\.id) == [day.id, note.id, smart.id])
+        board.spread(recent.id)
+        #expect(board.widgets.map(\.id) == [recent.id, day.id, note.id, smart.id])
+    }
+
+    @Test func habitsCountTheirDays() {
+        let today = DueDay(year: 2026, month: 3, day: 2)
+        let days = Set([0, -1, -2, -5, -6, -7, -8].map { today.adding(days: $0) })
+        #expect(HabitTrail.streak(days, today: today) == 3)
+        #expect(HabitTrail.streak(days.subtracting([today]), today: today) == 2)
+        #expect(HabitTrail.streak([today.adding(days: -2)], today: today) == 0)
+        #expect(HabitTrail.best(days) == 4)
+        #expect(HabitTrail.best([]) == 0)
+    }
+
+    @Test func readyBoardsFit() {
+        for ready in HomeBoard.Ready.allCases {
+            #expect(HomeBoard.ready(ready).widgets.allSatisfy { $0.kind.sizes.contains($0.size) })
+        }
+    }
 }

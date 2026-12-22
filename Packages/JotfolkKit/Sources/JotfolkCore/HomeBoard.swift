@@ -7,7 +7,7 @@ import Foundation
 /// One widget on Home.
 public struct HomeWidget: Codable, Hashable, Identifiable, Sendable {
     public enum Kind: String, Codable, CaseIterable, Sendable {
-        case smart, today, calendar, agent, recent, page, folder, favorites, jot, assistant, data, result, progress, countdown
+        case smart, today, calendar, agent, recent, page, folder, favorites, jot, assistant, data, result, progress, countdown, habit, focus
     }
 
     /// As on the iPhone: a square, a wide one, a big square, and on iPad a very wide one.
@@ -47,6 +47,21 @@ public struct HomeWidget: Codable, Hashable, Identifiable, Sendable {
     public var source: String?
     public var column: String?
     public var measure: Measure?
+    /// What a figure is heading for.
+    public var goal: Double?
+    /// The minutes a focus lasts.
+    public var minutes: Int?
+    /// Whether a quick note is kept as a task.
+    public var keepsTasks: Bool?
+    /// A picture of the person's behind it, by the name of its file on this device.
+    public var photo: String?
+    public var lettering: Lettering?
+    public var hidesTitle: Bool?
+    /// The widgets under this one, when several share a place.
+    public var under: [HomeWidget]?
+
+    /// The hand a widget is written in; none is the app's own.
+    public enum Lettering: String, Codable, CaseIterable, Sendable { case rounded, serif, mono }
 
     public init(id: UUID = UUID(), kind: Kind, size: Size, paint: String? = nil, target: UUID? = nil, title: String? = nil, day: DueDay? = nil,
                 source: String? = nil, column: String? = nil, measure: Measure? = nil) {
@@ -70,8 +85,35 @@ extension HomeWidget.Kind {
         case .smart, .today, .agent, .recent, .folder, .calendar: [.medium, .small, .large, .extraLarge]
         case .page, .data, .result: [.small, .medium, .large]
         case .favorites, .progress: [.small, .medium, .large]
-        case .jot, .assistant, .countdown: [.small, .medium]
+        case .jot, .assistant, .countdown, .habit, .focus: [.small, .medium]
         }
+    }
+}
+
+extension HomeWidget {
+    /// Every widget in its place, the one in front first.
+    public var pile: [HomeWidget] {
+        var top = self
+        top.under = nil
+        return [top] + (under ?? [])
+    }
+
+    /// Several widgets in one place, all of its size.
+    public init?(pile: [HomeWidget]) {
+        guard var top = pile.first else { return nil }
+        let rest = pile.dropFirst().flatMap(\.pile).map { widget in
+            var widget = widget
+            widget.size = top.size
+            return widget
+        }
+        top.under = rest.isEmpty ? nil : rest
+        self = top
+    }
+
+    /// Whether both can share a place: the same size, drawn by both kinds. A smart widget is
+    /// already several.
+    public func canPile(on other: HomeWidget) -> Bool {
+        id != other.id && size == other.size && kind != .smart && other.kind != .smart && pile.count + other.pile.count <= 8
     }
 }
 
@@ -103,7 +145,7 @@ public struct HomeBoard: Codable, Equatable, Sendable {
     public mutating func place(agents: [UUID]) {
         for agent in agents where !placedAgents.contains(agent) {
             placedAgents.append(agent)
-            if widgets.contains(where: { $0.kind == .agent && $0.target == agent }) { continue }
+            if widgets.flatMap(\.pile).contains(where: { $0.kind == .agent && $0.target == agent }) { continue }
             if let free = widgets.firstIndex(where: { $0.kind == .agent && $0.target == nil }) {
                 widgets[free].target = agent
                 continue
@@ -123,6 +165,88 @@ public struct HomeBoard: Codable, Equatable, Sendable {
         HomeWidget(kind: .favorites, size: .small),
         HomeWidget(kind: .jot, size: .small, paint: "honey"),
     ])
+
+    /// Boards to start from, for a life of one sort or another.
+    public enum Ready: String, CaseIterable, Sendable { case study, work, personal }
+
+    public static func ready(_ kind: Ready) -> HomeBoard {
+        switch kind {
+        case .study:
+            HomeBoard(widgets: [
+                HomeWidget(kind: .today, size: .medium),
+                HomeWidget(kind: .focus, size: .small, paint: "coral"),
+                HomeWidget(kind: .countdown, size: .small, paint: "sea"),
+                HomeWidget(kind: .recent, size: .medium),
+                HomeWidget(kind: .assistant, size: .medium, paint: "plum"),
+                HomeWidget(kind: .progress, size: .medium),
+                HomeWidget(kind: .calendar, size: .large),
+            ])
+        case .work:
+            HomeBoard(widgets: [
+                HomeWidget(kind: .today, size: .large),
+                HomeWidget(kind: .calendar, size: .medium, paint: "slate"),
+                HomeWidget(kind: .data, size: .small, paint: "leaf"),
+                HomeWidget(kind: .focus, size: .small),
+                HomeWidget(kind: .agent, size: .large),
+                HomeWidget(kind: .recent, size: .medium),
+            ])
+        case .personal:
+            HomeBoard(widgets: [
+                HomeWidget(kind: .calendar, size: .small, paint: "coral"),
+                HomeWidget(kind: .habit, size: .small, paint: "leaf"),
+                HomeWidget(kind: .today, size: .medium),
+                HomeWidget(kind: .jot, size: .medium, paint: "honey"),
+                HomeWidget(kind: .favorites, size: .small),
+                HomeWidget(kind: .countdown, size: .small, paint: "rose"),
+                HomeWidget(kind: .progress, size: .medium),
+            ])
+        }
+    }
+
+    /// Changes a widget wherever it is, in front or under another.
+    public mutating func update(_ widget: HomeWidget) {
+        for index in widgets.indices {
+            if widgets[index].id == widget.id {
+                var changed = widget
+                changed.under = widgets[index].under
+                widgets[index] = changed
+                return
+            }
+            if let place = widgets[index].under?.firstIndex(where: { $0.id == widget.id }) {
+                widgets[index].under?[place] = widget
+                return
+            }
+        }
+    }
+
+    /// A widget wherever it is.
+    public func widget(_ id: UUID) -> HomeWidget? {
+        widgets.lazy.flatMap(\.pile).first { $0.id == id }
+    }
+
+    /// Puts a widget on another's place, in front.
+    public mutating func pile(_ id: UUID, on other: UUID) {
+        guard let from = widgets.firstIndex(where: { $0.id == id }), let to = widgets.firstIndex(where: { $0.id == other }),
+              widgets[from].canPile(on: widgets[to]), let made = HomeWidget(pile: widgets[from].pile + widgets[to].pile) else { return }
+        widgets[to] = made
+        widgets.remove(at: from)
+    }
+
+    /// Gives each widget of a pile a place of its own again.
+    public mutating func spread(_ id: UUID) {
+        guard let index = widgets.firstIndex(where: { $0.id == id }) else { return }
+        widgets.replaceSubrange(index...index, with: widgets[index].pile)
+    }
+
+    /// Takes a widget off, alone: what was under it stays.
+    public mutating func remove(_ id: UUID) {
+        for index in widgets.indices {
+            let pile = widgets[index].pile
+            guard pile.contains(where: { $0.id == id }) else { continue }
+            if let left = HomeWidget(pile: pile.filter { $0.id != id }) { widgets[index] = left } else { widgets.remove(at: index) }
+            return
+        }
+    }
 
     public mutating func move(_ id: UUID, to index: Int) {
         guard let from = widgets.firstIndex(where: { $0.id == id }) else { return }
@@ -203,6 +327,34 @@ public struct HomeMoment: Equatable, Sendable {
         scores.append((.progress, hour >= 20 ? (hasWrittenToday ? 44 : 38) : 12))
         if favorites > 0 { scores.append((.favorites, 15)) }
         return scores.enumerated().sorted { ($0.element.1, -$0.offset) > ($1.element.1, -$1.offset) }.map(\.element.0)
+    }
+}
+
+// MARK: - Habits
+
+/// The days something was done.
+public enum HabitTrail {
+    /// Days in a row up to today, or up to yesterday while today isn't done yet.
+    public static func streak(_ days: Set<DueDay>, today: DueDay) -> Int {
+        var day = days.contains(today) ? today : today.adding(days: -1)
+        var count = 0
+        while days.contains(day) {
+            count += 1
+            day = day.adding(days: -1)
+        }
+        return count
+    }
+
+    /// The most days in a row there have been.
+    public static func best(_ days: Set<DueDay>) -> Int {
+        days.filter { !days.contains($0.adding(days: -1)) }.map { first in
+            var day = first, count = 0
+            while days.contains(day) {
+                count += 1
+                day = day.adding(days: 1)
+            }
+            return count
+        }.max() ?? 0
     }
 }
 

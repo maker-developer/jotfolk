@@ -59,6 +59,7 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
+        .overlay { FloatingMenuLayer(menu: appModel.floating) }
         .onReceive(NotificationCenter.default.publisher(for: .jotDayDone)) { _ in
             let id = UUID()
             withAnimation(Theme.Motion.standard) { celebration = id }

@@ -27,6 +27,21 @@ struct AccountActivity: Equatable {
 
     static let empty = AccountActivity(days: [], todayIndex: 0, start: .now, weeks: 0, streak: 0, pages: 0, doneThisMonth: 0)
 
+    /// The day at a place in the map.
+    func date(of index: Int) -> Date { Calendar.current.date(byAdding: .day, value: index, to: start) ?? start }
+
+    /// The pages last written in on a day, the most first.
+    @MainActor
+    func pages(on index: Int, in context: ModelContext) -> [String] {
+        let from = date(of: index), to = date(of: index + 1)
+        let blocks = (try? context.fetch(FetchDescriptor<Block>(predicate: #Predicate {
+            ($0.updatedAt >= from && $0.updatedAt < to) || ($0.createdAt >= from && $0.createdAt < to)
+        }))) ?? []
+        var counts: [String: Int] = [:]
+        for block in blocks { if let page = block.page, page.trashedAt == nil { counts[page.displayTitle, default: 0] += 1 } }
+        return counts.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map(\.key)
+    }
+
     var activeDays: Int { days.prefix(todayIndex + 1).filter { $0 > 0 }.count }
 
     @MainActor
@@ -99,6 +114,9 @@ struct ActivityMap: View {
     var color: Color = Theme.accent
     /// A day with nothing written.
     var blank: Color = Theme.line
+    /// The day looked at, and what a touch on a day does.
+    var picked: Int?
+    var pick: ((Int) -> Void)?
 
     @State private var reveal: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -136,7 +154,16 @@ struct ActivityMap: View {
                 let ring = Self.rect(activity.todayIndex, cell: cell).insetBy(dx: -1.5, dy: -1.5)
                 context.stroke(Path(roundedRect: ring, cornerRadius: cell * 0.5, style: .continuous),
                                with: .color(color), lineWidth: 1.2)
+                if let picked, activity.days.indices.contains(picked) {
+                    let ring = Self.rect(picked, cell: cell).insetBy(dx: -1.5, dy: -1.5)
+                    context.stroke(Path(roundedRect: ring, cornerRadius: cell * 0.5, style: .continuous), with: .color(color), lineWidth: 2.2)
+                }
             }
+            .contentShape(.rect)
+            .gesture(SpatialTapGesture().onEnded { tap in
+                let step = cell + Self.gap
+                pick?(Int((tap.location.x - Self.edge) / step) * 7 + min(6, max(0, Int((tap.location.y - Self.edge) / step))))
+            }, including: pick == nil ? .none : .all)
             .mask(alignment: .leading) {
                 // Starts well to the left so its soft edge never dims the first week.
                 Rectangle()

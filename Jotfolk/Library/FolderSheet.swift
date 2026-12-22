@@ -32,7 +32,7 @@ struct FolderSheet: View {
         self.draft = draft
         self.made = made
         _name = State(initialValue: draft.page?.title ?? "")
-        _paint = State(initialValue: draft.page?.gouache ?? Gouache.allCases.randomElement() ?? .sky)
+        _paint = State(initialValue: draft.page?.gouache ?? Gouache.born.randomElement() ?? .sky)
         _sign = State(initialValue: draft.page?.mark.sign)
     }
 

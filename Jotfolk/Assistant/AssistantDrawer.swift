@@ -329,23 +329,24 @@ struct AssistantDrawer: View {
         // While an answer is coming, only its conversation can be opened.
         .disabled(assistant.isThinking && conversation.id != assistant.conversationID)
         .contextMenu {
-            Button {
-                withAnimation(Theme.Motion.pop) { assistant.togglePin(conversation.id) }
-            } label: {
-                Label(conversation.isPinned ? "Unpin" : "Pin", glyph: .pin)
-            }
-            Button {
-                renameDraft = conversation.title
-                renaming = conversation.id
-            } label: {
-                Label("Rename", glyph: .pencil)
-            }
-            if let text = assistant.transcript(of: conversation.id) {
-                ShareLink(item: text, subject: Text(verbatim: conversation.listedTitle)) {
-                    Label("Share", glyph: .upload)
+            ControlGroup {
+                Button {
+                    withAnimation(Theme.Motion.pop) { assistant.togglePin(conversation.id) }
+                } label: {
+                    Label(conversation.isPinned ? "Unpin" : "Pin", glyph: .pin)
+                }
+                Button {
+                    renameDraft = conversation.title
+                    renaming = conversation.id
+                } label: {
+                    Label("Rename", glyph: .pencil)
+                }
+                if let text = assistant.transcript(of: conversation.id) {
+                    ShareLink(item: text, subject: Text(verbatim: conversation.listedTitle)) {
+                        Label("Share", glyph: .upload)
+                    }
                 }
             }
-            Divider()
             Button(role: .destructive) {
                 Sounds.delete()
                 withAnimation(Theme.Motion.standard) { assistant.deleteConversation(conversation.id) }

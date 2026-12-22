@@ -78,6 +78,9 @@ final class AppModel {
         self.assistant = assistant
     }
 
+    /// The menu floating over this window, by what was held.
+    let floating = FloatingMenu()
+
     var tab: AppTab = .home
     var homePath: [Route] = []
     var calendarPath: [Route] = []

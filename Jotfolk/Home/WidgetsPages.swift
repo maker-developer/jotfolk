@@ -29,6 +29,34 @@ struct WidgetPageRow: View {
     }
 }
 
+/// A box of a page, to tick from outside it.
+struct WidgetCheckRow: View {
+    let block: Block
+    let toggle: () -> Void
+    @Environment(\.widgetInk) private var ink
+
+    var body: some View {
+        let isDone = block.isChecked
+        HStack(spacing: 9) {
+            Button(action: toggle) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(isDone ? ink.accent : ink.soft, lineWidth: 1.7)
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(ink.accent).opacity(isDone ? 1 : 0).scaleEffect(isDone ? 1 : 0.3)
+                    GlyphIcon(.check, size: 13, weight: 3.4).foregroundStyle(ink.onAccent).opacity(isDone ? 1 : 0)
+                }
+                .frame(width: 20, height: 20)
+                .contentShape(.rect.inset(by: -6))
+            }
+            .buttonStyle(.pressable)
+            .jfFeedback(.jfDone, trigger: isDone)
+            .accessibilityLabel(isDone ? Text("Mark as not done") : Text("Mark as done"))
+            Text(CalendarTaskRow.text(of: block)).font(.subheadline).strikethrough(isDone).foregroundStyle(isDone ? ink.soft : ink.ink).lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .animation(Theme.Motion.quick, value: isDone)
+    }
+}
+
 // MARK: - Recent
 
 struct RecentWidget: View {
@@ -118,12 +146,33 @@ struct PageWidget: View {
     let actions: HomeActions
     @Environment(\.widgetInk) private var ink
 
+    /// Boxes ticked here, which stay in sight, crossed out, for now.
+    @State private var ticked: Set<UUID> = []
+
+    private func boxes(_ page: Page) -> [Block] {
+        page.orderedBlocks.filter { $0.type == .todo && !$0.plainText.isEmpty && (!$0.isChecked || ticked.contains($0.uuid)) }
+    }
+
+    private func checklist(_ boxes: [Block], height: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            ForEach(boxes.prefix(max(1, Int(height / 30))), id: \.uuid) { block in
+                WidgetCheckRow(block: block) {
+                    ticked.insert(block.uuid)
+                    actions.toggle(block)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     /// The one chosen, else the last written.
     private var page: Page? { data.page(widget.target) ?? (widget.target == nil ? data.written.first : nil) }
 
     var body: some View {
         if let page {
             let id = "\(widget.id)-\(page.uuid)"
+            let boxes = boxes(page)
             Group {
                 switch space.size {
                 case .small:
@@ -140,14 +189,18 @@ struct PageWidget: View {
                                 PageGlyph(page: page, size: 30)
                                 Text(page.displayTitle).font(.headline).lineLimit(2)
                             }
-                            if let words = page.homePreview(limit: 220) {
+                            if boxes.isEmpty, let words = page.homePreview(limit: 220) {
                                 Text(verbatim: words).font(.footnote).foregroundStyle(ink.soft).lineLimit(5)
                             }
                             Spacer(minLength: 0)
                         }
                         Spacer(minLength: 0)
-                        PageMiniature(page: page, size: CGSize(width: space.inner.width * 0.34, height: space.inner.height), radius: 11, scale: 0.46)
-                            .shadow(color: .black.opacity(0.07), radius: 5, y: 2)
+                        if boxes.isEmpty {
+                            PageMiniature(page: page, size: CGSize(width: space.inner.width * 0.34, height: space.inner.height), radius: 11, scale: 0.46)
+                                .shadow(color: .black.opacity(0.07), radius: 5, y: 2)
+                        } else {
+                            checklist(boxes, height: space.inner.height).frame(width: space.inner.width * 0.52)
+                        }
                     }
                 default:
                     VStack(alignment: .leading, spacing: 10) {
@@ -158,7 +211,11 @@ struct PageWidget: View {
                                 Text(page.updatedAt, format: .relative(presentation: .named)).font(.caption).foregroundStyle(ink.soft)
                             }
                         }
-                        PageMiniature(page: page, size: CGSize(width: space.inner.width, height: space.inner.height - 48), radius: 14, scale: 0.82)
+                        if boxes.isEmpty {
+                            PageMiniature(page: page, size: CGSize(width: space.inner.width, height: space.inner.height - 48), radius: 14, scale: 0.82)
+                        } else {
+                            checklist(boxes, height: space.inner.height - 48)
+                        }
                     }
                 }
             }
@@ -209,6 +266,7 @@ struct FolderWidget: View {
                     .frame(width: 112, alignment: .leading)
                     .contentShape(.rect)
                     .onTapGesture { actions.folder(folder) }
+                    .overlay(alignment: .topTrailing) { plus(folder).offset(x: 4, y: -4) }
                     rows(inside, limit: 3, dates: false)
                 }
             default:
@@ -217,6 +275,7 @@ struct FolderWidget: View {
                         folder.folderPicture(width: 84)
                         name(folder, inside.count)
                         Spacer(minLength: 0)
+                        plus(folder)
                     }
                     .contentShape(.rect)
                     .onTapGesture { actions.folder(folder) }
@@ -236,6 +295,10 @@ struct FolderWidget: View {
                 .contentShape(.rect)
                 .onTapGesture { actions.configure(widget) }
         }
+    }
+
+    private func plus(_ folder: Page) -> some View {
+        WidgetButton(glyph: .plus, label: Text("New Page Inside")) { actions.newPage(folder) }
     }
 
     private func name(_ folder: Page, _ count: Int) -> some View {
@@ -307,56 +370,49 @@ struct FavoritesWidget: View {
 // MARK: - Quick note
 
 struct JotWidget: View {
+    let widget: HomeWidget
     let space: WidgetSpace
     let actions: HomeActions
     @Environment(\.widgetInk) private var ink
     @Environment(\.isWidgetStill) private var isStill
     @State private var text = ""
+    @State private var isTask: Bool?
     @State private var isKept = false
+    @State private var dictation = Dictation()
     @FocusState private var isFocused: Bool
 
     private var hasWords: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var makesTask: Bool { isTask ?? widget.keepsTasks ?? false }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            WidgetHeading(isKept ? Text("Saved") : Text("Quick Note"), sign: isKept ? .check : .pencil)
+            WidgetHeading(isKept ? Text("Saved") : makesTask ? Text("Quick Task") : Text("Quick Note"), sign: isKept ? .check : makesTask ? .checkSquare : .pencil)
                 .contentTransition(.opacity)
             ZStack(alignment: .topLeading) {
                 if text.isEmpty {
-                    Text("Jot something down…").foregroundStyle(ink.soft).allowsHitTesting(false)
+                    Text(dictation.isActive ? "Listening…" : makesTask ? "What do you have to do today?" : "Jot something down…").foregroundStyle(ink.soft).allowsHitTesting(false)
                 }
                 if !isStill {
                     TextField("", text: $text, axis: .vertical)
                         .textFieldStyle(.plain)
                         .focused($isFocused)
                         .tint(ink.accent)
-                        .lineLimit(space.size == .small ? 3 : 4)
+                        .lineLimit(space.size == .small ? 2 : 3)
                         .accessibilityLabel(Text("Jot something down…"))
                 }
             }
             .font(.system(space.size == .small ? .subheadline : .body, weight: .medium))
             Spacer(minLength: 0)
-            HStack {
-                Spacer()
+            HStack(spacing: 8) {
+                WidgetButton(glyph: makesTask ? .checkSquare : .fileText, label: makesTask ? Text("Task") : Text("Note")) {
+                    withAnimation(Theme.Motion.quick) { isTask = !makesTask }
+                }
+                .contentTransition(.opacity)
+                WidgetButton(glyph: dictation.isActive ? .waveform : .mic, label: Text("Dictate"), isFilled: dictation.isActive, action: dictate)
+                Spacer(minLength: 0)
                 if hasWords {
-                    Button {
-                        actions.jot(text)
-                        text = ""
-                        isFocused = false
-                        withAnimation(Theme.Motion.quick) { isKept = true }
-                        Task {
-                            try? await Task.sleep(for: .seconds(2))
-                            withAnimation(Theme.Motion.standard) { isKept = false }
-                        }
-                    } label: {
-                        GlyphIcon(.check, size: 18, weight: 2.6)
-                            .foregroundStyle(ink.paint?.under ?? PageFormat.cream)
-                            .frame(width: 34, height: 34)
-                            .background(ink.accent, in: .circle)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel(Text("Save"))
-                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    WidgetButton(glyph: .check, label: Text("Save"), isFilled: true, size: 34, action: keep)
+                        .transition(.scale(scale: 0.5).combined(with: .opacity))
                 }
             }
         }
@@ -365,6 +421,31 @@ struct JotWidget: View {
         .contentShape(.rect)
         .onTapGesture { isFocused = true }
         .jfFeedback(.jfSuccess, trigger: isKept)
+        .onDisappear { dictation.stop() }
+        .alert("Dictation", isPresented: Binding(get: { dictation.problem != nil }, set: { if !$0 { dictation.problem = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(verbatim: dictation.problem ?? "")
+        }
+    }
+
+    private func dictate() {
+        if dictation.isActive { dictation.stop() } else {
+            isFocused = false
+            Task { await dictation.start(after: text) { text = $0 } }
+        }
+    }
+
+    private func keep() {
+        dictation.stop()
+        if makesTask { actions.addTask(text, widget.target) } else { actions.jot(text, widget.target) }
+        text = ""
+        isFocused = false
+        withAnimation(Theme.Motion.quick) { isKept = true }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            withAnimation(Theme.Motion.standard) { isKept = false }
+        }
     }
 }
 
@@ -395,23 +476,23 @@ struct AssistantWidget: View {
                 Text(verbatim: questions[0]).font(.subheadline.weight(.semibold)).lineLimit(4).minimumScaleFactor(0.85)
             } else {
                 Spacer(minLength: 0)
-                ForEach(questions.prefix(3), id: \.self) { question in
+                ForEach(questions.prefix(2), id: \.self) { question in
                     HStack(spacing: 8) {
                         Text(verbatim: question).font(.subheadline.weight(.medium)).lineLimit(1)
                         Spacer(minLength: 0)
                         GlyphIcon(.arrowUpRight, size: 14, weight: 2.2).foregroundStyle(ink.accent)
                     }
-                    .padding(.horizontal, 12)
-                    .frame(height: 31)
-                    .background(ink.paint == nil ? ink.accent.opacity(0.11) : ink.faint.opacity(0.75), in: .capsule)
+                    .padding(.horizontal, 4)
+                    .frame(height: 26)
                     .contentShape(.capsule)
-                    .onTapGesture { actions.ask(question) }
+                    .onTapGesture { actions.send(question) }
                     .accessibilityAddTraits(.isButton)
                 }
+                WidgetField(prompt: "Ask anything") { actions.send($0) }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .contentShape(.rect)
-        .onTapGesture { actions.ask(space.size == .small ? questions[0] : "") }
+        .onTapGesture { if space.size == .small { actions.send(questions[0]) } else { actions.ask("") } }
     }
 }

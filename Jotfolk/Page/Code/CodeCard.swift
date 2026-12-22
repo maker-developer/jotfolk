@@ -240,8 +240,10 @@ extension CodeSource {
 }
 
 /// One question of the code, as the control that suits it.
-private struct InputRow: View {
+struct InputRow: View {
     let input: CodeInput
+    /// Without its slider, where there's little room.
+    var isShort = false
     let onChange: (RunValue) -> Void
     @State private var draft = ""
     @FocusState private var isWriting: Bool
@@ -254,7 +256,7 @@ private struct InputRow: View {
                 control
             }
             .frame(minHeight: 36)
-            if input.kind == .number, let low = input.min, let high = input.max, high > low {
+            if !isShort, input.kind == .number, let low = input.min, let high = input.max, high > low {
                 Slider(value: Binding(get: { min(max(number, low), high) }, set: { set($0) }), in: low...high)
                     .tint(Theme.accent)
                     .accessibilityLabel(Text(verbatim: input.name))

@@ -188,6 +188,8 @@ struct FolderCard: View {
             .contentShape(.rect(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(.pressableCard)
+        // Opaque, so nothing shows through it when it's lifted.
+        .background(Theme.page, in: .rect(cornerRadius: 22, style: .continuous))
         .contentShape(.contextMenuPreview, .rect(cornerRadius: 22, style: .continuous))
         .contextMenu {
             Button { appModel.open(folder) } label: { Label("Open as Page", glyph: .fileText) }

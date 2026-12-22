@@ -358,34 +358,39 @@ struct PageMenuItems: View {
         let canEdit = share?.role.canEdit ?? true
         // The top of a page someone shared with this account stays where its owner put it.
         let isSharedRoot = share.map { !$0.isMine && $0.rootPage == page.uuid } ?? false
-        if supportsMultipleWindows {
-            Button { openWindow(value: WindowTarget(pageID: page.uuid)) } label: {
-                Label("Open in New Window", glyph: .windowPlus)
+        // What's done most, in a row; the rest under it, in groups.
+        ControlGroup {
+            if canEdit {
+                Button { actions.newSubpage(page) } label: { Label("New Inside", glyph: .plus) }
+                Button { actions.rename(page) } label: { Label("Rename", glyph: .pencil) }
             }
-            Divider()
-        }
-        if canEdit {
-            Button { actions.newSubpage(page) } label: { Label(page.isFolder ? "New Page Inside" : "New Subpage", glyph: .plus) }
-            if page.isFolder, let newFolder = actions.newFolder {
-                Button { newFolder(page) } label: { Label("New Folder Inside", glyph: .folder) }
-            }
-            Button { actions.rename(page) } label: { Label("Rename…", glyph: .pencil) }
-            if let look = actions.look {
-                Button { look(page) } label: { Label("Icon and Color…", glyph: .image) }
+            if !isSharedRoot {
+                Button { actions.toggleFavorite(page) } label: { Label("Favorite", glyph: page.isFavorite ? .starOff : .star) }
             }
         }
-        if !isSharedRoot {
-            Button { actions.toggleFavorite(page) } label: {
-                Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: page.isFavorite ? .starOff : .star)
+        Section {
+            if supportsMultipleWindows {
+                Button { openWindow(value: WindowTarget(pageID: page.uuid)) } label: { Label("Open in New Window", glyph: .windowPlus) }
             }
-        }
-        if page.kind == .document, canEdit {
-            Button { actions.duplicate(page) } label: { Label("Duplicate", glyph: .duplicate) }
+            if canEdit {
+                if page.isFolder, let newFolder = actions.newFolder {
+                    Button { newFolder(page) } label: { Label("New Folder Inside", glyph: .folder) }
+                }
+                if let look = actions.look {
+                    Button { look(page) } label: { Label("Icon and Color…", glyph: .palette) }
+                }
+                if page.kind == .document {
+                    Button { actions.duplicate(page) } label: { Label("Duplicate", glyph: .duplicate) }
+                }
+                if !isSharedRoot {
+                    Button { actions.move(page) } label: { Label("Move To…", glyph: .cornerDownRight) }
+                }
+            }
         }
         if canEdit, !isSharedRoot {
-            Button { actions.move(page) } label: { Label("Move To…", glyph: .folder) }
-            Divider()
-            Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", glyph: .trash) }
+            Section {
+                Button(role: .destructive) { actions.trash(page) } label: { Label("Move to Trash", glyph: .trash) }
+            }
         }
         // Someone else's project can't be trashed from here; it can be left.
         if isSharedRoot, let leave = actions.leave {

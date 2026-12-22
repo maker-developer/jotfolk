@@ -7,15 +7,15 @@ import Foundation
 /// Glyphfolk icons are drawn from vector outlines, not image assets: they stay sharp at any
 /// size and the stroke weight is a design token instead of being baked into the artwork.
 public enum GlyphStroke {
-    /// Stroke width on the 24 x 24 grid. Glyphfolk publishes 1.5; Jotfolk draws slightly
+    /// Stroke width on the 24 x 24 grid. Glyphfolk publishes 1.5; Jotfolk draws a hair
     /// lighter for a calmer, more minimal page.
-    public static let weight: CGFloat = 1.3
+    public static let weight: CGFloat = 1.45
     /// The tab bar and the bars at the top of screens: a firmer line, so the icons people tap
     /// most hold their own next to the system's text and glass.
     public static let bar: CGFloat = 1.75
     /// The controls' line: menus, settings rows, the tab bar and the chat's icons. Open line
     /// drawings in ink, a touch firmer than the page's, the same everywhere a person taps.
-    public static let control: CGFloat = 1.55
+    public static let control: CGFloat = 1.7
     /// The size controls draw their icons at, on the 24 grid (the drawing itself sits inside).
     public static let controlSize: CGFloat = 22
 }

@@ -13,7 +13,10 @@ import JotfolkDesign
 
 /// The jars of gouache: solid in both modes, each with the darker coat that shows under it.
 enum Gouache: String, CaseIterable, Identifiable {
-    case sky, sea, leaf, honey, coral, rose, plum, slate
+    case sky, sea, leaf, honey, coral, rose, plum, slate, mint, brick, cocoa, night
+
+    /// The ones a page can be born with. Never changed, or every page would change its color.
+    static let born: [Gouache] = [.sky, .sea, .leaf, .honey, .coral, .rose, .plum, .slate]
 
     var id: String { rawValue }
 
@@ -32,6 +35,10 @@ enum Gouache: String, CaseIterable, Identifiable {
         case .rose: .dynamic(light: 0xDD7093, dark: 0xD96F92)
         case .plum: .dynamic(light: 0x8A70D0, dark: 0x8D75D3)
         case .slate: .dynamic(light: 0x5A6A82, dark: 0x6B7B94)
+        case .mint: .dynamic(light: 0x3FA98A, dark: 0x43A588)
+        case .brick: .dynamic(light: 0xB9483F, dark: 0xBC5048)
+        case .cocoa: .dynamic(light: 0x8A6550, dark: 0x92705C)
+        case .night: .dynamic(light: 0x2B3044, dark: 0x3A4059)
         }
     }
 
@@ -45,6 +52,10 @@ enum Gouache: String, CaseIterable, Identifiable {
         case .rose: .dynamic(light: 0xB54D70, dark: 0xAB4B6B)
         case .plum: .dynamic(light: 0x664DAA, dark: 0x664FA8)
         case .slate: .dynamic(light: 0x3F4C61, dark: 0x4B586D)
+        case .mint: .dynamic(light: 0x26795F, dark: 0x2A755E)
+        case .brick: .dynamic(light: 0x872E27, dark: 0x85342D)
+        case .cocoa: .dynamic(light: 0x634535, dark: 0x674B3B)
+        case .night: .dynamic(light: 0x171A28, dark: 0x23283B)
         }
     }
 
@@ -58,13 +69,17 @@ enum Gouache: String, CaseIterable, Identifiable {
         case .rose: "Rose"
         case .plum: "Plum"
         case .slate: "Slate"
+        case .mint: "Mint"
+        case .brick: "Brick"
+        case .cocoa: "Cocoa"
+        case .night: "Night"
         }
     }
 
     /// The same for the same page, on every launch and device.
     static func of(_ id: UUID) -> Gouache {
         let sum = id.uuidString.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFFFF }
-        return allCases[sum % allCases.count]
+        return born[sum % born.count]
     }
 }
 

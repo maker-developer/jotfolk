@@ -16,6 +16,31 @@ struct AgentWidget: View {
     let data: HomeData
     let actions: HomeActions
     @Environment(\.widgetInk) private var ink
+    @Environment(\.isWidgetStill) private var isStill
+    @State private var isReplying = false
+    @State private var story: Int? = 0
+    /// What came of asking it for something.
+    @State private var said: LocalizedStringKey?
+
+    private func isWorking(_ agent: Agent) -> Bool { AgentsStore.shared.latest[agent.id]?.status.isActive == true }
+
+    private func tell(_ agent: Agent, _ words: String) {
+        withAnimation(Theme.Motion.quick) { isReplying = false }
+        Task {
+            do {
+                try await AgentsStore.shared.start(agent, request: words, fromChat: !words.isEmpty)
+                note(words.isEmpty ? "Working on it" : "Sent. The answer will be in its chat")
+            } catch { note("It couldn't be reached") }
+        }
+    }
+
+    private func note(_ words: LocalizedStringKey) {
+        withAnimation(Theme.Motion.quick) { said = words }
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            withAnimation(Theme.Motion.quick) { said = nil }
+        }
+    }
 
     private var shown: (card: AgentCard, agent: Agent)? {
         if let target = widget.target { return data.cards.first { $0.agent.id == target } }
@@ -49,17 +74,25 @@ struct AgentWidget: View {
                     } else {
                         VStack(alignment: .leading, spacing: 10) {
                             heading(shown.agent, card)
-                            stories(card, limit: 2, picture: 44)
+                            if card.links.count > 1 { pages(card) } else {
+                                stories(card, limit: 1, picture: 44)
+                                words(card, lines: 3)
+                            }
                         }
                     }
                 default:
                     VStack(alignment: .leading, spacing: 10) {
                         heading(shown.agent, card)
                         if let lead = card.links.first, card.figures.isEmpty {
-                            WidgetStoryLead(link: lead, height: space.inner.height * 0.42)
-                                .contentShape(.rect)
-                                .onTapGesture { actions.link(lead.url) }
-                            stories(card, limit: 2, picture: 46, from: 1)
+                            if card.links.count > 1 {
+                                leads(card)
+                                stories(card, limit: 2, picture: 46, from: (story ?? 0) + 1).transition(.opacity)
+                            } else {
+                                WidgetStoryLead(link: lead, height: space.inner.height * 0.42)
+                                    .contentShape(.rect)
+                                    .onTapGesture { actions.link(lead.url) }
+                                words(card, lines: 5)
+                            }
                         } else {
                             Text(verbatim: card.title).font(.title3.weight(.semibold)).lineLimit(2)
                             words(card, lines: card.items.isEmpty ? 8 : 3)
@@ -73,6 +106,15 @@ struct AgentWidget: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .contentShape(.rect)
             .onTapGesture { actions.bulletin(card) }
+            .overlay(alignment: .bottom) {
+                if isReplying {
+                    WidgetField(prompt: "Reply", close: { withAnimation(Theme.Motion.quick) { isReplying = false } }) { tell(shown.agent, $0) }
+                        .background(ink.isPaper ? AnyShapeStyle(Theme.card) : AnyShapeStyle(.ultraThinMaterial), in: .capsule)
+                        .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(Theme.Motion.quick, value: story)
         } else {
             WidgetNote(sign: .globe, text: data.cards.isEmpty ? Text("Make an agent and what it brings you will be here") : Text("This agent has nothing new yet"), size: space.size)
                 .contentShape(.rect)
@@ -82,12 +124,58 @@ struct AgentWidget: View {
 
     private func heading(_ agent: Agent, _ card: AgentCard) -> some View {
         HStack(spacing: 7) {
-            AgentMark(icon: agent.icon ?? "", size: 22, paint: agent.paint, variant: agent.variant)
-            Text(verbatim: agent.name).font(.footnote.weight(.semibold)).foregroundStyle(ink.accent).lineLimit(1)
+            HStack(spacing: 7) {
+                AgentMark(icon: agent.icon ?? "", size: 22, paint: agent.paint, variant: agent.variant)
+                Text(verbatim: agent.name).font(.footnote.weight(.semibold)).foregroundStyle(ink.accent).lineLimit(1)
+            }
+            .contentShape(.rect)
+            .onTapGesture { actions.openAgent(agent.id) }
             Spacer(minLength: 4)
-            if let at = card.updatedAt {
+            if let said {
+                Text(said).font(.caption).foregroundStyle(ink.soft).lineLimit(1).transition(.opacity)
+            } else if isWorking(agent) {
+                Text("Working…").font(.caption).foregroundStyle(ink.soft).lineLimit(1)
+            } else if let at = card.updatedAt {
                 Text(at, format: .relative(presentation: .named, unitsStyle: .narrow)).font(.caption).foregroundStyle(ink.soft).lineLimit(1)
             }
+            if !isStill {
+                WidgetButton(glyph: .refresh, label: Text("Work Now"), size: 24) { tell(agent, "") }.disabled(isWorking(agent)).opacity(isWorking(agent) ? 0.4 : 1)
+                WidgetButton(glyph: .reply, label: Text("Reply"), size: 24) { withAnimation(Theme.Motion.quick) { isReplying = true } }
+            }
+        }
+        .frame(height: 24)
+    }
+
+    /// Its stories one by one, large, a swipe apart.
+    private func leads(_ card: AgentCard) -> some View {
+        swiped(card.links.count) { index in
+            WidgetStoryLead(link: card.links[index], height: space.inner.height * 0.42)
+                .contentShape(.rect)
+                .onTapGesture { actions.link(card.links[index].url) }
+        }
+        .frame(height: space.inner.height * 0.42)
+        .clipShape(.rect(cornerRadius: 16, style: .continuous))
+    }
+
+    /// Its stories by twos.
+    private func pages(_ card: AgentCard) -> some View {
+        swiped((card.links.count + 1) / 2) { index in
+            stories(card, limit: 2, picture: 44, from: index * 2).frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+
+    private func swiped(_ count: Int, @ViewBuilder one: @escaping (Int) -> some View) -> some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                ForEach(0..<count, id: \.self) { one($0).frame(width: space.inner.width).id($0) }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollIndicators(.hidden)
+        .scrollTargetBehavior(.paging)
+        .scrollPosition(id: $story)
+        .overlay(alignment: .bottom) {
+            if count > 1, space.size != .medium { WidgetDots(count: count, index: story ?? 0, color: .white) }
         }
     }
 
@@ -174,7 +262,7 @@ private struct WidgetPicture: View {
 
     var body: some View {
         let sum = link.host.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
-        let paint = Gouache.allCases[sum % Gouache.allCases.count]
+        let paint = Gouache.born[sum % Gouache.born.count]
         Color.clear
             .overlay {
                 if let image {
@@ -246,8 +334,12 @@ struct DataWidget: View {
     private struct Reading { var name: String; var column: String; var value: Double?; var points: [Point] }
     @State private var reading: Reading?
     @State private var isRead = false
+    /// What a touch on the number asked for.
+    @State private var asked: HomeWidget.Measure?
 
-    private struct Key: Equatable { let widget: HomeWidget; let at: Date? }
+    private var measure: HomeWidget.Measure { asked ?? widget.measure ?? .sum }
+
+    private struct Key: Equatable { let widget: HomeWidget; let at: Date?; let measure: HomeWidget.Measure }
 
     var body: some View {
         Group {
@@ -255,6 +347,7 @@ struct DataWidget: View {
                 VStack(alignment: .leading, spacing: 0) {
                     WidgetHeading(Text(verbatim: reading.name), sign: space.size == .small ? nil : .barChart)
                     if space.size == .small { Spacer(minLength: 0) }
+                    VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(reading.value ?? 0, format: abs(reading.value ?? 0) >= 100_000 ? .number.notation(.compactName).precision(.fractionLength(0...1)) : .number.precision(.fractionLength(0...(abs(reading.value ?? 0) >= 1000 ? 0 : 2))))
                             .font(.system(size: space.size == .small ? 38 : 34, weight: .semibold, design: .rounded))
@@ -264,8 +357,16 @@ struct DataWidget: View {
                         if space.size != .small { caption(reading) }
                     }
                     if space.size == .small { caption(reading) }
-                    chart(reading.points)
-                        .padding(.top, space.size == .small ? 8 : 6)
+                    }
+                    .contentShape(.rect)
+                    .onTapGesture(perform: next)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint(Text("Shows another figure"))
+                    if let goal = widget.goal, goal > 0 { bar(reading.value ?? 0, goal: goal).padding(.top, 6) }
+                    if widget.goal == nil || space.size != .small {
+                        chart(reading.points)
+                            .padding(.top, space.size == .small ? 8 : 6)
+                    }
                 }
             } else if isRead {
                 WidgetNote(sign: .barChart, text: Text("Choose a spreadsheet or a database with numbers"), size: space.size)
@@ -276,11 +377,31 @@ struct DataWidget: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .contentShape(.rect)
         .onTapGesture { open() }
-        .task(id: Key(widget: widget, at: data.pages.first?.updatedAt)) { read() }
+        .task(id: Key(widget: widget, at: data.pages.first?.updatedAt, measure: measure)) { read() }
+        .onChange(of: widget.measure) { asked = nil }
+        .jfFeedback(.jfSelect, trigger: asked)
+    }
+
+    private func next() {
+        let all = HomeWidget.Measure.allCases
+        withAnimation(Theme.Motion.quick) { asked = all[((all.firstIndex(of: measure) ?? 0) + 1) % all.count] }
+    }
+
+    /// How far along it is.
+    private func bar(_ value: Double, goal: Double) -> some View {
+        let part = min(1, max(0, value / goal))
+        return VStack(alignment: .leading, spacing: 3) {
+            Capsule().fill(ink.faint).frame(height: 8)
+                .overlay(alignment: .leading) {
+                    GeometryReader { proxy in Capsule().fill(ink.accent).frame(width: max(8, proxy.size.width * part)) }
+                }
+            Text("\(value / goal, format: .percent.precision(.fractionLength(0))) of \(goal, format: .number.notation(.compactName))").font(.caption2).foregroundStyle(ink.soft).lineLimit(1)
+        }
+        .animation(Theme.Motion.gentle, value: part)
     }
 
     private func caption(_ reading: Reading) -> some View {
-        Text(verbatim: widget.measure == .count ? String(localized: HomeWidget.Measure.count.title) : "\(String(localized: (widget.measure ?? .sum).title)) · \(reading.column)")
+        Text(verbatim: measure == .count ? String(localized: HomeWidget.Measure.count.title) : "\(String(localized: measure.title)) · \(reading.column)")
             .font(.footnote)
             .foregroundStyle(ink.soft)
             .lineLimit(1)
@@ -289,7 +410,7 @@ struct DataWidget: View {
     private func chart(_ points: [Point]) -> some View {
         Chart(points) { point in
             BarMark(x: .value("Place", String(point.id)), y: .value("Value", point.value), width: .ratio(0.7))
-                .foregroundStyle(point.id == points.last?.id ? ink.accent : ink.accent.opacity(ink.paint == nil ? 0.38 : 0.45))
+                .foregroundStyle(point.id == points.last?.id ? ink.accent : ink.accent.opacity(ink.isPaper ? 0.38 : 0.45))
                 .cornerRadius(space.size == .small ? 3 : 5)
         }
         .chartYAxis(.hidden)
@@ -314,7 +435,7 @@ struct DataWidget: View {
         if let name = widget.source { found = WidgetTable.read(name, modelContext).map { (name, $0) } } else { found = WidgetTable.first(modelContext) }
         withAnimation(Theme.Motion.gentle) {
             isRead = true
-            guard let found, let value = HomeFigure.value(found.table, column: widget.column, measure: widget.measure ?? .sum) else {
+            guard let found, let value = HomeFigure.value(found.table, column: widget.column, measure: measure) else {
                 reading = nil
                 return
             }
@@ -343,8 +464,22 @@ struct ResultWidget: View {
     let actions: HomeActions
     @Environment(\.widgetInk) private var ink
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.isWidgetStill) private var isStill
     @State private var block: Block?
     @State private var runner: CodeRunner?
+
+    /// The first of what it asks, as controls that run it again.
+    private func questions(_ inputs: [CodeInput], _ runner: CodeRunner) -> some View {
+        VStack(spacing: 2) {
+            ForEach(inputs.prefix(space.size == .large ? 2 : 1)) { input in
+                InputRow(input: input, isShort: space.size == .medium) { runner.answer(input.name, $0) }
+            }
+        }
+        .padding(.horizontal, ink.isPaper ? 0 : 10)
+        .background(ink.isPaper ? .clear : Theme.card.opacity(0.94), in: .rect(cornerRadius: 14, style: .continuous))
+        .contentShape(.rect)
+        .onTapGesture {}
+    }
 
     /// The notes' code that has something to show, the last run first.
     static func blocks(_ context: ModelContext) -> [Block] {
@@ -379,6 +514,7 @@ struct ResultWidget: View {
                         }
                     }
                     shown(result)
+                    if let runner, !isStill, space.size != .small { questions(result.inputs, runner) }
                 }
                 .contentShape(.rect)
                 .onTapGesture { if let page = block.page { actions.open(page, nil) } }
@@ -416,7 +552,7 @@ struct ResultWidget: View {
                     }
                 }
             }
-            if let chart, space.size == .large || metrics.isEmpty {
+            if let chart, space.size == .large || (metrics.isEmpty && (isStill || result.inputs.isEmpty)) {
                 bars(chart)
             } else if let words {
                 Text(verbatim: words).font(.subheadline).foregroundStyle(ink.soft).lineLimit(space.size == .large ? 10 : 3)

@@ -33,6 +33,10 @@ struct AgentsSection: View {
                 .buttonStyle(.pressableRow)
                 // A long press, as for a chat: the one thing to do with an agent besides talking.
                 .contextMenu {
+                    Button { open(agent.id) } label: { Label("Open Chat", glyph: .message) }
+                    Button { Task { _ = try? await store.start(agent) } } label: { Label("Work Now", glyph: .play) }
+                        .disabled(store.latest[agent.id]?.status.isActive == true)
+                    Divider()
                     Button(role: .destructive) { deleting = agent } label: { Label("Delete", glyph: .trash) }
                 }
                 .matchedTransitionSource(id: agent.id, in: zoom) { source in
