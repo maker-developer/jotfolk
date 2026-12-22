@@ -201,6 +201,7 @@ struct ProjectPanel: View {
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
+        .agentButton("History") { isShowingHistory = true }
         .jfArrival(1, rise: 4)
     }
 
@@ -283,6 +284,7 @@ struct ProjectPanel: View {
                     .buttonStyle(.glassProminent)
                     .tint(Theme.accent)
                     .keyboardShortcut("r", modifiers: .command)
+                    .agentButton("Preview") { isPreviewing = true }
                 }
                 if isRoot {
                     Menu {
@@ -305,12 +307,14 @@ struct ProjectPanel: View {
                     }
                     .menuStyle(.button)
                     .buttonStyle(.glass)
+                    .agentButton("Export") { export(asPlayground: false) }
                 }
                 Button { startNewFile(in: folder) } label: {
                     Label("New File", glyph: .filePlus)
                 }
                 .buttonStyle(.glass)
                 .modifier(CompactLabel(isCompact: compact))
+                .agentButton("New File") { startNewFile(in: folder) }
                 if isRoot {
                     Button {
                         if repository.existingReadmePath(in: root) != nil {

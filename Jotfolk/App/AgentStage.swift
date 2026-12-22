@@ -140,6 +140,7 @@ final class AgentStage {
     /// The app goes where the agent goes, until the person touches it.
     private(set) var isFollowing = true
     @ObservationIgnored let anchors = AnchorMap()
+    @ObservationIgnored let buttons = ButtonMap()
     @ObservationIgnored weak var app: AppModel?
     /// Blocks whose words are still to be written by the cursor.
     @ObservationIgnored private(set) var unwritten: Set<UUID> = []
@@ -282,6 +283,36 @@ final class AgentStage {
         opened.remove(place.page ?? UUID())
         stand(actor, at: place)
         await arrive(actor, within: 0.7)
+    }
+
+    /// Presses a button by its name, going to it first. False when there's none in sight.
+    func press(_ id: UUID, button name: String) async -> Bool {
+        func fold(_ text: String) -> String { text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current).trimmingCharacters(in: CharacterSet(charactersIn: " …")) }
+        func find() -> (name: String, frame: CGRect, press: @MainActor () -> Void)? {
+            let all = buttons.inSight()
+            return all.first { fold($0.name) == fold(name) } ?? all.first { fold($0.name).contains(fold(name)) || fold(name).contains(fold($0.name)) }
+        }
+        // It may be on a screen that's still arriving.
+        for _ in 0..<40 where find() == nil && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
+        guard let button = find(), !Task.isCancelled else { return false }
+        if let actor = actor(id), isInFront {
+            for _ in 0..<60 where !(queues[id]?.isEmpty ?? true) || runners[id] != nil { try? await Task.sleep(for: .milliseconds(25)) }
+            actor.place = nil
+            actor.mood = .moving
+            actor.motion.aim = { CGPoint(x: button.frame.midX, y: button.frame.midY) }
+            await arrive(actor, within: 0.8)
+            await touch(actor)
+            actor.mood = .happy
+        }
+        guard !Task.isCancelled else { return false }
+        button.press()
+        try? await Task.sleep(for: .milliseconds(700))
+        // Off what it opened, to one side.
+        if let actor = actor(id) {
+            let bounds = bounds
+            actor.motion.aim = { CGPoint(x: bounds.width - 58, y: bounds.height - 170) }
+        }
+        return true
     }
 
     // MARK: Called by the app
@@ -430,7 +461,7 @@ final class AgentStage {
             return anchors.frame(.chat).flatMap { inside(CGPoint(x: $0.minX + 4, y: $0.minY + 2)) }
         case .page(let page):
             // Open, by its title; else by its card, wherever it is.
-            return anchors.frame(place).flatMap { inside(CGPoint(x: $0.minX + min($0.width * 0.5, 130), y: $0.midY)) } ?? anchors.frame(.folder(page)).flatMap { inside(CGPoint(x: $0.midX, y: $0.midY)) }
+            return anchors.frame(place).flatMap { inside(CGPoint(x: $0.maxX - 34, y: $0.minY - 26)) } ?? anchors.frame(.folder(page)).flatMap { inside(CGPoint(x: $0.midX, y: $0.midY)) }
         case .folder:
             return anchors.frame(place).flatMap { inside(CGPoint(x: $0.midX, y: $0.midY)) }
         case .block, .row, .task:
@@ -805,8 +836,9 @@ struct AgentStrip: View {
                     }
                     .buttonStyle(.pressable)
                     .accessibilityLabel(Text("Stop"))
+                    .transition(.identity)
                 } else {
-                    small(Text("See")) { open(strip) }
+                    small(Text("See")) { open(strip) }.transition(.opacity)
                 }
             }
             .padding(.leading, 12)

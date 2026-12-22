@@ -29,6 +29,8 @@ final class AgentsStore {
     /// Runs waiting for the person, as opposed to those waiting a moment for the app.
     @ObservationIgnored private var asking: Set<UUID> = []
     @ObservationIgnored private var resumed: Set<UUID> = []
+    /// How many times the server has said something about a run, as it happens.
+    private(set) var beats: [UUID: Int] = [:]
     /// Whether the server gives what came later: asked for until it says no.
     @ObservationIgnored private var givesQuiet = true
     @ObservationIgnored private var givesPlaces = true
@@ -207,7 +209,7 @@ final class AgentsStore {
                     if now.status == .stopped { stage.halt(agent.id) } else { stage.end(agent.id, now.status == .done ? .done : .failed, String(words.prefix(140)), stays: made) }
                     return
                 }
-                try? await Task.sleep(for: .seconds(1.2))
+                await rest(run, 1.6)
             }
         }
         leading[run] = (agent.id, task)
@@ -241,6 +243,14 @@ final class AgentsStore {
     private func located(_ words: String) -> String {
         guard let app = stage?.app, let context = AccountSpaces.shared.current?.container.mainContext else { return words }
         return AgentApp.request(words, device: AppSense.device, place: AppSense.describe(app, PageRepository(context: context)))
+    }
+
+    func heard(_ run: UUID) { beats[run, default: 0] += 1 }
+
+    /// Until something is heard of a run, or a while when nothing is.
+    private func rest(_ run: UUID, _ seconds: Double) async {
+        let before = beats[run, default: 0]
+        for _ in 0..<Int(seconds / 0.06) where beats[run, default: 0] == before && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(60)) }
     }
 
     /// Takes an agent off the app, wherever its cursor is: it was deleted, or its account left.
@@ -686,6 +696,8 @@ enum AgentText {
         case "read_sheet", "write_cells", "add_chart", "add_rows", "update_rows", "add_property", "rename_property", "set_view", "delete_rows": return String(localized: "Working on a table…")
         case "spread_late": return String(localized: "Finding room for what's overdue…")
         case "open_place": return String(localized: "Taking you there…")
+        case "look_at_screen": return String(localized: "Looking at your screen…")
+        case "press_button": return String(localized: "Pressing “\(step.args?["button"]?.stringValue ?? subject)”…")
         case "publish_page": return String(localized: "Publishing a page…")
         case "read_comments", "add_comment": return String(localized: "Looking at the comments…")
         default: return String(localized: "Working…")
@@ -748,6 +760,8 @@ enum AgentText {
         case "add_rows", "update_rows", "add_property", "rename_property", "set_view", "delete_rows": return String(localized: "Worked on a database")
         case "spread_late": return String(localized: "Gave what was overdue a new day")
         case "open_place": return String(localized: "Took you there")
+        case "look_at_screen": return String(localized: "Looked at your screen")
+        case "press_button": return String(localized: "Pressed “\(step.args?["button"]?.stringValue ?? subject)”")
         case "publish_page": return String(localized: "Published a page")
         case "read_comments": return String(localized: "Read the comments")
         case "add_comment": return String(localized: "Left a comment")

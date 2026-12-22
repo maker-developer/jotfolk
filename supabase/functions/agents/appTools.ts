@@ -750,6 +750,35 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
+  "description": "What the person has on screen now: where they are and the buttons there, by the names on them. Look before saying you can't do something in the app.",
+  "name": "look_at_screen",
+  "parameters": {
+   "properties": {},
+   "required": [],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Presses a button of the app as their finger would, and leaves them looking at what it opens: a project's Preview, Run a code note, Export, New Task, History, Comments, Close… Give the name as it's written on it, or as they say it. Its answer says what's on screen after.",
+  "name": "press_button",
+  "parameters": {
+   "properties": {
+    "button": {
+     "description": "Its name.",
+     "type": "string"
+    },
+    "page": {
+     "description": "The page or project it's on (id), to open it first when it isn't on screen.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "button"
+   ],
+   "type": "object"
+  }
+ },
+ {
   "description": "Home as the person has it on this device: its widgets in order, with their ids, kinds, sizes and what each shows.",
   "name": "read_home",
   "parameters": {

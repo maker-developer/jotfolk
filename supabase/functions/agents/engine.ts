@@ -149,7 +149,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
       const response = await env.openai("GET", `/responses/${state.response_id}`);
       if (response.status === "queued" || response.status === "in_progress") {
         if (env.now() > deadline - 15_000) break;
-        await env.sleep(2_500);
+        await env.sleep(1_200);
         continue;
       }
       if (response.status === "failed" || response.status === "cancelled") {

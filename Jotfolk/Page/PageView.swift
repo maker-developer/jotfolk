@@ -236,6 +236,8 @@ struct PageView: View {
         .navigationTitle(page.displayTitle)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        // What its ⋯ menu offers, where the menu is.
+        .overlay(alignment: .topTrailing) { Color.clear.frame(width: 44, height: 44).agentButtons(menuCommands).offset(x: -16, y: -48).allowsHitTesting(false) }
         #endif
         .toolbar { toolbar }
         #if os(iOS)
@@ -522,6 +524,30 @@ struct PageView: View {
             PageIconPicker(page: page) { isPickingIcon = false }
             .presentationCompactAdaptation(.popover)
         }
+    }
+
+    /// The page's own commands that open something for the person to see or finish: agents have
+    /// tools of their own for the rest.
+    private var menuCommands: [AgentCommand] {
+        var all = [
+            AgentCommand("Share…") { isSharing = true },
+            AgentCommand("Comments") { editor.commentRequest = .init() },
+        ]
+        if isOwnPage { all.append(AgentCommand("Publish to Web…") { isPublishing = true }) }
+        guard !isWhole else { return all }
+        all += [
+            AgentCommand("Find in Page") { withAnimation(Theme.Motion.quick) { editor.beginFinding() } },
+            AgentCommand("PDF") { export(.pdf) },
+            AgentCommand("Markdown") { export(.markdown) },
+        ]
+        if canEdit {
+            all += [
+                AgentCommand("Page History") { isShowingHistory = true },
+                AgentCommand("Use a Template…") { isShowingTemplates = true },
+                AgentCommand("Change Icon") { isPickingIcon = true },
+            ]
+        }
+        return all
     }
 
     private var titleField: some View {

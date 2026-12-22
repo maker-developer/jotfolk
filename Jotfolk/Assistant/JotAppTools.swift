@@ -11,10 +11,10 @@ enum JotAppTools {
     static let open = "open_place"
     static let names: Set<String> = [
         open, "read_home", "change_home", "make_smart_folder", "remove_smart_folder", "publish_page", "read_comments", "add_comment",
-        "update_agent", "stop_agent", "delete_agent",
+        "update_agent", "stop_agent", "delete_agent", "look_at_screen", "press_button",
     ]
     /// The ones that only look.
-    static let readers: Set<String> = [open, "read_home", "read_comments"]
+    static let readers: Set<String> = [open, "read_home", "read_comments", "look_at_screen"]
 
     private static func tool(_ name: String, _ description: String, _ properties: [String: JSONValue], required: [String] = []) -> JSONValue {
         ["name": .string(name), "description": .string(description),
@@ -35,6 +35,11 @@ enum JotAppTools {
             "day": words("For the calendar: yyyy-MM-dd."),
             "view": one(of: CalendarMode.allCases.map(\.rawValue), "For the calendar: how to see it."),
         ], required: ["place"]),
+        tool("look_at_screen", "What the person has on screen now: where they are and the buttons there, by the names on them. Look before saying you can't do something in the app.", [:]),
+        tool("press_button", "Presses a button of the app as their finger would, and leaves them looking at what it opens: a project's Preview, Run a code note, Export, New Task, History, Comments, Close… Give the name as it's written on it, or as they say it. Its answer says what's on screen after.", [
+            "button": words("Its name."),
+            "page": words("The page or project it's on (id), to open it first when it isn't on screen."),
+        ], required: ["button"]),
         tool("read_home", "Home as the person has it on this device: its widgets in order, with their ids, kinds, sizes and what each shows.", [:]),
         tool("change_home", "Arranges Home: adds, changes, moves or removes a widget, or starts it over from a ready-made board. The person can undo it there. Read it first with read_home. Kinds: smart (what matters now), today (to-dos), calendar, agent (an agent's card), recent, page, folder, favorites, jot (a quick note), assistant (questions to ask you), data (a figure from a spreadsheet or database), progress (days in a row), countdown (to a day), habit, focus (a timer).", [
             "action": one(of: ["add", "change", "move", "remove", "start_from"]),
@@ -133,6 +138,21 @@ enum JotAppTools {
                 let folder = try smartFolder(args["folder"]?.stringValue)
                 withAnimation(Theme.Motion.lively) { LibraryStore.shared.kept.saved.removeAll { $0.id == folder.id } }
                 return ["ok": true, "removed": .string(folder.name)]
+            case "look_at_screen": return screen(try app(stage), repository)
+            case "press_button":
+                let app = try app(stage), name = args["button"]?.stringValue ?? ""
+                guard let stage, !name.isEmpty else { throw Refusal("Say which button.") }
+                if let reference = args["page"]?.stringValue, !reference.isEmpty {
+                    guard let page = page(args, repository) else { throw Refusal("No page matches that id. Find it with search_notes first.") }
+                    if app.visiblePageID != page.uuid || app.tab == .jot { await stage.take(actor, to: .page(page.uuid)) }
+                }
+                guard await stage.press(actor, button: name) else {
+                    let there = stage.buttons.inSight().map(\.name)
+                    throw Refusal("There's no “\(name)” on screen. " + (there.isEmpty ? "Open the page it's on first, giving page." : "There are: " + there.joined(separator: ", ")))
+                }
+                guard case .object(var seen) = screen(app, repository) else { return ["ok": true] }
+                seen["ok"] = true
+                return .object(seen)
             case "publish_page": return try await publish(args, repository)
             case "read_comments", "add_comment": return try await comments(name, args, repository)
             default: return try await agents(name, args)
@@ -148,6 +168,11 @@ enum JotAppTools {
     private static func app(_ stage: AgentStage?) throws -> AppModel {
         guard let app = stage?.app else { throw Refusal("The app isn't in front now.") }
         return app
+    }
+
+    @MainActor
+    private static func screen(_ app: AppModel, _ repository: PageRepository) -> JSONValue {
+        ["where": .string(AppSense.describe(app, repository)), "buttons": .array(app.stage.buttons.inSight().map { .string($0.name) })]
     }
 
     @MainActor

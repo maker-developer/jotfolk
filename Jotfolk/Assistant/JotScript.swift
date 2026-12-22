@@ -13,7 +13,7 @@ enum JotScript {
     static func dumpAppTools() {
         let wanted = ["create_task", "make_folder", "set_look", "set_favorite", "place_page", "duplicate_page", "list_library", "list_trash", "restore_page", "spread_late",
                       "read_sheet", "make_spreadsheet", "write_cells", "add_chart", "create_database", "add_rows", "update_rows", "add_property", "rename_property", "set_view", "delete_rows"]
-        let own = ["open_place", "read_home", "change_home", "make_smart_folder", "remove_smart_folder", "publish_page", "read_comments", "add_comment"]
+        let own = ["open_place", "read_home", "change_home", "make_smart_folder", "remove_smart_folder", "publish_page", "read_comments", "add_comment", "look_at_screen", "press_button"]
         let all = (AssistantTools.declarations.arrayValue ?? []).filter { wanted.contains($0["name"]?.stringValue ?? "") } + JotAppTools.declarations.filter { own.contains($0["name"]?.stringValue ?? "") }
         guard let data = try? JSONValue.array(all).data() else { return }
         try? data.write(to: URL.documentsDirectory.appendingPathComponent("appTools.json"))
@@ -26,6 +26,7 @@ enum JotScript {
         case "read": "¿Qué me queda esta semana?"
         case "write": "Apúntame tres ideas para el lanzamiento"
         case "ask": "Hazme un plan de repaso"
+        case "preview": "Ábreme la vista previa de Acuarela"
         case "home": "Ponme en Inicio una cuenta atrás para el examen"
         default: "Quiero lanzar una marca de ropa en marzo"
         }
@@ -59,6 +60,10 @@ enum JotScript {
         case "ask": [
             [call("ask_choice", ["question": "¿Para qué examen es?", "options": ["Fisiología", "Anatomía", "Los dos"], "recommended": "Fisiología"])],
             [["text": "Perfecto."]],
+        ]
+        case "preview": [
+            [call("press_button", ["button": "Vista previa", "page": "Acuarela"])],
+            [["text": "Aquí la tienes, en marcha."]],
         ]
         case "home": [
             [call("read_home", [:])],

@@ -44,7 +44,7 @@ export function hasApp(run: Run): boolean {
 }
 
 /// The ones that only look: an agent that may not write has only these.
-const LOOKING = new Set(["open_place", "read_home", "read_comments", "list_library", "list_trash", "read_sheet"]);
+const LOOKING = new Set(["open_place", "read_home", "read_comments", "list_library", "list_trash", "read_sheet", "look_at_screen"]);
 const NAMES = new Set(APP_TOOLS.map((tool) => tool.name));
 
 export function appTools(agent: Agent): unknown[] {
@@ -60,6 +60,6 @@ export function isAppTool(name: string): boolean {
 
 /// The step a call to the app waits on, for the app to read.
 export function appStep(name: string, args: Record<string, unknown>): { kind: string; tool: string; subject: string | null; detail: string } {
-  const about = args.title ?? args.name ?? args.text ?? args.agent ?? null;
+  const about = args.button ?? args.title ?? args.name ?? args.text ?? args.agent ?? null;
   return { kind: "question", tool: `app.${name}`, subject: about == null ? null : String(about).slice(0, 300), detail: JSON.stringify(args) };
 }

@@ -76,6 +76,7 @@ struct CalendarView: View {
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button { desk.draft = TaskDraft(day: desk.mode == .agenda ? today : desk.day) } label: { Label("New Task", glyph: .plus) }
+                    .agentButton("New Task") { desk.draft = TaskDraft(day: desk.mode == .agenda ? today : desk.day) }
                 menu(index)
             }
         }

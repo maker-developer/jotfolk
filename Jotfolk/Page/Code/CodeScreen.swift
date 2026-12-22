@@ -388,7 +388,7 @@ private struct CodeWorkspace: View {
 
     /// Runs it, or shows its page.
     private func go(isRound: Bool) -> some View {
-        Button {
+        func start() {
             if isWeb {
                 model.view?.resignFirstResponder()
                 if isWide { wantsResult = true } else { isPreviewing = true }
@@ -396,7 +396,8 @@ private struct CodeWorkspace: View {
                 if isWide { wantsResult = true }
                 model.run()
             }
-        } label: {
+        }
+        return Button(action: start) {
             HStack(spacing: 7) {
                 if model.runner.isRunning { ProgressView().controlSize(.small).tint(Theme.onAccent) } else { GlyphIcon(isWeb ? .eye : .play, size: 18, weight: GlyphStroke.control) }
                 if !isRound { Text(isWeb ? "Preview" : "Run").font(.system(.subheadline, weight: .semibold)).lineLimit(1).fixedSize() }
@@ -411,6 +412,7 @@ private struct CodeWorkspace: View {
         .buttonStyle(.plain)
         .disabled(model.runner.isRunning || (!isWeb && model.block.plainText.isEmpty))
         .accessibilityLabel(Text(isWeb ? "Preview" : "Run"))
+        .agentButton(isWeb ? "Preview" : "Run", isOn: !model.runner.isRunning, press: start)
     }
 
     // MARK: - What it gives

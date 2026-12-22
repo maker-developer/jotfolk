@@ -379,7 +379,7 @@ private struct HeldLayers: View {
             CarryLayer(carry: appModel.carry)
             DayCarryLayer(carry: appModel.dayCarry)
             AgentStrip(stage: appModel.stage).frame(maxHeight: .infinity, alignment: .bottom)
-            AgentStageLayer(stage: appModel.stage)
+            StageWindow(stage: appModel.stage, isOn: appModel.stage.actors.contains { $0.isOut }).allowsHitTesting(false)
             TouchWatcher { appModel.stage.touched(at: $0) }.allowsHitTesting(false)
             FloatingMenuLayer(menu: appModel.floating)
         }

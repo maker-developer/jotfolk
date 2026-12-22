@@ -73,7 +73,7 @@ struct WebPreviewSheet: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button(role: .close) { dismiss() }
+            Button(role: .close) { dismiss() }.agentButton("Close") { dismiss() }
         }
         ToolbarItem(placement: .principal) {
             Menu {
@@ -116,6 +116,7 @@ struct WebPreviewSheet: View {
                     .animation(Theme.Motion.standard, value: runtime?.loads ?? 0)
             }
             .accessibilityLabel(Text("Reload"))
+            .agentButton("Reload") { reload(withFiles: true) }
             .keyboardShortcut("r", modifiers: .command)
         }
     }

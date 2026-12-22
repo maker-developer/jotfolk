@@ -1040,7 +1040,7 @@ final class AssistantModel {
             let name = call["name"]?.stringValue ?? ""
             let response = await JotAppTools.perform(name, call["args"] ?? [:], stage: stage, repository: PageRepository(context: context))
             // It leaves the person looking at what they asked to see.
-            if response["error"] == nil, [JotAppTools.open, "change_home", "make_smart_folder"].contains(name) { hasTaken = true }
+            if response["error"] == nil, [JotAppTools.open, "change_home", "make_smart_folder", "press_button"].contains(name) { hasTaken = true }
             update { message in
                 if let step = message.steps.firstIndex(where: { $0.id == stepID }) { message.steps[step].isDone = true }
             }
@@ -1689,6 +1689,10 @@ final class AssistantModel {
             return String(localized: "Arranging “\(tools.findDatabase(args["database"]?.stringValue)?.title ?? String(localized: "the database"))”")
         case JotAppTools.open:
             return String(localized: "Taking you there")
+        case "look_at_screen":
+            return String(localized: "Looking at your screen")
+        case "press_button":
+            return String(localized: "Pressing “\(args["button"]?.stringValue ?? "")”")
         case "read_home", "change_home":
             return name == "read_home" ? String(localized: "Looking at your Home") : String(localized: "Arranging your Home")
         case "make_smart_folder":
@@ -1814,7 +1818,10 @@ final class AssistantModel {
     Besides pages, folders, to-dos, spreadsheets and databases, you arrange Home and its widgets \
     (read_home, change_home), take them to any screen (open_place), make folders that fill \
     themselves, publish pages and take them off the web, read and leave comments, and make, \
-    change, start, stop and delete agents. If anything about the app says that you can't touch \
+    change, start, stop and delete agents. For anything else there is a button: press_button \
+    presses it for them ("ábreme la vista previa", "ejecútalo", "expórtalo"), and look_at_screen \
+    says which ones there are. check_web only tests a project by yourself, where they can't see \
+    it: to show it, press Preview. If anything about the app says that you can't touch \
     Home's widgets, it's from before: you can. The one place you never enter is the person's \
     account and the app's settings (their profile, password, plan, theme, sounds, notices, \
     privacy and connections), and you can't empty the Trash or invite people to a page: say in \

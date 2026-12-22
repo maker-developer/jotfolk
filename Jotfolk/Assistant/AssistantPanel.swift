@@ -1309,7 +1309,7 @@ private struct MessageView: View, Equatable {
         Group {
             switch message.role {
             case .person: person
-            case .jot: jot
+            case .jot: jot.contextMenu { if !canAnswerAgain, !message.isLive, !message.text.isEmpty { held } }
             }
         }
         // One comfortable column on wide windows (iPad, Mac); the phone is narrower anyway.
@@ -1455,7 +1455,8 @@ private struct MessageView: View, Equatable {
 
     /// One quiet line under a finished answer.
     private var showsFooter: Bool {
-        !message.isLive && ((!message.isError && !message.text.isEmpty) || !message.steps.isEmpty)
+        // Under the last one only: the others keep them where they're held.
+        !message.isLive && canAnswerAgain && ((!message.isError && !message.text.isEmpty) || !message.steps.isEmpty)
     }
 
     /// "Stopped", and Try Again on the last answer when it can run again.
@@ -1530,6 +1531,14 @@ private struct MessageView: View, Equatable {
         }
     }
 
+    /// What the icons under the last answer do, for an earlier one.
+    @ViewBuilder
+    private var held: some View {
+        Button { Clipboard.copy(BackgroundAnswer.plainText(of: message.text)) } label: { Label("Copy", glyph: .copy) }
+        ShareLink(item: BackgroundAnswer.plainText(of: message.text)) { Label("Share", glyph: .upload) }
+        Button(action: onSaveAsPage) { Label("Save as Page", glyph: .fileText) }
+    }
+
     private var showsHeader: Bool {
         !message.isLive && (!message.steps.isEmpty || hasSources)
     }
@@ -1544,9 +1553,9 @@ private struct MessageView: View, Equatable {
                 if !message.steps.isEmpty {
                     Button { showsSteps.toggle() } label: {
                         HStack(spacing: Theme.Space.xs) {
-                            Text("Answer")
-                                .font(.jfSecondary.weight(.semibold))
-                                .foregroundStyle(Theme.ink)
+                            Text(message.steps.count == 1 ? LocalizedStringKey("1 step") : LocalizedStringKey("\(message.steps.count) steps"))
+                                .font(.jfLabel)
+                                .foregroundStyle(Theme.graphite)
                             ChatSymbol("chevron.right", size: 12.5, weight: .bold)
                                 .foregroundStyle(Theme.graphite)
                                 .rotationEffect(.degrees(showsSteps ? 90 : 0))
@@ -1565,7 +1574,9 @@ private struct MessageView: View, Equatable {
                         HStack(spacing: Theme.Space.xs) {
                             ChatSymbol(message.sources.isEmpty ? "globe" : "doc.text.magnifyingglass", size: 16.25)
                             Text("Sources")
-                                .font(.jfSecondary)
+                                .font(.jfLabel)
+                                .lineLimit(1)
+                                .fixedSize()
                             Text(verbatim: "\(message.sources.count + message.webSources.count)")
                                 .font(.jfLabel.monospacedDigit())
                                 .padding(.horizontal, 5)
@@ -2916,7 +2927,8 @@ struct BarTitleCapsule: ViewModifier {
             .padding(.horizontal, Theme.Space.l)
             .frame(height: Self.height)
             .contentShape(.capsule)
-            .glassEffect(.regular.interactive(), in: .capsule)
+            // Behind: what's on glass takes its tone, and a face in color would look washed.
+            .background { Color.clear.glassEffect(.regular.interactive(), in: .capsule) }
     }
 }
 

@@ -1,6 +1,66 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Looked at your screen": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miré tu pantalla"
+          }
+        }
+      }
+    },
+    "Looking at your screen": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando tu pantalla"
+          }
+        }
+      }
+    },
+    "Looking at your screen…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando tu pantalla…"
+          }
+        }
+      }
+    },
+    "Pressed “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsé «%@»"
+          }
+        }
+      }
+    },
+    "Pressing “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsando «%@»"
+          }
+        }
+      }
+    },
+    "Pressing “%@”…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsando «%@»…"
+          }
+        }
+      }
+    },
     "Arranging your Home…": {
       "localizations": {
         "es": {

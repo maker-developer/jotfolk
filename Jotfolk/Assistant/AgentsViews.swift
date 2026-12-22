@@ -91,6 +91,8 @@ struct AgentDetailView: View {
             isWorking && new > old && old > 0
         }
         .task { await follow() }
+        // What it does is seen as it does it, not at the next look.
+        .onChange(of: latest.flatMap { store.beats[$0.id] }) { Task { await refresh() } }
     }
 
     @ToolbarContentBuilder

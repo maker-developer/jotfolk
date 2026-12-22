@@ -246,9 +246,8 @@ final class LiveSync {
             onComments?(page)
         case .activity:
             onActivity?()
-        case .agent:
-            // Who leads an agent's cursor asks for its steps by itself.
-            break
+        case .agent(let signal):
+            AgentsStore.shared.heard(signal.run)
         case .refused(_, let expired):
             if expired {
                 Task { _ = try? await CloudAccount.shared.accessToken(for: userID, force: true) }
