@@ -30,7 +30,7 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
         case .unavailable:
             String(localized: "The assistant isn't available right now. Try again in a minute.")
         case .tooLong:
-            String(localized: "This conversation is too long. Start a new one.")
+            String(localized: "This is too much at once. Ask for it in parts.")
         case .server(let message):
             message
         }

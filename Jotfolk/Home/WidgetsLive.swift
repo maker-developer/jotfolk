@@ -54,7 +54,7 @@ struct AgentWidget: View {
                 switch space.size {
                 case .small:
                     VStack(alignment: .leading, spacing: 0) {
-                        AgentMark(icon: shown.agent.icon ?? "", size: 34, paint: shown.agent.paint, variant: shown.agent.variant)
+                        AgentCursor(shown.agent.look, size: 36, hasShadow: false)
                         Spacer(minLength: 6)
                         if let figure = card.figures.first {
                             Text(verbatim: figure.value).font(.system(size: 34, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
@@ -125,7 +125,7 @@ struct AgentWidget: View {
     private func heading(_ agent: Agent, _ card: AgentCard) -> some View {
         HStack(spacing: 7) {
             HStack(spacing: 7) {
-                AgentMark(icon: agent.icon ?? "", size: 22, paint: agent.paint, variant: agent.variant)
+                AgentCursor(agent.look, size: 22, hasShadow: false)
                 Text(verbatim: agent.name).font(.footnote.weight(.semibold)).foregroundStyle(ink.accent).lineLimit(1)
             }
             .contentShape(.rect)

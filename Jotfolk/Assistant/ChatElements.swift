@@ -39,7 +39,7 @@ enum ElementMark: Equatable {
     @MainActor
     static func of(_ change: AssistantChange, context: ModelContext) -> ElementMark {
         switch change.kind {
-        case .addedTask, .updatedTask:
+        case .addedTask, .updatedTask, .plannedTasks:
             return .symbol("checkmark.circle", InkPaint.sage.rim)
         default:
             break
@@ -67,6 +67,9 @@ extension AssistantChange.Kind {
         case .renamedPage: "character.cursor.ibeam"
         case .movedPage: "arrow.turn.down.right"
         case .trashedPage: "trash"
+        case .arrangedPages: "checkmark"
+        case .plannedTasks: "calendar"
+        case .editedSheet: "pencil"
         }
     }
 
@@ -81,7 +84,9 @@ extension AssistantChange.Kind {
         case .renamedPage: String(localized: "change.renamed", defaultValue: "Renamed")
         case .movedPage: String(localized: "change.moved", defaultValue: "Moved")
         case .editedPage: String(localized: "change.edited", defaultValue: "Edited")
-        case .editedDatabase: String(localized: "change.updated", defaultValue: "Updated")
+        case .editedDatabase, .editedSheet: String(localized: "change.updated", defaultValue: "Updated")
+        case .arrangedPages: String(localized: "change.arranged", defaultValue: "Arranged")
+        case .plannedTasks: String(localized: "change.planned", defaultValue: "Rescheduled")
         }
     }
 }

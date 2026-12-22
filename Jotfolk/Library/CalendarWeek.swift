@@ -161,6 +161,7 @@ private struct WeekDayButton: View {
         }
         .buttonStyle(.pressable)
         .onDays(.day(day), in: desk, key: "strip-\(day.string)")
+        .agentPlace(.day(day))
         .accessibilityLabel(Text(day.date(), format: .dateTime.weekday(.wide).day().month(.wide)))
         .accessibilityValue(Text("\(tasks.count) tasks"))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
@@ -188,6 +189,7 @@ private struct Untimed: View {
                     TaskStrip(task: task, today: index.today).contentShape(.rect)
                         .onTapGesture { if !appModel.handsFull { appModel.open(task.page) } }
                         .onDays(task, in: desk, key: "untimed-")
+                    .agentPlace(task.isEcho ? nil : .task(task.block.uuid, on: task.due))
                 }
                 if tasks.count > 5 { Text(verbatim: "+\(tasks.count - 5)").font(.caption2.weight(.semibold)).foregroundStyle(Theme.graphite).padding(.leading, 5) }
             } else {
@@ -212,6 +214,7 @@ private struct Untimed: View {
                     .contentShape(.rect)
                     .onTapGesture { if !appModel.handsFull { appModel.open(task.page) } }
                     .onDays(task, in: desk, key: "untimed-")
+                    .agentPlace(task.isEcho ? nil : .task(task.block.uuid, on: task.due))
                     .opacity(appModel.dayCarry.tasks.contains { $0.id == task.id } ? 0.3 : 1)
                 }
                 if folds {
@@ -401,6 +404,7 @@ private struct HourBlock: View {
         .contentShape(.rect)
         .onTapGesture { if !appModel.handsFull { appModel.open(task.page) } }
         .onDays(task, in: desk, key: "hours-")
+        .agentPlace(task.isEcho ? nil : .task(task.block.uuid, on: task.due))
         .opacity(appModel.dayCarry.tasks.contains { $0.id == task.id } ? 0.35 : 1)
         .animation(Theme.Motion.quick, value: stretch)
         .jfFeedback(.jfSelect, trigger: stretch) { $1 != nil }

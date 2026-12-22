@@ -125,8 +125,13 @@ struct AssistantPermissionTests {
         }
         #expect(AssistantPermission.needsPermission(tool: "update_task", targetsOpenPage: true, alwaysAllowed: []))
         #expect(AssistantPermission.needsPermission(tool: "trash_page", targetsOpenPage: true, alwaysAllowed: []))
+        // Another folder can be one that others see.
+        #expect(AssistantPermission.needsPermission(tool: "move_page", targetsOpenPage: true, alwaysAllowed: []))
+        #expect(AssistantPermission.needsPermission(tool: "place_page", targetsOpenPage: true, alwaysAllowed: []))
+        // A name is undone from its card.
+        #expect(!AssistantPermission.needsPermission(tool: "rename_page", targetsOpenPage: false, alwaysAllowed: []))
         // An unknown tool counts as a change.
-        #expect(AssistantPermission.needsPermission(tool: "rename_page", targetsOpenPage: true, alwaysAllowed: []))
+        #expect(AssistantPermission.needsPermission(tool: "paint_the_house", targetsOpenPage: true, alwaysAllowed: []))
     }
 
     @Test func addingToTheOpenPageGoesAhead() {

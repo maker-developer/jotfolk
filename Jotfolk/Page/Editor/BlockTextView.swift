@@ -39,6 +39,7 @@ struct BlockTextView: UIViewRepresentable {
         view.showsLineNumbers = context.environment.isCodeFile && block.type == .code
         context.coordinator.apply()
         editor.register(context.coordinator, for: block.uuid)
+        if context.environment[AppModel.self]?.stage.unwritten.contains(block.uuid) == true { context.coordinator.coverWords() }
         return view
     }
 
@@ -73,6 +74,42 @@ struct BlockTextView: UIViewRepresentable {
 
         private var block: Block { parent.block }
         private var editor: PageEditor { parent.editor }
+
+        // MARK: Written by an agent
+
+        var wordCount: Int { block.plainText.utf16.count }
+
+        func coverWords() { view?.alpha = 0 }
+
+        func showWords() {
+            view?.alpha = 1
+            view?.layer.mask = nil
+        }
+
+        /// The words are all there from the start, so nothing under them moves: only what's seen
+        /// of them grows, up to the letter the cursor is on.
+        func uncover(_ part: Double) -> CGPoint? {
+            guard let view, view.window != nil else { return nil }
+            let count = (view.text as NSString).length, at = min(count, Int((Double(count) * part).rounded()))
+            guard let position = view.position(from: view.beginningOfDocument, offset: at) else { showWords(); return nil }
+            let caret = view.caretRect(for: position)
+            guard caret.minY.isFinite, caret.minX.isFinite else { showWords(); return nil }
+            if part >= 1 {
+                showWords()
+            } else {
+                let mask = view.layer.mask as? CAShapeLayer ?? CAShapeLayer()
+                let path = CGMutablePath()
+                path.addRect(CGRect(x: -20, y: -20, width: view.bounds.width + 40, height: caret.minY + 20))
+                path.addRect(CGRect(x: -20, y: caret.minY, width: caret.minX + 20, height: caret.height + 2))
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                mask.path = path
+                view.layer.mask = mask
+                view.alpha = 1
+                CATransaction.commit()
+            }
+            return view.convert(CGPoint(x: caret.midX, y: caret.midY), to: nil)
+        }
 
         // MARK: Styling
 

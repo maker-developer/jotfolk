@@ -571,7 +571,7 @@ private struct PermissionPanel: View {
                     Text("Don't ask again")
                         .font(.jfBody)
                         .foregroundStyle(Theme.ink)
-                    Text("For this kind of change, in this conversation.")
+                    Text("For this kind of change, until this is done.")
                         .font(.jfSecondary)
                         .foregroundStyle(Theme.graphite)
                 }

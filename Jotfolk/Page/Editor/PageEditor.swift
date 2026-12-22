@@ -13,6 +13,14 @@ protocol BlockTextInput: AnyObject {
     func toggle(_ mark: TextMarks)
     /// Colours the selection, or the whole block when nothing is selected.
     func color(_ color: OptionColor?, background: Bool)
+    /// How many letters it has.
+    var wordCount: Int { get }
+    /// Its words are there but not seen: an agent is about to write them.
+    func coverWords()
+    /// Shows them up to a part of the whole, from 0 to 1, and says where the last letter seen is
+    /// in the window.
+    func uncover(_ part: Double) -> CGPoint?
+    func showWords()
 }
 
 /// The editing session of one page: which block has the keyboard, and what each keystroke,
@@ -86,6 +94,8 @@ final class PageEditor {
     var showsNotificationsOff = false
     /// Set when a to-do was made an alarm but alarms are turned off for the app.
     var showsAlarmsOff = false
+    /// A block an agent needs in sight.
+    var agentScroll: UUID?
     /// A canvas just inserted, to open full screen where there is no Apple Pencil.
     var canvasToOpen: UUID?
     /// An equation just inserted, to open its editor.
@@ -137,6 +147,8 @@ final class PageEditor {
             DispatchQueue.main.async { input.focus(caret: request.caret) }
         }
     }
+
+    func input(_ id: UUID) -> BlockTextInput? { inputs[id]?.value }
 
     func unregister(_ input: BlockTextInput, for id: UUID) {
         if inputs[id]?.value === input { inputs[id] = nil }

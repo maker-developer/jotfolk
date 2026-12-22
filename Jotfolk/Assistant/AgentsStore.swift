@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import UserNotifications
 import JotfolkCore
+import JotfolkDesign
 
 /// The person's agents, as the server keeps them, and what the app asks of them: make and
 /// change one, start a run, stop it, answer its question, undo what it did. The work itself
@@ -17,8 +18,7 @@ final class AgentsStore {
     /// The agents' cards on Home, the newest first.
     private(set) var cards: [AgentCard] = []
     private(set) var isLoaded = false
-    /// An agent to open where agents open (the drawer's section), once made.
-    var openRequest: UUID?
+    @ObservationIgnored private var leading: [UUID: Task<Void, Never>] = [:]
 
     /// Sample agents, for screenshots without an account.
     static var isSample: Bool { ProcessInfo.processInfo.arguments.contains("-screenshots") }
@@ -76,16 +76,50 @@ final class AgentsStore {
         return saved
     }
 
-    /// A new agent with no task yet: its chat opens, and the person's first message tells it
-    /// what it's for (it names itself and sets its own task and schedule on the server).
+    /// A new agent, named and dressed by the person and with no task yet: the first thing they
+    /// say to it is what it's for.
     @discardableResult
-    func makeNew() async throws -> Agent {
-        let blank = Agent(name: String(localized: "New Agent"), icon: "sparkles", instructions: Agent.newTask)
-        let saved = try await save(blank, isNew: true)
-        openRequest = saved.id
+    func make(name: String, look: CursorLook) async throws -> Agent {
+        let saved = try await save(Agent(name: name, icon: look.mark, instructions: Agent.newTask), isNew: true)
         // Agents tell the person when they bring something: ask now, while they're here.
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
         return saved
+    }
+
+    /// Follows a run step by step and takes the agent's cursor to where each one happens.
+    func lead(_ agent: Agent, run: UUID, on stage: AgentStage) {
+        guard leading[run] == nil else { return }
+        leading[run] = Task {
+            defer { leading[run] = nil }
+            stage.begin(agent.id, name: agent.name, look: agent.look, line: String(localized: "Thinking"))
+            var last = 0, made = false
+            while !Task.isCancelled {
+                for step in (try? await steps(of: run, after: last)) ?? [] {
+                    last = max(last, step.id)
+                    let isWriting = AgentText.writes(step.tool)
+                    if step.kind == .tool, isWriting, !step.failed { made = true }
+                    if step.kind == .tool || step.kind == .going, let words = AgentText.line(step) { stage.say(agent.id, words, isWriting ? .writing : .reading) }
+                    guard let place = step.place else { continue }
+                    if step.kind == .going { await stage.will(agent.id, [place], isWriting ? .moving : .reading, line: nil, waits: false) } else { stage.did(agent.id, [place], written: [], page: nil, isWriting ? .writing : .reading) }
+                }
+                guard let now = await refreshRun(run) else { try? await Task.sleep(for: .seconds(2)); continue }
+                if now.status == .waiting {
+                    stage.end(agent.id, .asking, String(localized: "I need you for a moment"), stays: false)
+                    return
+                }
+                if now.status.isOver {
+                    let words = OneLine.of(BackgroundAnswer.plainText(of: now.summary ?? now.error ?? ""))
+                    if now.status == .stopped { stage.halt(agent.id) } else { stage.end(agent.id, now.status == .done ? .done : .failed, String(words.prefix(140)), stays: made) }
+                    return
+                }
+                try? await Task.sleep(for: .seconds(1.2))
+            }
+        }
+    }
+
+    /// Stops what an agent is on, whichever run it is.
+    func stopWork(of agent: UUID) async {
+        if let run = latest[agent], run.status.isActive || run.status == .waiting { try? await stop(run.id) }
     }
 
     func delete(_ agent: Agent) async throws {
@@ -327,7 +361,8 @@ enum AgentChatTools {
                 "properties": [
                     "name": ["type": "string", "description": "A short name, like “Resumen de noticias”."],
                     "instructions": ["type": "string", "description": "The full brief, in the person's language."],
-                    "icon": ["type": "string", "description": "Optional icon: book, globe, list-todo, briefcase, calendar, brain, sparkle, notebook-pen, bar-chart, graduation-cap, heart, target."],
+                    "shape": ["type": "string", "enum": .array(CursorShape.allCases.map { .string($0.rawValue) }), "description": "What its cursor looks like."],
+                    "color": ["type": "string", "enum": .array(CursorColor.allCases.filter { $0 != .tangerine }.map { .string($0.rawValue) }), "description": "Its color. Pick one none of their agents has."],
                     "every": ["type": "string", "enum": ["never", "hour", "day", "week"], "description": "When it works by itself: never (only when asked), every hour, every day, or on some days of the week."],
                     "at": ["type": "string", "description": "For day or week: the time, HH:MM, in the person's time zone."],
                     "days": ["type": "array", "items": ["type": "integer"], "description": "For week: days 1 (Monday) to 7 (Sunday)."],
@@ -346,7 +381,7 @@ enum AgentChatTools {
         ],
         [
             "name": .string(run),
-            "description": "Starts one of the person's agents now, optionally with something extra for this run. It works in the background on the server; the person follows it in Conversations, under Agents.",
+            "description": "Starts one of the person's agents now, optionally with something extra for this run. It works in the background on the server; the person follows it from the list of agents.",
             "parameters": [
                 "type": "object",
                 "properties": [
@@ -376,7 +411,7 @@ enum AgentChatTools {
                 }
                 let agent = Agent(
                     name: args["name"]?.stringValue ?? "",
-                    icon: args["icon"]?.stringValue,
+                    icon: CursorLook(CursorShape(rawValue: args["shape"]?.stringValue ?? "") ?? .drop, CursorColor(rawValue: args["color"]?.stringValue ?? "") ?? .blue).mark,
                     instructions: args["instructions"]?.stringValue ?? "",
                     schedule: schedule,
                     canWrite: args["can_write"]?.boolValue ?? true,
@@ -390,7 +425,7 @@ enum AgentChatTools {
                     try await store.start(saved, fromChat: true)
                     answer["started"] = true
                 }
-                answer["note"] = "Tell the person it's ready and that they'll find it in Conversations, under Agents, where they can follow its work, answer its questions and undo a run."
+                answer["note"] = "Tell the person it's ready and that they'll find it in the list of agents, where they can follow its work, answer its questions and undo a run."
                 return .object(answer)
             case list:
                 await store.refresh()
@@ -413,7 +448,7 @@ enum AgentChatTools {
                     return ["error": "There's no agent by that name. Call list_agents to see them."]
                 }
                 try await store.start(agent, request: args["request"]?.stringValue ?? "", fromChat: true)
-                return ["ok": true, "note": .string("“\(agent.name)” is working on the server. Tell the person they can follow it in Conversations, under Agents.")]
+                return ["ok": true, "note": .string("“\(agent.name)” is working on the server. Tell the person they can follow it from the list of agents.")]
             default:
                 return ["error": "Unknown tool."]
             }
@@ -449,6 +484,17 @@ enum AgentText {
         case .failed: String(localized: "Couldn't finish")
         case .stopped: String(localized: "Stopped")
         }
+    }
+
+    /// Whether a tool changes something.
+    static func writes(_ tool: String?) -> Bool {
+        ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "complete_task", "update_task", "move_page", "trash_page", "set_home_card"].contains(tool ?? "")
+    }
+
+    /// What it's doing, short, for its cursor.
+    static func line(_ step: AgentStep) -> String? {
+        guard step.tool != nil else { return nil }
+        return doing(step).trimmingCharacters(in: CharacterSet(charactersIn: "…"))
     }
 
     /// What it's doing, said as it happens, for the live line.

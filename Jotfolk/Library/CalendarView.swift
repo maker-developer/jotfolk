@@ -66,6 +66,7 @@ struct CalendarView: View {
             .frame(maxWidth: 1240)
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .agentPlace(.calendar)
         }
         .background(Theme.page)
         .pullToSync()
@@ -361,6 +362,7 @@ struct CalendarAgenda: View {
         .background { if isTarget { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.accentWash).padding(-9).transition(.opacity) } }
         .contentShape(.rect)
         .onDays(.day(day), in: desk, key: "agenda-\(day.string)")
+        .agentPlace(.day(day))
         .jfArrival(3 + index.today.days(to: day), blur: false)
     }
 
@@ -425,6 +427,7 @@ struct DayTaskRow: View {
         .modifier(PutsOff(isOn: !task.isDone && !task.isEcho && task.due <= index.today) { desk.move([task], to: index.today.adding(days: 1), modelContext, appModel) })
         .onTapGesture { if !appModel.handsFull { appModel.open(task.page) } }
         .onDays(task, in: desk, key: key)
+        .agentPlace(task.isEcho ? nil : .task(task.block.uuid, on: task.due))
         .opacity(isHeld ? 0.3 : task.isEcho ? 0.6 : 1)
         .accessibilityElement(children: .contain)
         .accessibilityActions {

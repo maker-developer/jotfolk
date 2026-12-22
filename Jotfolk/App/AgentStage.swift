@@ -1,0 +1,747 @@
+import SwiftUI
+import SwiftData
+import JotfolkCore
+import JotfolkData
+import JotfolkDesign
+
+// Where agents are seen working. An agent is a cursor over the whole window, and it goes to the
+// real place of what it's doing: the page it reads, the line it writes, the day it puts a task
+// on. If that isn't on screen the app opens it, as the person would; if the person touches the
+// screen, it's theirs again and the agent goes on by itself.
+
+// MARK: - Where things are
+
+/// The things on screen an agent can go to. They say who they are and nothing else: where they
+/// are is asked only while an agent needs it, so scrolling costs nothing.
+@MainActor
+final class AnchorMap {
+    private var views: [AgentPlace: NSHashTable<UIView>] = [:]
+
+    func add(_ view: UIView, _ place: AgentPlace) {
+        let known = views[place] ?? NSHashTable.weakObjects()
+        known.add(view)
+        views[place] = known
+    }
+
+    func remove(_ view: UIView, _ place: AgentPlace) {
+        views[place]?.remove(view)
+        if views[place]?.allObjects.isEmpty ?? true { views[place] = nil }
+    }
+
+    /// Its frame in the window. The same day can be in two months: the one in sight wins.
+    func frame(_ place: AgentPlace) -> CGRect? {
+        var best: (frame: CGRect, seen: CGFloat)?
+        for view in views[place]?.allObjects ?? [] {
+            guard let window = view.window else { continue }
+            let frame = view.convert(view.bounds, to: nil), part = frame.intersection(window.bounds)
+            let seen = part.isNull ? 0 : part.width * part.height + 0.001
+            if best == nil || seen > best!.seen { best = (frame, seen) }
+        }
+        return best?.frame
+    }
+
+    /// The blocks of a page in sight, from top to bottom.
+    func blocks(of page: UUID, in bounds: CGRect) -> [AgentPlace] {
+        views.keys.compactMap { place -> (AgentPlace, CGFloat)? in
+            guard case .block(_, page) = place, let frame = frame(place), bounds.contains(CGPoint(x: bounds.midX, y: frame.minY + 6)) else { return nil }
+            return (place, frame.minY)
+        }
+        .sorted { $0.1 < $1.1 }.map(\.0)
+    }
+
+    var window: UIWindow? { views.values.lazy.compactMap { $0.allObjects.first { $0.window != nil }?.window }.first }
+}
+
+private struct AgentAnchor: UIViewRepresentable {
+    let place: AgentPlace
+    let anchors: AnchorMap
+
+    final class Spot: UIView { var place: AgentPlace? }
+
+    func makeUIView(context: Context) -> Spot {
+        let view = Spot()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        return view
+    }
+
+    func updateUIView(_ view: Spot, context: Context) {
+        guard view.place != place else { return }
+        if let old = view.place { anchors.remove(view, old) }
+        view.place = place
+        anchors.add(view, place)
+    }
+
+    static func dismantleUIView(_ view: Spot, coordinator: ()) { view.removeFromSuperview() }
+}
+
+private struct AgentPlaceModifier: ViewModifier {
+    let place: AgentPlace?
+    @Environment(AppModel.self) private var appModel: AppModel?
+
+    func body(content: Content) -> some View {
+        content.background { if let place, let appModel { AgentAnchor(place: place, anchors: appModel.stage.anchors).allowsHitTesting(false).accessibilityHidden(true) } }
+    }
+}
+
+extension View {
+    /// What this is, for an agent that has to go to it.
+    func agentPlace(_ place: AgentPlace?) -> some View { modifier(AgentPlaceModifier(place: place)) }
+}
+
+// MARK: - An agent out at work
+
+@MainActor
+@Observable
+final class AgentActor: Identifiable {
+    let id: UUID
+    let name: String
+    let look: CursorLook
+    fileprivate(set) var mood = CursorMood.calm
+    /// Over the window; else it's only a face in its thread.
+    fileprivate(set) var isOut = false
+    /// What it's doing, said for a moment beside it.
+    fileprivate(set) var tag: String?
+    @ObservationIgnored let motion = CursorMotion()
+    @ObservationIgnored fileprivate var place: AgentPlace?
+
+    init(id: UUID, name: String, look: CursorLook) {
+        self.id = id
+        self.name = name
+        self.look = look
+    }
+}
+
+// MARK: - The stage
+
+@MainActor
+@Observable
+final class AgentStage {
+    /// What the strip over the app says while the thread isn't in sight.
+    struct Strip: Equatable {
+        enum State { case working, asking, done, failed }
+        var agent: UUID
+        var state: State
+        var line: String
+    }
+
+    private enum Act {
+        case go([AgentPlace], CursorMood, String?)
+        case write([UUID], in: UUID)
+        case end(Strip.State, String, stays: Bool)
+    }
+
+    /// Jot itself, which isn't on the agents' server.
+    static let jot = UUID(uuid: (0x4A, 0x4F, 0x54, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 1))
+
+    private(set) var actors: [AgentActor] = []
+    private(set) var strip: Strip?
+    /// The app goes where the agent goes, until the person touches it.
+    private(set) var isFollowing = true
+    @ObservationIgnored let anchors = AnchorMap()
+    @ObservationIgnored weak var app: AppModel?
+    /// Blocks whose words are still to be written by the cursor.
+    @ObservationIgnored private(set) var unwritten: Set<UUID> = []
+    /// Pages the agent opened by itself: being on screen doesn't make them the person's.
+    @ObservationIgnored private(set) var opened: Set<UUID> = []
+    @ObservationIgnored fileprivate var stripFrame = CGRect.zero
+    @ObservationIgnored private var editors: [UUID: WeakEditor] = [:]
+    @ObservationIgnored private var queues: [UUID: [Act]] = [:]
+    @ObservationIgnored private var runners: [UUID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var stripFading: Task<Void, Never>?
+
+    private struct WeakEditor { weak var value: PageEditor? }
+
+    private func actor(_ id: UUID) -> AgentActor? { actors.first { $0.id == id } }
+
+    var isWorking: Bool { strip?.state == .working || strip?.state == .asking }
+
+    /// The thread is on screen: what the agent says is read there.
+    var showsThread: Bool {
+        guard let app else { return true }
+        return app.usesTabs ? app.tab == .jot && app.jotPath.isEmpty : app.isAssistantPresented
+    }
+
+    private var isStill: Bool { UIAccessibility.isReduceMotionEnabled }
+    private var isInFront: Bool { UIApplication.shared.applicationState != .background }
+    private var bounds: CGRect { anchors.window?.bounds ?? UIScreen.main.bounds }
+
+    // MARK: Called by who does the work
+
+    /// Someone starts on something.
+    func begin(_ id: UUID, name: String, look: CursorLook, line: String) {
+        let actor = actor(id) ?? {
+            let new = AgentActor(id: id, name: name, look: look)
+            actors.append(new)
+            return new
+        }()
+        queues[id] = []
+        isFollowing = true
+        opened = []
+        stripFading?.cancel()
+        actor.mood = .thinking
+        stand(actor, at: .chat)
+        withAnimation(Theme.Motion.pop) {
+            actor.isOut = true
+            strip = Strip(agent: id, state: .working, line: line)
+        }
+    }
+
+    /// What it's on now, without going anywhere.
+    func say(_ id: UUID, _ line: String, _ mood: CursorMood? = nil) {
+        guard strip?.agent == id, strip?.state == .working else { return }
+        if strip?.line != line { withAnimation(Theme.Motion.quick) { strip?.line = line } }
+        guard let actor = actor(id), queues[id]?.isEmpty ?? true, runners[id] == nil else { return }
+        if let mood, actor.mood != mood { actor.mood = mood }
+    }
+
+    /// It's about to act there. A change waits for it to be there, so what's seen is what happens;
+    /// with more to do behind, or nobody looking, the work doesn't wait.
+    func will(_ id: UUID, _ places: [AgentPlace], _ mood: CursorMood, line: String?, waits: Bool) async {
+        guard actor(id) != nil, !places.isEmpty else { return }
+        let isFree = queues[id]?.isEmpty ?? true
+        add(id, .go(places, mood, line))
+        guard waits, isFree, isInFront, !isStill else { return }
+        // Bounded: the work never hangs on a movement.
+        for _ in 0..<56 {
+            guard !Task.isCancelled, !(queues[id]?.isEmpty ?? true) || runners[id] != nil else { return }
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+    }
+
+    /// It acted: where, and which blocks have new words.
+    func did(_ id: UUID, _ places: [AgentPlace], written: [UUID], page: UUID?, _ mood: CursorMood) {
+        guard actor(id) != nil else { return }
+        if !written.isEmpty, let page {
+            // Only when it will be seen being written; else the words are simply there.
+            if isInFront, !isStill, isFollowing || isShown(page) {
+                hide(written, in: page)
+                add(id, .go([.page(page)], .writing, nil))
+                add(id, .write(written, in: page))
+            } else {
+                add(id, .go(Array(places.prefix(1)), mood, nil))
+            }
+        } else if !places.isEmpty {
+            add(id, .go(places, mood, nil))
+        }
+    }
+
+    /// It's done, or waits for an answer.
+    /// - Parameter stays: it made something, so the person is left with it in front.
+    func end(_ id: UUID, _ state: Strip.State, _ line: String, stays: Bool) {
+        guard actor(id) != nil else { return }
+        add(id, .end(state, line, stays: stays))
+    }
+
+    /// Stopped: everything as it is, at once.
+    func halt(_ id: UUID) {
+        queues[id] = []
+        runners[id]?.cancel()
+        runners[id] = nil
+        uncoverAll()
+        guard let actor = actor(id) else { return }
+        actor.mood = .sorry
+        withAnimation(Theme.Motion.standard) { strip = nil }
+        leave(actor, after: 0.9)
+    }
+
+    /// The person asked to be taken there: it opens even if it's in sight as a card.
+    func take(_ id: UUID, to place: AgentPlace) async {
+        guard let app, let actor = actor(id) else { return }
+        isFollowing = true
+        if case .folder(let folder) = place {
+            await press(.projects, actor)
+            if app.usesTabs { app.projectsPath = [.folder(folder)] } else { app.selection = .folder(folder) }
+        } else {
+            await show(place, actor)
+        }
+        opened.remove(place.page ?? UUID())
+        stand(actor, at: place)
+        await arrive(actor, within: 0.7)
+    }
+
+    // MARK: Called by the app
+
+    func register(_ editor: PageEditor, for page: UUID) { editors[page] = WeakEditor(value: editor) }
+    func unregister(_ editor: PageEditor, for page: UUID) { if editors[page]?.value === editor { editors[page] = nil } }
+
+    /// A finger on the app while an agent leads it: the person takes over.
+    func touched(at point: CGPoint) {
+        guard strip?.state == .working, isFollowing, !showsThread, !stripFrame.insetBy(dx: -8, dy: -8).contains(point) else { return }
+        withAnimation(Theme.Motion.quick) { isFollowing = false }
+        uncoverAll()
+    }
+
+    func follow() {
+        withAnimation(Theme.Motion.quick) { isFollowing = true }
+        guard let id = strip?.agent, let place = actor(id)?.place else { return }
+        add(id, .go([place], actor(id)?.mood ?? .calm, nil))
+    }
+
+    func dismissStrip() {
+        stripFading?.cancel()
+        withAnimation(Theme.Motion.standard) { strip = nil }
+    }
+
+    // MARK: One thing after another
+
+    private func add(_ id: UUID, _ act: Act) {
+        queues[id, default: []].append(act)
+        guard runners[id] == nil else { return }
+        runners[id] = Task { [weak self] in
+            while let self, !Task.isCancelled, let act = self.next(id) { await self.perform(act, id) }
+            if !Task.isCancelled { self?.runners[id] = nil }
+        }
+    }
+
+    private func next(_ id: UUID) -> Act? {
+        guard let act = queues[id]?.first else { return nil }
+        queues[id]?.removeFirst()
+        return act
+    }
+
+    private func perform(_ act: Act, _ id: UUID) async {
+        guard let actor = actor(id) else { return }
+        // The more that waits behind, the faster it goes.
+        let haste = 1 + 0.35 * CGFloat(min(queues[id]?.count ?? 0, 5))
+        actor.motion.haste = haste
+        switch act {
+        case .go(let places, let mood, let line):
+            if let line { say(line, by: actor) }
+            for place in places.prefix(4) {
+                await show(place, actor)
+                stand(actor, at: place)
+                actor.mood = mood == .reading ? .moving : mood
+                await arrive(actor, within: 0.8 / haste)
+                guard !Task.isCancelled else { return }
+                actor.mood = mood
+                if mood == .reading, case .page(let page) = place { await skim(page, actor, haste) }
+            }
+        case .write(let blocks, let page):
+            await write(blocks, in: page, actor, haste)
+        case .end(let state, let line, let stays):
+            uncoverAll()
+            await finish(actor, state, line, stays: stays)
+        }
+    }
+
+    private func say(_ line: String, by actor: AgentActor) {
+        if strip?.agent == actor.id, strip?.state == .working { withAnimation(Theme.Motion.quick) { strip?.line = line } }
+        guard !showsThread || !(app?.usesTabs ?? true) else { return }
+        withAnimation(Theme.Motion.pop) { actor.tag = line }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            if actor.tag == line { withAnimation(Theme.Motion.standard) { actor.tag = nil } }
+        }
+    }
+
+    // MARK: Going there
+
+    /// Its tip goes to a place, and stays on it however the page moves.
+    private func stand(_ actor: AgentActor, at place: AgentPlace) {
+        actor.place = place
+        actor.motion.aim = { [weak self] in self?.point(of: place) }
+        actor.motion.lookAt = { nil }
+    }
+
+    private func arrive(_ actor: AgentActor, within seconds: CGFloat) async {
+        guard !isStill else { return }
+        let steps = Int(seconds / 0.02)
+        // The first frames measure how far it is.
+        try? await Task.sleep(for: .milliseconds(50))
+        for _ in 0..<steps where actor.motion.distance > 10 {
+            guard !Task.isCancelled else { return }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    /// Where the tip goes for each thing.
+    private func point(of place: AgentPlace) -> CGPoint? {
+        let bounds = bounds
+        func inside(_ point: CGPoint) -> CGPoint { CGPoint(x: min(max(point.x, 8), bounds.width - 30), y: min(max(point.y, 56), bounds.height - 90)) }
+        switch place {
+        case .chat:
+            guard showsThread else { return nil }
+            return anchors.frame(.chat).map { inside(CGPoint(x: $0.minX + 4, y: $0.minY + 2)) }
+        case .page(let id):
+            // Open, by its title; else by its card, wherever it is.
+            return anchors.frame(place).map { inside(CGPoint(x: $0.minX + min($0.width * 0.5, 130), y: $0.midY)) } ?? anchors.frame(.folder(id)).map { inside(CGPoint(x: $0.midX, y: $0.midY)) }
+        case .folder:
+            return anchors.frame(place).map { inside(CGPoint(x: $0.midX, y: $0.midY)) }
+        case .block, .row, .task:
+            if let frame = anchors.frame(place) { return inside(CGPoint(x: frame.minX + min(frame.width * 0.32, 96), y: frame.minY + min(frame.height / 2, 16))) }
+            if case .task(_, let day) = place { return point(of: .day(day)) }
+            return place.page.flatMap { anchors.frame(.page($0)) }.map { inside(CGPoint(x: $0.minX + 60, y: $0.midY)) }
+        case .end(let page):
+            return (anchors.frame(place) ?? anchors.frame(.page(page))).map { inside(CGPoint(x: $0.minX + 14, y: $0.minY + 12)) }
+        case .day:
+            return anchors.frame(place).map { inside(CGPoint(x: $0.midX, y: $0.minY + min($0.height * 0.6, 44))) }
+        case .home, .projects, .calendar:
+            return anchors.frame(place).map { inside(CGPoint(x: $0.midX, y: $0.minY + min($0.height * 0.4, 220))) }
+        case .web: return nil
+        }
+    }
+
+    private func isShown(_ page: UUID) -> Bool { anchors.frame(.page(page)) != nil }
+
+    /// Opens what has to be open for a place to be seen, as a person would: the tab first.
+    private func show(_ place: AgentPlace, _ actor: AgentActor) async {
+        guard let app, isFollowing, isInFront else { return }
+        switch place {
+        case .chat, .web: return
+        case .page(let id), .block(_, let id), .end(let id), .row(_, let id):
+            if !isShown(id) {
+                await press(.projects, actor)
+                opened.insert(id)
+                if app.usesTabs { app.projectsPath = [.page(id)] } else { app.selection = .page(id) }
+                await wait { self.isShown(id) }
+                // The page arrives before it's touched.
+                try? await Task.sleep(for: .milliseconds(180))
+            }
+            if case .block(let block, _) = place { await bring(block, of: id) }
+        case .folder(let id):
+            guard anchors.frame(place) == nil else { return }
+            await press(.projects, actor)
+            if app.usesTabs { app.projectsPath = [.folder(id)] } else { app.selection = .folder(id) }
+            await wait { self.anchors.frame(place) != nil }
+        case .day(let day), .task(_, let day):
+            if anchors.frame(.calendar) == nil {
+                await press(.calendar, actor)
+                if app.usesTabs { app.calendarPath = [] }
+                app.go(to: .calendar)
+            }
+            app.calendar.go(to: day)
+            await wait { self.anchors.frame(place) != nil || self.anchors.frame(.day(day)) != nil }
+        case .calendar:
+            guard anchors.frame(place) == nil else { return }
+            await press(.calendar, actor)
+            if app.usesTabs { app.calendarPath = [] }
+            app.go(to: .calendar)
+            await wait { self.anchors.frame(place) != nil }
+        case .projects:
+            guard anchors.frame(place) == nil else { return }
+            await press(.projects, actor)
+            if app.usesTabs { app.projectsPath = [] }
+            app.go(to: .library)
+            await wait { self.anchors.frame(place) != nil }
+        case .home:
+            guard anchors.frame(place) == nil else { return }
+            await press(.home, actor)
+            if app.usesTabs { app.homePath = [] }
+            app.go(to: .home)
+            await wait { self.anchors.frame(place) != nil }
+        }
+    }
+
+    private func wait(until isThere: @escaping () -> Bool) async {
+        for _ in 0..<45 where !isThere() && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(25)) }
+    }
+
+    /// Goes to a tab before the app changes to it, when the bar is there to be touched.
+    private func press(_ tab: AppTab, _ actor: AgentActor) async {
+        guard let app, app.usesTabs, app.tab != tab, !isStill, let spot = tabSpot(tab) else {
+            if let app, app.usesTabs { app.tab = tab }
+            return
+        }
+        actor.mood = .moving
+        actor.motion.aim = { spot }
+        await arrive(actor, within: 0.55)
+        guard !Task.isCancelled else { return }
+        app.tab = tab
+        try? await Task.sleep(for: .milliseconds(90))
+    }
+
+    private func tabSpot(_ tab: AppTab) -> CGPoint? {
+        let order: [AppTab] = [.home, .projects, .calendar, .jot]
+        guard let place = order.firstIndex(of: tab), let window = anchors.window else { return nil }
+        func bar(in view: UIView) -> UITabBar? {
+            if let bar = view as? UITabBar { return bar }
+            for child in view.subviews { if let found = bar(in: child) { return found } }
+            return nil
+        }
+        guard let bar = bar(in: window), !bar.isHidden, bar.alpha > 0.5 else { return nil }
+        var items: [CGRect] = []
+        func collect(_ view: UIView) {
+            if view is UIControl, view.bounds.width > 28, view.bounds.width < 160 { items.append(view.convert(view.bounds, to: nil)); return }
+            view.subviews.forEach(collect)
+        }
+        collect(bar)
+        // The same item can be drawn twice, one over the other.
+        var spots: [CGPoint] = []
+        for frame in items.sorted(by: { $0.midX < $1.midX }) where window.bounds.contains(CGPoint(x: frame.midX, y: frame.midY)) {
+            if let last = spots.last, abs(last.x - frame.midX) < 20 { continue }
+            spots.append(CGPoint(x: frame.midX, y: frame.midY))
+        }
+        return spots.count >= order.count ? spots[place] : nil
+    }
+
+    // MARK: Reading and writing
+
+    /// Goes down what's in sight of a page, as eyes do.
+    private func skim(_ page: UUID, _ actor: AgentActor, _ haste: CGFloat) async {
+        let seen = anchors.blocks(of: page, in: bounds.insetBy(dx: 0, dy: 110))
+        guard seen.count > 1 else { return }
+        let stops = stride(from: 0, to: seen.count, by: max(1, seen.count / 4)).prefix(4)
+        for stop in stops {
+            guard !Task.isCancelled else { return }
+            stand(actor, at: seen[stop])
+            try? await Task.sleep(for: .milliseconds(Int(210 / haste)))
+        }
+    }
+
+    /// Brings a block to where it can be seen, unless the person is writing there.
+    private func bring(_ block: UUID, of page: UUID) async {
+        guard let editor = editors[page]?.value, !editor.isEditing else { return }
+        if let frame = anchors.frame(.block(block, in: page)), frame.minY > 130, frame.minY < bounds.height - 260 { return }
+        editor.agentScroll = block
+        try? await Task.sleep(for: .milliseconds(260))
+    }
+
+    private func hide(_ blocks: [UUID], in page: UUID) {
+        unwritten.formUnion(blocks)
+        guard let editor = editors[page]?.value else { return }
+        for block in blocks { editor.input(block)?.coverWords() }
+    }
+
+    private func write(_ blocks: [UUID], in page: UUID, _ actor: AgentActor, _ haste: CGFloat) async {
+        actor.mood = .writing
+        // However long, it's written in a few seconds.
+        let began = Date.now
+        for (index, block) in blocks.enumerated() {
+            guard !Task.isCancelled, isFollowing || isShown(page), unwritten.contains(block) else { break }
+            guard Date.now.timeIntervalSince(began) < 6 else { break }
+            await wait { self.editors[page]?.value?.input(block) != nil || self.anchors.frame(.block(block, in: page)) != nil }
+            await bring(block, of: page)
+            guard let input = editors[page]?.value?.input(block) else {
+                // A table, a line, a picture: there it is.
+                unwritten.remove(block)
+                stand(actor, at: .block(block, in: page))
+                await arrive(actor, within: 0.3 / haste)
+                continue
+            }
+            let speed = 95 * Double(haste) * (1 + Double(index) * 0.12), length = Double(input.wordCount)
+            let time = min(max(length / speed, 0.16), 1.3)
+            actor.place = .block(block, in: page)
+            // On its way to the first letter.
+            var caret = input.uncover(0)
+            actor.motion.aim = { caret }
+            await arrive(actor, within: index == 0 ? 0.6 / haste : 0.16)
+            let start = Date.now
+            while !Task.isCancelled {
+                let part = min(Date.now.timeIntervalSince(start) / time, 1)
+                caret = input.uncover(part) ?? caret
+                if part >= 1 { break }
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+            unwritten.remove(block)
+        }
+        uncoverAll(in: page)
+        if let last = blocks.last { stand(actor, at: .block(last, in: page)) }
+    }
+
+    private func uncoverAll(in page: UUID? = nil) {
+        guard !unwritten.isEmpty else { return }
+        for (id, editor) in editors where page == nil || page == id {
+            for block in unwritten { editor.value?.input(block)?.showWords() }
+        }
+        unwritten = []
+    }
+
+    // MARK: The end
+
+    private func finish(_ actor: AgentActor, _ state: Strip.State, _ line: String, stays: Bool) async {
+        actor.mood = state == .failed ? .sorry : state == .asking ? .asking : .happy
+        withAnimation(Theme.Motion.pop) { strip = Strip(agent: actor.id, state: state, line: line) }
+        guard let app else { return }
+        // A question is answered in the thread; so is what left nothing to look at.
+        if !showsThread, isFollowing, state == .asking || !stays {
+            try? await Task.sleep(for: .milliseconds(state == .asking ? 250 : 500))
+            guard !Task.isCancelled, isFollowing else { return }
+            await press(.jot, actor)
+            actor.id == Self.jot ? app.openJot() : app.openAgent(actor.id)
+            await wait { self.anchors.frame(.chat) != nil }
+        }
+        if showsThread {
+            stand(actor, at: .chat)
+            withAnimation(Theme.Motion.standard) { if strip?.state != .asking { strip = nil } }
+            if state == .asking { return }
+            await arrive(actor, within: 0.7)
+            leave(actor, after: 0.8)
+            return
+        }
+        leave(actor, after: 1.6)
+        stripFading?.cancel()
+        stripFading = Task {
+            try? await Task.sleep(for: .seconds(9))
+            guard !Task.isCancelled else { return }
+            withAnimation(Theme.Motion.standard) { strip = nil }
+        }
+    }
+
+    private func leave(_ actor: AgentActor, after seconds: Double) {
+        Task {
+            try? await Task.sleep(for: .seconds(seconds))
+            guard queues[actor.id]?.isEmpty ?? true, runners[actor.id] == nil || strip?.state != .working else { return }
+            withAnimation(Theme.Motion.standard) { actor.isOut = false }
+            actor.mood = .calm
+        }
+    }
+}
+
+// MARK: - Seen
+
+/// The agents over the window, and what they say while their thread isn't in sight.
+struct AgentStageLayer: View {
+    let stage: AgentStage
+
+    var body: some View {
+        ZStack {
+            ForEach(stage.actors) { actor in if actor.isOut { ActorView(actor: actor, others: stage.actors.count { $0.isOut } > 1) } }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct ActorView: View {
+    let actor: AgentActor
+    /// With more than one out, each says its name.
+    let others: Bool
+    @State private var lids: CGFloat = 1
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let size: CGFloat = 46
+
+    var body: some View {
+        TimelineView(.animation) { context in
+            let pose = actor.motion.step(to: context.date), tip = actor.look.shape.tip
+            ZStack(alignment: .topLeading) {
+                AgentCursor(actor.look, mood: actor.mood, size: Self.size, gaze: pose.gaze, lids: lids)
+                    .animation(.spring(duration: 0.34, bounce: 0.3), value: actor.mood)
+                    .posed(reduceMotion ? CursorMotion.Pose(point: pose.point) : pose, size: Self.size, tip: tip)
+                if let words = actor.tag ?? (others ? actor.name : nil) {
+                    Text(verbatim: words)
+                        .font(.caption2.weight(.semibold)).lineLimit(1)
+                        .foregroundStyle(actor.look.color.onTag)
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .background(actor.look.color.body, in: .rect(cornerRadius: 9, style: .continuous))
+                        .frame(maxWidth: 190, alignment: .leading)
+                        .fixedSize()
+                        .alignmentGuide(.leading) { _ in 0 }
+                        .offset(x: tagX(pose.point.x), y: pose.point.y + Self.size - 6)
+                        .transition(.scale(scale: 0.7, anchor: .topLeading).combined(with: .opacity))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .transition(.scale(scale: 0.2).combined(with: .opacity))
+        .task {
+            while !Task.isCancelled, !reduceMotion {
+                try? await Task.sleep(for: .milliseconds(Int.random(in: 1900...5200)))
+                withAnimation(.easeIn(duration: 0.07)) { lids = 0.08 }
+                try? await Task.sleep(for: .milliseconds(90))
+                withAnimation(.easeOut(duration: 0.13)) { lids = 1 }
+            }
+        }
+    }
+
+    /// The tag never goes out by the right.
+    private func tagX(_ x: CGFloat) -> CGFloat { min(x + 30, UIScreen.main.bounds.width - 150) }
+}
+
+/// What an agent is doing, over the app: touched, it opens its thread.
+struct AgentStrip: View {
+    let stage: AgentStage
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        if let strip = stage.strip, !stage.showsThread, let actor = stage.actors.first(where: { $0.id == strip.agent }) {
+            HStack(spacing: 10) {
+                Button { open(strip) } label: {
+                    HStack(spacing: 10) {
+                        AgentFace(actor.look, mood: strip.state == .working ? (actor.isOut ? .calm : actor.mood) : strip.state == .asking ? .asking : strip.state == .failed ? .sorry : .happy, size: 34)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: actor.name).font(.caption.weight(.semibold)).foregroundStyle(Theme.graphite)
+                            Text(verbatim: strip.line).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(strip.state == .working ? 1 : 2).contentTransition(.opacity)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("Opens its thread"))
+                if strip.state == .working {
+                    if !stage.isFollowing { small(Text("Follow")) { stage.follow() }.transition(.scale(scale: 0.8).combined(with: .opacity)) }
+                    Button { stop(strip) } label: {
+                        RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(Theme.ink).frame(width: 12, height: 12).frame(width: 38, height: 38).background(Theme.ink.opacity(0.07), in: .circle).contentShape(.circle)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(Text("Stop"))
+                } else {
+                    small(Text("See")) { open(strip) }
+                }
+            }
+            .padding(.leading, 12)
+            .padding(.trailing, 9)
+            .padding(.vertical, 8)
+            .glassEffect(.regular, in: .rect(cornerRadius: 27, style: .continuous))
+            .frame(maxWidth: 480)
+            .padding(.horizontal, Theme.Space.l)
+            // Over the tab bar where there is one.
+            .padding(.bottom, appModel.hasTabBar ? 62 : 8)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { stage.stripFrame = $0 }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+
+    private func small(_ words: Text, action: @escaping () -> Void) -> some View {
+        Button(action: action) { words.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent).padding(.horizontal, 12).frame(minHeight: 38).contentShape(.rect) }.buttonStyle(.pressable)
+    }
+
+    private func open(_ strip: AgentStage.Strip) {
+        strip.agent == AgentStage.jot ? appModel.openJot() : appModel.openAgent(strip.agent)
+        if strip.state != .working { stage.dismissStrip() }
+    }
+
+    private func stop(_ strip: AgentStage.Strip) {
+        if strip.agent == AgentStage.jot { appModel.assistant.stop() } else { Task { await AgentsStore.shared.stopWork(of: strip.agent) } }
+        stage.halt(strip.agent)
+    }
+}
+
+// MARK: - The person's hand
+
+/// Notices every touch in the window without taking any.
+struct TouchWatcher: UIViewRepresentable {
+    let action: (CGPoint) -> Void
+
+    final class Watcher: UIGestureRecognizer, UIGestureRecognizerDelegate {
+        var action: (CGPoint) -> Void = { _ in }
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            if let touch = touches.first { action(touch.location(in: nil)) }
+            state = .failed
+        }
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
+
+    final class Anchor: UIView {
+        let watcher = Watcher()
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            watcher.view?.removeGestureRecognizer(watcher)
+            window?.addGestureRecognizer(watcher)
+        }
+    }
+
+    func makeUIView(context: Context) -> Anchor {
+        let view = Anchor()
+        view.isUserInteractionEnabled = false
+        view.watcher.cancelsTouchesInView = false
+        view.watcher.delaysTouchesEnded = false
+        view.watcher.delegate = view.watcher
+        return view
+    }
+
+    func updateUIView(_ view: Anchor, context: Context) { view.watcher.action = action }
+}

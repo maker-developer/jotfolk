@@ -24,6 +24,13 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
         case editedPage
         /// Rows and properties added to or changed in a database.
         case editedDatabase
+        /// Pages put in order: a folder made, a look, a place, a favorite, a copy, one back from
+        /// the Trash, or a database's view. `memory` says which.
+        case arrangedPages
+        /// Several to-dos given another day at once.
+        case plannedTasks
+        /// Cells written or charts added in a spreadsheet.
+        case editedSheet
     }
 
     public let id: UUID
@@ -49,6 +56,8 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
     public var edit: PageEdit?
     /// For `editedDatabase`: the rows and properties added, and the rows as they were.
     public var database: DatabaseEdit?
+    /// For `arrangedPages`, `plannedTasks` and `editedSheet`: what was done and how it was before.
+    public var memory: ChangeMemory?
 
     public init(
         id: UUID = UUID(),
@@ -66,7 +75,8 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
         previousParentID: UUID? = nil,
         previousSortKey: String? = nil,
         edit: PageEdit? = nil,
-        database: DatabaseEdit? = nil
+        database: DatabaseEdit? = nil,
+        memory: ChangeMemory? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -84,6 +94,7 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
         self.previousParentID = previousParentID
         self.previousSortKey = previousSortKey
         self.edit = edit
+        self.memory = memory
     }
 }
 
@@ -94,14 +105,95 @@ public struct TaskSnapshot: Codable, Hashable, Sendable {
     public var due: String?
     public var reminder: String?
     public var repeatRule: String?
+    public var minutes: Int?
+    /// Missing in what was kept before Jot could change alarms and lengths.
+    public var isAlarm: Bool?
 
-    public init(text: String, isChecked: Bool, due: String? = nil, reminder: String? = nil, repeatRule: String? = nil) {
+    public init(text: String, isChecked: Bool, due: String? = nil, reminder: String? = nil, repeatRule: String? = nil, minutes: Int? = nil, isAlarm: Bool? = nil) {
         self.text = text
         self.isChecked = isChecked
         self.due = due
         self.reminder = reminder
         self.repeatRule = repeatRule
+        self.minutes = minutes
+        self.isAlarm = isAlarm
     }
+}
+
+/// How things were before Jot arranged pages, planned to-dos or wrote in a spreadsheet. It keeps
+/// only what that one call changed, so undoing it leaves alone whatever was done since.
+public struct ChangeMemory: Codable, Hashable, Sendable {
+    /// What was done, for the card's words.
+    public enum Action: String, Codable, Sendable {
+        case folder, look, favorite, unfavorite, order, duplicate, restore
+        case view, newView
+        case spread
+        case sheet
+    }
+
+    public struct Place: Codable, Hashable, Sendable {
+        /// `nil` is the top level.
+        public var parent: UUID?
+        public var sortKey: String
+    }
+
+    public struct Look: Codable, Hashable, Sendable {
+        public var icon: String?
+    }
+
+    /// When a page went to the Trash, and when it had last been edited.
+    public struct Trash: Codable, Hashable, Sendable {
+        public var since: Date
+        public var editedAt: Date
+    }
+
+    /// A page as it was, in only what changed.
+    public struct PageBefore: Codable, Hashable, Sendable {
+        public var id: UUID
+        public var place: Place?
+        public var look: Look?
+        public var isFavorite: Bool?
+        public var trash: Trash?
+    }
+
+    public struct TaskBefore: Codable, Hashable, Sendable {
+        public var id: UUID
+        public var due: String?
+    }
+
+    public struct ViewBefore: Codable, Hashable, Sendable {
+        public var id: UUID
+        /// Both missing for a view that is new.
+        public var type: String?
+        public var config: Data?
+    }
+
+    /// The cells of a sheet as they were (blank where there was nothing), and its size.
+    public struct TabBefore: Codable, Hashable, Sendable {
+        public var id: String
+        public var cells: [String: SheetCell]
+        public var rows: Int
+        public var columns: Int
+    }
+
+    public struct SheetBefore: Codable, Hashable, Sendable {
+        public var block: UUID
+        public var tabs: [TabBefore] = []
+        /// The charts it added.
+        public var charts: [String] = []
+
+        public var cellCount: Int { tabs.reduce(0) { $0 + $1.cells.count } }
+    }
+
+    public var action: Action
+    public var pages: [PageBefore] = []
+    /// Pages beside those, whose place in the line had to be written again to make room.
+    public var siblings: [PageBefore] = []
+    public var tasks: [TaskBefore] = []
+    public var view: ViewBefore?
+    public var sheet: SheetBefore?
+
+    public init(action: Action) { self.action = action }
 }
 
 /// The tools the assistant can call: search and read notes, list to-dos, and create pages,
@@ -126,6 +218,12 @@ public struct AssistantTools {
     public var project: UUID?
     /// Pages the assistant itself created in this conversation: changing them doesn't ask.
     public var ownPages: Set<UUID> = []
+    /// Whether a page may be written in: someone else's, shared only to look at, may not.
+    public var canEdit: (Page) -> Bool = { _ in true }
+    /// Whether a page may be moved or deleted: the top of what someone else shared may not.
+    public var canMove: (Page) -> Bool = { _ in true }
+    /// Whether the app can draw an icon of this name.
+    public var knowsIcon: (String) -> Bool = { _ in true }
 
     public init(
         repository: PageRepository,
@@ -149,10 +247,15 @@ public struct AssistantTools {
         /// What goes back to the model as the function's result.
         public var response: JSONValue
         public var change: AssistantChange?
+        /// The blocks whose words are new, in reading order.
+        public var written: [UUID] = []
+        /// The blocks or rows this one call changed. A card's edit covers the whole answer.
+        var touched: [UUID] = []
 
-        public init(response: JSONValue, change: AssistantChange? = nil) {
+        public init(response: JSONValue, change: AssistantChange? = nil, written: [UUID] = []) {
             self.response = response
             self.change = change
+            self.written = written
         }
     }
 
@@ -187,16 +290,12 @@ public struct AssistantTools {
     // MARK: - Running
 
     public func run(_ name: String, _ args: JSONValue) -> Outcome {
-        var args = args
-        if let projectPage {
-            // New pages go into the project unless the call names a place.
-            if name == "create_page", (args["parent"]?.stringValue ?? "").isEmpty, case .object(var object) = args {
-                object["parent"] = .string(projectPage.uuid.uuidString)
-                args = .object(object)
-            }
-            if let refusal = scopeRefusal(name, args, project: projectPage) {
-                return Outcome(response: ["error": .string(refusal)])
-            }
+        let args = settled(name, args)
+        if let projectPage, let refusal = scopeRefusal(name, args, project: projectPage) {
+            return Outcome(response: ["error": .string(refusal)])
+        }
+        if let refusal = rightsRefusal(name, args) {
+            return Outcome(response: ["error": .string(refusal)])
         }
         return switch name {
         case "search_notes": Outcome(response: searchNotes(args["query"]?.stringValue ?? ""))
@@ -223,18 +322,43 @@ public struct AssistantTools {
         case "project_tree": projectTree(args)
         case "read_file": readFile(args)
         case "write_file": writeFile(args)
+        case "make_folder": makeFolder(args)
+        case "set_look": setLook(args)
+        case "set_favorite": setFavorite(args)
+        case "place_page": placePage(args)
+        case "duplicate_page": duplicatePage(args)
+        case "list_trash": listTrash()
+        case "restore_page": restorePage(args)
+        case "list_library": listLibrary(args)
+        case "spread_late": spreadLate()
+        case "read_sheet": readSheet(args)
+        case "make_spreadsheet": makeSpreadsheet(args)
+        case "write_cells": writeCells(args)
+        case "add_chart": addChart(args)
+        case "set_view": setView(args)
         default: Outcome(response: ["error": .string("Unknown tool \(name).")])
         }
     }
 
+    /// The call with its place filled in: in a job's project, new pages go into the project
+    /// unless the call names a place.
+    func settled(_ name: String, _ args: JSONValue) -> JSONValue {
+        let makesPages: Set<String> = ["create_page", "make_folder", "make_spreadsheet", "create_database"]
+        guard let projectPage, makesPages.contains(name), case .object(var object) = args,
+              (args["parent"]?.stringValue ?? "").isEmpty, (args["in_page"]?.stringValue ?? "").isEmpty else { return args }
+        object["parent"] = .string(projectPage.uuid.uuidString)
+        return .object(object)
+    }
+
     /// What the person is asked before a call runs, or `nil` when it can go ahead: reading,
-    /// creating and adding to the open page don't ask; changing a to-do, adding to another
-    /// page and moving a page to the Trash do. A call that would fail anyway doesn't ask: it
-    /// runs and returns its error.
+    /// creating, arranging and adding to the open page don't ask; changing a to-do, adding to
+    /// another page, moving a page to the Trash and any tool it doesn't know do. A call that
+    /// would fail anyway doesn't ask: it runs and returns its error.
     public func permission(for name: String, _ args: JSONValue, alwaysAllowed: Set<String> = []) -> AssistantPermissionRequest? {
-        // Changing a database asks, unless it is open or shown in the open page.
+        if rightsRefusal(name, args) != nil { return nil }
+        // Changing a database asks, unless it is open, shown in the open page or Jot's own.
         if Self.databaseTools.contains(name), name != "create_database" {
-            guard let database = findDatabase(args["database"]?.stringValue),
+            guard let database = findDatabase(args["database"]?.stringValue), !ownPages.contains(database.uuid),
                   AssistantPermission.needsPermission(tool: name, targetsOpenPage: isInFront(database), alwaysAllowed: alwaysAllowed)
             else { return nil }
             return AssistantPermissionRequest(tool: name, action: .editPage, target: database.title)
@@ -247,7 +371,7 @@ public struct AssistantTools {
             return AssistantPermissionRequest(tool: name, action: .editPage, target: page.title)
         }
         switch AssistantPermission.effect(ofTool: name) {
-        case .read, .ask, .create:
+        case .read, .ask, .create, .arrange:
             return nil
         case .edit:
             guard let page = findPage(args["page"]?.stringValue) ?? openPage,
@@ -263,9 +387,18 @@ public struct AssistantTools {
             else { return nil }
             return AssistantPermissionRequest(tool: name, action: .addToPage, target: page.title, count: count)
         case .change:
-            guard name == "update_task",
-                  AssistantPermission.needsPermission(tool: name, targetsOpenPage: false, alwaysAllowed: alwaysAllowed),
-                  case .success(let block) = findTask(args["task"]?.stringValue, page: args["page"]?.stringValue),
+            guard AssistantPermission.needsPermission(tool: name, targetsOpenPage: false, alwaysAllowed: alwaysAllowed) else { return nil }
+            if name == "spread_late" {
+                let late = lateTasks().map(\.plainText)
+                guard !late.isEmpty else { return nil }
+                return AssistantPermissionRequest(tool: name, action: .updateTask, target: late.prefix(3).joined(separator: ", "), count: late.count)
+            }
+            if name == "move_page" || name == "place_page", let page = findPage(args["page"]?.stringValue), ownPages.contains(page.uuid) { return nil }
+            guard name == "update_task" else {
+                // A tool this version doesn't know: the person decides, by the page it names or its own name.
+                return AssistantPermissionRequest(tool: name, action: .editPage, target: findPage(args["page"]?.stringValue)?.title ?? name)
+            }
+            guard case .success(let block) = findTask(args["task"]?.stringValue, page: args["page"]?.stringValue),
                   case .success(let changes) = taskChanges(block, args), !changes.isEmpty
             else { return nil }
             return AssistantPermissionRequest(
@@ -324,6 +457,14 @@ public struct AssistantTools {
             return []
         case .editedDatabase:
             undoDatabase(change)
+            return []
+        case .arrangedPages:
+            return undoArranging(change)
+        case .plannedTasks:
+            undoPlanning(change)
+            return []
+        case .editedSheet:
+            undoSheet(change)
             return []
         case .createdPage, .addedBlocks, .addedTask:
             break
@@ -388,7 +529,7 @@ public struct AssistantTools {
     /// The function declarations sent to the model, in the Gemini `functionDeclarations` form:
     /// the note tools, then Jot's questions.
     nonisolated public static let declarations: JSONValue = .array(
-        (noteDeclarations.arrayValue ?? []) + projectDeclarations + [checkWebDeclaration] + databaseDeclarations + [JotDocument.declaration, EditReview.declaration, JotPlan.declaration] + AssistantQuestion.declarations
+        (noteDeclarations.arrayValue ?? []) + projectDeclarations + [checkWebDeclaration] + databaseDeclarations + libraryDeclarations + sheetDeclarations + [JotDocument.declaration, EditReview.declaration, JotPlan.declaration] + AssistantQuestion.declarations
     )
 
     nonisolated private static let noteDeclarations: JSONValue = [
@@ -457,6 +598,7 @@ public struct AssistantTools {
                     "page": ["type": "string", "description": "Optional page id."],
                     "due": ["type": "string", "description": "Due day, yyyy-MM-dd."],
                     "reminder": ["type": "string", "description": "Reminder time on the due day, HH:mm (24-hour)."],
+                    "minutes": ["type": "integer", "description": "How long it takes, 15 to 1440. Needs a reminder time."],
                     "repeat": ["type": "string", "description": "daily, weekdays (Monday to Friday), weekly or monthly (weekly and monthly keep the due day's weekday or day of the month)."],
                     "past": ["type": "boolean", "description": "Only when the person wants it on a day that has already passed."],
                 ],
@@ -465,7 +607,7 @@ public struct AssistantTools {
         ],
         [
             "name": "update_task",
-            "description": "Changes an existing to-do: checks it off or reopens it, renames it, or moves its due day or reminder. The app asks the person first. Checking off a repeating to-do moves it to its next day.",
+            "description": "Changes an existing to-do: checks it off or reopens it, renames it, or changes its due day, reminder, length, repeat or alarm. The app asks the person first. Checking off a repeating to-do moves it to its next day.",
             "parameters": [
                 "type": "object",
                 "properties": [
@@ -475,6 +617,9 @@ public struct AssistantTools {
                     "text": ["type": "string", "description": "New text."],
                     "due": ["type": "string", "description": "New due day, yyyy-MM-dd; an empty string removes it."],
                     "reminder": ["type": "string", "description": "New reminder time, HH:mm; an empty string removes it."],
+                    "minutes": ["type": "integer", "description": "How long it takes, 15 to 1440; 0 removes it. Needs a reminder time."],
+                    "repeat": ["type": "string", "description": "daily, weekdays, weekly or monthly; an empty string stops it."],
+                    "alarm": ["type": "boolean", "description": "Ring as an alarm instead of a notification. Needs a reminder time."],
                     "past": ["type": "boolean", "description": "Only when the person wants it moved to a day that has already passed."],
                 ],
                 "required": ["task"],
@@ -718,7 +863,9 @@ public struct AssistantTools {
                 "page": .string(block.page!.title),
             ]
             if let time = block.reminderTime { entry["reminder"] = .string(time.string) }
+            if let minutes = block.plannedMinutes { entry["minutes"] = .number(Double(minutes)) }
             if let rule = block.repeatRule { entry["repeat"] = .string(rule.string) }
+            if block.isAlarm { entry["alarm"] = true }
             return .object(entry)
         }
         return ["today": .string(today.string), "tasks": .array(tasks)]
@@ -764,7 +911,12 @@ public struct AssistantTools {
         if blocks.isEmpty, parent != nil {
             response["note"] = .string("An empty page. To put a code project's files in it, write_file with its id as project, or with paths inside it like “\(title)/index.html”.")
         }
-        return Outcome(response: .object(response), change: change)
+        return Outcome(response: .object(response), change: change, written: Self.worded(blocks))
+    }
+
+    /// Those of the blocks that have words, in order.
+    static func worded(_ blocks: [Block]) -> [UUID] {
+        blocks.filter { !$0.plainText.isEmpty }.map(\.uuid)
     }
 
     func addBlocks(_ args: JSONValue) -> Outcome {
@@ -786,7 +938,7 @@ public struct AssistantTools {
             "added": .number(Double(blocks.count)),
             "written": .string(written(blocks, in: page)),
             "check": Self.check(page).response,
-        ], change: change)
+        ], change: change, written: Self.worded(blocks))
     }
 
     func createTask(_ args: JSONValue) -> Outcome {
@@ -805,6 +957,10 @@ public struct AssistantTools {
         if !reminderText.isEmpty && reminder == nil {
             return Outcome(response: ["error": "Reminder must be HH:mm."])
         }
+        let minutes = (args["minutes"]?.intValue).flatMap { $0 > 0 ? $0 : nil }
+        if minutes != nil && reminder == nil {
+            return Outcome(response: ["error": .string(Self.lengthNeedsTime)])
+        }
         let repeatText = args["repeat"]?.stringValue ?? ""
         let rule = Self.repeatRule(repeatText)
         if !repeatText.isEmpty && rule == nil {
@@ -813,17 +969,11 @@ public struct AssistantTools {
 
         var createdPages: [UUID] = []
         let page: Page
-        if let reference = args["page"]?.stringValue, !reference.isEmpty {
-            guard let found = findPage(reference) else {
-                return Outcome(response: ["error": "No page matches that id or title."])
-            }
+        if let named = args["page"]?.stringValue, !named.isEmpty, findPage(named) == nil {
+            return Outcome(response: ["error": "No page matches that id or title."])
+        }
+        if let found = taskPage(args) {
             page = found
-        } else if let open = openPage {
-            page = open
-        } else if let week = repository.page(with: SampleContent.IDs.week), !week.isTrashed {
-            page = week
-        } else if let tasks = documentPages().first(where: { $0.parent == nil && $0.title == Self.tasksPageTitle }) {
-            page = tasks
         } else {
             page = repository.createPage(title: Self.tasksPageTitle, icon: "list-todo")
             createdPages.append(page.uuid)
@@ -832,6 +982,7 @@ public struct AssistantTools {
         let block = repository.appendBlock(to: page, type: .todo, text: text)
         if let due { repository.setDue(block, due) }
         if let reminder { repository.setReminder(block, reminder, now: now, calendar: calendar) }
+        if let minutes { repository.setPlannedMinutes(block, minutes) }
         if let rule {
             // "weekly" or "monthly" with no day starts today, keeping today's weekday or date.
             if block.dueDay == nil, ["weekly", "monthly"].contains(repeatText.lowercased()) {
@@ -848,17 +999,33 @@ public struct AssistantTools {
             due: block.dueDay,
             reminder: block.reminderTime,
             createdPageIDs: createdPages,
-            createdBlockIDs: createdPages.isEmpty ? [block.uuid] : []
+            createdBlockIDs: [block.uuid]
         )
-        var response: [String: JSONValue] = ["page_id": .string(page.uuid.uuidString), "page": .string(page.title)]
+        var response: [String: JSONValue] = [
+            "id": .string(block.uuid.uuidString),
+            "page_id": .string(page.uuid.uuidString),
+            "page": .string(page.title),
+        ]
         if let day = block.dueDay {
             response["due"] = .string(day.string)
             response["due_day"] = .string(dayLine(day))
         }
         if let time = block.reminderTime { response["reminder"] = .string(time.string) }
+        if let minutes = block.plannedMinutes { response["minutes"] = .number(Double(minutes)) }
         if let rule = block.repeatRule { response["repeat"] = .string(rule.string) }
         if let note = passedReminderNote(block) { response["warning"] = .string(note) }
-        return Outcome(response: .object(response), change: change)
+        return Outcome(response: .object(response), change: change, written: [block.uuid])
+    }
+
+    static let lengthNeedsTime = "How long it takes needs a time: give reminder too."
+
+    /// The page a new to-do goes to: the one named, else the open one, the weekly page or the one
+    /// for loose to-dos, whichever may be written in. `nil` when one has to be made.
+    func taskPage(_ args: JSONValue) -> Page? {
+        if let reference = args["page"]?.stringValue, !reference.isEmpty { return findPage(reference) }
+        if let open = openPage, canEdit(open) { return open }
+        if let week = repository.page(with: SampleContent.IDs.week), !week.isTrashed, canEdit(week) { return week }
+        return documentPages().first { $0.parent == nil && $0.title == Self.tasksPageTitle && canEdit($0) }
     }
 
     func updateTask(_ args: JSONValue) -> Outcome {
@@ -873,13 +1040,18 @@ public struct AssistantTools {
         case .failure(let failure): return Outcome(response: failure.response)
         }
         guard !changes.isEmpty else {
-            return Outcome(response: ["error": "Nothing to change: give done, text, due or reminder with a new value."])
+            return Outcome(response: ["error": "Nothing to change: give done, text, due, reminder, minutes, repeat or alarm with a new value."])
         }
         let previous = snapshot(of: block)
         if let text = changes["text"] { repository.setText(block, text) }
         if let due = changes["due"] { repository.setDue(block, DueDay(string: due)) }
         if let reminder = changes["reminder"] {
             repository.setReminder(block, ReminderTime(string: reminder), now: now, calendar: calendar)
+        }
+        if let minutes = changes["minutes"] { repository.setPlannedMinutes(block, Int(minutes)) }
+        if let alarm = changes["alarm"] { repository.setAlarm(block, alarm == "true") }
+        if let rule = changes["repeat"] {
+            repository.setRepeat(block, RepeatRule(string: rule), today: today, calendar: calendar)
         }
         if let done = changes["done"], (done == "true") != block.isChecked {
             repository.toggleDone(block, today: today, calendar: calendar)
@@ -905,8 +1077,11 @@ public struct AssistantTools {
             response["due_day"] = .string(dayLine(day))
         }
         if let time = block.reminderTime { response["reminder"] = .string(time.string) }
+        if let minutes = block.plannedMinutes { response["minutes"] = .number(Double(minutes)) }
+        if let rule = block.repeatRule { response["repeat"] = .string(rule.string) }
+        if block.isAlarm { response["alarm"] = true }
         if let note = passedReminderNote(block) { response["warning"] = .string(note) }
-        return Outcome(response: .object(response), change: change)
+        return Outcome(response: .object(response), change: change, written: changes["text"] == nil ? [] : [block.uuid])
     }
 
     func trashPage(_ args: JSONValue) -> Outcome {
@@ -983,7 +1158,7 @@ public struct AssistantTools {
     /// anything Jot creates.
     public func saveReviewCards(_ questions: [StudyQuiz.Question], title: String, intro: String) -> AssistantChange? {
         guard !questions.isEmpty else { return nil }
-        let parent = questions.lazy.compactMap(\.sourcePageID).compactMap { repository.page(with: $0) }.first { !$0.isTrashed && $0.kind != .row }
+        let parent = questions.lazy.compactMap(\.sourcePageID).compactMap { repository.page(with: $0) }.first { !$0.isTrashed && $0.kind != .row && canEdit($0) }
         var blocks: [JSONValue] = [["type": "paragraph", "text": .string(intro)]]
         for question in questions {
             var answer = question.kind == .trueFalse
@@ -1164,7 +1339,14 @@ public struct AssistantTools {
         let id = edits.changeIDs[page.uuid] ?? UUID()
         edits.changeIDs[page.uuid] = id
         let change = AssistantChange(id: id, kind: .editedPage, pageID: page.uuid, pageTitle: page.title, edit: PageEdit(before: baseline, after: after))
-        return Outcome(response: .object(response), change: change)
+        let old = Dictionary(before.map { ($0.id, $0.text) }, uniquingKeysWith: { first, _ in first })
+        var outcome = Outcome(
+            response: .object(response),
+            change: change,
+            written: after.filter { !$0.text.isEmpty && old[$0.id] != $0.text }.map(\.id)
+        )
+        outcome.touched = now.lines.filter { $0.kind != .removed }.map(\.id)
+        return outcome
     }
 
     /// The objective check of a page after a write: its code blocks checked as code, with no AI.
@@ -1211,7 +1393,7 @@ public struct AssistantTools {
     }
 
     /// A block of the page by its short id (or whole id), else by its exact words.
-    private func resolve(_ reference: String?, in page: Page) throws -> Block {
+    func resolve(_ reference: String?, in page: Page) throws -> Block {
         let reference = (reference ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !reference.isEmpty else { throw ToolFailure("Say which block: its id in brackets.") }
         let blocks = page.orderedBlocks
@@ -1225,7 +1407,7 @@ public struct AssistantTools {
     }
 
     /// All the blocks, or an error naming those not found (and nothing is done).
-    private func resolveAll(_ references: [String], in page: Page) throws -> [Block] {
+    func resolveAll(_ references: [String], in page: Page) throws -> [Block] {
         var found: [Block] = []
         var missing: [String] = []
         for reference in references.prefix(300) {
@@ -1242,7 +1424,7 @@ public struct AssistantTools {
     }
 
     /// Where blocks go: after a block, or at the top ("top", "start" or nothing).
-    private func anchor(_ reference: String?, in page: Page) throws -> Block? {
+    func anchor(_ reference: String?, in page: Page) throws -> Block? {
         let reference = (reference ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if reference.isEmpty || ["top", "start", "beginning"].contains(reference.lowercased()) { return nil }
         if ["end", "bottom"].contains(reference.lowercased()) { return page.orderedBlocks.last }
@@ -1296,6 +1478,7 @@ public struct AssistantTools {
         guard let page = reference.isEmpty ? openPage : findPage(reference), page.kind != .database else {
             return .failed(["error": .string(reference.isEmpty ? "No page is open; pass a page id." : "No page matches that id or title.")])
         }
+        guard canEdit(page) else { return .failed(["error": .string(Self.lookOnly(page))]) }
         var suggestions: [EditReview.Suggestion] = []
         var used = Set<UUID>()
         for value in args["suggestions"]?.arrayValue ?? [] {
@@ -1328,7 +1511,11 @@ public struct AssistantTools {
 
     /// Makes the accepted suggestions, as one edit of the page with one card.
     public func apply(_ review: EditReview, accepted: Set<Int>) -> Outcome {
+        if let page = repository.page(with: review.pageID), !canEdit(page) {
+            return Outcome(response: ["error": .string(Self.lookOnly(page))])
+        }
         var change: AssistantChange?
+        var written: [UUID] = []
         var missing = 0
         let page = JSONValue.string(review.pageID.uuidString)
         for suggestion in review.suggestions where accepted.contains(suggestion.id) {
@@ -1338,6 +1525,7 @@ public struct AssistantTools {
             } else {
                 deleteBlocks(["page": page, "blocks": [block]])
             }
+            written += outcome.written
             if let made = outcome.change { change = made } else { missing += 1 }
         }
         var response = review.response(accepted: accepted)
@@ -1345,7 +1533,7 @@ public struct AssistantTools {
             object["not_found"] = .number(Double(missing))
             response = .object(object)
         }
-        return Outcome(response: response, change: change)
+        return Outcome(response: response, change: change, written: written)
     }
 
     // MARK: - To-dos
@@ -1439,7 +1627,35 @@ public struct AssistantTools {
             if !reminderText.isEmpty, time == nil { return .failure(ToolFailure("Reminder must be HH:mm, or empty to remove it.")) }
             if (time?.string ?? "") != (block.reminderTime?.string ?? "") { changes["reminder"] = time?.string ?? "" }
         }
+        // The day and time it will have, for what hangs on them.
+        let time = changes["reminder"].map { ReminderTime(string: $0) } ?? (changes["due"] == "" ? nil : block.reminderTime)
+        let day = changes["due"].map { DueDay(string: $0) } ?? block.dueDay
+        if let given = args["minutes"], given != .null {
+            guard let count = given.stringValue == "" ? 0 : given.intValue else { return .failure(ToolFailure("Minutes must be a number, or 0 to remove them.")) }
+            if count > 0, time == nil { return .failure(ToolFailure(Self.lengthNeedsTime)) }
+            let minutes = count > 0 ? min(max(count, 15), 24 * 60) : nil
+            if minutes != block.plannedMinutes { changes["minutes"] = minutes.map(String.init) ?? "" }
+        }
+        if let alarm = args["alarm"]?.boolValue, alarm != block.isAlarm {
+            if alarm, time == nil { return .failure(ToolFailure("An alarm needs a time: give reminder too.")) }
+            changes["alarm"] = alarm ? "true" : "false"
+        }
+        if let repeatText = args["repeat"]?.stringValue?.trimmingCharacters(in: .whitespaces) {
+            if repeatText.isEmpty {
+                if block.repeatRule != nil { changes["repeat"] = "" }
+            } else {
+                guard let rule = Self.repeatRule(repeatText) else { return .failure(ToolFailure("Repeat must be daily, weekdays, weekly or monthly, or empty to stop it.")) }
+                let start = day ?? time.map(firstDay(for:)) ?? (rule == .weekdays ? rule.first(onOrAfter: today, calendar: calendar) : today)
+                let anchored = rule.anchored(to: start, calendar: calendar)
+                if anchored != block.repeatRule { changes["repeat"] = anchored.string }
+            }
+        }
         return .success(changes)
+    }
+
+    /// The day a time with no day falls on: today if it's still ahead, else tomorrow.
+    func firstDay(for time: ReminderTime) -> DueDay {
+        time.date(on: today, calendar: calendar) > now ? today : today.adding(days: 1, calendar: calendar)
     }
 
     private func snapshot(of block: Block) -> TaskSnapshot {
@@ -1448,7 +1664,9 @@ public struct AssistantTools {
             isChecked: block.isChecked,
             due: block.dueDay?.string,
             reminder: block.reminderTime?.string,
-            repeatRule: block.repeatRule?.string
+            repeatRule: block.repeatRule?.string,
+            minutes: block.plannedMinutes,
+            isAlarm: block.isAlarm
         )
     }
 
@@ -1460,6 +1678,10 @@ public struct AssistantTools {
         block.dueDay = previous.due.flatMap(DueDay.init(string:))
         block.reminderTime = previous.reminder.flatMap(ReminderTime.init(string:))
         block.repeatRule = previous.repeatRule.flatMap(RepeatRule.init(string:))
+        if let isAlarm = previous.isAlarm {
+            block.isAlarm = isAlarm
+            block.plannedMinutes = previous.minutes
+        }
         block.updatedAt = .now
         if let page = block.page { repository.refreshPlainText(of: page) }
     }
@@ -1470,6 +1692,8 @@ public struct AssistantTools {
     public static let writingTools: Set<String> = Set<String>([
         "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
         "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file",
+        "make_folder", "set_look", "set_favorite", "place_page", "duplicate_page", "restore_page", "spread_late",
+        "make_spreadsheet", "write_cells", "add_chart",
     ]).union(databaseTools)
 
     var projectPage: Page? {
@@ -1486,16 +1710,25 @@ public struct AssistantTools {
     /// parent; for a to-do change, the to-do's page.
     public func target(of name: String, _ args: JSONValue) -> Page? {
         switch name {
-        case "create_page":
+        case "create_page", "make_folder", "make_spreadsheet":
             return findPage(args["parent"]?.stringValue)
+        case "create_database":
+            if let host = args["in_page"]?.stringValue, !host.isEmpty { return databaseHost(host) }
+            return findPage(args["parent"]?.stringValue)
+        case "create_task":
+            return taskPage(args)
+        case "spread_late":
+            return nil
+        case "restore_page":
+            if case .success(let page) = findTrashed(args["page"]?.stringValue) { return page }
+            return nil
         case "write_file":
             return existingFile(args) ?? resolveProject(args)
         case "update_task":
             if case .success(let block) = findTask(args["task"]?.stringValue, page: args["page"]?.stringValue) { return block.page }
             return nil
         case _ where Self.databaseTools.contains(name):
-            return name == "create_database" ? (findPage(args["page"]?.stringValue) ?? findPage(args["parent"]?.stringValue) ?? openPage)
-                : findDatabase(args["database"]?.stringValue)
+            return findDatabase(args["database"]?.stringValue)
         default:
             return findPage(args["page"]?.stringValue) ?? openPage
         }
@@ -1511,10 +1744,57 @@ public struct AssistantTools {
         if name == "move_page", let parent = findPage(args["parent"]?.stringValue), !isInProject(parent, project: project) {
             return "“\(parent.title)” " + outside
         }
+        if name == "place_page", let beside = findPage(args["before"]?.stringValue) ?? findPage(args["after"]?.stringValue),
+           beside.uuid == project.uuid || !isInProject(beside, project: project) {
+            return "“\(beside.title)” " + outside
+        }
+        if name == "make_folder", let page = pageList(args["pages"]).lazy.compactMap({ findPage($0) }).first(where: { !isInProject($0, project: project) }) {
+            return "“\(page.title)” " + outside
+        }
         if name == "create_page", project.uuid.uuidString != args["parent"]?.stringValue, findPage(args["parent"]?.stringValue) == nil {
             return "The parent page doesn't exist. Use the project's id or one of its pages."
         }
         return nil
+    }
+
+    // MARK: - Rights
+
+    static func lookOnly(_ page: Page) -> String {
+        "“\(page.title)” is shared with the person only to look at: it can't be changed. Say so."
+    }
+
+    static func staysPut(_ page: Page) -> String {
+        "“\(page.title)” was shared by someone else: it can't be moved or deleted. Say so."
+    }
+
+    /// Why a writing call is refused because of a page the person may not change, or `nil`.
+    func rightsRefusal(_ name: String, _ args: JSONValue) -> String? {
+        guard Self.writingTools.contains(name) else { return nil }
+        var changing = [target(of: name, args)]
+        var moving: [Page?] = []
+        switch name {
+        case "trash_page":
+            moving = [findPage(args["page"]?.stringValue)]
+        case "move_page":
+            moving = [findPage(args["page"]?.stringValue)]
+            changing.append(findPage(args["parent"]?.stringValue))
+        case "place_page":
+            moving = [findPage(args["page"]?.stringValue)]
+            changing.append((findPage(args["before"]?.stringValue) ?? findPage(args["after"]?.stringValue))?.parent)
+        case "duplicate_page":
+            changing.append(findPage(args["page"]?.stringValue)?.parent)
+        case "make_folder":
+            moving = pageList(args["pages"]).map { findPage($0) }
+        default:
+            break
+        }
+        if let page = (changing + moving).lazy.compactMap({ $0 }).first(where: { !canEdit($0) }) { return Self.lookOnly(page) }
+        return moving.lazy.compactMap { $0 }.first { !canMove($0) }.map(Self.staysPut)
+    }
+
+    /// Page ids or titles given as a list, or as one alone.
+    func pageList(_ value: JSONValue?) -> [String] {
+        (value?.arrayValue?.compactMap(\.stringValue) ?? [value?.stringValue].compactMap { $0 }).filter { !$0.isEmpty }
     }
 
     // MARK: - Helpers
@@ -1528,7 +1808,7 @@ public struct AssistantTools {
         repository.livePages().filter { $0.kind != .row && !$0.isTrashed }
     }
 
-    private func block(with uuid: UUID) -> Block? {
+    func block(with uuid: UUID) -> Block? {
         var descriptor = FetchDescriptor<Block>(predicate: #Predicate { $0.uuid == uuid })
         descriptor.fetchLimit = 1
         return try? repository.context.fetch(descriptor).first
@@ -1550,7 +1830,7 @@ public struct AssistantTools {
         return matches.max { $0.updatedAt < $1.updatedAt }
     }
 
-    private func path(of page: Page) -> String {
+    func path(of page: Page) -> String {
         (page.ancestors + [page]).map { $0.title.isEmpty ? "Untitled" : $0.title }.joined(separator: " › ")
     }
 
@@ -1574,7 +1854,8 @@ public struct AssistantTools {
                 var line = "\(indent)- [\(block.isChecked ? "x" : " ")] \(text)"
                 var extras: [String] = []
                 if let due = block.dueDay { extras.append("due \(due.string)") }
-                if let time = block.reminderTime { extras.append("reminder \(time.string)") }
+                if let time = block.reminderTime { extras.append("\(block.isAlarm ? "alarm" : "reminder") \(time.string)") }
+                if let minutes = block.plannedMinutes { extras.append("\(minutes) min") }
                 if let rule = block.repeatRule { extras.append("repeats \(rule.string)") }
                 if !extras.isEmpty { line += " (\(extras.joined(separator: ", ")))" }
                 return line
@@ -1747,6 +2028,8 @@ public final class EditSession {
     var changeIDs: [UUID: UUID] = [:]
     /// What this answer changed in each database, by the database's page.
     var databases: [UUID: DatabaseEdit] = [:]
+    /// What this answer wrote over in each spreadsheet, by its block, and its card.
+    var sheets: [UUID: (card: UUID, before: ChangeMemory.SheetBefore)] = [:]
 
     public init() {}
 

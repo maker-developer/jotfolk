@@ -193,7 +193,7 @@ Deno.serve(async (req) => {
 
   // The request, checked and trimmed.
   const raw = await req.arrayBuffer();
-  if (raw.byteLength > MAX_BODY_BYTES) return failure(413, "INVALID_ARGUMENT", "This conversation is too long. Start a new one.");
+  if (raw.byteLength > MAX_BODY_BYTES) return failure(413, "INVALID_ARGUMENT", "This is too much to send at once. Try a shorter message or fewer attachments.");
   let body: Record<string, unknown>;
   try {
     body = JSON.parse(new TextDecoder().decode(raw));
@@ -201,7 +201,7 @@ Deno.serve(async (req) => {
     return failure(400, "INVALID_ARGUMENT", "The request isn't valid JSON.");
   }
   if (!body || typeof body !== "object" || !Array.isArray(body.messages)) {
-    return failure(400, "INVALID_ARGUMENT", "The request has no conversation.");
+    return failure(400, "INVALID_ARGUMENT", "The request has no messages.");
   }
 
   const upstream = await fetch(service.url, {

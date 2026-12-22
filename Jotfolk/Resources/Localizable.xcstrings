@@ -1,6 +1,540 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Finding room for what's overdue": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando hueco a lo atrasado"
+          }
+        }
+      }
+    },
+    "Forget What We've Said": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Olvidar lo hablado"
+          }
+        }
+      }
+    },
+    "Remembering what we've done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recordando lo que hemos hecho"
+          }
+        }
+      }
+    },
+    "Share What We've Said": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir lo hablado"
+          }
+        }
+      }
+    },
+    "What you've said to each other goes too. What it wrote stays in your pages.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También se borra lo que habéis hablado. Lo que escribió se queda en tus páginas."
+          }
+        }
+      }
+    },
+    "Aqua": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguamarina"
+          }
+        }
+      }
+    },
+    "Arranging “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizando «%@»"
+          }
+        }
+      }
+    },
+    "Ask for it, and watch me do it in its place.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pídemelo y mira cómo lo hago en su sitio."
+          }
+        }
+      }
+    },
+    "Bubble": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Burbuja"
+          }
+        }
+      }
+    },
+    "Copied “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» duplicada"
+          }
+        }
+      }
+    },
+    "Drop": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gota"
+          }
+        }
+      }
+    },
+    "Follow": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguir"
+          }
+        }
+      }
+    },
+    "For this kind of change, until this is done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para este tipo de cambio, hasta que termine esto."
+          }
+        }
+      }
+    },
+    "From Jot": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De Jot"
+          }
+        }
+      }
+    },
+    "Gem": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gema"
+          }
+        }
+      }
+    },
+    "I need you for a moment": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te necesito un momento"
+          }
+        }
+      }
+    },
+    "Jot forgets this thread on all your devices. What it made stays in your pages.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot olvida lo hablado en todos tus dispositivos. Lo que hizo se queda en tus páginas."
+          }
+        }
+      }
+    },
+    "Lime": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lima"
+          }
+        }
+      }
+    },
+    "Looking through your pages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando tus páginas"
+          }
+        }
+      }
+    },
+    "Made the folder “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carpeta «%@» creada"
+          }
+        }
+      }
+    },
+    "Making the folder “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creando la carpeta «%@»"
+          }
+        }
+      }
+    },
+    "Making the spreadsheet “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creando la hoja «%@»"
+          }
+        }
+      }
+    },
+    "New look for “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevo aspecto para «%@»"
+          }
+        }
+      }
+    },
+    "New view of “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nueva vista de «%@»"
+          }
+        }
+      }
+    },
+    "Opens its thread": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre su conversación"
+          }
+        }
+      }
+    },
+    "Overdue, spread out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo atrasado, repartido"
+          }
+        }
+      }
+    },
+    "Painting “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pintando «%@»"
+          }
+        }
+      }
+    },
+    "Pearl": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perla"
+          }
+        }
+      }
+    },
+    "Putting “%@” in order": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenando «%@»"
+          }
+        }
+      }
+    },
+    "Reading the numbers in “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo los números de «%@»"
+          }
+        }
+      }
+    },
+    "See": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver"
+          }
+        }
+      }
+    },
+    "Spark": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chispa"
+          }
+        }
+      }
+    },
+    "Start Afresh": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empezar de cero"
+          }
+        }
+      }
+    },
+    "Start afresh?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Empezar de cero?"
+          }
+        }
+      }
+    },
+    "Taking you there": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llevándote allí"
+          }
+        }
+      }
+    },
+    "Tangerine": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mandarina"
+          }
+        }
+      }
+    },
+    "This is too much at once. Ask for it in parts.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es demasiado de una vez. Pídelo por partes."
+          }
+        }
+      }
+    },
+    "What shall we do?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Qué hacemos?"
+          }
+        }
+      }
+    },
+    "With you all over the app": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contigo por toda la app"
+          }
+        }
+      }
+    },
+    "Working on “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabajando en «%@»"
+          }
+        }
+      }
+    },
+    "a page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "una página"
+          }
+        }
+      }
+    },
+    "a spreadsheet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "una hoja de cálculo"
+          }
+        }
+      }
+    },
+    "“%@” back from the Trash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» recuperada de la papelera"
+          }
+        }
+      }
+    },
+    "“%@” in Favorites": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» en favoritos"
+          }
+        }
+      }
+    },
+    "“%@” in its place": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» en su sitio"
+          }
+        }
+      }
+    },
+    "“%@” out of Favorites": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» fuera de favoritos"
+          }
+        }
+      }
+    },
+    "%lld to-dos moved": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld to-do moved"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld to-dos moved"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tarea cambiada de día"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tareas cambiadas de día"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "change.arranged": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arranged"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizado"
+          }
+        }
+      }
+    },
+    "change.planned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rescheduled"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con nuevo día"
+          }
+        }
+      }
+    },
     "Day by Day": {
       "localizations": {
         "es": {

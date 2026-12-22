@@ -58,6 +58,7 @@ public struct AgentSchedule: Equatable, Codable, Sendable {
 public struct Agent: Identifiable, Equatable, Sendable {
     public var id: UUID
     public var name: String
+    /// The look of its cursor, as "cursor/drop/blue"; an icon's name on agents from before.
     public var icon: String?
     public var instructions: String
     public var schedule: AgentSchedule?
@@ -162,7 +163,12 @@ public struct AgentRun: Identifiable, Equatable, Sendable {
 }
 
 public struct AgentStep: Identifiable, Equatable, Sendable {
-    public enum Kind: String, Sendable { case thinking, tool, message, question, answer, error, done, undone }
+    public enum Kind: String, Sendable {
+        case thinking, tool, message, question, answer, error, done, undone
+        /// It's on its way to a place, about to work there: for its cursor, not for the list of
+        /// what it did.
+        case going
+    }
 
     public var id: Int
     public var kind: Kind
@@ -170,6 +176,8 @@ public struct AgentStep: Identifiable, Equatable, Sendable {
     public var subject: String?
     public var detail: String?
     public var failed: Bool
+    /// Where in the app it worked; `nil` when nowhere, and on steps from before places.
+    public var place: AgentPlace?
     public var createdAt: Date?
 
     public init?(row: JSONValue) {
@@ -180,7 +188,47 @@ public struct AgentStep: Identifiable, Equatable, Sendable {
         self.subject = row["subject"]?.stringValue
         self.detail = row["detail"]?.stringValue
         self.failed = row["failed"]?.boolValue ?? false
+        self.place = AgentPlace(json: row["place"])
         self.createdAt = row["created_at"]?.stringValue.flatMap(SyncDates.date)
+    }
+}
+
+/// What the server says on the live channel as an agent works: a step it just made, or its run
+/// starting, waiting or ending. Only where and what kind, never the words: those are in the steps.
+public struct AgentSignal: Equatable, Sendable {
+    public var agent: UUID
+    public var run: UUID
+    /// The step's id, kind and tool; `nil` when only the run's status changed.
+    public var step: Int?
+    public var kind: AgentStep.Kind?
+    public var tool: String?
+    public var place: AgentPlace?
+    public var status: AgentRun.Status?
+
+    public init(agent: UUID, run: UUID, step: Int? = nil, kind: AgentStep.Kind? = nil, tool: String? = nil, place: AgentPlace? = nil, status: AgentRun.Status? = nil) {
+        self.agent = agent
+        self.run = run
+        self.step = step
+        self.kind = kind
+        self.tool = tool
+        self.place = place
+        self.status = status
+    }
+
+    /// A kind, a place or a status this app doesn't know is left out.
+    public init?(json: JSONValue?) {
+        guard let json,
+              let agent = json["agent"]?.stringValue.flatMap(UUID.init(uuidString:)),
+              let run = json["run"]?.stringValue.flatMap(UUID.init(uuidString:))
+        else { return nil }
+        self.init(
+            agent: agent, run: run,
+            step: json["step"]?.intValue,
+            kind: json["kind"]?.stringValue.flatMap(AgentStep.Kind.init(rawValue:)),
+            tool: json["tool"]?.stringValue,
+            place: AgentPlace(json: json["place"]),
+            status: json["status"]?.stringValue.flatMap(AgentRun.Status.init(rawValue:))
+        )
     }
 }
 
@@ -309,7 +357,7 @@ public enum AgentsAPI {
     /// A run's steps after `after` (the last one the app has), in order.
     public static func steps(_ config: CloudConfig, accessToken: String, run: UUID, after: Int = 0) -> URLRequest {
         select(config, accessToken: accessToken, "agent_steps",
-               "select=id,kind,tool,subject,detail,failed,created_at&run_id=eq.\(run.uuidString.lowercased())&id=gt.\(after)&order=id.asc&limit=500")
+               "select=id,kind,tool,subject,detail,failed,place,created_at&run_id=eq.\(run.uuidString.lowercased())&id=gt.\(after)&order=id.asc&limit=500")
     }
 
     /// The agents' cards on Home, the newest first.

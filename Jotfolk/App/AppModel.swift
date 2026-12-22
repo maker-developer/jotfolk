@@ -31,8 +31,6 @@ enum Route: Hashable {
     case folder(UUID)
     case smart(UUID)
     case trash
-    /// The open conversation with Jot, full screen (iPhone).
-    case jotChat
 }
 
 /// App-wide UI state shared by the sidebar, the tabs, the detail column and the menu commands.
@@ -79,6 +77,7 @@ final class AppModel {
 
     init(assistant: AssistantModel) {
         self.assistant = assistant
+        stage.app = self
     }
 
     /// The menu floating over this window, by what was held.
@@ -86,6 +85,8 @@ final class AppModel {
     /// What's being carried over this window, and what was just done in Projects.
     let carry = Carry()
     let undo = UndoOffer()
+    /// Where agents are seen working over this window.
+    let stage = AgentStage()
     /// The calendar: the day looked at and how, and the tasks carried over it.
     let calendar = CalendarDesk()
     let dayCarry = DayCarry()
@@ -96,22 +97,15 @@ final class AppModel {
     var calendarPath: [Route] = []
     var projectsPath: [Route] = []
     var jotPath: [Route] = []
-    /// The assistant's drawer of conversations, behind the chat.
+    /// The drawer of agents, behind the thread.
     var isAssistantDrawerOpen = false
-    /// The agent whose chat fills the Assistant tab instead of Jot's, when one is open there.
+    /// The agent whose thread is open instead of Jot's.
     var openAgentID: UUID?
-    /// An agent's chat opened over everything where there are no tabs (from a notice).
-    var coverAgentID: UUID?
 
-    /// Opens an agent's chat: in the Assistant tab on the phone, over everything elsewhere.
+    /// Opens an agent's thread: Jot's tab on the phone, the side panel elsewhere.
     func openAgent(_ id: UUID) {
-        if usesTabs {
-            openAgentID = id
-            isAssistantDrawerOpen = false
-            tab = .jot
-        } else {
-            coverAgentID = id
-        }
+        openJot()
+        openAgentID = id
     }
     /// Raised to put the cursor in the assistant's field (a new conversation from the drawer).
     var composerFocusRequest = 0
@@ -167,8 +161,9 @@ final class AppModel {
         open(root)
     }
 
-    /// Opens Jot on its current conversation: the Jot tab on iPhone, the side panel elsewhere.
+    /// Opens Jot: its tab on iPhone, the side panel elsewhere.
     func openJot() {
+        openAgentID = nil
         if usesTabs {
             isAssistantPresented = false
             tab = .jot
@@ -182,7 +177,7 @@ final class AppModel {
 
     /// ⌘J and the sidebar's Jot row: the side panel opens or closes; on iPhone, the Jot tab.
     func toggleJot() {
-        if usesTabs {
+        if usesTabs || openAgentID != nil {
             openJot()
         } else {
             isAssistantPresented.toggle()
@@ -204,6 +199,13 @@ final class AppModel {
         } else {
             selection = item
         }
+    }
+
+    /// Pages hide the tab bar; everything else shows it.
+    var hasTabBar: Bool {
+        guard usesTabs else { return false }
+        if case .page = currentPath.last { return false }
+        return true
     }
 
     var canGoBack: Bool { usesTabs ? !currentPath.isEmpty : !backStack.isEmpty }
@@ -244,7 +246,6 @@ final class AppModel {
             case .folder(let id): selection = .folder(id)
             case .smart(let id): selection = .smart(id)
             case .trash: selection = .trash
-            case .jotChat: isAssistantPresented = true
             }
         }
     }

@@ -9,7 +9,8 @@
 // reaches its limits.
 
 import { instructions, NUDGE, type Agent, type Run, type RunState } from "./prompt.ts";
-import { declarations, runTool, type Store, type ToolStep } from "./tools.ts";
+import { onWeb, THREAD, type Place } from "./places.ts";
+import { declarations, destination, runTool, type Store, type ToolStep } from "./tools.ts";
 
 export const LIMITS = {
   /** Requests per run: plenty for a long job done in parts, a stop for one going in circles. */
@@ -27,7 +28,7 @@ export interface Engine extends Store {
   loadAgent(id: string): Promise<Agent | null>;
   /** Saves the run's progress; false when it was stopped or removed meanwhile. */
   saveRun(run: Run, patch: Partial<Run> & { status?: string; summary?: string | null; error?: string | null; finished?: boolean }): Promise<boolean>;
-  addStep(run: Run, step: { kind: string; tool?: string | null; subject?: string | null; detail?: string | null; failed?: boolean }): Promise<void>;
+  addStep(run: Run, step: { kind: string; tool?: string | null; subject?: string | null; detail?: string | null; failed?: boolean; place?: Place | null }): Promise<void>;
   finishedAgent(agent: Agent): Promise<void>;
   /** The agent's earlier runs, oldest first, as the conversation they make with the person. */
   history?(run: Run): Promise<unknown[]>;
@@ -62,7 +63,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
 
   const finish = async (said: string, nothingNew = false) => {
     const summary = cleanText(said).trim() || "Done.";
-    await env.addStep(run, { kind: "done", detail: summary.slice(0, 4000) });
+    await env.addStep(run, { kind: "done", detail: summary.slice(0, 4000), place: THREAD });
     // Only a run on its schedule may stay quiet: whatever the person asked gets its reply.
     const quiet = nothingNew && run.trigger === "schedule";
     await save({ status: "done", summary: summary.slice(0, 4000), finished: true, ...(quiet ? { quiet: true } : {}) });
@@ -159,7 +160,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
           if (!(await submit([{ role: "user", content: "Your answer was cut off. Go on, in smaller parts." }]))) return;
           continue;
         }
-        // In a conversation, words without tools are the reply: no need to push for finish.
+        // When the person wrote something, words without tools are the reply: no need to push for finish.
         if ((state.nudges ?? 0) >= 2 || (words && run.request.trim())) {
           await finish(words || "Done.");
           return;
@@ -176,14 +177,14 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
         if (outputs.some((o) => o.call_id === call.call_id)) continue;
         const args = parse(call.arguments);
         if (call.name === "ask_user" || call.name === "ask_choice" || call.name === "start_quiz") {
-          // The app shows these as it does in the chat: options to pick, or a quiz to take.
+          // The app shows these in the thread: options to pick, or a quiz to take.
           // The run waits; the answer (or the quiz's results) comes back as the person's words.
           const asked = waitingStep(call.name, args);
           if (!asked) {
             outputs.push(output(call.call_id, { ok: false, error: call.name === "start_quiz" ? "Give at least one question, each with its answer." : "Write the question, and for ask_choice two or more options." }));
             continue;
           }
-          await env.addStep(run, asked);
+          await env.addStep(run, { ...asked, place: THREAD });
           state.outputs = outputs;
           state.ask_call = call.call_id;
           await save({ status: "waiting", lease_until: null });
@@ -195,6 +196,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
           outputs.push(output(call.call_id, { ok: true }));
           continue;
         }
+        await goTo(destination(call.name, args, agent), call.name, run, env);
         const { result, step } = await runTool(call.name, args, agent, run, env);
         await logTool(step, run, env);
         outputs.push(output(call.call_id, result));
@@ -296,17 +298,28 @@ async function logItem(item: any, run: Run, env: Engine): Promise<void> {
     }
     case "web_search_call": {
       const query = item.action?.query ?? item.action?.url ?? null;
-      await env.addStep(run, { kind: "tool", tool: "web_search", subject: query ? String(query).slice(0, 300) : null });
+      await env.addStep(run, { kind: "tool", tool: "web_search", subject: query ? String(query).slice(0, 300) : null, place: onWeb(item.action?.url) });
       break;
     }
     case "code_interpreter_call":
-      await env.addStep(run, { kind: "tool", tool: "code", detail: String(item.code ?? "").slice(0, 2000) });
+      await env.addStep(run, { kind: "tool", tool: "code", detail: String(item.code ?? "").slice(0, 2000), place: THREAD });
       break;
   }
 }
 
+/// Says where the agent is going before it works there, so its cursor arrives first. Showing
+/// it is never worth failing the work.
+async function goTo(place: Place | null, tool: string, run: Run, env: Engine): Promise<void> {
+  if (!place) return;
+  try {
+    await env.addStep(run, { kind: "going", tool, place });
+  } catch {
+    // The cursor stays where it was; the tool's own step says the place again.
+  }
+}
+
 async function logTool(step: ToolStep, run: Run, env: Engine): Promise<void> {
-  await env.addStep(run, { kind: "tool", tool: step.tool, subject: step.subject?.slice(0, 300) ?? null, detail: step.detail, failed: step.failed });
+  await env.addStep(run, { kind: "tool", tool: step.tool, subject: step.subject?.slice(0, 300) ?? null, detail: step.detail, failed: step.failed, place: step.place });
 }
 
 async function safely(work: () => Promise<void>): Promise<void> {

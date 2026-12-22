@@ -235,6 +235,7 @@ struct ProjectsView: View {
             .frame(maxWidth: 1160)
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .agentPlace(.projects)
         }
     }
 

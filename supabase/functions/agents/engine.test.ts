@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { advance, OpenAIError, waitingStep, type Engine } from "./engine.ts";
+import { onWeb, placeOf, written } from "./places.ts";
 import { declarations, runTool, type Store } from "./tools.ts";
 import { instructions, localNow, type Agent, type Run } from "./prompt.ts";
 
@@ -95,7 +96,7 @@ test("a whole run: thinks, searches, writes, is told to finish, finishes", async
   assert.equal(last.summary, "Escribí el capítulo 2.");
   assert.equal(r.steps, 4);
   assert.equal(r.input_tokens, 400);
-  assert.deepEqual(w.steps.map((s) => s.kind), ["thinking", "tool", "tool", "tool", "message", "done"]);
+  assert.deepEqual(w.steps.map((s) => s.kind), ["thinking", "going", "tool", "going", "tool", "going", "tool", "message", "done"]);
   assert.deepEqual(w.changes.map((c) => c.kind), ["created_page", "added_blocks"]);
 });
 
@@ -259,6 +260,16 @@ test("a dated to-do with no page goes to Tareas, and agents can make and message
   assert.equal(created.result.ok, true);
   assert.deepEqual(made[0].schedule, { every: "day", tz: "Europe/Madrid", at: "08:00" });
 
+  assert.equal(made[0].icon, null);
+  assert.deepEqual(created.step.place, { in: "chat" });
+
+  await runTool("create_agent", { name: "Diario", instructions: "Escribe el diario.", shape: "leaf", color: "green" }, agent(), run, store);
+  await runTool("create_agent", { name: "Diario", instructions: "Escribe el diario.", color: "pink", icon: "sparkles" }, agent(), run, store);
+  assert.deepEqual(made.slice(1).map((f) => f.icon), ["cursor/leaf/green", "cursor/drop/pink"]);
+  const jots = await runTool("create_agent", { name: "Otro", instructions: "Escribe el diario.", color: "tangerine" }, agent(), run, store);
+  assert.equal(jots.result.ok, false);
+  assert.equal(made.length, 3);
+
   const sent = await runTool("message_agent", { agent: "55555555-5555-4555-8555-555555555555", message: "Busca vuelos" }, agent(), run, store);
   assert.equal(sent.result.ok, true);
   assert.match(started[0].r, /Escritor.*Busca vuelos/);
@@ -336,11 +347,16 @@ test("an agent keeps its own card on Home, even when it may only read", async ()
 
 test("a new agent learns its job from the person and sets itself up", async () => {
   const { NEW_AGENT_TASK } = await import("./prompt.ts");
-  const fresh = agent({ name: "Agente nuevo", instructions: NEW_AGENT_TASK });
+  const fresh = agent({ name: "Lupa", instructions: NEW_AGENT_TASK });
   const told = instructions(fresh, run());
   assert.match(told, /no task yet/);
   assert.match(told, /update_myself/);
   assert.doesNotMatch(told, /YOUR TASK/);
+  // It keeps the name the person gave it; only the app's own words for one without a name go.
+  assert.match(told, /named you \u201cLupa\u201d, so leave your name as it is/);
+  assert.match(instructions(agent({ name: "Nuevo agente", instructions: NEW_AGENT_TASK }), run()), /no name of your own yet/);
+  const itself = (declarations(fresh) as any[]).find((t) => t.name === "update_myself");
+  assert.deepEqual(Object.keys(itself.parameters.properties), ["name", "instructions"]);
 
   const updates: any[] = [];
   const store: Store = {
@@ -351,9 +367,12 @@ test("a new agent learns its job from the person and sets itself up", async () =
       async latest() { return null; }, async updateSelf(_o, id, fields) { updates.push({ id, fields }); },
     },
   };
-  const set = await runTool("update_myself", { name: "Noticias", icon: "newspaper", instructions: "You write a news brief every morning." }, fresh, run(), store);
+  const set = await runTool("update_myself", { icon: "newspaper", instructions: "You write a news brief every morning." }, fresh, run(), store);
   assert.equal(set.result.ok, true);
-  assert.equal(updates[0].fields.name, "Noticias");
+  assert.deepEqual(updates[0].fields, { instructions: "You write a news brief every morning." });
+  assert.equal(fresh.name, "Lupa");
+  assert.equal((await runTool("update_myself", { icon: "newspaper" }, fresh, run(), store)).result.ok, false);
+  assert.equal((await runTool("update_myself", { name: "Noticias" }, fresh, run(), store)).result.ok, true);
   assert.equal(fresh.name, "Noticias");
   assert.equal((await runTool("update_myself", {}, fresh, run(), store)).result.ok, false);
   assert.equal((await runTool("update_myself", { instructions: "corto" }, fresh, run(), store)).result.ok, false);
@@ -375,4 +394,108 @@ test("agents read the one manual of the app", () => {
   assert.match(said, /Code notes/);
   assert.match(said, /Añadir widget/);
   assert.match(said, /nothing_new/);
+  assert.match(said, /cursors/);
+  assert.doesNotMatch(said, /Conversaciones|Conversations|it names itself/);
+});
+
+const PAGE = "77777777-7777-4777-8777-777777777777";
+const TASK = "88888888-8888-4888-8888-888888888888";
+
+test("each call says where it's going, as the app reads places", () => {
+  const a = agent();
+  const cases: [string, Record<string, unknown>, unknown][] = [
+    ["search_pages", { query: "x" }, { in: "projects" }],
+    ["project_tree", { page: PAGE }, { in: "page", page: PAGE }],
+    ["read_page", { page: PAGE.toUpperCase() }, { in: "page", page: PAGE }],
+    ["append_to_page", { page: PAGE, content: "x" }, { in: "page", page: PAGE, end: true }],
+    ["create_page", { title: "x" }, { in: "projects" }],
+    ["create_page", { title: "x", parent: PAGE }, { in: "page", page: PAGE }],
+    ["open_tasks", {}, { in: "calendar" }],
+    ["add_task", { text: "x", due: "2026-12-23" }, { in: "calendar", day: "2026-12-23" }],
+    ["add_task", { text: "x", due: "2026-12-23", page: PAGE }, { in: "page", page: PAGE, end: true }],
+    ["update_task", { task: TASK, due: "2026-12-23" }, { in: "calendar", day: "2026-12-23", block: TASK }],
+    ["set_home_card", { title: "x" }, { in: "home" }],
+    ["read_link", { url: "https://example.com/a?key=secret#b" }, { in: "web", url: "https://example.com/a" }],
+    ["create_image", { prompt: "x" }, { in: "chat" }],
+    // Nothing is made up when the arguments don't say.
+    ["complete_task", { task: TASK }, null],
+    ["read_page", { page: "Libro" }, null],
+    ["update_task", { task: TASK, due: "2026-02-30" }, null],
+    ["made_up", {}, null],
+  ];
+  for (const [name, args, place] of cases) assert.deepEqual(placeOf(name, args, a), place, name);
+  assert.deepEqual(placeOf("create_page", { title: "x" }, agent({ write_root: ROOT })), { in: "page", page: ROOT });
+  assert.deepEqual(onWeb("no es una dirección"), { in: "web" });
+});
+
+test("what was written is named by its first and last block, and up to 40 of them", () => {
+  const ids = Array.from({ length: 50 }, (_, i) => `b${i}`);
+  const place = written(PAGE, ids);
+  assert.equal(place.block, "b0");
+  assert.equal(place.last, "b49");
+  assert.equal(place.blocks?.length, 40);
+  assert.deepEqual(written(PAGE, undefined), { in: "page", page: PAGE });
+});
+
+test("an agent goes to the place before it works there, and says the exact one after", async () => {
+  const w = world([
+    [call("c1", "append_to_page", { page: ROOT, content: "Más texto" }), call("c2", "add_task", { page: ROOT, text: "Revisar" })],
+    [{ type: "web_search_call", action: { type: "search", query: "faros" } }, call("c3", "ask_user", { question: "¿Sigo?" })],
+  ]);
+  const order: string[] = [];
+  const rpc = w.env.rpc, addStep = w.env.addStep;
+  w.env.rpc = async (name, args) => { order.push(name); return rpc(name, args); };
+  w.env.addStep = async (r, step) => { order.push(step.kind); return addStep(r, step); };
+  await advance(run(), w.env, 10_000_000);
+
+  assert.deepEqual(order.slice(0, 3), ["going", "page_append_as", "tool"]);
+  assert.deepEqual(w.steps[0], { kind: "going", tool: "append_to_page", place: { in: "page", page: ROOT, end: true } });
+  assert.deepEqual(w.steps[1].place, { in: "page", page: ROOT, block: "b1", last: "b2", blocks: ["b1", "b2"] });
+  assert.deepEqual(w.steps.at(-2).place, { in: "web" });
+  assert.equal(w.steps.at(-1).kind, "question");
+  assert.deepEqual(w.steps.at(-1).place, { in: "chat" });
+});
+
+test("a call that can't be made goes nowhere, and a cursor that can't be shown stops nothing", async () => {
+  const reader = world([
+    [call("c1", "create_page", { title: "No" }), call("c2", "append_to_page", { page: "no", content: "x" })],
+    [call("c3", "finish", { summary: "Ok." })],
+  ], agent({ can_write: false }));
+  await advance(run(), reader.env, 10_000_000);
+  assert.deepEqual(reader.steps.map((s) => s.kind), ["tool", "tool", "done"]);
+  assert.ok(reader.steps.slice(0, 2).every((s) => s.failed && s.place === null));
+
+  const w = world([[call("c1", "search_pages", { query: "libro" })], [call("c2", "finish", { summary: "Ok." })]]);
+  const addStep = w.env.addStep;
+  w.env.addStep = async (r, step) => { if (step.kind === "going") throw new Error("down"); return addStep(r, step); };
+  await advance(run(), w.env, 10_000_000);
+  assert.deepEqual(w.steps.map((s) => s.kind), ["tool", "done"]);
+  assert.equal(w.saves.at(-1).status, "done");
+});
+
+test("to-dos are worked on in their day, or on their page", async () => {
+  const store: Store = {
+    async rpc(name, args) {
+      switch (name) {
+        case "page_tree_as": return [{ id: ROOT, title: "Tareas", kind: "document", parent: null }];
+        case "page_append_as": return { title: "Tareas", blocks: [TASK] };
+        case "page_create_as": return { id: PAGE, title: args.p_title, shared: false, blocks: ["b1", "b2", "b3"] };
+        case "task_set_as": return { page: PAGE, text: "Pan" };
+        case "task_update_as": return { page: PAGE, user: OWNER, text: "Pan", due: args.p_due || null, before: {} };
+        case "page_trash_as": return { page: PAGE, user: OWNER, title: "Vieja" };
+        default: throw new Error("unexpected " + name);
+      }
+    },
+    recordUser: async () => OWNER, pageTitle: async () => null, blockPage: async () => PAGE, addChange: async () => {}, saveMemory: async () => {},
+  };
+  const place = async (name: string, args: Record<string, unknown>) => (await runTool(name, args, agent(), run(), store)).step.place;
+  const block = (page: string, id: string) => ({ in: "page", page, block: id, last: id, blocks: [id] });
+  assert.deepEqual(await place("add_task", { text: "Pan", due: "2026-12-23" }), { in: "calendar", day: "2026-12-23", block: TASK });
+  assert.deepEqual(await place("add_task", { text: "Pan" }), block(ROOT, TASK));
+  assert.deepEqual(await place("add_task", { text: "Pan", due: "2026-12-23", page: PAGE }), block(PAGE, TASK));
+  assert.deepEqual(await place("complete_task", { task: TASK }), block(PAGE, TASK));
+  assert.deepEqual(await place("update_task", { task: TASK, due: "2026-12-24" }), { in: "calendar", day: "2026-12-24", block: TASK });
+  assert.deepEqual(await place("update_task", { task: TASK, due: "" }), block(PAGE, TASK));
+  assert.deepEqual(await place("create_page", { title: "Nueva", content: "a" }), { in: "page", page: PAGE, block: "b1", last: "b3", blocks: ["b1", "b2", "b3"] });
+  assert.deepEqual(await place("trash_page", { page: PAGE }), { in: "projects" });
 });

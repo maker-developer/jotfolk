@@ -35,7 +35,6 @@ struct HomeView: View {
     @State private var bulletin: AgentCard?
     @State private var showsNotifications = false
     @State private var showsAccount = false
-    @State private var openedAgent: OpenedAgent?
     /// How tall the screen is, so there's always page to hold under the widgets.
     @State private var tall: CGFloat = 0
     /// How Home is arranged, said once.
@@ -60,6 +59,7 @@ struct HomeView: View {
             .frame(maxWidth: 1320)
             .frame(maxWidth: .infinity)
             .frame(minHeight: tall, alignment: .top)
+            .agentPlace(.home)
             .background {
                 // The page between the widgets, held as on the Home Screen; touched, it's done.
                 Color.clear
@@ -103,9 +103,6 @@ struct HomeView: View {
         .sheet(item: $bulletin) { card in BulletinSheet(card: card, openPage: openPage, openChat: openAgent).presentationBackground(Theme.page) }
         .sheet(isPresented: $showsNotifications) { NotificationsView().presentationBackground(Theme.page) }
         .sheet(isPresented: $showsAccount) { AccountView().presentationBackground(Theme.page) }
-        .fullScreenCover(item: $openedAgent) { open in
-            NavigationStack { AgentDetailView(id: open.id, isCover: true) }
-        }
         .task { await AgentsStore.shared.refresh() }
         .task { await sayGestures() }
         // Each agent that keeps a card gets its own widget, the first time.
@@ -217,16 +214,14 @@ struct HomeView: View {
             ask: { question in
                 appModel.composerDraft = question.isEmpty ? nil : question
                 appModel.openJot()
-                appModel.openAgentID = nil
                 appModel.composerFocusRequest += 1
             },
             send: { question in
                 let assistant = appModel.assistant
-                appModel.openAgentID = nil
                 if assistant.isThinking {
                     appModel.composerDraft = question
                 } else {
-                    if !assistant.messages.isEmpty { assistant.startNewConversation() }
+                    assistant.stage = appModel.stage
                     assistant.send(question, openPageID: nil, context: modelContext)
                 }
                 appModel.openJot()
@@ -247,7 +242,7 @@ struct HomeView: View {
             openAgent: openAgent,
             agents: {
                 appModel.openJot()
-                if appModel.usesTabs { appModel.isAssistantDrawerOpen = true }
+                appModel.isAssistantDrawerOpen = true
             },
             configure: { configured = store.front(of: $0) },
             front: { store.fronts[$0] = $1 },
@@ -300,16 +295,7 @@ struct HomeView: View {
     /// opens over everything.
     private func openAgent(_ id: UUID) {
         bulletin = nil
-        if appModel.usesTabs {
-            appModel.openAgentID = id
-            appModel.isAssistantDrawerOpen = false
-            appModel.tab = .jot
-        } else {
-            Task {
-                try? await Task.sleep(for: .milliseconds(350))
-                openedAgent = OpenedAgent(id: id)
-            }
-        }
+        appModel.openAgent(id)
     }
 
     #if DEBUG

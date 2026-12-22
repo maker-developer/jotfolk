@@ -88,6 +88,7 @@ private struct MonthPage: View {
                         .buttonStyle(.pressable)
                         .frame(height: tall)
                         .onDays(.day(day), in: desk, key: "month-\(month.string)-\(day.string)")
+                        .agentPlace(.day(day))
                     }
                 }
             }

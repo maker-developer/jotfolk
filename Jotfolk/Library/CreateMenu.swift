@@ -216,10 +216,8 @@ struct CreateMenu: View {
 
     private func ask() {
         appModel.isCreating = false
-        if !appModel.assistant.messages.isEmpty, !appModel.assistant.isThinking {
-            appModel.assistant.startNewConversation()
-        }
         appModel.openJot()
+        appModel.composerFocusRequest += 1
     }
 
     private func make(_ format: PageFormat) {

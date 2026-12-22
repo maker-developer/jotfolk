@@ -2,166 +2,105 @@ import Foundation
 import JotfolkCore
 import JotfolkData
 
-/// Jot's conversations, kept on this device so they survive closing the app: one small JSON
-/// file each, in the account's folder. They sync with the account's other devices, like the
-/// pages: what changed here waits in an outbox until the sync sends it.
+/// Jot's thread, kept on this device so it survives closing the app: one JSON file in the
+/// account's folder. It syncs with the account's other devices, like the pages: a change here
+/// waits in an outbox until the sync sends it.
 ///
-/// Each file holds what the person sees (messages, cards, steps) and what the model needs to
-/// go on (the raw history), so an old conversation can be opened and continued.
+/// It holds what the person sees (messages, cards, steps) and what the model needs to go on (the
+/// raw history). There's only one, the same on every device; earlier versions kept many chats.
 final class ConversationStore {
-    /// How many conversations are kept; the oldest go first.
-    static let limit = 50
+    /// The same id on every device, so they all write the same thread.
+    static let thread = UUID(uuid: (0x4A, 0x4F, 0x54, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 1))
+    /// Who signs the records of the chats erased on the server.
+    static let eraser = "erase"
 
-    private let folder: URL?
-    /// Conversations saved or deleted here and not sent yet, kept in the folder.
-    private var outbox: [UUID: OutboxEntry] = [:]
+    private let folder: URL
+    /// Where earlier versions kept their chats: not read any more.
+    private let old: URL
+    private var outbox: Outbox?
     /// The outbox as it was when the sync took it, to clear only what was sent.
-    private var taken: [UUID: Int] = [:]
-    private var revision = 0
-    /// Called after a conversation is saved or deleted here (the sync sends it soon).
+    private var taken: Int?
+    /// Called after the thread is saved here (the sync sends it soon).
     var onChange: (() -> Void)?
 
-    /// - Parameter folder: The account's conversations folder (see `AccountSpace`).
-    init(folder: URL) {
-        self.folder = folder
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        if let data = try? Data(contentsOf: outboxURL),
-           let saved = try? JSONDecoder().decode([UUID: OutboxEntry].self, from: data) {
-            outbox = saved
-            revision = saved.values.map(\.revision).max() ?? 0
-        } else {
-            // No outbox yet: conversations saved before sync existed go up once.
-            for conversation in all() {
-                revision += 1
-                outbox[conversation.id] = OutboxEntry(deleted: false, changedAt: conversation.updatedAt, revision: revision)
-            }
-            writeOutbox()
-        }
-    }
-
-    /// Every saved conversation, pinned ones first, then newest first, as list rows.
-    func summaries() -> [ConversationSummary] {
-        let rows = all().map(ConversationSummary.init)
-        return rows.filter(\.isPinned) + rows.filter { !$0.isPinned }
-    }
-
-    func load(_ id: UUID) -> SavedConversation? {
-        guard let url = url(for: id), let data = try? Data(contentsOf: url) else { return nil }
-        return try? Self.decoder.decode(SavedConversation.self, from: data)
-    }
-
-    func save(_ conversation: SavedConversation) {
-        guard write(conversation) else { return }
-        note(conversation.id, deleted: false)
-        prune()
-    }
-
-    func delete(_ id: UUID) {
-        guard let url = url(for: id) else { return }
-        try? FileManager.default.removeItem(at: url)
-        note(id, deleted: true)
-    }
-
-    // MARK: - Sync
-
-    /// What changed here since the last sync, as records.
-    func pendingRecords() -> [SyncRecord] {
-        taken = outbox.mapValues(\.revision)
-        return outbox.compactMap { id, entry -> SyncRecord? in
-            if entry.deleted { return .deletion(.conversation, id, at: entry.changedAt) }
-            guard let url = url(for: id), let data = try? Data(contentsOf: url),
-                  let object = (try? JSONValue(data: data))?.objectValue,
-                  let saved = try? Self.decoder.decode(SavedConversation.self, from: data)
-            else { return nil }
-            return SyncRecord(kind: .conversation, id: id, data: object, modifiedAt: saved.updatedAt)
-        }
-    }
-
-    /// The sync sent these: they leave the outbox, unless they changed again meanwhile.
-    func sent(_ records: [SyncRecord]) {
-        for record in records where outbox[record.id]?.revision == taken[record.id] {
-            outbox[record.id] = nil
-        }
-        taken = [:]
-        writeOutbox()
-    }
-
-    /// Applies conversations that changed on another device. One changed here more recently
-    /// (and not sent yet) stays as it is. Answers the ids that changed.
-    @discardableResult
-    func apply(_ records: [SyncRecord]) -> Set<UUID> {
-        var changed: Set<UUID> = []
-        for record in records {
-            if let local = outbox[record.id], local.changedAt > record.modifiedAt { continue }
-            if record.deleted {
-                if let url = url(for: record.id) { try? FileManager.default.removeItem(at: url) }
-            } else {
-                guard let data = try? JSONValue.object(record.data).data(),
-                      let conversation = try? Self.decoder.decode(SavedConversation.self, from: data),
-                      write(conversation)
-                else { continue }
-            }
-            outbox[record.id] = nil
-            changed.insert(record.id)
-        }
-        if !changed.isEmpty { writeOutbox() }
-        return changed
-    }
-
-    private func note(_ id: UUID, deleted: Bool) {
-        revision += 1
-        outbox[id] = OutboxEntry(deleted: deleted, changedAt: .now, revision: revision)
-        writeOutbox()
-        onChange?()
-    }
-
-    private func writeOutbox() {
-        guard folder != nil, let data = try? JSONEncoder().encode(outbox) else { return }
-        try? data.write(to: outboxURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-    }
-
-    /// Not a .json file, so it's never read as a conversation.
-    private var outboxURL: URL {
-        (folder ?? FileManager.default.temporaryDirectory).appendingPathComponent("Sync Outbox.data")
-    }
-
-    private struct OutboxEntry: Codable {
-        var deleted: Bool
+    private struct Outbox: Codable {
         var changedAt: Date
         var revision: Int
     }
 
+    init(folder: URL, old: URL) {
+        self.folder = folder
+        self.old = old
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        outbox = (try? Data(contentsOf: outboxURL)).flatMap { try? JSONDecoder().decode(Outbox.self, from: $0) }
+    }
+
+    func load() -> SavedConversation? {
+        (try? Data(contentsOf: url)).flatMap { try? Self.decoder.decode(SavedConversation.self, from: $0) }
+    }
+
+    func save(_ conversation: SavedConversation) {
+        guard write(conversation) else { return }
+        outbox = Outbox(changedAt: .now, revision: (outbox?.revision ?? 0) + 1)
+        writeOutbox()
+        onChange?()
+    }
+
+    // MARK: - Sync
+
+    /// The thread, if it changed here since the last sync.
+    func pendingRecords() -> [SyncRecord] {
+        taken = outbox?.revision
+        guard outbox != nil, let data = try? Data(contentsOf: url), let object = (try? JSONValue(data: data))?.objectValue, let saved = load() else { return [] }
+        return [SyncRecord(kind: .conversation, id: Self.thread, data: object, modifiedAt: saved.updatedAt)]
+    }
+
+    /// The sync sent it: it leaves the outbox, unless it changed again meanwhile.
+    func sent(_ records: [SyncRecord]) {
+        if records.contains(where: { $0.id == Self.thread }), outbox?.revision == taken { outbox = nil }
+        taken = nil
+        writeOutbox()
+    }
+
+    /// Takes in the thread as another device left it, unless it changed here since. Answers
+    /// whether it did. The chats of earlier versions never come back; once erased for the
+    /// account, what this device kept of them goes too.
+    func apply(_ records: [SyncRecord]) -> Bool {
+        var changed = false
+        for record in records {
+            guard record.id == Self.thread else {
+                if record.deleted {
+                    let gone = record.deviceID == Self.eraser ? old : old.appendingPathComponent(record.id.uuidString).appendingPathExtension("json")
+                    try? FileManager.default.removeItem(at: gone)
+                }
+                continue
+            }
+            if let outbox, outbox.changedAt > record.modifiedAt { continue }
+            guard !record.deleted, let data = try? JSONValue.object(record.data).data(),
+                  let conversation = try? Self.decoder.decode(SavedConversation.self, from: data), write(conversation) else { continue }
+            outbox = nil
+            writeOutbox()
+            changed = true
+        }
+        return changed
+    }
+
     // MARK: - Files
 
-    private func all() -> [SavedConversation] {
-        guard let folder,
-              let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-        else { return [] }
-        return files
-            .filter { $0.pathExtension == "json" }
-            .compactMap { try? Self.decoder.decode(SavedConversation.self, from: Data(contentsOf: $0)) }
-            .sorted { $0.updatedAt > $1.updatedAt }
-    }
+    private var url: URL { folder.appendingPathComponent("thread.json") }
+    private var outboxURL: URL { folder.appendingPathComponent("Sync Outbox.data") }
 
-    @discardableResult
-    private func write(_ conversation: SavedConversation) -> Bool {
-        guard let url = url(for: conversation.id), let data = try? Self.encoder.encode(conversation) else { return false }
-        do {
-            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            return true
-        } catch {
-            return false
+    private func writeOutbox() {
+        guard let outbox, let data = try? JSONEncoder().encode(outbox) else {
+            try? FileManager.default.removeItem(at: outboxURL)
+            return
         }
+        try? data.write(to: outboxURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    private func prune() {
-        let saved = all()
-        guard saved.count > Self.limit else { return }
-        for old in saved.dropFirst(Self.limit) { delete(old.id) }
-    }
-
-    private func url(for id: UUID) -> URL? {
-        folder?.appendingPathComponent(id.uuidString).appendingPathExtension("json")
+    private func write(_ conversation: SavedConversation) -> Bool {
+        guard let data = try? Self.encoder.encode(conversation) else { return false }
+        return (try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])) != nil
     }
 
     private static let encoder: JSONEncoder = {
@@ -193,12 +132,6 @@ struct SavedConversation: Codable, Identifiable {
     var pending: AssistantModel.PendingTurn?
     var alwaysAllowed: [String]?
     var usage: TokenUsage?
-    /// A name the person gave the conversation, in place of their first question.
-    var customTitle: String?
-    /// Pinned conversations come first in the list.
-    var isPinned: Bool?
-    /// The name Jot gave it from what the person wanted.
-    var autoTitle: String?
     /// What happened before the turns in `history`, for a long conversation.
     var brief: String?
     /// The text of the PDFs and photos attached in the chat.
@@ -257,30 +190,12 @@ struct SavedChange: Codable {
     var previousSortKey: String?
     var edit: PageEdit?
     var database: DatabaseEdit?
+    var memory: ChangeMemory?
 }
 
-/// A row in the list of conversations.
-struct ConversationSummary: Identifiable, Equatable {
-    var id: UUID
-    /// The name the person gave it, or the first thing they asked.
-    var title: String
-    /// The start of Jot's last answer.
-    var preview: String
-    var updatedAt: Date
-    var isPinned = false
-
-    init(_ conversation: SavedConversation) {
-        id = conversation.id
-        updatedAt = conversation.updatedAt
-        isPinned = conversation.isPinned ?? false
-        let question = conversation.messages.first { $0.isPerson }?.text ?? ""
-        title = conversation.customTitle ?? conversation.autoTitle ?? Self.oneLine(question)
-        let answer = conversation.messages.last { !$0.isPerson && !$0.text.isEmpty }?.text ?? ""
-        preview = Self.oneLine(BackgroundAnswer.plainText(of: answer))
-    }
-
+enum OneLine {
     /// The text on one line: list items joined with a middle dot, without their bullets.
-    static func oneLine(_ text: String) -> String {
+    static func of(_ text: String) -> String {
         let markers = ["- ", "* ", "• ", "+ "]
         return text.split(whereSeparator: \.isNewline)
             .map { line -> String in
@@ -369,6 +284,7 @@ extension SavedChange {
         previousParentID = change.previousParentID
         previousSortKey = change.previousSortKey
         edit = change.edit
+        memory = change.memory
         database = change.database
     }
 
@@ -390,7 +306,8 @@ extension SavedChange {
             previousParentID: previousParentID,
             previousSortKey: previousSortKey,
             edit: edit,
-            database: database
+            database: database,
+            memory: memory
         )
     }
 }

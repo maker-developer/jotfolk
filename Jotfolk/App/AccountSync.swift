@@ -75,8 +75,7 @@ final class AccountSync {
             sent: { records in await conversations.sent(records) },
             apply: { records in
                 await MainActor.run {
-                    let changed = conversations.apply(records)
-                    if !changed.isEmpty { assistant.conversationsSynced(changed) }
+                    if conversations.apply(records) { assistant.threadSynced() }
                 }
             }
         )

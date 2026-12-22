@@ -37,10 +37,11 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
     public var target: String
     /// The page it happens in, for a to-do.
     public var place: String
-    /// For `addToPage`: how many blocks. For `trashPage`: how many subpages go too.
+    /// For `addToPage`: how many blocks. For `trashPage`: how many subpages go too. For
+    /// `updateTask`: how many to-dos, when it's several at once (`spread_late`).
     public var count: Int
-    /// For `updateTask`: what changes, by name (`done`, `text`, `due`, `reminder`), with the new
-    /// value in its stored form; an empty value clears it.
+    /// For `updateTask`: what changes, by name (`done`, `text`, `due`, `reminder`, `minutes`,
+    /// `repeat`, `alarm`), with the new value in its stored form; an empty value clears it.
     public var changes: [String: String]
 
     public init(tool: String, action: Action, target: String, place: String = "", count: Int = 0, changes: [String: String] = [:]) {
@@ -64,6 +65,9 @@ public enum AssistantPermission {
         case read
         case ask
         case create
+        /// Names pages, puts them in order or changes how they look: what they say stays, and
+        /// its card undoes it.
+        case arrange
         /// Adds to a page that already exists.
         case add
         /// Changes the blocks of a page (each answer's edits of a page have one Undo).
@@ -74,13 +78,16 @@ public enum AssistantPermission {
 
     public static func effect(ofTool name: String) -> Effect {
         switch name {
-        case "search_notes", "read_page", "list_tasks", "project_tree", "read_file", "check_web", "search_web", "read_link", JotDocument.tool: .read
+        case "search_notes", "read_page", "list_tasks", "project_tree", "read_file", "check_web", "search_web", "read_link", "list_library", "list_trash", "read_sheet", JotDocument.tool: .read
         case AssistantQuestion.choiceTool, AssistantQuestion.formTool, StudyQuiz.tool, EditReview.tool, JotPlan.tool: .ask
-        case "create_page", "create_task", "create_database", "create_image", "save_link": .create
-        case "add_rows", "update_rows", "add_property": .edit
+        case "create_page", "create_task", "create_database", "create_image", "save_link", "make_spreadsheet": .create
+        // Not `move_page` nor `place_page`: another folder can be one that others see.
+        case "rename_page", "make_folder", "set_look", "set_favorite", "duplicate_page", "restore_page": .arrange
+        case "add_rows", "update_rows", "add_property", "set_view": .edit
         case "add_blocks": .add
-        case "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file": .edit
+        case "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file", "write_cells", "add_chart": .edit
         case "trash_page": .remove
+        // `update_task`, `spread_late` and whatever this version doesn't know.
         default: .change
         }
     }
@@ -89,7 +96,7 @@ public enum AssistantPermission {
     /// the person is looking at, so it goes ahead; adding anywhere else asks.
     public static func needsPermission(tool name: String, targetsOpenPage: Bool, alwaysAllowed: Set<String>) -> Bool {
         switch effect(ofTool: name) {
-        case .read, .ask, .create: return false
+        case .read, .ask, .create, .arrange: return false
         case .add, .edit: return !targetsOpenPage && !alwaysAllowed.contains(name)
         case .change: return !alwaysAllowed.contains(name)
         case .remove: return true

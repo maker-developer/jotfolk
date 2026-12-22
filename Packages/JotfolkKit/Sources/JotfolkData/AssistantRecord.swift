@@ -40,8 +40,10 @@ public struct AssistantRecord: Equatable, Sendable {
     public var documents: [Document] = []
     /// Pages moved to the Trash.
     public var trashed: [String] = []
+    /// Folders made and pages arranged, a line each for the model.
+    public var arranged: [String] = []
 
-    public var isEmpty: Bool { databases.isEmpty && tasks.isEmpty && documents.isEmpty && trashed.isEmpty }
+    public var isEmpty: Bool { databases.isEmpty && tasks.isEmpty && documents.isEmpty && trashed.isEmpty && arranged.isEmpty }
 
     public var newPages: Int { documents.filter { $0.isNew && !$0.isFile }.count }
     public var newFiles: Int { documents.filter { $0.isNew && $0.isFile }.count }
@@ -71,7 +73,7 @@ public struct AssistantRecord: Equatable, Sendable {
         for title in trashed {
             lines.append("Page “\(title)” moved to the Trash.")
         }
-        return lines
+        return lines + arranged
     }
 }
 
@@ -148,12 +150,40 @@ extension AssistantTools {
                 if let block = change.blockID.flatMap(liveBlock) { noteTask(block, isNew: false) }
             case .trashedPage:
                 record.trashed.append(change.pageTitle)
+            case .plannedTasks:
+                for task in change.memory?.tasks ?? [] {
+                    if let block = liveBlock(task.id) { noteTask(block, isNew: false) }
+                }
+            case .editedSheet:
+                if let page = livePage(change.pageID) { noteDocument(page, isNew: false) }
+            case .arrangedPages:
+                guard let page = livePage(change.pageID) else { continue }
+                switch change.memory?.action {
+                case .duplicate: noteDocument(page, isNew: true)
+                case .view, .newView: noteDatabase(page, isNew: false)
+                default: if let line = arrangedLine(change, page: page) { record.arranged.append(line) }
+                }
             }
         }
         record.databases = databaseOrder.compactMap { databases[$0] }
         record.documents = documentOrder.compactMap { documents[$0] }
         record.tasks = taskOrder.compactMap { tasks[$0] }
         return record
+    }
+
+    /// What was arranged, as the page is now.
+    private func arrangedLine(_ change: AssistantChange, page: Page) -> String? {
+        let title = "“\(page.title.isEmpty ? "Untitled" : page.title)”"
+        switch change.memory?.action {
+        case .folder:
+            let count = page.visibleChildren.count
+            return "Folder \(title) (created): \(count) page\(count == 1 ? "" : "s") in it now."
+        case .look: return "The look of \(title) (changed)."
+        case .favorite, .unfavorite: return "\(title) is \(page.isFavorite ? "" : "not ")a favorite."
+        case .order: return "\(title) moved to another place in “\(page.parent?.title ?? "the top level")”."
+        case .restore: return "\(title) is back from the Trash."
+        default: return nil
+        }
     }
 
     private func liveBlock(_ uuid: UUID) -> Block? {

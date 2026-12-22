@@ -73,7 +73,7 @@ struct AgentHomeCard: View {
     private var header: some View {
         Button(action: openChat) {
             HStack(spacing: Theme.Space.s) {
-                AgentMark(icon: agent.icon ?? "", size: 22, paint: agent.paint, variant: agent.variant)
+                AgentCursor(agent.look, size: 22, hasShadow: false)
                 Text(verbatim: agent.name)
                     .font(.jfSecondary)
                     .foregroundStyle(Theme.graphite)

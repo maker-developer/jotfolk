@@ -135,11 +135,13 @@ struct PageView: View {
                 editor.commentRequest = .init()
             }
             live?.show(page.uuid)
+            appModel.stage.register(editor, for: page.uuid)
             PageHistoryStore.shared.record(page, repository: repository, force: true)
             AccountSpaces.shared.current?.sync.published.renewIfOld(page, repository: repository)
         }
         .onDisappear {
             live?.show(nil, leaving: page.uuid)
+            appModel.stage.unregister(editor, for: page.uuid)
             PageHistoryStore.shared.record(page, repository: repository, force: true)
             removeIfLeftBlank()
         }
@@ -192,6 +194,11 @@ struct PageView: View {
                 proxy.scrollTo(id)
             }
         }
+        .onChange(of: editor.agentScroll) {
+            guard let id = editor.agentScroll else { return }
+            editor.agentScroll = nil
+            withAnimation(Theme.Motion.standard) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.42)) }
+        }
         .onChange(of: editor.findScroll) {
             guard let id = editor.findScroll?.blockID else { return }
             withAnimation(Theme.Motion.standard) {
@@ -199,6 +206,8 @@ struct PageView: View {
             }
         }
         }
+        // A page that's all sheet, table, drawing or code has no title to stand by.
+        .overlay(alignment: .top) { if isWhole { Color.clear.frame(height: 90).agentPlace(.page(page.uuid)).allowsHitTesting(false) } }
         .background(Theme.page)
         #if os(iOS)
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
@@ -518,6 +527,7 @@ struct PageView: View {
     private var titleField: some View {
         TextField("Untitled", text: titleBinding, axis: .vertical)
             .jfText(.pageTitle)
+            .agentPlace(.page(page.uuid))
             .foregroundStyle(Theme.ink)
             .textFieldStyle(.plain)
             .focused($isTitleFocused)
@@ -552,6 +562,7 @@ struct PageView: View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(rows) { row in
                 BlockRow(block: row.block, number: row.number, editor: editor)
+                    .agentPlace(.block(row.block.uuid, in: page.uuid))
                     .transition(.jfBlock)
             }
         }
@@ -563,7 +574,7 @@ struct PageView: View {
         .animation(Theme.Motion.standard, value: editor.isSelecting)
         // Tapping below the text keeps writing at the end, like a sheet of paper.
         ZStack(alignment: .topLeading) {
-            Color.clear
+            Color.clear.agentPlace(.end(of: page.uuid))
             if rows.isEmpty, !place.isCode {
                 Group {
                     if place.isFolder {

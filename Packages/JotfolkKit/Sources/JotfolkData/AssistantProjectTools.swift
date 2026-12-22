@@ -171,7 +171,7 @@ extension AssistantTools {
                 "path": .string(path),
                 "lines": .number(Double(ProjectIndex.lineCount(content))),
                 "check": Self.fileCheck(made.page, repository: repository).response,
-            ], change: change)
+            ], change: change, written: Self.worded(made.page.orderedBlocks))
         } catch {
             return Outcome(response: ["error": .string(error.localizedDescription)])
         }

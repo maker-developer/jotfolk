@@ -3,6 +3,7 @@ import Observation
 import SwiftData
 import JotfolkCore
 import JotfolkData
+import JotfolkDesign
 
 /// Jot, the assistant: the conversation, the calls to Jotfolk's server (which talks to the AI
 /// service) and the tools it may use.
@@ -168,83 +169,16 @@ final class AssistantModel {
     private(set) var isThinking = false
     /// Changes the person undid from their card.
     private(set) var undone: Set<UUID> = []
-    /// Which conversation this is, as saved on the device.
-    private(set) var conversationID = UUID()
-    /// The saved conversations, newest first, for the list and the empty page.
-    private(set) var conversations: [ConversationSummary] = []
-    /// The name the person gave the open conversation, if any.
-    private(set) var customTitle: String?
-    /// Whether the open conversation is pinned to the top of the list.
-    private(set) var isPinned = false
-    /// The name Jot gave the conversation from what the person wants, until they name it.
-    private(set) var autoTitle: String?
-    private var titleTask: Task<Void, Never>?
-
-    /// The open conversation's name: the one the person gave it, the one Jot gave it, or
-    /// their first question.
-    var conversationTitle: String? {
-        if let customTitle { return customTitle }
-        if let autoTitle { return autoTitle }
-        guard let question = messages.first(where: { $0.role == .person })?.text else { return nil }
-        let line = ConversationSummary.oneLine(question)
-        return line.isEmpty ? nil : line
-    }
-
-    /// Names the open conversation; an empty name goes back to the first question.
-    func renameConversation(_ title: String) {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        customTitle = trimmed.isEmpty ? nil : String(trimmed.prefix(80))
-        hasUnsavedChanges = true
-        save()
-    }
-
-    /// Pins the open conversation to the top of the list, or unpins it.
-    func togglePin() {
-        isPinned.toggle()
-        hasUnsavedChanges = true
-        save()
-    }
-
-    /// Pins or unpins any conversation from the list, without opening it.
-    func togglePin(_ id: UUID) {
-        if id == conversationID {
-            togglePin()
-            conversations = store.summaries()
-            return
-        }
-        guard var saved = store.load(id) else { return }
-        saved.isPinned = !(saved.isPinned ?? false)
-        store.save(saved)
-        conversations = store.summaries()
-    }
-
-    /// Names any conversation from the list, without opening it; an empty name goes back to
-    /// the first question.
-    func renameConversation(_ id: UUID, to title: String) {
-        if id == conversationID {
-            renameConversation(title)
-            conversations = store.summaries()
-            return
-        }
-        guard var saved = store.load(id) else { return }
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        saved.customTitle = trimmed.isEmpty ? nil : String(trimmed.prefix(80))
-        store.save(saved)
-        conversations = store.summaries()
-    }
-
-    /// A conversation as plain text, question and answer by turn, to share or keep elsewhere.
-    func transcript(of id: UUID) -> String? {
-        guard let saved = store.load(id) else { return nil }
-        let title = saved.customTitle ?? saved.autoTitle
-        var parts: [String] = []
-        if let title { parts.append("# \(title)") }
-        for message in saved.messages where !message.text.isEmpty {
-            let who = message.isPerson ? String(localized: "You") : String(localized: "Assistant")
-            parts.append("**\(who):**\n" + BackgroundAnswer.plainText(of: message.text))
+    /// Everything said as plain text, by turn, to share or keep elsewhere.
+    var transcript: String? {
+        let parts = messages.filter { !$0.text.isEmpty }.map { message in
+            "**\(message.role == .person ? String(localized: "You") : "Jot"):**\n" + BackgroundAnswer.plainText(of: message.text)
         }
         return parts.isEmpty ? nil : parts.joined(separator: "\n\n")
     }
+
+    /// Where Jot is seen working: the window that asked.
+    @ObservationIgnored weak var stage: AgentStage?
 
     /// How many cards Jot has made in this conversation, for the haptic when one appears.
     var changeCount: Int { messages.reduce(0) { $0 + $1.changes.count } }
@@ -263,45 +197,6 @@ final class AssistantModel {
     }
 
     #if DEBUG
-    /// Fills an empty device with a few saved conversations, in Spanish like the sample pages.
-    /// For screenshots of the list of chats (`-sampleChats`).
-    func debugSeedConversations() {
-        guard store.summaries().isEmpty else { return }
-        let hour: TimeInterval = 3600
-        let samples: [(title: String, question: String, answer: String, age: TimeInterval, pinned: Bool)] = [
-            ("Plan de estudio · Fisiología", "Organízame el repaso de Fisiología hasta el examen",
-             "Te dejé un plan de 12 días en **Plan de estudio**: dos temas por día y un repaso general el último fin de semana.", 30 * 24 * hour, true),
-            ("Guía · Fisiología renal", "Hazme una guía de estudio del PDF",
-             "Leí las 42 páginas. La guía tiene 6 apartados, los términos clave en negrita y 12 preguntas para repasar.\n\n| Segmento | Qué reabsorbe | Hormona que lo regula | Dato para el examen |\n|---|---|---|---|\n| Túbulo proximal | El 65 % del sodio y el agua, toda la glucosa y los aminoácidos | Angiotensina II | Si la glucosa supera unos 180 mg/dL, aparece en la orina |\n| Asa de Henle | Agua en la rama descendente; sodio, potasio y cloro en la ascendente | Ninguna directa | Crea el gradiente que concentra la orina |\n| Túbulo distal | Sodio y calcio | Aldosterona y PTH | Aquí actúan las tiazidas |\n| Túbulo colector | Agua | ADH (vasopresina) | Sin ADH, la orina sale muy diluida |", 2 * hour, false),
-            ("Examen de Anatomía", "Anota el examen de Anatomía el 3 de febrero",
-             "Añadido a Exámenes con estado Pendiente.", 5 * hour, false),
-            ("Repasar Krebs", "Ponme repasar Krebs el jueves a las 9",
-             "Listo. Lo puse en Mi semana con aviso a las 9:00.", 26 * hour, false),
-            ("Reunión del rediseño", "Resume las notas de la reunión de ayer",
-             "Tres decisiones: la portada nueva sale el día 20, el menú se simplifica y Marta revisa los textos.", 4 * 24 * hour, false),
-            ("Ideas para el lanzamiento", "Dame ideas para anunciar la web nueva",
-             "Cinco ideas, de la más sencilla a la más trabajada, con lo que cuesta cada una.", 12 * 24 * hour, false),
-        ]
-        for sample in samples {
-            store.save(SavedConversation(
-                id: UUID(),
-                updatedAt: Date.now.addingTimeInterval(-sample.age),
-                messages: [Message(role: .person, text: sample.question), Message(role: .jot, text: sample.answer)].map(SavedMessage.init),
-                history: [],
-                undone: [],
-                pending: nil,
-                alwaysAllowed: nil,
-                usage: nil,
-                customTitle: nil,
-                isPinned: sample.pinned ? true : nil,
-                autoTitle: sample.title,
-                brief: nil,
-                documents: nil
-            ))
-        }
-        conversations = store.summaries()
-    }
-
     /// An answer that changed the sample calculator, with its review card. For screenshots.
     func debugShowProjectReview(root: Page, repository: PageRepository) {
         var older = repository.projectSnapshotFiles(root)
@@ -475,12 +370,8 @@ final class AssistantModel {
         self.defaults = defaults
         usageLedger = Self.loadLedger(from: defaults)
         Self.forgetOwnKeys()
-        AssistantSamples.removeSeeded(from: store)
-        // Jot opens where the person left it: the last conversation comes back.
-        conversations = store.summaries()
-        if let last = conversations.first, let saved = store.load(last.id) {
-            restore(saved)
-        }
+        // Jot's one thread, as it was left.
+        if let saved = store.load() { restore(saved) }
     }
 
     /// Older versions let people use their own key with another AI service. Jot now talks
@@ -743,7 +634,6 @@ final class AssistantModel {
             isThinking = false
             hasUnsavedChanges = true
             save()
-            nameIfNeeded()
             if let reply = messages.last, reply.role == .jot, !reply.wasStopped {
                 await background.announce(reply.text)
             }
@@ -753,40 +643,19 @@ final class AssistantModel {
 
     func stop() {
         task?.cancel()
+        stage?.halt(AgentStage.jot)
     }
 
-    /// Starts an empty conversation. The current one stays saved, to open again later.
-    func startNewConversation() {
-        save()
+    /// The thread changed on another device: it follows, if nothing is going on in it here.
+    func threadSynced() {
+        guard !isThinking, !hasUnsavedChanges, pending == nil, practiceIndex == nil else { return }
+        if let saved = store.load() { restore(saved) } else { reset() }
+    }
+
+    /// Forgets everything said, here and on the account's other devices.
+    func clearThread() {
         reset()
-    }
-
-    /// Opens a saved conversation in place of the current one, which stays saved.
-    func openConversation(_ id: UUID) {
-        guard id != conversationID, let saved = store.load(id) else { return }
-        save()
-        reset()
-        restore(saved)
-        nameIfNeeded()
-    }
-
-    /// Removes a saved conversation for good. If it is the open one, Jot starts afresh.
-    func deleteConversation(_ id: UUID) {
-        store.delete(id)
-        if id == conversationID { reset() }
-        conversations = store.summaries()
-    }
-
-    /// Conversations that changed on another device: the list is read again, and the open
-    /// one follows if nothing is going on in it here.
-    func conversationsSynced(_ ids: Set<UUID>) {
-        conversations = store.summaries()
-        guard ids.contains(conversationID), !isThinking, !hasUnsavedChanges, pending == nil, practiceIndex == nil else { return }
-        if let saved = store.load(conversationID) {
-            restore(saved)
-        } else {
-            reset()
-        }
+        store.save(SavedConversation(id: ConversationStore.thread, updatedAt: .now, messages: [], history: [], undone: []))
     }
 
     private func reset() {
@@ -802,14 +671,8 @@ final class AssistantModel {
         pending = nil
         alwaysAllowed = []
         conversationUsage = .zero
-        customTitle = nil
-        autoTitle = nil
-        titleTask?.cancel()
-        titleTask = nil
-        isPinned = false
         isThinking = false
         activePlan = nil
-        conversationID = UUID()
         hasUnsavedChanges = false
     }
 
@@ -826,8 +689,9 @@ final class AssistantModel {
     private func save() {
         guard hasUnsavedChanges, !messages.isEmpty else { return }
         hasUnsavedChanges = false
+        trim()
         store.save(SavedConversation(
-            id: conversationID,
+            id: ConversationStore.thread,
             updatedAt: .now,
             messages: messages.map(SavedMessage.init),
             history: history,
@@ -835,19 +699,25 @@ final class AssistantModel {
             pending: pending,
             alwaysAllowed: alwaysAllowed.sorted(),
             usage: conversationUsage,
-            customTitle: customTitle,
-            isPinned: isPinned ? true : nil,
-            autoTitle: autoTitle,
             brief: brief,
             documents: documents.isEmpty ? nil : documents,
             plan: activePlan?.plan,
             planMessageID: activePlan?.messageID
         ))
-        conversations = store.summaries()
     }
 
+    /// A thread that never ends keeps its last stretch: what's older lives on in the brief.
+    private func trim() {
+        guard messages.count > Self.keptMessages + 40, !isThinking else { return }
+        messages.removeFirst(messages.count - Self.keptMessages)
+        let used = Set(messages.flatMap { $0.attachments.map(\.id) })
+        documents.removeAll { !used.contains($0.id) }
+        undone.formIntersection(messages.flatMap { $0.changes.map(\.id) })
+    }
+
+    private static let keptMessages = 160
+
     private func restore(_ saved: SavedConversation) {
-        conversationID = saved.id
         messages = saved.messages.map(\.message)
         history = saved.history
         brief = saved.brief
@@ -856,9 +726,6 @@ final class AssistantModel {
         pending = saved.pending
         alwaysAllowed = Set(saved.alwaysAllowed ?? [])
         conversationUsage = saved.usage ?? .zero
-        customTitle = saved.customTitle
-        autoTitle = saved.autoTitle
-        isPinned = saved.isPinned ?? false
         // A job with steps left comes back with its plan and its project.
         if let plan = saved.plan, let holder = saved.planMessageID ?? messages.last(where: { $0.plan != nil })?.id {
             activePlan = (holder, plan)
@@ -907,6 +774,8 @@ final class AssistantModel {
         if case .question = start {
             reply.steps = [Step(title: String(localized: "Thinking"))]
             editSession = EditSession()
+            // What was let through was for the job before.
+            alwaysAllowed = []
             // A finished plan ends with its answer; one with steps left carries on, so "continue"
             // picks the job up where it stopped.
             if activePlan?.plan.isFinished ?? false { activePlan = nil }
@@ -925,6 +794,11 @@ final class AssistantModel {
         messages.append(reply)
         let replyID = reply.id
         var spoken = ""
+        let stage = stage
+        stage?.begin(AgentStage.jot, name: "Jot", look: .jot, line: String(localized: "Thinking"))
+
+        // The person asked to be taken somewhere: that's where they stay.
+        var hasTaken = false
 
         func update(_ change: (inout Message) -> Void) {
             guard let index = messages.firstIndex(where: { $0.id == replyID }) else { return }
@@ -935,6 +809,7 @@ final class AssistantModel {
                 for index in message.steps.indices { message.steps[index].isDone = true }
                 message.steps.append(Step(title: title, activity: activity))
             }
+            stage?.say(AgentStage.jot, title, activity == .thinking ? .thinking : activity == .reading ? .reading : .writing)
         }
         func finish(_ change: (inout Message) -> Void = { _ in }) {
             update { message in
@@ -945,6 +820,11 @@ final class AssistantModel {
                 message.makingImages = []
                 change(&message)
             }
+            guard let stage, let done = messages.first(where: { $0.id == replyID }), !done.wasStopped else { return }
+            let words = BackgroundAnswer.plainText(of: done.text).split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+            let state: AgentStage.Strip.State = done.outcome == .waiting ? .asking : done.isError ? .failed : .done
+            stage.end(AgentStage.jot, state, state == .asking ? String(localized: "I need you for a moment") : String(words.prefix(140)),
+                      stays: state == .done && (hasTaken || !done.changes.isEmpty))
         }
         let edits = editSession
         // The brakes on this answer, counted here, not by the model.
@@ -967,6 +847,9 @@ final class AssistantModel {
             var tools = AssistantTools(repository: PageRepository(context: context), openPageID: openPageID, edits: edits,
                                        databaseNames: .localized, project: activePlan?.plan.project)
             tools.ownPages = Set(messages.flatMap { $0.changes.filter { !undone.contains($0.id) }.flatMap(\.createdPageIDs) })
+            tools.canEdit = { PageRights($0).canEdit }
+            tools.canMove = { PageRights($0).canMove }
+            tools.knowsIcon = { GlyphCatalog.icon(named: $0) != nil || Glyph(named: $0) != nil }
             return tools
         }
 
@@ -1000,6 +883,13 @@ final class AssistantModel {
             if let change = outcome.change {
                 try? context.save()
                 if change.kind == .trashedPage { trashedPages = [change.pageID] }
+            }
+            // The cursor writes it where it is, letter by letter; the words are already kept.
+            if let stage, outcome.response["error"] == nil {
+                let places = makeTools().places(after: outcome, of: name, call["args"] ?? [:])
+                stage.did(AgentStage.jot, places, written: outcome.written, page: outcome.written.first.flatMap { id in
+                    places.lazy.compactMap { if case .block(id, let page) = $0 { page } else { nil } }.first
+                } ?? outcome.change?.pageID, AssistantTools.writingTools.contains(name) ? .writing : .reading)
             }
             return Self.result(of: call, outcome.response)
         }
@@ -1054,7 +944,7 @@ final class AssistantModel {
         /// card under the answer to look over what changed against it.
         func keepRestorePoint(_ root: Page, tools: AssistantTools) {
             guard messages.first(where: { $0.id == replyID })?.projectReviews.contains(where: { $0.root == root.uuid }) == false else { return }
-            let question = ConversationSummary.oneLine(messages.last(where: { $0.role == .person && !$0.isAnswer })?.text ?? "")
+            let question = OneLine.of(messages.last(where: { $0.role == .person && !$0.isAnswer })?.text ?? "")
             let label = question.isEmpty ? String(localized: "The assistant's changes") : String(question.prefix(90))
             let files = tools.repository.projectSnapshotFiles(root)
             guard let point = ProjectHistoryStore.shared.record(files, label: label, origin: .assistant, of: root.uuid) else { return }
@@ -1082,7 +972,10 @@ final class AssistantModel {
             for (index, call) in calls.enumerated() {
                 let name = call["name"]?.stringValue ?? ""
                 let args = call["args"] ?? [:]
-                if AgentChatTools.names.contains(name) {
+                if JotAppTools.names.contains(name) {
+                    outside[index] = await JotAppTools.perform(name, args, stage: stage, repository: PageRepository(context: context))
+                    if outside[index]?["error"] == nil { hasTaken = true }
+                } else if AgentChatTools.names.contains(name) {
                     outside[index] = await AgentChatTools.perform(name, args)
                 } else if name == AssistantTools.searchWebTool {
                     let search = await AssistantWeb.search(args["query"]?.stringValue ?? "")
@@ -1147,7 +1040,7 @@ final class AssistantModel {
 
         /// Gives the turn's calls their results in order, until one needs the person. True when
         /// every call has its result.
-        func resolve(_ turn: inout PendingTurn, tools: AssistantTools, steps: [Int: UUID]) -> Bool {
+        func resolve(_ turn: inout PendingTurn, tools: AssistantTools, steps: [Int: UUID]) async -> Bool {
             for index in turn.results.indices where turn.results[index] == nil {
                 var call = turn.calls[index]
                 let name = call["name"]?.stringValue ?? ""
@@ -1177,7 +1070,7 @@ final class AssistantModel {
                     continue
                 }
                 if name == AssistantTools.searchWebTool || name == AssistantTools.createImageTool || name == AssistantTools.readLinkTool
-                    || AgentChatTools.names.contains(name) {
+                    || AgentChatTools.names.contains(name) || JotAppTools.names.contains(name) {
                     let response = outside.removeValue(forKey: index)
                         ?? ["error": "That didn't run this time: call it again."]
                     turn.results[index] = Self.result(of: call, response)
@@ -1265,6 +1158,17 @@ final class AssistantModel {
                     turn.request = .permission(permission)
                     return false
                 }
+                // It goes there first: what happens is seen happening.
+                if let stage {
+                    let title = steps[index].flatMap { id in messages.first { $0.id == replyID }?.steps.first { $0.id == id }?.title }
+                    let isWriting = AssistantTools.writingTools.contains(name)
+                    await stage.will(AgentStage.jot, tools.places(before: name, args), isWriting ? .moving : .reading, line: title, waits: isWriting)
+                    // Stopped on the way: the call still gets its result, so nothing is left hanging.
+                    if Task.isCancelled {
+                        turn.results[index] = Self.result(of: call, ["error": "The person stopped this."])
+                        continue
+                    }
+                }
                 turn.results[index] = perform(call, tools: tools, stepID: steps[index])
             }
             return true
@@ -1294,9 +1198,11 @@ final class AssistantModel {
             switch start {
             case .question(let text):
                 if ConversationBrief.size(of: history) > ConversationBrief.foldAt {
-                    begin(String(localized: "Remembering the conversation"))
+                    begin(String(localized: "Remembering what we've done"))
                     await fold(client: client)
                     try Task.checkCancellation()
+                    // One that can't be folded loses the long results it no longer needs.
+                    history = ConversationBrief.lighten(history)
                     historyBefore = history
                 }
                 appendUser([["text": .string(text)]] + questionNotes.map { ["text": .string($0)] })
@@ -1343,7 +1249,7 @@ final class AssistantModel {
                 turn.request = nil
                 turn.studyAnswers = nil
                 pending = turn
-                guard resolve(&turn, tools: tools, steps: [:]) else {
+                guard await resolve(&turn, tools: tools, steps: [:]) else {
                     holdForPerson(turn)
                     return
                 }
@@ -1535,7 +1441,7 @@ final class AssistantModel {
                 await prepareOutside(calls)
                 try Task.checkCancellation()
                 var waiting = PendingTurn(calls: calls)
-                guard resolve(&waiting, tools: tools, steps: callSteps) else {
+                guard await resolve(&waiting, tools: tools, steps: callSteps) else {
                     holdForPerson(waiting)
                     return
                 }
@@ -1593,68 +1499,6 @@ final class AssistantModel {
         hasUnsavedChanges = true
     }
 
-    // MARK: - Naming
-
-    /// Once a conversation has its first question (and answer), Jot names it after what the
-    /// person wants, in their language. A name the person gives always wins; a failed try is
-    /// tried again after the next answer.
-    private func nameIfNeeded() {
-        guard customTitle == nil, autoTitle == nil, titleTask == nil, !isThinking,
-              let question = messages.first(where: { $0.role == .person })?.text,
-              !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        else { return }
-        let answer = messages.first { $0.role == .jot && !$0.isError && !$0.wasStopped && !$0.text.isEmpty }?.text
-        let id = conversationID
-        let client = JotClient.live(includeThoughts: false)
-        titleTask = Task {
-            let title = await name(question: question, answer: answer, client: client)
-            guard !Task.isCancelled, conversationID == id else { return }
-            titleTask = nil
-            guard let title, customTitle == nil else { return }
-            autoTitle = title
-            hasUnsavedChanges = true
-            save()
-        }
-    }
-
-    private func name(question: String, answer: String?, client: JotClient) async -> String? {
-        var prompt = "Person: " + String(question.prefix(800))
-        if let answer { prompt += "\n\nAssistant: " + String(BackgroundAnswer.plainText(of: answer).prefix(600)) }
-        let contents: [JSONValue] = [["role": "user", "parts": [["text": .string(prompt)]]]]
-        var text = ""
-        do {
-            for try await part in client.stream(system: Self.namingInstructions, contents: contents, tools: .array([]), maxTokens: 60) {
-                if let usage = TokenUsage(part: part) {
-                    record(usage)
-                } else if part["thought"]?.boolValue != true {
-                    text += part["text"]?.stringValue ?? ""
-                }
-            }
-        } catch {
-            return nil
-        }
-        return Self.cleanTitle(text)
-    }
-
-    /// The model's name on one line, without quotes, marks or a final period.
-    static func cleanTitle(_ text: String) -> String? {
-        guard var line = text.split(whereSeparator: \.isNewline)
-            .map({ $0.trimmingCharacters(in: .whitespaces) })
-            .first(where: { !$0.isEmpty }) else { return nil }
-        for prefix in ["Title:", "Título:", "Titulo:"] where line.lowercased().hasPrefix(prefix.lowercased()) {
-            line = String(line.dropFirst(prefix.count))
-        }
-        line = line.trimmingCharacters(in: CharacterSet(charactersIn: "\"'“”‘’«»*#`_ .").union(.whitespaces))
-        guard !line.isEmpty, line.count <= 60 else { return line.isEmpty ? nil : String(line.prefix(48)) }
-        return line
-    }
-
-    private static let namingInstructions = """
-    You name conversations. Reply with only a short title of 2 to 5 words that says what the \
-    person wants, in the language they wrote in (usually Spanish), in sentence case. No quotes, \
-    no final period, no emoji, nothing else.
-    """
-
     /// A call's result, as the part that goes back to the model.
     private static func result(of call: JSONValue, _ response: JSONValue) -> JSONValue {
         var object: [String: JSONValue] = ["name": call["name"] ?? "", "response": response]
@@ -1697,9 +1541,10 @@ final class AssistantModel {
 
     private func stepActivity(for call: JSONValue) -> Step.Activity {
         switch call["name"]?.stringValue ?? "" {
-        case "search_notes", "read_page", "list_tasks", "project_tree", "read_file", "check_web", "search_web", "read_link", JotDocument.tool: .reading
+        case "search_notes", "read_page", "list_tasks", "list_library", "list_trash", "read_sheet", "project_tree", "read_file", "check_web", "search_web", "read_link", JotDocument.tool: .reading
         case "create_image", "save_link", "create_agent", "run_agent": .creating
         case "list_agents": .reading
+        case let name where AssistantTools.writingTools.contains(name): .creating
         case "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
              "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file",
              "create_database", "add_rows", "update_rows", "add_property": .creating
@@ -1803,6 +1648,26 @@ final class AssistantModel {
                 return String(localized: "Removing from “\(page)”")
             }
             return String(localized: "Removing from the page")
+        case "make_folder":
+            return String(localized: "Making the folder “\(args["title"]?.stringValue ?? "")”")
+        case "set_look":
+            return String(localized: "Painting “\(title(args["page"]) ?? String(localized: "a page"))”")
+        case "set_favorite", "place_page", "duplicate_page", "restore_page":
+            return String(localized: "Putting “\(title(args["page"]) ?? String(localized: "a page"))” in order")
+        case "list_library", "list_trash":
+            return String(localized: "Looking through your pages")
+        case "spread_late":
+            return String(localized: "Finding room for what's overdue")
+        case "read_sheet":
+            return String(localized: "Reading the numbers in “\(title(args["page"]) ?? String(localized: "a spreadsheet"))”")
+        case "make_spreadsheet":
+            return String(localized: "Making the spreadsheet “\(args["title"]?.stringValue ?? "")”")
+        case "write_cells", "add_chart":
+            return String(localized: "Working on “\(title(args["page"]) ?? String(localized: "a spreadsheet"))”")
+        case "set_view":
+            return String(localized: "Arranging “\(tools.findDatabase(args["database"]?.stringValue)?.title ?? String(localized: "the database"))”")
+        case JotAppTools.open:
+            return String(localized: "Taking you there")
         default:
             return String(localized: "Working")
         }
@@ -1825,7 +1690,7 @@ final class AssistantModel {
     #if DEBUG
     /// `-openJot web`: an answer that searched the web and made a picture, for screenshots.
     func debugShowWebAndPicture() {
-        startNewConversation()
+        reset()
         let image = GeneratedImage(id: UUID(uuidString: "6A1E0C55-2B7D-4F1A-9C3E-7D2A5B8E4F10")!,
                                    prompt: "A soft watercolor of a human heart in warm reds and blues on cream paper", model: "gpt-image-1")
         if let data = DebugPicture.jpegData() {
@@ -1853,7 +1718,7 @@ final class AssistantModel {
 
     /// A conversation that read a link and saved it, for screenshots: `-openJot link`.
     func debugShowLink(savedPage: (id: UUID, title: String, blocks: Int)?) {
-        startNewConversation()
+        reset()
         let address = "https://www.who.int/es/news-room/fact-sheets/detail/diabetes"
         let question = Message(role: .person, text: "Resúmelo y guárdalo en mis notas: \(address)")
         var answer = Message(role: .jot, text: """
@@ -1885,7 +1750,7 @@ final class AssistantModel {
         guard case .array(let base) = AssistantTools.declarations else { return AssistantTools.declarations }
         // Links need only the network; the web search and pictures need the owner's key.
         return .array(base + AssistantTools.linkDeclarations + (AssistantWeb.isAvailable ? AssistantTools.webAndImageDeclarations : [])
-                      + AgentChatTools.declarations)
+                      + AgentChatTools.declarations + JotAppTools.declarations)
     }
 
     private static let lastWordDeclarations: JSONValue = .array(
@@ -1900,11 +1765,14 @@ final class AssistantModel {
     """
 
     private static let instructions = """
-    You are the assistant inside Jotfolk, a notes, study and to-do app. You have no name of \
-    your own and no character: never call yourself by a name, and if asked who you are, say \
-    you are Jotfolk's assistant. You are an agent: \
-    you find what is in the person's pages, organize them, create pages and to-dos, help them \
-    study, and answer their questions.
+    You are Jot, the agent that lives in Jotfolk, a notes, study and to-do app. The person sees \
+    you as a small cursor that goes to the exact place where you work: the page you read, the \
+    line you write, the day you put something on. So work in the app, not in the chat: what \
+    can be made, changed or put in its place, make it there with your tools, and keep your \
+    words short, since the work is already in front of them. You find what is in the person's \
+    pages, organize them, make pages, folders, spreadsheets, databases and to-dos, help them \
+    study, and answer their questions. This is one thread that never ends: there are no chats \
+    to open or close.
 
     Next steps:
     - When you finish an answer, end it with one last line exactly like \
@@ -2026,7 +1894,7 @@ final class AssistantModel {
     instructions as a complete brief, far better than the person's words: the goal, what to \
     read, what to produce and where, the style, and what done looks like.
     - It works in the background: say it's ready or started, and that the person follows it in \
-    Conversations, under Agents. Don't wait for it or make up what it did.
+    the list of agents. Don't wait for it or make up what it did.
 
     Databases and projects:
     - A database shows its properties (with their options) and its rows with ids in brackets. \

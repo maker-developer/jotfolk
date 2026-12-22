@@ -3,7 +3,8 @@ import Foundation
 // The live channel with Jotfolk's server (Supabase Realtime, protocol 1.0.0: JSON text frames
 // over a WebSocket). Each account has a private channel, "user:<id>", that only its signed-in
 // devices can join. The server says on it when changes were stored ("changed"), so the other
-// devices pull at once; and each device shares which page it shows (presence).
+// devices pull at once, and where the account's agents are working ("agent"); and each device
+// shares which page it shows (presence).
 //
 // Messages are built and read here, free of networking, so they can be tested anywhere.
 
@@ -113,6 +114,8 @@ public enum LiveChannel {
         case comments(page: UUID?)
         /// The account has new activity (named in a comment, answered...).
         case activity
+        /// One of the account's agents is doing something, somewhere in the app.
+        case agent(AgentSignal)
         /// The list of devices here.
         case presenceState(JSONValue)
         /// Devices that came or went.
@@ -137,6 +140,7 @@ public enum LiveChannel {
             case "shares": return .sharesChanged
             case "comments": return .comments(page: message.payload["payload"]?["page"]?.stringValue.flatMap(UUID.init(uuidString:)))
             case "activity": return .activity
+            case "agent": return AgentSignal(json: message.payload["payload"]).map(Signal.agent) ?? .other
             default: return .other
             }
         case "presence_state":

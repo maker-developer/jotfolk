@@ -2,21 +2,15 @@ import SwiftUI
 import JotfolkCore
 import JotfolkDesign
 
-/// Details of the open conversation, from tapping its title: on top, the conversation's name on
-/// the bar's glass beside the close button, the same capsule as the chat's title beside ☰; then
-/// quiet rows to rename, pin, share, see every conversation and delete, a fine line for what's
-/// left of today's allowance, and how much was read and written. From the account, the
-/// allowance and the usage under "Assistant". The allowance line is in `JotDetailsInk.swift`.
+/// About Jot, from tapping its name: to share or forget what's been said, what's left of today's
+/// allowance, and how much was read and written. The allowance line is in `JotDetailsInk.swift`.
 struct JotDetailsSheet: View {
     /// False when opened from the account, where there is no conversation in view.
     var showsConversation = true
 
     @Environment(AppModel.self) private var appModel
     @Environment(\.dismiss) private var dismiss
-    @State private var isRenaming = false
-    @State private var nameDraft = ""
-    @State private var isShowingConversations = false
-    @State private var isConfirmingDelete = false
+    @State private var isConfirming = false
 
     private var assistant: AssistantModel { appModel.assistant }
     private var account: CloudAccount { CloudAccount.shared }
@@ -56,14 +50,6 @@ struct JotDetailsSheet: View {
                 ToolbarItem(placement: .principal) { nameTitle }
                     .sharedBackgroundVisibility(.hidden)
             }
-            .alert("Rename Conversation", isPresented: $isRenaming) {
-                TextField("Name", text: $nameDraft)
-                Button("Rename") { assistant.renameConversation(nameDraft) }
-                Button("Cancel", role: .cancel) {}
-            }
-            .sheet(isPresented: $isShowingConversations) {
-                ConversationsSheet()
-            }
             .task { await account.refreshAllowance() }
         }
         .presentationDetents([.medium, .large])
@@ -74,75 +60,38 @@ struct JotDetailsSheet: View {
 
     // MARK: - Title
 
-    /// The conversation's name (or "Assistant" from the account) on the bar's glass. A tap renames
-    /// the conversation, like a file's name.
     private var nameTitle: some View {
-        let canRename = showsConversation && hasConversation && !assistant.isThinking
-        let title = showsConversation
-            ? (assistant.conversationTitle ?? String(localized: "New Conversation"))
-            : String(localized: "Assistant")
-        return Button {
-            nameDraft = assistant.customTitle ?? assistant.conversationTitle ?? ""
-            isRenaming = true
-        } label: {
-            Text(verbatim: title)
-                .font(.jfSecondary.weight(.semibold))
-                .foregroundStyle(Theme.ink)
-                .lineLimit(1)
-                .contentTransition(.opacity)
-                .modifier(CappedWidth(max: 220))
-                .modifier(BarTitleCapsule())
+        HStack(spacing: 7) {
+            AgentCursor(.jot, size: 22, hasShadow: false)
+            Text(verbatim: "Jot").font(.jfSecondary.weight(.semibold)).foregroundStyle(Theme.ink)
         }
-        .buttonStyle(.plain)
-        .disabled(!canRename)
+        .modifier(BarTitleCapsule())
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
-        .accessibilityHint(canRename ? Text("Rename") : Text(verbatim: ""))
-        .animation(Theme.Motion.standard, value: assistant.conversationTitle)
     }
 
     // MARK: - Actions
 
-    /// What can be done with the conversation, as quiet rows with outline symbols, the same
-    /// as the drawer's menu: rename, pin, share, every conversation, and delete at the end.
+    /// What can be done with all that's been said.
+    @ViewBuilder
     private var actions: some View {
-        let canChange = hasConversation && !assistant.isThinking
-        return VStack(spacing: 0) {
-            actionRow("Rename", symbol: "pencil", isEnabled: canChange) {
-                nameDraft = assistant.customTitle ?? assistant.conversationTitle ?? ""
-                isRenaming = true
-            }
-            hairline
-            actionRow(assistant.isPinned ? "Unpin" : "Pin", symbol: assistant.isPinned ? "pin.slash" : "pin", isEnabled: canChange) {
-                withAnimation(Theme.Motion.pop) { assistant.togglePin() }
-            }
-            if hasConversation, let text = assistant.transcript(of: assistant.conversationID) {
-                hairline
-                ShareLink(item: text, subject: Text(verbatim: assistant.conversationTitle ?? "")) {
-                    actionLabel("Share Conversation", symbol: "square.and.arrow.up")
+        if hasConversation {
+            VStack(spacing: 0) {
+                if let text = assistant.transcript {
+                    ShareLink(item: text, subject: Text(verbatim: "Jot")) { actionLabel("Share What We've Said", symbol: "square.and.arrow.up") }
+                        .buttonStyle(.pressableRow)
+                    hairline
                 }
-                .buttonStyle(.pressableRow)
+                actionRow("Start Afresh", symbol: "trash", role: .destructive, isEnabled: !assistant.isThinking) { isConfirming = true }
             }
-            hairline
-            actionRow("All Conversations", symbol: "text.alignleft") {
-                // The drawer behind the chat holds them all.
-                dismiss()
-                appModel.isAssistantDrawerOpen = true
-            }
-            if hasConversation {
-                hairline
-                actionRow("Delete Conversation", symbol: "trash", role: .destructive, isEnabled: !assistant.isThinking) {
-                    isConfirmingDelete = true
+            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+            .confirmationDialog("Start afresh?", isPresented: $isConfirming, titleVisibility: .visible) {
+                Button("Forget What We've Said", role: .destructive) {
+                    Sounds.delete()
+                    dismiss()
+                    withAnimation { assistant.clearThread() }
                 }
-            }
-        }
-        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
-        .confirmationDialog("Delete this conversation?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
-            Button("Delete Conversation", role: .destructive) {
-                Sounds.delete()
-                let id = assistant.conversationID
-                dismiss()
-                withAnimation { assistant.deleteConversation(id) }
-            }
+            } message: { Text("Jot forgets this thread on all your devices. What it made stays in your pages.") }
         }
     }
 
@@ -222,11 +171,6 @@ struct JotDetailsSheet: View {
                 .padding(.leading, Theme.Space.xs)
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
-                if showsConversation {
-                    usageRow("This Conversation", assistant.conversationUsage,
-                             detail: hasConversation ? "\(assistant.messages.count) messages" : nil)
-                    hairline
-                }
                 usageRow("Today", assistant.usageToday)
                 hairline
                 usageRow("Last 7 Days", assistant.usageThisWeek)

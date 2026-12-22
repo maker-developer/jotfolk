@@ -44,6 +44,20 @@ nonisolated struct JotClient: Sendable {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
+                    #if DEBUG
+                    if JotScript.isOn {
+                        try await Task.sleep(for: .milliseconds(900))
+                        for part in JotScript.next() {
+                            // Words come a few at a time, as they do.
+                            for piece in part["text"]?.stringValue?.split(separator: " ", omittingEmptySubsequences: false).map({ JSONValue.object(["text": .string($0 + " ")]) }) ?? [part] {
+                                continuation.yield(piece)
+                                try await Task.sleep(for: .milliseconds(38))
+                            }
+                        }
+                        continuation.finish()
+                        return
+                    }
+                    #endif
                     if isMissingOpenAIKey {
                         throw AssistantFailure.server(String(localized: "Your OpenAI key isn't on this device. Add it again from the model menu."))
                     }

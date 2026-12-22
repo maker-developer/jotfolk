@@ -1,0 +1,66 @@
+#if DEBUG
+import Foundation
+import JotfolkCore
+
+/// Jot working without the AI, to see its cursor at work: the same turns a model would send, run
+/// by the real tools on the sample pages. `-jotScript folder|read|write|ask` and `-openJot run`.
+enum JotScript {
+    nonisolated(unsafe) private static var round = 0
+
+    nonisolated static var isOn: Bool { ProcessInfo.processInfo.arguments.contains("-jotScript") }
+
+    nonisolated static var question: String {
+        switch name {
+        case "read": "¿Qué me queda esta semana?"
+        case "write": "Apúntame tres ideas para el lanzamiento"
+        case "ask": "Hazme un plan de repaso"
+        default: "Quiero lanzar una marca de ropa en marzo"
+        }
+    }
+
+    private nonisolated static var name: String {
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.firstIndex(of: "-jotScript").flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } ?? "folder"
+    }
+
+    private nonisolated static func call(_ name: String, _ args: JSONValue) -> JSONValue { ["functionCall": ["name": .string(name), "args": args]] }
+    private nonisolated static func day(_ offset: Int) -> JSONValue { .string(DueDay.today().adding(days: offset).string) }
+
+    /// The next turn, as parts.
+    nonisolated static func next() -> [JSONValue] {
+        defer { round += 1 }
+        let turns: [[JSONValue]] = switch name {
+        case "read": [
+            [call("read_page", ["page": "Mi semana"])],
+            [["text": "Te quedan **cuatro cosas**: llamar a la abuela, llevar la ropa a la lavandería, renovar el carnet y pedir cita con el dentista. "], ["text": "Lo más urgente es la abuela, que es hoy."]],
+        ]
+        case "write": [
+            [call("add_blocks", ["page": "Ideas", "blocks": [
+                ["type": "heading2", "text": "Para el lanzamiento"],
+                ["type": "bulleted", "text": "Enseñar el proceso: un vídeo corto de cómo se hace cada prenda, de la tela a la etiqueta."],
+                ["type": "bulleted", "text": "Lista de espera con un detalle para los primeros cincuenta."],
+                ["type": "bulleted", "text": "Un día de puertas abiertas en el taller, con café y las muestras colgadas."],
+            ]])],
+            [["text": "Te dejé tres ideas en **Ideas**, bajo «Para el lanzamiento»."]],
+        ]
+        case "ask": [
+            [call("ask_choice", ["question": "¿Para qué examen es?", "options": ["Fisiología", "Anatomía", "Los dos"], "recommended": "Fisiología"])],
+            [["text": "Perfecto."]],
+        ]
+        default: [
+            [call("make_folder", ["title": "Marca de ropa", "color": "coral", "icon": "bag"])],
+            [call("create_page", ["title": "Idea y público", "parent": "Marca de ropa", "blocks": [
+                ["type": "paragraph", "text": "Ropa cómoda y bien hecha para gente que trabaja de pie todo el día: enfermeras, camareros, profesores."],
+                ["type": "heading2", "text": "Qué la hace distinta"],
+                ["type": "bulleted", "text": "Tejidos que aguantan cien lavados sin perder el color."],
+                ["type": "bulleted", "text": "Tallas reales, probadas con personas de verdad."],
+                ["type": "todo", "text": "Hablar con diez personas que trabajen de pie"],
+            ]])],
+            [call("create_task", ["text": "Elegir 3 diseños", "page": "Idea y público", "due": day(3)]), call("create_task", ["text": "Pedir muestras a dos talleres", "page": "Idea y público", "due": day(6)])],
+            [["text": "Ya tienes **Marca de ropa** en marcha: la idea escrita y las dos primeras tareas en tu calendario."]],
+        ]
+        }
+        return round < turns.count ? turns[round] : [["text": "Listo."]]
+    }
+}
+#endif

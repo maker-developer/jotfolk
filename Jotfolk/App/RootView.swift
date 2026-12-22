@@ -41,9 +41,6 @@ struct RootView: View {
         // what says "on" or "go": switches and the prominent buttons, which ask for it.
         .tint(Theme.ink)
         .environment(\.calendar, weekStart.applied(to: .current))
-        .fullScreenCover(item: Binding(get: { appModel.coverAgentID.map(OpenedAgent.init(id:)) }, set: { appModel.coverAgentID = $0?.id })) { open in
-            NavigationStack { AgentDetailView(id: open.id, isCover: true) }
-        }
         // ⌘K: jump anywhere (Mac and iPad with a keyboard).
         .overlay {
             if appModel.isQuickOpenPresented {
@@ -75,7 +72,6 @@ struct RootView: View {
             // For screenshots from the command line: `-openJot` opens Jot, `-openJot 1` also opens
             // its newest saved conversation.
             let arguments = ProcessInfo.processInfo.arguments
-            if arguments.contains("-sampleChats") { appModel.assistant.debugSeedConversations() }
             // Saves a web page the way save_link does and opens it: `-saveLink <url>`.
             if let index = arguments.firstIndex(of: "-saveLink"), index + 1 < arguments.count {
                 let address = arguments[index + 1]
@@ -112,12 +108,12 @@ struct RootView: View {
             if let index = arguments.firstIndex(of: "-openJot") {
                 let assistant = appModel.assistant
                 switch index + 1 < arguments.count ? arguments[index + 1] : "" {
-                case "1":
-                    if let id = assistant.conversations.first?.id { assistant.openConversation(id) }
-                case "2":
-                    if assistant.conversations.count > 1 { assistant.openConversation(assistant.conversations[1].id) }
-                case "new":
-                    assistant.startNewConversation()
+                case "run":
+                    assistant.stage = appModel.stage
+                    Task {
+                        try? await Task.sleep(for: .seconds(2))
+                        assistant.send(JotScript.question, openPageID: nil, context: modelContext)
+                    }
                 case "review":
                     let repository = PageRepository(context: modelContext)
                     if let root = repository.livePages().first(where: { $0.title == "Calculadora" && repository.isProjectRoot($0) }) {
@@ -345,6 +341,9 @@ private struct HeldLayers: View {
         ZStack {
             CarryLayer(carry: appModel.carry)
             DayCarryLayer(carry: appModel.dayCarry)
+            AgentStrip(stage: appModel.stage).frame(maxHeight: .infinity, alignment: .bottom)
+            AgentStageLayer(stage: appModel.stage)
+            TouchWatcher { appModel.stage.touched(at: $0) }.allowsHitTesting(false)
             FloatingMenuLayer(menu: appModel.floating)
         }
     }
@@ -424,7 +423,11 @@ private struct AppSplitView: View {
                 // Only while it's open: closed, its search field would show up over the page.
                 Group {
                     if appModel.isAssistantPresented { AssistantDrawerHost {
-                        AssistantPanel(pageID: appModel.visiblePageID)
+                        if let agent = appModel.openAgentID {
+                            NavigationStack { AgentDetailView(id: agent, showsMenu: true) }.id(agent)
+                        } else {
+                            AssistantPanel(pageID: appModel.visiblePageID)
+                        }
                     } }
                 }
                 .inspectorColumnWidth(min: 300, ideal: 360, max: 480)
@@ -504,7 +507,7 @@ private struct AppTabs: View {
             }
 
             Tab(value: AppTab.jot) {
-                // The chat is the tab; its conversations are in the drawer behind it.
+                // The thread is the tab; the agents are in the drawer behind it.
                 AssistantDrawerHost(canOpen: appModel.jotPath.isEmpty, fullScreen: true) {
                     NavigationStack(path: $appModel.jotPath) {
                         // Jot's chat, or an agent's chat picked in the drawer, in the same place:
@@ -515,7 +518,7 @@ private struct AppTabs: View {
                                     .id(agent)
                                     .transition(.opacity)
                             } else {
-                                AssistantPanel(pageID: appModel.lastPageID, style: .screen, isRoot: true)
+                                AssistantPanel(pageID: appModel.lastPageID, style: .screen)
                                     .transition(.opacity)
                             }
                         }
@@ -529,9 +532,7 @@ private struct AppTabs: View {
                 .accessibilityHidden(appModel.isCreating)
                 .overlay { createMenu(over: .jot) }
             } label: {
-                // The assistant's bulb, drawn like its neighbours; it lights up, rays and all,
-                // while the assistant is open, the bulb itself staying the same size.
-                OutlineTabLabel("Assistant", glyph: appModel.tab == .jot ? .bulbLit : .bulb)
+                JotTabIcon.image.accessibilityLabel(Text(verbatim: "Jot"))
             }
 
             Tab(value: AppTab.create, role: createRole) {
@@ -612,24 +613,8 @@ extension View {
             case .trash:
                 TrashView()
                     .glyphBackButton()
-            case .jotChat:
-                // The system's own bar: its back button and its buttons, at their own size.
-                JotChatScreen()
-                    #if os(iOS)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar(.hidden, for: .tabBar)
-                    #endif
             }
         }
-    }
-}
-
-/// A conversation with Jot full screen (iPhone), looking at the page last open.
-private struct JotChatScreen: View {
-    @Environment(AppModel.self) private var appModel
-
-    var body: some View {
-        AssistantPanel(pageID: appModel.lastPageID, style: .screen)
     }
 }
 
@@ -645,7 +630,8 @@ struct PageDetail: View {
     var body: some View {
         if let page = matches.first, page.trashedAt == nil {
             PageView(page: page)
-                .onAppear { appModel.lastPageID = page.uuid }
+                // One an agent opened by itself isn't the person's open page.
+                .onAppear { if !appModel.stage.opened.contains(page.uuid) { appModel.lastPageID = page.uuid } }
         } else {
             ContentUnavailableView {
                 Label {

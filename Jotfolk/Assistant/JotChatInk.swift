@@ -43,8 +43,9 @@ extension AssistantChange.Kind {
         switch self {
         case .createdPage, .addedBlocks: .sky
         case .addedTask, .updatedTask: .sage
-        case .editedDatabase: .honey
-        case .editedPage, .renamedPage, .movedPage, .trashedPage: .peach
+        case .editedDatabase, .editedSheet: .honey
+        case .plannedTasks: .sage
+        case .editedPage, .renamedPage, .movedPage, .trashedPage, .arrangedPages: .peach
         }
     }
 }
@@ -214,8 +215,6 @@ struct JotThinking: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.s) {
-            InkThinkingCube(size: 16)
-                .foregroundStyle(Theme.ink2)
             // A band of the ring's watercolors drifts through the word, again and again.
             TimelineView(.animation(paused: reduceMotion)) { context in
                 let cycle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4

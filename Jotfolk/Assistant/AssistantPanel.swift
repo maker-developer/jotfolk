@@ -18,7 +18,7 @@ struct AssistantPanel: View {
     enum Style {
         /// The iPad and Mac side panel, or the sheet over a page on iPhone.
         case panel
-        /// A chat pushed from the Jot tab: a back button and its own menu.
+        /// Jot's tab on iPhone, with the agents in the drawer behind it.
         case screen
     }
 
@@ -29,10 +29,6 @@ struct AssistantPanel: View {
     /// The page the person has open, if any ("this page").
     let pageID: UUID?
     var style: Style = .panel
-    /// The chat is the assistant tab itself (iPhone), with its conversations in the drawer
-    /// behind it, rather than pushed from somewhere else with a back button.
-    var isRoot = false
-    @State private var isConfirmingDelete = false
 
     @State private var draft = ""
     /// The unsent words, kept when Jot closes so they are there when it opens again.
@@ -63,24 +59,11 @@ struct AssistantPanel: View {
     @State private var isEnteringOpenAIKey = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var isPickingPage = false
-    @State private var isShowingConversations = false
-    /// A short mood after an answer: happy when Jot made something, sad when it stopped.
-    @State private var afterglow: JotCat.Mood?
-    @State private var afterglowTask: Task<Void, Never>?
     @FocusState private var isFieldFocused: Bool
     /// The field's parts glide between its resting capsule and its open card, and the jump
     /// button grows out of the field's glass.
     @Namespace private var composerSpace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Jot dozes off when nothing happens for a while, and stretches awake when something does
-    /// (or when you open it after a long time away).
-    @State private var isNapping = false
-    @State private var isWaking = false
-    @State private var lastActivity = Date.now
-    @State private var wakeTask: Task<Void, Never>?
-    @AppStorage("jot.lastOpened") private var lastOpened: Double = 0
-    private static let napAfter: TimeInterval = 45
-
     @State private var scrollPosition = ScrollPosition()
     /// True while the conversation keeps its newest words in view. Scrolling up to read
     /// stops it; scrolling back down, sending or the jump button starts it again.
@@ -92,21 +75,8 @@ struct AssistantPanel: View {
     @State private var keyboardSwipeStart: CGFloat?
     /// The keyboard closed in this drag: the rest of it doesn't also pull the panel shut.
     @State private var didSwipeKeyboardAway = false
-    /// How far the conversation is pulled up past its last line, toward a new chat.
-    @State private var pullUp: CGFloat = 0
-    /// Past the line: letting go starts a new chat.
-    @State private var isNewChatArmed = false
-    /// The new chat came from the pull: the old one leaves upward instead of dissolving.
-    @State private var isNewChatFromPull = false
-    @State private var newChatCount = 0
     @State private var isAtBottom = true
     @State private var sendCount = 0
-    /// How far the conversation is pulled down past its top, in points. Far enough, and
-    /// letting go closes Jot (on iPhone, where Jot is a sheet).
-    @State private var pull: CGFloat = 0
-    @State private var isPullArmed = false
-    private static let pullToClose: CGFloat = 56
-
     private var assistant: AssistantModel { appModel.assistant }
 
     var body: some View {
@@ -114,23 +84,14 @@ struct AssistantPanel: View {
             // Lazy: a long conversation only builds the messages near the screen.
             LazyVStack(alignment: .leading, spacing: Theme.Space.xl) {
                 if assistant.messages.isEmpty {
+                    // Who it is, and what it could start with: nothing else.
                     VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                        // The greeting and the suggestions, centred in the space above the
-                        // field. No mark: the words and the choices are enough.
-                        VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                            JotGreeting(mood: catMood)
-                                .jfArrival(0)
-                            suggestions
-                            continueRow
-                                .jfArrival(6)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .containerRelativeFrame(.vertical, alignment: .center) { length, _ in length * 0.82 }
-                        if style == .panel, !assistant.conversations.isEmpty {
-                            // Full screen, the list of chats is one step back.
-                            recentConversations
-                        }
+                        JotGreeting()
+                            .jfArrival(0)
+                        suggestions
                     }
+                    .frame(maxWidth: .infinity)
+                    .containerRelativeFrame(.vertical, alignment: .center) { length, _ in length * 0.82 }
                     .transition(.opacity)
                     .onAppear {
                         assistant.refreshSuggestions(context: modelContext)
@@ -180,13 +141,8 @@ struct AssistantPanel: View {
             .padding(.bottom, Theme.Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(Theme.Motion.standard, value: assistant.messages.count)
-            // Another conversation comes in softly, the old one dissolving out of focus; pulled up
-            // into a new chat, the old one carries on upward and the new one rises after it.
-            .id(assistant.conversationID)
-            .transition(isNewChatFromPull ? Self.pullUpTransition : AnyTransition(.blurReplace).jfMotion())
         }
         .scrollPosition($scrollPosition)
-        .animation(Theme.Motion.standard, value: assistant.conversationID)
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         // A conversation opens on its newest words; the empty page opens on its greeting.
@@ -197,17 +153,8 @@ struct AssistantPanel: View {
         .animation(Theme.Motion.standard, value: isFollowing)
         // Scrolled up: the system's own glass button floats on the conversation, a breath above
         // the field and apart from it, and goes the moment the newest line is back in view.
-        // Pulled up past the last line: the new-chat capsule rises from the field.
         .overlay(alignment: .bottom) {
-            if pullUp > 6 {
-                NewChatPullHint(progress: min(1, pullUp / Self.pullForNewChat), isArmed: isNewChatArmed)
-                    .padding(.bottom, Self.jumpGap)
-                    .transition(.opacity)
-            }
-        }
-        .accessibilityAction(named: Text("New Chat")) { startNewConversation() }
-        .overlay(alignment: .bottom) {
-            if showsJumpToLatest, pullUp <= 6 {
+            if showsJumpToLatest {
                 jumpToLatestButton
                     .padding(.bottom, Self.jumpGap)
                     .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity).animation(Theme.Motion.quick))
@@ -229,9 +176,7 @@ struct AssistantPanel: View {
         .modifier(PanelHeaderBar(isPanel: style == .panel) { header })
         .toolbar {
             if style == .screen {
-                if isRoot {
-                    ToolbarItem(placement: .navigation) { drawerButton }
-                }
+                ToolbarItem(placement: .navigation) { drawerButton }
                 // The name on glass, a capsule as tall as the drawer button beside it, so the
                 // two sit level.
                 ToolbarItem(placement: .principal) {
@@ -244,11 +189,6 @@ struct AssistantPanel: View {
                     .accessibilityHint(Text("Details"))
                 }
                 .sharedBackgroundVisibility(.hidden)
-                // As the tab, new conversations, pinning and deleting are in the drawer; pushed
-                // from elsewhere, the chat keeps its own menu.
-                if !isRoot {
-                    ToolbarItem(placement: .primaryAction) { chatMenu }
-                }
             }
         }
         .safeAreaBar(edge: .bottom, spacing: 0) { inputBar }
@@ -257,31 +197,9 @@ struct AssistantPanel: View {
         .scrollEdgeEffectStyle(.soft, for: .top)
         // The words soften as they pass under the field's glass, the system's own way.
         .scrollEdgeEffectStyle(.soft, for: .bottom)
-        .onScrollGeometryChange(for: CGFloat.self) { geometry in
-            max(0, -(geometry.contentOffset.y + geometry.contentInsets.top))
-        } action: { _, distance in
-            guard appModel.usesTabs, style == .panel else { return }
-            pull = distance
-            // Arming only happens under the finger, not while bouncing back, and not in the
-            // drag that just put the keyboard away.
-            if isPersonScrolling, !didSwipeKeyboardAway, distance >= Self.pullToClose { isPullArmed = true }
-            if distance < Self.pullToClose * 0.6 { isPullArmed = false }
-        }
         .onScrollPhaseChange { oldPhase, newPhase in
-            // Let go past the line: close, the way a sheet closes when pulled down.
-            if isPullArmed, oldPhase == .interacting, newPhase != .interacting {
-                isPullArmed = false
-                dismiss()
-            }
-            // Let go past the line at the bottom: a new chat.
-            if isNewChatArmed, oldPhase == .interacting, newPhase != .interacting {
-                isNewChatArmed = false
-                startNewChatFromPull()
-            }
             isPersonScrolling = Self.isPersonScrolling(newPhase)
             isScrollMoving = newPhase != .idle
-            // At rest nothing is pulled, whatever the last reading said.
-            if newPhase == .idle, pullUp != 0 { pullUp = 0 }
             if !isPersonScrolling {
                 if keyboardSwipeStart != nil { keyboardSwipeStart = nil }
                 if didSwipeKeyboardAway { didSwipeKeyboardAway = false }
@@ -291,27 +209,6 @@ struct AssistantPanel: View {
             // is reported still counts.
             if Self.isPersonScrolling(oldPhase) || isPersonScrolling { isFollowing = isAtBottom }
         }
-        // Pulled up past the last line (or, in a short conversation, up at all): how far, toward
-        // a new chat. Zero the rest of the time, so this costs nothing while reading.
-        .onScrollGeometryChange(for: CGFloat.self) { geometry in
-            let bottom = geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height
-            return max(0, geometry.contentOffset.y - max(bottom, -geometry.contentInsets.top))
-        } action: { _, distance in
-            guard canPullForNewChat else {
-                if pullUp != 0 { pullUp = 0 }
-                if isNewChatArmed { isNewChatArmed = false }
-                return
-            }
-            // Only while the conversation is moving: layout passes (a conversation opening, a
-            // picture arriving) can report a moment past the end that no finger made, and the
-            // capsule must not stay up on one.
-            pullUp = isScrollMoving ? distance : 0
-            // Arming only under the finger, not while it settles back.
-            if isPersonScrolling, distance >= Self.pullForNewChat { isNewChatArmed = true }
-            if distance < Self.pullForNewChat * 0.7 { isNewChatArmed = false }
-        }
-        .jfFeedback(.jfSelect, trigger: isNewChatArmed) { _, armed in armed }
-        .jfFeedback(.jfSend, trigger: newChatCount)
         // A swipe down on the conversation puts the keyboard away, wherever the finger is:
         // the system's interactive dismissal only starts once the finger reaches the keyboard
         // itself, below the field, so a swipe higher up used to leave it open.
@@ -347,7 +244,6 @@ struct AssistantPanel: View {
         }
         .background(Theme.page)
         .jfFeedback(.jfSend, trigger: sendCount)
-        .jfFeedback(.jfSelect, trigger: isPullArmed) { _, armed in armed }
         // Short conversations don't bounce in the panel, so a swipe down anywhere moves the sheet
         // itself. Full screen, and whenever the keyboard is up, the conversation always takes
         // the swipe, however short, so the keyboard can be swiped away.
@@ -359,14 +255,6 @@ struct AssistantPanel: View {
         // Screenshots of the details: -details. Of the jump button: -scrolledUp.
         .task {
             #if DEBUG
-            // Screenshots of the new-chat capsule: -pullHint, or -pullHint armed.
-            if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-pullHint") {
-                let arguments = ProcessInfo.processInfo.arguments
-                let armed = index + 1 < arguments.count && arguments[index + 1] == "armed"
-                try? await Task.sleep(for: .milliseconds(900))
-                pullUp = armed ? Self.pullForNewChat : Self.pullForNewChat * 0.55
-                isNewChatArmed = armed
-            }
             if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-recording") {
                 let arguments = ProcessInfo.processInfo.arguments
                 try? await Task.sleep(for: .milliseconds(700))
@@ -457,32 +345,12 @@ struct AssistantPanel: View {
         } message: {
             Text(dictation.problem ?? "")
         }
-        .sheet(isPresented: $isShowingConversations) {
-            ConversationsSheet()
-                .onDisappear { followLatest() }
-        }
         .onChange(of: assistant.isThinking) { wasThinking, isThinking in
             guard wasThinking, !isThinking, let last = assistant.messages.last, last.role == .jot else { return }
-            if last.isError || last.wasStopped {
-                showAfterglow(.sad)
-            } else if !last.changes.isEmpty {
-                showAfterglow(.happy)
-            } else {
-                Sounds.play(.reply)
-            }
+            if !last.isError, !last.wasStopped, last.changes.isEmpty { Sounds.play(.reply) }
         }
         .onChange(of: assistant.changeCount) { old, new in
             if new > old { Sounds.play(.create) }
-        }
-        // Another conversation: nothing of this one is being edited any more.
-        .onChange(of: assistant.conversationID) {
-            editingID = nil
-            // Another conversation opens on its newest words, like the first one did.
-            isFollowing = true
-            Task {
-                await Task.yield()
-                scrollToLatest()
-            }
         }
         // A light tap in the hand when an answer is done.
         .jfFeedback(.jfSelect, trigger: assistant.isThinking) { wasThinking, isThinking in wasThinking && !isThinking }
@@ -497,34 +365,16 @@ struct AssistantPanel: View {
                 followLatest()
             }
         }
-        // Anything the person does, or Jot starting to work, keeps it awake.
-        .onChange(of: draft) {
-            savedDraft = draft
-            noteActivity()
-        }
-        .onChange(of: isFieldFocused) { noteActivity() }
-        .onChange(of: isPersonScrolling) { noteActivity() }
-        .onChange(of: assistant.isThinking) { noteActivity() }
+        .onChange(of: draft) { savedDraft = draft }
         .task {
             // OpenAI's models change: the list is brought up to date once a day.
             Task { await AssistantModelChoice.refreshIfStale() }
             if draft.isEmpty, !savedDraft.isEmpty { draft = savedDraft }
             takeDraft()
-            // Opened after a long time away: Jot stretches and yawns.
-            let away = Date.now.timeIntervalSince1970 - lastOpened
-            if lastOpened > 0, away > 3600 { wake() }
-            lastOpened = Date.now.timeIntervalSince1970
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(5))
-                guard !isNapping, !assistant.isThinking, !isFieldFocused,
-                      Date.now.timeIntervalSince(lastActivity) > Self.napAfter else { continue }
-                withAnimation(Theme.Motion.gentle) { isNapping = true }
-            }
         }
-        .onDisappear {
-            lastOpened = Date.now.timeIntervalSince1970
-            dictation.stop()
-        }
+        .onDisappear { dictation.stop() }
+        // The window that asks is where Jot is seen working.
+        .onAppear { assistant.stage = appModel.stage }
     }
 
     /// Words left for the field from elsewhere (a widget's question).
@@ -533,39 +383,6 @@ struct AssistantPanel: View {
         appModel.composerDraft = nil
         // What was half written stays.
         draft = draft.isEmpty ? words : draft + "\n" + words
-    }
-
-    private func noteActivity() {
-        lastActivity = .now
-        if isNapping {
-            isNapping = false
-            wake()
-        }
-    }
-
-    /// Jot stretches, yawns and settles.
-    private func wake() {
-        wakeTask?.cancel()
-        isWaking = true
-        wakeTask = Task {
-            try? await Task.sleep(for: .seconds(2.5))
-            guard !Task.isCancelled else { return }
-            isWaking = false
-        }
-    }
-
-    /// What Jot's face shows: the real step it is on while it works, otherwise resting.
-    private var catMood: JotCat.Mood {
-        if let activity = assistant.activity {
-            switch activity {
-            case .thinking: return .thinking
-            case .reading: return .reading
-            case .creating, .writing: return .writing
-            }
-        }
-        if isWaking { return .stretching }
-        if isNapping { return .sleeping }
-        return afterglow ?? .idle
     }
 
     // MARK: - Scrolling
@@ -585,18 +402,6 @@ struct AssistantPanel: View {
     /// How far a swipe down travels before the keyboard goes: past a stray touch, well before a
     /// real scroll gets anywhere.
     static let keyboardSwipe: CGFloat = 28
-
-    /// How far past the last line the conversation is pulled before letting go starts a new chat.
-    static let pullForNewChat: CGFloat = 72
-
-    /// The old conversation carries on upward, the way the finger sent it; the new one rises in.
-    static var pullUpTransition: AnyTransition {
-        .asymmetric(
-            insertion: AnyTransition.opacity.combined(with: .offset(y: 48)),
-            removal: AnyTransition.opacity.combined(with: .offset(y: -80)).combined(with: .scale(scale: 0.97, anchor: .top))
-        )
-        .animation(Theme.Motion.standard)
-    }
 
     private static func isPersonScrolling(_ phase: ScrollPhase) -> Bool {
         phase == .tracking || phase == .interacting || phase == .decelerating
@@ -626,16 +431,6 @@ struct AssistantPanel: View {
         removal: .opacity
     )
 
-    private func showAfterglow(_ mood: JotCat.Mood) {
-        afterglowTask?.cancel()
-        afterglow = mood
-        afterglowTask = Task {
-            try? await Task.sleep(for: .seconds(2.6))
-            guard !Task.isCancelled else { return }
-            afterglow = nil
-        }
-    }
-
     // MARK: - Header
 
     /// The conversation's name on a glass capsule in the middle, with what Jot is doing below
@@ -643,19 +438,15 @@ struct AssistantPanel: View {
     /// behind it: the words scroll under the glass and stay readable.
     private var header: some View {
         HStack(spacing: Theme.Space.m) {
-            if style == .screen {
-                headerButton(glyph: .chevronLeft, label: "Back") { dismiss() }
-            } else {
-                // The conversations, in the drawer behind the chat.
-                Button { appModel.isAssistantDrawerOpen.toggle() } label: {
-                    ChatSymbol("text.alignleft", size: GlyphStroke.controlSize)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
-                .tint(Theme.ink)
-                .accessibilityLabel(Text("Conversations"))
+            // The agents, in the drawer behind the thread.
+            Button { appModel.isAssistantDrawerOpen.toggle() } label: {
+                ChatSymbol("text.alignleft", size: GlyphStroke.controlSize)
             }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .controlSize(.large)
+            .tint(Theme.ink)
+            .accessibilityLabel(Text("Agents"))
             Spacer(minLength: 0)
             Button { isShowingDetails = true } label: {
                 nameCapsule
@@ -664,50 +455,14 @@ struct AssistantPanel: View {
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text("Details"))
             Spacer(minLength: 0)
-            ZStack {
-                if style == .screen {
-                    chatMenu
-                } else if !assistant.messages.isEmpty {
-                    headerButton(glyph: .plus, label: "New Conversation", action: startNewConversation)
-                        .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity).jfMotion())
-                }
-            }
+            Color.clear
             .frame(width: Theme.Control.large, height: Theme.Control.large)
         }
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.m)
         .padding(.bottom, Theme.Space.s)
-        // In the gap the pulled-down conversation leaves under the header.
-        .overlay(alignment: .bottom) {
-            pullHint.alignmentGuide(.bottom) { $0[.top] - Theme.Space.s }
-        }
         .animation(Theme.Motion.standard, value: assistant.messages.isEmpty)
         .animation(Theme.Motion.quick, value: assistant.activity)
-    }
-
-    /// While the conversation is pulled down: a chevron that fills in as the pull nears the
-    /// line, and turns into "Release to close" once letting go would close Jot.
-    @ViewBuilder
-    private var pullHint: some View {
-        if appModel.usesTabs, style == .panel, pull > 8 {
-            let progress = min(1, pull / Self.pullToClose)
-            HStack(spacing: Theme.Space.xs) {
-                ChatSymbol("chevron.down", size: Theme.Icon.s)
-                if isPullArmed {
-                    Text("Release to close")
-                        .font(.jfLabel)
-                        .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.9)).jfMotion())
-                }
-            }
-            .foregroundStyle(isPullArmed ? Theme.ink : Theme.graphite)
-            .jfChipPadding()
-            .glassEffect(.regular, in: .capsule)
-            .opacity(progress)
-            .scaleEffect(0.8 + 0.2 * progress)
-            .animation(Theme.Motion.quick, value: isPullArmed)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
     }
 
     /// The conversation's name (or "Assistant"), and below it what the assistant is doing while it works, like
@@ -725,27 +480,20 @@ struct AssistantPanel: View {
         VStack(spacing: 1) {
             // Only the name: a capsule on glass already says it opens something, and pinning
             // shows in the drawer.
-            Text(assistant.conversationTitle ?? String(localized: "Assistant"))
+            Text(verbatim: "Jot")
                 .font(.jfSecondary.weight(.semibold))
                 .foregroundStyle(Theme.ink)
                 .contentTransition(.opacity)
                 // As wide as the name, up to a limit where a long one ends in "…".
                 .modifier(CappedWidth(max: 220))
             if let status = activityTitle {
-                HStack(spacing: Theme.Space.xs) {
-                    InkThinkingCube(size: 12)
-                        .foregroundStyle(Theme.ink2)
-                    Text(status)
-                        .contentTransition(.opacity)
-                        .modifier(Shimmer(isActive: !reduceMotion))
-                }
+                Text(status).contentTransition(.opacity)
                 .font(.jfLabel)
                 .foregroundStyle(Theme.graphite)
                 .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
             }
         }
         .lineLimit(1)
-        .animation(Theme.Motion.standard, value: assistant.conversationTitle)
     }
 
     private var activityTitle: LocalizedStringResource? {
@@ -757,86 +505,12 @@ struct AssistantPanel: View {
         }
     }
 
-    /// ☰: the conversations, in the drawer behind the chat. A bar button, at the system's size.
+    /// ☰: the agents, in the drawer behind the thread. A bar button, at the system's size.
     private var drawerButton: some View {
         Button { appModel.isAssistantDrawerOpen.toggle() } label: {
-            Label("Conversations", glyph: .menu)
+            Label("Agents", glyph: .menu)
         }
-        .accessibilityLabel(Text("Conversations"))
-    }
-
-    /// The chat's own menu, full screen: the same glass circle as the other header buttons.
-    private var chatMenu: some View {
-        Menu {
-            Button(action: startNewConversation) { Label("New Conversation", glyph: .plus) }
-            if !assistant.messages.isEmpty {
-                Button {
-                    withAnimation(Theme.Motion.pop) { assistant.togglePin() }
-                } label: {
-                    Label(assistant.isPinned ? "Unpin" : "Pin", glyph: .pin)
-                }
-            }
-            Button { isShowingDetails = true } label: { Label("Details", glyph: .info) }
-            if !assistant.messages.isEmpty {
-                Divider()
-                Button(role: .destructive) { isConfirmingDelete = true } label: {
-                    Label("Delete Conversation", glyph: .trash)
-                }
-            }
-        } label: {
-            // A bar button: the system gives it its size and glass.
-            Label("More", glyph: .moreHorizontal)
-        }
-        .disabled(assistant.isThinking)
-        .accessibilityLabel(Text("More"))
-        .confirmationDialog("Delete this conversation?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
-            Button("Delete Conversation", role: .destructive) {
-                Sounds.delete()
-                let id = assistant.conversationID
-                dismiss()
-                withAnimation { assistant.deleteConversation(id) }
-            }
-        }
-    }
-
-    private func headerButton(glyph: Glyph, label: LocalizedStringResource, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            GlyphIcon(glyph, size: GlyphStroke.controlSize, weight: glyph == .moreHorizontal ? 3.2 : GlyphStroke.control)
-        }
-        // The system's own glass button, at its own size, like the bars' buttons.
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .controlSize(.large)
-        .tint(Theme.ink)
-        .accessibilityLabel(Text(label))
-    }
-
-    private func startNewConversation() {
-        withAnimation(Theme.Motion.standard) { assistant.startNewConversation() }
-        draft = ""
-        editingID = nil
-        chosenPageID = nil
-        usesPage = true
-    }
-
-    /// Only a conversation with something in it, at rest, can be pulled into a new one.
-    private var canPullForNewChat: Bool {
-        !assistant.messages.isEmpty && !assistant.isThinking && assistant.openRequest == nil && editingID == nil
-    }
-
-    /// The pull let go past its line: the old conversation leaves upward, a new one rises in, and
-    /// the field is ready to write in.
-    private func startNewChatFromPull() {
-        isNewChatFromPull = true
-        newChatCount += 1
-        Task {
-            // The leaving transition is set before the conversation changes.
-            await Task.yield()
-            startNewConversation()
-            try? await Task.sleep(for: .milliseconds(450))
-            isNewChatFromPull = false
-            isFieldFocused = true
-        }
+        .accessibilityLabel(Text("Agents"))
     }
 
     /// The next steps under the last answer, once it's done and nothing waits for the person.
@@ -844,45 +518,6 @@ struct AssistantPanel: View {
         guard let last = assistant.messages.last, last.role == .jot, !last.isLive, !last.isError,
               !assistant.isThinking, assistant.openRequest == nil else { return [] }
         return FollowUps.split(last.text).followUps
-    }
-
-    // MARK: - Recent conversations
-
-    /// The last few conversations, on the empty page, to pick one up again.
-    private var recentConversations: some View {
-        let recent = Array(assistant.conversations.prefix(3))
-        return VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack {
-                Text("Recent")
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.graphite)
-                    .textCase(.uppercase)
-                Spacer()
-                if assistant.conversations.count > recent.count {
-                    Button("See All") { isShowingConversations = true }
-                        .font(.jfLabel)
-                        .foregroundStyle(Theme.accent)
-                        .buttonStyle(.pressable)
-                }
-            }
-            VStack(spacing: 0) {
-                ForEach(recent) { conversation in
-                    Button {
-                        withAnimation(Theme.Motion.standard) { assistant.openConversation(conversation.id) }
-                        followLatest()
-                    } label: {
-                        ConversationRow(conversation: conversation)
-                            .padding(.horizontal, Theme.Space.m)
-                            .padding(.vertical, Theme.Space.s)
-                    }
-                    .buttonStyle(.pressableRow)
-                    if conversation.id != recent.last?.id {
-                        Divider().overlay(Theme.line).padding(.leading, Theme.Space.m)
-                    }
-                }
-            }
-            .jfCard(radius: Theme.Radius.card)
-        }
     }
 
     // MARK: - Suggestions
@@ -910,37 +545,6 @@ struct AssistantPanel: View {
         return SuggestionRows(heading: heading, rows: rows) { send($0) }
             .frame(maxWidth: ChatInk.readingWidth)
             .animation(Theme.Motion.standard, value: rows)
-    }
-
-    /// The last conversation, one tap away from the empty page.
-    @ViewBuilder
-    private var continueRow: some View {
-        if let last = assistant.conversations.first(where: { $0.id != assistant.conversationID }) {
-            Button { assistant.openConversation(last.id) } label: {
-                HStack(spacing: Theme.Space.m) {
-                    ChatSymbol("arrow.uturn.backward", size: 18.75, weight: .regular)
-                        .foregroundStyle(Theme.ink2)
-                        .frame(width: 24)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Continue")
-                            .font(.jfSecondary)
-                            .foregroundStyle(Theme.graphite)
-                        Text(verbatim: last.listedTitle)
-                            .font(.jfBody)
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: Theme.Space.s)
-                    ChatSymbol("chevron.right", size: 15, weight: .medium)
-                        .foregroundStyle(Theme.graphite.opacity(0.7))
-                }
-                .padding(.vertical, Theme.Space.s)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.pressableRow)
-            .disabled(assistant.isThinking)
-            .frame(maxWidth: ChatInk.readingWidth)
-        }
     }
 
     // MARK: - Quick actions
@@ -985,6 +589,8 @@ struct AssistantPanel: View {
 
     private var inputBarContent: some View {
         glassBar
+        // Where it stands when it needs an answer.
+        .overlay(alignment: .topLeading) { Color.clear.frame(width: 12, height: 12).offset(x: 14, y: -34).agentPlace(.chat) }
         // Full screen its edges line up with the tab bar's, and it keeps a breath above it.
         .padding(.horizontal, style == .screen ? Self.screenInset : Theme.Space.m)
         .padding(.top, Theme.Space.s)
@@ -1633,7 +1239,7 @@ struct AssistantPanel: View {
             }
         }
         guard !blocks.isEmpty else { return }
-        let title = assistant.conversationTitle ?? String(localized: "From the Assistant")
+        let title = assistant.messages.last { $0.role == .person }.map { String(OneLine.of($0.text).prefix(60)) } ?? String(localized: "From Jot")
         let tools = AssistantTools(repository: PageRepository(context: modelContext), edits: EditSession())
         let outcome = tools.run("create_page", ["title": .string(title), "blocks": .array(blocks)])
         try? modelContext.save()
@@ -1817,6 +1423,8 @@ private struct MessageView: View, Equatable {
                 footer
                     .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
             }
+            // While it works, the cursor itself stands here, under its last word.
+            if message.isLive { Color.clear.frame(width: 44, height: 46).agentPlace(.chat).transition(.identity) }
         }
         .animation(Theme.Motion.standard, value: message.changes.count)
         .animation(Theme.Motion.standard, value: message.images.count)
@@ -2201,7 +1809,7 @@ private struct StepRow: View {
                         .foregroundStyle(InkPaint.sage.rim)
                         .transition(.opacity)
                 } else {
-                    InkThinkingCube(size: 14)
+                    Circle().fill(CursorLook.jot.color.body).frame(width: 7, height: 7)
                         .transition(.opacity)
                 }
             }
@@ -3063,6 +2671,8 @@ private struct ChangeCard: View {
         switch change.kind {
         case .addedTask, .updatedTask:
             Text(verbatim: change.detail).foregroundStyle(isUndone ? Theme.graphite : Theme.ink)
+        case .plannedTasks:
+            Text("Overdue, spread out").foregroundStyle(isUndone ? Theme.graphite : Theme.ink)
         default:
             let title = change.pageTitle.isEmpty ? String(localized: "Untitled") : change.pageTitle
             if !isUndone, let type = FileType(fileName: title) {
@@ -3087,12 +2697,32 @@ private struct ChangeCard: View {
         case .renamedPage: String(localized: "Renamed “\(change.pageTitle)”")
         case .movedPage: String(localized: "Moved “\(change.pageTitle)”")
         case .editedPage: String(localized: "Edited “\(change.pageTitle)”")
-        case .editedDatabase: String(localized: "Updated “\(change.pageTitle)”")
+        case .editedDatabase, .editedSheet: String(localized: "Updated “\(change.pageTitle)”")
+        case .plannedTasks: String(localized: "\(change.memory?.tasks.count ?? 0) to-dos moved")
+        case .arrangedPages: Self.arranged(change)
+        }
+    }
+
+    /// What was done to a page, in the words of the app's own menus.
+    static func arranged(_ change: AssistantChange) -> String {
+        let title = change.pageTitle
+        return switch change.memory?.action {
+        case .folder: String(localized: "Made the folder “\(title)”")
+        case .look: String(localized: "New look for “\(title)”")
+        case .favorite: String(localized: "“\(title)” in Favorites")
+        case .unfavorite: String(localized: "“\(title)” out of Favorites")
+        case .duplicate: String(localized: "Copied “\(title)”")
+        case .restore: String(localized: "“\(title)” back from the Trash")
+        case .view, .newView: String(localized: "New view of “\(title)”")
+        default: String(localized: "“\(title)” in its place")
         }
     }
 
     private var subtitle: String {
         switch change.kind {
+        case .arrangedPages: return ""
+        case .plannedTasks: return String(localized: "\(change.memory?.tasks.count ?? 0) to-dos")
+        case .editedSheet: return change.detail
         case .createdPage:
             let count = Int(change.detail) ?? 0
             if change.database != nil { return String(localized: "Database · \(count) rows") }
@@ -3257,28 +2887,14 @@ private struct PanelHeaderBar<Header: View>: ViewModifier {
 }
 
 private struct JotGreeting: View {
-    let mood: JotCat.Mood
-
-    private var detail: LocalizedStringKey {
-        mood == .sleeping ? "Write something to wake it up." : "I find things in your notes, make pages and set to-dos."
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-            // As large as the titles of Home, Today and Pages, with the same gray line under it.
-            Text(mood == .sleeping ? LocalizedStringKey("Resting") : LocalizedStringKey("How can I help?"))
-                .font(.jfPageTitle)
-                .foregroundStyle(Theme.ink)
-                .contentTransition(.opacity)
-            Text(detail)
-                .font(.jfBody)
-                .foregroundStyle(Theme.graphite)
-                .contentTransition(.opacity)
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            AgentFace(.jot, size: 76).padding(.leading, -6).padding(.bottom, Theme.Space.xs)
+            Text("What shall we do?").font(.jfPageTitle).foregroundStyle(Theme.ink)
+            Text("Ask for it, and watch me do it in its place.").font(.jfBody).foregroundStyle(Theme.graphite)
         }
-        // Left, in the same column as the rows under it.
         .multilineTextAlignment(.leading)
         .frame(maxWidth: ChatInk.readingWidth, alignment: .leading)
-        .animation(Theme.Motion.standard, value: mood)
     }
 }
 
@@ -3319,47 +2935,5 @@ struct CappedWidthLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
-    }
-}
-
-/// Pulling the conversation up past its last line: a glass capsule rises from the field with a
-/// pencil whose ring fills as the pull nears the line. Past it the capsule takes the accent and
-/// says to let go; letting go there starts a new chat.
-private struct NewChatPullHint: View {
-    /// How near the line, from 0 to 1.
-    let progress: CGFloat
-    let isArmed: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        HStack(spacing: Theme.Space.s) {
-            ZStack {
-                Circle()
-                    .stroke(isArmed ? Theme.onAccent.opacity(0.35) : Theme.graphite.opacity(0.22), lineWidth: 2)
-                Circle()
-                    .trim(from: 0, to: isArmed ? 1 : progress)
-                    .stroke(isArmed ? Theme.onAccent : Theme.accent, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                ChatSymbol("square.and.pencil", size: 15, weight: .semibold)
-                    .foregroundStyle(isArmed ? Theme.onAccent : Theme.ink2)
-                    .symbolEffect(.bounce, value: isArmed)
-            }
-            .frame(width: 28, height: 28)
-            Text(isArmed ? "Release for a new chat" : "Pull for a new chat")
-                .font(.jfSecondary.weight(.medium))
-                .foregroundStyle(isArmed ? Theme.onAccent : Theme.ink)
-                .contentTransition(.opacity)
-        }
-        .padding(.leading, Theme.Space.s)
-        .padding(.trailing, Theme.Space.l)
-        .frame(height: 44)
-        .glassEffect(isArmed ? .regular.tint(Theme.accent) : .regular, in: .capsule)
-        // It rises out of the field as the pull grows, and settles full size at the line.
-        .opacity(min(1, progress * 1.8))
-        .scaleEffect(reduceMotion ? 1 : 0.88 + 0.12 * progress)
-        .offset(y: reduceMotion ? 0 : (1 - progress) * 16)
-        .animation(Theme.Motion.pop, value: isArmed)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }

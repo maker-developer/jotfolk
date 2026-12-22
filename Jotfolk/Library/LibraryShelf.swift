@@ -154,6 +154,7 @@ struct FolderCard: View {
         .buttonStyle(FolderPress())
         // Held by its words too; what's dropped goes on the folder itself.
         .onShelf(folder, in: desk, key: "card-", takes: false)
+        .agentPlace(.folder(folder.uuid))
         .modifier(Lifted(page: folder))
         .accessibilityLabel(Text("\(folder.displayTitle), folder"))
         .accessibilityValue(fact.spoken(today: today))
@@ -365,6 +366,7 @@ struct ShelfRow: View {
         .modifier(Lifted(page: page))
         .modifier(RowDrop(page: page))
         .onShelf(page, in: desk)
+        .agentPlace(.folder(page.uuid))
         .modifier(SlideAway(isOn: desk.chosen == nil && PageRights(page).canMove) { desk.trash([page], PageRepository(context: modelContext), appModel) })
         .accessibilityAddTraits(isChosen == true ? .isSelected : [])
         .modifier(PageAccessibility(page: page, actions: desk.actions(modelContext, appModel)))
@@ -494,6 +496,7 @@ struct PageSheetCard: View {
         .modifier(Lifted(page: page))
         .modifier(RowDrop(page: page, radius: 22))
         .onShelf(page, in: desk)
+        .agentPlace(.folder(page.uuid))
         .accessibilityAddTraits(isChosen == true ? .isSelected : [])
         .modifier(PageAccessibility(page: page, actions: desk.actions(modelContext, appModel)))
     }

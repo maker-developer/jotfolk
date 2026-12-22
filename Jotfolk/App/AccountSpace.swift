@@ -60,7 +60,8 @@ final class AccountSpace {
         // another device and still open there stays).
         PageRepository(context: context).removeBlankPages(createdBefore: .now.addingTimeInterval(-3600))
 
-        let conversations = ConversationStore(folder: place.folder.appendingPathComponent("Jot Conversations", isDirectory: true))
+        let conversations = ConversationStore(folder: place.folder.appendingPathComponent("Jot Thread", isDirectory: true),
+                                              old: place.folder.appendingPathComponent("Jot Conversations", isDirectory: true))
         let assistant = AssistantModel(store: conversations, defaults: defaults)
         appModel = AppModel(assistant: assistant)
         sync = AccountSync(
@@ -153,7 +154,7 @@ struct AccountPlace {
         if device.string(forKey: firstOwnerKey) == id {
             let names = (try? files.contentsOfDirectory(atPath: support.path)) ?? []
             for name in names where name.hasPrefix("Jotfolk.store") || name == ".Jotfolk_SUPPORT"
-                || name == "Jot Conversations" || name == "Templates.json" || name == historyName || name == syncStateName || name == SyncEngine.basesName
+                || name == "Jot Conversations" || name == "Jot Thread" || name == "Templates.json" || name == historyName || name == syncStateName || name == SyncEngine.basesName
                 || name == CommentStore.cacheName {
                 try? files.removeItem(at: support.appendingPathComponent(name))
             }

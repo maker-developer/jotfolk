@@ -46,6 +46,42 @@ struct AgentsTests {
          {"id":8,"kind":"nonsense"}]
         """.utf8))
         #expect(steps.map(\.id) == [7])
+        #expect(steps.first?.place == nil)
+    }
+
+    @Test func readsWhereEachStepWas() throws {
+        let page = try #require(UUID(uuidString: "0B5C8A8E-6D1F-4A51-9A4D-1D2A3B4C5D6E"))
+        let block = try #require(UUID(uuidString: "1B5C8A8E-6D1F-4A51-9A4D-1D2A3B4C5D6E"))
+        let day = try #require(DueDay(string: "2026-12-23"))
+        // As supabase/functions/agents/places.ts writes them.
+        let steps = try AgentsAPI.steps(from: Data("""
+        [{"id":1,"kind":"going","tool":"append_to_page","place":{"in":"page","page":"\(page.uuidString.lowercased())","end":true}},
+         {"id":2,"kind":"tool","tool":"append_to_page","place":{"in":"page","page":"\(page.uuidString.lowercased())",
+          "block":"\(block.uuidString.lowercased())","last":"\(page.uuidString.lowercased())","blocks":["\(block.uuidString.lowercased())"]}},
+         {"id":3,"kind":"tool","place":{"in":"calendar","day":"2026-12-23","block":"\(block.uuidString.lowercased())"}},
+         {"id":4,"kind":"going","place":{"in":"calendar","day":"2026-12-23"}},
+         {"id":5,"kind":"going","place":{"in":"calendar"}},
+         {"id":6,"kind":"tool","place":{"in":"web","url":"https://example.com/a"}},
+         {"id":7,"kind":"tool","place":{"in":"web"}},
+         {"id":8,"kind":"tool","place":{"in":"home"}},
+         {"id":9,"kind":"going","place":{"in":"projects"}},
+         {"id":10,"kind":"done","place":{"in":"chat"}},
+         {"id":11,"kind":"tool","place":null},
+         {"id":12,"kind":"tool","place":{"in":"the moon"}},
+         {"id":13,"kind":"tool","place":{"in":"page"}}]
+        """.utf8))
+        #expect(steps.map(\.place) == [
+            .end(of: page), .block(block, in: page), .task(block, on: day), .day(day), .calendar,
+            .web("https://example.com/a"), .web(""), .home, .projects, .chat, nil, nil, nil,
+        ])
+        #expect(steps.first?.kind == .going)
+    }
+
+    @Test func asksForThePlaceOfEachStep() throws {
+        let run = try #require(UUID(uuidString: "0B5C8A8E-6D1F-4A51-9A4D-1D2A3B4C5D6E"))
+        let asked = AgentsAPI.steps(.jotfolk, accessToken: "jwt", run: run, after: 7).url?.absoluteString ?? ""
+        #expect(asked.contains("select=id,kind,tool,subject,detail,failed,place,created_at"))
+        #expect(asked.contains("id=gt.7"))
     }
 
     @Test func readsCardsForHome() throws {

@@ -4,6 +4,7 @@
 
 import { markdownBlocks, taskBlock } from "./markdownBlocks.js";
 import { pageMarkdown } from "./pageMarkdown.js";
+import { onDay, placeOf, PROJECTS, written, type Place } from "./places.ts";
 import type { Agent, Run } from "./prompt.ts";
 
 /// What the tools need from the database, kept apart so tests can stand in for it.
@@ -43,8 +44,8 @@ export interface AgentDesk {
   create(owner: string, fields: { name: string; instructions: string; icon: string | null; schedule: Record<string, unknown> | null; can_write: boolean; web: boolean; time_zone: string; write_root: string | null }): Promise<{ id: string; name: string }>;
   /** Starts a run of one of the person's agents; throws when it can't start now. */
   start(owner: string, agent: string, request: string): Promise<{ id: string }>;
-  /** Changes an agent's own name, icon or standing task. */
-  updateSelf?(owner: string, agent: string, fields: { name?: string; icon?: string; instructions?: string }): Promise<void>;
+  /** Changes an agent's own name or standing task. */
+  updateSelf?(owner: string, agent: string, fields: { name?: string; instructions?: string }): Promise<void>;
   /** Sets when an agent works on its own (null: only when asked). */
   schedule?(owner: string, agent: string, schedule: Record<string, unknown> | null): Promise<{ next_run_at: string | null }>;
   /** The agent's latest run: its status and reply. */
@@ -53,8 +54,13 @@ export interface AgentDesk {
 
 export type ToolResult = { ok: true; [key: string]: unknown } | { ok: false; error: string };
 
-/// The step the app shows for a call: which tool, about what, and how it went.
-export type ToolStep = { tool: string; subject: string | null; detail: string | null; failed: boolean };
+/// The step the app shows for a call: which tool, about what, where in the app, and how it went.
+export type ToolStep = { tool: string; subject: string | null; detail: string | null; failed: boolean; place: Place | null };
+
+/// The cursors an agent can be. An agent keeps its look where pages keep their icon, as
+/// "cursor/<shape>/<color>"; tangerine is Jot's own.
+const SHAPES = ["arrow", "drop", "bubble", "gem", "leaf", "pencil", "spark"];
+const COLORS = ["blue", "violet", "pink", "green", "lime", "red", "aqua", "night", "pearl"];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /// How much of a page one read_page call answers; longer pages come in parts.
@@ -95,17 +101,18 @@ export function declarations(agent: Agent): unknown[] {
       url: { type: "string", description: "The full address, https://…" },
     }, ["url"]),
     fn("list_agents", "The person's other agents: ids, names, what each does, and whether it's working now.", {}, []),
-    fn("create_agent", "Makes a new agent for the person: a separate AI worker like you, with its own chat in the Conversations drawer, its own memory and, if given, its own schedule. You can hand it work afterwards with message_agent.", {
-      name: { type: "string", description: "A short name." },
+    fn("create_agent", "Makes a new agent for the person: a separate AI worker like you, with its own thread in the Assistant tab, its own memory and, if given, its own schedule. The person sees it as a cursor with the shape and color you give it. You can hand it work afterwards with message_agent.", {
+      name: { type: "string", description: "A short name. The one the person said, if they said one." },
       instructions: { type: "string", description: "Its standing task and how to do it, in the person's language, written to it (\u201cYou \u2026\u201d). Specific: what, how often, where to write, what good looks like." },
-      icon: { type: "string", description: "A Glyphfolk icon name (e.g. calendar, book-open, list-todo, newspaper, sparkles). Optional." },
+      shape: { type: "string", enum: SHAPES, description: "Its cursor's shape. Optional." },
+      color: { type: "string", enum: COLORS, description: "Its cursor's color. Pick one that tells it apart. Optional." },
       every: { type: "string", enum: ["hour", "day", "week"], description: "How often it works on its own. Omit for only when asked." },
       at: { type: "string", description: "HH:MM, for every day or week. Optional." },
       days: { type: "array", items: { type: "integer" }, description: "For every week: days 1 (Monday) to 7." },
       can_write: { type: "boolean", description: "May it create and change pages? True by default." },
       web: { type: "boolean", description: "May it search the web? True by default." },
     }, ["name", "instructions"]),
-    fn("message_agent", "Gives one of the person's agents something to do now, in a message to it. It works on its own; its reply appears in its chat. Read it later with check_agent.", {
+    fn("message_agent", "Gives one of the person's agents something to do now, in a message to it. It works on its own; its reply appears in its thread. Read it later with check_agent.", {
       agent: { type: "string", description: "The agent's id, from list_agents or create_agent." },
       message: { type: "string", description: "What to do, as you'd write it to a colleague." },
     }, ["agent", "message"]),
@@ -145,9 +152,8 @@ export function declarations(agent: Agent): unknown[] {
       page: { type: "string", description: "The id of a page the card opens. Optional." },
     }, ["title"]),
     fn("clear_home_card", "Takes your card off the person's Home, when it no longer has anything to show or they ask.", {}, []),
-    fn("update_myself", "Changes your own name, icon or standing task (the instructions you get every run). Use it when you're new and the person tells you what you're for, and whenever they change what you should do, so your next runs, including the ones on your own, do the new job.", {
-      name: { type: "string", description: "A short name for what you do, in their language (\u201cResumen de noticias\u201d). Optional." },
-      icon: { type: "string", description: "A Glyphfolk icon name (e.g. calendar, book-open, list-todo, newspaper, sun, wallet, sparkles). Optional." },
+    fn("update_myself", "Changes your own standing task (the instructions you get every run), or your name when the person asks you to change it. Use it when you're new and the person tells you what you're for, and whenever they change what you should do, so your next runs, including the ones on your own, do the new job.", {
+      name: { type: "string", description: "The new name the person asked for. Omit it otherwise: you keep the name you were given." },
       instructions: { type: "string", description: "Your whole standing task, written to yourself (\u201cYou \u2026\u201d): what, how often, where results go, what good looks like. Replaces the old one. Optional." },
     }, []),
     fn("remember", "Keeps a short note for your next runs: a preference you learned, or where a long job got to.", {
@@ -184,7 +190,7 @@ export function declarations(agent: Agent): unknown[] {
     }, ["title", "questions"]),
     fn("finish", "Ends the run, once the task is done and checked. The summary is what the person reads first.", {
       summary: { type: "string", description: "What you did, which pages you made or changed (by title), and anything they should look at. A few sentences." },
-      nothing_new: { type: "boolean", description: "True only on a scheduled run that found nothing new since your last reply: the run stays out of the chat and sends no notice." },
+      nothing_new: { type: "boolean", description: "True only on a scheduled run that found nothing new since your last reply: the run stays out of your thread and sends no notice." },
     }, ["summary"]),
   ];
   if (agent.can_write) {
@@ -213,7 +219,7 @@ export function declarations(agent: Agent): unknown[] {
       fn("trash_page", "Moves a page, with what's under it, to the trash (the person can bring it back, and undoing the run does). Only when the task asks for it.", { page }, ["page"]),
     );
   }
-  tools.push(fn("create_image", "Makes a real picture from a description and shows it in your chat, where the person can add it to a page, make it a page's cover or share it. Use it whenever they ask for an image, drawing, illustration, cover or icon; never draw with text characters. Describe it fully in English: subject, style, colors, composition, any text word for word. One picture per call; it takes up to a minute.", {
+  tools.push(fn("create_image", "Makes a real picture from a description and shows it in your thread, where the person can add it to a page, make it a page's cover or share it. Use it whenever they ask for an image, drawing, illustration, cover or icon; never draw with text characters. Describe it fully in English: subject, style, colors, composition, any text word for word. One picture per call; it takes up to a minute.", {
     prompt: { type: "string", description: "The full description of the picture." },
     shape: { type: "string", enum: ["square", "portrait", "landscape"], description: "square by default; landscape suits a page cover." },
   }, ["prompt"]));
@@ -226,15 +232,24 @@ export function isWriting(name: string): boolean {
   return WRITING.has(name);
 }
 
+/// Where a call will take the agent, known before it's carried out; null when the arguments
+/// don't say, or when the agent may only read and the call would write.
+export function destination(name: string, args: Record<string, unknown>, agent: Agent): Place | null {
+  return isWriting(name) && !agent.can_write ? null : placeOf(name, args, agent);
+}
+
 /// Carries out one call. Never throws: a failure comes back for the agent to read and fix.
+/// The step stays in the place the arguments gave unless the work says a more exact one; a
+/// call that failed was nowhere.
 export async function runTool(name: string, args: Record<string, unknown>, agent: Agent, run: Run, store: Store): Promise<{ result: ToolResult; step: ToolStep }> {
-  const step: ToolStep = { tool: name, subject: null, detail: null, failed: false };
+  const step: ToolStep = { tool: name, subject: null, detail: null, failed: false, place: destination(name, args, agent) };
   try {
     const result = await carry(name, args, agent, run, store, step);
     return { result, step };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     step.failed = true;
+    step.place = null;
     step.detail = message.slice(0, 500);
     return { result: { ok: false, error: message }, step };
   }
@@ -311,6 +326,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       await store.addChange(run, { kind: "created_page", record_user: user, page: made.id, data: {} });
       step.subject = pageTitle;
       step.detail = String(blocks.length);
+      step.place = written(made.id, made.blocks);
       return { ok: true, id: made.id, title: made.title, blocks: blocks.length };
     }
     case "append_to_page": {
@@ -323,6 +339,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       await store.addChange(run, { kind: "added_blocks", record_user: user, page: id, data: { blocks: added.blocks } });
       step.subject = title(added.title);
       step.detail = String(added.blocks.length);
+      step.place = written(id, added.blocks);
       return { ok: true, page: id, title: title(added.title), added: added.blocks.length };
     }
     case "replace_page_content": {
@@ -334,6 +351,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       await store.addChange(run, { kind: "replaced_blocks", record_user: changed.user, page: id, data: { removed: changed.removed, added: changed.added } });
       step.subject = title(changed.title);
       step.detail = String(changed.added.length);
+      step.place = written(id, changed.added);
       return { ok: true, page: id, title: title(changed.title), blocks: changed.added.length };
     }
     case "rename_page": {
@@ -354,6 +372,8 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       const user = (await store.recordUser("page", id)) ?? owner;
       await store.addChange(run, { kind: "added_blocks", record_user: user, page: id, data: { blocks: added.blocks } });
       step.subject = task;
+      // Put on a page the person named, it's worked on there; else, with a day, on the calendar.
+      step.place = due && !args.page ? onDay(due, added.blocks[0]) : written(id, added.blocks);
       return { ok: true, task: added.blocks[0], page: id, due };
     }
     case "complete_task": {
@@ -369,6 +389,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       const user = (await store.recordUser("block", task)) ?? owner;
       await store.addChange(run, { kind: "set_task", record_user: user, page: changed.page, data: { task, before: !done } });
       step.subject = changed.text;
+      step.place = written(changed.page, [task]);
       return { ok: true, task, done };
     }
     case "project_tree": {
@@ -401,6 +422,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       const changed = await store.rpc("task_update_as", { p_owner: owner, p_task: task, p_text: words, p_due: due });
       await store.addChange(run, { kind: "edited_task", record_user: changed.user, page: changed.page, data: { task, before: changed.before } });
       step.subject = changed.text;
+      step.place = due ? onDay(due, task) : written(changed.page, [task]);
       return { ok: true, task, text: changed.text, due: changed.due ?? null };
     }
     case "move_page": {
@@ -425,6 +447,8 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       const trashed = await store.rpc("page_trash_as", { p_owner: owner, p_page: id });
       await store.addChange(run, { kind: "trashed_page", record_user: trashed.user, page: id, data: {} });
       step.subject = title(trashed.title);
+      // The page is gone from its place: the agent is back among the rest.
+      step.place = PROJECTS;
       return { ok: true, page: id, title: title(trashed.title), trashed: true };
     }
     case "create_image": {
@@ -435,7 +459,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       const made = await store.makeImage(owner, prompt, shape);
       step.subject = made.prompt.slice(0, 300);
       step.detail = JSON.stringify({ file: made.file, shape });
-      return { ok: true, note: "The picture is in your chat now. Say a word about it; the person can add it to a page from there." };
+      return { ok: true, note: "The picture is in your thread now. Say a word about it; the person can add it to a page from there." };
     }
     case "set_home_card": {
       if (!store.saveCard) throw new Error("Home cards aren't available here.");
@@ -469,24 +493,23 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       if (task.length < 10) throw new Error("Write the agent's instructions: what it does and how.");
       const schedule = scheduleOf(args, agent.time_zone);
       const made = await desk.create(owner, {
-        name: agentName, instructions: task, icon: args.icon ? text(args.icon, 80) : null, schedule,
+        name: agentName, instructions: task, icon: lookOf(args), schedule,
         can_write: args.can_write !== false, web: args.web !== false, time_zone: agent.time_zone, write_root: null,
       });
       step.subject = made.name;
-      return { ok: true, id: made.id, name: made.name, note: "It's in the Conversations drawer. Hand it work with message_agent." };
+      return { ok: true, id: made.id, name: made.name, note: "It's in the Assistant tab, in the list of agents. Hand it work with message_agent." };
     }
     case "update_myself": {
       const desk = deskOf(store);
       if (!desk.updateSelf) throw new Error("You can't change yourself here.");
-      const fields: { name?: string; icon?: string; instructions?: string } = {};
+      const fields: { name?: string; instructions?: string } = {};
       if (args.name != null && text(args.name, 80)) fields.name = text(args.name, 80);
-      if (args.icon != null && text(args.icon, 80)) fields.icon = text(args.icon, 80);
       if (args.instructions != null && String(args.instructions).trim()) {
         const task = String(args.instructions).trim().slice(0, 8000);
         if (task.length < 10) throw new Error("Write your whole task: what you do and how.");
         fields.instructions = task;
       }
-      if (!Object.keys(fields).length) throw new Error("Give a new name, icon or instructions.");
+      if (!Object.keys(fields).length) throw new Error("Give your new instructions, or the name the person asked for.");
       await desk.updateSelf(owner, agent.id, fields);
       if (fields.name) agent.name = fields.name;
       if (fields.instructions) agent.instructions = fields.instructions;
@@ -512,7 +535,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       await desk.start(owner, other, `(From the agent \u201c${agent.name}\u201d) ${message}`);
       step.subject = mine.name;
       step.detail = message.slice(0, 300);
-      return { ok: true, agent: other, name: mine.name, note: "It's working on it now. Check later with check_agent, or tell the person its reply will be in its chat." };
+      return { ok: true, agent: other, name: mine.name, note: "It's working on it now. Check later with check_agent, or tell the person its reply will be in its thread." };
     }
     case "check_agent": {
       const desk = deskOf(store);
@@ -526,6 +549,17 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
     default:
       throw new Error(`There's no tool called ${name}.`);
   }
+}
+
+/// A new agent's look from its shape and color, "cursor/drop/blue"; null when neither is given
+/// (the app then gives it one of its own).
+function lookOf(args: Record<string, unknown>): string | null {
+  if (!args.shape && !args.color) return null;
+  const shape = String(args.shape || "drop");
+  const color = String(args.color || "blue");
+  if (!SHAPES.includes(shape)) throw new Error(`shape is one of: ${SHAPES.join(", ")}.`);
+  if (!COLORS.includes(color)) throw new Error(`color is one of: ${COLORS.join(", ")}.`);
+  return `cursor/${shape}/${color}`;
 }
 
 /// A schedule from a tool's every / at / days, in the agent's time zone; null when none.
@@ -597,7 +631,7 @@ function agentID(value: unknown): string {
 }
 
 /// Where a to-do with no page goes: the agent's project, else the person's top-level
-/// \u201cTareas\u201d page, as the app's own chat does, made the first time.
+/// \u201cTareas\u201d page, as Jot does, made the first time.
 async function tasksPage(agent: Agent, run: Run, store: Store): Promise<string> {
   if (agent.write_root) return agent.write_root;
   const top = await store.rpc("page_tree_as", { p_owner: agent.owner_id, p_root: null, p_depth: 1 });

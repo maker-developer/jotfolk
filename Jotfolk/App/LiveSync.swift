@@ -246,6 +246,9 @@ final class LiveSync {
             onComments?(page)
         case .activity:
             onActivity?()
+        case .agent:
+            // Who leads an agent's cursor asks for its steps by itself.
+            break
         case .refused(_, let expired):
             if expired {
                 Task { _ = try? await CloudAccount.shared.accessToken(for: userID, force: true) }
@@ -296,6 +299,7 @@ final class LiveSync {
             var roster = shareRosters[share] ?? PresenceRoster()
             roster.apply(diff: diff)
             shareRosters[share] = roster
+        case .agent: break
         case .refused, .closed:
             // Not (or no longer) in it: joined again when the list of shared pages says so.
             shareJoins[share] = nil

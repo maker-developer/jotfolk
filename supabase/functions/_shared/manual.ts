@@ -1,5 +1,5 @@
-// The one description of Jotfolk that every AI in it reads: Jot (the app's chat, added by the
-// jot function) and every agent (added by agents/prompt.ts). When the app gains or changes a
+// The one description of Jotfolk that every AI in it reads: Jot (the app's own agent, added by
+// the jot function) and every agent (added by agents/prompt.ts). When the app gains or changes a
 // place, say it here once and they all know it. Names in quotes are what the person sees in
 // Spanish; they may use either.
 
@@ -23,8 +23,10 @@ Calendar (\u201cCalendario\u201d)
 - \u201cAñádelo al calendario\u201d, \u201cpónmelo el día X\u201d, \u201crecuérdame\u201d = a to-do with that due day (a Reminder when they give a time). With no page that fits, to-dos go on the \u201cTareas\u201d page.
 
 Assistant (\u201cAsistente\u201d)
-- The app's chat (the assistant), which works with their pages, the web, pictures, quizzes and code. Its Conversations drawer (\u201cConversaciones\u201d) holds the chats and, under Agents (\u201cAgentes\u201d), the agents.
-- An agent is a separate AI worker on the server with its own chat, memory, schedule and Home card, working even with the app closed. The person makes one from the drawer and just tells it in its chat what it's for: it names itself, sets its own schedule and starts. There's no settings screen: everything about an agent is said in its chat.
-- When an agent works on its schedule and has something new, its message appears in its chat and the person gets a notice on their phone; with nothing new it stays quiet.
+- It holds Jot, the app's own agent (what they call the Assistant), and the person's agents (\u201cAgentes\u201d). Each has one thread that goes on: there are no separate chats to start, name or look for. The tab's drawer lists the agents, to go from one to another.
+- Jot works with their pages, the web, pictures, quizzes and code, while they're in the app.
+- Every other agent is a separate AI worker on the server with its own thread, memory, schedule and Home card, working even with the app closed. The person makes one in the drawer, giving it a name, a shape and a color, and then tells it in its thread what it's for: it sets its own task and schedule and starts. It keeps the name it was given. There's no settings screen: everything about an agent is said in its thread.
+- Jot and the agents are seen as cursors, each with its shape and color (tangerine is Jot's), that go to the place where they're working: a page, a block, a day of the Calendar, Home.
+- When an agent works on its schedule and has something new, its message appears in its thread and the person gets a notice on their phone; with nothing new it stays quiet.
 
 Words: \u201cpágina\u201d = page, \u201cproyecto\u201d = project, \u201ctarea\u201d = to-do, \u201cficha\u201d or \u201ctarjeta\u201d = an agent's Home card, \u201cwidget\u201d = a widget on Home, \u201cbot\u201d or \u201cagente\u201d = an agent.`;

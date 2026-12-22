@@ -443,6 +443,30 @@ public enum ConversationBrief {
         return index > 0 ? index : nil
     }
 
+    /// The most a thread may be when it can't be folded.
+    public static let heaviest = 160_000
+
+    /// A history that's still too long loses the long results of its older turns, the oldest
+    /// first: what a page said then can be read again. Every call keeps its result.
+    public static func lighten(_ history: [JSONValue], to limit: Int = heaviest, sparing: Int = 6) -> [JSONValue] {
+        var history = history, size = size(of: history)
+        for index in history.indices.dropLast(sparing) {
+            guard size > limit else { break }
+            guard case .object(var turn) = history[index], let parts = turn["parts"]?.arrayValue else { continue }
+            let before = (try? history[index].data().count) ?? 0
+            turn["parts"] = .array(parts.map { part in
+                guard case .object(var object) = part, case .object(var result)? = object["functionResponse"],
+                      let response = result["response"], ((try? response.data().count) ?? 0) > 600 else { return part }
+                result["response"] = ["trimmed": "This result is no longer kept. Read it again if you need it."]
+                object["functionResponse"] = .object(result)
+                return .object(object)
+            })
+            history[index] = .object(turn)
+            size += ((try? history[index].data().count) ?? 0) - before
+        }
+        return history
+    }
+
     /// The older turns as plain text for the model that writes the brief.
     public static func transcript(_ turns: [JSONValue], limit: Int = 60_000) -> String {
         var lines: [String] = []
@@ -465,8 +489,8 @@ public enum ConversationBrief {
     }
 
     public static let instructions = """
-    You keep the memory of a long conversation between a person and Jot, a notes and study \
-    assistant. Write a brief that lets Jot carry on without the old messages, in the person's \
+    You keep the memory of a long thread between a person and Jot, the agent of a notes and study \
+    app. Write a brief that lets Jot carry on without the old messages, in the person's \
     language, with these headings and short bullet points under each: Goal, Decided, Done \
     (pages and to-dos made or changed, by title), Pending, Preferences (how the person likes \
     things). Merge the earlier brief, if any, with what happened since. Keep names, numbers, \

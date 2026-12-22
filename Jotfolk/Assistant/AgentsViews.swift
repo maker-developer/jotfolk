@@ -3,275 +3,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-// The agents, where the conversations are: a section on top of the drawer's list, each agent
-// opening to its task, its runs and what each run did, step by step, as it works.
-
-/// The drawer's Agents section: each agent with how its last run went, and New Agent. An agent
-/// opens over everything, zooming out of its row into its whole conversation, and shrinks back
-/// into the row when it closes.
-struct AgentsSection: View {
-    @State private var store = AgentsStore.shared
-    @Environment(AppModel.self) private var appModel
-    @State private var opened: OpenedAgent?
-    @State private var deleting: Agent?
-    @Namespace private var zoom
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if !store.agents.isEmpty {
-            Text("Agents")
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
-                .padding(.horizontal, Theme.Space.m)
-                .padding(.top, Theme.Space.l)
-                .padding(.bottom, Theme.Space.xs)
-            }
-            ForEach(store.agents) { agent in
-                Button { open(agent.id) } label: {
-                    AgentRow(agent: agent, run: store.latest[agent.id])
-                }
-                .buttonStyle(.pressableRow)
-                // A long press, as for a chat: the one thing to do with an agent besides talking.
-                .contextMenu {
-                    Button { open(agent.id) } label: { Label("Open Chat", glyph: .message) }
-                    Button { Task { _ = try? await store.start(agent) } } label: { Label("Work Now", glyph: .play) }
-                        .disabled(store.latest[agent.id]?.status.isActive == true)
-                    Divider()
-                    Button(role: .destructive) { deleting = agent } label: { Label("Delete", glyph: .trash) }
-                }
-                .matchedTransitionSource(id: agent.id, in: zoom) { source in
-                    source.clipShape(.rect(cornerRadius: 14, style: .continuous)).background(Theme.paper)
-                }
-            }
-
-        }
-        .fullScreenCover(item: $opened) { open in
-            NavigationStack {
-                AgentDetailView(id: open.id, isCover: true)
-            }
-            .navigationTransition(.zoom(sourceID: open.id, in: zoom))
-        }
-        .task {
-            await store.refresh()
-        }
-        // A new agent opens at once, to be told what it's for.
-        .onChange(of: store.openRequest) { _, id in
-            guard let id else { return }
-            store.openRequest = nil
-            open(id)
-        }
-        .alert("Delete this agent?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
-            Button("Delete", role: .destructive) {
-                guard let agent = deleting else { return }
-                Task { try? await store.delete(agent) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Its runs go too. What it wrote stays in your pages.")
-        }
-    }
-}
-
-extension AgentsSection {
-    /// On the phone the agent's chat takes the Assistant tab's place, under the same tab bar
-    /// and drawer; elsewhere it opens over everything, zooming from its row.
-    func open(_ id: UUID) {
-        if appModel.usesTabs {
-            appModel.openAgentID = id
-            appModel.isAssistantDrawerOpen = false
-        } else {
-            opened = OpenedAgent(id: id)
-        }
-    }
-}
-
-struct OpenedAgent: Identifiable, Hashable {
-    let id: UUID
-}
-
-enum AgentRoute: Hashable {
-    case agent(UUID)
-    case run(agent: UUID, run: UUID)
-}
-
-/// An agent's icon in a quiet round well.
-/// An agent's icon on a patch of its watercolor; with no agent, a quiet round well.
-struct AgentMark: View {
-    let icon: String?
-    var glyph: Glyph = .sparkle
-    var size: CGFloat = 34
-    var paint: InkPaint?
-    var variant = 0
-
-    var body: some View {
-        Group {
-            if icon == nil {
-                GlyphIcon(glyph, size: size * 0.5)
-            } else {
-                AgentIcon(icon: icon, size: size * 0.48)
-            }
-        }
-        .foregroundStyle(paint?.deep ?? Theme.ink)
-        .frame(width: size, height: size)
-        .background {
-            if let paint {
-                InkPatch(paint: paint, variant: variant, pooled: false)
-            } else {
-                Circle().fill(Theme.ink.opacity(0.06))
-            }
-        }
-    }
-}
-
-private struct AgentRow: View {
-    let agent: Agent
-    let run: AgentRun?
-
-    var body: some View {
-        HStack(spacing: Theme.Space.s) {
-            AgentMark(icon: agent.icon ?? "", paint: agent.paint, variant: agent.variant)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: agent.name)
-                    .font(.jfBody)
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                Text(verbatim: line)
-                    .font(.jfSecondary)
-                    .foregroundStyle(run?.status == .waiting || run?.status == .failed ? Theme.ink2 : Theme.graphite)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            if run?.status.isActive == true {
-                InkThinkingCube(size: 14)
-                    .foregroundStyle(Theme.ink2)
-            } else if run?.status == .waiting {
-                Circle().fill(Theme.accent).frame(width: 8, height: 8)
-            }
-        }
-        .padding(.horizontal, Theme.Space.m)
-        .padding(.vertical, Theme.Space.xs)
-        .frame(minHeight: AssistantDrawer.rowHeight)
-        .contentShape(.rect(cornerRadius: 14))
-    }
-
-    private var line: String {
-        if agent.isNew && run == nil { return String(localized: "Tell it what to do") }
-        if let run, !(run.status == .done && agent.schedule != nil) { return AgentText.status(run) }
-        return AgentText.schedule(agent.schedule)
-    }
-}
-
-// MARK: - Paint
-
-extension Agent {
-    /// The task a new agent starts with until the person tells it what it's for (the server
-    /// knows the same words: NEW_AGENT_TASK in supabase/functions/agents/prompt.ts).
-    static let newTask = "(New agent: no task yet.)"
-
-    var isNew: Bool { instructions.trimmingCharacters(in: .whitespacesAndNewlines) == Self.newTask }
-
-    /// The agent's own watercolor, the same each time: its portrait, its avatar beside each
-    /// reply and its row in the drawer.
-    var paint: InkPaint {
-        let sum = withUnsafeBytes(of: id.uuid) { $0.reduce(0) { $0 + Int($1) } }
-        return [InkPaint.peach, .sky, .sage, .honey][sum % 4]
-    }
-
-    var variant: Int {
-        withUnsafeBytes(of: id.uuid) { Int($0[3]) } % 3
-    }
-}
-
-/// The agent's portrait: its icon drawn in deep paint on a patch of its watercolor, in a halo
-/// of the ring's colors. It blooms in when it first shows. While the agent works the halo glows
-/// and turns, the patch breathes, and three drops of paint circle it like thoughts in motion; when
-/// a run finishes it gives one lift and a ripple of paint. Reduce Motion: at rest.
-struct AgentPortrait: View {
-    let agent: Agent
-    var size: CGFloat = 76
-    var isWorking = false
-    /// Changes when a run finishes while watched: the portrait celebrates once.
-    var finishes = 0
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var bloom: CGFloat = 0
-    @State private var hops = 0
-    @State private var ripple: CGFloat = 1
-
-    private static let drops: [InkPaint] = [.sky, .peach, .sage]
-
-    var body: some View {
-        TimelineView(.animation(paused: reduceMotion || !isWorking)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            let moving = isWorking && !reduceMotion
-            let breath = moving ? sin(t * 2.2) * 0.035 : 0
-            ZStack {
-                Circle()
-                    .fill(AngularGradient(colors: AssistantRing.paintColors, center: .center))
-                    .frame(width: size * 1.25, height: size * 1.25)
-                    .blur(radius: size * 0.28)
-                    .opacity(isWorking ? 0.6 : 0.22)
-                    .scaleEffect(moving ? 1 + sin(t * 1.3) * 0.06 : 1)
-                    .rotationEffect(.degrees(moving ? t * 40 : 0))
-                // The ripple when a run finishes.
-                InkBlob(variant: agent.variant)
-                    .stroke(agent.paint.rim, lineWidth: 2)
-                    .frame(width: size, height: size)
-                    .scaleEffect(ripple)
-                    .opacity(Double(max(0, 1.6 - ripple)) * 0.9)
-                InkPatch(paint: agent.paint, variant: agent.variant)
-                    .frame(width: size, height: size)
-                    .rotationEffect(.degrees(moving ? sin(t * 0.9) * 6 : 0))
-                    .scaleEffect(1 + breath)
-                AgentIcon(icon: agent.icon, size: size * 0.44)
-                    .foregroundStyle(agent.paint.deep)
-                    .symbolEffect(.bounce, value: hops)
-                    .offset(y: moving ? sin(t * 2.2 + 1) * 1.2 : 0)
-                if isWorking {
-                    ForEach(0..<3, id: \.self) { index in
-                        let angle = (reduceMotion ? 0 : t * 1.4) + Double(index) * 2 * .pi / 3
-                        let radius = size * (0.66 + 0.04 * sin(t * 2 + Double(index)))
-                        InkPatch(paint: Self.drops[index], variant: index, pooled: false)
-                            .frame(width: size * 0.15, height: size * 0.15)
-                            .offset(x: cos(angle) * radius, y: sin(angle) * radius * 0.92)
-                            .transition(.scale.combined(with: .opacity))
-                    }
-                }
-            }
-        }
-        .frame(width: size * 1.6, height: size * 1.6)
-        .scaleEffect(0.35 + 0.65 * bloom)
-        .opacity(Double(min(1, bloom * 1.6)))
-        .animation(Theme.Motion.gentle, value: isWorking)
-        .onAppear {
-            if reduceMotion { bloom = 1 } else { withAnimation(Theme.Motion.lively.delay(0.12)) { bloom = 1 } }
-        }
-        .onChange(of: finishes) {
-            guard !reduceMotion else { return }
-            hops += 1
-            ripple = 1
-            withAnimation(.easeOut(duration: 1.1)) { ripple = 1.7 }
-        }
-        .onTapGesture { hops += 1 }
-        .accessibilityHidden(true)
-    }
-}
-
-/// An agent's icon as chosen: a Glyphfolk icon, a Glyph, an emoji, or the sparkle.
-struct AgentIcon: View {
-    let icon: String?
-    var size: CGFloat
-
-    var body: some View {
-        if let icon, GlyphCatalog.icon(named: icon) != nil || Glyph(named: icon) != nil || icon.unicodeScalars.contains(where: \.properties.isEmojiPresentation) {
-            PageIconView(icon, size: size)
-        } else if let icon, let named = Glyph.allCases.first(where: { "\($0)" == icon }) {
-            GlyphIcon(named, size: size)
-        } else {
-            GlyphIcon(.sparkle, size: size)
-        }
-    }
-}
+// An agent's thread: what it's for, what it was asked and what it did, step by step, as it works.
 
 // MARK: - Agent
 
@@ -323,7 +55,7 @@ struct AgentDetailView: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(Theme.paper)
+        .background(Theme.page)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
@@ -368,9 +100,9 @@ struct AgentDetailView: View {
         if showsMenu {
             ToolbarItem(placement: .topBarLeading) {
                 Button { appModel.isAssistantDrawerOpen.toggle() } label: {
-                    Label("Conversations", glyph: .menu)
+                    Label("Agents", glyph: .menu)
                 }
-                .accessibilityLabel(Text("Conversations"))
+                .accessibilityLabel(Text("Agents"))
             }
         }
         if let agent {
@@ -378,8 +110,7 @@ struct AgentDetailView: View {
             // Its icon and name on glass, like a chat's name: nothing to set, only to talk.
             ToolbarItem(placement: .principal) {
                 HStack(spacing: 7) {
-                    AgentIcon(icon: agent.icon, size: 17)
-                        .foregroundStyle(Theme.ink)
+                    AgentCursor(agent.look, size: 22, hasShadow: false)
                     Text(verbatim: agent.name)
                         .font(.jfSecondary.weight(.semibold))
                         .foregroundStyle(Theme.ink)
@@ -635,11 +366,13 @@ struct AgentDetailView: View {
             guard !words.isEmpty else { return }
             perform {
                 try await store.answer(latest.id, words)
+                store.lead(agent, run: latest.id, on: appModel.stage)
                 await refresh()
             }
         } else {
             perform {
-                _ = try await store.start(agent, request: words)
+                let run = try await store.start(agent, request: words)
+                store.lead(agent, run: run, on: appModel.stage)
                 await refresh()
             }
         }
@@ -731,8 +464,7 @@ private struct AgentIntro: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.m) {
-            AgentPortrait(agent: agent, size: 76, isWorking: run?.status.isActive == true, finishes: finishes)
-                .padding(.bottom, -Theme.Space.s)
+            AgentFace(agent.look, mood: agent.mood(run), size: 96)
             Text(verbatim: agent.name)
                 .font(.jfHeading2)
                 .foregroundStyle(Theme.ink)
@@ -745,11 +477,6 @@ private struct AgentIntro: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(3)
                 .padding(.horizontal, Theme.Space.xl)
-            // Never run yet: it dozes until it's told what to do.
-            if run == nil {
-                InkSceneDrawIn(scene: .sleepingBot, width: 170, accent: .zzz, delay: 0.3)
-                    .padding(.top, Theme.Space.s)
-            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -776,7 +503,7 @@ private struct AgentTurn: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             opening
             HStack(alignment: .top, spacing: Theme.Space.s) {
-                AgentAvatar(agent: agent, isWorking: run.status.isActive)
+                AgentFace(agent.look, mood: agent.mood(run), size: 30)
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     reply
                     if isOpen, let steps, !steps.isEmpty {
@@ -1020,32 +747,6 @@ private struct WrittenText: View {
     }
 }
 
-/// The agent's small portrait beside its reply: its patch and icon; a ring of the ring's paint
-/// runs round it while it works.
-private struct AgentAvatar: View {
-    let agent: Agent
-    let isWorking: Bool
-
-    var body: some View {
-        ZStack {
-            InkPatch(paint: agent.paint, variant: agent.variant, pooled: false)
-                .frame(width: 28, height: 28)
-                .phaseAnimator([1, 1.07], trigger: isWorking) { patch, phase in
-                    patch.scaleEffect(isWorking ? phase : 1)
-                } animation: { _ in .easeInOut(duration: 0.9) }
-            AgentIcon(icon: agent.icon, size: 13)
-                .foregroundStyle(agent.paint.deep)
-            if isWorking {
-                AssistantRing(.thinking, size: 38)
-                    .transition(.scale(scale: 0.6).combined(with: .opacity))
-            }
-        }
-        .frame(width: 34, height: 34)
-        .animation(Theme.Motion.lively, value: isWorking)
-        .accessibilityHidden(true)
-    }
-}
-
 /// While it works: what it's doing right now, its icon drawn as it changes, in words a band of
 /// watercolor drifts through, how many things it has done and how long it has been at it.
 /// A tap folds the steps under it, or opens them again.
@@ -1060,7 +761,7 @@ private struct LiveLine: View {
     var body: some View {
         Button(action: onToggle) {
             HStack(spacing: Theme.Space.s) {
-                InkThinkingCube(size: 15)
+                Circle().fill(Theme.graphite).frame(width: 6, height: 6)
                     .foregroundStyle(Theme.ink2)
                 TimelineView(.animation(paused: reduceMotion)) { context in
                     let cycle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
