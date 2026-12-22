@@ -179,7 +179,7 @@ Deno.serve(async (req) => {
 
   const picked: Model | null = pick(await chosen(userId), has);
   if (req.method === "GET") {
-    return Response.json({ models: MODELS.map((model) => ({ id: model.id, available: has(model.service) })), picked: picked?.id ?? null });
+    return Response.json({ models: MODELS.map((model) => ({ id: model.id, name: model.name, available: has(model.service) })), picked: picked?.id ?? null });
   }
   if (!picked) return failure(503, "JOT_NOT_CONFIGURED", "Jot isn't set up on the server yet.");
 

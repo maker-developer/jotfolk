@@ -20,7 +20,7 @@ function world(script: any[]) {
   const env: Engine = {
     model: "gpt-6-luna", now: () => Date.now(), sleep: async () => {},
     async openai() { throw new Error("not OpenAI's turn"); },
-    async modelFor() { return { service: "claude", model: "claude-opus-5-5" }; },
+    async modelFor() { return { service: "claude", model: "claude-opus-5-6" }; },
     claude: { beta: { messages: { stream(body: any, options: any) {
       asked.push(structuredClone(body));
       const next = script.shift();
@@ -51,7 +51,7 @@ test("a whole run: thinks, writes, finishes, and the conversation only grows", a
   await advance(r, w.env, Date.now() + 115_000);
   assert.equal(w.saves.at(-1).status, "done");
   assert.equal(w.saves.at(-1).summary, "Hecho.");
-  assert.equal(w.asked[0].model, "claude-opus-5-5");
+  assert.equal(w.asked[0].model, "claude-opus-5-6");
   assert.equal(w.asked[1].system[0].text, w.asked[0].system[0].text);
   assert.deepEqual(w.asked[1].messages.slice(0, 1), w.asked[0].messages);
   assert.deepEqual(w.asked[1].messages[1].content[0], thought);

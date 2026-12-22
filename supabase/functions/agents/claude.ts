@@ -91,7 +91,8 @@ async function think(client: ClaudeClient, talk: Talk, model: string, tools: any
     try {
       message = await client.beta.messages.stream({
         model,
-        max_tokens: OUTPUT_TOKENS,
+        // One that kept not fitting in a wake gets less room, and is then told to go in parts.
+        max_tokens: (talk.cuts ?? 0) > 1 ? 5_000 : OUTPUT_TOKENS,
         cache_control: { type: "ephemeral" },
         system: [{ type: "text", text: talk.system, cache_control: { type: "ephemeral" } }],
         messages: talk.messages,
@@ -142,7 +143,6 @@ async function think(client: ClaudeClient, talk: Talk, model: string, tools: any
 function cut(talk: Talk, id: string): any {
   talk.cuts = (talk.cuts ?? 0) + 1;
   if (talk.cuts >= 4) return { id, status: "failed", error: { message: "This is taking too long. Ask for it in smaller parts." } };
-  if (talk.cuts === 2) take(talk, [{ role: "user", content: "(From the app: your answer took too long and was cut. Do one small step now: a single tool call, with at most 600 words of content.)" }]);
   return { id, status: "later" };
 }
 

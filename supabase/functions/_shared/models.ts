@@ -4,15 +4,16 @@
 // shown as not available, and whoever had picked it goes on with the first one.
 
 export type Service = "openai" | "claude";
-export type Model = { id: string; service: Service; model: string };
+export type Model = { id: string; service: Service; model: string; name: string };
 
 /// In the order the app shows them, the lightest first. The ids are what's kept and what the app
-/// knows (Jotfolk/Assistant/AgentModel.swift); the models behind them can change here alone.
+/// knows (JotfolkCore/AgentModel.swift); the models behind them, and the names the app shows,
+/// change here alone.
 export const MODELS: Model[] = [
-  { id: "luna", service: "openai", model: "gpt-6-luna" },
-  { id: "haiku", service: "claude", model: "claude-haiku-5-5" },
-  { id: "sonnet", service: "claude", model: "claude-sonnet-5-5" },
-  { id: "opus", service: "claude", model: "claude-opus-5-5" },
+  { id: "luna", service: "openai", model: "gpt-6-luna", name: "GPT-6 Luna" },
+  { id: "haiku", service: "claude", model: "claude-haiku-5-5", name: "Claude Haiku 5.5" },
+  { id: "sonnet", service: "claude", model: "claude-sonnet-5-6", name: "Claude Sonnet 5.6" },
+  { id: "opus", service: "claude", model: "claude-opus-5-6", name: "Claude Opus 5.6" },
 ];
 
 export function isAvailable(model: Model, has: (service: Service) => boolean): boolean {

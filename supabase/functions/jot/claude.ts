@@ -144,6 +144,10 @@ export async function* chunks(stream: AsyncIterable<any>): AsyncGenerator<string
           yield delta({ content: event.delta.text });
         } else if (event.delta?.type === "thinking_delta" && event.delta.thinking) {
           yield delta({ reasoning: event.delta.thinking });
+        } else if (event.delta?.type === "thinking_delta") {
+          // It thinks in silence, and says so about once a second: passed on as a comment, so
+          // nobody on the way takes the quiet for a lost connection.
+          yield ": thinking\n\n";
         } else if (event.delta?.type === "input_json_delta") {
           const call = calls[at.get(event.index) ?? -1];
           if (call) call.json += event.delta.partial_json ?? "";

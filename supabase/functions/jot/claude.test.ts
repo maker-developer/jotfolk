@@ -13,7 +13,7 @@ test("what never changes goes first, what changes goes last", () => {
     messages: [{ role: "system", content: "You are Jot.\n\nNow: Tuesday 01:00\n\nPages: Notas" }, { role: "user", content: "Hola" }],
     tools: [{ type: "function", function: { name: "read_page", description: "Reads", parameters: { type: "object", properties: {} } } }],
     max_tokens: 8192,
-  }, "claude-opus-5-5", "MANUAL");
+  }, "claude-opus-5-6", "MANUAL");
   assert.equal(request.system[0].text, "You are Jot.\n\nMANUAL");
   assert.deepEqual(request.system[0].cache_control, { type: "ephemeral" });
   assert.deepEqual(request.messages.at(-1), { role: "system", content: "Now: Tuesday 01:00\n\nPages: Notas" });
@@ -42,10 +42,17 @@ test("every call has its result, and every result its call", () => {
   assert.equal((turns.at(-1)!.content as any[])[0].is_error, true);
 });
 
+test("while it thinks in silence, something still comes", async () => {
+  async function* stream() { yield start; yield { type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "" } }; yield* end("end_turn"); }
+  const lines: string[] = [];
+  for await (const line of chunks(stream())) lines.push(line);
+  assert.equal(lines[0], ": thinking\n\n");
+});
+
 async function read(events: any[]) {
   const out: any[] = [];
   async function* stream() { yield* events; }
-  for await (const line of chunks(stream())) if (!line.includes("[DONE]")) out.push(JSON.parse(line.slice(6)));
+  for await (const line of chunks(stream())) if (line.startsWith("data:") && !line.includes("[DONE]")) out.push(JSON.parse(line.slice(6)));
   return out;
 }
 const use = (index: number, id: string, name: string, parts: string[], whole = true) => [
@@ -80,7 +87,8 @@ test("a call that was cut, or left by a model that was replaced, isn't carried o
 });
 
 test("the model picked is used when its key is there; else, the first that can", () => {
-  assert.equal(pick("opus", () => true)?.model, "claude-opus-5-5");
+  assert.equal(pick("opus", () => true)?.model, "claude-opus-5-6");
+  assert.equal(pick("sonnet", () => true)?.model, "claude-sonnet-5-6");
   assert.equal(pick("opus", (s) => s === "openai")?.id, "luna");
   assert.equal(pick(null, (s) => s === "claude")?.id, "haiku");
   assert.equal(pick("nada", () => true)?.id, "luna");

@@ -85,9 +85,10 @@ struct AgentsTests {
     }
 
     @Test func readsAndPicksTheModel() throws {
-        let read = try #require(AgentModels(data: Data(#"{"models":[{"id":"luna","available":true},{"id":"opus","available":false},{"id":"later","available":true}],"picked":"luna"}"#.utf8)))
+        let read = try #require(AgentModels(data: Data(#"{"models":[{"id":"luna","available":true},{"id":"opus","name":"Claude Opus 9","available":false},{"id":"later","available":true}],"picked":"luna"}"#.utf8)))
         #expect(read.offered.map(\.model) == [.luna, .opus])
         #expect(read.offered.map(\.isAvailable) == [true, false])
+        #expect(read.offered.map(\.name) == ["GPT-6 Luna", "Claude Opus 9"])
         #expect(read.picked == .luna)
         let request = AgentModels.pick(.opus, .jotfolk, accessToken: "jwt", userID: "ABC")
         #expect(request.httpMethod == "PATCH")

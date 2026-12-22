@@ -15,7 +15,7 @@ final class AgentModelStore {
 
     func load() async {
         if AgentsStore.isSample {
-            models = AgentModels(offered: AgentModel.allCases.map { ($0, true) }, picked: models?.picked ?? .opus)
+            models = AgentModels(offered: AgentModel.allCases.map { AgentModels.Offer($0) }, picked: models?.picked ?? .opus)
             return
         }
         guard CloudAccount.shared.isSignedIn,
@@ -52,8 +52,8 @@ struct AgentSettings: View {
         SettingsPage("Agents", summary: "What Jot and your agents think with, the same for all of them.", ink: .peach, glyph: .users) {
             SettingsGroup("Model", footer: Text("It changes from their next message on. Your pages reach the maker of the model you pick only when Jot or an agent works with them.")) {
                 if let models = store.models {
-                    ForEach(models.offered, id: \.model) { offer in
-                        row(offer.model, isAvailable: offer.isAvailable, isPicked: models.picked == offer.model)
+                    ForEach(models.offered) { offer in
+                        row(offer, isPicked: models.picked == offer.model)
                     }
                 } else if store.isUnavailable {
                     SettingsRow(Text("Couldn't read the models"), subtitle: Text("Check your connection and open this again.")) { EmptyView() }
@@ -89,9 +89,9 @@ struct AgentSettings: View {
         } message: { Text(verbatim: store.failure ?? "") }
     }
 
-    private func row(_ model: AgentModel, isAvailable: Bool, isPicked: Bool) -> some View {
-        Button { Task { await store.pick(model) } } label: {
-            SettingsRow(Text(verbatim: model.name), subtitle: isAvailable ? Text(model.about) : Text("Not on the server yet")) {
+    private func row(_ offer: AgentModels.Offer, isPicked: Bool) -> some View {
+        Button { Task { await store.pick(offer.model) } } label: {
+            SettingsRow(Text(verbatim: offer.name), subtitle: offer.isAvailable ? Text(offer.model.about) : Text("Not on the server yet")) {
                 ZStack {
                     Circle().strokeBorder(Theme.line, lineWidth: 1.5).opacity(isPicked ? 0 : 1)
                     if isPicked {
@@ -104,8 +104,8 @@ struct AgentSettings: View {
             .contentShape(.rect)
         }
         .buttonStyle(.pressableRow)
-        .disabled(!isAvailable)
-        .opacity(isAvailable ? 1 : 0.45)
+        .disabled(!offer.isAvailable)
+        .opacity(offer.isAvailable ? 1 : 0.45)
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 

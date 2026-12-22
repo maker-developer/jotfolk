@@ -7,24 +7,38 @@ public enum AgentModel: String, CaseIterable, Identifiable, Sendable {
 
     public var id: String { rawValue }
 
-    /// Its maker's name for it.
+    /// Its maker's name for it, when the server doesn't say.
     public var name: String {
         switch self {
         case .luna: "GPT-6 Luna"
         case .haiku: "Claude Haiku 5.5"
-        case .sonnet: "Claude Sonnet 5.5"
-        case .opus: "Claude Opus 5.5"
+        case .sonnet: "Claude Sonnet 5.6"
+        case .opus: "Claude Opus 5.6"
         }
     }
 }
 
 public struct AgentModels: Equatable, Sendable {
-    /// The ones this version knows, in the server's order, and whether each can be used now.
-    public var offered: [(model: AgentModel, isAvailable: Bool)]
+    public struct Offer: Equatable, Identifiable, Sendable {
+        public var model: AgentModel
+        /// As the server names it, so a new version needs no new app.
+        public var name: String
+        public var isAvailable: Bool
+        public var id: AgentModel { model }
+
+        public init(_ model: AgentModel, name: String? = nil, isAvailable: Bool = true) {
+            self.model = model
+            self.name = name ?? model.name
+            self.isAvailable = isAvailable
+        }
+    }
+
+    /// The ones this version knows, in the server's order.
+    public var offered: [Offer]
     /// The one in use.
     public var picked: AgentModel?
 
-    public init(offered: [(model: AgentModel, isAvailable: Bool)], picked: AgentModel?) {
+    public init(offered: [Offer], picked: AgentModel?) {
         self.offered = offered
         self.picked = picked
     }
@@ -32,13 +46,9 @@ public struct AgentModels: Equatable, Sendable {
     public init?(data: Data) {
         guard let json = try? JSONValue(data: data), let models = json["models"]?.arrayValue else { return nil }
         offered = models.compactMap { row in
-            row["id"]?.stringValue.flatMap(AgentModel.init(rawValue:)).map { ($0, row["available"]?.boolValue ?? false) }
+            row["id"]?.stringValue.flatMap(AgentModel.init(rawValue:)).map { Offer($0, name: row["name"]?.stringValue, isAvailable: row["available"]?.boolValue ?? false) }
         }
         picked = json["picked"]?.stringValue.flatMap(AgentModel.init(rawValue:))
-    }
-
-    public static func == (a: AgentModels, b: AgentModels) -> Bool {
-        a.picked == b.picked && a.offered.map(\.model) == b.offered.map(\.model) && a.offered.map(\.isAvailable) == b.offered.map(\.isAvailable)
     }
 
     public static func fetch(_ config: CloudConfig, accessToken: String) -> URLRequest {
