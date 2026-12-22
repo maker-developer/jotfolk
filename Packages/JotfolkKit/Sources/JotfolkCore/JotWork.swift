@@ -186,7 +186,7 @@ public struct JotPlan: Codable, Hashable, Sendable {
     /// What goes back to the model: where it is, to keep it on track.
     public var response: JSONValue {
         guard let current else {
-            return ["ok": true, "note": "Every step is done. Check the result against the request, then answer in one to three short sentences."]
+            return ["ok": true, "note": "Every step is done. Check the result against the request, then answer: in the format they asked for, or else in one to three short sentences."]
         }
         let left = steps.filter { $0.status == .pending || $0.status == .doing }.count
         return [
@@ -239,6 +239,19 @@ public struct JotPlan: Codable, Hashable, Sendable {
             "required": ["steps"],
         ],
     ]
+}
+
+/// What the person's own words say about how to work.
+public enum JotRequest {
+    /// Long enough to be a job of its own, not a word on the one under way.
+    public static func isNewJob(_ text: String) -> Bool { text.count > 240 }
+
+    /// They asked to be left out of it until it's done: nothing is asked but what's destructive.
+    public static func saysNotToAsk(_ text: String) -> Bool {
+        let words = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        return ["no me pidas", "no me preguntes", "no preguntes", "sin preguntar", "sin pedirme", "no pares", "no te detengas", "hasta terminar",
+                "don't ask", "don\u{2019}t ask", "do not ask", "without asking", "don't stop", "don\u{2019}t stop", "do not stop"].contains { words.contains($0) }
+    }
 }
 
 /// The brakes on one answer, counted by the app, not by the model: how many tool calls it

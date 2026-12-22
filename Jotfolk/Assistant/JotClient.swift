@@ -40,12 +40,13 @@ nonisolated struct JotClient: Sendable {
 
     /// Streams one answer. Without tools the request carries none (a plain answer, like a
     /// conversation's name); `maxTokens` caps how long it can be.
-    func stream(system: String, contents: [JSONValue], tools: JSONValue, maxTokens: Int = 8192) -> AsyncThrowingStream<JSONValue, Error> {
+    func stream(system: String, contents: [JSONValue], tools: JSONValue, maxTokens: Int = 16_000) -> AsyncThrowingStream<JSONValue, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
                     #if DEBUG
                     if JotScript.isOn {
+                        if let last = contents.last, let data = try? last.data() { print("SCRIPT \(String(decoding: data, as: UTF8.self).prefix(330))") }
                         try await Task.sleep(for: .milliseconds(900))
                         for part in JotScript.next() {
                             // Words come a few at a time, as they do.

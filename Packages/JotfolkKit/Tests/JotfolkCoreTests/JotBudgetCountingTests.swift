@@ -67,6 +67,32 @@ struct JotBudgetCountingTests {
         #expect(plan.isSpent)
     }
 
+    @Test func knowsWhenItWasToldNotToAsk() {
+        #expect(JotRequest.saysNotToAsk("Trabaja de forma sostenida hasta terminar. No me pidas ayuda salvo que sea destructiva."))
+        #expect(JotRequest.saysNotToAsk("Hazlo sin preguntarme nada"))
+        #expect(JotRequest.saysNotToAsk("Please don’t ask, just do it"))
+        #expect(!JotRequest.saysNotToAsk("Hazme un plan de repaso para el examen"))
+        #expect(!JotRequest.isNewJob("continúa con la Operación Faro de Código"))
+        #expect(JotRequest.isNewJob(String(repeating: "Quiero una prueba. ", count: 20)))
+    }
+
+    /// What ran out of room half way is marked, never taken for a call with nothing in it.
+    @Test func aCallCutHalfWayIsMarked() throws {
+        func read(_ arguments: String, _ reason: String?) throws -> [JSONValue] {
+            var reader = ChatCompletions.Reader()
+            var parts = reader.read(["choices": [["delta": ["tool_calls": [["index": 0, "id": "a", "function": ["name": "write_file", "arguments": .string(arguments)]]]]]]])
+            if let reason { parts += reader.read(["choices": [["delta": [:], "finish_reason": .string(reason)]]]) }
+            return parts + reader.flush()
+        }
+        let cut = try read(#"{"path":"index.html","content":"<html"#, "length")
+        #expect(cut.compactMap { $0["functionCall"]?["args"]?[ChatCompletions.Reader.cutMark]?.boolValue } == [true])
+        #expect(cut.contains { $0["cut"]?.boolValue == true })
+        // The connection fell: no reason came at all.
+        #expect(try read(#"{"path":"a"#, nil).first?["functionCall"]?["args"]?[ChatCompletions.Reader.cutMark]?.boolValue == true)
+        let whole = try read("", "tool_calls")
+        #expect(whole.count == 1 && whole[0]["functionCall"]?["args"]?.objectValue?.isEmpty == true)
+    }
+
     @Test func theJobBudgetGrowsWithThePlanUpToACap() {
         #expect(JotPlan.jobSteps(for: 2) == JotPlan.jobSteps)
         #expect(JotPlan.jobSteps(for: 8) == 68)

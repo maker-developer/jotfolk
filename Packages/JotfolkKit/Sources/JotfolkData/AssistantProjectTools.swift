@@ -35,13 +35,15 @@ extension AssistantTools {
         ],
         [
             "name": "write_file",
-            "description": "Writes a file of a code project, whole: creates it (with any folders its path needs) or rewrites it in place. Give the complete file every time, never a fragment or a placeholder. Returns the app's check of the code. The person can undo it from its card.",
+            "description": "Writes a file of a code project, whole: creates it (with any folders its path needs) or rewrites it in place. Give the complete file, never a placeholder. A long one (over 150 lines) goes in pieces, in order: the first as usual, each next one with append true, and all but the last with more true. Returns the app's check of the code. The person can undo it from its card.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "project": ["type": "string", "description": "Project page id; omit for this job's project or the open page's. An empty page works: write_file makes it a project."],
                     "path": ["type": "string", "description": "The file's path, like Sources/Model.swift or README.md."],
                     "content": ["type": "string", "description": "The whole file. Markdown files become formatted blocks; code stays as written."],
+                    "append": ["type": "boolean", "description": "Adds content at the end of the file instead of replacing it."],
+                    "more": ["type": "boolean", "description": "There are more pieces of this file to come."],
                 ],
                 "required": ["path", "content"],
             ],
@@ -66,7 +68,7 @@ extension AssistantTools {
     }
 
     /// The file a write_file call targets, when it exists already.
-    func existingFile(_ args: JSONValue) -> Page? {
+    public func existingFile(_ args: JSONValue) -> Page? {
         guard let root = resolveProject(args), let path = args["path"]?.stringValue else { return nil }
         return repository.page(atPath: path, in: root)
     }
@@ -133,6 +135,16 @@ extension AssistantTools {
     }
 
     func writeFile(_ args: JSONValue) -> Outcome {
+        var outcome = writePiece(args)
+        // Half a file can have every bracket closed: it isn't done until its last piece.
+        if args["more"]?.boolValue == true, case .object(var response) = outcome.response, response["error"] == nil {
+            response["check"] = ["complete": false, "verdict": "One piece of more: write the next one with append true."]
+            outcome.response = .object(response)
+        }
+        return outcome
+    }
+
+    private func writePiece(_ args: JSONValue) -> Outcome {
         guard let root = resolveProject(args) else { return noProject }
         let path = args["path"]?.stringValue ?? ""
         guard let parts = ProjectPath.components(path), !parts.isEmpty else {
@@ -145,8 +157,13 @@ extension AssistantTools {
         if let refusal = looseFileRefusal(args, root: root, parts: parts) {
             return Outcome(response: ["error": .string(refusal)])
         }
-        // A file that exists is rewritten in place, as one edit with Undo.
+        // A file that exists is rewritten in place, as one edit with Undo; or gets its next piece.
         if let page = repository.page(atPath: path, in: root), repository.liveChildrenCount(page) == 0 {
+            var content = content
+            if args["append"]?.boolValue == true {
+                let before = repository.text(ofFile: page)
+                content = before + (before.isEmpty || before.hasSuffix("\n") ? "" : "\n") + content
+            }
             var edited = editing(["page": .string(page.uuid.uuidString)]) { page in
                 repository.setText(ofFile: page, content)
                 return ["path": .string(path), "lines": .number(Double(ProjectIndex.lineCount(content)))]

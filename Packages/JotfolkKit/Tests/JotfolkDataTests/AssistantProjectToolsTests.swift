@@ -58,6 +58,20 @@ struct AssistantProjectToolsTests {
         #expect(repository.text(ofFile: page).contains("argparse"))
     }
 
+    /// A long file comes in pieces, each one after the last, and undoing takes back only its own.
+    @Test func aFileIsWrittenInPieces() throws {
+        let root = repository.createPage(title: "Atlas")
+        let tools = tools(project: root)
+        _ = tools.run("write_file", ["path": "app.js", "content": "const a = 1;"])
+        let middle = tools.run("write_file", ["path": "app.js", "content": "const b = 2;", "append": true, "more": true])
+        #expect(middle.response["check"]?["complete"]?.boolValue == false)
+        let last = tools.run("write_file", ["path": "app.js", "content": "const c = 3;", "append": true])
+        let page = try #require(repository.page(atPath: "app.js", in: root))
+        #expect(repository.text(ofFile: page) == "const a = 1;\nconst b = 2;\nconst c = 3;")
+        #expect(last.response["lines"]?.intValue == 3)
+        #expect(root.visibleChildren.count == 1)
+    }
+
     @Test func aBrokenFileIsReportedNotJudgedByEye() {
         let root = repository.createPage(title: "App")
         let outcome = tools(project: root).run("write_file", ["path": "App.swift", "content": "struct App {\n    func run() {\n"])

@@ -77,7 +77,7 @@ test("an answer with thinking, words and calls comes out as the app reads it", a
 
 test("a call that was cut, or left by a model that was replaced, isn't carried out", async () => {
   const cut = await read([start, ...use(0, "t1", "read_page", ["{}"]), ...use(1, "t2", "write_page", ['{"te'], false), ...end("max_tokens")]);
-  assert.deepEqual(cut.flatMap((c) => c.choices[0]?.delta.tool_calls ?? []).map((c: any) => c.id), ["t1"]);
+  assert.deepEqual(cut.flatMap((c) => c.choices[0]?.delta.tool_calls ?? []).map((c: any) => [c.id, c.function.arguments]), [["t1", "{}"], ["t2", '{"__cut":true}']]);
   const replaced = await read([start, ...use(0, "old", "trash_page", ["{}"]), { type: "content_block_start", index: 1, content_block: { type: "fallback" } },
     ...use(2, "new", "read_page", ["{}"]), ...end("tool_use")]);
   assert.deepEqual(replaced.flatMap((c) => c.choices[0]?.delta.tool_calls ?? []).map((c: any) => c.id), ["new"]);

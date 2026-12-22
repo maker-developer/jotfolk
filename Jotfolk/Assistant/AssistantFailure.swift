@@ -44,6 +44,9 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
         return next.formatted(date: .omitted, time: .shortened)
     }
 
+    /// A bad moment of the network or the service: worth trying again.
+    var isPassing: Bool { self == .offline || self == .unavailable || self == .empty }
+
     /// True when the model refused the thinking settings (some models can't think).
     var isAboutThinking: Bool {
         guard case .server(let message) = self else { return false }

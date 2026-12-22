@@ -24,7 +24,8 @@ import { answer, claudeRequest } from "./claude.ts";
 import { MANUAL } from "../_shared/manual.ts";
 
 const MAX_BODY_BYTES = 2_000_000;
-const MAX_OUTPUT_TOKENS = 8192;
+/// Room for a file or a long page in one go; the app asks for less when it needs less.
+const MAX_OUTPUT_TOKENS = 16_000;
 const ALLOWED_FIELDS = new Set(["messages", "tools", "tool_choice", "max_tokens"]);
 // Also read, never sent on: jot_thoughts, jot_manual.
 

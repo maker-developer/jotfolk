@@ -166,7 +166,8 @@ export async function* chunks(stream: AsyncIterable<any>): AsyncGenerator<string
     }
   }
   // Declined, or cut before a call was whole: a call half written is never carried out.
-  const ready = stop === "refusal" ? [] : calls.filter((call, index) => call.whole && !(stop === "max_tokens" && index === calls.length - 1));
+  // One cut by its length goes marked, so the app says so to the model instead of doing nothing.
+  const ready = stop === "refusal" ? [] : calls.map((call, index) => call.whole && !(stop === "max_tokens" && index === calls.length - 1) ? call : { ...call, json: '{"__cut":true}' });
   if (stop === "refusal" && !said) yield delta({ content: "No puedo ayudarte con eso. Prueba a pedírmelo de otra forma." });
   if (ready.length) {
     yield delta({ tool_calls: ready.map((call, index) => ({ index, id: call.id, type: "function", function: { name: call.name, arguments: call.json || "{}" } })) });

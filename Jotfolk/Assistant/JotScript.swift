@@ -26,6 +26,7 @@ enum JotScript {
         case "read": "¿Qué me queda esta semana?"
         case "write": "Apúntame tres ideas para el lanzamiento"
         case "ask": "Hazme un plan de repaso"
+        case "long": "Quiero que me hagas una web pequeña llamada Atlas dentro de la carpeta Trabajo, con su index.html y sus estilos, y tres tareas para pulirla. Trabaja hasta terminar y no me preguntes nada: decide tú lo que falte, reintenta lo que falle y al final dime qué hiciste, qué comprobaste y qué quedó sin hacer, contando los archivos y las tareas de verdad."
         case "preview": "Ábreme la vista previa de Acuarela"
         case "home": "Ponme en Inicio una cuenta atrás para el examen"
         default: "Quiero lanzar una marca de ropa en marzo"
@@ -60,6 +61,19 @@ enum JotScript {
         case "ask": [
             [call("ask_choice", ["question": "¿Para qué examen es?", "options": ["Fisiología", "Anatomía", "Los dos"], "recommended": "Fisiología"])],
             [["text": "Perfecto."]],
+        ]
+        case "long": [
+            [call("update_plan", ["steps": [["text": "Crear la web"], ["text": "Crear las tareas"]]])],
+            [call("ask_choice", ["question": "¿Qué día empiezo?", "options": ["Hoy", "Mañana"]])],
+            [call("create_page", ["title": "Atlas", "blocks": [["type": "paragraph", "text": "La web."]]])],
+            [call("write_file", ["__cut": true]), ["cut": true]],
+            [call("write_file", ["project": "Atlas", "path": "index.html", "content": "<!doctype html>\n<h1>Atlas</h1>"])],
+            [call("write_file", ["project": "Atlas", "path": "index.html", "content": "<p>Segunda parte</p>", "append": true])],
+            [call("create_task", ["text": "Pulir el móvil", "due": day(1)])],
+            [call("update_plan", ["steps": [["text": "Crear la web", "status": "done"], ["text": "Crear las tareas", "status": "done"]]])],
+            [["text": "Listo, creo."]],
+            [call("read_file", ["project": "Atlas", "path": "index.html"])],
+            [["text": "HECHO: la web y una tarea. NO PUDE: las otras dos."]],
         ]
         case "preview": [
             [call("press_button", ["button": "Vista previa", "page": "Acuarela"])],

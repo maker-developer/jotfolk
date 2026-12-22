@@ -73,6 +73,9 @@ public enum ChatCompletions {
 
         public init() {}
 
+        /// In the arguments of a call that didn't arrive whole: it's never carried out.
+        public static let cutMark = "__cut"
+
         /// The parts in one chunk (`data:` payload already parsed).
         public mutating func read(_ chunk: JSONValue) -> [JSONValue] {
             var parts: [JSONValue] = []
@@ -123,8 +126,9 @@ public enum ChatCompletions {
                     calls[index] = current
                     sawContent = true
                 }
-                if choice["finish_reason"]?.stringValue != nil {
+                if let reason = choice["finish_reason"]?.stringValue {
                     parts += flush()
+                    if reason == "length" { parts.append(["cut": true]) }
                 }
             }
             return parts
@@ -151,7 +155,8 @@ public enum ChatCompletions {
             if !blocks.isEmpty { parts.append(["reasoningDetails": .array(blocks)]) }
             return parts + order.compactMap { index -> JSONValue? in
                 guard let call = calls[index], !call.name.isEmpty else { return nil }
-                let args = (try? JSONValue(data: Data(call.arguments.utf8))) ?? [:]
+                // Half a call (it ran out of room, or the connection fell) isn't one with nothing in it.
+                let args = call.arguments.isEmpty ? [:] : (try? JSONValue(data: Data(call.arguments.utf8))) ?? [Self.cutMark: true]
                 let id = call.id.isEmpty ? "call_\(index)" : call.id
                 return ["functionCall": ["id": .string(id), "name": .string(call.name), "args": args]]
             }

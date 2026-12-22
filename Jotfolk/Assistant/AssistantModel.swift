@@ -779,6 +779,9 @@ final class AssistantModel {
             // A finished plan ends with its answer; one with steps left carries on, so "continue"
             // picks the job up where it stopped.
             if activePlan?.plan.isFinished ?? false { activePlan = nil }
+            // A request of its own is a new job, with its own plan and all its room; "ok" and
+            // "go on" are the one under way.
+            if case .question(let text) = start, JotRequest.isNewJob(text) { activePlan = nil }
             // A job whose budget ran out gets more room once when the person writes again;
             // after that it ends, so a loop can't keep going on their pushes.
             if var job = activePlan, job.plan.isSpent {
@@ -831,6 +834,10 @@ final class AssistantModel {
         var budget = JotBudget()
         // How many times the model tried to end with steps of its plan still to do.
         var unfinishedNudges = 0
+        // Whether what was made was held against the request before ending, and how many times an
+        // answer went on after being cut.
+        var hasChecked = false
+        var longNudges = 0
         // What check_web found, by the call's place in the turn, ready before the calls resolve.
         var webChecks: [Int: JSONValue] = [:]
         // What search_web and create_image brought back, the same way.
@@ -841,6 +848,11 @@ final class AssistantModel {
             change(&job.plan)
             activePlan = job
             if let at = messages.firstIndex(where: { $0.id == job.messageID }) { messages[at].plan = job.plan }
+        }
+        /// The person's words that this work answers: the job's, not the last thing they said.
+        func request() -> String {
+            let until = activePlan.flatMap { job in messages.firstIndex { $0.id == job.messageID } } ?? messages.endIndex
+            return messages[..<until].last { $0.role == .person && !$0.isAnswer && !$0.text.isEmpty }?.text ?? ""
         }
         func jobIsSpent() -> Bool { activePlan?.plan.isSpent ?? false }
         func makeTools() -> AssistantTools {
@@ -908,7 +920,9 @@ final class AssistantModel {
                 }
                 // A piece the app checked complete isn't written again: that rewrite loop is
                 // what this stops. Small fixes with edit_block stay possible.
-                if Self.rewritingTools.contains(name), let page = targetPage, plan.isVerified(page.uuid) {
+                if Self.rewritingTools.contains(name), args["append"]?.boolValue != true,
+                   // A file is its own piece: that its project's page is done doesn't close the project.
+                   let page = name == "write_file" ? tools.existingFile(args) : targetPage, plan.isVerified(page.uuid) {
                     let next = plan.current.map { " Next: \($0.text)." } ?? ""
                     return refuse("“\(page.title)” is already written and was checked complete in this job: don't write it again.\(next) To fix one specific thing in it, use edit_block.")
                 }
@@ -1054,6 +1068,16 @@ final class AssistantModel {
                 var call = turn.calls[index]
                 let name = call["name"]?.stringValue ?? ""
                 var args = call["args"] ?? [:]
+                if args[ChatCompletions.Reader.cutMark] != nil {
+                    turn.results[index] = Self.result(of: call, ["error": "This call was too long and was cut before its end, so nothing was done. Do it in pieces: for a file, write_file with its first 150 lines and then write_file with append true for each next piece; for a page, fewer blocks at a time."])
+                    if let stepID = steps[index] { update { message in if let step = message.steps.firstIndex(where: { $0.id == stepID }) { message.steps[step].isDone = true } } }
+                    continue
+                }
+                // Left to it, or with the work under way, it decides: stopping to ask is the last thing they want.
+                if AssistantQuestion.isQuestionTool(name), JotRequest.saysNotToAsk(request()) || (activePlan != nil && !workChanges(reply: replyID).isEmpty) {
+                    turn.results[index] = Self.result(of: call, ["error": "Don't ask: they left this to you. Decide it as a sensible person would (a date: from tomorrow on; an hour: 09:00; two options: the one you'd recommend), keep it for your report, and go on now."])
+                    continue
+                }
                 if AssistantQuestion.isQuestionTool(name) {
                     if let question = AssistantQuestion(tool: name, args: args) {
                         turn.waiting = index
@@ -1171,7 +1195,9 @@ final class AssistantModel {
                         turn.calls[index] = call
                     }
                 }
-                if let permission = tools.permission(for: name, args, alwaysAllowed: alwaysAllowed) {
+                // Told to work without asking, only what destroys or others see still asks.
+                if let permission = tools.permission(for: name, args, alwaysAllowed: alwaysAllowed),
+                   !(permission.canAlwaysAllow && JotRequest.saysNotToAsk(request())) {
                     turn.waiting = index
                     turn.request = .permission(permission)
                     return false
@@ -1314,6 +1340,9 @@ final class AssistantModel {
                     system += "\n\nWhat this work has made so far, as the app counted it in the notes just now (go by this, never by memory, when you say what is done):\n"
                         + made.lines.prefix(40).map { "- " + $0 }.joined(separator: "\n")
                 }
+                if activePlan != nil {
+                    system += "\n\nTHE REQUEST THIS JOB ANSWERS, in their words (go by it, never by memory):\n" + String(request().prefix(9000))
+                }
                 if languageRetried { system += "\n\n" + Self.languageReminder }
                 if isLastWord {
                     if let plan = activePlan?.plan, plan.isSpent {
@@ -1339,6 +1368,8 @@ final class AssistantModel {
                 var callCount = 0
                 // Set when the answer loops, runs on or changes script: the stream stops there.
                 var runaway = RunawayGuard.Verdict.fine
+                // It ran out of room before its end.
+                var wasLong = false
                 func handle(_ part: JSONValue, showThoughts: Bool) {
                     if let usage = TokenUsage(part: part) {
                         update { message in message.usage = (message.usage ?? .zero) + usage }
@@ -1347,6 +1378,7 @@ final class AssistantModel {
                         updatePlan { $0.spend(tokens: new, total: usage.total) }
                         return
                     }
+                    if part["cut"]?.boolValue == true { wasLong = true; return }
                     turn.add(part)
                     if part["thought"]?.boolValue == true {
                         guard showThoughts else { return }
@@ -1377,32 +1409,48 @@ final class AssistantModel {
                         update { message in message.text = live }
                     }
                 }
-                do {
-                    for try await part in client.stream(system: system, contents: history, tools: offered) {
-                        handle(part, showThoughts: true)
-                        // Leaving the loop cancels the request.
-                        if runaway != .fine { break }
-                    }
-                } catch AssistantFailure.allowanceUsed where turn.parts.isEmpty {
-                    // Provisional, for development: a developer account starts today's count
-                    // again and the question goes on, so the limit never stops the work. For
-                    // anyone else the reset is refused and the limit shows as before.
+                // Long work outlives a bad moment of the network: the round is asked for again.
+                for attempt in 0... {
                     do {
-                        try await CloudAccount.shared.resetJotUsage()
-                    } catch {
-                        throw AssistantFailure.allowanceUsed
-                    }
-                    for try await part in client.stream(system: system, contents: history, tools: offered) {
-                        handle(part, showThoughts: client.includeThoughts)
-                        if runaway != .fine { break }
-                    }
-                } catch let failure as AssistantFailure where failure.isAboutThinking && client.includeThoughts && turn.parts.isEmpty {
-                    // This model can't share its thinking: ask again without it.
-                    noThoughts = true
-                    client.includeThoughts = false
-                    for try await part in client.stream(system: system, contents: history, tools: offered) {
-                        handle(part, showThoughts: false)
-                        if runaway != .fine { break }
+                        do {
+                            for try await part in client.stream(system: system, contents: history, tools: offered) {
+                                handle(part, showThoughts: true)
+                                // Leaving the loop cancels the request.
+                                if runaway != .fine { break }
+                            }
+                        } catch AssistantFailure.allowanceUsed where turn.parts.isEmpty {
+                            // Provisional, for development: a developer account starts today's count
+                            // again and the question goes on, so the limit never stops the work. For
+                            // anyone else the reset is refused and the limit shows as before.
+                            do {
+                                try await CloudAccount.shared.resetJotUsage()
+                            } catch {
+                                throw AssistantFailure.allowanceUsed
+                            }
+                            for try await part in client.stream(system: system, contents: history, tools: offered) {
+                                handle(part, showThoughts: client.includeThoughts)
+                                if runaway != .fine { break }
+                            }
+                        } catch let failure as AssistantFailure where failure.isAboutThinking && client.includeThoughts && turn.parts.isEmpty {
+                            // This model can't share its thinking: ask again without it.
+                            noThoughts = true
+                            client.includeThoughts = false
+                            for try await part in client.stream(system: system, contents: history, tools: offered) {
+                                handle(part, showThoughts: false)
+                                if runaway != .fine { break }
+                            }
+                        }
+                        break
+                    } catch let failure as AssistantFailure where failure.isPassing && attempt < (round == 0 ? 1 : 4) && !Task.isCancelled {
+                        turn = StreamedTurn()
+                        thoughts = ""
+                        callSteps = [:]
+                        callCount = 0
+                        isWriting = false
+                        wasLong = false
+                        let soFar = spoken
+                        update { message in message.text = soFar }
+                        try await Task.sleep(for: .seconds([2, 5, 12, 25][attempt]))
                     }
                 }
                 try Task.checkCancellation()
@@ -1442,6 +1490,19 @@ final class AssistantModel {
                 if calls.isEmpty, !isLastWord, let plan = activePlan?.plan, !plan.isFinished, unfinishedNudges < 4 {
                     unfinishedNudges += 1
                     appendUser([["text": .string("[Jotfolk] Not finished: your plan still has steps to do: \(plan.pendingList). Do the next one now with the tools, or mark a step skipped with update_plan and say why.")]])
+                    continue
+                }
+                if calls.isEmpty, wasLong, !isLastWord, longNudges < 6 {
+                    longNudges += 1
+                    appendUser([["text": .string("[Jotfolk] That was cut for its length. Go on from where it was cut, without repeating it; long content goes in pieces, with the tools.")]])
+                    continue
+                }
+                // A long job is held against the request once before it's called done: what was
+                // marked isn't always what was made.
+                if calls.isEmpty, !isLastWord, !hasChecked, activePlan != nil, request().count > 300, !workChanges(reply: replyID).isEmpty {
+                    hasChecked = true
+                    spoken = ""
+                    appendUser([["text": .string("[Jotfolk] Before you end, go through THE REQUEST point by point. For each thing it asks for, look at what exists now with the tools (read_page, project_tree, list_tasks, read_home…), not at what you remember or marked done, and count what has a number. What's missing or doesn't match, do it now, and correct any page that says otherwise. Then give the whole report, in the format they asked for.")]])
                     continue
                 }
                 // At the last word, a question or a quiz still goes ahead; any other call is dropped.
@@ -1723,7 +1784,8 @@ final class AssistantModel {
     /// What still goes ahead once the budget is spent: a question or a quiz. They wait for the
     /// person and cost no step, so a job doesn't end on a quiz it was asked for.
     private static func isLastWordTool(_ name: String) -> Bool {
-        AssistantQuestion.isQuestionTool(name) || name == StudyQuiz.tool
+        // Not a question: with only that left, a model asks for the sake of it.
+        name == StudyQuiz.tool
     }
 
     #if DEBUG
@@ -1882,6 +1944,7 @@ final class AssistantModel {
     steps in order, then do them one by one. Mark each step done (or skipped, with a reason) \
     with update_plan as you finish it, and keep going until every step is done. Don't make a \
     plan for small requests.
+    - A step is done when a tool's result shows it, never because you said it: don't mark it before. Things to build (files, to-dos, widgets) come before writing about them.
     - Stay on the goal and the plan: don't drift into other topics, don't shrink the job, and \
     keep the same depth and quality in the last step as in the first. If you learn something \
     that changes the plan, update it with update_plan instead of quietly doing something else.
