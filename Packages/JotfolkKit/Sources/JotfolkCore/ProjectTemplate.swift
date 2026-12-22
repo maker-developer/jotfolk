@@ -253,11 +253,9 @@ public enum ProjectTemplate: String, Sendable, CaseIterable, Identifiable {
 
                 import argparse
 
-
                 def greet(name: str, times: int = 1) -> list[str]:
                     \"\"\"Devuelve el saludo, repetido las veces pedidas.\"\"\"
                     return [f"Hola, {name}" for _ in range(max(1, times))]
-
 
                 def main() -> None:
                     parser = argparse.ArgumentParser(description="\(Self.pythonString(title))")
@@ -266,7 +264,6 @@ public enum ProjectTemplate: String, Sendable, CaseIterable, Identifiable {
                     args = parser.parse_args()
                     for line in greet(args.name, args.times):
                         print(line)
-
 
                 if __name__ == "__main__":
                     main()
@@ -277,14 +274,12 @@ public enum ProjectTemplate: String, Sendable, CaseIterable, Identifiable {
 
                 from main import greet
 
-
                 class GreetTests(unittest.TestCase):
                     def test_greets_once_by_default(self):
                         self.assertEqual(greet("Lucía"), ["Hola, Lucía"])
 
                     def test_repeats(self):
                         self.assertEqual(len(greet("Lucía", 3)), 3)
-
 
                 if __name__ == "__main__":
                     unittest.main()
@@ -314,14 +309,6 @@ public enum ProjectTemplate: String, Sendable, CaseIterable, Identifiable {
         var name = words.joined()
         if name.first?.isNumber == true { name = "App" + name }
         return name.isEmpty ? "MyApp" : name
-    }
-
-    /// A Python module name: "Mi script" → "mi_script".
-    static func moduleName(_ title: String) -> String {
-        let folded = title.folding(options: [.diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX")).lowercased()
-        let words = folded.split { !$0.isLetter && !$0.isNumber }.map { String($0.unicodeScalars.filter(\.isASCII).map(Character.init)) }.filter { !$0.isEmpty }
-        let name = words.joined(separator: "_")
-        return name.isEmpty || name.first!.isNumber ? "app_" + name : name
     }
 
     static func swiftString(_ text: String) -> String {

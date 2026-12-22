@@ -6,7 +6,7 @@ import UIKit
 
 /// The code itself: numbered lines that wrap under their own indentation, colored as they're
 /// written, with pieces that fold away.
-final class CodeTextView: UITextView, UITextViewDelegate, @preconcurrency NSLayoutManagerDelegate, @preconcurrency NSTextStorageDelegate {
+final class CodeTextView: UITextView, UITextViewDelegate, NSLayoutManagerDelegate, NSTextStorageDelegate {
     private let model: CodeModel
     private let storage = NSTextStorage()
     private let gutter = CodeGutter()

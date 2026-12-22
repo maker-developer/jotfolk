@@ -248,7 +248,7 @@ enum ImageData {
     }
 
     static func prepared(_ data: Data) -> Data? {
-        UIImage(data: data).flatMap(prepared)
+        UIImage(data: data).flatMap { prepared($0) }
     }
 
     static func decode(_ data: Data?) async -> Image? {

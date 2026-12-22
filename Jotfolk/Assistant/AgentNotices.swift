@@ -13,7 +13,7 @@ enum AgentNotices {
     /// The background refresh, as Info.plist permits it.
     static let taskID = "com.jotfolk.app.agents"
     /// The agent a notice opens.
-    static let agentKey = "jotfolk.agent"
+    nonisolated static let agentKey = "jotfolk.agent"
     private static let toldKey = "account.agentsToldUntil"
 
     private static var defaults: UserDefaults { AccountSpaces.shared.current?.defaults ?? .standard }

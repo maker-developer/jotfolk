@@ -13,7 +13,6 @@ enum CalendarRowMetrics {
     /// The column on the left, for a checkbox or a database's icon, as wide as the icons in
     /// Pages so the words of every row start on the same line.
     static let lead: CGFloat = 30
-    static let insets = EdgeInsets(top: Theme.Space.s, leading: Theme.Space.m + Theme.Space.xxs, bottom: Theme.Space.s, trailing: Theme.Space.l)
 
     /// A small line drawing beside a row's secondary text (a bell, the repeat, a person), at the
     /// controls' line, in the text's own color.

@@ -1,26 +1,17 @@
 # Jotfolk
 
-Native notes and productivity app for iPhone, iPad and Mac: typed blocks and Apple Pencil
-handwriting on the same page, databases with views, study and work templates.
-From the makers of Glyphfolk.
+A native notes and productivity app for iPhone and iPad: pages of typed blocks and Apple Pencil
+handwriting, databases, spreadsheets, whiteboards, code, a calendar, widgets, and Jot, an agent
+that does the work in the app itself, where you see it. From the makers of Glyphfolk.
 
-- Product and technical plan: [`docs/PLAN.md`](docs/PLAN.md) (Spanish)
-- Brand identity: [`docs/BRAND.md`](docs/BRAND.md), visual board in [`brand/identity.html`](brand/identity.html)
-
-## Requirements
-
-- Xcode 26 or later (developed with Xcode 27.2)
-- iOS / iPadOS / macOS 26 or later
+- How it's built and how to work on it: [`docs/HANDOFF.md`](docs/HANDOFF.md)
+- The server (Supabase): [`supabase/README.md`](supabase/README.md) · The web (Cloudflare): [`web/README.md`](web/README.md)
+- Brand: [`docs/BRAND.md`](docs/BRAND.md) and [`brand/identity.html`](brand/identity.html)
 
 ## Run
 
-1. Open `Jotfolk.xcodeproj`.
-2. Pick the **Jotfolk** scheme and an iPhone or iPad simulator, or **My Mac**.
-3. Run (⌘R). The scheme launches the app in Spanish; change *App Language* in the scheme to try English.
-
-No Apple Developer team is needed for the simulator or the Mac. iCloud sync will need one.
-
-From the command line:
+Xcode 27 or later; iOS and iPadOS 26 or later. Open `Jotfolk.xcodeproj`, pick the **Jotfolk**
+scheme and a simulator, and run. The scheme launches in Spanish; the app is in Spanish and English.
 
 ```sh
 xcodebuild -project Jotfolk.xcodeproj -scheme Jotfolk -destination 'platform=iOS Simulator,name=iPhone 18 Pro' build
@@ -29,27 +20,28 @@ xcodebuild -project Jotfolk.xcodeproj -scheme Jotfolk -destination 'platform=iOS
 ## Layout
 
 ```
-Jotfolk/                    App target (SwiftUI): app entry, sidebar, home, page, trash
-  Resources/                Asset catalog (app icon, accent color) and String Catalog (en, es)
+Jotfolk/                     The app (SwiftUI). A synchronized folder: new files join the target.
+  App/                       Start, accounts, sync, the agents' stage, sounds, reminders
+  Assistant/                 Jot and the agents: threads, tools, what they show
+  Home/  Library/            Home and its widgets; Projects, Calendar, Account, Settings
+  Page/  Database/           Pages, blocks, sheets, boards, code; databases and their views
+  Resources/                 Icon, colors, sounds, texts (en, es), Python for code notes
 Packages/JotfolkKit/
-  Sources/JotfolkCore/      Pure Swift: fractional ordering keys, model kinds
-  Sources/JotfolkData/      SwiftData schema (CloudKit-ready), repositories, welcome content
-  Sources/JotfolkDesign/    Design tokens and Glyphfolk icons
-  Tests/                    Swift Testing suites
-brand/                      Logo, app icons, identity board, Glyphfolk icon subset
-scripts/                    Asset generators
+  Sources/JotfolkCore/       Pure Swift: rules, formats, parsing. No Apple frameworks
+  Sources/JotfolkData/       SwiftData schema, repositories, sync engine, the agents' tools
+  Sources/JotfolkDesign/     Colors, type, motion, Glyphfolk icons, the agents' cursors
+  Tests/                     Swift Testing
+supabase/                    Database migrations and edge functions
+web/                         Published pages, public forms and the MCP server
+brand/  scripts/  assets/    Icons and sounds, and what generates them
 ```
-
-The app target uses a synchronized folder: new files under `Jotfolk/` join the target automatically.
 
 ## Tests
 
 ```sh
-cd Packages/JotfolkKit
-xcodebuild test -scheme JotfolkKit-Package -destination 'platform=macOS'
+swift test --package-path Packages/JotfolkKit
+node --test supabase/functions/agents/*.test.ts supabase/functions/jot/*.test.ts web/test/*.test.mjs
 ```
-
-## Icons
 
 App icons are Glyphfolk outline icons (24 × 24, 1.5 pt stroke). To add one, put its name and SVG
 markup in `brand/glyphfolk/subset.json` and run `python3 scripts/generate_glyphs.py`.

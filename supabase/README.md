@@ -12,13 +12,12 @@ entrada. Las páginas se guardan en el dispositivo.
 | Auth: Google y GitHub | La otra forma de entrar: la hoja de inicio de sesión del sistema, con PKCE. Vuelve a la app por `jotfolk://auth-callback`. |
 | Función `delete-account` | Borra la cuenta de quien la llama (pide `{"confirm":"delete"}`): el usuario de Auth y, en cascada, todo lo suyo. Los archivos de Storage se vacían antes (lista `USER_BUCKETS`). |
 | `plans` | Planes y su margen diario de Jot en tokens: gratis 300 000, plus 3 000 000 (invitado 100 000 ya no se usa). Se cambian aquí sin publicar la app. |
-| `profiles` | Un perfil por cuenta (se crea solo). La app solo puede cambiar el nombre; el plan, solo el servidor. |
+| `profiles` | Un perfil por cuenta (se crea solo). La app solo puede cambiar el nombre y el modelo de IA; el plan, solo el servidor. |
 | `jot_usage` | Tokens usados por persona y día (UTC). Solo lo escribe la función `jot`. |
 | `my_jot_allowance()` | Lo que le queda hoy a quien pregunta (lo usa Ajustes de Jot). |
 | `sync_records` | La sincronización: cada cosa sincronizada (página, bloque, lienzo, base de datos, conversación de Jot…) es una fila con sus campos en JSON. Cada persona solo lee las suyas; nadie escribe directamente. |
-| `sync_push(records, device)` | La única forma de escribir en `sync_records`: guarda un lote (máx. 500) y gana el cambio más reciente, registro a registro (`modified_at`). Un bloqueo por persona hace que `seq` siga el orden real, así ningún dispositivo se salta cambios al pedir "lo que vino después de `seq`". |
-| `sync_push_v2(records, device)` | La que usa la app ahora. Cada cambio lleva la versión en la que se hizo (`base`); si otro dispositivo cambió ese registro entretanto, en vez de guardarlo responde con la versión del servidor y la app mezcla las dos (campo a campo, el texto palabra a palabra) y la vuelve a enviar. Lo borrado sigue borrado. Sin `base`, gana el más reciente, como antes. `sync_push` sigue para versiones viejas de la app. |
-| Canal en vivo `user:<id>` | Canal privado de Realtime por cuenta: solo sus dispositivos entran (políticas en `realtime.messages`). `sync_push` y `sync_push_v2` avisan por él (`changed`) al guardar cambios, y cada dispositivo comparte qué página tiene abierta (presencia, no se guarda). |
+| `sync_push_v3(records, device, share)` | La única forma de escribir en `sync_records` (lotes de hasta 500). Cada cambio lleva la versión en la que se hizo (`base`); si otro dispositivo cambió ese registro entretanto, en vez de guardarlo responde con la versión del servidor y la app mezcla las dos (campo a campo, el texto palabra a palabra) y la vuelve a enviar. Lo borrado sigue borrado. Un bloqueo por persona hace que `seq` siga el orden real, así ningún dispositivo se salta cambios. |
+| Canal en vivo `user:<id>` | Canal privado de Realtime por cuenta: solo sus dispositivos entran (políticas en `realtime.messages`). `sync_push_v3` avisa por él (`changed`) al guardar cambios, y cada dispositivo comparte qué página tiene abierta (presencia, no se guarda). |
 | Storage `user-files` | Archivos sincronizados (dibujos, imágenes, PDF), privados, en la carpeta de cada persona y con su SHA-256 por nombre. Máx. 50 MB por archivo. |
 | Función `jot` | Jot habla con la IA a través de aquí (formato Chat Completions): la clave del servicio vive solo en el servidor, se comprueba la sesión y el margen diario, y la respuesta llega en streaming tal cual. El servicio se elige con los secretos, sin publicar la app. |
 
@@ -36,19 +35,16 @@ nunca salen del servidor. La clave *publishable* que lleva la app es pública a 
    Si una persona entra con Google o GitHub usando el mismo correo verificado que ya usó con
    el código, Supabase lo une a la misma cuenta (los mismos datos). Con otro correo, es otra
    cuenta.
-1. **Authentication › Sign In / Providers › Anonymous sign-ins:** ya no hace falta (la app no
-   crea invitados). Se puede desactivar.
+1. **Authentication › Sign In / Providers › Anonymous sign-ins:** desactivado. La app no crea
+   invitados, y una sesión sin cuenta no debe poder gastar la IA de la plataforma.
 2. **Authentication › Email Templates:** en **Magic Link** y **Confirm signup**, poner el código
    `{{ .Token }}` en el correo (así llega un código y no un enlace).
    El largo del código es **Email OTP Length** (en Authentication › Sign In / Providers › Email):
    ahora 8. La app entra sola al teclear ese número de cifras (`CloudConfig.emailCodeLength`) y
    acepta cualquier largo de 6 a 10 con el botón, así que cambiarlo no deja a nadie fuera.
-3. **Edge Functions › Secrets:** el servicio de IA de Jot es **OpenAI**, con la misma clave
-   que usan los agentes:
-   - `OPENAI_API_KEY`: la clave de la cuenta de OpenAI que paga el chat y los agentes.
-   - Opcional: `JOT_MODEL` para cambiar el modelo del chat (por defecto `gpt-6-luna`).
-   - Cloudflare Workers AI ya no se usa: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`,
-     `GEMINI_API_KEY` y `JOT_BACKEND` se pueden borrar.
+3. **Edge Functions › Secrets:** `OPENAI_API_KEY` y `ANTHROPIC_API_KEY`, las cuentas que pagan a
+   Jot y a los agentes. El modelo lo elige cada persona en Ajustes › Agentes
+   (`functions/_shared/models.ts`).
 
 4. **Antes de tener usuarios reales:** un servicio de correo propio (SMTP, por ejemplo Resend) en
    **Authentication › Emails › SMTP Settings**. El correo de serie de Supabase solo escribe a los
@@ -58,6 +54,7 @@ nunca salen del servidor. La clave *publishable* que lleva la app es pública a 
 
 - `migrations/`: el esquema, en orden. Ya aplicado en el proyecto.
 - `functions/delete-account/index.ts`: borrar la cuenta desde la app (Cuenta › Borrar cuenta).
+- `functions/agents/`: los agentes, que trabajan solos (los despierta `pg_cron` cada minuto).
 - `functions/jot/index.ts`: la función de Jot (`verify_jwt = false`: comprueba la sesión ella
   misma, como piden las claves nuevas de Supabase).
 - `functions/share-link/index.ts`: el enlace para compartir una página (`verify_jwt = false`):

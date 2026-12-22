@@ -279,7 +279,7 @@ struct TaskSlip: View {
             Capsule().fill(task.paint.paint).frame(width: 5)
             VStack(alignment: .leading, spacing: 1) {
                 Text(task.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2)
-                Text(task.time.map(ReminderFormat.label) ?? task.page.displayTitle).font(.caption).foregroundStyle(Theme.graphite).lineLimit(1)
+                Text(task.time.map { ReminderFormat.label(for: $0) } ?? task.page.displayTitle).font(.caption).foregroundStyle(Theme.graphite).lineLimit(1)
             }
         }
         .fixedSize(horizontal: false, vertical: true)

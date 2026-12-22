@@ -59,7 +59,11 @@ final class PublishStore {
         updates[page]?.cancel()
         updates[page] = nil
         if let slug = slugs[page] {
-            _ = try? await SharingClient.send { PublishingAPI.remove($0, accessToken: $1, slug: slug) }
+            // The copy goes before the page's name does: without its name nobody could take it
+            // away, and its link would go on opening it. One that's already gone is fine.
+            do {
+                _ = try await SharingClient.send { PublishingAPI.remove($0, accessToken: $1, slug: slug) }
+            } catch SyncFailure.server(let code, _) where code == 400 || code == 404 {}
         }
         _ = try await SharingClient.send { PublishingAPI.stop($0, accessToken: $1, page: page) }
         slugs[page] = nil

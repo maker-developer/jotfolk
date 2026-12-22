@@ -2,6 +2,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 import SwiftUI
+import SwiftData
 
 // MARK: - Groups
 

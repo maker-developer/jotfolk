@@ -331,11 +331,6 @@ final class AssistantModel {
     var usageToday: TokenUsage { usageLedger.total(on: .today()) }
     var usageThisWeek: TokenUsage { usageLedger.total(days: 7, endingOn: .today()) }
 
-    func resetUsage() {
-        usageLedger = UsageLedger()
-        defaults.removeObject(forKey: Self.usageKey)
-    }
-
     func record(_ usage: TokenUsage) {
         conversationUsage += usage
         usageLedger.add(usage, service: Self.usageService, on: .today())
@@ -427,11 +422,6 @@ final class AssistantModel {
     func send(_ text: String, attaching attached: [JotDocument] = [], openPageID: UUID?, context: ModelContext) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isThinking else { return }
-        // Provisional, for development: /reset puts today's usage back to zero.
-        if text.lowercased() == "/reset" {
-            resetUsageForDevelopment()
-            return
-        }
         // Writing to Jot ends a practice round where it is.
         if let index = practiceIndex, case .quiz(let quiz) = messages[index].request {
             endPractice(at: index, with: StudyResult(answers: messages[index].practiceAnswers ?? [], total: quiz.questions.count))
@@ -518,22 +508,6 @@ final class AssistantModel {
         hasUnsavedChanges = true
         save()
         startAnswer(.question(text), openPageID: openPageID, context: context)
-    }
-
-    /// Provisional, for development: resets today's usage on the server (developer accounts
-    /// only). The exchange shows in the chat but isn't saved. Remove before launch.
-    private func resetUsageForDevelopment() {
-        messages.append(Message(role: .person, text: "/reset"))
-        Task {
-            var reply = Message(role: .jot, text: String(localized: "Done: today's usage is back to zero."))
-            do {
-                try await CloudAccount.shared.resetJotUsage()
-            } catch {
-                reply.text = error.localizedDescription
-                reply.isError = true
-            }
-            messages.append(reply)
-        }
     }
 
     /// Answers what Jot is waiting on, and lets it go on.
@@ -625,11 +599,6 @@ final class AssistantModel {
         let id = UUID()
         answerID = id
         task = Task {
-            // Provisional, for development: past three quarters of today's allowance, a
-            // developer account quietly starts the count again first (refused for others).
-            if let allowance = CloudAccount.shared.allowance, !allowance.isUnlimited, allowance.fractionUsed > 0.75 {
-                try? await CloudAccount.shared.resetJotUsage()
-            }
             await answer(start, openPageID: openPageID, context: context, client: client)
             // Another conversation took over while this one was being stopped: leave it be.
             guard answerID == id else { return }
@@ -695,7 +664,7 @@ final class AssistantModel {
         store.save(SavedConversation(
             id: ConversationStore.thread,
             updatedAt: .now,
-            messages: messages.map(SavedMessage.init),
+            messages: messages.map { SavedMessage($0) },
             history: history,
             undone: Array(undone),
             pending: pending,
@@ -1425,19 +1394,6 @@ final class AssistantModel {
                             for try await part in client.stream(system: system, contents: history, tools: offered) {
                                 handle(part, showThoughts: true)
                                 // Leaving the loop cancels the request.
-                                if runaway != .fine { break }
-                            }
-                        } catch AssistantFailure.allowanceUsed where turn.parts.isEmpty {
-                            // Provisional, for development: a developer account starts today's count
-                            // again and the question goes on, so the limit never stops the work. For
-                            // anyone else the reset is refused and the limit shows as before.
-                            do {
-                                try await CloudAccount.shared.resetJotUsage()
-                            } catch {
-                                throw AssistantFailure.allowanceUsed
-                            }
-                            for try await part in client.stream(system: system, contents: history, tools: offered) {
-                                handle(part, showThoughts: client.includeThoughts)
                                 if runaway != .fine { break }
                             }
                         } catch let failure as AssistantFailure where failure.isAboutThinking && client.includeThoughts && turn.parts.isEmpty {

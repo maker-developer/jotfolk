@@ -326,7 +326,7 @@ final class Dictation {
 
     private nonisolated static func levelSink(_ owner: Dictation) -> @Sendable (Double) -> Void {
         { [weak owner] level in
-            Task { @MainActor in
+            Task { @MainActor [weak owner] in
                 guard let owner, owner.state == .listening else { return }
                 // Rises at once, falls gently.
                 owner.level = max(level, owner.level * 0.82)
@@ -336,7 +336,7 @@ final class Dictation {
 
     private nonisolated static func textSink(_ owner: Dictation) -> @Sendable (String?, Bool) -> Void {
         { [weak owner] text, isFinal in
-            Task { @MainActor in owner?.heard(text, isFinal: isFinal) }
+            Task { @MainActor [weak owner] in owner?.heard(text, isFinal: isFinal) }
         }
     }
 

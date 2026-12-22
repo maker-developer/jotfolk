@@ -4,6 +4,10 @@ import Testing
 import JotfolkCore
 @testable import JotfolkData
 
+/// The samples have drawings, and PencilKit closes a process that isn't an app with an identifier
+/// of its own, as the one `swift test` runs.
+private let canDraw = Bundle.main.bundleIdentifier != nil
+
 @MainActor
 struct PageRepositoryTests {
     let container: ModelContainer
@@ -125,7 +129,7 @@ struct PageRepositoryTests {
         #expect(page.plainTextCache == "Title\nFirst\nSecond")
     }
 
-    @Test func seedingRunsOnce() throws {
+    @Test(.enabled(if: canDraw)) func seedingRunsOnce() throws {
         let defaults = try #require(UserDefaults(suiteName: "jotfolk.tests.\(UUID().uuidString)"))
         SampleContent.seedIfNeeded(in: container.mainContext, defaults: defaults)
         let count = try container.mainContext.fetchCount(FetchDescriptor<Page>())
@@ -136,7 +140,7 @@ struct PageRepositoryTests {
 
     /// An install that got the original samples before due dates existed still gets the
     /// dated examples, once, and they fill every section of the Today tab.
-    @Test func dueDateSamplesReachEarlierInstalls() throws {
+    @Test(.enabled(if: canDraw)) func dueDateSamplesReachEarlierInstalls() throws {
         let defaults = try #require(UserDefaults(suiteName: "jotfolk.tests.\(UUID().uuidString)"))
         SampleContent.seed(using: repository)
         defaults.set(true, forKey: SampleContent.seededKey)
@@ -195,7 +199,7 @@ struct PageRepositoryTests {
     }
 
     /// The handwriting sample lands under Medicina › Fisiología with two drawn canvases, once.
-    @Test func canvasSampleReachesEarlierInstalls() throws {
+    @Test(.enabled(if: canDraw)) func canvasSampleReachesEarlierInstalls() throws {
         let defaults = try #require(UserDefaults(suiteName: "jotfolk.tests.\(UUID().uuidString)"))
         SampleContent.seed(using: repository)
         for key in [SampleContent.seededKey, SampleContent.dueDatesKey, SampleContent.remindersKey, SampleContent.repeatsKey] {
@@ -239,7 +243,7 @@ struct PageRepositoryTests {
     }
 
     /// Repeat samples join "Mi semana": one of each kind, each on a day its rule allows.
-    @Test func repeatSamplesCoverEachKind() throws {
+    @Test(.enabled(if: canDraw)) func repeatSamplesCoverEachKind() throws {
         let defaults = try #require(UserDefaults(suiteName: "jotfolk.tests.\(UUID().uuidString)"))
         SampleContent.seed(using: repository)
         SampleContent.seedDueDates(using: repository, today: .today())

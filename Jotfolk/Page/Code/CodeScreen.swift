@@ -202,7 +202,7 @@ private struct CodeWorkspace: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             // A keyboard on the desk leaves at most a thin bar on screen.
             guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-            hasKeyboard = frame.height > 140 && frame.minY < UIScreen.main.bounds.height - 100
+            hasKeyboard = frame.height > 140 && frame.minY < ((note.object as? UIScreen)?.bounds.height ?? .infinity) - 100
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in hasKeyboard = false }
         .onChange(of: model.runner.finished) { if !isWide, model.view?.findInteraction?.isFindNavigatorVisible != true { withAnimation(spring) { isResultUp = true } } }

@@ -127,7 +127,7 @@ struct RepeatMenuItems: View {
     let editor: PageEditor
 
     var body: some View {
-        let current = block.repeatRule.map(RepeatFormat.Kind.init)
+        let current = block.repeatRule.map { RepeatFormat.Kind($0) }
         ForEach(RepeatFormat.Kind.allCases, id: \.self) { kind in
             Button { editor.setRepeat(kind.rule, for: block) } label: {
                 Label(kind.title, glyph: kind == current ? .check : .sync)
@@ -176,8 +176,8 @@ struct DueChip: View {
         let isToday = !block.isChecked && due == today
         let isOverdue = !block.isChecked && due.map { $0 < today } ?? false
         let priority = block.priority.map { String(localized: $0.title) }
-        let reminder = block.reminderTime.map(ReminderFormat.label(for:))
-        let repeats = block.repeatRule.map(RepeatFormat.label(for:))
+        let reminder = block.reminderTime.map { ReminderFormat.label(for: $0) }
+        let repeats = block.repeatRule.map { RepeatFormat.label(for: $0) }
         Menu {
             DueDateMenuItems(block: block, editor: editor)
             Divider()

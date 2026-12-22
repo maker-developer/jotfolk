@@ -73,7 +73,7 @@ final class LibraryDesk {
         withAnimation(Theme.Motion.lively) {
             folder = repository.createPage(title: String(localized: "New Folder"), icon: PageMark(paint: (Gouache.born.randomElement() ?? .sky).rawValue, isFolder: true).icon, parent: parent)
             keys = (try? repository.place([folder], in: parent, before: first.parent?.uuid == parent?.uuid ? first : nil)) ?? [:]
-            try? repository.place(pages, in: folder)
+            _ = try? repository.place(pages, in: folder)
         }
         Sounds.play(.create)
         chosen = nil
@@ -128,7 +128,7 @@ final class LibraryDesk {
             for page in repository.topmost(allowed(pages)) where page.kind == .document {
                 let next = Self.after(page, repository)
                 let copy = repository.duplicate(page, title: String(localized: "\(page.displayTitle) (copy)"))
-                try? repository.place([copy], in: page.parent, before: next)
+                _ = try? repository.place([copy], in: page.parent, before: next)
                 made.append(copy)
             }
         }

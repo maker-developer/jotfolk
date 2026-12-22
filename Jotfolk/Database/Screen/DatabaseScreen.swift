@@ -2,6 +2,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 import SwiftUI
+import SwiftData
 
 /// A database, whole: its rows in all the room there is, with the tools and its views below.
 /// No page around it.

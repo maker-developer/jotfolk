@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import JotfolkCore
 import JotfolkData
 import JotfolkDesign
@@ -48,6 +49,10 @@ struct AgentDetailView: View {
     private var latest: AgentRun? { runs.last }
     private var isWorking: Bool { latest?.status.isActive == true }
     private var isWaiting: Bool { latest?.status == .waiting }
+    private var latestStepCount: Int { latest.map { steps[$0.id]?.count ?? 0 } ?? 0 }
+    private var latestBeat: Int? { latest.flatMap { store.beats[$0.id] } }
+    private var isUndoing: Binding<Bool> { Binding(get: { undoing != nil }, set: { if !$0 { undoing = nil } }) }
+    private var hasFailed: Binding<Bool> { Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }) }
 
     var body: some View {
         Group {
@@ -69,7 +74,7 @@ struct AgentDetailView: View {
             guard gone, isLoaded else { return }
             if showsMenu { appModel.openAgentID = nil } else { dismiss() }
         }
-        .alert("Undo this run?", isPresented: Binding(get: { undoing != nil }, set: { if !$0 { undoing = nil } })) {
+        .alert("Undo this run?", isPresented: isUndoing) {
             Button("Undo", role: .destructive) {
                 guard let run = undoing else { return }
                 perform {
@@ -81,18 +86,18 @@ struct AgentDetailView: View {
         } message: {
             Text("The pages it made go to the trash, and what it changed goes back as it was.")
         }
-        .alert("Agents", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+        .alert("Agents", isPresented: hasFailed) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(verbatim: failure ?? "")
         }
         .sensoryFeedback(.jfSuccess, trigger: finishes)
-        .sensoryFeedback(.jfSelect, trigger: latest.flatMap { steps[$0.id]?.count } ?? 0) { old, new in
+        .sensoryFeedback(.jfSelect, trigger: latestStepCount) { old, new in
             isWorking && new > old && old > 0
         }
         .task { await follow() }
         // What it does is seen as it does it, not at the next look.
-        .onChange(of: latest.flatMap { store.beats[$0.id] }) { Task { await refresh() } }
+        .onChange(of: latestBeat) { Task { await refresh() } }
     }
 
     @ToolbarContentBuilder
@@ -615,7 +620,7 @@ private struct AgentTurn: View {
             )
         case .waiting:
             VStack(alignment: .leading, spacing: Theme.Space.s) {
-                WrittenText(text: steps?.last(where: { $0.kind == .question }).map(AgentAsk.words) ?? String(localized: "Waiting for your answer"), isFresh: isFresh || freshAfter == 0)
+                WrittenText(text: steps?.last(where: { $0.kind == .question }).map { AgentAsk.words($0) } ?? String(localized: "Waiting for your answer"), isFresh: isFresh || freshAfter == 0)
                 Label { Text("Waiting for your answer") } icon: { GlyphIcon(.reply, size: 12) }
                     .font(.jfLabel.weight(.medium))
                     .foregroundStyle(InkPaint.honey.deep)

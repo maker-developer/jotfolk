@@ -5,7 +5,6 @@ import JotfolkDesign
 
 // The small watercolor touches inside a conversation with Jot, in the same paints as the tab
 // bar and the Details sheet (`InkPaint`, `InkPatch`): a patch of color behind what Jot made,
-// Jot's thinking cube in drops of paint, and the cat on its patch under each answer.
 // Drawn with SwiftUI shapes, so they work on iOS and macOS and follow light and dark mode.
 // With Reduce Motion everything is simply there, at rest.
 
@@ -37,17 +36,6 @@ enum ChatInk {
 }
 
 extension AssistantChange.Kind {
-    /// The paint behind a card of this kind: pages in sky, to-dos in sage, tables in honey,
-    /// edits and moves in Jot's own peach. The same colors the tab bar gives those places.
-    var inkPaint: InkPaint {
-        switch self {
-        case .createdPage, .addedBlocks: .sky
-        case .addedTask, .updatedTask: .sage
-        case .editedDatabase, .editedSheet: .honey
-        case .plannedTasks: .sage
-        case .editedPage, .renamedPage, .movedPage, .trashedPage, .arrangedPages: .peach
-        }
-    }
 }
 
 // MARK: - Bubble
@@ -128,88 +116,7 @@ struct InkBadge: View {
 
 // MARK: - Thinking
 
-/// Jot's thinking cube (nine dots on a 3 x 3 grid that keep twisting like a Rubik's cube) in
-/// watercolor: each dot a small drop of paint with its own wobbly edge, three of them in the
-/// tab bar's colors (Jot's peach, sky and sage) and the rest a pale wash of ink. The twists are
-/// the same as `ThinkingCube`'s: a corner block of four turns a quarter, now one way, now the
-/// other. Still with Reduce Motion on.
-struct InkThinkingCube: View {
-    var size: CGFloat = 14
-    /// `cells[position]` is the dot at that place on the grid, positions row by row.
-    @State private var cells = Array(0..<9)
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let pitch = size / 3
-        ZStack(alignment: .topLeading) {
-            ForEach(0..<9, id: \.self) { dot in
-                let place = cells.firstIndex(of: dot) ?? dot
-                drop(dot, side: pitch * 0.78)
-                    .position(x: pitch * (CGFloat(place % 3) + 0.5), y: pitch * (CGFloat(place / 3) + 0.5))
-            }
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-        .task {
-            guard !reduceMotion else { return }
-            var step = 0
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(420))
-                guard !Task.isCancelled else { return }
-                withAnimation(.spring(duration: 0.34, bounce: 0.22)) { twist(step) }
-                step += 1
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func drop(_ dot: Int, side: CGFloat) -> some View {
-        if let paint = Self.paint(of: dot) {
-            ZStack {
-                InkBlob(variant: dot).fill(paint.fill)
-                InkBlob(variant: dot).stroke(paint.rim, lineWidth: max(0.6, side * 0.12))
-            }
-            .frame(width: side, height: side)
-        } else {
-            InkBlob(variant: dot)
-                .fill(Theme.ink2.opacity(0.3))
-                .frame(width: side * 0.88, height: side * 0.88)
-        }
-    }
-
-    /// The three painted dots start on a diagonal, so the first twists already move them apart.
-    private static func paint(of dot: Int) -> InkPaint? {
-        switch dot {
-        case 0: .peach
-        case 4: .sky
-        case 8: .sage
-        default: nil
-        }
-    }
-
-    /// The same wandering order of corner turns as `ThinkingCube`, so both move alike.
-    private static let moves: [(corner: Int, clockwise: Bool)] = [
-        (0, true), (3, true), (1, false), (2, true), (3, false), (0, false), (2, false), (1, true),
-    ]
-
-    private func twist(_ step: Int) {
-        let move = Self.moves[step % Self.moves.count]
-        // The block's top-left place: corner 0 top left, 1 top right, 2 bottom left, 3 bottom right.
-        let origin = [0, 1, 3, 4][move.corner]
-        // Around the block: top left, top right, bottom right, bottom left.
-        let ring = [origin, origin + 1, origin + 4, origin + 3]
-        var next = cells
-        for index in 0..<4 {
-            let from = ring[index]
-            let to = ring[(index + (move.clockwise ? 1 : 3)) % 4]
-            next[to] = cells[from]
-        }
-        cells = next
-    }
-}
-
-/// Before Jot's first step or word: its watercolor cube, a little larger, so the answer starts
-/// with the same animation that then sits beside each step.
+/// Before Jot's first step or word: the word itself, with watercolor drifting through it.
 struct JotThinking: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -224,9 +131,9 @@ struct JotThinking: View {
                     .foregroundStyle(LinearGradient(
                         stops: [
                             .init(color: Theme.graphite, location: 0),
-                            .init(color: AssistantRing.paintColors[0], location: 0.38),
-                            .init(color: AssistantRing.paintColors[2], location: 0.5),
-                            .init(color: AssistantRing.paintColors[3], location: 0.62),
+                            .init(color: Watercolors.ring[0], location: 0.38),
+                            .init(color: Watercolors.ring[2], location: 0.5),
+                            .init(color: Watercolors.ring[3], location: 0.62),
                             .init(color: Theme.graphite, location: 1),
                         ],
                         startPoint: UnitPoint(x: x - 0.6, y: 0.5),

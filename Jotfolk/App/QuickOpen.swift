@@ -242,7 +242,7 @@ struct QuickOpen: View {
         case .place(.trash): GlyphIcon(.trash, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .place(.library), .place(.folder), .place(.smart): GlyphIcon(.notebook, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .place(.page): GlyphIcon(.file, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
-        case .jot: AssistantMark.colorIcon(size: Theme.Icon.m)
+        case .jot: AgentCursor(.jot, size: Theme.Icon.m + 2, hasShadow: false)
         case .page(let page): PageGlyph(page: page, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .newPage: GlyphIcon(.plus, size: Theme.Icon.m).foregroundStyle(Theme.accent)
         }

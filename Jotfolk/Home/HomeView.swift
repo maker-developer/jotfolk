@@ -808,7 +808,6 @@ private struct BulletinSheet: View {
     let card: AgentCard
     let openPage: (UUID) -> Void
     let openChat: (UUID) -> Void
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let store = AgentsStore.shared

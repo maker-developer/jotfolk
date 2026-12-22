@@ -51,7 +51,6 @@ struct RequestCard<Content: View, Actions: View>: View {
     @ViewBuilder var actions: Actions
 
     static var inset: CGFloat { 24 }
-    static var radius: CGFloat { 34 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -304,7 +303,6 @@ CardSendButton(isEnabled: canSend, action: send)
     }
 
     private static let inset: CGFloat = 24
-    private static let radius: CGFloat = 34
 
     private var canSend: Bool { hasOther || (question.allowsMultiple && !picked.isEmpty) }
 
@@ -711,17 +709,6 @@ private struct NumberShortcut: ViewModifier {
         } else {
             content
         }
-    }
-}
-
-private struct SkipButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button("Skip", action: action)
-            .font(.jfLabel)
-            .foregroundStyle(Theme.graphite)
-            .buttonStyle(.pressable)
     }
 }
 
@@ -1156,101 +1143,6 @@ private struct QuizTrack: View {
         case false: Theme.overdue
         // Over glass a hairline color disappears in dark mode; a light gray reads in both.
         case nil: isCurrent ? Theme.ink2 : Theme.graphite.opacity(0.3)
-        }
-    }
-}
-
-/// One option of a quiz question, in Liquid Glass with its letter. Once answered, the right one
-/// is marked, the one picked by mistake says so, and the rest fade. ⌘1 to ⌘9 pick it.
-private struct QuizOptionRow: View {
-    enum Status { case open, right, wrong, faded }
-
-    let title: String
-    var letter: String?
-    let state: Status
-    var isCentered = false
-    var shortcut: Int?
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: Theme.Space.m) {
-                if isCentered { Spacer(minLength: 0) }
-                if let letter {
-                    Text(verbatim: letter)
-                        .font(.jfLabel.weight(.semibold))
-                        .foregroundStyle(letterColor)
-                        .frame(width: 22, height: 22)
-                        .background(letterFill, in: .circle)
-                }
-                Text(title)
-                    .font(.jfBody)
-                    .foregroundStyle(state == .faded ? Theme.graphite : Theme.ink)
-                    .multilineTextAlignment(isCentered ? .center : .leading)
-                Spacer(minLength: 0)
-                switch state {
-                case .right:
-                    ChatSymbol("checkmark", size: Theme.Icon.s, weight: .semibold)
-                        .foregroundStyle(Theme.accent)
-                        .transition(AnyTransition.scale.combined(with: .opacity).jfMotion())
-                case .wrong:
-                    Text("Your answer")
-                        .font(.jfLabel)
-                        .foregroundStyle(Theme.overdue)
-                        .transition(.opacity)
-                default:
-                    EmptyView()
-                }
-            }
-            .padding(.horizontal, Theme.Space.m)
-            .padding(.vertical, Theme.Space.m)
-            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-            .contentShape(.rect)
-            .background(fill, in: .rect(cornerRadius: 16, style: .continuous))
-            .overlay {
-                if state == .right || state == .wrong {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(state == .right ? Theme.accent : Theme.overdue.opacity(0.7), lineWidth: 1.5)
-                }
-            }
-            .opacity(state == .faded ? 0.55 : 1)
-        }
-        .buttonStyle(.pressable)
-        .modifier(NumberShortcut(index: state == .open ? shortcut : nil))
-        .accessibilityValue(accessibilityValue)
-        .animation(Theme.Motion.quick, value: state)
-    }
-
-    /// Paper while open; the accent's wash when right, a breath of red when it was the wrong pick.
-    private var fill: Color {
-        switch state {
-        case .open, .faded: Theme.paper
-        case .right: Theme.accentWash
-        case .wrong: Theme.overdue.opacity(0.08)
-        }
-    }
-
-    private var letterColor: Color {
-        switch state {
-        case .right: Theme.onAccent
-        case .wrong: Theme.onAccent
-        default: Theme.ink2
-        }
-    }
-
-    private var letterFill: Color {
-        switch state {
-        case .right: Theme.accent
-        case .wrong: Theme.overdue
-        default: Theme.well
-        }
-    }
-
-    private var accessibilityValue: Text {
-        switch state {
-        case .right: Text("Right answer")
-        case .wrong: Text("Your answer, wrong")
-        default: Text(verbatim: "")
         }
     }
 }

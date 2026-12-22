@@ -48,8 +48,6 @@ enum AccountRowMetrics {
     static let horizontal: CGFloat = Theme.Space.m + Theme.Space.xxs
     /// Rows sit at the page's own margin, as in Pages.
     static let row: CGFloat = 0
-    /// Where a row's words start: the badge and the space after it.
-    static var textInset: CGFloat { row + badge + Theme.Space.m }
 }
 
 // MARK: - Icon
@@ -201,7 +199,7 @@ struct AccountHeader: View {
     @State private var drawn: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let ring = AngularGradient(colors: AssistantRing.paintColors + [AssistantRing.paintColors[0]], center: .center)
+    private static let ring = AngularGradient(colors: Watercolors.ring + [Watercolors.ring[0]], center: .center)
 
     var body: some View {
         VStack(spacing: Theme.Space.s) {

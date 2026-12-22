@@ -2,7 +2,7 @@ import SwiftUI
 import JotfolkDesign
 
 // The painted touch of the screens that open from Account (`ImportPagesSheet`,
-// `DeleteAccountSheet`), the same one as the tab bar's icons (`TabInk`): one mark per screen,
+// `DeleteAccountSheet`), the same one as the tab bar's icons: one mark per screen,
 // colored in from inside with one of the menus' soft colors, uneven like watercolor and a little
 // off the lines. When the screen opens a drop falls, splashes a few droplets and the mark bounces.
 // With Reduce Motion the color is simply there.

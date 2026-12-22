@@ -430,13 +430,6 @@ public enum AgentsAPI {
         select(config, accessToken: accessToken, "agent_cards", "select=agent_id,title,body,figures,items,links,page,updated_at&order=updated_at.desc")
     }
 
-    /// Takes an agent's card off Home (until the agent sets it again).
-    public static func removeCard(_ config: CloudConfig, accessToken: String, agent: UUID) -> URLRequest {
-        var request = select(config, accessToken: accessToken, "agent_cards", "agent_id=eq.\(agent.uuidString.lowercased())")
-        request.httpMethod = "DELETE"
-        return request
-    }
-
     public static func save(_ config: CloudConfig, accessToken: String, _ agent: Agent, isNew: Bool) -> URLRequest {
         SharingAPI.rpc(config, accessToken: accessToken, "agent_save", [
             "p_id": isNew ? .null : SyncFields.uuid(agent.id),

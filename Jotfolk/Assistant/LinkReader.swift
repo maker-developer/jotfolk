@@ -220,7 +220,7 @@ nonisolated enum LinkReader {
 }
 
 private extension WebArticle.Element {
-    var characterCountForLimit: Int {
+    nonisolated var characterCountForLimit: Int {
         if case .paragraph(let text) = self { return text.count }
         return 0
     }

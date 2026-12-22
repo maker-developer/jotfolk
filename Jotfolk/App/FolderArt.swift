@@ -33,7 +33,7 @@ enum PaperPainter {
     private static let cream = Color.dynamic(light: 0xFFFAEF, dark: 0xEFE8DA)
     private static let ink = Color(red: 0.067, green: 0.071, blue: 0.09)
     private static let night = Color(red: 0.169, green: 0.188, blue: 0.267)
-    private static let codeInks: [Color] = [0xF29A7E, 0x9CC3FF, 0xA9E2B4, 0xF6D479].map { Color(red: Double($0 >> 16 & 255) / 255, green: Double($0 >> 8 & 255) / 255, blue: Double($0 & 255) / 255) }
+    private static let codeInks: [Color] = [UInt32]([0xF29A7E, 0x9CC3FF, 0xA9E2B4, 0xF6D479]).map { Color.dynamic(light: $0, dark: $0) }
 
     /// - Parameters:
     ///   - at: the middle of its top edge.

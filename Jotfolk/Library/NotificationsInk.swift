@@ -75,7 +75,6 @@ struct InkPlusMark: View {
 /// of the same sky that opens behind it and dries away.
 struct InkPlusButton: View {
     let title: LocalizedStringKey
-    var paint: InkPaint = .sky
     let action: () -> Void
 
     // Apple's own plus, at the bar's size.

@@ -297,8 +297,6 @@ struct MonthInDrops: View {
     let echoes: [DueDay: [CalendarTask]]
     let width: CGFloat
 
-    static func height(_ width: CGFloat) -> CGFloat { width * 0.94 + 26 }
-
     var body: some View {
         let weeks = CalendarDays.weeks(ofMonth: month), today = index.today, paint = month.monthPaint
         let isNow = month.year == today.year && month.month == today.month

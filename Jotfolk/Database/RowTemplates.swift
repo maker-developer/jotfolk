@@ -2,6 +2,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 import SwiftUI
+import SwiftData
 
 extension PageRepository {
     /// A new row as `view` makes it: from the view's default template when it still has one.

@@ -38,16 +38,6 @@ public struct PageRepository {
         return ((try? context.fetch(descriptor)) ?? []).filter { $0.kind != .row }
     }
 
-    /// The most recently edited pages.
-    public func recentPages(limit: Int = 8) -> [Page] {
-        let descriptor = FetchDescriptor<Page>(
-            predicate: #Predicate { $0.trashedAt == nil },
-            sortBy: [SortDescriptor(\.updatedAt, order: .reverse)]
-        )
-        let pages = ((try? context.fetch(descriptor)) ?? []).filter { $0.kind != .row }
-        return Array(pages.prefix(limit))
-    }
-
     /// Pages moved to the trash directly (not those that went with a trashed ancestor), newest first.
     public func trashedRoots() -> [Page] {
         let descriptor = FetchDescriptor<Page>(predicate: #Predicate { $0.trashedAt != nil })

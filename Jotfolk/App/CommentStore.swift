@@ -15,8 +15,6 @@ final class CommentStore {
     /// The account's latest activity, newest first.
     private(set) var activity: [ActivityItem] = []
 
-    var unreadCount: Int { activity.filter(\.isUnread).count }
-
     @ObservationIgnored let userID: String
     @ObservationIgnored private let cacheURL: URL
     @ObservationIgnored private var countsLoadedAt: Date?

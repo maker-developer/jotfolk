@@ -859,16 +859,6 @@
         }
       }
     },
-    "Follow": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seguir"
-          }
-        }
-      }
-    },
     "For this kind of change, until this is done.": {
       "localizations": {
         "es": {
@@ -2573,16 +2563,6 @@
         }
       }
     },
-    "Fix the Code": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arreglar el código"
-          }
-        }
-      }
-    },
     "Write with the Assistant": {
       "localizations": {
         "es": {
@@ -3073,32 +3053,12 @@
         }
       }
     },
-    "Add a page, or drag one onto the folder in Projects.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añade una página o arrastra una hasta la carpeta en Proyectos."
-          }
-        }
-      }
-    },
     "Folders": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Carpetas"
-          }
-        }
-      }
-    },
-    "Choose what to move": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige qué mover"
           }
         }
       }
@@ -4953,16 +4913,6 @@
         }
       }
     },
-    "Celebrating": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Celebrando"
-          }
-        }
-      }
-    },
     "Change Cover": {
       "localizations": {
         "es": {
@@ -5213,16 +5163,6 @@
         }
       }
     },
-    "Start Something": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Empieza algo"
-          }
-        }
-      }
-    },
     "Insert Column Left": {
       "localizations": {
         "es": {
@@ -5453,52 +5393,12 @@
         }
       }
     },
-    "No New Notifications": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No hay notificaciones nuevas"
-          }
-        }
-      }
-    },
-    "No conversations yet": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aún no hay conversaciones"
-          }
-        }
-      }
-    },
     "No date (%lld)": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Sin fecha (%lld)"
-          }
-        }
-      }
-    },
-    "Check the spelling or try a new search.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Revisa cómo está escrito o prueba otra búsqueda."
-          }
-        }
-      }
-    },
-    "No Results for “%@”": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sin resultados para “%@”"
           }
         }
       }
@@ -5703,16 +5603,6 @@
         }
       }
     },
-    "Save as Template": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guardar como plantilla"
-          }
-        }
-      }
-    },
     "Saved": {
       "localizations": {
         "es": {
@@ -5833,16 +5723,6 @@
         }
       }
     },
-    "Start with a new page.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Empieza con una página nueva."
-          }
-        }
-      }
-    },
     "Start with a new project.": {
       "localizations": {
         "es": {
@@ -5909,16 +5789,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "La papelera está vacía"
-          }
-        }
-      }
-    },
-    "Top level": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nivel superior"
           }
         }
       }
@@ -6309,16 +6179,6 @@
         }
       }
     },
-    "Write something to wake it up.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escribe algo para despertarlo."
-          }
-        }
-      }
-    },
     "Write, or type # - [] > for formats": {
       "localizations": {
         "es": {
@@ -6629,16 +6489,6 @@
         }
       }
     },
-    "Code or formulas, in monospace": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Código o fórmulas, en monoespaciado"
-          }
-        }
-      }
-    },
     "Collapse": {
       "localizations": {
         "es": {
@@ -6889,16 +6739,6 @@
         }
       }
     },
-    "Stretches and yawns when you come back after a while.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se estira y bosteza cuando vuelves después de un rato."
-          }
-        }
-      }
-    },
     "Strikethrough": {
       "localizations": {
         "es": {
@@ -7129,16 +6969,6 @@
         }
       }
     },
-    "Reminders, to-dos that are due and new templates will show up here.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aquí aparecerán los recordatorios, las tareas que vencen y las plantillas nuevas."
-          }
-        }
-      }
-    },
     "Remove Cover": {
       "localizations": {
         "es": {
@@ -7259,26 +7089,6 @@
         }
       }
     },
-    "New pages can start from it. Drawings, photos, PDFs and dates aren't included.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Las páginas nuevas podrán empezar con ella. No incluye dibujos, fotos, PDF ni fechas."
-          }
-        }
-      }
-    },
-    "Next 7 Days": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Próximos 7 días"
-          }
-        }
-      }
-    },
     "LaTeX, like \\frac{a}{b} or x^2": {
       "localizations": {
         "es": {
@@ -7335,16 +7145,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Galería"
-          }
-        }
-      }
-    },
-    "Give a to-do a date from the ⋯ menu while you write, and it shows up here.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ponle fecha a una tarea desde el menú ⋯ mientras escribes y aparecerá aquí."
           }
         }
       }
@@ -7739,16 +7539,6 @@
         }
       }
     },
-    "New Conversation": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nueva conversación"
-          }
-        }
-      }
-    },
     "Try": {
       "localizations": {
         "es": {
@@ -7829,16 +7619,6 @@
         }
       }
     },
-    "Pull the to-dos out of this page": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saca las tareas de esta página"
-          }
-        }
-      }
-    },
     "Questions": {
       "localizations": {
         "es": {
@@ -7865,16 +7645,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hazme preguntas de repaso"
-          }
-        }
-      }
-    },
-    "Waking Up": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Despertando"
           }
         }
       }
@@ -7909,52 +7679,12 @@
         }
       }
     },
-    "When is my next exam?": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Cuándo es mi próximo examen?"
-          }
-        }
-      }
-    },
     "Relation": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Relación"
-          }
-        }
-      }
-    },
-    "Release to close": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suelta para cerrar"
-          }
-        }
-      }
-    },
-    "Remind Me at 9:00": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recordármelo a las 9:00"
-          }
-        }
-      }
-    },
-    "Remind me to review Krebs on Thursday at 9": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ponme repasar Krebs el jueves a las 9"
           }
         }
       }
@@ -7975,16 +7705,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Detener"
-          }
-        }
-      }
-    },
-    "See All": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver todas"
           }
         }
       }
@@ -8145,16 +7865,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Conversaciones"
-          }
-        }
-      }
-    },
-    "Conversations and usage": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conversaciones y uso"
           }
         }
       }
@@ -8829,16 +8539,6 @@
         }
       }
     },
-    "I find things in your notes, make pages and set to-dos.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Busco en tus notas, creo páginas y apunto tareas."
-          }
-        }
-      }
-    },
     "Use a Template…": {
       "localizations": {
         "es": {
@@ -8929,46 +8629,6 @@
         }
       }
     },
-    "Napping": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Durmiendo"
-          }
-        }
-      }
-    },
-    "Blinks and flicks an ear while it waits for you.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parpadea y mueve una oreja mientras te espera."
-          }
-        }
-      }
-    },
-    "Scans your notes when it searches or opens a page.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recorre tus notas cuando busca o abre una página."
-          }
-        }
-      }
-    },
-    "Looks down and nods while it writes or creates.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mira hacia abajo y asiente mientras escribe o crea."
-          }
-        }
-      }
-    },
     "Filter and Sort": {
       "localizations": {
         "es": {
@@ -8985,36 +8645,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Filtros"
-          }
-        }
-      }
-    },
-    "For a moment after it made something for you.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un momento, después de crear algo para ti."
-          }
-        }
-      }
-    },
-    "When you finish every task for today.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cuando terminas todas las tareas de hoy."
-          }
-        }
-      }
-    },
-    "When you stop it or something goes wrong.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cuando lo detienes o algo sale mal."
           }
         }
       }
@@ -9099,42 +8729,12 @@
         }
       }
     },
-    "A board groups rows by a status or select property.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un tablero agrupa las filas por una propiedad de estado o de selección."
-          }
-        }
-      }
-    },
     "A calendar places rows on days by a date property.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Un calendario coloca las filas en los días según una propiedad de fecha."
-          }
-        }
-      }
-    },
-    "Looks around, with its spark, while it thinks.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mira a su alrededor, con su chispa, mientras piensa."
-          }
-        }
-      }
-    },
-    "Current conversation": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conversación actual"
           }
         }
       }
@@ -9699,52 +9299,12 @@
         }
       }
     },
-    "This Conversation": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esta conversación"
-          }
-        }
-      }
-    },
-    "Reset Counter": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reiniciar contador"
-          }
-        }
-      }
-    },
-    "Reset the token counter?": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Reiniciar el contador de tokens?"
-          }
-        }
-      }
-    },
     "Usage": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Uso"
-          }
-        }
-      }
-    },
-    "%@ in · %@ out": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ de entrada · %@ de salida"
           }
         }
       }
@@ -9845,16 +9405,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tu respuesta"
-          }
-        }
-      }
-    },
-    "Finish": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminar"
           }
         }
       }
@@ -10461,16 +10011,6 @@
         }
       }
     },
-    "Daily Allowance": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Margen diario"
-          }
-        }
-      }
-    },
     "Check your email": {
       "localizations": {
         "es": {
@@ -10597,16 +10137,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Te enviamos un código a %@."
-          }
-        }
-      }
-    },
-    "Dozes off when nothing happens for a while.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se queda dormido cuando no pasa nada durante un rato."
           }
         }
       }
@@ -10801,16 +10331,6 @@
         }
       }
     },
-    "Done: today's usage is back to zero.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Listo: tu uso de hoy vuelve a cero."
-          }
-        }
-      }
-    },
     "Also open on your %@": {
       "localizations": {
         "es": {
@@ -10941,26 +10461,6 @@
         }
       }
     },
-    "Nothing matches “%@”.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nada coincide con «%@»."
-          }
-        }
-      }
-    },
-    "Day complete": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Día completado"
-          }
-        }
-      }
-    },
     "%lld of %lld done": {
       "localizations": {
         "es": {
@@ -10987,26 +10487,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Detalles"
-          }
-        }
-      }
-    },
-    "Rename Conversation": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Renombrar conversación"
-          }
-        }
-      }
-    },
-    "Unpin": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desfijar"
           }
         }
       }
@@ -11111,16 +10591,6 @@
         }
       }
     },
-    "Search conversations": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buscar conversaciones"
-          }
-        }
-      }
-    },
     "Renamed “%@”": {
       "localizations": {
         "es": {
@@ -11207,16 +10677,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Moviendo una página"
-          }
-        }
-      }
-    },
-    "Pick one or more": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige una o varias"
           }
         }
       }
@@ -12711,36 +12171,6 @@
         }
       }
     },
-    "Delete Conversation": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eliminar conversación"
-          }
-        }
-      }
-    },
-    "Delete this conversation?": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Eliminar esta conversación?"
-          }
-        }
-      }
-    },
-    "Ask about your pages, plan your week or study a topic.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pregunta por tus páginas, planifica tu semana o estudia un tema."
-          }
-        }
-      }
-    },
     "Chart": {
       "localizations": {
         "es": {
@@ -13911,16 +13341,6 @@
         }
       }
     },
-    "Remembering the conversation": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recordando la conversación"
-          }
-        }
-      }
-    },
     "Summarize": {
       "localizations": {
         "es": {
@@ -14327,26 +13747,6 @@
                 }
               }
             }
-          }
-        }
-      }
-    },
-    "Pinned Conversations": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fijadas"
-          }
-        }
-      }
-    },
-    "Previous 7 Days": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Últimos 7 días"
           }
         }
       }
@@ -14857,16 +14257,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Conectar con IA"
-          }
-        }
-      }
-    },
-    "Claude, ChatGPT and other apps": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Claude, ChatGPT y otras apps"
           }
         }
       }
@@ -16161,16 +15551,6 @@
         }
       }
     },
-    "New Page “%@”": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Página nueva «%@»"
-          }
-        }
-      }
-    },
     "New Project “%@”": {
       "localizations": {
         "es": {
@@ -16241,26 +15621,6 @@
         }
       }
     },
-    "Assistant Options": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opciones del asistente"
-          }
-        }
-      }
-    },
-    "Your conversations stay on this device.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus conversaciones se guardan solo en este dispositivo."
-          }
-        }
-      }
-    },
     "The assistant needs an internet connection.": {
       "localizations": {
         "es": {
@@ -16271,62 +15631,12 @@
         }
       }
     },
-    "Assistant States": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estados del asistente"
-          }
-        }
-      }
-    },
-    "Resting": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En reposo"
-          }
-        }
-      }
-    },
-    "How can I help?": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿En qué te ayudo?"
-          }
-        }
-      }
-    },
-    "Assistant Settings": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajustes del asistente"
-          }
-        }
-      }
-    },
     "Or ask for something else": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "O pide otra cosa"
-          }
-        }
-      }
-    },
-    "It won't ask again for this kind of change in this conversation.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No volverá a preguntar por este tipo de cambio en esta conversación."
           }
         }
       }
@@ -16361,16 +15671,6 @@
         }
       }
     },
-    "This conversation is too long. Start a new one.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esta conversación es demasiado larga. Empieza una nueva."
-          }
-        }
-      }
-    },
     "The answer came back empty. Try again.": {
       "localizations": {
         "es": {
@@ -16387,16 +15687,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "La respuesta llegó en otro idioma. Inténtalo de nuevo."
-          }
-        }
-      }
-    },
-    "Tokens are what the assistant reads (your notes and the conversation) and what it writes, thinking included. Counted on this device only.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los tokens son lo que el asistente lee (tus notas y la conversación) y lo que escribe, incluido lo que piensa. Se cuentan solo en este dispositivo."
           }
         }
       }
@@ -16451,32 +15741,12 @@
         }
       }
     },
-    "Assistant and Your Data": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Asistente y tus datos"
-          }
-        }
-      }
-    },
     "An Answer Arrives": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Llega una respuesta"
-          }
-        }
-      }
-    },
-    "The Assistant Wakes": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El asistente se activa"
           }
         }
       }
@@ -16621,36 +15891,6 @@
         }
       }
     },
-    "Add OpenAI Key…": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añadir clave de OpenAI…"
-          }
-        }
-      }
-    },
-    "OpenAI Key…": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clave de OpenAI…"
-          }
-        }
-      }
-    },
-    "OpenAI Key": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Clave de OpenAI"
-          }
-        }
-      }
-    },
     "Model": {
       "localizations": {
         "es": {
@@ -16661,82 +15901,12 @@
         }
       }
     },
-    "Paste your OpenAI API key": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pega tu clave de la API de OpenAI"
-          }
-        }
-      }
-    },
-    "It stays in this device's Keychain. Answers from OpenAI's models use your OpenAI account, not Jotfolk's.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se guarda en el llavero de este dispositivo. Las respuestas de los modelos de OpenAI usan tu cuenta de OpenAI, no la de Jotfolk."
-          }
-        }
-      }
-    },
-    "Remove Key": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quitar clave"
-          }
-        }
-      }
-    },
-    "This key has no chat models.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esta clave no tiene modelos de chat."
-          }
-        }
-      }
-    },
-    "Close Conversations": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cerrar conversaciones"
-          }
-        }
-      }
-    },
     "Try other words.": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Prueba con otras palabras."
-          }
-        }
-      }
-    },
-    "Ask, create or research anything…": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pregunta, crea o investiga lo que quieras…"
-          }
-        }
-      }
-    },
-    "Quick Actions": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Acciones rápidas"
           }
         }
       }
@@ -16771,42 +15941,12 @@
         }
       }
     },
-    "A blank page for notes, plans or anything": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una página en blanco para notas, planes o lo que sea"
-          }
-        }
-      }
-    },
-    "A to-do that reminds you at a time": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una tarea que te avisa a una hora"
-          }
-        }
-      }
-    },
     "Ask the Assistant": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Preguntar al asistente"
-          }
-        }
-      }
-    },
-    "A new conversation about your notes": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una conversación nueva sobre tus notas"
           }
         }
       }
@@ -16821,32 +15961,12 @@
         }
       }
     },
-    "Bring pages in from Notion or Markdown": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trae páginas de Notion o Markdown"
-          }
-        }
-      }
-    },
     "Page “%@”": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Página «%@»"
-          }
-        }
-      }
-    },
-    "Create a page with this title": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Crea una página con este título"
           }
         }
       }
@@ -16861,82 +15981,12 @@
         }
       }
     },
-    "For today": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para hoy"
-          }
-        }
-      }
-    },
-    "Ask “%@”": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preguntar «%@»"
-          }
-        }
-      }
-    },
-    "Send it to the assistant": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Envíalo al asistente"
-          }
-        }
-      }
-    },
-    "Search or type something to create": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Busca o escribe algo para crear"
-          }
-        }
-      }
-    },
-    "What do you need to do?": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Qué tienes que hacer?"
-          }
-        }
-      }
-    },
     "Time": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Hora"
-          }
-        }
-      }
-    },
-    "New Reminder": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nuevo recordatorio"
-          }
-        }
-      }
-    },
-    "New To-do": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nueva tarea"
           }
         }
       }
@@ -16971,16 +16021,6 @@
         }
       }
     },
-    "From the Assistant": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Del asistente"
-          }
-        }
-      }
-    },
     "Continue": {
       "localizations": {
         "es": {
@@ -17011,102 +16051,12 @@
         }
       }
     },
-    "A page that starts as a list to tick off": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una página que empieza como lista para ir marcando"
-          }
-        }
-      }
-    },
-    "A page with a canvas to draw or write by hand": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una página con un lienzo para dibujar o escribir a mano"
-          }
-        }
-      }
-    },
-    "A table with columns, views and filters": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una tabla con columnas, vistas y filtros"
-          }
-        }
-      }
-    },
     "Ask about “%@”": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Pregunta sobre «%@»"
-          }
-        }
-      }
-    },
-    "Share Conversation": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compartir conversación"
-          }
-        }
-      }
-    },
-    "All Conversations": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Todas las conversaciones"
-          }
-        }
-      }
-    },
-    "%lld messages": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld message"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld messages"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld mensaje"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld mensajes"
-                }
-              }
-            }
           }
         }
       }
@@ -17167,26 +16117,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Te avisa a la hora que elijas"
-          }
-        }
-      }
-    },
-    "A new conversation": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Una conversación nueva"
-          }
-        }
-      }
-    },
-    "From Notion or Markdown": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desde Notion o Markdown"
           }
         }
       }
@@ -17331,16 +16261,6 @@
         }
       }
     },
-    "Next Week": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "La próxima semana"
-          }
-        }
-      }
-    },
     "Hide Done": {
       "localizations": {
         "es": {
@@ -17371,42 +16291,12 @@
         }
       }
     },
-    "Show Completed": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar completadas"
-          }
-        }
-      }
-    },
     "Move to Today": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Pasar a hoy"
-          }
-        }
-      }
-    },
-    "Move Overdue to Today": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pasar las vencidas a hoy"
-          }
-        }
-      }
-    },
-    "One Day": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un día"
           }
         }
       }
@@ -17437,16 +16327,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Todo hecho por hoy"
-          }
-        }
-      }
-    },
-    "%lld more in Calendar": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld más en Calendario"
           }
         }
       }
@@ -19357,46 +18237,6 @@
         }
       }
     },
-    "New Chat": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nuevo chat"
-          }
-        }
-      }
-    },
-    "Pick one, or write your own below.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige una, o escribe la tuya abajo."
-          }
-        }
-      }
-    },
-    "Pick one or more.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elige una o varias."
-          }
-        }
-      }
-    },
-    "Fill it in and send it.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rellénalo y envíalo."
-          }
-        }
-      }
-    },
     "Question %lld of %lld · %lld right": {
       "localizations": {
         "es": {
@@ -19407,42 +18247,12 @@
         }
       }
     },
-    "Pull for a new chat": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desliza para un chat nuevo"
-          }
-        }
-      }
-    },
-    "Release for a new chat": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suelta para un chat nuevo"
-          }
-        }
-      }
-    },
     "Don't ask again": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "No volver a preguntar"
-          }
-        }
-      }
-    },
-    "For this kind of change, in this conversation.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para este tipo de cambio, en esta conversación."
           }
         }
       }
@@ -19603,26 +18413,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Descartar grabación"
-          }
-        }
-      }
-    },
-    "Transcribe Audio": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transcribir audio"
-          }
-        }
-      }
-    },
-    "Recording · %@": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grabación · %@"
           }
         }
       }
@@ -20023,26 +18813,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Flechas"
-          }
-        }
-      }
-    },
-    "Your OpenAI key isn't on this device. Add it again from the model menu.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tu clave de OpenAI no está en este dispositivo. Vuelve a añadirla desde el menú de modelos."
-          }
-        }
-      }
-    },
-    "%@ can't use Jot's tools yet. Pick another model.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ todavía no puede usar las herramientas de Jot. Elige otro modelo."
           }
         }
       }
@@ -20467,26 +19237,6 @@
         }
       }
     },
-    "Run Now": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ejecutar ahora"
-          }
-        }
-      }
-    },
-    "Anything extra this time? (optional)": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Algo extra esta vez? (opcional)"
-          }
-        }
-      }
-    },
     "Run": {
       "localizations": {
         "es": {
@@ -20507,16 +19257,6 @@
         }
       }
     },
-    "Its runs go too. What it wrote stays in your pages.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sus ejecuciones también se eliminan. Lo que escribió se queda en tus páginas."
-          }
-        }
-      }
-    },
     "Task": {
       "localizations": {
         "es": {
@@ -20527,92 +19267,12 @@
         }
       }
     },
-    "What it can do": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qué puede hacer"
-          }
-        }
-      }
-    },
-    "Reads and writes your pages": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lee y escribe tus páginas"
-          }
-        }
-      }
-    },
-    "Reads your pages; writes only in its project": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lee tus páginas; escribe solo en su proyecto"
-          }
-        }
-      }
-    },
-    "Reads your pages, doesn't change them": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lee tus páginas sin cambiarlas"
-          }
-        }
-      }
-    },
     "Searches the web": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Busca en la web"
-          }
-        }
-      }
-    },
-    "Doesn't use the web": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No usa la web"
-          }
-        }
-      }
-    },
-    "Runs code for numbers and tables": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ejecuta código para cálculos y tablas"
-          }
-        }
-      }
-    },
-    "What it remembers": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lo que recuerda"
-          }
-        }
-      }
-    },
-    "Runs": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ejecuciones"
           }
         }
       }
@@ -20647,32 +19307,12 @@
         }
       }
     },
-    "What this run changed went back as it was.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lo que cambió esta ejecución volvió a como estaba."
-          }
-        }
-      }
-    },
     "Icon": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Icono"
-          }
-        }
-      }
-    },
-    "What should it do? Be specific: what to read, what to make, where, and how.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "¿Qué debe hacer? Sé concreto: qué leer, qué crear, dónde y cómo."
           }
         }
       }
@@ -20697,112 +19337,12 @@
         }
       }
     },
-    "Some days": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Algunos días"
-          }
-        }
-      }
-    },
     "At": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "A las"
-          }
-        }
-      }
-    },
-    "Schedule": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Horario"
-          }
-        }
-      }
-    },
-    "Can change pages": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puede cambiar páginas"
-          }
-        }
-      }
-    },
-    "Writes in": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escribe en"
-          }
-        }
-      }
-    },
-    "Let it write anywhere": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dejar que escriba en cualquier lugar"
-          }
-        }
-      }
-    },
-    "Can search the web": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Puede buscar en la web"
-          }
-        }
-      }
-    },
-    "Permissions": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permisos"
-          }
-        }
-      }
-    },
-    "Agents work on the server with your notes, even with the app closed. Every run can be undone.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Los agentes trabajan en el servidor con tus notas, aunque la app esté cerrada. Cada ejecución se puede deshacer."
-          }
-        }
-      }
-    },
-    "Edit Agent": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Editar agente"
-          }
-        }
-      }
-    },
-    "Anywhere": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En cualquier lugar"
           }
         }
       }
@@ -20843,16 +19383,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Iniciando «%@»"
-          }
-        }
-      }
-    },
-    "Do its task now": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Haz tu tarea ahora"
           }
         }
       }
@@ -21357,22 +19887,6 @@
         }
       }
     },
-    "New (chat or agent)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "New"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nuevo"
-          }
-        }
-      }
-    },
     "Photos": {
       "localizations": {
         "es": {
@@ -21483,16 +19997,6 @@
         }
       }
     },
-    "Remove from Home": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quitar de Inicio"
-          }
-        }
-      }
-    },
     "Updating its card on Home…": {
       "localizations": {
         "es": {
@@ -21589,26 +20093,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dile qué hacer"
-          }
-        }
-      }
-    },
-    "Show as List": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver como lista"
-          }
-        }
-      }
-    },
-    "Show Month": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver mes"
           }
         }
       }
@@ -22943,42 +21427,12 @@
         }
       }
     },
-    "Wider Column": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Columna más ancha"
-          }
-        }
-      }
-    },
-    "Narrower Column": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Columna más estrecha"
-          }
-        }
-      }
-    },
     "Rows and Columns": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Filas y columnas"
-          }
-        }
-      }
-    },
-    "Clear Cell": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vaciar celda"
           }
         }
       }

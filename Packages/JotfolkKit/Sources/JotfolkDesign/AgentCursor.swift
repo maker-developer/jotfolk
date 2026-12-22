@@ -234,7 +234,8 @@ public struct CursorEye: VectorArithmetic, Sendable {
         self = CursorEye(a.x * k, a.y * k, bend.x * k, bend.y * k, b.x * k, b.y * k)
     }
     public var magnitudeSquared: Double {
-        [a, bend, b].reduce(0) { $0 + Double($1.x * $1.x + $1.y * $1.y) }
+        func square(_ point: CGPoint) -> CGFloat { point.x * point.x + point.y * point.y }
+        return Double(square(a) + square(bend) + square(b))
     }
 
     // Around its own middle, on the square of 100.
@@ -242,7 +243,6 @@ public struct CursorEye: VectorArithmetic, Sendable {
     static let wide = CursorEye(0, -8.6, 0, 0, 0, 8.6)
     static let small = CursorEye(0, -3.6, 0, 0, 0, 3.6)
     static let happy = CursorEye(-5.4, 3.2, 0, -10, 5.4, 3.2)
-    static let shut = CursorEye(-5, 0, 0, 1.6, 5, 0)
     static let asleep = CursorEye(-5.4, -1, 0, 6, 5.4, -1)
     static let sadLeft = CursorEye(4.6, -4.4, -1, -2, -4, 4)
     static let sadRight = CursorEye(-4.6, -4.4, 1, -2, 4, 4)

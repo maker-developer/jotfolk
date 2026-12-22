@@ -50,13 +50,6 @@ struct AssistantPanel: View {
     /// The sheet + opens on the phone, and the camera it can open.
     @State private var isShowingAdd = false
     @State private var isTakingPhoto = false
-    /// The OpenAI model that answers. On this device, where the chat reads it (like the key).
-    @AppStorage(AssistantModelChoice.choiceKey, store: .standard) private var modelChoice = ""
-    /// The OpenAI models the owner's key can use, one per line.
-    @AppStorage(AssistantModelChoice.modelsKey, store: .standard) private var openAIModels = ""
-    /// Where earlier versions kept the choice (the account's settings), to carry it over.
-    @AppStorage(AssistantModelChoice.choiceKey) private var accountModelChoice = ""
-    @State private var isEnteringOpenAIKey = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var isPickingPage = false
     @FocusState private var isFieldFocused: Bool
@@ -254,31 +247,6 @@ struct AssistantPanel: View {
                 try? await Task.sleep(for: .milliseconds(700))
                 dictation.debugShowRecording(transcribing: index + 1 < arguments.count && arguments[index + 1] == "transcribing")
             }
-            // An OpenAI model in the chip without a key, for screenshots: `-model gpt-6-luna`.
-            if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-model"), index + 1 < ProcessInfo.processInfo.arguments.count {
-                let model = ProcessInfo.processInfo.arguments[index + 1]
-                openAIModels = [model, "gpt-6", "gpt-5.2"].joined(separator: "\n")
-                modelChoice = model
-            }
-            if ProcessInfo.processInfo.arguments.contains("-modelRules") {
-                let day = 86_400.0
-                let newest = 1_794_700_000.0
-                let sample: [(String, Double)] = [
-                    ("gpt-6-luna", 0), ("gpt-6", 20), ("gpt-6-mini", 20), ("gpt-6-nano", 25), ("gpt-6-pro", 20),
-                    ("gpt-5.2", 340), ("gpt-5.2-mini", 340), ("gpt-5.1", 368), ("gpt-5", 465), ("gpt-5-mini", 465),
-                    ("gpt-5-chat-latest", 465), ("gpt-5-2025-08-07", 465), ("gpt-4.1", 580), ("gpt-4o", 900),
-                    ("gpt-4o-2024-08-06", 830), ("gpt-4-turbo", 960), ("gpt-4", 1300), ("gpt-3.5-turbo", 1400),
-                    ("o3", 580), ("o4-mini", 580), ("gpt-live-1.1", 30), ("gpt-realtime", 400), ("gpt-image-1", 600),
-                    ("gpt-4o-transcribe", 610), ("gpt-4o-mini-transcribe", 610), ("gpt-4o-transcribe-diarize", 400),
-                    ("gpt-6-transcribe", 40), ("whisper-1", 1200), ("chatgpt-4o-latest", 800), ("gpt-audio", 420),
-                    ("codex-mini-latest", 560), ("text-embedding-3-large", 1000), ("dall-e-3", 1100), ("tts-1", 1300),
-                    ("ft:gpt-4o-mini:me::abc", 300), ("gpt-6-search-preview", 10),
-                ]
-                let listed = sample.map { AssistantModelChoice.Listed(id: $0.0, created: newest - $0.1 * day) }
-                let kept = AssistantModelChoice.currentChatModels(listed)
-                print("MODELRULES chat: " + kept.map { "\($0) → \(AssistantModelChoice.displayName($0))" }.joined(separator: " | "))
-                print("MODELRULES transcriber: \(AssistantModelChoice.bestTranscriber(listed) ?? "-")")
-            }
             if ProcessInfo.processInfo.arguments.contains("-scrolledUp"), !assistant.messages.isEmpty {
                 try? await Task.sleep(for: .milliseconds(1200))
                 isFollowing = false
@@ -291,9 +259,6 @@ struct AssistantPanel: View {
             }
         }
         // Presented from the panel itself, not from inside the bar, so they always open.
-        .sheet(isPresented: $isEnteringOpenAIKey) {
-            OpenAIKeySheet(models: $openAIModels, choice: $modelChoice)
-        }
         .sheet(isPresented: $isPickingPage) {
             JotPagePicker(current: chosenPageID ?? pageID) { id in
                 chosenPageID = id == pageID ? nil : id
@@ -362,7 +327,7 @@ struct AssistantPanel: View {
         .onChange(of: draft) { savedDraft = draft }
         .task {
             // OpenAI's models change: the list is brought up to date once a day.
-            Task { await AssistantModelChoice.refreshIfStale() }
+            Task { await OpenAICatalog.refreshIfStale() }
             if draft.isEmpty, !savedDraft.isEmpty { draft = savedDraft }
             takeDraft()
         }
@@ -559,7 +524,6 @@ struct AssistantPanel: View {
         ("Develop", "pencil.line", "Develop the topics of the attached document in writing, well structured and clear. If you need to know what it's for or how long, ask me first."),
     ]
 
-
     // MARK: - Input
 
     private var canSend: Bool {
@@ -714,11 +678,6 @@ struct AssistantPanel: View {
                 HStack(spacing: Theme.Space.xxs) {
                     addMenu
                         .matchedGeometryEffect(id: "add", in: composerSpace)
-                    if !AssistantModelChoice.basicOnly {
-                        modelMenu
-                            .transition(AnyTransition.opacity.combined(with: .offset(y: 8))
-                            .animation(Theme.Motion.standard.delay(0.05)))
-                    }
                     if let page = contextPage, usesPage {
                         pageChip(page)
                             .padding(.leading, Theme.Space.xs)
@@ -811,67 +770,6 @@ struct AssistantPanel: View {
         .menuIndicator(.hidden)
         .accessibilityLabel(Text("Add"))
         #endif
-    }
-
-    /// Which model answers: Jotfolk's (the bulb), or one of OpenAI's current models with the
-    /// owner's key (OpenAI's own mark), named the way OpenAI writes them.
-    private var modelMenu: AnyView { AnyView(modelMenuContent) }
-
-    /// The OpenAI models in the picker, cleaned of old and special ones even before the list
-    /// is next refreshed.
-    private var pickableModels: [String] {
-        AssistantModelChoice.withTools(AssistantModelChoice.chatModels(openAIModels.split(separator: "\n").map(String.init)))
-    }
-
-    /// With OpenAI's models listed, one of them is always the one picked: the one picked in an
-    /// earlier version if it's there, else the first.
-    private func settleModelChoice() {
-        let models = pickableModels
-        guard let first = models.first, !models.contains(modelChoice) else { return }
-        modelChoice = models.contains(accountModelChoice) ? accountModelChoice : first
-    }
-
-    private var modelMenuContent: some View {
-        Menu {
-            // Only OpenAI's models: Jotfolk's own isn't offered in the chat.
-            if !pickableModels.isEmpty {
-                Picker(selection: $modelChoice) {
-                    Section("OpenAI") {
-                        ForEach(pickableModels, id: \.self) { model in
-                            Label { Text(verbatim: AssistantModelChoice.displayName(model)) } icon: { Image("OpenAIMark") }
-                                .tag(model)
-                        }
-                    }
-                } label: { EmptyView() }
-                .pickerStyle(.inline)
-                Divider()
-            }
-            Button { isEnteringOpenAIKey = true } label: {
-                Label(openAIModels.isEmpty ? "Add OpenAI Key…" : "OpenAI Key…", glyph: .key)
-            }
-        } label: {
-            HStack(spacing: 6) {
-                ModelMark(isOpenAI: !modelChoice.isEmpty)
-                Text(verbatim: modelChoice.isEmpty ? "Jotfolk" : AssistantModelChoice.displayName(modelChoice))
-                    .font(.jfLabel.weight(.medium))
-                    .lineLimit(1)
-                ChatSymbol("chevron.down", size: 11.25, weight: .semibold)
-                    .foregroundStyle(Theme.graphite)
-            }
-            .foregroundStyle(Theme.ink2)
-            .padding(.horizontal, Theme.Space.s)
-            .frame(minHeight: Self.buttonSize)
-            // As wide as its name, so it sits right after +.
-            .fixedSize(horizontal: true, vertical: false)
-            .contentShape(.rect)
-            .animation(Theme.Motion.quick, value: modelChoice)
-        }
-        .menuStyle(.button)
-        .menuIndicator(.hidden)
-        .onAppear(perform: settleModelChoice)
-        .onChange(of: openAIModels) { settleModelChoice() }
-        .accessibilityLabel(Text("Model"))
-        .accessibilityValue(Text(verbatim: modelChoice.isEmpty ? "Jotfolk" : AssistantModelChoice.displayName(modelChoice)))
     }
 
     /// Over the words while the last question is being changed: sending replaces it and the
@@ -1026,7 +924,6 @@ struct AssistantPanel: View {
         case .dictate: Text("Dictate")
         }
     }
-
 
     /// Only while the person has scrolled away from the newest line, never on an empty page.
     private var showsJumpToLatest: Bool {
@@ -1733,46 +1630,6 @@ private struct StepsView: View {
     }
 }
 
-/// "2 steps · 4s · 1.2K tokens" on a soft capsule: how much Jot did, how long it took and what
-/// it used. A tap opens the steps under the answer.
-private struct StepsSummary: View {
-    let steps: [AssistantModel.Step]
-    var duration: Duration?
-    /// Tokens the answer used, when the service said.
-    var usage: TokenUsage?
-    @Binding var isExpanded: Bool
-
-    var body: some View {
-        Button {
-            isExpanded.toggle()
-        } label: {
-            HStack(spacing: Theme.Space.xs) {
-                Text(summary)
-                    .lineLimit(1)
-                ChatSymbol("chevron.down", size: Theme.Icon.xs, weight: .medium)
-                    .rotationEffect(.degrees(isExpanded ? 180 : 0))
-            }
-            .font(.jfLabel)
-            .foregroundStyle(Theme.graphite)
-            .padding(.horizontal, Theme.Space.s + 2)
-            .frame(height: 24)
-            .background(ChatInk.bubble, in: .capsule)
-            .chatHover(Capsule(), onTop: true)
-            .contentShape(.capsule)
-        }
-        .buttonStyle(.pressable)
-        .jfFeedback(.jfSelect, trigger: isExpanded)
-        .accessibilityValue(isExpanded ? Text("Expanded") : Text("Collapsed"))
-    }
-
-    private var summary: String {
-        var parts = [steps.count == 1 ? String(localized: "1 step") : String(localized: "\(steps.count) steps")]
-        if let duration { parts.append(duration.formatted(.units(allowed: [.minutes, .seconds], width: .narrow))) }
-        if let usage, !usage.isEmpty { parts.append(usage.shortDescription) }
-        return parts.joined(separator: " · ")
-    }
-}
-
 private struct StepRow: View {
     let step: AssistantModel.Step
     /// On the step Jot is on, while it works: when the answer started.
@@ -2112,7 +1969,7 @@ private struct AnswerTable: View {
             let cells = (first..<table.rowCount)
                 .map { table[$0, column].trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty }
-            if !cells.isEmpty, cells.allSatisfy(Self.looksLikeNumber) { columns.insert(column) }
+            if !cells.isEmpty, cells.allSatisfy({ Self.looksLikeNumber($0) }) { columns.insert(column) }
         }
         return columns
     }

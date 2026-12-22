@@ -23,6 +23,9 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     private weak var appModel: AppModel?
     private var pendingRefresh: Task<Void, Never>?
     private var saveObserver: (any NSObjectProtocol)?
+    /// What was last left scheduled, so that writing, which saves all the time, doesn't take every
+    /// reminder off and put it back each time.
+    private var scheduled: Int?
 
     /// Call once at launch, before the app finishes launching, so a tap on a notification
     /// that started the app still reaches the delegate.
@@ -45,6 +48,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     /// Signed out: nobody's reminders show until an account opens again.
     func stop() {
         pendingRefresh?.cancel()
+        scheduled = nil
         container = nil
         appModel = nil
         AlarmRinger.cancelAll()
@@ -79,6 +83,8 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     /// Refreshes after a short pause, so a burst of edits makes one refresh.
     func refreshSoon(after delay: Duration = .milliseconds(600)) {
         pendingRefresh?.cancel()
+        // At once: something other than the to-dos changed (the account, what's allowed).
+        if delay == .zero { scheduled = nil }
         pendingRefresh = Task { [weak self] in
             if delay > .zero { try? await Task.sleep(for: delay) }
             guard !Task.isCancelled else { return }
@@ -102,6 +108,19 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         // With reminders turned off in Settings nothing is scheduled, and what was goes.
         let alarms = AccountPreferences.current.reminders ? ReminderPlan.upcoming(entries, now: now, calendar: calendar) : []
 
+        var hasher = Hasher()
+        hasher.combine(Sounds.isEnabled)
+        for alarm in alarms {
+            hasher.combine(alarm.id)
+            hasher.combine(alarm.date)
+            guard let block = byID[alarm.id] else { continue }
+            hasher.combine(block.isAlarm)
+            hasher.combine(block.plainText)
+            hasher.combine(block.page?.title)
+        }
+        let plan = hasher.finalize()
+        guard plan != scheduled else { return }
+
         // To-dos set to ring as alarms ring that way once alarms are allowed; every other
         // reminder, and any alarm the system can't take, arrives as a notification.
         var rung = Set<UUID>()
@@ -122,7 +141,11 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
         // Schedules only once the person has said yes, which they are asked when they first
         // set a reminder (sample reminders don't ask on their own).
         let notified = alarms.filter { !rung.contains($0.id) }
-        guard !notified.isEmpty, await ensureAuthorization(ask: false), isCurrent() else { return }
+        guard !notified.isEmpty else {
+            scheduled = plan
+            return
+        }
+        guard await ensureAuthorization(ask: false), isCurrent() else { return }
         for alarm in notified {
             guard isCurrent() else { return }
             guard let block = byID[alarm.id], let page = block.page else { continue }
@@ -137,6 +160,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
             let request = UNNotificationRequest(identifier: Self.identifierPrefix + alarm.id.uuidString, content: content, trigger: trigger)
             try? await center.add(request)
         }
+        if !Task.isCancelled { scheduled = plan }
     }
 
     private static func title(of block: Block) -> String {

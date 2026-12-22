@@ -120,7 +120,7 @@ struct MovePageSheet: View {
 
     private func move(to destination: Page?) {
         if let move { move(pages, destination) } else {
-            withAnimation(Theme.Motion.standard) { try? repository.place(pages.filter { page in !(destination.map(page.contains) ?? false) }, in: destination) }
+            withAnimation(Theme.Motion.standard) { _ = try? repository.place(pages.filter { page in !(destination.map(page.contains) ?? false) }, in: destination) }
         }
         dismiss()
     }

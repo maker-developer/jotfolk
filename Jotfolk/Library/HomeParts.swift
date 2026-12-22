@@ -25,15 +25,6 @@ enum HomeGreeting {
 // MARK: - Page color and words
 
 extension Page {
-    /// A soft color for the page's badge on Home, the same on every launch and device.
-    /// Databases are always lavender, so they read as tables at a glance.
-    var homeTint: TagColor {
-        if kind == .database { return .lavender }
-        let colors: [TagColor] = [.sky, .sage, .peach, .lavender, .rose, .sand, .mint]
-        let sum = uuid.uuidString.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
-        return colors[sum % colors.count]
-    }
-
     /// The first words written on the page, on one line, without repeating the title.
     func homePreview(limit: Int = 140) -> String? {
         let lines = plainTextCache
@@ -52,18 +43,6 @@ extension Page {
 }
 
 extension TagColor {
-    /// The paint of this soft color, for a mark colored in from inside.
-    var ink: AccountInk {
-        switch self {
-        case .sand: .honey
-        case .sage, .mint: .sage
-        case .sky: .sky
-        case .lavender: .lavender
-        case .rose: .rose
-        case .peach: .peach
-        case .mist: .mist
-        }
-    }
 }
 
 /// A page's icon, bare on the paper and in ink at the controls' line: nothing painted or boxed

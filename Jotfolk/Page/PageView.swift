@@ -38,8 +38,6 @@ struct PageView: View {
     #endif
     @State private var isRenaming = false
     @State private var newTitle = ""
-    @State private var isSavingTemplate = false
-    @State private var templateName = ""
     /// A PDF or Markdown file of this page, ready to share.
     @State private var exported: ExportedFile?
     #if os(macOS)
@@ -273,16 +271,6 @@ struct PageView: View {
             TextField("Name", text: $newTitle)
             Button("Cancel", role: .cancel) {}
             Button("Save") { repository.rename(page, to: newTitle.trimmingCharacters(in: .whitespacesAndNewlines)) }
-        }
-        .alert("Save as Template", isPresented: $isSavingTemplate) {
-            TextField("Name", text: $templateName)
-            Button("Cancel", role: .cancel) {}
-            Button("Save") {
-                let name = templateName.trimmingCharacters(in: .whitespaces)
-                TemplateStore.shared.add(PageTemplate(from: page, name: name.isEmpty ? page.displayTitle : name))
-            }
-        } message: {
-            Text("New pages can start from it. Drawings, photos, PDFs and dates aren't included.")
         }
         .modifier(EditorSheets(editor: editor, photoItem: $photoItem))
         .focusedSceneValue(\.pageEditor, page.kind == .database ? nil : editor)
@@ -1121,25 +1109,13 @@ struct PageView: View {
                 // Jot or pasted notes can leave it.
                 if page.kind == .document, repository.hasMarkdown(in: page) {
                     Button {
-                        withAnimation(Theme.Motion.quick) { repository.convertMarkdown(in: page) }
+                        withAnimation(Theme.Motion.quick) { _ = repository.convertMarkdown(in: page) }
                     } label: {
                         Label("Fix Markdown Formatting", glyph: .pilcrow)
                     }
                 }
                 if page.kind == .document {
-                    if Features.ownTemplates {
-                        Menu {
-                            Button { isShowingTemplates = true } label: { Label("Use a Template…", glyph: .layout) }
-                            Button {
-                                templateName = page.title
-                                isSavingTemplate = true
-                            } label: { Label("Save as Template", glyph: .bookmark) }
-                        } label: {
-                            Label("Templates", glyph: .layout)
-                        }
-                    } else {
-                        Button { isShowingTemplates = true } label: { Label("Use a Template…", glyph: .layout) }
-                    }
+                    Button { isShowingTemplates = true } label: { Label("Use a Template…", glyph: .layout) }
                 }
                 if page.kind != .database {
                     Button { withAnimation(Theme.Motion.quick) { editor.beginFinding() } } label: { Label("Find in Page", glyph: .searchSoft) }
@@ -1258,7 +1234,6 @@ private struct EditorSheets: ViewModifier {
             #endif
     }
 }
-
 
 /// Pages as quiet lines on the page, like the Pages tab: each one's badge, title and when it
 /// was edited, with a hairline between them that starts where the words do.

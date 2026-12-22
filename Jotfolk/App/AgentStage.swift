@@ -133,7 +133,7 @@ final class AgentStage {
     }
 
     /// Jot itself, which isn't on the agents' server.
-    static let jot = UUID(uuid: (0x4A, 0x4F, 0x54, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 1))
+    nonisolated static let jot = UUID(uuid: (0x4A, 0x4F, 0x54, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 1))
 
     private(set) var actors: [AgentActor] = []
     private(set) var strip: Strip?
@@ -161,8 +161,6 @@ final class AgentStage {
 
     private func actor(_ id: UUID) -> AgentActor? { actors.first { $0.id == id } }
 
-    var isWorking: Bool { strip?.state == .working || strip?.state == .asking }
-
     /// The thread is on screen: what the agent says is read there.
     var showsThread: Bool {
         guard let app else { return true }
@@ -179,7 +177,7 @@ final class AgentStage {
 
     private var isStill: Bool { UIAccessibility.isReduceMotionEnabled }
     private var isInFront: Bool { UIApplication.shared.applicationState != .background }
-    private var bounds: CGRect { anchors.window?.bounds ?? UIScreen.main.bounds }
+    private var bounds: CGRect { anchors.window?.bounds ?? .zero }
 
     // MARK: Called by who does the work
 
@@ -848,7 +846,7 @@ private struct ActorView: View {
     }
 
     /// The tag never goes out by the right.
-    private func tagX(_ x: CGFloat) -> CGFloat { min(x + 30, UIScreen.main.bounds.width - 150) }
+    private func tagX(_ x: CGFloat) -> CGFloat { min(x + 30, (stage.anchors.window?.bounds.width ?? 390) - 150) }
 }
 
 // MARK: - The person's hand

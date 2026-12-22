@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import JotfolkCore
 import JotfolkData
 import JotfolkDesign
@@ -225,10 +226,6 @@ struct PropertySettingsSheet: View {
     let property: PropertyDefinition
     /// The row a formula is tried on (the first one otherwise).
     var row: Page?
-    @Environment(\.modelContext) private var modelContext
-    @Environment(\.dismiss) private var dismiss
-
-    private var repository: PageRepository { PageRepository(context: modelContext) }
 
     var body: some View {
         NavigationStack {

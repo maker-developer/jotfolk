@@ -17,3 +17,6 @@ Secrets.xcconfig
 
 # Cloudflare wrangler cache
 .wrangler/
+
+# Supabase CLI
+supabase/.temp/

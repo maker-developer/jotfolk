@@ -92,7 +92,7 @@ struct TrashView: View {
                     // Where it was, so it is clear what restoring brings back.
                     if let trashedAt = page.trashedAt {
                         if let path = page.pathDescription, !path.isEmpty {
-                            Text(verbatim: "\(path) · ") + Text("Deleted \(trashedAt, format: .relative(presentation: .named))")
+                            Text(verbatim: "\(path) · " + String(localized: "Deleted \(trashedAt, format: .relative(presentation: .named))"))
                         } else {
                             Text("Deleted \(trashedAt, format: .relative(presentation: .named))")
                         }

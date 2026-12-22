@@ -2,7 +2,7 @@ import SwiftUI
 import JotfolkDesign
 
 // The watercolor touches of Jot's Details sheet, in the spirit of the tab bar's ink
-// (`TabInk`): soft patches of the menus' colors laid by hand, a little uneven, with a darker
+//: soft patches of the menus' colors laid by hand, a little uneven, with a darker
 // rim where the paint dried. Drawn with SwiftUI shapes, so they work on iOS and macOS and
 // follow light and dark mode. With Reduce Motion everything is simply there, at rest.
 
@@ -11,7 +11,7 @@ import JotfolkDesign
 /// The paints, the same ones the tab bar uses: each a fill and the rim where it dried, deeper in
 /// dark mode so they hold on the dark sheet.
 enum InkPaint {
-    /// Jot's own color, like the cat's badge in Account and the Jot tab.
+    /// Jot's own color.
     case peach
     /// Warm sand, like Home.
     case honey
@@ -140,64 +140,6 @@ struct InkPatch: View {
     }
 }
 
-// MARK: - The bulb's portrait
-
-/// The assistant's mark at the top of the details: the lit bulb in its watercolors, which
-/// draws itself as the sheet opens, in a faint halo of the same colors that blooms behind it.
-/// While an answer is being written its rays pulse and the halo glows a little more. A tap
-/// draws it again with a small hop. With Reduce Motion it simply rests.
-struct BulbPortrait: View {
-    var size: CGFloat = 60
-    var isThinking = false
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isBloomed = false
-    @State private var isDrawn = false
-    @State private var hops = 0
-
-    var body: some View {
-        Button(action: play) {
-            ZStack {
-                Circle()
-                    .fill(AngularGradient(colors: AssistantRing.paintColors, center: .center))
-                    .frame(width: size * 1.3, height: size * 1.3)
-                    .blur(radius: size * 0.32)
-                    .opacity(isBloomed ? (isThinking ? 0.36 : 0.24) : 0)
-                    .scaleEffect(isBloomed ? 1 : 0.6)
-                    .animation(Theme.Motion.gentle, value: isThinking)
-                Image(systemName: AssistantMark.litSymbol)
-                    .font(.system(size: size * 0.8, weight: .light))
-                    .foregroundStyle(AssistantMark.paint)
-                    .symbolEffect(.drawOn, isActive: !isDrawn && !reduceMotion)
-                    .symbolEffect(.variableColor.iterative.reversing, options: .repeat(.continuous), isActive: isThinking && !reduceMotion)
-                    .symbolEffect(.bounce.up, value: hops)
-            }
-            .frame(width: size * 2, height: size * 1.7)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        // Only a flourish: the sheet's title and buttons say everything.
-        .accessibilityHidden(true)
-        .task { await arrive() }
-    }
-
-    private func arrive() async {
-        guard !reduceMotion else {
-            isBloomed = true
-            isDrawn = true
-            return
-        }
-        withAnimation(.easeOut(duration: 1.1).delay(0.15)) { isBloomed = true }
-        try? await Task.sleep(for: .seconds(0.15))
-        withAnimation(.easeInOut(duration: 0.9)) { isDrawn = true }
-    }
-
-    private func play() {
-        guard !reduceMotion, !isThinking else { return }
-        hops += 1
-    }
-}
-
 // MARK: - Allowance stroke
 
 /// What is left of today's allowance as a fine line in the ring's colors over a faint track:
@@ -222,7 +164,7 @@ struct InkAllowanceStroke: View {
                     Capsule()
                         .fill(isLow
                               ? AnyShapeStyle(Theme.overdue)
-                              : AnyShapeStyle(LinearGradient(colors: AssistantRing.paintColors, startPoint: .leading, endPoint: .trailing)))
+                              : AnyShapeStyle(LinearGradient(colors: Watercolors.ring, startPoint: .leading, endPoint: .trailing)))
                         // The colors run along the whole track, so a short line shows where it is.
                         .frame(width: width, height: 3)
                         .mask(alignment: .leading) {

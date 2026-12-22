@@ -3,6 +3,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 import SwiftUI
+import SwiftData
 
 /// Rows counted (or a number added up) per group of a property, as bars or a donut. Every
 /// group is named next to its mark, so nothing depends on telling colours apart.

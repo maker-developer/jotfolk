@@ -6,8 +6,6 @@ import JotfolkCore
 // reads the project's map instead of every file.
 
 extension AssistantTools {
-    static let projectTools: Set<String> = ["project_tree", "read_file", "write_file"]
-
     nonisolated static let projectDeclarations: [JSONValue] = [
         [
             "name": "project_tree",

@@ -178,7 +178,8 @@ Deno.serve(async (req) => {
     return failure(401, "UNAUTHENTICATED", "Sign in again.");
   }
   const userId = String(claims.sub);
-  const isGuest = claims.is_anonymous === true;
+  // The platform pays for the AI: a session without an account doesn't spend it.
+  if (claims.is_anonymous === true) return failure(401, "UNAUTHENTICATED", "Sign in again.");
 
   const picked: Model | null = pick(await chosen(userId), has);
   if (req.method === "GET") {
@@ -187,7 +188,7 @@ Deno.serve(async (req) => {
   if (!picked) return failure(503, "JOT_NOT_CONFIGURED", "Jot isn't set up on the server yet.");
 
   // What is left of today's allowance.
-  const { data: rows, error: allowanceError } = await admin.rpc("jot_allowance", { p_user: userId, p_is_guest: isGuest });
+  const { data: rows, error: allowanceError } = await admin.rpc("jot_allowance", { p_user: userId, p_is_guest: false });
   const allowance = (rows as Allowance[] | null)?.[0];
   if (allowanceError || !allowance) {
     console.error("allowance", allowanceError);

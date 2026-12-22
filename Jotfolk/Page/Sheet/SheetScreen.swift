@@ -2,6 +2,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 import SwiftUI
+import SwiftData
 import UniformTypeIdentifiers
 
 /// What a page's menu asks of the spreadsheet it shows.
@@ -225,8 +226,7 @@ private struct SheetWorkspace: View {
                 .scrollIndicators(.hidden)
             } else if let function = model.openFunction, !function.arguments(spanish: spanish).isEmpty {
                 HStack(spacing: 6) {
-                    (Text(verbatim: function.title(spanish: spanish)).fontWeight(.semibold).foregroundStyle(Theme.ink)
-                        + Text(verbatim: "(\(function.arguments(spanish: spanish)))").foregroundStyle(Theme.accent))
+                    Text("\(Text(verbatim: function.title(spanish: spanish)).fontWeight(.semibold).foregroundStyle(Theme.ink))\(Text(verbatim: "(\(function.arguments(spanish: spanish)))").foregroundStyle(Theme.accent))")
                         .font(.system(size: 13))
                     Spacer(minLength: 0)
                 }

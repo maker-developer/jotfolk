@@ -68,8 +68,7 @@ struct FileNameText: View {
 
     var body: some View {
         if let type, !type.fileExtension.isEmpty, name.count > type.fileExtension.count + 1 {
-            Text(verbatim: type.baseName).foregroundStyle(Theme.ink)
-                + Text(verbatim: "." + type.fileExtension).foregroundStyle(Theme.graphite)
+            Text("\(Text(verbatim: type.baseName).foregroundStyle(Theme.ink))\(Text(verbatim: "." + type.fileExtension).foregroundStyle(Theme.graphite))")
         } else {
             Text(verbatim: name).foregroundStyle(Theme.ink)
         }

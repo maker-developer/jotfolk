@@ -214,7 +214,7 @@ extension SavedMessage {
     init(_ message: AssistantModel.Message) {
         isPerson = message.role == .person
         text = message.text
-        changes = message.changes.map(SavedChange.init)
+        changes = message.changes.map { SavedChange($0) }
         sources = message.sources
         steps = message.steps.map { SavedStep(title: $0.title, activity: $0.activity.name, detail: $0.detail) }
         startedAt = message.startedAt

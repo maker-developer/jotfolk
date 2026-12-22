@@ -15,8 +15,6 @@ extension Theme {
         public static let m: CGFloat = 18
         /// Toolbars and headers.
         public static let l: CGFloat = 22
-        /// Page icons and empty states.
-        public static let xl: CGFloat = 28
         /// The drawing over an empty screen ("Nothing due", an empty trash).
         public static let empty: CGFloat = 32
     }
@@ -63,24 +61,10 @@ extension Theme {
     /// they disappear in dark mode, where depth comes from color.
     public enum Elevation {
         public static let card = Color.dynamicOpacity(light: 0.05, dark: 0)
-        public static let raised = Color.dynamicOpacity(light: 0.09, dark: 0)
     }
 }
 
 extension View {
-    /// A list whose sections are rounded paper cards on the white page, as in Settings. Rows
-    /// set `listRowBackground(Theme.paper)`.
-    public func jfCardList() -> some View {
-        #if os(iOS)
-        listStyle(.insetGrouped)
-            .listSectionSpacing(Theme.Space.l)
-            .jfGroupedBackground()
-        #else
-        listStyle(.inset)
-            .jfGroupedBackground()
-        #endif
-    }
-
     /// Padding for a small tag inside a row: a status, a count.
     public func jfTagPadding() -> some View {
         padding(.horizontal, Theme.Space.s).padding(.vertical, 3)

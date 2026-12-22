@@ -22,8 +22,6 @@ struct LibraryShelf: View {
     var pagesTitle: LocalizedStringKey = "Pages"
     /// After the folders, what fills itself.
     var saved: [SavedFolder] = []
-    @Environment(\.modelContext) private var modelContext
-    @Environment(AppModel.self) private var appModel
     @Environment(\.dynamicTypeSize) private var type
 
     private var isWide: Bool { width > 600 }

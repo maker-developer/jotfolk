@@ -2,7 +2,7 @@ import SwiftUI
 import JotfolkDesign
 
 /// Shown for a few seconds when the last task of the day is done: confetti falls and the
-/// assistant's bulb lights up over a glass capsule. It lets touches through and goes away on its own.
+/// Jot hops over a glass capsule. It lets touches through and goes away on its own.
 struct DayDoneCelebration: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date.now
@@ -15,7 +15,7 @@ struct DayDoneCelebration: View {
                     .allowsHitTesting(false)
             }
             VStack(spacing: 0) {
-                CelebrationBulb(size: 84, start: start)
+                CelebratingJot(size: 84, start: start)
                     .padding(.bottom, Theme.Space.m)
                 VStack(spacing: 2) {
                     Text("All Done for Today")
@@ -45,9 +45,9 @@ struct DayDoneCelebration: View {
     }
 }
 
-/// The assistant's bulb, lit and hopping, with soft rings of color leaving it one after another
+/// Jot, happy and hopping, with soft rings of color leaving it one after another
 /// (sage, sky, sand, rose: quiet tones, never bright), growing and fading as they go.
-private struct CelebrationBulb: View {
+private struct CelebratingJot: View {
     let size: CGFloat
     let start: Date
 
@@ -55,7 +55,7 @@ private struct CelebrationBulb: View {
     @State private var hops = 0
 
     /// The ripples' colors, from the assistant's watercolors.
-    private static let ripples: [Color] = [4, 0, 3, 2].map { AssistantRing.paintColors[$0] }
+    private static let ripples: [Color] = [4, 0, 3, 2].map { Watercolors.ring[$0] }
 
     var body: some View {
         ZStack {
@@ -81,11 +81,8 @@ private struct CelebrationBulb: View {
                 .frame(width: size * 2, height: size * 2)
                 .allowsHitTesting(false)
             }
-            Image(systemName: AssistantMark.litSymbol)
-                .font(.system(size: size * 0.66, weight: .light))
-                .foregroundStyle(AssistantMark.paint)
-                .symbolEffect(.bounce.up, value: hops)
-                .symbolEffect(.variableColor.iterative, options: .repeat(.periodic(2, delay: 0.4)), isActive: !reduceMotion)
+            AgentCursor(.jot, mood: .happy, size: size * 0.62)
+                .phaseAnimator([0, -size * 0.14, 0], trigger: hops) { cursor, rise in cursor.offset(y: rise) } animation: { _ in .spring(duration: 0.42, bounce: 0.45) }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

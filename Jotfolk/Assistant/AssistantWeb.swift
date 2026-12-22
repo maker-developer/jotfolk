@@ -62,7 +62,7 @@ nonisolated enum AssistantWeb {
     /// The models to search with: the one that worked last, then the key's chat models, the
     /// "mini" ones first (cheaper, quick), leaving out the ones that can't take the tool.
     static func searchCandidates() -> [String] {
-        let models = (UserDefaults.standard.string(forKey: AssistantModelChoice.modelsKey) ?? "")
+        let models = (UserDefaults.standard.string(forKey: OpenAICatalog.modelsKey) ?? "")
             .split(separator: "\n").map(String.init)
         let usable = models.filter { id in
             let lower = id.lowercased()
@@ -200,7 +200,7 @@ nonisolated enum AssistantWeb {
     static func imageCandidates(key: String) async -> [String] {
         var list: [String] = []
         if let saved = UserDefaults.standard.string(forKey: imageModelKey) { list.append(saved) }
-        var request = URLRequest(url: AssistantModelChoice.openAIModels, timeoutInterval: 20)
+        var request = URLRequest(url: OpenAICatalog.listAddress, timeoutInterval: 20)
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         if let fetched = try? await URLSession.shared.data(for: request), let json = try? JSONValue(data: fetched.0) {
             let ids = (json["data"]?.arrayValue ?? []).compactMap { $0["id"]?.stringValue }

@@ -391,7 +391,6 @@ private struct UpNext: View {
 
 struct SmartFolderView: View {
     let id: UUID
-    @Environment(\.modelContext) private var modelContext
     @Environment(AppModel.self) private var appModel
     @Query(filter: #Predicate<Page> { $0.trashedAt == nil }) private var livePages: [Page]
     @Query(filter: #Predicate<Block> { $0.typeRaw == "todo" }) private var todos: [Block]
@@ -476,6 +475,6 @@ struct SmartFolderView: View {
         var parts = saved.query.trimmed.isEmpty ? [] : ["“\(saved.query.trimmed)”"]
         parts += LibraryFilter.allCases.filter(saved.query.filters.contains).map { String(localized: $0.title) }
         if let place = saved.query.place.flatMap({ index.facts[$0]?.page.displayTitle }) { parts.append(String(localized: "In \(place)")) }
-        return Text("\(count) pages") + Text(verbatim: " · " + parts.joined(separator: " · "))
+        return Text(verbatim: ([String(localized: "\(count) pages")] + parts).joined(separator: " · "))
     }
 }

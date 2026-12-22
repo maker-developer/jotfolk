@@ -866,10 +866,6 @@ final class PageEditor {
     }
     #endif
 
-    func cancelSlash() {
-        slash = nil
-    }
-
     /// Takes out the `/` and what was typed after it, then inserts or turns the line into the
     /// command: an empty line becomes it; a line with words keeps them and gets it below.
     func runSlash(_ command: SlashCommand) {

@@ -327,7 +327,6 @@ struct FavoritesWidget: View {
     let space: WidgetSpace
     let data: HomeData
     let actions: HomeActions
-    @Environment(\.widgetInk) private var ink
 
     var body: some View {
         if data.favorites.isEmpty {

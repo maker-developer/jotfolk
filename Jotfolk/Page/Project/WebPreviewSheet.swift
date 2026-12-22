@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import WebKit
 import JotfolkCore
 import JotfolkData

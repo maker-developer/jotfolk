@@ -211,6 +211,8 @@ struct RootView: View {
                     appModel.open(page)
                 }
             }
+            // `-dayDone`: the last task of the day, just done.
+            if arguments.contains("-dayDone") { Task { try? await Task.sleep(for: .seconds(2)); NotificationCenter.default.post(name: .jotDayDone, object: nil) } }
             // `-quickOpen [text]`: Quick Open (⌘K), with that text typed.
             if let index = arguments.firstIndex(of: "-quickOpen") {
                 QuickOpen.debugQuery = index + 1 < arguments.count ? arguments[index + 1] : ""
@@ -236,7 +238,7 @@ struct RootView: View {
                 appModel.open(page)
                 Task {
                     try? await Task.sleep(for: .seconds(3))
-                    withAnimation(Theme.Motion.quick) { repository.convertMarkdown(in: page) }
+                    withAnimation(Theme.Motion.quick) { _ = repository.convertMarkdown(in: page) }
                 }
             }
             // `-blocksDemo`: a page with a table, a quote, a toggle, a divider and a formula,
@@ -338,14 +340,6 @@ struct RootView: View {
             }
             #endif
         }
-        #if DEBUG
-        // `-ringGallery`: every state of the assistant's ring, large, for design review.
-        .overlay {
-            if ProcessInfo.processInfo.arguments.contains("-ringGallery") {
-                RingGallery()
-            }
-        }
-        #endif
         .onChange(of: usesTabs) { appModel.usesTabs = usesTabs }
         .onChange(of: appModel.pendingPageID) { openPendingPage() }
         // A link to a shared page (jotfolk://share/<token>): join it and open it.
@@ -511,7 +505,12 @@ private struct AppTabs: View {
 
     /// The + stands apart in the system's prominent style where there is one.
     private var createRole: TabRole? {
+        // Only Xcode 27 knows it: GitHub's machines may build with an older one.
+        #if compiler(>=6.4)
         if #available(iOS 27.0, *) { .prominent } else { nil }
+        #else
+        nil
+        #endif
     }
 
     var body: some View {

@@ -36,7 +36,11 @@ final class AgentsStore {
     @ObservationIgnored private var givesPlaces = true
 
     /// Sample agents, for screenshots without an account.
-    static var isSample: Bool { ProcessInfo.processInfo.arguments.contains("-screenshots") }
+    #if DEBUG
+    static let isSample = ProcessInfo.processInfo.arguments.contains("-screenshots")
+    #else
+    static let isSample = false
+    #endif
 
     func refresh() async {
         if Self.isSample {
@@ -99,13 +103,6 @@ final class AgentsStore {
         guard let cards = try? AgentsAPI.cards(from: await SharingClient.send { AgentsAPI.cards($0, accessToken: $1) }) else { return }
         let known = Set(agents.map(\.id))
         self.cards = cards.filter { known.isEmpty || known.contains($0.id) }
-    }
-
-    /// Takes an agent's card off Home, until the agent sets it again.
-    func removeCard(_ card: AgentCard) async throws {
-        cards.removeAll { $0.id == card.id }
-        if Self.isSample { return }
-        _ = try await send { AgentsAPI.removeCard($0, accessToken: $1, agent: card.id) }
     }
 
     @discardableResult
@@ -192,7 +189,7 @@ final class AgentsStore {
                         case .asks(let request):
                             asked[run] = (step, request)
                         }
-                    } else if let step = call, carried.contains(step.id) || now.device != AppSense.device {
+                    } else if call != nil {
                         // Answered already, or for another device to do.
                         try? await Task.sleep(for: .seconds(1))
                         misses += 1

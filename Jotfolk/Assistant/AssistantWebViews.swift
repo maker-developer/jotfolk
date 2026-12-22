@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import ImageIO
 import JotfolkCore
 import JotfolkData

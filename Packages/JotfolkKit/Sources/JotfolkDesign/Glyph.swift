@@ -154,40 +154,6 @@ public enum Glyph: String, CaseIterable, Sendable {
     case waveform = "waveform"
     case windowPlus = "window-plus"
 
-    /// Icons offered in the page icon picker.
-    public static let pageIcons: [Glyph] = [
-        .fileText,
-        .notebookPen,
-        .book,
-        .graduationCap,
-        .flashcards,
-        .calendar,
-        .calendarCheck,
-        .kanban,
-        .table,
-        .clipboardList,
-        .listTodo,
-        .target,
-        .briefcase,
-        .meeting,
-        .users,
-        .brain,
-        .sparkle,
-        .star,
-        .bookmark,
-        .folder,
-        .image,
-        .code,
-        .link,
-        .tag,
-        .bellClassic,
-        .settings,
-        .cloud,
-        .penNib,
-        .highlighter,
-        .quote,
-    ]
-
     /// The icon's outline as a drawing program on the 24 x 24 grid. See `GlyphOutline`.
     var program: String {
         switch self {

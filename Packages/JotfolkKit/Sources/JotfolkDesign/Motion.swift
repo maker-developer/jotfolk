@@ -150,8 +150,6 @@ extension SensoryFeedback {
     public static var jfSelect: SensoryFeedback { .selection }
     /// Something done: a task checked off, a sync that went through.
     public static var jfDone: SensoryFeedback { .impact(flexibility: .soft, intensity: 0.75) }
-    /// Something that needs a look: a conflict copy, a failure.
-    public static var jfHeadsUp: SensoryFeedback { .warning }
     /// Something made or finished that matters: a page imported, a change applied, a copy.
     public static var jfSuccess: SensoryFeedback { .success }
     /// A message leaving: a light tap, like a key.

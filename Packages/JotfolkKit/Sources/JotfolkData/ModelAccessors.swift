@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import JotfolkCore
 
 // Typed accessors over the raw stored fields, plus small read-only helpers.
@@ -235,7 +236,7 @@ extension Block {
 
     /// Every key the payload can hold. Writers go through `payloadValue` so that setting one
     /// key keeps the others.
-    private struct Payload: Codable, Equatable {
+    fileprivate struct Payload: Codable, Equatable, Sendable {
         var page: String?
         var due: String?
         var remind: String?
@@ -254,13 +255,14 @@ extension Block {
         /// Set on a block a sync kept as the other version of a conflict (see `SyncConflict`).
         var syncConflict: ConflictMark?
 
-        enum CodingKeys: String, CodingKey {
+        enum CodingKeys: String, CodingKey, CaseIterable {
+            // Every field of the payload, by hand: one left out here is silently never saved.
             case page, due, remind, minutes, priority, alarm, lang, table, sheet, board, bookmark, toggle, view, run, syncConflict
             case repeatRule = "repeat"
         }
     }
 
-    private struct ConflictMark: Codable, Equatable {
+    fileprivate struct ConflictMark: Codable, Equatable, Sendable {
         /// When the copy was made, in seconds since 1970.
         var at: Double
     }
@@ -279,13 +281,39 @@ extension Block {
     }
 
     private var payloadValue: Payload {
-        get { (try? JSONDecoder().decode(Payload.self, from: payload)) ?? Payload() }
-        set {
-            if newValue == Payload() {
-                payload = Data()
-            } else {
-                payload = (try? JSONEncoder().encode(newValue)) ?? Data()
+        get { payload.isEmpty ? Payload() : PayloadMemory.read(payload) }
+        set { payload = PayloadMemory.written(newValue, over: payload) }
+    }
+
+    /// What was read stays read: Home, the calendar and the reminders ask every to-do its day,
+    /// over and over, and nearly all of them say it in the same few words.
+    private enum PayloadMemory {
+        private static let known = Mutex<[Data: Payload]>([:])
+        private static let decoder = JSONDecoder()
+
+        static func read(_ data: Data) -> Payload {
+            // Tables, spreadsheets and boards are long and each its own: not worth keeping.
+            guard data.count <= 512 else { return decode(data) }
+            if let kept = known.withLock({ $0[data] }) { return kept }
+            let new = decode(data)
+            known.withLock {
+                if $0.count >= 4096 { $0.removeAll(keepingCapacity: true) }
+                $0[data] = new
             }
+            return new
+        }
+
+        private static func decode(_ data: Data) -> Payload { (try? decoder.decode(Payload.self, from: data)) ?? Payload() }
+
+        /// The new values, and with them whatever a newer version of the app wrote that this one
+        /// doesn't know: editing on an old device doesn't take it away.
+        static func written(_ value: Payload, over old: Data) -> Data {
+            let new = value == Payload() ? Data() : (try? JSONEncoder().encode(value)) ?? Data()
+            guard !old.isEmpty, let before = try? JSONSerialization.jsonObject(with: old) as? [String: Any] else { return new }
+            let ours = Set(Payload.CodingKeys.allCases.map(\.rawValue)), others = before.filter { !ours.contains($0.key) }
+            guard !others.isEmpty else { return new }
+            let mine = (new.isEmpty ? nil : try? JSONSerialization.jsonObject(with: new) as? [String: Any]) ?? [:]
+            return (try? JSONSerialization.data(withJSONObject: mine.merging(others) { mine, _ in mine }, options: .sortedKeys)) ?? new
         }
     }
 }

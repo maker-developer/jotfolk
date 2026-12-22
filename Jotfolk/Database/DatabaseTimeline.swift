@@ -2,6 +2,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 import SwiftUI
+import SwiftData
 
 /// Rows as bars across days, from a start date to an end date. Touch and hold a bar, then
 /// drag it to move it; drag its right edge to change when it ends. Tap it to open the row.
@@ -215,7 +216,7 @@ struct DatabaseTimeline: View {
             .gesture(moveGesture(row, span: span, dayWidth: dayWidth, start: start, end: end))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(row.displayTitle))
-            .accessibilityValue(Text(shown.start, format: .dateTime.day().month()) + Text(verbatim: " – ") + Text(shown.end, format: .dateTime.day().month()))
+            .accessibilityValue(Text(verbatim: shown.start.formatted(.dateTime.day().month()) + " – " + shown.end.formatted(.dateTime.day().month())))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { onOpen(row) }
             if !titleInside {

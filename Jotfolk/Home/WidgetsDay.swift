@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 import JotfolkCore
 import JotfolkData
 import JotfolkDesign
@@ -86,7 +87,7 @@ struct TodayWidget: View {
     }
 
     /// Of a project, its name.
-    private var name: Text { data.page(widget.target).map { Text($0.displayTitle) } ?? (widget.target.flatMap(Self.title).map { Text(verbatim: $0) } ?? Text("Today")) }
+    private var name: Text { data.page(widget.target).map { Text($0.displayTitle) } ?? (widget.target.flatMap { Self.title($0) }.map { Text(verbatim: $0) } ?? Text("Today")) }
 
     private static func title(_ id: UUID) -> String? {
         guard let context = AccountSpaces.shared.current?.container.mainContext else { return nil }

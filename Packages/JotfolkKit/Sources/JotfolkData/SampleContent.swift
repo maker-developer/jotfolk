@@ -304,7 +304,7 @@ public enum SampleContent {
         w.add(.paragraph, "Selecciona texto y la barra cambia a negrita, cursiva, subrayador y tachado.", marks: [("negrita", .bold), ("cursiva", .italic), ("subrayador", .highlight), ("tachado", .strikethrough)])
 
         w.add(.heading2, "Fechas y Hoy")
-        w.add(.paragraph, "Ponle fecha a una tarea desde el menú … de la barra. La pestaña Hoy junta las tareas con fecha de todas tus páginas: vencidas, de hoy, de mañana y de los próximos días.", marks: [("Hoy", .bold)])
+        w.add(.paragraph, "Ponle fecha a una tarea desde el menú … de la barra. La pestaña Calendario junta las tareas con fecha de todas tus páginas: vencidas, de hoy, de mañana y de los próximos días.", marks: [("Calendario", .bold)])
         w.add(.paragraph, "Desde el mismo menú puedes añadir un recordatorio, y el iPhone te avisa a esa hora el día de la tarea.")
         w.add(.paragraph, "También puedes hacer que una tarea se repita cada día, entre semana, cada semana o cada mes. Al marcarla, pasa sola a su siguiente fecha.")
         w.add(.paragraph, "En Hoy, desliza una tarea hacia la izquierda para pasarla al día siguiente. Mira Mi semana para ver ejemplos.")
@@ -355,7 +355,7 @@ public enum SampleContent {
         }
 
         let w = Writer(page: week, repository: repository)
-        w.add(.callout, "Estas tareas tienen fecha, así que también salen en la pestaña Hoy. Ponle fecha a cualquier tarea desde el menú … mientras escribes.", marks: [("Hoy", .bold)])
+        w.add(.callout, "Estas tareas tienen fecha, así que también salen en la pestaña Calendario. Ponle fecha a cualquier tarea desde el menú … mientras escribes.", marks: [("Calendario", .bold)])
         w.add(.heading2, "Esta semana")
         w.task("Pagar el alquiler", due: day(-1))
         w.task("Hacer la compra de la semana", due: day(0), checked: true)

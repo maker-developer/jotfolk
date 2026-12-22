@@ -14,7 +14,6 @@ import JotfolkDesign
 /// (`AccountParts.swift`), like Pages and Today.
 struct AccountView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(AppModel.self) private var appModel
     @AppStorage("account.name") private var name = ""
     @State private var isConfirmingSignOut = false
     @State private var showsDeleteAccount = false
@@ -200,12 +199,6 @@ struct AccountView: View {
         }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 600)
-        #endif
-    }
-
-    private func openNotificationSettings() {
-        #if os(iOS)
-        if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
         #endif
     }
 

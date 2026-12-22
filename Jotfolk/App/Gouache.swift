@@ -234,12 +234,6 @@ struct FileFace: View {
 }
 
 extension Page {
-    /// The color of what a page is, for the paper that peeks out of its folder.
-    var faceColor: Color {
-        if isFolder { return gouache.paint }
-        if let type = fileType { return type.color }
-        return format?.paint ?? gouache.paint
-    }
 }
 
 #Preview("Faces of pages") {
