@@ -26,7 +26,7 @@ Assistant (\u201cAsistente\u201d)
 - It holds Jot, the app's own agent (what they call the Assistant), and the person's agents (\u201cAgentes\u201d). Each has one thread that goes on: there are no separate chats to start, name or look for. The tab's drawer lists the agents, to go from one to another.
 - Jot works with their pages, the web, pictures, quizzes and code, while they're in the app.
 - Every other agent is a separate AI worker on the server with its own thread, memory, schedule and Home card, working even with the app closed. The person makes one in the drawer, giving it a name, a shape and a color, and then tells it in its thread what it's for: it sets its own task and schedule and starts. It keeps the name it was given. There's no settings screen: everything about an agent is said in its thread.
-- Jot and the agents are seen as cursors, each with its shape and color (tangerine is Jot's), that go to the place where they're working: a page, a block, a day of the Calendar, Home.
+- Jot and the agents are seen as cursors, each with its shape and color (Jot's is an arrow, blue), that go to the place where they're working: a page, a block, a day of the Calendar, Home.
 - When an agent works on its schedule and has something new, its message appears in its thread and the person gets a notice on their phone; with nothing new it stays quiet.
 
 Words: \u201cpágina\u201d = page, \u201cproyecto\u201d = project, \u201ctarea\u201d = to-do, \u201cficha\u201d or \u201ctarjeta\u201d = an agent's Home card, \u201cwidget\u201d = a widget on Home, \u201cbot\u201d or \u201cagente\u201d = an agent.`;

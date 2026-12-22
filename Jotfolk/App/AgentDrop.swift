@@ -74,7 +74,7 @@ struct AgentStrip: View {
         .padding(.top, isOpen ? 30 : 18)
         .padding(.bottom, isOpen ? 12 : 16)
         .background {
-            InkHorizon(level: isOpen ? 0.29 : 0.5, sun: sun(strip, plan), glow: actor.look.color.body, stirred: stirred, base: strip.state == .asking ? 0.42 : isWorking ? 0.2 : 0,
+            InkHorizon(level: isOpen ? 0.29 : 0.5, sun: sun(strip, plan), color: actor.look.color, stirred: stirred, base: strip.state == .asking ? 0.42 : isWorking ? 0.2 : 0,
                        runs: isWorking || strip.state == .asking)
                 .clipShape(shape)
         }
@@ -204,13 +204,13 @@ struct DropShape: Shape {
 
 // MARK: - Light
 
-/// Ink below, clear glass above, and between them a line of light that parts into colors at its ends.
+/// Ink below, clear glass above, and between them a line of light that parts into the agent's own tones.
 struct InkHorizon: View, Animatable {
     /// Where the edge is, from the top.
     var level: CGFloat
     /// Where the light is brightest along it; `nil`, it wanders.
     var sun: CGFloat?
-    let glow: Color
+    let color: CursorColor
     let stirred: Date
     var base: CGFloat
     let runs: Bool
@@ -298,13 +298,13 @@ struct InkHorizon: View, Animatable {
         // The agent's own color, as the glow of what's about to come up.
         canvas.drawLayer { layer in
             layer.addFilter(.blur(radius: 11))
-            layer.stroke(edge(5), with: along(glow, 0.5 + 0.4 * energy, 0, 0.9), lineWidth: 15)
+            layer.stroke(edge(5), with: along(color.ray(0), 0.5 + 0.4 * energy, 0, 0.9), lineWidth: 15)
         }
-        // White light, parted: warm on one side, cold on the other.
+        // White light, parted into the tones on each side of its color.
         canvas.drawLayer { layer in
             layer.addFilter(.blur(radius: 1.8))
-            layer.stroke(edge(-1.7), with: along(Color(red: 1, green: 0.52, blue: 0.2), 0.85, -0.45, 0.9), lineWidth: 2.4)
-            layer.stroke(edge(1.9), with: along(Color(red: 0.25, green: 0.55, blue: 1), 0.95, 0.45, 0.95), lineWidth: 2.8)
+            layer.stroke(edge(-1.7), with: along(color.ray(-0.07), 0.9, -0.45, 0.9), lineWidth: 2.4)
+            layer.stroke(edge(1.9), with: along(color.ray(0.07), 0.95, 0.45, 0.95), lineWidth: 2.8)
         }
         canvas.drawLayer { layer in
             layer.addFilter(.blur(radius: 3))

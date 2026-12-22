@@ -58,9 +58,9 @@ export type ToolResult = { ok: true; [key: string]: unknown } | { ok: false; err
 export type ToolStep = { tool: string; subject: string | null; detail: string | null; failed: boolean; place: Place | null };
 
 /// The cursors an agent can be. An agent keeps its look where pages keep their icon, as
-/// "cursor/<shape>/<color>"; tangerine is Jot's own.
+/// "cursor/<shape>/<color>"; blue is Jot's own.
 const SHAPES = ["arrow", "drop", "bubble", "gem", "leaf", "pencil", "spark"];
-const COLORS = ["blue", "violet", "pink", "green", "lime", "red", "aqua", "night", "pearl"];
+const COLORS = ["tangerine", "violet", "pink", "green", "lime", "red", "aqua", "night", "pearl"];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /// How much of a page one read_page call answers; longer pages come in parts.
@@ -562,7 +562,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
 function lookOf(args: Record<string, unknown>): string | null {
   if (!args.shape && !args.color) return null;
   const shape = String(args.shape || "drop");
-  const color = String(args.color || "blue");
+  const color = String(args.color || "tangerine");
   if (!SHAPES.includes(shape)) throw new Error(`shape is one of: ${SHAPES.join(", ")}.`);
   if (!COLORS.includes(color)) throw new Error(`color is one of: ${COLORS.join(", ")}.`);
   return `cursor/${shape}/${color}`;

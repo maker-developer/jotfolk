@@ -518,7 +518,7 @@ enum AgentChatTools {
                     "name": ["type": "string", "description": "A short name, like “Resumen de noticias”."],
                     "instructions": ["type": "string", "description": "The full brief, in the person's language."],
                     "shape": ["type": "string", "enum": .array(CursorShape.allCases.map { .string($0.rawValue) }), "description": "What its cursor looks like."],
-                    "color": ["type": "string", "enum": .array(CursorColor.allCases.filter { $0 != .tangerine }.map { .string($0.rawValue) }), "description": "Its color. Pick one none of their agents has."],
+                    "color": ["type": "string", "enum": .array(CursorColor.forAgents.map { .string($0.rawValue) }), "description": "Its color. Pick one none of their agents has."],
                     "every": ["type": "string", "enum": ["never", "hour", "day", "week"], "description": "When it works by itself: never (only when asked), every hour, every day, or on some days of the week."],
                     "at": ["type": "string", "description": "For day or week: the time, HH:MM, in the person's time zone."],
                     "days": ["type": "array", "items": ["type": "integer"], "description": "For week: days 1 (Monday) to 7 (Sunday)."],

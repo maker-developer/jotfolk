@@ -78,7 +78,7 @@ enum JotAppTools {
             "name": words("A new name."),
             "instructions": words("Its whole new brief; it replaces the one it has."),
             "shape": one(of: CursorShape.allCases.map(\.rawValue)),
-            "color": one(of: CursorColor.allCases.filter { $0 != .tangerine }.map(\.rawValue)),
+            "color": one(of: CursorColor.forAgents.map(\.rawValue)),
             "every": one(of: ["never", "hour", "day", "week"], "When it works by itself."),
             "at": words("For day or week: HH:MM."),
             "days": ["type": "array", "items": ["type": "integer"], "description": "For week: 1 (Monday) to 7 (Sunday)."],

@@ -188,8 +188,8 @@ struct NewAgentSheet: View {
     init(made: @escaping (UUID) -> Void) {
         self.made = made
         // One nobody has yet, when there is.
-        let taken = Set(AgentsStore.shared.agents.map(\.look.color)), free = CursorColor.allCases.filter { $0 != .tangerine && !taken.contains($0) }
-        _look = State(initialValue: CursorLook(.drop, free.first ?? .blue))
+        let taken = Set(AgentsStore.shared.agents.map(\.look.color)), free = CursorColor.forAgents.filter { !taken.contains($0) }
+        _look = State(initialValue: CursorLook(.drop, free.first ?? .violet))
     }
 
     private var isReady: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isMaking }
@@ -227,7 +227,7 @@ struct NewAgentSheet: View {
             .scrollIndicators(.hidden)
             ScrollView(.horizontal) {
                 HStack(spacing: 12) {
-                    ForEach(CursorColor.allCases.filter { $0 != .tangerine }) { color in
+                    ForEach(CursorColor.forAgents) { color in
                         let isOn = color == look.color
                         Button { pick(CursorLook(look.shape, color)) } label: {
                             Circle().fill(RadialGradient(colors: [color.light, color.body], center: .center, startRadius: 0, endRadius: 20))

@@ -142,6 +142,9 @@ public enum CursorColor: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var id: String { rawValue }
 
+    /// All but Jot's own.
+    public static let forAgents = allCases.filter { $0 != CursorLook.jot.color }
+
     private var hexes: (light: UInt32, body: UInt32, deep: UInt32) {
         switch self {
         case .tangerine: (0xFFD9A0, 0xFF8A4C, 0xE4572B)
@@ -164,6 +167,15 @@ public enum CursorColor: String, CaseIterable, Codable, Sendable, Identifiable {
     public var light: Color { Self.color(hexes.light) }
     public var body: Color { Self.color(hexes.body) }
     public var deep: Color { Self.color(hexes.deep) }
+    /// Its color as light, turned a little around the wheel: what white light parts into near it.
+    public func ray(_ turn: Double) -> Color {
+        let red = Double(hexes.body >> 16 & 255) / 255, green = Double(hexes.body >> 8 & 255) / 255, blue = Double(hexes.body & 255) / 255
+        let top = max(red, green, blue), span = top - min(red, green, blue)
+        guard span > 0.001 else { return .white }
+        let sector = top == red ? (green - blue) / span : top == green ? (blue - red) / span + 2 : (red - green) / span + 4
+        let hue = (sector / 6 + turn + 1).truncatingRemainder(dividingBy: 1)
+        return Color(hue: hue, saturation: min(1, span / top * 1.3), brightness: 1)
+    }
     /// Its eyes: cream, but on the ones that are nearly white.
     public var eyes: Color { self == .pearl ? Color(red: 0.2, green: 0.21, blue: 0.28) : Color(red: 1, green: 0.985, blue: 0.95) }
     /// What reads on a tag of its color.
@@ -180,7 +192,7 @@ public struct CursorLook: Codable, Equatable, Hashable, Sendable {
         self.color = color
     }
 
-    public static let jot = CursorLook(.arrow, .tangerine)
+    public static let jot = CursorLook(.arrow, .blue)
 
     /// "cursor/drop/blue", in the place an agent keeps its icon.
     public init?(mark: String?) {
@@ -194,7 +206,7 @@ public struct CursorLook: Codable, Equatable, Hashable, Sendable {
     /// One of its own for an agent that never chose, always the same.
     public static func of(_ id: UUID) -> CursorLook {
         let sum = id.uuidString.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFFFF }
-        let colors = CursorColor.allCases.filter { $0 != .tangerine }
+        let colors = CursorColor.forAgents
         return CursorLook(CursorShape.allCases[1 + sum % (CursorShape.allCases.count - 1)], colors[(sum / 7) % colors.count])
     }
 }

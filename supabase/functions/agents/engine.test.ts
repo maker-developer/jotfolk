@@ -268,7 +268,7 @@ test("a dated to-do with no page goes to Tareas, and agents can make and message
   await runTool("create_agent", { name: "Diario", instructions: "Escribe el diario.", shape: "leaf", color: "green" }, agent(), run, store);
   await runTool("create_agent", { name: "Diario", instructions: "Escribe el diario.", color: "pink", icon: "sparkles" }, agent(), run, store);
   assert.deepEqual(made.slice(1).map((f) => f.icon), ["cursor/leaf/green", "cursor/drop/pink"]);
-  const jots = await runTool("create_agent", { name: "Otro", instructions: "Escribe el diario.", color: "tangerine" }, agent(), run, store);
+  const jots = await runTool("create_agent", { name: "Otro", instructions: "Escribe el diario.", color: "blue" }, agent(), run, store);
   assert.equal(jots.result.ok, false);
   assert.equal(made.length, 3);
 
