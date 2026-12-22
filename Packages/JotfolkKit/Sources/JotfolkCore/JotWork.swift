@@ -56,26 +56,28 @@ public struct JotPlan: Codable, Hashable, Sendable {
 
     /// The whole job's budget: every answer of it counts against the same one. It grows with
     /// the plan, so a job of many pieces has the room it needs, up to a cap.
-    public static let jobSteps = 20
-    public static let jobTokens = 120_000
-    public static let maxJobSteps = 40
-    public static let maxJobTokens = 240_000
+    /// Wide enough to end what was asked without stopping to ask for more; these stop only a job
+    /// that goes in circles.
+    public static let jobSteps = 60
+    public static let jobTokens = 400_000
+    public static let maxJobSteps = 120
+    public static let maxJobTokens = 800_000
     /// The safety net on cost: every token read and written, the context sent each call included.
-    public static let jobTotalTokens = 1_500_000
+    public static let jobTotalTokens = 8_000_000
     /// The room the person's next message gives once, after the budget ran out.
-    public static let extensionSteps = 10
-    public static let extensionTokens = 80_000
-    public static let extensionTotalTokens = 500_000
+    public static let extensionSteps = 40
+    public static let extensionTokens = 300_000
+    public static let extensionTotalTokens = 3_000_000
     public static let maxExtensions = 1
 
     /// The steps a plan of so many pieces may use: about three calls a piece (write it, check
     /// it, fix it) and a few to look around first.
     public static func jobSteps(for pieces: Int) -> Int {
-        min(maxJobSteps, max(jobSteps, 8 + 3 * pieces))
+        min(maxJobSteps, max(jobSteps, 20 + 6 * pieces))
     }
 
     public static func jobTokens(for pieces: Int) -> Int {
-        min(maxJobTokens, max(jobTokens, 40_000 + 15_000 * pieces))
+        min(maxJobTokens, max(jobTokens, 100_000 + 50_000 * pieces))
     }
 
     public var stepAllowance: Int { Self.jobSteps(for: steps.count) + (extensions ?? 0) * Self.extensionSteps }
@@ -247,10 +249,10 @@ public struct JotPlan: Codable, Hashable, Sendable {
 /// instructions, tools and conversation are sent again with every call; counting them each time
 /// spent the budget in a handful of calls, whatever the job. They count only towards a safety net.
 public struct JotBudget: Sendable {
-    public static let maxSteps = 15
-    public static let maxTokens = 80_000
+    public static let maxSteps = 40
+    public static let maxTokens = 250_000
     /// The safety net on cost: everything one answer reads and writes, context included.
-    public static let maxTotalTokens = 900_000
+    public static let maxTotalTokens = 4_000_000
 
     public private(set) var steps = 0
     /// New tokens: written by the model or brought back by the tools.

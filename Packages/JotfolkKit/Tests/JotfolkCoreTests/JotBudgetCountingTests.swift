@@ -69,11 +69,11 @@ struct JotBudgetCountingTests {
 
     @Test func theJobBudgetGrowsWithThePlanUpToACap() {
         #expect(JotPlan.jobSteps(for: 2) == JotPlan.jobSteps)
-        #expect(JotPlan.jobSteps(for: 8) == 32)
-        #expect(JotPlan.jobSteps(for: 12) == JotPlan.maxJobSteps)
+        #expect(JotPlan.jobSteps(for: 8) == 68)
+        #expect(JotPlan.jobSteps(for: 20) == JotPlan.maxJobSteps)
         #expect(JotPlan.jobTokens(for: 2) == JotPlan.jobTokens)
-        #expect(JotPlan.jobTokens(for: 8) == 160_000)
-        #expect(JotPlan.jobTokens(for: 12) == 220_000)
+        #expect(JotPlan.jobTokens(for: 8) == 500_000)
+        #expect(JotPlan.jobTokens(for: 12) == 700_000)
         #expect(JotPlan.jobTokens(for: 40) == JotPlan.maxJobTokens)
     }
 

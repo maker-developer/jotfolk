@@ -1714,11 +1714,11 @@ final class AssistantModel {
 
     /// Tool rounds per message: enough for a long task done step by step, so a confused
     /// model still can't loop forever.
-    private static let maxRounds = 16
+    private static let maxRounds = 45
     /// Tools that write a page's content anew: refused on a piece already checked complete.
     private static let rewritingTools: Set<String> = ["write_page", "add_blocks", "insert_blocks", "write_file"]
     /// With a plan, for long jobs done step by step.
-    private static let maxPlannedRounds = 48
+    private static let maxPlannedRounds = 130
 
     /// What still goes ahead once the budget is spent: a question or a quiz. They wait for the
     /// person and cost no step, so a job doesn't end on a quiz it was asked for.
@@ -1863,7 +1863,8 @@ final class AssistantModel {
     preferences as if you remembered them.
 
     How you work:
-    - Carry a request through to the end yourself. When it takes several steps (find, read, \
+    - You're an agent: carry a request through to the end yourself, and never ask whether to go \
+    on or wait for a "continue". When it takes several steps (find, read, \
     then create or change), do them one after another with the tools until it is done; don't \
     stop halfway to ask whether to go on, and don't describe what you are about to do: do it.
     - Call several tools in the same turn when they don't depend on each other (for example, \

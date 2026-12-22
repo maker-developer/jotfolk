@@ -139,6 +139,8 @@ final class AgentStage {
     private(set) var strip: Strip?
     /// The app goes where the agent goes, until the person touches it.
     private(set) var isFollowing = true
+    /// It was at work when the app opened: it doesn't take the person anywhere unless they go to it.
+    @ObservationIgnored private var isResumed = false
     @ObservationIgnored let anchors = AnchorMap()
     @ObservationIgnored let buttons = ButtonMap()
     @ObservationIgnored weak var app: AppModel?
@@ -151,6 +153,9 @@ final class AgentStage {
     @ObservationIgnored private var queues: [UUID: [Act]] = [:]
     @ObservationIgnored private var runners: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var stripFading: Task<Void, Never>?
+    /// Waiting for the person to be done with their hands, to lead again.
+    @ObservationIgnored private var resting: Task<Void, Never>?
+    @ObservationIgnored private var lastTouch = Date.distantPast
 
     private struct WeakEditor { weak var value: PageEditor? }
 
@@ -187,6 +192,9 @@ final class AgentStage {
         }()
         queues[id] = []
         isFollowing = follows
+        isResumed = !follows
+        resting?.cancel()
+        resting = nil
         opened = []
         stripFading?.cancel()
         actor.mood = .thinking
@@ -320,15 +328,37 @@ final class AgentStage {
     func register(_ editor: PageEditor, for page: UUID) { editors[page] = WeakEditor(value: editor) }
     func unregister(_ editor: PageEditor, for page: UUID) { if editors[page]?.value === editor { editors[page] = nil } }
 
-    /// A finger on the app while an agent leads it: the person takes over.
+    /// A finger on the app while an agent leads it: it's the person's while they use it, and the
+    /// agent works on. Once they let go for a moment it leads again by itself: nobody has to ask it.
     func touched(at point: CGPoint) {
-        guard strip?.state == .working, isFollowing, !showsThread, !stripFrame.insetBy(dx: -8, dy: -8).contains(point) else { return }
-        withAnimation(Theme.Motion.quick) { isFollowing = false }
-        uncoverAll()
+        // Beside the app (iPad) the thread is always there: it's no reason to go on over them.
+        guard strip?.state == .working, !(showsThread && app?.usesTabs == true), !stripFrame.insetBy(dx: -8, dy: -8).contains(point) else { return }
+        lastTouch = .now
+        if isFollowing {
+            isFollowing = false
+            uncoverAll()
+        }
+        guard resting == nil, !isResumed else { return }
+        resting = Task { [weak self] in
+            while let self, self.strip?.state == .working, !self.isFollowing, !Task.isCancelled {
+                if Date.now.timeIntervalSince(self.lastTouch) > 2.6, !self.isPersonBusy { self.follow(); break }
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+            self?.resting = nil
+        }
+    }
+
+    /// Writing, or with something of theirs open over the app.
+    private var isPersonBusy: Bool {
+        guard let window = anchors.window else { return false }
+        if window.rootViewController?.presentedViewController != nil { return true }
+        func writes(_ view: UIView) -> Bool { (view.isFirstResponder && view is UITextInput) || view.subviews.contains(where: writes) }
+        return writes(window)
     }
 
     func follow() {
-        withAnimation(Theme.Motion.quick) { isFollowing = true }
+        isFollowing = true
+        isResumed = false
         guard let id = strip?.agent, let place = actor(id)?.place else { return }
         add(id, .go([place], actor(id)?.mood ?? .calm, nil))
     }
@@ -816,7 +846,8 @@ struct AgentStrip: View {
     var body: some View {
         if let strip = stage.strip, stage.showsStrip(of: strip.agent), let actor = stage.actors.first(where: { $0.id == strip.agent }) {
             HStack(spacing: 10) {
-                Button { open(strip) } label: {
+                // While it works elsewhere, a tap goes with it; else, to what they've said.
+                Button { strip.state == .working && !stage.isFollowing ? stage.follow() : open(strip) } label: {
                     HStack(spacing: 10) {
                         AgentFace(actor.look, mood: strip.state == .working ? (actor.isOut ? .calm : actor.mood) : strip.state == .asking ? .asking : strip.state == .failed ? .sorry : .happy, size: 34)
                         VStack(alignment: .leading, spacing: 0) {
@@ -830,7 +861,6 @@ struct AgentStrip: View {
                 .buttonStyle(.plain)
                 .accessibilityHint(Text("Opens its thread"))
                 if strip.state == .working {
-                    if !stage.isFollowing { small(Text("Follow")) { stage.follow() }.transition(.scale(scale: 0.8).combined(with: .opacity)) }
                     Button { stop(strip) } label: {
                         RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(Theme.ink).frame(width: 12, height: 12).frame(width: 38, height: 38).background(Theme.ink.opacity(0.07), in: .circle).contentShape(.circle)
                     }

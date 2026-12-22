@@ -147,6 +147,14 @@ struct RootView: View {
                     }
                 case "run":
                     assistant.stage = appModel.stage
+                    if let at = arguments.firstIndex(of: "-touchAfter"), at + 1 < arguments.count, let seconds = Double(arguments[at + 1]) {
+                        Task {
+                            try? await Task.sleep(for: .seconds(seconds))
+                            appModel.stage.touched(at: CGPoint(x: 200, y: 300))
+                            print("TOUCH follows=\(appModel.stage.isFollowing)")
+                            for _ in 0..<12 { try? await Task.sleep(for: .milliseconds(500)); print("TOUCH follows=\(appModel.stage.isFollowing) \(appModel.stage.strip.map { "\($0.state)" } ?? "-")") }
+                        }
+                    }
                     Task {
                         try? await Task.sleep(for: .seconds(2))
                         assistant.send(JotScript.question, openPageID: nil, context: modelContext)
