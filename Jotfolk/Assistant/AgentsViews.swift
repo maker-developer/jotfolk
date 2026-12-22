@@ -54,7 +54,7 @@ struct AgentDetailView: View {
     private var isUndoing: Binding<Bool> { Binding(get: { undoing != nil }, set: { if !$0 { undoing = nil } }) }
     private var hasFailed: Binding<Bool> { Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }) }
 
-    var body: some View {
+    private var screen: some View {
         Group {
             if let agent {
                 thread(agent)
@@ -74,6 +74,10 @@ struct AgentDetailView: View {
             guard gone, isLoaded else { return }
             if showsMenu { appModel.openAgentID = nil } else { dismiss() }
         }
+    }
+
+    var body: some View {
+        screen
         .alert("Undo this run?", isPresented: isUndoing) {
             Button("Undo", role: .destructive) {
                 guard let run = undoing else { return }

@@ -25,7 +25,7 @@ struct RootView: View {
         #endif
     }
 
-    var body: some View {
+    private var layout: some View {
         Group {
             #if os(iOS)
             if usesTabs {
@@ -57,6 +57,10 @@ struct RootView: View {
             }
         }
         .overlay { HeldLayers(appModel: appModel) }
+    }
+
+    var body: some View {
+        layout
         .onReceive(NotificationCenter.default.publisher(for: .jotDayDone)) { _ in
             let id = UUID()
             withAnimation(Theme.Motion.standard) { celebration = id }
@@ -70,274 +74,7 @@ struct RootView: View {
             AgentsStore.shared.stage = appModel.stage
             openPendingPage()
             #if DEBUG
-            // For screenshots from the command line: `-openJot` opens Jot, `-openJot 1` also opens
-            // its newest saved conversation.
-            let arguments = ProcessInfo.processInfo.arguments
-            if arguments.contains("-dumpAppTools") { JotScript.dumpAppTools() }
-            // Saves a web page the way save_link does and opens it: `-saveLink <url>`.
-            if let index = arguments.firstIndex(of: "-saveLink"), index + 1 < arguments.count {
-                let address = arguments[index + 1]
-                Task {
-                    switch await LinkReader.read(address) {
-                    case .success(let article):
-                        let repository = PageRepository(context: modelContext)
-                        let outcome = AssistantTools(repository: repository).run("save_link", ["url": .string(address), "clip": LinkReader.clip(article)])
-                        try? modelContext.save()
-                        print("SAVELINK page=\(outcome.response["created_page_id"]?.stringValue ?? "-") blocks=\(outcome.response["blocks"].map { "\($0)" } ?? "-") error=\(outcome.response["error"]?.stringValue ?? "-") note=\(outcome.response["note"]?.stringValue ?? "-")")
-                        if let id = outcome.response["created_page_id"]?.stringValue.flatMap(UUID.init(uuidString:)), let page = repository.page(with: id) {
-                            appModel.open(page)
-                        }
-                    case .failure(let failure):
-                        print("SAVELINK FAIL \(failure.message)")
-                    }
-                }
-            }
-            // Reads web pages and prints what the assistant would get: `-readLink <url> [<url>…]`.
-            if let index = arguments.firstIndex(of: "-readLink") {
-                let addresses = arguments[(index + 1)...].prefix { !$0.hasPrefix("-") }
-                Task.detached {
-                    for address in addresses {
-                        switch await LinkReader.read(address) {
-                        case .success(let article):
-                            let specs = article.blockSpecs()
-                            print("READLINK OK \(address)\n  title: \(article.title)\n  site: \(article.siteName)\n  elements: \(article.elements.count) chars: \(article.characterCount) parts: \(article.parts().count) blocks: \(specs.specs.count) thin: \(article.isThin)\n---\n\(String(article.markdown().prefix(1800)))\n=====")
-                        case .failure(let failure):
-                            print("READLINK FAIL \(address): \(failure.message)")
-                        }
-                    }
-                }
-            }
-            if let index = arguments.firstIndex(of: "-openJot") {
-                let assistant = appModel.assistant
-                switch index + 1 < arguments.count ? arguments[index + 1] : "" {
-                case "hands":
-                    // An agent using the app, as the server would ask, on the sample pages.
-                    Task {
-                        await AgentsStore.shared.refresh()
-                        guard let agent = AgentsStore.shared.agents.first else { return }
-                        try? await Task.sleep(for: .seconds(1))
-                        let run = UUID(), stage = appModel.stage
-                        @MainActor func ask(_ id: Int, _ tool: String, _ args: JSONValue) async -> JSONValue {
-                            guard let detail = try? args.data(), let step = AgentStep(row: ["id": .number(Double(id)), "kind": "question", "tool": .string("app." + tool), "subject": args["title"] ?? args["text"] ?? .null,
-                                                                                            "detail": .string(String(decoding: detail, as: UTF8.self))]) else { return .null }
-                            stage.say(agent.id, AgentText.line(step) ?? "")
-                            guard case .answer(let said) = await AgentHands.shared.perform(step, of: agent, run: run, granted: true, stage: stage) else { return "asks" }
-                            print("HANDS \(tool) \(String(String(decoding: (try? said.data()) ?? Data(), as: UTF8.self).prefix(300)))")
-                            return said
-                        }
-                        print("HANDS where: " + AppSense.describe(appModel, PageRepository(context: modelContext)))
-                        stage.begin(agent.id, name: agent.name, look: agent.look, line: "")
-                        let folder = await ask(1, "make_folder", ["title": "Viaje a Lisboa", "color": "sea"])
-                        _ = await ask(2, "create_database", ["title": "Sitios", "parent": folder["page_id"] ?? folder["created_page_id"] ?? .null, "properties": [["name": "Barrio", "type": "text"]], "rows": [["title": "Torre de Belém"], ["title": "Alfama"]]])
-                        _ = await ask(3, "create_task", ["text": "Reservar el hotel", "due": .string(DueDay.today().adding(days: 2).string)])
-                        _ = await ask(4, "change_home", ["action": "add", "kind": "countdown", "size": "small", "color": "sea", "title": "Lisboa", "day": .string(DueDay.today().adding(days: 40).string)])
-                        stage.end(agent.id, .done, "Todo listo para Lisboa", stays: true)
-                    }
-                case "agent":
-                    // An agent at work whose steps don't say where: it has no spot to stand on.
-                    Task {
-                        await AgentsStore.shared.refresh()
-                        guard let agent = AgentsStore.shared.agents.first, let run = AgentsStore.shared.latest[agent.id] else { return }
-                        AgentsStore.shared.lead(agent, run: run.id, on: appModel.stage)
-                        try? await Task.sleep(for: .seconds(6))
-                        appModel.openAgent(agent.id)
-                        try? await Task.sleep(for: .seconds(6))
-                        appModel.tab = .home
-                        appModel.stage.forget(agent.id)
-                    }
-                case "run":
-                    assistant.stage = appModel.stage
-                    if let at = arguments.firstIndex(of: "-touchAfter"), at + 1 < arguments.count, let seconds = Double(arguments[at + 1]) {
-                        Task {
-                            try? await Task.sleep(for: .seconds(seconds))
-                            if arguments.contains("-touchDrop") { appModel.stage.stay(); appModel.openJot() } else { appModel.stage.touched(at: CGPoint(x: 200, y: 300)) }
-                            print("TOUCH follows=\(appModel.stage.isFollowing)")
-                            for _ in 0..<12 { try? await Task.sleep(for: .milliseconds(500)); print("TOUCH follows=\(appModel.stage.isFollowing) \(appModel.stage.strip.map { "\($0.state)" } ?? "-")") }
-                        }
-                    }
-                    Task {
-                        try? await Task.sleep(for: .seconds(2))
-                        assistant.send(JotScript.question, openPageID: nil, context: modelContext)
-                    }
-                case "review":
-                    let repository = PageRepository(context: modelContext)
-                    if let root = repository.livePages().first(where: { $0.title == "Calculadora" && repository.isProjectRoot($0) }) {
-                        assistant.debugShowProjectReview(root: root, repository: repository)
-                    }
-                case "choice":
-                    assistant.debugShow(.question(AssistantQuestion(style: .choice, prompt: "¿Cómo quieres repasar hoy?",
-                                                                    options: ["Preguntas tipo test", "Tarjetas", "Resumen corto"],
-                                                                    recommended: "Preguntas tipo test")))
-                case "form":
-                    assistant.debugShow(.question(AssistantQuestion(style: .form, prompt: "¿Cuándo es el examen?", fields: [
-                        .init(id: "day", label: "Fecha del examen", kind: .date, isRequired: true),
-                        .init(id: "hours", label: "Horas de estudio al día", kind: .number, placeholder: "2"),
-                    ])))
-                case "web":
-                    assistant.debugShowWebAndPicture()
-                case "link":
-                    // The saved page is real when `-saveLink` ran first; else the card is left out.
-                    let saved = PageRepository(context: modelContext).livePages().first { $0.title == "Diabetes" }
-                    assistant.debugShowLink(savedPage: saved.map { ($0.uuid, $0.title, $0.orderedBlocks.count) })
-                case "permission":
-                    assistant.debugShow(.permission(AssistantPermissionRequest(tool: "edit_block", action: .editPage, target: "Fisiología · Tema 3")))
-                case "trash":
-                    assistant.debugShow(.permission(AssistantPermissionRequest(tool: "trash_page", action: .trashPage, target: "Borrador viejo", count: 2)))
-                case "quiz":
-                    assistant.debugShow(.quiz(StudyQuiz(title: "Ciclo cardíaco", questions: [
-                        .init(id: 1, kind: .multipleChoice, prompt: "¿Qué produce el primer ruido cardíaco (R1)?",
-                              options: ["El cierre de las semilunares", "El cierre de mitral y tricúspide", "El llenado rápido"],
-                              answer: "El cierre de mitral y tricúspide", explanation: "R1 marca el inicio de la sístole."),
-                        .init(id: 2, kind: .trueFalse, prompt: "Un ciclo dura unos 0,8 s a 75 lpm.", answer: "true"),
-                    ])))
-                default:
-                    break
-                }
-                appModel.openJot()
-            }
-            // `-tab today|pages|jot` and `-openPage <title>`: any screen, for
-            // screenshots of the whole app.
-            if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count {
-                switch arguments[index + 1] {
-                case "calendar", "today": appModel.go(to: .calendar)
-                case "projects", "pages": appModel.go(to: .library)
-                case "jot": appModel.tab = .jot
-                default: break
-                }
-            }
-            if let index = arguments.firstIndex(of: "-openPage"), index + 1 < arguments.count {
-                let title = arguments[index + 1]
-                if let page = PageRepository(context: modelContext).livePages().first(where: { $0.title == title }) {
-                    appModel.open(page)
-                }
-            }
-            // `-dayDone`: the last task of the day, just done.
-            if arguments.contains("-dayDone") { Task { try? await Task.sleep(for: .seconds(2)); NotificationCenter.default.post(name: .jotDayDone, object: nil) } }
-            // `-quickOpen [text]`: Quick Open (⌘K), with that text typed.
-            if let index = arguments.firstIndex(of: "-quickOpen") {
-                QuickOpen.debugQuery = index + 1 < arguments.count ? arguments[index + 1] : ""
-                appModel.isQuickOpenPresented = true
-            }
-            // `-openTrash`: the trash.
-            if arguments.contains("-openTrash") { appModel.show(.trash) }
-            if arguments.contains("-drawer") { appModel.isAssistantDrawerOpen = true }
-            // `-create [todo|reminder|project]`: the + open, or that form.
-            if let index = arguments.firstIndex(of: "-create") {
-                let next = index + 1 < arguments.count ? arguments[index + 1] : ""
-                switch next {
-                case "todo", "reminder": appModel.createStep = .todo(withReminder: next == "reminder")
-                case "project": appModel.createStep = .project
-                default: appModel.isCreating = true
-                }
-            }
-            // `-markdownDemo`: a page written as Markdown, converted three seconds later.
-            if arguments.contains("-markdownDemo") {
-                let repository = PageRepository(context: modelContext)
-                let page = repository.createPage(title: "Plexo braquial · demo")
-                repository.appendBlock(to: page, text: "## Raíces y troncos\n\n- **Raíces (C5–T1)**: uniones medulares.\n- **Troncos**: superior (C5–C6), medio (C7), inferior (C8–T1).\n## Nombres y funciones\n- **Radial**: extensores; lesión → ==mano caída==.")
-                appModel.open(page)
-                Task {
-                    try? await Task.sleep(for: .seconds(3))
-                    withAnimation(Theme.Motion.quick) { _ = repository.convertMarkdown(in: page) }
-                }
-            }
-            // `-blocksDemo`: a page with a table, a quote, a toggle, a divider and a formula,
-            // for reviewing how they sit among the text.
-            if arguments.contains("-blocksDemo") {
-                let repository = PageRepository(context: modelContext)
-                let page = repository.createPage(title: "Bloques · demo")
-                var last = repository.insertBlock(in: page, after: nil, type: .paragraph, text: "Valores normales en reposo, para repasar antes del examen.")
-                last = repository.insertTable(in: page, after: last, content: TableContent(rows: [
-                    ["Parámetro", "Valor", "Unidad"],
-                    ["Frecuencia cardíaca", "60–100", "lpm"],
-                    ["Volumen sistólico", "70", "ml"],
-                    ["Gasto cardíaco", "5", "l/min"],
-                ]))
-                last = repository.insertBlock(in: page, after: last, type: .quote, text: "El corazón late unas cien mil veces al día.")
-                last = repository.insertBlock(in: page, after: last, type: .toggle, text: "¿Qué válvulas se cierran en el primer ruido?")
-                last = repository.insertBlock(in: page, after: last, type: .divider, text: "")
-                last = repository.insertBlock(in: page, after: last, type: .equation, text: "Q = FC \\times VS")
-                last = repository.insertBlock(in: page, after: last, type: .todo, text: "Repasar la tabla")
-                appModel.open(page)
-            }
-            // `-sheetDemo`: a spreadsheet page with a month's money, formulas included, and a
-            // cell chosen, for reviewing the grid, the bar and the strip.
-            // `-sheetNew`: an empty spreadsheet, as Create makes it. `-sheetState …` goes with both.
-            if arguments.contains("-sheetNew") {
-                let repository = PageRepository(context: modelContext)
-                let page = repository.createPage(icon: Glyph.spreadsheet.rawValue)
-                repository.insertSheet(in: page, after: nil, sheetName: String(localized: "Sheet 1"))
-                appModel.open(page)
-            }
-            // `-boardNew`: an empty drawing, as Create makes it. `-boardState …` goes with it.
-            if arguments.contains("-boardNew") {
-                let repository = PageRepository(context: modelContext)
-                let page = repository.createPage(icon: Glyph.penNib.rawValue)
-                repository.insertCanvas(in: page, after: nil)
-                appModel.open(page)
-            }
-            // `-codeNew groups,loan`: a page with those ready-made functions; `code` and `sql` for a
-            // block of one's own, `sheet` for a spreadsheet they read.
-            if let index = arguments.firstIndex(of: "-codeNew"), index + 1 < arguments.count {
-                CodeDemo.open(arguments[index + 1], in: modelContext, appModel: appModel)
-            }
-            // `-dbNew`: an empty database, as Create makes it. `-dbState …` goes with it.
-            if arguments.contains("-dbNew") {
-                appModel.open(PageRepository(context: modelContext).createDatabase(parent: nil, names: .localized))
-            }
-            // `-sheetBase`: a sheet whose formulas read a database.
-            if arguments.contains("-sheetBase"), let plan = TablePlan(rows: [["Qué", "Tipo", "Precio"], ["Pan", "Comida", "2 €"], ["Bus", "Transporte", "5 €"], ["Cena", "Comida", "20 €"], ["Metro", "Transporte", "3 €"]]) {
-                let repository = PageRepository(context: modelContext)
-                repository.createDatabase(from: plan, title: "Gastos", names: .localized)
-                let page = repository.createPage(title: "Resumen", icon: Glyph.spreadsheet.rawValue)
-                var book = Workbook.blank(sheetName: "Resumen")
-                for (row, cells) in [["Total", "=SUMA(BASE(\"Gastos\";\"Precio\"))"], ["Comida", "=SUMAR.SI(BASE(\"Gastos\";\"Tipo\");\"Comida\";BASE(\"Gastos\";\"Precio\"))"], ["Filas", "=CONTARA(BASE(\"Gastos\";\"Tipo\"))"]].enumerated() {
-                    for (column, input) in cells.enumerated() { book.sheets[0][CellAddress(column: column, row: row)] = SheetCell(input: input) }
-                }
-                repository.setWorkbook(repository.insertSheet(in: page, after: nil), book)
-                appModel.open(page)
-            }
-            if arguments.contains("-sheetDemo") {
-                let repository = PageRepository(context: modelContext)
-                let page = repository.createPage(title: "Mis finanzas", icon: Glyph.spreadsheet.rawValue)
-                let block = repository.insertSheet(in: page, after: nil, sheetName: "Resumen")
-                let rows: [[String]] = [
-                    ["Concepto", "Enero", "Febrero", "Marzo"],
-                    ["Sueldo", "$2,400", "$2,400", "$2,550"],
-                    ["Alquiler", "$900", "$900", "$900"],
-                    ["Comida", "$320", "$295", "$340"],
-                    ["Transporte", "$80", "$95", "$70"],
-                    ["Ahorro", "=B2-SUM(B3:B5)", "=C2-SUM(C3:C5)", "=D2-SUM(D3:D5)"],
-                    ["% ahorrado", "=B6/B2", "=C6/C2", "=D6/D2"],
-                ]
-                var book = Workbook(sheets: [Sheet(name: "Resumen"), Sheet(name: "Movimientos")])
-                for (r, row) in rows.enumerated() {
-                    for (c, input) in row.enumerated() {
-                        book.sheets[0][CellAddress(column: c, row: r)] = SheetCell(input: input, bold: r == 0 || r == 5, format: r == 6 && c > 0 ? .percent : .automatic)
-                    }
-                }
-                repository.setWorkbook(block, book)
-                // `-sheetInPage`: the same, among a page's words.
-                if arguments.contains("-sheetInPage") {
-                    repository.insertBlock(in: page, after: nil, text: "Lo que entra y lo que sale cada mes.")
-                }
-                appModel.open(page)
-            }
-            // `-codeDemo`: a page of code blocks in a few languages, one left to guess its own.
-            if arguments.contains("-codeDemo") {
-                let repository = PageRepository(context: modelContext)
-                let page = repository.createPage(title: "Código · demo")
-                let samples: [(String, CodeLanguage?)] = [
-                    ("import SwiftUI\n\n// A row for each task\nstruct TaskRow: View {\n    let title: String\n    var body: some View {\n        Text(\"Hola, \\(title)\")\n            .padding(12)\n    }\n}", .swift),
-                    ("def promedio(notas):\n    \"\"\"Media de las notas.\"\"\"\n    return sum(notas) / len(notas)  # 0–10", nil),
-                    ("SELECT nombre, plan FROM socios\nWHERE activo = true -- solo activos\nORDER BY alta DESC LIMIT 20;", .sql),
-                ]
-                for (code, language) in samples {
-                    let block = repository.insertBlock(in: page, after: page.orderedBlocks.last, type: .code, text: code)
-                    if let language { repository.setCodeLanguage(block, language) }
-                }
-                appModel.open(page)
-            }
+            openForScreenshots()
             #endif
         }
         .onChange(of: usesTabs) { appModel.usesTabs = usesTabs }
@@ -362,6 +99,279 @@ struct RootView: View {
             appModel.open(page)
         }
     }
+
+    #if DEBUG
+    private func openForScreenshots() {
+        // For screenshots from the command line: `-openJot` opens Jot, `-openJot 1` also opens
+        // its newest saved conversation.
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-dumpAppTools") { JotScript.dumpAppTools() }
+        // Saves a web page the way save_link does and opens it: `-saveLink <url>`.
+        if let index = arguments.firstIndex(of: "-saveLink"), index + 1 < arguments.count {
+            let address = arguments[index + 1]
+            Task {
+                switch await LinkReader.read(address) {
+                case .success(let article):
+                    let repository = PageRepository(context: modelContext)
+                    let outcome = AssistantTools(repository: repository).run("save_link", ["url": .string(address), "clip": LinkReader.clip(article)])
+                    try? modelContext.save()
+                    print("SAVELINK page=\(outcome.response["created_page_id"]?.stringValue ?? "-") blocks=\(outcome.response["blocks"].map { "\($0)" } ?? "-") error=\(outcome.response["error"]?.stringValue ?? "-") note=\(outcome.response["note"]?.stringValue ?? "-")")
+                    if let id = outcome.response["created_page_id"]?.stringValue.flatMap(UUID.init(uuidString:)), let page = repository.page(with: id) {
+                        appModel.open(page)
+                    }
+                case .failure(let failure):
+                    print("SAVELINK FAIL \(failure.message)")
+                }
+            }
+        }
+        // Reads web pages and prints what the assistant would get: `-readLink <url> [<url>…]`.
+        if let index = arguments.firstIndex(of: "-readLink") {
+            let addresses = arguments[(index + 1)...].prefix { !$0.hasPrefix("-") }
+            Task.detached {
+                for address in addresses {
+                    switch await LinkReader.read(address) {
+                    case .success(let article):
+                        let specs = article.blockSpecs()
+                        print("READLINK OK \(address)\n  title: \(article.title)\n  site: \(article.siteName)\n  elements: \(article.elements.count) chars: \(article.characterCount) parts: \(article.parts().count) blocks: \(specs.specs.count) thin: \(article.isThin)\n---\n\(String(article.markdown().prefix(1800)))\n=====")
+                    case .failure(let failure):
+                        print("READLINK FAIL \(address): \(failure.message)")
+                    }
+                }
+            }
+        }
+        if let index = arguments.firstIndex(of: "-openJot") {
+            let assistant = appModel.assistant
+            switch index + 1 < arguments.count ? arguments[index + 1] : "" {
+            case "hands":
+                // An agent using the app, as the server would ask, on the sample pages.
+                Task {
+                    await AgentsStore.shared.refresh()
+                    guard let agent = AgentsStore.shared.agents.first else { return }
+                    try? await Task.sleep(for: .seconds(1))
+                    let run = UUID(), stage = appModel.stage
+                    @MainActor func ask(_ id: Int, _ tool: String, _ args: JSONValue) async -> JSONValue {
+                        guard let detail = try? args.data(), let step = AgentStep(row: ["id": .number(Double(id)), "kind": "question", "tool": .string("app." + tool), "subject": args["title"] ?? args["text"] ?? .null,
+                                                                                        "detail": .string(String(decoding: detail, as: UTF8.self))]) else { return .null }
+                        stage.say(agent.id, AgentText.line(step) ?? "")
+                        guard case .answer(let said) = await AgentHands.shared.perform(step, of: agent, run: run, granted: true, stage: stage) else { return "asks" }
+                        print("HANDS \(tool) \(String(String(decoding: (try? said.data()) ?? Data(), as: UTF8.self).prefix(300)))")
+                        return said
+                    }
+                    print("HANDS where: " + AppSense.describe(appModel, PageRepository(context: modelContext)))
+                    stage.begin(agent.id, name: agent.name, look: agent.look, line: "")
+                    let folder = await ask(1, "make_folder", ["title": "Viaje a Lisboa", "color": "sea"])
+                    _ = await ask(2, "create_database", ["title": "Sitios", "parent": folder["page_id"] ?? folder["created_page_id"] ?? .null, "properties": [["name": "Barrio", "type": "text"]], "rows": [["title": "Torre de Belém"], ["title": "Alfama"]]])
+                    _ = await ask(3, "create_task", ["text": "Reservar el hotel", "due": .string(DueDay.today().adding(days: 2).string)])
+                    _ = await ask(4, "change_home", ["action": "add", "kind": "countdown", "size": "small", "color": "sea", "title": "Lisboa", "day": .string(DueDay.today().adding(days: 40).string)])
+                    stage.end(agent.id, .done, "Todo listo para Lisboa", stays: true)
+                }
+            case "agent":
+                // An agent at work whose steps don't say where: it has no spot to stand on.
+                Task {
+                    await AgentsStore.shared.refresh()
+                    guard let agent = AgentsStore.shared.agents.first, let run = AgentsStore.shared.latest[agent.id] else { return }
+                    AgentsStore.shared.lead(agent, run: run.id, on: appModel.stage)
+                    try? await Task.sleep(for: .seconds(6))
+                    appModel.openAgent(agent.id)
+                    try? await Task.sleep(for: .seconds(6))
+                    appModel.tab = .home
+                    appModel.stage.forget(agent.id)
+                }
+            case "run":
+                assistant.stage = appModel.stage
+                if let at = arguments.firstIndex(of: "-touchAfter"), at + 1 < arguments.count, let seconds = Double(arguments[at + 1]) {
+                    Task {
+                        try? await Task.sleep(for: .seconds(seconds))
+                        if arguments.contains("-touchDrop") { appModel.stage.stay(); appModel.openJot() } else { appModel.stage.touched(at: CGPoint(x: 200, y: 300)) }
+                        print("TOUCH follows=\(appModel.stage.isFollowing)")
+                        for _ in 0..<12 { try? await Task.sleep(for: .milliseconds(500)); print("TOUCH follows=\(appModel.stage.isFollowing) \(appModel.stage.strip.map { "\($0.state)" } ?? "-")") }
+                    }
+                }
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    assistant.send(JotScript.question, openPageID: nil, context: modelContext)
+                }
+            case "review":
+                let repository = PageRepository(context: modelContext)
+                if let root = repository.livePages().first(where: { $0.title == "Calculadora" && repository.isProjectRoot($0) }) {
+                    assistant.debugShowProjectReview(root: root, repository: repository)
+                }
+            case "choice":
+                assistant.debugShow(.question(AssistantQuestion(style: .choice, prompt: "¿Cómo quieres repasar hoy?",
+                                                                options: ["Preguntas tipo test", "Tarjetas", "Resumen corto"],
+                                                                recommended: "Preguntas tipo test")))
+            case "form":
+                assistant.debugShow(.question(AssistantQuestion(style: .form, prompt: "¿Cuándo es el examen?", fields: [
+                    .init(id: "day", label: "Fecha del examen", kind: .date, isRequired: true),
+                    .init(id: "hours", label: "Horas de estudio al día", kind: .number, placeholder: "2"),
+                ])))
+            case "web":
+                assistant.debugShowWebAndPicture()
+            case "link":
+                // The saved page is real when `-saveLink` ran first; else the card is left out.
+                let saved = PageRepository(context: modelContext).livePages().first { $0.title == "Diabetes" }
+                assistant.debugShowLink(savedPage: saved.map { ($0.uuid, $0.title, $0.orderedBlocks.count) })
+            case "permission":
+                assistant.debugShow(.permission(AssistantPermissionRequest(tool: "edit_block", action: .editPage, target: "Fisiología · Tema 3")))
+            case "trash":
+                assistant.debugShow(.permission(AssistantPermissionRequest(tool: "trash_page", action: .trashPage, target: "Borrador viejo", count: 2)))
+            case "quiz":
+                assistant.debugShow(.quiz(StudyQuiz(title: "Ciclo cardíaco", questions: [
+                    .init(id: 1, kind: .multipleChoice, prompt: "¿Qué produce el primer ruido cardíaco (R1)?",
+                          options: ["El cierre de las semilunares", "El cierre de mitral y tricúspide", "El llenado rápido"],
+                          answer: "El cierre de mitral y tricúspide", explanation: "R1 marca el inicio de la sístole."),
+                    .init(id: 2, kind: .trueFalse, prompt: "Un ciclo dura unos 0,8 s a 75 lpm.", answer: "true"),
+                ])))
+            default:
+                break
+            }
+            appModel.openJot()
+        }
+        // `-tab today|pages|jot` and `-openPage <title>`: any screen, for
+        // screenshots of the whole app.
+        if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count {
+            switch arguments[index + 1] {
+            case "calendar", "today": appModel.go(to: .calendar)
+            case "projects", "pages": appModel.go(to: .library)
+            case "jot": appModel.tab = .jot
+            default: break
+            }
+        }
+        if let index = arguments.firstIndex(of: "-openPage"), index + 1 < arguments.count {
+            let title = arguments[index + 1]
+            if let page = PageRepository(context: modelContext).livePages().first(where: { $0.title == title }) {
+                appModel.open(page)
+            }
+        }
+        // `-dayDone`: the last task of the day, just done.
+        if arguments.contains("-dayDone") { Task { try? await Task.sleep(for: .seconds(2)); NotificationCenter.default.post(name: .jotDayDone, object: nil) } }
+        // `-quickOpen [text]`: Quick Open (⌘K), with that text typed.
+        if let index = arguments.firstIndex(of: "-quickOpen") {
+            QuickOpen.debugQuery = index + 1 < arguments.count ? arguments[index + 1] : ""
+            appModel.isQuickOpenPresented = true
+        }
+        // `-openTrash`: the trash.
+        if arguments.contains("-openTrash") { appModel.show(.trash) }
+        if arguments.contains("-drawer") { appModel.isAssistantDrawerOpen = true }
+        // `-create [todo|reminder|project]`: the + open, or that form.
+        if let index = arguments.firstIndex(of: "-create") {
+            let next = index + 1 < arguments.count ? arguments[index + 1] : ""
+            switch next {
+            case "todo", "reminder": appModel.createStep = .todo(withReminder: next == "reminder")
+            case "project": appModel.createStep = .project
+            default: appModel.isCreating = true
+            }
+        }
+        // `-markdownDemo`: a page written as Markdown, converted three seconds later.
+        if arguments.contains("-markdownDemo") {
+            let repository = PageRepository(context: modelContext)
+            let page = repository.createPage(title: "Plexo braquial · demo")
+            repository.appendBlock(to: page, text: "## Raíces y troncos\n\n- **Raíces (C5–T1)**: uniones medulares.\n- **Troncos**: superior (C5–C6), medio (C7), inferior (C8–T1).\n## Nombres y funciones\n- **Radial**: extensores; lesión → ==mano caída==.")
+            appModel.open(page)
+            Task {
+                try? await Task.sleep(for: .seconds(3))
+                withAnimation(Theme.Motion.quick) { _ = repository.convertMarkdown(in: page) }
+            }
+        }
+        // `-blocksDemo`: a page with a table, a quote, a toggle, a divider and a formula,
+        // for reviewing how they sit among the text.
+        if arguments.contains("-blocksDemo") {
+            let repository = PageRepository(context: modelContext)
+            let page = repository.createPage(title: "Bloques · demo")
+            var last = repository.insertBlock(in: page, after: nil, type: .paragraph, text: "Valores normales en reposo, para repasar antes del examen.")
+            last = repository.insertTable(in: page, after: last, content: TableContent(rows: [
+                ["Parámetro", "Valor", "Unidad"],
+                ["Frecuencia cardíaca", "60–100", "lpm"],
+                ["Volumen sistólico", "70", "ml"],
+                ["Gasto cardíaco", "5", "l/min"],
+            ]))
+            last = repository.insertBlock(in: page, after: last, type: .quote, text: "El corazón late unas cien mil veces al día.")
+            last = repository.insertBlock(in: page, after: last, type: .toggle, text: "¿Qué válvulas se cierran en el primer ruido?")
+            last = repository.insertBlock(in: page, after: last, type: .divider, text: "")
+            last = repository.insertBlock(in: page, after: last, type: .equation, text: "Q = FC \\times VS")
+            last = repository.insertBlock(in: page, after: last, type: .todo, text: "Repasar la tabla")
+            appModel.open(page)
+        }
+        // `-sheetDemo`: a spreadsheet page with a month's money, formulas included, and a
+        // cell chosen, for reviewing the grid, the bar and the strip.
+        // `-sheetNew`: an empty spreadsheet, as Create makes it. `-sheetState …` goes with both.
+        if arguments.contains("-sheetNew") {
+            let repository = PageRepository(context: modelContext)
+            let page = repository.createPage(icon: Glyph.spreadsheet.rawValue)
+            repository.insertSheet(in: page, after: nil, sheetName: String(localized: "Sheet 1"))
+            appModel.open(page)
+        }
+        // `-boardNew`: an empty drawing, as Create makes it. `-boardState …` goes with it.
+        if arguments.contains("-boardNew") {
+            let repository = PageRepository(context: modelContext)
+            let page = repository.createPage(icon: Glyph.penNib.rawValue)
+            repository.insertCanvas(in: page, after: nil)
+            appModel.open(page)
+        }
+        // `-codeNew groups,loan`: a page with those ready-made functions; `code` and `sql` for a
+        // block of one's own, `sheet` for a spreadsheet they read.
+        if let index = arguments.firstIndex(of: "-codeNew"), index + 1 < arguments.count {
+            CodeDemo.open(arguments[index + 1], in: modelContext, appModel: appModel)
+        }
+        // `-dbNew`: an empty database, as Create makes it. `-dbState …` goes with it.
+        if arguments.contains("-dbNew") {
+            appModel.open(PageRepository(context: modelContext).createDatabase(parent: nil, names: .localized))
+        }
+        // `-sheetBase`: a sheet whose formulas read a database.
+        if arguments.contains("-sheetBase"), let plan = TablePlan(rows: [["Qué", "Tipo", "Precio"], ["Pan", "Comida", "2 €"], ["Bus", "Transporte", "5 €"], ["Cena", "Comida", "20 €"], ["Metro", "Transporte", "3 €"]]) {
+            let repository = PageRepository(context: modelContext)
+            repository.createDatabase(from: plan, title: "Gastos", names: .localized)
+            let page = repository.createPage(title: "Resumen", icon: Glyph.spreadsheet.rawValue)
+            var book = Workbook.blank(sheetName: "Resumen")
+            for (row, cells) in [["Total", "=SUMA(BASE(\"Gastos\";\"Precio\"))"], ["Comida", "=SUMAR.SI(BASE(\"Gastos\";\"Tipo\");\"Comida\";BASE(\"Gastos\";\"Precio\"))"], ["Filas", "=CONTARA(BASE(\"Gastos\";\"Tipo\"))"]].enumerated() {
+                for (column, input) in cells.enumerated() { book.sheets[0][CellAddress(column: column, row: row)] = SheetCell(input: input) }
+            }
+            repository.setWorkbook(repository.insertSheet(in: page, after: nil), book)
+            appModel.open(page)
+        }
+        if arguments.contains("-sheetDemo") {
+            let repository = PageRepository(context: modelContext)
+            let page = repository.createPage(title: "Mis finanzas", icon: Glyph.spreadsheet.rawValue)
+            let block = repository.insertSheet(in: page, after: nil, sheetName: "Resumen")
+            let rows: [[String]] = [
+                ["Concepto", "Enero", "Febrero", "Marzo"],
+                ["Sueldo", "$2,400", "$2,400", "$2,550"],
+                ["Alquiler", "$900", "$900", "$900"],
+                ["Comida", "$320", "$295", "$340"],
+                ["Transporte", "$80", "$95", "$70"],
+                ["Ahorro", "=B2-SUM(B3:B5)", "=C2-SUM(C3:C5)", "=D2-SUM(D3:D5)"],
+                ["% ahorrado", "=B6/B2", "=C6/C2", "=D6/D2"],
+            ]
+            var book = Workbook(sheets: [Sheet(name: "Resumen"), Sheet(name: "Movimientos")])
+            for (r, row) in rows.enumerated() {
+                for (c, input) in row.enumerated() {
+                    book.sheets[0][CellAddress(column: c, row: r)] = SheetCell(input: input, bold: r == 0 || r == 5, format: r == 6 && c > 0 ? .percent : .automatic)
+                }
+            }
+            repository.setWorkbook(block, book)
+            // `-sheetInPage`: the same, among a page's words.
+            if arguments.contains("-sheetInPage") {
+                repository.insertBlock(in: page, after: nil, text: "Lo que entra y lo que sale cada mes.")
+            }
+            appModel.open(page)
+        }
+        // `-codeDemo`: a page of code blocks in a few languages, one left to guess its own.
+        if arguments.contains("-codeDemo") {
+            let repository = PageRepository(context: modelContext)
+            let page = repository.createPage(title: "Código · demo")
+            let samples: [(String, CodeLanguage?)] = [
+                ("import SwiftUI\n\n// A row for each task\nstruct TaskRow: View {\n    let title: String\n    var body: some View {\n        Text(\"Hola, \\(title)\")\n            .padding(12)\n    }\n}", .swift),
+                ("def promedio(notas):\n    \"\"\"Media de las notas.\"\"\"\n    return sum(notas) / len(notas)  # 0–10", nil),
+                ("SELECT nombre, plan FROM socios\nWHERE activo = true -- solo activos\nORDER BY alta DESC LIMIT 20;", .sql),
+            ]
+            for (code, language) in samples {
+                let block = repository.insertBlock(in: page, after: page.orderedBlocks.last, type: .code, text: code)
+                if let language { repository.setCodeLanguage(block, language) }
+            }
+            appModel.open(page)
+        }
+    }
+    #endif
 
     /// Opens the page of a tapped reminder, once the layout (tabs or sidebar) is known.
     private func openPendingPage() {
@@ -395,6 +405,65 @@ private struct AppSplitView: View {
     @Environment(AppModel.self) private var appModel
     @State private var columns: NavigationSplitViewVisibility = .automatic
 
+    /// What's chosen in the sidebar.
+    private var detail: some View {
+        NavigationStack {
+            Group {
+                switch appModel.selection {
+                case .home, nil:
+                    HomeView()
+                case .calendar:
+                    CalendarView()
+                case .library:
+                    ProjectsView()
+                case .folder(let id):
+                    FolderDetail(id: id)
+                        .id(id)
+                case .smart(let id):
+                    SmartFolderView(id: id)
+                        .id(id)
+                case .trash:
+                    TrashView()
+                case .page(let id):
+                    PageDetail(id: id)
+                        .id(id)
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .navigation) {
+                    Button {
+                        withAnimation {
+                            columns = columns == .detailOnly ? .all : .detailOnly
+                        }
+                    } label: {
+                        Image(systemName: "sidebar.left")
+                    }
+                    .tint(Theme.ink)
+                    .accessibilityLabel(columns == .detailOnly ? Text("Show Sidebar") : Text("Hide Sidebar"))
+                }
+                #if os(macOS)
+                // Back and forward through the places this window has shown (⌘[ ⌘]).
+                ToolbarItemGroup(placement: .navigation) {
+                    Button { appModel.goBack() } label: {
+                        Image(systemName: "chevron.left")
+                    }
+                    .tint(Theme.ink)
+                    .disabled(!appModel.canGoBack)
+                    .help(Text("Back"))
+                    .accessibilityLabel(Text("Back"))
+                    Button { appModel.goForward() } label: {
+                        Image(systemName: "chevron.right")
+                    }
+                    .tint(Theme.ink)
+                    .disabled(!appModel.canGoForward)
+                    .help(Text("Forward"))
+                    .accessibilityLabel(Text("Forward"))
+                }
+                #endif
+            }
+        }
+    }
+
     var body: some View {
         @Bindable var appModel = appModel
         NavigationSplitView(columnVisibility: $columns) {
@@ -403,61 +472,7 @@ private struct AppSplitView: View {
                 // Its own toggle (below) has the Glyphfolk icon.
                 .toolbar(removing: .sidebarToggle)
         } detail: {
-            NavigationStack {
-                Group {
-                    switch appModel.selection {
-                    case .home, nil:
-                        HomeView()
-                    case .calendar:
-                        CalendarView()
-                    case .library:
-                        ProjectsView()
-                    case .folder(let id):
-                        FolderDetail(id: id)
-                            .id(id)
-                    case .smart(let id):
-                        SmartFolderView(id: id)
-                            .id(id)
-                    case .trash:
-                        TrashView()
-                    case .page(let id):
-                        PageDetail(id: id)
-                            .id(id)
-                    }
-                }
-                .toolbar {
-                    ToolbarItem(placement: .navigation) {
-                        Button {
-                            withAnimation {
-                                columns = columns == .detailOnly ? .all : .detailOnly
-                            }
-                        } label: {
-                            Image(systemName: "sidebar.left")
-                        }
-                        .tint(Theme.ink)
-                        .accessibilityLabel(columns == .detailOnly ? Text("Show Sidebar") : Text("Hide Sidebar"))
-                    }
-                    #if os(macOS)
-                    // Back and forward through the places this window has shown (⌘[ ⌘]).
-                    ToolbarItemGroup(placement: .navigation) {
-                        Button { appModel.goBack() } label: {
-                            Image(systemName: "chevron.left")
-                        }
-                        .tint(Theme.ink)
-                        .disabled(!appModel.canGoBack)
-                        .help(Text("Back"))
-                        .accessibilityLabel(Text("Back"))
-                        Button { appModel.goForward() } label: {
-                            Image(systemName: "chevron.right")
-                        }
-                        .tint(Theme.ink)
-                        .disabled(!appModel.canGoForward)
-                        .help(Text("Forward"))
-                        .accessibilityLabel(Text("Forward"))
-                    }
-                    #endif
-                }
-            }
+            detail
             .inspector(isPresented: $appModel.isAssistantPresented) {
                 // Only while it's open: closed, its search field would show up over the page.
                 Group {

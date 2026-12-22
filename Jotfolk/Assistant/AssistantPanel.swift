@@ -72,7 +72,40 @@ struct AssistantPanel: View {
     @State private var sendCount = 0
     private var assistant: AssistantModel { appModel.assistant }
 
-    var body: some View {
+    // In pieces, each small enough for the compiler to take at once.
+
+    /// One turn of the conversation.
+    private func turn(_ message: AssistantModel.Message) -> some View {
+        let isLast = message.id == assistant.messages.last?.id
+        let canAnswerAgain = isLast && message.role == .jot && !message.isError && assistant.revisableQuestionID != nil
+        let arrival = message.role == .person ? Self.personTransition : Self.jotTransition
+        return MessageView(
+            message: message,
+            canRetry: isLast && assistant.canRetry,
+            onOpen: open,
+            onUndo: undo,
+            onRetry: retry,
+            onEdit: edit,
+            canAnswerAgain: canAnswerAgain,
+            onAnswerAgain: answerAgain,
+            onSaveCards: { assistant.saveReviewCards(from: message.id, context: modelContext) },
+            onSaveAsPage: { saveAsPage(message) },
+            canPractice: assistant.canPractice,
+            onPractice: { onlyMissed in
+                assistant.practice(from: message.id, onlyMissed: onlyMissed)
+                followLatest()
+            },
+            undone: assistant.undone.intersection(message.changes.map(\.id))
+        )
+        // Only the answer that changed is drawn again while Jot writes, not every
+        // message above it: that kept long conversations from scrolling smoothly.
+        .equatable()
+        .id(message.id)
+        .transition(arrival.jfMotion())
+    }
+
+    /// What's been said, or how to start.
+    private var words: some View {
         ScrollView {
             // Lazy: a long conversation only builds the messages near the screen.
             LazyVStack(alignment: .leading, spacing: Theme.Space.xl) {
@@ -96,30 +129,7 @@ struct AssistantPanel: View {
                     }
                 } else {
                     ForEach(assistant.messages) { message in
-                        MessageView(
-                            message: message,
-                            canRetry: message.id == assistant.messages.last?.id && assistant.canRetry,
-                            onOpen: open,
-                            onUndo: undo,
-                            onRetry: retry,
-                            onEdit: edit,
-                            canAnswerAgain: message.id == assistant.messages.last?.id && message.role == .jot
-                                && !message.isError && assistant.revisableQuestionID != nil,
-                            onAnswerAgain: answerAgain,
-                            onSaveCards: { assistant.saveReviewCards(from: message.id, context: modelContext) },
-                            onSaveAsPage: { saveAsPage(message) },
-                            canPractice: assistant.canPractice,
-                            onPractice: { onlyMissed in
-                                assistant.practice(from: message.id, onlyMissed: onlyMissed)
-                                followLatest()
-                            },
-                            undone: assistant.undone.intersection(message.changes.map(\.id))
-                        )
-                        // Only the answer that changed is drawn again while Jot writes, not every
-                        // message above it: that kept long conversations from scrolling smoothly.
-                        .equatable()
-                        .id(message.id)
-                        .transition((message.role == .person ? Self.personTransition : Self.jotTransition).jfMotion())
+                        turn(message)
                     }
                 }
             }
@@ -138,6 +148,11 @@ struct AssistantPanel: View {
         // natively and frame by frame, instead of chasing it with an animated scroll per word.
         .defaultScrollAnchor(isFollowing && !assistant.messages.isEmpty ? .bottom : nil, for: .sizeChanges)
         .animation(Theme.Motion.standard, value: isFollowing)
+    }
+
+    /// The words with their bars: the field below, the name above, the way back to the newest line.
+    private var thread: some View {
+        words
         // Scrolled up: the system's own glass button floats on the conversation, a breath above
         // the field and apart from it, and goes the moment the newest line is back in view.
         .overlay(alignment: .bottom) {
@@ -184,6 +199,11 @@ struct AssistantPanel: View {
         .scrollEdgeEffectStyle(.soft, for: .top)
         // The words soften as they pass under the field's glass, the system's own way.
         .scrollEdgeEffectStyle(.soft, for: .bottom)
+    }
+
+    /// What the person's finger and the keyboard do to it.
+    private var scrolled: some View {
+        thread
         .onScrollPhaseChange { oldPhase, newPhase in
             isPersonScrolling = Self.isPersonScrolling(newPhase)
             isScrollMoving = newPhase != .idle
@@ -229,6 +249,11 @@ struct AssistantPanel: View {
             guard isFollowing, !isPersonScrolling, !assistant.messages.isEmpty else { return }
             scrollToLatest()
         }
+    }
+
+    /// What opens over it.
+    private var presenting: some View {
+        scrolled
         .background(Theme.page)
         .jfFeedback(.jfSend, trigger: sendCount)
         // Short conversations don't bounce in the panel, so a swipe down anywhere moves the sheet
@@ -294,6 +319,10 @@ struct AssistantPanel: View {
             .ignoresSafeArea()
         }
         #endif
+    }
+
+    var body: some View {
+        presenting
         .onChange(of: photoItems) { _, items in
             guard !items.isEmpty else { return }
             photoItems = []
