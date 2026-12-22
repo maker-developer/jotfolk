@@ -190,38 +190,35 @@ struct FolderPicture: View, @MainActor Animatable {
     // On a grid 120 wide.
     static let back: Path = {
         var path = Path()
-        path.move(to: p(4, 20))
-        path.addCurve(to: p(12.4, 9.4), control1: p(4, 12.6), control2: p(6.6, 9.6))
-        path.addLine(to: p(39, 9))
-        path.addCurve(to: p(53.4, 17), control1: p(46.4, 8.8), control2: p(47, 16.8))
-        path.addLine(to: p(107, 17.4))
-        path.addCurve(to: p(116, 27), control1: p(113.4, 17.4), control2: p(116, 20.6))
-        path.addLine(to: p(115, 84))
-        path.addLine(to: p(5, 84))
+        path.move(to: p(4.6, 20))
+        path.addCurve(to: p(14, 9.8), control1: p(4.6, 13.2), control2: p(7.6, 9.8))
+        path.addLine(to: p(38, 9.8))
+        path.addCurve(to: p(53, 17.4), control1: p(46, 9.8), control2: p(46, 17.4))
+        path.addLine(to: p(106, 17.4))
+        path.addCurve(to: p(115.4, 27), control1: p(112.4, 17.4), control2: p(115.4, 20.6))
+        path.addLine(to: p(114.6, 84))
+        path.addLine(to: p(5.4, 84))
         path.closeSubpath()
         return path
     }()
-    /// A pocket cut on the slant, from high on the left to low on the right.
+    /// A pocket cut clean: level, its sides coming in a little, its lip sagging by a hair.
     static let front: Path = {
         var path = Path()
-        path.move(to: p(2, 51))
-        path.addCurve(to: p(11.6, 41), control1: p(2, 44.4), control2: p(5, 41.2))
-        path.addCurve(to: p(60, 43.4), control1: p(30, 40.6), control2: p(44, 41.4))
-        path.addCurve(to: p(108.6, 44.6), control1: p(78, 45.6), control2: p(92, 44.8))
-        path.addCurve(to: p(118, 54.4), control1: p(115.2, 44.4), control2: p(118.2, 48))
-        path.addCurve(to: p(115.8, 82.6), control1: p(117.6, 64), control2: p(116.6, 74))
-        path.addCurve(to: p(105.6, 91.4), control1: p(115.2, 89), control2: p(111.6, 91.2))
-        path.addCurve(to: p(14.2, 92), control1: p(76, 92.4), control2: p(44, 92.6))
-        path.addCurve(to: p(4.4, 82.8), control1: p(8, 91.8), control2: p(5, 88.8))
-        path.addCurve(to: p(2, 51), control1: p(3.4, 73), control2: p(2.2, 62))
+        path.move(to: p(2.8, 52.4))
+        path.addCurve(to: p(12.8, 42.2), control1: p(2.4, 45.6), control2: p(5.6, 42.2))
+        path.addQuadCurve(to: p(107.2, 42.2), control: p(60, 44))
+        path.addCurve(to: p(117.2, 52.4), control1: p(114.4, 42.2), control2: p(117.6, 45.6))
+        path.addLine(to: p(115.4, 81.6))
+        path.addCurve(to: p(104.8, 92), control1: p(114.9, 88.8), control2: p(111.4, 92))
+        path.addLine(to: p(15.2, 92))
+        path.addCurve(to: p(4.6, 81.6), control1: p(8.6, 92), control2: p(5.1, 88.8))
         path.closeSubpath()
         return path
     }()
     private static let lip: Path = {
         var path = Path()
-        path.move(to: p(9, 43.6))
-        path.addCurve(to: p(60, 45.6), control1: p(30, 42.8), control2: p(44, 43.6))
-        path.addCurve(to: p(111, 47), control1: p(78, 47.8), control2: p(94, 46.8))
+        path.move(to: p(11, 44.4))
+        path.addQuadCurve(to: p(109, 44.4), control: p(60, 46.2))
         return path
     }()
     private static let ribbonShape: Path = {
@@ -230,17 +227,9 @@ struct FolderPicture: View, @MainActor Animatable {
         path.closeSubpath()
         return path
     }()
-    private static func streak(_ y: CGFloat, _ from: CGFloat, _ to: CGFloat) -> Path {
-        var path = Path()
-        path.move(to: p(from, y + 0.8))
-        path.addQuadCurve(to: p(to, y - 1), control: p((from + to) / 2, y - 1.3))
-        return path
-    }
-    private static let streaks = [streak(50.6, 10, 70), streak(54, 15, 42), streak(57, 10, 27), streak(82, 72, 110), streak(85.6, 86, 106)]
-    private static let tabStreak = streak(13.4, 12, 36)
-    private static let sticker = InkBlob(variant: 1).path(in: CGRect(x: 44, y: 50.4, width: 32, height: 32))
+    private static let sticker = Path(roundedRect: CGRect(x: 45, y: 52, width: 30, height: 30), cornerRadius: 10.5, style: .continuous)
     /// Where each paper stands, the first page last and in front.
-    private static let places: [[(CGFloat, CGFloat, Double)]] = [[], [(58, 13.4, -1.4)], [(39, 14.6, -3.6), (80, 17.4, 3.4)], [(30, 17, -5), (88, 18.6, 4.4), (59, 12.4, -0.8)]]
+    private static let places: [[(CGFloat, CGFloat, Double)]] = [[], [(60, 13.4, 0)], [(40, 14.8, -2.4), (80, 16.8, 2.4)], [(31, 17, -3.4), (89, 18, 3.4), (60, 12.4, 0)]]
     private static let order = [[], [0], [1, 0], [1, 2, 0]]
 
     private var lean: CGAffineTransform {
@@ -273,7 +262,6 @@ struct FolderPicture: View, @MainActor Animatable {
         coat.clip(to: Self.back)
         coat.translateBy(x: 0, y: -1.4)
         coat.fill(Self.back, with: .color(paint.under))
-        coat.stroke(Self.tabStreak, with: .color(.white.opacity(0.13)), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
         if isOnItsPaint { context.stroke(Self.back, with: .color(paint.paint.opacity(0.55)), lineWidth: 1) }
     }
 
@@ -314,7 +302,7 @@ struct FolderPicture: View, @MainActor Animatable {
         board.fill(Self.front, with: .color(paint.under))
         var coat = board
         coat.clip(to: Self.front)
-        coat.translateBy(x: -0.7, y: -3)
+        coat.translateBy(x: 0, y: -2.6)
         coat.fill(Self.front, with: .color(paint.paint))
         coat.fill(Self.front, with: .linearGradient(Gradient(stops: [.init(color: .white.opacity(0.1), location: 0), .init(color: .clear, location: 0.45), .init(color: paint.under.opacity(0.22), location: 1)]),
                                                    startPoint: Self.p(0, 41), endPoint: Self.p(0, 92)))
@@ -327,14 +315,9 @@ struct FolderPicture: View, @MainActor Animatable {
             coat.fill(Self.front, with: .linearGradient(Gradient(colors: [.clear, .black.opacity(0.14)]), startPoint: Self.p(0, 60), endPoint: Self.p(0, 92)))
         } else {
             FolderPrint.draw(pattern, in: &coat, under: paint.under)
-            if width >= 72 {
-                for (index, streak) in Self.streaks.enumerated() {
-                    coat.stroke(streak, with: .color(.white.opacity(index.isMultiple(of: 2) ? 0.17 : 0.11)), style: StrokeStyle(lineWidth: index.isMultiple(of: 2) ? 1.7 : 0.9, lineCap: .round))
-                }
-            }
         }
         if width >= 72 {
-            board.stroke(Self.lip.applying(CGAffineTransform(translationX: -0.4, y: -1.6)), with: .color(.white.opacity(fillsItself ? 0.62 : 0.3)),
+            board.stroke(Self.lip.applying(CGAffineTransform(translationX: 0, y: -1.2)), with: .color(.white.opacity(fillsItself ? 0.62 : 0.3)),
                          style: StrokeStyle(lineWidth: fillsItself ? 1.2 : 0.9, lineCap: .round, dash: fillsItself ? [2.6, 3] : []))
         }
         if ribbon > 0 {
@@ -418,38 +401,30 @@ struct FolderFace: View {
     private static func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
     private static let back: Path = {
         var path = Path()
-        path.move(to: p(3, 14))
-        path.addCurve(to: p(8.6, 7), control1: p(3, 9), control2: p(4.6, 7.2))
-        path.addLine(to: p(17.6, 6.8))
-        path.addCurve(to: p(24.6, 11), control1: p(21.6, 6.6), control2: p(21.8, 10.8))
-        path.addLine(to: p(39.6, 11.2))
-        path.addCurve(to: p(45, 17), control1: p(43.4, 11.2), control2: p(45, 13))
-        path.addLine(to: p(44.4, 38))
-        path.addLine(to: p(3.6, 38))
+        path.move(to: p(3.2, 14))
+        path.addCurve(to: p(9, 7.4), control1: p(3.2, 9.6), control2: p(5, 7.4))
+        path.addLine(to: p(17.2, 7.4))
+        path.addCurve(to: p(24.6, 11.2), control1: p(21.4, 7.4), control2: p(21, 11.2))
+        path.addLine(to: p(39.2, 11.2))
+        path.addCurve(to: p(44.8, 17), control1: p(43, 11.2), control2: p(44.8, 13.2))
+        path.addLine(to: p(44.3, 38))
+        path.addLine(to: p(3.7, 38))
         path.closeSubpath()
         return path
     }()
-    private static let sheet = HandCut.tile(p(7.6, 12.4), p(40.4, 13.2), p(40.4, 34), p(7.6, 34), radius: 3, bow: 0.2)
+    private static let sheet = Path(roundedRect: CGRect(x: 7.8, y: 13, width: 32.4, height: 22), cornerRadius: 3, style: .continuous)
     private static let front: Path = {
         var path = Path()
-        path.move(to: p(2, 24))
-        path.addCurve(to: p(7.6, 18.4), control1: p(2, 20.4), control2: p(3.8, 18.5))
-        path.addCurve(to: p(24, 19.6), control1: p(14, 18.2), control2: p(18.6, 18.8))
-        path.addCurve(to: p(40.6, 20.2), control1: p(30, 20.4), control2: p(35, 20.3))
-        path.addCurve(to: p(46, 25.8), control1: p(44.4, 20.1), control2: p(46.1, 22))
-        path.addCurve(to: p(44.8, 38.4), control1: p(45.8, 30), control2: p(45.3, 34.4))
-        path.addCurve(to: p(39, 43.6), control1: p(44.4, 42), control2: p(42.4, 43.5))
-        path.addCurve(to: p(9, 43.8), control1: p(29, 44), control2: p(19, 44))
-        path.addCurve(to: p(3.2, 38.6), control1: p(5.6, 43.7), control2: p(3.6, 42))
-        path.addCurve(to: p(2, 24), control1: p(2.6, 34), control2: p(2.1, 29))
+        path.move(to: p(2.2, 25))
+        path.addCurve(to: p(8, 19), control1: p(2, 21), control2: p(4, 19))
+        path.addQuadCurve(to: p(40, 19), control: p(24, 19.8))
+        path.addCurve(to: p(45.8, 25), control1: p(44, 19), control2: p(46, 21))
+        path.addLine(to: p(44.8, 37.8))
+        path.addCurve(to: p(38.6, 43.8), control1: p(44.5, 41.8), control2: p(42.4, 43.8))
+        path.addLine(to: p(9.4, 43.8))
+        path.addCurve(to: p(3.2, 37.8), control1: p(5.6, 43.8), control2: p(3.5, 41.8))
         path.closeSubpath()
         return path
-    }()
-    private static let streaks: [Path] = {
-        var path = Path()
-        path.move(to: p(7, 23.2))
-        path.addQuadCurve(to: p(27, 23), control: p(17, 21.6))
-        return [path]
     }()
 
     var body: some View {
@@ -459,7 +434,7 @@ struct FolderFace: View {
             context.fill(Self.back, with: .color(paint.under))
             context.fill(Self.sheet, with: .color(PageFormat.cream))
             if !isSmall { context.fill(Path(roundedRect: CGRect(x: 11, y: 14.8, width: 11, height: 2.2), cornerRadius: 1.1), with: .color(paint.paint.opacity(0.7))) }
-            HandCut.coat(&context, body: Self.front, paint: paint.paint, under: paint.under, isSmall: isSmall, streaks: Self.streaks, lift: isSmall ? 1.4 : 1.8)
+            HandCut.coat(&context, body: Self.front, paint: paint.paint, under: paint.under, isSmall: isSmall, streaks: [], lift: isSmall ? 1.4 : 1.6)
             if sign != nil, size.width >= 17 {
                 SignPainter.draw(sign, in: &context, center: CGPoint(x: 24, y: 31), side: isSmall ? 18.5 : 17, weight: isSmall ? 3 : 2.4)
             }
