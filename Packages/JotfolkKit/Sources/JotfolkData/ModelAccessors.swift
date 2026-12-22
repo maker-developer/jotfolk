@@ -101,6 +101,16 @@ extension Block {
         }
     }
 
+    /// How long a to-do with a time takes, in minutes, once someone says so.
+    public var plannedMinutes: Int? {
+        get { payloadValue.minutes }
+        set {
+            var value = payloadValue
+            value.minutes = newValue
+            payloadValue = value
+        }
+    }
+
     /// Whether the to-do's reminder rings as a full alarm (iPhone and iPad) instead of a
     /// notification. Only meaningful with a `reminderTime`.
     public var isAlarm: Bool {
@@ -219,6 +229,7 @@ extension Block {
         var page: String?
         var due: String?
         var remind: String?
+        var minutes: Int?
         var repeatRule: String?
         var alarm: Bool?
         var lang: String?
@@ -233,7 +244,7 @@ extension Block {
         var syncConflict: ConflictMark?
 
         enum CodingKeys: String, CodingKey {
-            case page, due, remind, alarm, lang, table, sheet, board, bookmark, toggle, view, run, syncConflict
+            case page, due, remind, minutes, alarm, lang, table, sheet, board, bookmark, toggle, view, run, syncConflict
             case repeatRule = "repeat"
         }
     }

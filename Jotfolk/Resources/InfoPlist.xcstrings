@@ -19,6 +19,24 @@
         }
       }
     },
+    "NSCalendarsFullAccessUsageDescription": {
+      "comment": "Calendar permission prompt",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Jotfolk shows the events of your calendar next to your tasks. It only reads them, and they never leave your device."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk muestra los eventos de tu calendario junto a tus tareas. Solo los lee y nunca salen de tu dispositivo."
+          }
+        }
+      }
+    },
     "NSCameraUsageDescription": {
       "comment": "Camera permission prompt",
       "extractionState": "extracted_with_value",

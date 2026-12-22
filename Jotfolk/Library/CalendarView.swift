@@ -5,416 +5,490 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// Every dated to-do from every page, under the day it is due.
+/// Every dated to-do of every page, on its day.
 ///
-/// Under the large title, the date. At the top, the dated rows of databases given to the person
-/// ("Assigned to You"); then the tasks: overdue, today, tomorrow, each of the next five days,
-/// and later. All as quiet rows on the white page, under plain gray headings, like Pages.
-///
-/// Today's heading carries the day's progress ("4 of 7 done"), a fine line that fills with the
-/// app's watercolors. Tasks done today stay in the list, crossed out, unless Settings say not.
-/// Tapping a task opens its page; swiping left postpones it by a day, swiping right checks it
-/// off; a long press shows the task larger, with every way to move it. Overdue tasks can all
-/// come to today at once.
-///
-/// The button at the top left turns the list into the month (`CalendarMonthView`): a grid of
-/// days with a drop of paint under each day with tasks, and the chosen day's tasks below.
+/// On top, a card in the month's paint with a tear-off calendar. Under it, one of four ways of
+/// seeing the same days, from the closest to the furthest: what's coming one day after another
+/// (`CalendarAgenda`), the hours of a week (`CalendarWeek`), the month (`CalendarMonth`) and the
+/// year in drops of paint. Two fingers go from one to the next. Everything is held and carried
+/// as in Projects (`DaysScroll`), and can be put back.
 struct CalendarView: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
-
     @Query private var todos: [Block]
     /// Person properties: when one changes (someone is added to a row), the rows are read again.
     @Query(filter: #Predicate<PropertyDefinition> { $0.typeRaw == "person" }) private var personProperties: [PropertyDefinition]
     @State private var today = DueDay.today()
-    // Account › Settings › Tasks and Reminders: today's done tasks stay, crossed out, unless off.
+    // Account › Settings › Tasks and Reminders: done tasks stay, crossed out, unless off.
     @AppStorage(Preferences.Key.showDoneInToday) private var showsDone = true
+    @AppStorage("calendar.hasSaidGestures") private var hasSaidGestures = false
     @State private var assigned: [AssignedRow] = []
-    /// New Task or New Reminder, from the empty page or the menu: Create, straight at its form.
-    @State private var newTask: CreateSheet.Step?
-    /// Raised when tasks move, for the tap in the hand.
-    @State private var moved = 0
-    /// The month's grid, or the days one under another; the button at the top left switches.
-    @AppStorage("calendar.showsMonth") private var showsMonth = false
+    @State private var width: CGFloat = 0
 
     init() {
         let todo = BlockType.todo.rawValue
         _todos = Query(filter: #Predicate<Block> { $0.typeRaw == todo })
     }
 
-    struct Item: Identifiable {
-        let block: Block
-        let page: Page
-        let due: DueDay
-        var id: UUID { block.uuid }
-    }
-
-    private var items: [Item] {
-        todos
-            .compactMap { block -> Item? in
-                guard let page = block.page, page.trashedAt == nil, let due = block.dueDay else { return nil }
-                if block.isChecked && (due != today || !showsDone) { return nil }
-                return Item(block: block, page: page, due: due)
-            }
-            .sorted { a, b in
-                (a.due, a.page.displayTitle, a.block.sortKey) < (b.due, b.page.displayTitle, b.block.sortKey)
-            }
-    }
-
-    /// Where a task is listed: late, one of the next seven days (0 is today), or later.
-    enum Bucket: Hashable, Comparable {
-        case overdue
-        case day(Int)
-        case later
-
-        init(due: DueDay, today: DueDay) {
-            let days = today.days(to: due)
-            switch days {
-            case ..<0: self = .overdue
-            case 0...6: self = .day(days)
-            default: self = .later
-            }
-        }
-
-        var key: String {
-            switch self {
-            case .overdue: "overdue"
-            case .day(let offset): "day-\(offset)"
-            case .later: "later"
-            }
-        }
-    }
-
-    struct DayGroup: Identifiable {
-        let bucket: Bucket
-        let items: [Item]
-        var id: String { bucket.key }
-    }
-
-    /// How many tasks are due today, and how many of those are done, whether or not the done
-    /// ones are shown.
-    private var tally: (done: Int, total: Int) {
-        var done = 0
-        var total = 0
-        for block in todos where block.dueDay == today {
-            guard let page = block.page, page.trashedAt == nil else { continue }
-            total += 1
-            if block.isChecked { done += 1 }
-        }
-        return (done, total)
-    }
-
-    private func groups(of items: [Item]) -> [DayGroup] {
-        let grouped = Dictionary(grouping: items) { Bucket(due: $0.due, today: today) }
-        return grouped.keys.sorted().compactMap { bucket in
-            guard let items = grouped[bucket], !items.isEmpty else { return nil }
-            return DayGroup(bucket: bucket, items: items)
-        }
-    }
+    private var desk: CalendarDesk { appModel.calendar }
 
     var body: some View {
-        #if DEBUG
-        // Screenshots: the empty page (`-todayEmpty`).
-        let all = Self.showsEmpty ? [] : items
-        #else
-        let all = items
-        #endif
-        let shown = groups(of: all)
-        let order = Dictionary(shown.flatMap(\.items).enumerated().map { ($1.id, $0) }) { first, _ in first }
-        let tally = tally
-        let overdue = shown.first { $0.bucket == .overdue }?.items ?? []
-        Group {
-            if showsMonth {
-                CalendarMonthView(
-                    todos: todos,
-                    today: today,
-                    toggle: { block in toggle(block) },
-                    open: { page in appModel.open(page) }
-                )
-                .pullToSync()
-                .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.98, anchor: .top)).jfMotion())
-            } else {
-                list(all: all, shown: shown, order: order, tally: tally)
-                    .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.98, anchor: .top)).jfMotion())
+        @Bindable var desk = desk
+        let index = desk.reader.read(todos: shownTodos, only: desk.only, showsDone: showsDone, today: today)
+        let margin: CGFloat = width > 640 ? 32 : Theme.Space.l, room = min(width, 1240) - 2 * margin
+        DaysScroll(desk: desk, index: index) {
+            VStack(alignment: .leading, spacing: Theme.Space.l) {
+                if width > 0 {
+                    banner(index, isWide: room > 640)
+                        .busyOnDays("banner", in: desk)
+                        .jfArrival(0, blur: false)
+                    ModeChips(desk: desk, current: desk.mode)
+                        .frame(maxWidth: .infinity)
+                        .busyOnDays("modes", in: desk)
+                        .jfArrival(1, blur: false)
+                    if let only = index.projects.first(where: { $0.page.uuid == desk.only })?.page { filterChip(only) }
+                    if !hasSaidGestures, !index.days.isEmpty { hint }
+                    Group {
+                        switch desk.mode {
+                        case .agenda: CalendarAgenda(desk: desk, index: index, assigned: shownAssigned, width: room)
+                        case .week: CalendarWeek(desk: desk, index: index, width: room)
+                        case .month: CalendarMonth(desk: desk, index: index, width: room)
+                        case .year: CalendarYear(desk: desk, index: index, width: room)
+                        }
+                    }
+                    .transition(turning)
+                }
+            }
+            .padding(.horizontal, margin)
+            .padding(.top, Theme.Space.s)
+            .padding(.bottom, Theme.Space.xxxl)
+            .frame(maxWidth: 1240)
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        }
+        .background(Theme.page)
+        .pullToSync()
+        .navigationTitle("Calendar")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationSubtitle(Text("\(index.days.values.joined().count { !$0.isDone }) to do"))
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button { desk.draft = TaskDraft(day: desk.mode == .agenda ? today : desk.day) } label: { Label("New Task", glyph: .plus) }
+                menu(index)
             }
         }
-        .animation(Theme.Motion.standard, value: showsMonth)
-        .navigationTitle("Calendar")
-        // The title small in the bar, with today's date under it.
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .navigationSubtitle(Text(today.date(), format: .dateTime.weekday(.wide).day().month(.wide)))
-        .toolbar {
-            ToolbarItem(placement: .navigation) { viewSwitch }
-            ToolbarItem(placement: .primaryAction) { menu(overdue: overdue) }
-        }
-        .sheet(item: $newTask) { CreateSheet(step: $0) }
-        .jfFeedback(.jfSelect, trigger: moved)
-        .sensoryFeedback(.selection, trigger: showsMonth)
+        .sheet(item: $desk.draft) { QuickTaskSheet(draft: $0) }
+        .sheet(item: $desk.picking) { DayPickerSheet(task: $0, desk: desk) }
+        .alert("Jotfolk can't see your calendar", isPresented: Binding(get: { PhoneEvents.shared.isDenied && asked }, set: { if !$0 { asked = false } })) {
+            Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
+            Button("Not Now", role: .cancel) {}
+        } message: { Text("Allow it in Settings › Privacy › Calendars to see your events here.") }
         .onAppear {
             today = .today()
             readAssigned()
+            PhoneEvents.shared.read(around: desk.day)
+            #if DEBUG
+            openForScreenshots()
+            #endif
         }
         .onChange(of: scenePhase) {
-            if scenePhase == .active {
-                today = .today()
-                readAssigned()
-            }
+            guard scenePhase == .active else { return }
+            newDay()
+            readAssigned()
+            PhoneEvents.shared.read(around: desk.day, again: true)
         }
+        // The project it was kept to has nothing dated any more.
+        .onChange(of: index.projects.map(\.page.uuid), initial: true) { _, found in if let only = desk.only, !found.contains(only) { desk.only = nil } }
+        .onChange(of: CalendarDays.month(of: desk.day)) { PhoneEvents.shared.read(around: desk.day) }
         .onChange(of: personProperties.map(\.config)) { readAssigned() }
-        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
-            today = .today()
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in newDay() }
+    }
+
+    /// Asked for the phone's events from here, so a no can be explained.
+    @State private var asked = false
+
+    /// Past midnight the day looked at follows today, if it was today.
+    private func newDay() {
+        let new = DueDay.today()
+        guard new != today else { return }
+        if desk.day == today { desk.go(to: new) }
+        today = new
+    }
+
+    /// Going closer, what's seen comes forward; further, it goes away.
+    private var turning: AnyTransition {
+        let closer = desk.isCloser
+        return AnyTransition.asymmetric(insertion: .scale(scale: closer ? 0.88 : 1.1, anchor: .top).combined(with: .opacity),
+                                        removal: .scale(scale: closer ? 1.1 : 0.88, anchor: .top).combined(with: .opacity)).jfMotion()
+    }
+
+    // MARK: The top
+
+    private func banner(_ index: CalendarIndex, isWide: Bool) -> some View {
+        let day = desk.mode == .agenda ? today : desk.day
+        let days: [DueDay] = switch desk.mode {
+        case .agenda: [today]
+        case .week: CalendarDays.weekDays(of: day)
+        case .month: CalendarDays.weeks(ofMonth: day).joined().filter { $0.month == day.month }
+        case .year: index.days.keys.filter { $0.year == day.year }
+        }
+        let title: String = switch desk.mode {
+        case .agenda: String(localized: "Today")
+        case .week: CalendarFormat.week(days)
+        case .month: day.date().formatted(.dateTime.month(.wide)).localizedCapitalizedFirst + (day.year == today.year ? "" : " \(day.year)")
+        case .year: String(day.year)
+        }
+        let progress = index.progress(days), mine = index.progress([day])
+        let line = desk.mode == .agenda ? Text(verbatim: day.date().formatted(.dateTime.weekday(.wide).day().month(.wide)).localizedCapitalizedFirst)
+            : progress.total == 0 ? Text("Nothing planned") : Text("\(progress.done) of \(progress.total) done")
+        return CalendarBanner(title: title, line: line, day: day, today: today, isForward: desk.isForward, isDone: mine.total > 0 && mine.done == mine.total, isWide: isWide) {
+            if !appModel.handsFull { desk.go(to: today) }
+        } foot: {
+            if desk.mode == .agenda {
+                if progress.total > 0 { BannerBar(done: progress.done, total: progress.total) } else { Text("Nothing due today").font(.footnote).foregroundStyle(PageFormat.cream.opacity(0.9)) }
+            } else {
+                HStack(spacing: 7) {
+                    BannerChip(glyph: .chevronLeft, label: "Previous") { if !appModel.handsFull { desk.turn(-1, today: today) } }
+                    BannerChip(glyph: .chevronRight, label: "Next") { if !appModel.handsFull { desk.turn(1, today: today) } }
+                    if day != today { BannerChip(title: "Today", label: "Go to Today") { if !appModel.handsFull { desk.go(to: today) } }.transition(.scale(scale: 0.7).combined(with: .opacity)) }
+                }
+            }
         }
     }
 
-    /// The month or the list: the other one's line drawing, as the tab bar draws its icons.
-    private var viewSwitch: some View {
-        Button {
-            showsMonth.toggle()
-        } label: {
-            ZStack {
-                if showsMonth {
-                    GlyphIcon(.list, size: 20, weight: GlyphStroke.control)
-                        .transition(.scale(scale: 0.6).combined(with: .opacity))
-                } else {
-                    GlyphIcon(.calendarDays, size: 20, weight: GlyphStroke.control)
-                        .transition(.scale(scale: 0.6).combined(with: .opacity))
-                }
+    private func filterChip(_ project: Page) -> some View {
+        Button { if !appModel.handsFull { withAnimation(Theme.Motion.standard) { desk.only = nil } } } label: {
+            HStack(spacing: 8) {
+                PageGlyph(page: project, size: 21)
+                Text("Only \(project.displayTitle)").font(.subheadline.weight(.medium)).lineLimit(1)
+                GlyphIcon(.close, size: 12, weight: 3)
             }
             .foregroundStyle(Theme.ink)
-            .animation(Theme.Motion.lively, value: showsMonth)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 38)
+            .background(project.gouache.paint.opacity(0.15), in: .capsule)
+            .contentShape(.capsule)
         }
-        .accessibilityLabel(showsMonth ? Text("Show as List") : Text("Show Month"))
+        .buttonStyle(.pressable)
+        .transition(.scale(scale: 0.9).combined(with: .opacity))
+        .accessibilityHint(Text("Shows everything again"))
     }
 
-    /// The days one under another: assigned rows, then overdue, today, the next days and later.
-    private func list(all: [Item], shown: [DayGroup], order: [UUID: Int], tally: (done: Int, total: Int)) -> some View {
-        List {
-            if !visibleAssigned.isEmpty {
-                Section {
-                    ForEach(Array(visibleAssigned.enumerated()), id: \.element.id) { index, item in
-                        assignedRow(item, arrival: index)
-                    }
-                } header: {
-                    CalendarSectionHeader("Assigned to You", count: assigned.count)
-                }
-                .listSectionSeparator(.hidden)
-            }
-
-            ForEach(shown) { group in
-                Section {
-                    ForEach(group.items) { item in
-                        row(item, in: group.bucket, arrival: assigned.count + (order[item.id] ?? 0))
-                    }
-                } header: {
-                    header(for: group, tally: tally)
-                }
-                .listSectionSeparator(.hidden)
-            }
+    /// How it's all done here, said until it's put away.
+    private var hint: some View {
+        HStack(spacing: Theme.Space.m) {
+            GlyphIcon(.resize, size: 22, weight: GlyphStroke.control)
+            Text("Hold a task to change it, keep moving to carry it to another day, pinch to see more days").font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button { if !appModel.handsFull { withAnimation(Theme.Motion.standard) { hasSaidGestures = true } } } label: { GlyphIcon(.close, size: 18, weight: 2).frame(width: 36, height: 36).contentShape(.rect) }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(Text("Close"))
         }
-        // Tasks as quiet rows straight on the white page, like Pages and the assistant's drawer.
-        .listStyle(.plain)
-        // Rows set their own heights, so the date can sit close under the title.
-        .environment(\.defaultMinListRowHeight, 0)
-        #if os(iOS)
-        .listSectionSpacing(Theme.Space.s)
-        #endif
-        .scrollContentBackground(.hidden)
-        .background(Theme.page)
-        .pullToSync()
-        .overlay {
-            if shown.isEmpty && visibleAssigned.isEmpty {
-                CalendarEmptyState { newTask = .todo(withReminder: false) }
-            }
-        }
-        .animation(Theme.Motion.quick, value: all.map(\.id))
+        .foregroundStyle(Theme.ink)
+        .padding(.leading, 16)
+        .padding(.trailing, 6)
+        .padding(.vertical, 10)
+        .background(Theme.accentWash, in: .rect(cornerRadius: 20, style: .continuous))
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
     }
+
+    private func menu(_ index: CalendarIndex) -> some View {
+        Menu {
+            if !index.projects.isEmpty {
+                Menu {
+                    Button { withAnimation(Theme.Motion.standard) { desk.only = nil } } label: { Label("Everything", glyph: desk.only == nil ? .check : .grid) }
+                    ForEach(index.projects.prefix(12), id: \.page.uuid) { project in
+                        Button { withAnimation(Theme.Motion.standard) { desk.only = project.page.uuid } } label: { Label { Text(verbatim: "\(project.page.displayTitle) (\(project.count))") } icon: { (desk.only == project.page.uuid ? Glyph.check : .folder).image } }
+                    }
+                } label: { Label("Only One Project", glyph: .filter) }
+            }
+            Button {
+                asked = true
+                Task { await PhoneEvents.shared.set(!PhoneEvents.shared.isOn, around: desk.day) }
+            } label: { Label(PhoneEvents.shared.isOn ? "Hide iPhone Events" : "Show iPhone Events", glyph: .calendarCheck) }
+            Button { withAnimation(Theme.Motion.standard) { showsDone.toggle() } } label: { Label(showsDone ? "Hide Done" : "Show Done", glyph: .eye) }
+            if !index.late.isEmpty {
+                Section {
+                    Button { desk.move(index.late, to: today, modelContext, appModel) } label: { Label("Overdue to Today", glyph: .sun) }
+                    Button { desk.spread(index.late, index, modelContext, appModel) } label: { Label("Spread Overdue", glyph: .calendarDays) }
+                }
+            }
+        } label: { Label("More", glyph: .moreHorizontal) }
+    }
+
+    private func readAssigned() {
+        guard let me = People.currentID else { assigned = []; return }
+        withAnimation(Theme.Motion.quick) { assigned = PageRepository(context: modelContext).assignedRows(to: me) }
+    }
+
+    // MARK: Screenshots
 
     #if DEBUG
     private static let showsEmpty = ProcessInfo.processInfo.arguments.contains("-todayEmpty")
-    private var visibleAssigned: [AssignedRow] { Self.showsEmpty ? [] : assigned }
+    private var shownTodos: [Block] { Self.showsEmpty ? [] : todos }
+    private var shownAssigned: [AssignedRow] { Self.showsEmpty ? [] : assigned }
+
+    /// `-calendarMode week`, `-calendarEvents`, `-calendarSheet new|menu|day|pick|blocks`.
+    private func openForScreenshots() {
+        let arguments = ProcessInfo.processInfo.arguments
+        func value(_ name: String) -> String? { arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
+        if let mode = value("-calendarMode").flatMap(CalendarMode.init) { desk.see(mode) }
+        if arguments.contains("-calendarEvents") { PhoneEvents.shared.pretend(today: today) }
+        guard let sheet = value("-calendarSheet") else { return }
+        let repository = PageRepository(context: modelContext)
+        if sheet == "blocks" {
+            for (block, hour) in zip(todos.filter { $0.dueDay == today && !$0.isChecked }, [(10, 90), (11, 60), (16, 45), (18, 120)]) {
+                repository.setReminder(block, ReminderTime(hour: hour.0, minute: 0))
+                repository.setPlannedMinutes(block, hour.1)
+            }
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(1.6))
+            let index = desk.reader.read(todos: todos, only: nil, showsDone: true, today: today)
+            guard let task = index.tasks(today).first(where: { !$0.isDone }) else { return }
+            switch sheet {
+            case "new": desk.draft = TaskDraft(day: today)
+            case "menu": appModel.floating.show(UUID(), at: CGRect(x: 16, y: 420, width: 360, height: 60), lifted: TaskLift(task: task, start: CGSize(width: 360, height: 60), today: today, floating: appModel.floating), menu: TaskMenuPanel(task: task, desk: desk, today: today))
+            case "day": appModel.floating.show(UUID(), at: CGRect(x: 160, y: 420, width: 50, height: 60), lifted: DayLift(day: today, start: CGSize(width: 50, height: 60), floating: appModel.floating), menu: DayMenuPanel(day: today, index: index, desk: desk))
+            case "pick": desk.picking = task
+            default: break
+            }
+        }
+    }
     #else
-    private var visibleAssigned: [AssignedRow] { assigned }
+    private var shownTodos: [Block] { todos }
+    private var shownAssigned: [AssignedRow] { assigned }
     #endif
+}
 
-    // MARK: - Parts
+extension String {
+    /// "Lunes, 21 de diciembre", not every word.
+    var localizedCapitalizedFirst: String { prefix(1).localizedUppercase + dropFirst() }
+}
 
-    /// A row given to the person: tapping it opens the row; a long press shows it first.
-    private func assignedRow(_ item: AssignedRow, arrival: Int) -> some View {
-        AssignedTaskRow(item: item, today: today)
-            .onTapGesture { appModel.open(item.row) }
-            .jfArrival(arrival)
-            .listRowBackground(Color.clear)
-            .listRowInsets(CalendarRowMetrics.insets)
-            .listRowSeparator(.hidden)
-            .contextMenu {
-                Button { appModel.open(item.row) } label: { Label("Open", glyph: .fileText) }
-            } preview: {
-                PagePeek(page: item.row)
-            }
-    }
+// MARK: - What's coming
 
-    private func row(_ item: Item, in bucket: Bucket, arrival: Int) -> some View {
-        let showsDay = bucket == .overdue || bucket == .later
-        return CalendarTaskRow(
-            block: item.block,
-            page: item.page,
-            due: item.due,
-            today: today,
-            showsDay: showsDay,
-            toggle: { toggle(item) }
-        )
-        .onTapGesture { open(item) }
-        .jfArrival(arrival)
-        .listRowBackground(Color.clear)
-        .listRowInsets(CalendarRowMetrics.insets)
-        .listRowSeparator(.hidden)
-        .swipeActions(edge: .trailing) {
-            if !item.block.isChecked {
-                Button { postpone(item, by: 1) } label: { Label("Postpone", glyph: .arrowRight) }
-                    .tint(Theme.accent)
-            }
-        }
-        .swipeActions(edge: .leading) {
-            Button { toggle(item) } label: { doneLabel(item) }
-                .tint(Theme.accent)
-        }
-        .contextMenu {
-            Button { toggle(item) } label: { doneLabel(item) }
-            if !item.block.isChecked {
-                if bucket == .overdue {
-                    Button { moveToToday([item]) } label: { Label("Move to Today", glyph: .sun) }
+/// Late, today, the next days one by one, and later.
+struct CalendarAgenda: View {
+    let desk: CalendarDesk
+    let index: CalendarIndex
+    let assigned: [AssignedRow]
+    let width: CGFloat
+    @Environment(\.modelContext) private var modelContext
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        let today = index.today, events = PhoneEvents.shared.days, week = today.adding(days: 6)
+        let echoes = index.echoes(from: today, through: week, withDaily: false)
+        let later = index.days.keys.filter { $0 > week }.sorted().flatMap { index.tasks($0) }.filter { !$0.isDone }
+        let next = (1...6).map { today.adding(days: $0) }.filter { !index.tasks($0).isEmpty || events[$0] != nil || echoes[$0] != nil }
+        let hasToday = !index.tasks(today).isEmpty || events[today] != nil || echoes[today] != nil
+        if index.late.isEmpty, later.isEmpty, next.isEmpty, assigned.isEmpty, !hasToday {
+            CalendarEmptyState { desk.draft = TaskDraft(day: today) }
+        } else if width > 760 {
+            HStack(alignment: .top, spacing: 40) {
+                VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                    if !index.late.isEmpty { late }
+                    day(today, echoes, events)
+                    if !assigned.isEmpty { given }
                 }
-                Menu {
-                    Button { postpone(item, by: 1) } label: { Label("One Day", glyph: .sunrise) }
-                    Button { postpone(item, by: 7) } label: { Label("One Week", glyph: .calendar) }
-                    Divider()
-                    Button { removeDate(item) } label: { Label("Remove Date", glyph: .calendarMinus) }
-                } label: {
-                    Label("Postpone", glyph: .arrowRight)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                    ForEach(next, id: \.self) { day($0, echoes, events) }
+                    if !later.isEmpty { rest(later) }
                 }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            Divider()
-            Button { open(item) } label: { Label("Open", glyph: .fileText) }
-        } preview: {
-            TaskPeek(block: item.block, page: item.page, due: item.due, today: today)
-        }
-    }
-
-    @ViewBuilder
-    private func doneLabel(_ item: Item) -> some View {
-        if item.block.isChecked {
-            Label("Mark as not done", glyph: .undo)
         } else {
-            Label("Mark as done", glyph: .check)
+            LazyVStack(alignment: .leading, spacing: Theme.Space.xl) {
+                if !index.late.isEmpty { late }
+                day(today, echoes, events)
+                if !assigned.isEmpty { given }
+                ForEach(next, id: \.self) { day($0, echoes, events) }
+                if !later.isEmpty { rest(later) }
+            }
         }
     }
 
-    /// Overdue is the one heading that needs a look, so only it is tinted, with a way to bring
-    /// it all to today. Today's carries the day's progress. The next days are named by weekday
-    /// and date ("Thursday 17").
-    @ViewBuilder
-    private func header(for group: DayGroup, tally: (done: Int, total: Int)) -> some View {
-        switch group.bucket {
-        case .overdue:
-            CalendarSectionHeader("Overdue", count: group.items.count, tint: Theme.overdue) {
-                Button("Move to Today") { moveToToday(group.items) }
-                    .font(.jfSecondary.weight(.medium))
-                    .foregroundStyle(Theme.accent)
-                    .buttonStyle(.borderless)
+    /// The late ones on a card of their own, with the two ways of putting them in order.
+    private var late: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Text("Overdue").font(.jfHeading3).foregroundStyle(Theme.overdue)
+                Text(index.late.count, format: .number).font(.subheadline).monospacedDigit().foregroundStyle(Theme.overdue.opacity(0.7)).contentTransition(.numericText(value: Double(index.late.count)))
             }
-        case .day(0):
-            CalendarSectionHeader("Today") {
-                if tally.total > 0 {
-                    DayTally(done: tally.done, total: tally.total)
-                }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            ForEach(index.late.prefix(12)) { DayTaskRow(task: $0, desk: desk, index: index, key: "late-", showsDay: true) }
+            if index.late.count > 12 { Text("\(index.late.count - 12) more").font(.footnote).foregroundStyle(Theme.graphite) }
+            HStack(spacing: 8) {
+                put("Bring to Today", .sun) { desk.move(index.late, to: index.today, modelContext, appModel) }
+                if index.late.count > 1 { put("Spread Them Out", .calendarDays) { desk.spread(index.late, index, modelContext, appModel) } }
             }
-        case .day(1):
-            CalendarSectionHeader("Tomorrow", count: group.items.count)
-        case .day(let offset):
-            CalendarSectionHeader(Text(today.adding(days: offset).date(), format: .dateTime.weekday(.wide).day()), count: group.items.count)
-        case .later:
-            CalendarSectionHeader("Later", count: group.items.count)
+            .padding(.top, 8)
+        }
+        .padding(16)
+        .background(Theme.overdue.opacity(0.07), in: .rect(cornerRadius: WidgetMetrics.radius, style: .continuous))
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+        .jfArrival(2, blur: false)
+    }
+
+    private func put(_ title: LocalizedStringKey, _ glyph: Glyph, action: @escaping () -> Void) -> some View {
+        Button { if !appModel.handsFull { action() } } label: {
+            HStack(spacing: 7) { GlyphIcon(glyph, size: 17, weight: 2.1); Text(title).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75) }
+                .foregroundStyle(Theme.overdue)
+                .padding(.horizontal, 13)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(Theme.overdue.opacity(0.11), in: .capsule)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.pressable)
+    }
+
+    private func day(_ day: DueDay, _ echoes: [DueDay: [CalendarTask]], _ events: [DueDay: [PhoneEvent]]) -> some View {
+        let tasks = index.tasks(day), isTarget = desk.drop?.day == day
+        return VStack(alignment: .leading, spacing: 2) {
+            DayTitle(day: day, today: index.today, count: tasks.count { !$0.isDone })
+            ForEach(events[day] ?? []) { EventRow(event: $0) }
+            ForEach(tasks + (echoes[day] ?? [])) { DayTaskRow(task: $0, desk: desk, index: index, key: "agenda-") }
+            if tasks.isEmpty, events[day] == nil, echoes[day] == nil {
+                Text("A free day. Hold here to add something").font(.subheadline).foregroundStyle(Theme.graphite).padding(.vertical, 6)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(isTarget ? 0 : 0)
+        .background { if isTarget { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.accentWash).padding(-9).transition(.opacity) } }
+        .contentShape(.rect)
+        .onDays(.day(day), in: desk, key: "agenda-\(day.string)")
+        .jfArrival(3 + index.today.days(to: day), blur: false)
+    }
+
+    private var given: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ShelfTitle("Assigned to You", count: assigned.count)
+            ForEach(assigned) { item in
+                Button { if !appModel.handsFull { appModel.open(item.row) } } label: { AssignedTaskRow(item: item, today: index.today).padding(.vertical, 8) }
+                    .buttonStyle(.pressableRow)
+            }
         }
     }
 
-    /// New tasks, everything late brought to today, and whether done tasks stay in the list.
-    private func menu(overdue: [Item]) -> some View {
-        // Plain buttons with short words: a toggle would make the menu keep a column for its
-        // check mark, pushing every row to the middle, and long words break in two.
-        Menu {
-            Section("Add") {
-                Button { newTask = .todo(withReminder: false) } label: { Label("Task", glyph: .checkCircle) }
-                Button { newTask = .todo(withReminder: true) } label: { Label("Reminder", glyph: .bellClassic) }
-            }
-            if !overdue.isEmpty {
-                Section {
-                    Button { moveToToday(overdue) } label: { Label("Overdue to Today", glyph: .sun) }
+    private func rest(_ later: [CalendarTask]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ShelfTitle("Later", count: later.count)
+            ForEach(later.prefix(60)) { DayTaskRow(task: $0, desk: desk, index: index, key: "later-", showsDay: true) }
+        }
+    }
+}
+
+/// "Today", "Tomorrow", "Thursday 24", and how much is left.
+struct DayTitle: View {
+    let day: DueDay
+    let today: DueDay
+    let count: Int
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Group {
+                switch today.days(to: day) {
+                case 0: Text("Today")
+                case 1: Text("Tomorrow")
+                default: Text(verbatim: day.date().formatted(.dateTime.weekday(.wide).day()).localizedCapitalizedFirst)
                 }
             }
-            Section {
+            .font(.jfHeading3).foregroundStyle(Theme.ink)
+            if count > 0 { Text(count, format: .number).font(.subheadline).monospacedDigit().foregroundStyle(Theme.graphite).contentTransition(.numericText(value: Double(count))) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A task on its day: ticked, opened, slid to tomorrow, held or carried.
+struct DayTaskRow: View {
+    let task: CalendarTask
+    let desk: CalendarDesk
+    let index: CalendarIndex
+    let key: String
+    var showsDay = false
+    @Environment(\.modelContext) private var modelContext
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        let isHeld = appModel.dayCarry.tasks.contains { $0.id == task.id }
+        CalendarTaskRow(block: task.block, page: task.page, due: task.due, today: index.today, showsDay: showsDay, isEcho: task.isEcho) {
+            if !appModel.handsFull { desk.toggle(task.block, today: index.today, modelContext, appModel) }
+        }
+        .padding(.vertical, 8)
+        .contentShape(.rect)
+        .modifier(PutsOff(isOn: !task.isDone && !task.isEcho && task.due <= index.today) { desk.move([task], to: index.today.adding(days: 1), modelContext, appModel) })
+        .onTapGesture { if !appModel.handsFull { appModel.open(task.page) } }
+        .onDays(task, in: desk, key: key)
+        .opacity(isHeld ? 0.3 : task.isEcho ? 0.6 : 1)
+        .accessibilityElement(children: .contain)
+        .accessibilityActions {
+            if !task.isEcho, !task.isDone {
+                if task.due != index.today { Button("Move to Today") { desk.move([task], to: index.today, modelContext, appModel) } }
+                Button("Move to Tomorrow") { desk.move([task], to: index.today.adding(days: 1), modelContext, appModel) }
+                Button("Pick a Day…") { desk.picking = task }
+                Button("Remove Date") { desk.removeDate(task, modelContext, appModel) }
+            }
+            Button("Open Page") { appModel.open(task.page) }
+        }
+    }
+}
+
+/// Something of the phone's calendar: only looked at, and opened there.
+struct EventRow: View {
+    let event: PhoneEvent
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        Button { if !appModel.handsFull { PhoneEvents.shared.open(event) } } label: {
+            HStack(spacing: Theme.Space.m) {
+                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(event.color).frame(width: 5, height: 32).frame(width: CalendarRowMetrics.lead)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: event.title).font(.jfBody).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(verbatim: event.place ?? event.calendar).font(.jfSecondary).foregroundStyle(Theme.graphite).lineLimit(1)
+                }
+                Spacer(minLength: Theme.Space.s)
+                Text(event.isAllDay ? String(localized: "All day") : ReminderFormat.label(for: ReminderTime(minutes: event.start))).font(.jfSecondary).monospacedDigit().foregroundStyle(Theme.ink)
+            }
+            .padding(.vertical, 8)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressableRow)
+        .accessibilityHint(Text("Opens Calendar"))
+    }
+}
+
+// MARK: - The year
+
+struct CalendarYear: View {
+    let desk: CalendarDesk
+    let index: CalendarIndex
+    let width: CGFloat
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        let year = desk.day.year, columns = width > 900 ? 6 : width > 560 ? 4 : 3, gap: CGFloat = width > 560 ? 28 : 18
+        let item = ((width - CGFloat(columns - 1) * gap) / CGFloat(columns)).rounded(.down)
+        let echoes = index.echoes(from: DueDay(year: year, month: 1, day: 1), through: DueDay(year: year, month: 12, day: 31), withDaily: false)
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(item), spacing: gap, alignment: .top), count: columns), spacing: gap) {
+            ForEach(1...12, id: \.self) { number in
+                let month = DueDay(year: year, month: number, day: 1)
                 Button {
-                    withAnimation(Theme.Motion.standard) { showsDone.toggle() }
-                } label: {
-                    Label(showsDone ? "Hide Done" : "Show Done", glyph: .eye)
-                }
+                    guard !appModel.handsFull else { return }
+                    desk.go(to: number == index.today.month && year == index.today.year ? index.today : month)
+                    desk.see(.month)
+                } label: { MonthInDrops(month: month, index: index, echoes: echoes, width: item).contentShape(.rect) }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(Text(month.date(), format: .dateTime.month(.wide).year()))
+                    .jfArrival(number, rise: 10, blur: false)
             }
-        } label: {
-            Label("More", glyph: .moreHorizontal)
         }
-    }
-
-    // MARK: - Actions
-
-    private var repository: PageRepository { PageRepository(context: modelContext) }
-
-    private func readAssigned() {
-        guard let me = People.currentID else {
-            assigned = []
-            return
-        }
-        withAnimation(Theme.Motion.quick) { assigned = repository.assignedRows(to: me) }
-    }
-
-    private func toggle(_ item: Item) {
-        toggle(item.block)
-    }
-
-    private func toggle(_ block: Block) {
-        let wasOpen = DayProgress.isOpenToday(block, today: today)
-        withAnimation { repository.toggleDone(block, today: today) }
-        DayProgress.didToggle(block, wasOpenToday: wasOpen, today: today)
-        if block.reminderTime != nil { ReminderScheduler.shared.refreshSoon() }
-    }
-
-    private func open(_ item: Item) {
-        appModel.open(item.page)
-    }
-
-    /// Moves a task on by a day or a week from its due day, or from today if it is already late.
-    private func postpone(_ item: Item, by days: Int) {
-        let from = max(item.due, today)
-        withAnimation(Theme.Motion.standard) { repository.setDue(item.block, from.adding(days: days)) }
-        if item.block.reminderTime != nil { ReminderScheduler.shared.refreshSoon() }
-        moved += 1
-    }
-
-    /// Brings late tasks to today, keeping their times.
-    private func moveToToday(_ items: [Item]) {
-        withAnimation(Theme.Motion.standard) {
-            for item in items { repository.setDue(item.block, today) }
-        }
-        if items.contains(where: { $0.block.reminderTime != nil }) { ReminderScheduler.shared.refreshSoon() }
-        moved += 1
-    }
-
-    /// Takes the date off a task (and with it its time and repeat), so it leaves Today.
-    private func removeDate(_ item: Item) {
-        let hadReminder = item.block.reminderTime != nil
-        withAnimation(Theme.Motion.standard) { repository.setDue(item.block, nil) }
-        if hadReminder { ReminderScheduler.shared.refreshSoon() }
-        moved += 1
+        .id(year)
+        .transition(.opacity)
     }
 }

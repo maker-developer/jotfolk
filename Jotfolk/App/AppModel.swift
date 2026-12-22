@@ -86,6 +86,9 @@ final class AppModel {
     /// What's being carried over this window, and what was just done in Projects.
     let carry = Carry()
     let undo = UndoOffer()
+    /// The calendar: the day looked at and how, and the tasks carried over it.
+    let calendar = CalendarDesk()
+    let dayCarry = DayCarry()
     @ObservationIgnored let library = LibraryReader()
 
     var tab: AppTab = .home

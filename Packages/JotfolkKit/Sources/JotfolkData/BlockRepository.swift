@@ -77,6 +77,7 @@ extension PageRepository {
         block.dueDay = day
         if day == nil {
             block.reminderTime = nil
+            block.plannedMinutes = nil
             block.isAlarm = false
             block.repeatRule = nil
         }
@@ -127,12 +128,48 @@ extension PageRepository {
             block.reminderTime = time
             changed = true
         }
+        if time == nil, block.plannedMinutes != nil {
+            block.plannedMinutes = nil
+            changed = true
+        }
         // Without a time there is nothing to ring.
         if time == nil, block.isAlarm {
             block.isAlarm = false
             changed = true
         }
         if changed { touch(block) }
+    }
+
+    /// Sets how long a to-do with a time takes.
+    public func setPlannedMinutes(_ block: Block, _ minutes: Int?) {
+        let minutes = minutes.map { min(max($0, 15), 24 * 60) }
+        guard block.plannedMinutes != minutes else { return }
+        block.plannedMinutes = minutes
+        touch(block)
+    }
+
+    /// When a to-do is: what moving it changes, to put back.
+    public struct WhenMemory {
+        public let id: UUID
+        let day: DueDay?, time: ReminderTime?, minutes: Int?, isAlarm: Bool, rule: RepeatRule?
+    }
+
+    public func rememberWhen(_ blocks: [Block]) -> [WhenMemory] {
+        blocks.map { WhenMemory(id: $0.uuid, day: $0.dueDay, time: $0.reminderTime, minutes: $0.plannedMinutes, isAlarm: $0.isAlarm, rule: $0.repeatRule) }
+    }
+
+    /// Those deleted meanwhile stay deleted.
+    public func putBack(when memories: [WhenMemory]) {
+        for memory in memories {
+            let id = memory.id
+            guard let block = try? context.fetch(FetchDescriptor<Block>(predicate: #Predicate { $0.uuid == id })).first else { continue }
+            block.dueDay = memory.day
+            block.reminderTime = memory.time
+            block.plannedMinutes = memory.minutes
+            block.isAlarm = memory.isAlarm
+            block.repeatRule = memory.rule
+            touch(block)
+        }
     }
 
     /// Sets the language a code block is colored as.

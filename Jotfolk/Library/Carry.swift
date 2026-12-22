@@ -23,7 +23,7 @@ final class Carry {
     @ObservationIgnored fileprivate var outPlace = CGRect.zero
 
     /// Two fingers are changing the size, or just did: neither of them is a tap.
-    @ObservationIgnored fileprivate(set) var isPinched = false
+    @ObservationIgnored var isPinched = false
 
     var isOn: Bool { !pages.isEmpty }
     func holds(_ page: Page) -> Bool { pages.contains { $0.uuid == page.uuid } }
@@ -444,7 +444,7 @@ struct BusyOnShelf: ViewModifier {
 
 extension AppModel {
     /// Something is held or carried: what's under the finger isn't being tapped.
-    var handsFull: Bool { floating.shown != nil || carry.isOn || carry.isPinched }
+    var handsFull: Bool { floating.shown != nil || carry.isOn || carry.isPinched || dayCarry.isOn }
 }
 
 /// A press that opens a menu, or turns into carrying. The system's own recognizer, on the whole
@@ -491,7 +491,7 @@ struct ShelfPress: UIGestureRecognizerRepresentable {
 }
 
 /// A click with the other button, for a menu at once.
-private struct ShelfClick: UIGestureRecognizerRepresentable {
+struct ShelfClick: UIGestureRecognizerRepresentable {
     let space: String
     let action: (_ point: CGPoint, _ screen: CGPoint) -> Void
 

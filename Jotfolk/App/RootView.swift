@@ -59,8 +59,7 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .overlay { CarryLayer(carry: appModel.carry) }
-        .overlay { FloatingMenuLayer(menu: appModel.floating) }
+        .overlay { HeldLayers(appModel: appModel) }
         .onReceive(NotificationCenter.default.publisher(for: .jotDayDone)) { _ in
             let id = UUID()
             withAnimation(Theme.Motion.standard) { celebration = id }
@@ -159,7 +158,7 @@ struct RootView: View {
             // screenshots of the whole app.
             if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count {
                 switch arguments[index + 1] {
-                case "calendar", "today": appModel.tab = .calendar
+                case "calendar", "today": appModel.go(to: .calendar)
                 case "projects", "pages": appModel.go(to: .library)
                 case "jot": appModel.tab = .jot
                 default: break
@@ -335,6 +334,19 @@ struct RootView: View {
         appModel.pendingPageID = nil
         guard let page = PageRepository(context: modelContext).page(with: id), !page.isTrashed else { return }
         appModel.open(page)
+    }
+}
+
+/// What's in the hand over this window, and the menu of what's held.
+private struct HeldLayers: View {
+    let appModel: AppModel
+
+    var body: some View {
+        ZStack {
+            CarryLayer(carry: appModel.carry)
+            DayCarryLayer(carry: appModel.dayCarry)
+            FloatingMenuLayer(menu: appModel.floating)
+        }
     }
 }
 

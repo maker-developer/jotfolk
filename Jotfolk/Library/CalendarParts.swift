@@ -3,7 +3,7 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-// The pieces of the Today screen (`CalendarView`): its plain headings, the day's progress, the
+// The pieces of the calendar and the notices: plain headings, the
 // rows given to the person, the task rows, the card a long press shows and the empty page.
 // Quiet rows straight on the white page, like Pages and the assistant's drawer.
 
@@ -69,60 +69,6 @@ extension CalendarSectionHeader {
     }
 }
 
-// MARK: - The day's progress
-
-/// "4 of 7 done" and a fine line that fills with the app's watercolors as tasks are checked.
-/// When the last one is done, a check draws itself in.
-struct DayTally: View {
-    let done: Int
-    let total: Int
-
-    private var isComplete: Bool { total > 0 && done >= total }
-    private var fraction: CGFloat { total == 0 ? 0 : min(1, CGFloat(done) / CGFloat(total)) }
-
-    private static let width: CGFloat = 44
-    private static let paint = LinearGradient(colors: Array(AssistantRing.paintColors.prefix(4)), startPoint: .leading, endPoint: .trailing)
-
-    var body: some View {
-        HStack(spacing: Theme.Space.s) {
-            if isComplete {
-                DrawnCheck()
-                    .transition(.opacity)
-            }
-            Text("\(done) of \(total) done")
-                .monospacedDigit()
-                .contentTransition(.numericText(value: Double(done)))
-                .foregroundStyle(isComplete ? Theme.ink : Theme.graphite)
-            Capsule()
-                .fill(Theme.line)
-                .frame(width: Self.width, height: 4)
-                .overlay(alignment: .leading) {
-                    Capsule()
-                        .fill(Self.paint)
-                        .frame(width: Self.width * fraction)
-                        .opacity(done == 0 ? 0 : 1)
-                }
-        }
-        .font(.jfSecondary)
-        .animation(Theme.Motion.standard, value: done)
-        .animation(Theme.Motion.standard, value: total)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A check that draws itself in as it appears.
-private struct DrawnCheck: View {
-    @State private var drawn = false
-
-    var body: some View {
-        Image(systemName: "checkmark")
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(Theme.ink)
-            .symbolEffect(.drawOn, isActive: !drawn)
-            .onAppear { drawn = true }
-    }
-}
-
 // MARK: - Assigned row
 
 /// A database row given to the person: its database's icon in the left column, its title, the
@@ -179,6 +125,8 @@ struct CalendarTaskRow: View {
     let today: DueDay
     /// Whether the section header doesn't already say the day.
     let showsDay: Bool
+    /// A day it will come back on: it can't be ticked yet.
+    var isEcho = false
     let toggle: () -> Void
 
     private var isDone: Bool { block.isChecked }
@@ -186,13 +134,17 @@ struct CalendarTaskRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.m) {
-            Button(action: toggle) {
-                Checkbox(isChecked: isDone)
-                    .frame(width: CalendarRowMetrics.lead, height: CalendarRowMetrics.lead)
-                    .contentShape(.rect.inset(by: -Theme.Space.s))
+            if isEcho {
+                GlyphIcon(.sync, size: 19, weight: 1.9).foregroundStyle(Theme.graphite).frame(width: CalendarRowMetrics.lead, height: CalendarRowMetrics.lead)
+            } else {
+                Button(action: toggle) {
+                    Checkbox(isChecked: isDone)
+                        .frame(width: CalendarRowMetrics.lead, height: CalendarRowMetrics.lead)
+                        .contentShape(.rect.inset(by: -Theme.Space.s))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(isDone ? Text("Mark as not done") : Text("Mark as done"))
             }
-            .buttonStyle(.pressable)
-            .accessibilityLabel(isDone ? Text("Mark as not done") : Text("Mark as done"))
 
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(Self.text(of: block))
@@ -329,9 +281,14 @@ struct CalendarEmptyState: View {
     let newTask: () -> Void
 
     var body: some View {
-        EmptyScreen(scene: .day, width: 240, title: "Nothing due",
-                    detail: "Give a to-do a date from the ⋯ menu while you write, and it shows up here.") {
-            EmptyScreenButton("New Task", action: newTask)
+        VStack(spacing: Theme.Space.s) {
+            InkSceneDrawIn(scene: .day, width: 220)
+            Text("Nothing due").font(.jfHeading3).foregroundStyle(Theme.ink)
+            Text("Write what you have to do and when, and it shows up here.").font(.jfSecondary).foregroundStyle(Theme.graphite).multilineTextAlignment(.center).frame(maxWidth: 300)
+            EmptyScreenButton("New Task", action: newTask).padding(.top, Theme.Space.m)
         }
+        .frame(maxWidth: .infinity)
+        .padding(.top, Theme.Space.l)
+        .jfArrival(2)
     }
 }

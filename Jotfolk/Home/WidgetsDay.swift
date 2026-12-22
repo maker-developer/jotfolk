@@ -210,7 +210,7 @@ struct WidgetTaskRow: View {
 }
 
 /// Slid to the left, a task goes to tomorrow.
-private struct PutsOff: ViewModifier {
+struct PutsOff: ViewModifier {
     let isOn: Bool
     let action: () -> Void
     @State private var slide: CGFloat = 0
