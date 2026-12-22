@@ -27,6 +27,8 @@ public final class CursorMotion {
         public var press: CGFloat = 0
         /// The ring its touch leaves, from 0 to 1 as it spreads; `nil` when there's none.
         public var ring: CGFloat?
+        /// Nothing about it is changing: it needn't be drawn at every frame.
+        public var isResting = false
 
         public init(point: CGPoint = .zero, isSeen: Bool = false) {
             self.point = point
@@ -49,6 +51,7 @@ public final class CursorMotion {
     /// How long its place has been out of sight.
     private var lost: CGFloat = 0
     private var touched: Date?
+    private var shownGaze = CGPoint.zero
     private var side: CGFloat = 1
 
     public init() {}
@@ -79,6 +82,10 @@ public final class CursorMotion {
             pose.ring = (Self.down...0.62).contains(age) ? (age - Self.down) / 0.53 : nil
             if age > 0.7 { self.touched = nil }
         }
+        let before = shownGaze
+        shownGaze = pose.gaze ?? .zero
+        pose.isResting = touched == nil && distance < 0.6 && hypot(velocity.dx, velocity.dy) < 4 && abs(pose.stretch) < 0.004 && abs(stretchSpeed) < 0.05
+            && abs(pose.lean.degrees) < 0.2 && hypot(shownGaze.x - before.x, shownGaze.y - before.y) < 0.004
         return pose
     }
 

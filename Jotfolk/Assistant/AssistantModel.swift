@@ -401,6 +401,8 @@ final class AssistantModel {
     private var editSession = EditSession()
     /// The plan of the job under way, and the answer that shows it.
     private var activePlan: (messageID: UUID, plan: JotPlan)?
+    /// The job under way, while it's worked on.
+    var workPlan: JotPlan? { isThinking ? activePlan?.plan : nil }
     /// Pages read from links, by address, so reading on or saving one doesn't fetch it again.
     private var readLinks: [String: WebArticle] = [:]
     private var task: Task<Void, Never>?
@@ -807,15 +809,22 @@ final class AssistantModel {
             guard let index = messages.firstIndex(where: { $0.id == replyID }) else { return }
             change(&messages[index])
         }
+        let between = String(localized: "Putting it together")
+        let pauses: Set<String> = [between, String(localized: "Thinking"), String(localized: "Working"), String(localized: "Writing")]
         func begin(_ title: String, _ activity: Step.Activity = .thinking) {
             update { message in
+                // The pause between two things isn't something it did: it leaves no trace.
+                message.steps.removeAll { pauses.contains($0.title) && ($0.detail ?? "").isEmpty }
                 for index in message.steps.indices { message.steps[index].isDone = true }
                 message.steps.append(Step(title: title, activity: activity))
             }
-            stage?.say(AgentStage.jot, title, activity == .thinking ? .thinking : activity == .reading ? .reading : .writing)
+            // Over the app it's said what it's for: the plan's step, or what it was just on.
+            let words = pauses.contains(title) && activity != .writing || title == between ? activePlan?.plan.current?.text ?? stage?.strip?.line ?? title : title
+            stage?.say(AgentStage.jot, words, activity == .thinking ? .thinking : activity == .reading ? .reading : .writing)
         }
         func finish(_ change: (inout Message) -> Void = { _ in }) {
             update { message in
+                message.steps.removeAll { pauses.contains($0.title) && ($0.detail ?? "").isEmpty }
                 for index in message.steps.indices { message.steps[index].isDone = true }
                 message.isLive = false
                 message.finishedAt = .now
@@ -1357,7 +1366,7 @@ final class AssistantModel {
                 if messages.first(where: { $0.id == replyID })?.steps.isEmpty ?? true {
                     begin(String(localized: "Thinking"))
                 } else if round > 0 || resumed {
-                    begin(String(localized: "Putting it together"))
+                    begin(between)
                 }
 
                 var turn = StreamedTurn()
@@ -1905,13 +1914,6 @@ final class AssistantModel {
     lands in "Tareas" and, with a due day, shows on the Calendar. Never in study notes, code, \
     samples or the page that happens to be open. Look with list_tasks first: it may be there.
     - Say in your reply where you put it, by the page's title.
-
-    Next steps:
-    - When you finish an answer, end it with one last line exactly like \
-    [[follow-ups: first | second | third]] with 2 or 3 next things the person would likely ask, \
-    in their language, written as they would type them (under 8 words each), specific to this \
-    conversation and their notes, never generic. Leave it out when you asked a question with a \
-    tool, when a job's plan still has steps, or for errors. Never mention this line.
 
     Understanding what they want:
     - Work out the real goal behind the words: what they will do with the result (study for an \

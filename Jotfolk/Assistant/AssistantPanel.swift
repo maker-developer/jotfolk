@@ -128,12 +128,6 @@ struct AssistantPanel: View {
                         .id(message.id)
                         .transition((message.role == .person ? Self.personTransition : Self.jotTransition).jfMotion())
                     }
-                    if !followUps.isEmpty {
-                        FollowUpsList(items: followUps) { send($0) }
-                            .frame(maxWidth: ChatInk.readingWidth, alignment: .leading)
-                            .frame(maxWidth: .infinity)
-                            .transition(AnyTransition.opacity.combined(with: .offset(y: 6)).jfMotion())
-                    }
                 }
             }
             .padding(.horizontal, Theme.Space.l)
@@ -517,13 +511,6 @@ struct AssistantPanel: View {
             Label("Agents", glyph: .menu)
         }
         .accessibilityLabel(Text("Agents"))
-    }
-
-    /// The next steps under the last answer, once it's done and nothing waits for the person.
-    private var followUps: [String] {
-        guard let last = assistant.messages.last, last.role == .jot, !last.isLive, !last.isError,
-              !assistant.isThinking, assistant.openRequest == nil else { return [] }
-        return FollowUps.split(last.text).followUps
     }
 
     // MARK: - Suggestions
@@ -1227,7 +1214,7 @@ struct AssistantPanel: View {
 
     /// The answer as a new page, its headings, lists, tables and code as blocks, then opens it.
     private func saveAsPage(_ message: AssistantModel.Message) {
-        let text = FollowUps.split(message.text).text
+        let text = FollowUps.without(message.text)
         var blocks: [JSONValue] = []
         for block in AnswerBlock.parse(text) {
             switch block {
@@ -1639,46 +1626,6 @@ private struct MessageView: View, Equatable {
     }
 }
 
-/// "For you to continue": the next things to ask, as quiet rows with hairlines between them.
-/// A tap sends one.
-private struct FollowUpsList: View {
-    let items: [String]
-    let onSend: (String) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Theme.Space.s) {
-                ChatSymbol("arrow.turn.down.right", size: 16.25, weight: .medium)
-                Text("For you to continue")
-                    .font(.jfSecondary)
-            }
-            .foregroundStyle(Theme.graphite)
-            .padding(.bottom, Theme.Space.s)
-            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                if index > 0 {
-                    Rectangle().fill(Theme.line).frame(height: 1)
-                }
-                Button { onSend(item) } label: {
-                    HStack(spacing: Theme.Space.s) {
-                        Text(item)
-                            .font(.jfBody)
-                            .foregroundStyle(Theme.ink)
-                            .multilineTextAlignment(.leading)
-                        Spacer(minLength: Theme.Space.s)
-                        ChatSymbol("arrow.up.right", size: 15, weight: .medium)
-                            .foregroundStyle(Theme.graphite.opacity(0.7))
-                    }
-                    .padding(.vertical, Theme.Space.m)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.pressableRow)
-                .jfArrival(index + 1)
-            }
-        }
-        .padding(.top, Theme.Space.m)
-    }
-}
-
 /// Copies an answer as plain text: the icon turns into a check drawn in ink, and "Copied"
 /// shows beside it for a moment.
 private struct CopyButton: View {
@@ -1748,11 +1695,25 @@ private struct StepsView: View {
     let steps: [AssistantModel.Step]
     /// While Jot works: when it started, so the step it's on can show how long it's been.
     var startedAt: Date?
+    @State private var showsAll = false
 
     var body: some View {
         let current = steps.last { !$0.isDone }?.id
+        // At work, only what it's on and what came just before: a long job isn't a wall of lines.
+        let hidden = startedAt == nil || showsAll || steps.count < 7 ? 0 : steps.count - 4
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            ForEach(steps) { step in
+            if hidden > 0 {
+                Button { withAnimation(Theme.Motion.standard) { showsAll = true } } label: {
+                    HStack(spacing: Theme.Space.s + 2) {
+                        ChatSymbol("ellipsis", size: Theme.Icon.s, weight: .medium).frame(width: 16, height: 18).background(Theme.page)
+                        Text("\(hidden) steps before").font(.jfSecondary).contentTransition(.numericText()).monospacedDigit()
+                    }
+                    .foregroundStyle(Theme.graphite)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
+            ForEach(steps.dropFirst(hidden)) { step in
                 StepRow(step: step, elapsedSince: step.id == current ? startedAt : nil)
                     .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
             }
@@ -1840,7 +1801,6 @@ private struct StepRow: View {
                         .foregroundStyle(step.isDone ? Theme.graphite : Theme.ink2)
                         .lineLimit(1)
                         .modifier(Shimmer(isActive: !step.isDone && !reduceMotion))
-                        .animatedStrikethrough(step.isDone, color: Theme.graphite.opacity(0.5))
                     if let elapsedSince, !step.isDone {
                         ElapsedTime(since: elapsedSince)
                             .transition(.opacity)
@@ -1869,7 +1829,7 @@ private struct Shimmer: ViewModifier {
     func body(content: Content) -> some View {
         if isActive {
             content.mask {
-                TimelineView(.animation) { context in
+                TimelineView(.animation(minimumInterval: 1 / 30)) { context in
                     let period = 1.8
                     let time = context.date.timeIntervalSinceReferenceDate
                     // From before the left edge to past the right one, so the band enters and leaves.

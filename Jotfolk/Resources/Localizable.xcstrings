@@ -9469,16 +9469,6 @@
         }
       }
     },
-    "Answer below, or write your own.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Responde abajo o escribe tu respuesta."
-          }
-        }
-      }
-    },
     "Skipped": {
       "localizations": {
         "es": {
@@ -16781,16 +16771,6 @@
         }
       }
     },
-    "For you to continue": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Para seguir"
-          }
-        }
-      }
-    },
     "A blank page for notes, plans or anything": {
       "localizations": {
         "es": {
@@ -23861,6 +23841,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Media"
+          }
+        }
+      }
+    },
+    "%@ · Step %lld of %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · Paso %2$lld de %3$lld"
+          }
+        }
+      }
+    },
+    "%@ · Tap to answer": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Toca para responder"
+          }
+        }
+      }
+    },
+    "%@ · Tap to see": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Toca para ver"
+          }
+        }
+      }
+    },
+    "%lld steps before": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld pasos antes"
           }
         }
       }

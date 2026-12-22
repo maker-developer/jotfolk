@@ -72,7 +72,7 @@ final class BackgroundAnswer {
 
     /// An answer without its Markdown marks (bold, italics), for the clipboard.
     static func plainText(of text: String) -> String {
-        let text = FollowUps.split(text).text
+        let text = FollowUps.without(text)
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         return (try? AttributedString(markdown: text, options: options)).map { String($0.characters) } ?? text
     }

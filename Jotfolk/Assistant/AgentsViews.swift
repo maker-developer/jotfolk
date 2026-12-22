@@ -544,12 +544,18 @@ private struct AgentTurn: View {
     let isFresh: Bool
     let onToggle: () -> Void
     let onUndo: () -> Void
+    @Environment(AppModel.self) private var appModel
 
     var body: some View {
+        // At work it's there itself, moving: a still picture of it beside would make two.
+        let isHere = run.status.isActive && appModel.stage.actors.contains { $0.id == agent.id && $0.isOut }
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             opening
             HStack(alignment: .top, spacing: Theme.Space.s) {
                 AgentFace(agent.look, mood: agent.mood(run), size: 30)
+                    .scaleEffect(isHere ? 0.3 : 1)
+                    .opacity(isHere ? 0 : 1)
+                    .animation(Theme.Motion.pop, value: isHere)
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     reply
                     if isOpen, let steps, !steps.isEmpty {
@@ -819,7 +825,7 @@ private struct LiveLine: View {
     var body: some View {
         Button(action: onToggle) {
             HStack(spacing: Theme.Space.s) {
-                TimelineView(.animation(paused: reduceMotion)) { context in
+                TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
                     let cycle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
                     let x = reduceMotion ? 0.5 : CGFloat(cycle) * 2.4 - 0.7
                     Text(verbatim: words)
@@ -868,6 +874,8 @@ private struct StepTrail: View {
     let freshAfter: Int
     let isLive: Bool
     let color: CursorColor
+    /// At work only the latest are seen, until all are asked for.
+    @State private var showsAll = false
 
     /// What it did, with the same thing done several times in a row said once.
     private struct Line: Identifiable {
@@ -890,8 +898,15 @@ private struct StepTrail: View {
     }
 
     var body: some View {
-        let shown = lines
+        let all = lines, hidden = isLive && !showsAll && all.count > 8 ? all.count - 6 : 0, shown = all.dropFirst(hidden)
         VStack(alignment: .leading, spacing: 0) {
+            if hidden > 0 {
+                Button { withAnimation(Theme.Motion.standard) { showsAll = true } } label: {
+                    Text("\(hidden) steps before").font(.jfSecondary).foregroundStyle(Theme.graphite).contentTransition(.numericText()).monospacedDigit()
+                        .padding(.leading, 20 + Theme.Space.s).padding(.bottom, Theme.Space.s).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+            }
             ForEach(shown) { line in
                 TrailRow(step: line.step, count: line.count, color: color, isFresh: line.id > freshAfter, isCurrent: isLive && line.id == shown.last?.id)
                     .transition(.identity)
@@ -907,15 +922,16 @@ private struct StepTrail: View {
 
 /// Under the step it's on: three dots of ink that wait for the next one.
 private struct NextStepHint: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(0..<3, id: \.self) { index in
-                Circle()
-                    .fill(Theme.graphite.opacity(0.5))
-                    .frame(width: 4, height: 4)
-                    .phaseAnimator([0.25, 1]) { dot, phase in dot.opacity(phase) } animation: { _ in
-                        .easeInOut(duration: 0.6).delay(Double(index) * 0.18)
-                    }
+        // Drawn a few times a second: animated, it kept the whole screen being drawn at every frame.
+        TimelineView(.animation(minimumInterval: 1 / 15, paused: reduceMotion)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            HStack(spacing: 4) {
+                ForEach(0..<3, id: \.self) { index in
+                    Circle().fill(Theme.graphite.opacity(0.5)).frame(width: 4, height: 4).opacity(0.62 + 0.38 * sin(time * 5.2 - Double(index) * 0.9))
+                }
             }
         }
         .frame(width: 20, height: 18)
@@ -947,12 +963,10 @@ private struct TrailRow: View {
             VStack(spacing: 0) {
                 ZStack {
                     if isCurrent {
-                        Circle()
-                            .stroke(color.body.opacity(0.6), lineWidth: 1.5)
-                            .frame(width: 20, height: 20)
-                            .phaseAnimator([1, 1.55]) { ring, phase in
-                                ring.scaleEffect(phase).opacity(Double(1.6 - phase))
-                            } animation: { _ in .easeOut(duration: 1.1) }
+                        TimelineView(.animation(minimumInterval: 1 / 24, paused: reduceMotion)) { context in
+                            let part = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.5) / 1.5, out = 1 - pow(1 - part, 3)
+                            Circle().stroke(color.body.opacity(0.6 * (1 - part)), lineWidth: 1.5).frame(width: 20, height: 20).scaleEffect(1 + 0.55 * out)
+                        }
                     }
                     Circle().fill(step.kind == .thinking ? Theme.ink.opacity(0.05) : color.body.opacity(0.17))
                     Group {

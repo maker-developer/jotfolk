@@ -148,7 +148,7 @@ final class AgentStage {
     @ObservationIgnored private(set) var unwritten: Set<UUID> = []
     /// Pages the agent opened by itself: being on screen doesn't make them the person's.
     @ObservationIgnored private(set) var opened: Set<UUID> = []
-    @ObservationIgnored fileprivate var stripFrame = CGRect.zero
+    @ObservationIgnored var stripFrame = CGRect.zero
     @ObservationIgnored private var editors: [UUID: WeakEditor] = [:]
     @ObservationIgnored private var queues: [UUID: [Act]] = [:]
     @ObservationIgnored private var runners: [UUID: Task<Void, Never>] = [:]
@@ -419,7 +419,8 @@ final class AgentStage {
 
     private func say(_ line: String, by actor: AgentActor) {
         if strip?.agent == actor.id, strip?.state == .working { withAnimation(Theme.Motion.quick) { strip?.line = line } }
-        guard !showsThread(of: actor.id) || !(app?.usesTabs ?? true) else { return }
+        // The drop below says it already; beside the thread (iPad) it's said where it happens.
+        guard !(strip?.agent == actor.id && showsStrip(of: actor.id)), !showsThread(of: actor.id) || !(app?.usesTabs ?? true) else { return }
         withAnimation(Theme.Motion.pop) { actor.tag = line }
         Task {
             try? await Task.sleep(for: .seconds(2))
@@ -782,12 +783,14 @@ private struct ActorView: View {
     /// With more than one out, each says its name.
     let others: Bool
     @State private var lids: CGFloat = 1
+    /// Still: looked at a few times a second, only to see whether it has to set off.
+    @State private var rests = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let size: CGFloat = 46
 
     var body: some View {
-        TimelineView(.animation) { context in
+        TimelineView(.animation(minimumInterval: rests ? 1 / 15 : nil)) { context in
             let pose = actor.motion.step(to: context.date), tip = actor.look.shape.tip
             ZStack(alignment: .topLeading) {
                 if pose.isSeen, let lit = stage.lit(actor) {
@@ -803,7 +806,7 @@ private struct ActorView: View {
                         .frame(width: side, height: side)
                         .offset(x: pose.point.x - side / 2, y: pose.point.y - side / 2)
                 }
-                AgentCursor(actor.look, mood: actor.mood, size: Self.size, gaze: pose.gaze, lids: lids)
+                AgentCursor(actor.look, mood: actor.mood, size: Self.size, gaze: pose.gaze.map { CGPoint(x: ($0.x * 40).rounded() / 40, y: ($0.y * 40).rounded() / 40) }, lids: lids)
                     .animation(.spring(duration: 0.34, bounce: 0.3), value: actor.mood)
                     .posed(reduceMotion ? CursorMotion.Pose(point: pose.point, isSeen: pose.isSeen) : pose, size: Self.size, tip: tip)
                 if let words = actor.tag ?? (others ? actor.name : nil) {
@@ -822,6 +825,7 @@ private struct ActorView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .opacity(pose.isSeen ? 1 : 0)
             .animation(.easeOut(duration: 0.22), value: pose.isSeen)
+            .onChange(of: pose.isResting) { rests = $1 }
         }
         .transition(.scale(scale: 0.2).combined(with: .opacity))
         .task {
@@ -836,67 +840,6 @@ private struct ActorView: View {
 
     /// The tag never goes out by the right.
     private func tagX(_ x: CGFloat) -> CGFloat { min(x + 30, UIScreen.main.bounds.width - 150) }
-}
-
-/// What an agent is doing, over the app: touched, it opens its thread.
-struct AgentStrip: View {
-    let stage: AgentStage
-    @Environment(AppModel.self) private var appModel
-
-    var body: some View {
-        if let strip = stage.strip, stage.showsStrip(of: strip.agent), let actor = stage.actors.first(where: { $0.id == strip.agent }) {
-            HStack(spacing: 10) {
-                // While it works elsewhere, a tap goes with it; else, to what they've said.
-                Button { strip.state == .working && !stage.isFollowing ? stage.follow() : open(strip) } label: {
-                    HStack(spacing: 10) {
-                        AgentFace(actor.look, mood: strip.state == .working ? (actor.isOut ? .calm : actor.mood) : strip.state == .asking ? .asking : strip.state == .failed ? .sorry : .happy, size: 34)
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(verbatim: actor.name).font(.caption.weight(.semibold)).foregroundStyle(Theme.graphite)
-                            Text(verbatim: strip.line).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(strip.state == .working ? 1 : 2).contentTransition(.opacity)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(Text("Opens its thread"))
-                if strip.state == .working {
-                    Button { stop(strip) } label: {
-                        RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(Theme.ink).frame(width: 12, height: 12).frame(width: 38, height: 38).background(Theme.ink.opacity(0.07), in: .circle).contentShape(.circle)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel(Text("Stop"))
-                    .transition(.identity)
-                } else {
-                    small(Text("See")) { open(strip) }.transition(.opacity)
-                }
-            }
-            .padding(.leading, 12)
-            .padding(.trailing, 9)
-            .padding(.vertical, 8)
-            .glassEffect(.regular, in: .rect(cornerRadius: 27, style: .continuous))
-            .frame(maxWidth: 480)
-            .padding(.horizontal, Theme.Space.l)
-            // Over the tab bar where there is one.
-            .padding(.bottom, appModel.hasTabBar ? 62 : 8)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { stage.stripFrame = $0 }
-            .transition(.move(edge: .bottom).combined(with: .opacity))
-        }
-    }
-
-    private func small(_ words: Text, action: @escaping () -> Void) -> some View {
-        Button(action: action) { words.font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent).padding(.horizontal, 12).frame(minHeight: 38).contentShape(.rect) }.buttonStyle(.pressable)
-    }
-
-    private func open(_ strip: AgentStage.Strip) {
-        strip.agent == AgentStage.jot ? appModel.openJot() : appModel.openAgent(strip.agent)
-        if strip.state != .working { stage.dismissStrip() }
-    }
-
-    private func stop(_ strip: AgentStage.Strip) {
-        if strip.agent == AgentStage.jot { appModel.assistant.stop() } else { Task { await AgentsStore.shared.stopWork(of: strip.agent) } }
-        stage.halt(strip.agent)
-    }
 }
 
 // MARK: - The person's hand

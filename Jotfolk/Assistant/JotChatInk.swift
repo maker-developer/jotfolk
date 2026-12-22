@@ -216,7 +216,7 @@ struct JotThinking: View {
     var body: some View {
         HStack(spacing: Theme.Space.s) {
             // A band of the ring's watercolors drifts through the word, again and again.
-            TimelineView(.animation(paused: reduceMotion)) { context in
+            TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
                 let cycle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
                 let x = reduceMotion ? 0.5 : CGFloat(cycle) * 2.4 - 0.7
                 Text("Thinking")

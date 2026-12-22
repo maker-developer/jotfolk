@@ -793,6 +793,8 @@ struct RequestRecord: View {
                     .padding(Theme.Space.m)
                     .jfCard(radius: Theme.Radius.control)
             }
+        // Asked where it's answered, just below: here it stays once it's part of what was said.
+        case .question where outcome == .waiting: EmptyView()
         case .question(let question):
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 Text(JotTextInline.parse(question.prompt))
@@ -822,7 +824,6 @@ struct RequestRecord: View {
 
     private var questionStatus: LocalizedStringKey? {
         switch outcome {
-        case .waiting: "Answer below, or write your own."
         case .skipped: "Skipped"
         default: nil
         }
