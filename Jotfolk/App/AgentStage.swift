@@ -363,6 +363,15 @@ final class AgentStage {
         add(id, .go([place], actor(id)?.mood ?? .calm, nil))
     }
 
+    /// The person went to its thread: it stays with them there. Once they're elsewhere and using the
+    /// app, it leads again as always.
+    func stay() {
+        resting?.cancel()
+        resting = nil
+        isFollowing = false
+        uncoverAll()
+    }
+
     func dismissStrip() {
         stripFading?.cancel()
         withAnimation(Theme.Motion.standard) { strip = nil }

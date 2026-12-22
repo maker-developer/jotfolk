@@ -3,8 +3,9 @@ import JotfolkCore
 import JotfolkDesign
 
 // What an agent is doing, over the app: a drop of ink that rises from the bottom, opens into glass
-// and says it in a line. Where the ink ends there's a light, like day breaking; it goes along as
-// the work does, and shivers each time there's something new.
+// and says it in a line. Where the ink ends there's a light, like day breaking: it opens from the
+// middle to both sides as the work goes on, and shivers each time there's something new. It has no
+// buttons: touched, it opens the thread, and there it's stopped. Both halves are always the same.
 
 struct AgentStrip: View {
     let stage: AgentStage
@@ -23,13 +24,7 @@ struct AgentStrip: View {
     var body: some View {
         ZStack {
             if let shown, let actor = stage.actors.first(where: { $0.id == shown.agent }) {
-                HStack(spacing: 7) {
-                    drop(shown, actor)
-                    // Its own small drop, come off the big one.
-                    if isOpen, shown.state == .working {
-                        stopper(shown).transition(isStill ? .opacity : .modifier(active: Parted(by: 1), identity: Parted(by: 0)))
-                    }
-                }
+                drop(shown, actor)
                     .transition(isStill ? .opacity : .asymmetric(
                         insertion: .modifier(active: Fallen(by: 1), identity: Fallen(by: 0)),
                         removal: .modifier(active: Fallen(by: 1), identity: Fallen(by: 0))))
@@ -44,17 +39,15 @@ struct AgentStrip: View {
 
     private func drop(_ strip: AgentStage.Strip, _ actor: AgentActor) -> some View {
         let isWorking = strip.state == .working
-        // At work it's over the app with its own cursor: here there's only its light.
-        let hasFace = !(isWorking && actor.isOut) || !isOpen
         let plan = strip.agent == AgentStage.jot ? appModel.assistant.workPlan : nil
-        let shape = DropShape(swell: swell, openness: isOpen ? 1 : 0)
-        return HStack(spacing: 11) {
-            if hasFace {
-                AgentFace(actor.look, mood: isWorking ? .thinking : strip.state == .asking ? .asking : strip.state == .failed ? .sorry : .happy, size: 36)
-                    .transition(.scale(scale: 0.4).combined(with: .opacity))
-            }
+        let shape = DropShape(swell: swell)
+        return ZStack {
+            // Its face is what comes up; open, there's only its light and its words.
+            AgentFace(actor.look, mood: isWorking ? .thinking : strip.state == .asking ? .asking : strip.state == .failed ? .sorry : .happy, size: 36)
+                .scaleEffect(isOpen ? 0.4 : 1)
+                .opacity(isOpen ? 0 : 1)
             if isOpen {
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(spacing: 1) {
                     Text(verbatim: strip.line)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.white)
@@ -66,26 +59,28 @@ struct AgentStrip: View {
                         .foregroundStyle(.white.opacity(0.62))
                         .lineLimit(1)
                 }
-                .padding(.leading, hasFace ? 0 : 8)
-                .padding(.trailing, 10)
+                .multilineTextAlignment(.center)
+                .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.09))))
             }
         }
-        .padding(.horizontal, isOpen ? 16 : 20)
+        .padding(.horizontal, isOpen ? 34 : 20)
         .padding(.top, isOpen ? 30 : 18)
         .padding(.bottom, isOpen ? 12 : 16)
         .background {
-            InkHorizon(level: isOpen ? 0.29 : 0.5, sun: sun(strip, plan), color: actor.look.color, stirred: stirred, base: strip.state == .asking ? 0.42 : isWorking ? 0.2 : 0,
+            InkHorizon(level: isOpen ? 0.29 : 0.5, spread: spread(strip, plan), color: actor.look.color, stirred: stirred, base: strip.state == .asking ? 0.42 : isWorking ? 0.2 : 0,
                        runs: isWorking || strip.state == .asking)
                 .clipShape(shape)
         }
+        .clipShape(shape)
         .contentShape(shape)
         .onTapGesture { touch(strip) }
         .glassEffect(.clear.interactive(), in: shape)
-        .shadow(color: .black.opacity(0.22), radius: 18, y: 9)
+        .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { stage.stripFrame = $0 }
         .animation(isStill ? nil : .spring(duration: 0.5, bounce: 0.28), value: strip)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: Text("Opens its thread")) { open(strip) }
+        .accessibilityAction(named: Text("Stop")) { if isWorking { stop(strip) } }
     }
 
     private func detail(_ strip: AgentStage.Strip, _ actor: AgentActor, _ plan: JotPlan?) -> Text {
@@ -98,22 +93,12 @@ struct AgentStrip: View {
         }
     }
 
-    private func stopper(_ strip: AgentStage.Strip) -> some View {
-        Button { stop(strip) } label: {
-            RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(Theme.ink).frame(width: 12, height: 12)
-                .frame(width: 44, height: 44).contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
-        .accessibilityLabel(Text("Stop"))
-    }
-
-    /// Where the light is along the edge: as far as the work has got, or `nil` to wander.
-    private func sun(_ strip: AgentStage.Strip, _ plan: JotPlan?) -> CGFloat? {
-        guard strip.state == .working else { return 0.5 }
+    /// How far to each side the light reaches: as far as the work has got, or `nil` to breathe.
+    private func spread(_ strip: AgentStage.Strip, _ plan: JotPlan?) -> CGFloat? {
+        guard strip.state == .working else { return 0.8 }
         guard let plan, !plan.steps.isEmpty else { return nil }
         let done = plan.steps.count { $0.status == .done || $0.status == .skipped }
-        return 0.12 + 0.76 * (CGFloat(done) + 0.4) / CGFloat(plan.steps.count)
+        return 0.3 + 0.7 * CGFloat(done) / CGFloat(plan.steps.count)
     }
 
     // MARK: Its life
@@ -158,10 +143,11 @@ struct AgentStrip: View {
 
     // MARK: What it does
 
-    /// While it works elsewhere, a tap goes with it; else, to what they've said.
-    private func touch(_ strip: AgentStage.Strip) { strip.state == .working && !stage.isFollowing ? stage.follow() : open(strip) }
+    private func touch(_ strip: AgentStage.Strip) { open(strip) }
 
     private func open(_ strip: AgentStage.Strip) {
+        // They've come to see or to stop it: it works on, but doesn't take them away.
+        stage.stay()
         strip.agent == AgentStage.jot ? appModel.openJot() : appModel.openAgent(strip.agent)
         if strip.state != .working { stage.dismissStrip() }
     }
@@ -174,32 +160,17 @@ struct AgentStrip: View {
 
 // MARK: - Shape
 
-/// Neither a capsule nor a card: a drop held flat, fuller in the middle. Closed it's round.
+/// A capsule, like the app's own bars, that can swell a little: the same on every side.
 struct DropShape: Shape {
     /// How much it's being pushed out from inside, 0 to 1.
     var swell: CGFloat
-    var openness: CGFloat
 
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(swell, openness) }
-        set { (swell, openness) = (newValue.first, newValue.second) }
+    var animatableData: CGFloat {
+        get { swell }
+        set { swell = newValue }
     }
 
-    func path(in rect: CGRect) -> Path {
-        let box = rect.insetBy(dx: swell * 2, dy: 3 - swell * 3), a = box.width / 2, b = box.height / 2
-        guard a > 0, b > 0 else { return Path() }
-        // Long ones need straighter sides, or the words would hang out of the corners.
-        let open = min(max(openness, 0), 1.2), long = max(1, a / b), m = 2.35 + 0.25 * open, n = m + open * (long - 1) * 1.55
-        var path = Path()
-        let count = 96
-        for index in 0..<count {
-            let turn = CGFloat(index) / CGFloat(count) * 2 * .pi, c = cos(turn), s = sin(turn)
-            let point = CGPoint(x: box.midX + a * (c < 0 ? -1 : 1) * pow(abs(c), 2 / n), y: box.midY + b * (s < 0 ? -1 : 1) * pow(abs(s), 2 / m))
-            index == 0 ? path.move(to: point) : path.addLine(to: point)
-        }
-        path.closeSubpath()
-        return path
-    }
+    func path(in rect: CGRect) -> Path { Capsule(style: .continuous).path(in: rect.insetBy(dx: 2 - swell * 2, dy: 2 - swell * 2)) }
 }
 
 // MARK: - Light
@@ -208,8 +179,8 @@ struct DropShape: Shape {
 struct InkHorizon: View, Animatable {
     /// Where the edge is, from the top.
     var level: CGFloat
-    /// Where the light is brightest along it; `nil`, it wanders.
-    var sun: CGFloat?
+    /// How far from the middle the light reaches, 0 to 1; `nil`, it breathes.
+    var spread: CGFloat?
     let color: CursorColor
     let stirred: Date
     var base: CGFloat
@@ -220,10 +191,10 @@ struct InkHorizon: View, Animatable {
     @State private var isQuick = true
 
     nonisolated var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
-        get { AnimatablePair(level, AnimatablePair(sun ?? 0.5, base)) }
+        get { AnimatablePair(level, AnimatablePair(spread ?? 0.5, base)) }
         set {
             level = newValue.first
-            if sun != nil { sun = newValue.second.first }
+            if spread != nil { spread = newValue.second.first }
             base = newValue.second.second
         }
     }
@@ -255,16 +226,15 @@ struct InkHorizon: View, Animatable {
         let w = size.width, h = size.height
         // Open, it stays over the words however big they are.
         let level = self.level < 0.4 ? min(self.level, 25 / max(h, 1)) : self.level
-        let bright = (sun ?? 0.5 + 0.3 * sin(time * 0.55)) * w
+        let middle = w / 2, reach = w * (0.24 + 0.4 * (spread ?? 0.42 + 0.12 * sin(time * 1.4)) + 0.12 * kick)
 
-        /// The edge: an arch, with a swell that runs along it.
+        /// The edge: a low arch that breathes from the middle, the same to each side.
         func edge(_ shift: CGFloat) -> Path {
             var path = Path()
             for index in -4...44 {
-                let u = CGFloat(index) / 40, x = u * w, near = exp(-pow((x - bright) / (w * 0.3), 2))
-                let arch = pow(2 * u - 1, 2) * h * 0.07 - near * h * 0.05
-                let wave = sin(u * 7.5 - time * 2.3) * 0.035 + sin(u * 13 + time * 3.4) * 0.018 + sin(u * 4 - since * 9) * 0.07 * kick
-                let point = CGPoint(x: x, y: h * level + arch + wave * h * (0.35 + energy) + shift)
+                let u = CGFloat(index) / 40, side = 2 * u - 1
+                let wave = cos(side * 5.5) * sin(time * 2.1) * 0.012 + cos(side * 8) * sin(since * 11) * 0.055 * kick
+                let point = CGPoint(x: u * w, y: h * (level + side * side * 0.09 + wave) + shift)
                 index == -4 ? path.move(to: point) : path.addLine(to: point)
             }
             return path
@@ -277,40 +247,29 @@ struct InkHorizon: View, Animatable {
             return path
         }
 
-        // The shade the ink throws up into the glass, then the ink.
         canvas.drawLayer { layer in
-            layer.addFilter(.blur(radius: 9))
-            layer.fill(below(-6), with: .color(.black.opacity(0.34)))
-        }
-        canvas.drawLayer { layer in
-            layer.addFilter(.blur(radius: 3.5))
-            layer.fill(below(5), with: .linearGradient(Gradient(stops: [.init(color: .black.opacity(0.78), location: 0), .init(color: .black.opacity(0.97), location: 0.4), .init(color: .black, location: 1)]),
-                                                       startPoint: CGPoint(x: 0, y: h * level), endPoint: CGPoint(x: 0, y: h * min(1, level + 0.3))))
+            layer.addFilter(.blur(radius: 1.6))
+            layer.fill(below(1.5), with: .linearGradient(Gradient(colors: [.black.opacity(0.88), .black]), startPoint: CGPoint(x: 0, y: h * level), endPoint: CGPoint(x: 0, y: h * min(1, level + 0.22))))
         }
 
-        let reach = w * (0.36 + 0.34 * energy)
-        func along(_ color: Color, _ strength: CGFloat, _ lean: CGFloat = 0, _ wide: CGFloat = 1) -> GraphicsContext.Shading {
-            let middle = CGPoint(x: bright + lean * reach, y: h * level)
-            return .radialGradient(Gradient(stops: [.init(color: color.opacity(strength), location: 0), .init(color: color.opacity(strength * 0.55), location: 0.4), .init(color: color.opacity(0), location: 1)]),
-                                   center: middle, startRadius: 0, endRadius: reach * wide)
+        func along(_ color: Color, _ strength: CGFloat, _ wide: CGFloat = 1) -> GraphicsContext.Shading {
+            .radialGradient(Gradient(stops: [.init(color: color.opacity(strength), location: 0), .init(color: color.opacity(strength * 0.6), location: 0.45), .init(color: color.opacity(0), location: 1)]),
+                            center: CGPoint(x: middle, y: h * level), startRadius: 0, endRadius: reach * wide)
         }
         canvas.blendMode = .plusLighter
-        // The agent's own color, as the glow of what's about to come up.
+        // The agent's own color, kept inside the ink: over the glass it would only stain what's behind.
         canvas.drawLayer { layer in
-            layer.addFilter(.blur(radius: 11))
-            layer.stroke(edge(5), with: along(color.ray(0), 0.5 + 0.4 * energy, 0, 0.9), lineWidth: 15)
+            layer.clip(to: below(0))
+            layer.addFilter(.blur(radius: 9))
+            layer.stroke(edge(4), with: along(color.ray(0), 0.5 + 0.35 * energy), lineWidth: 13)
         }
-        // White light, parted into the tones on each side of its color.
+        // White light, parted into the tones above and below its color.
         canvas.drawLayer { layer in
-            layer.addFilter(.blur(radius: 1.8))
-            layer.stroke(edge(-1.7), with: along(color.ray(-0.07), 0.9, -0.45, 0.9), lineWidth: 2.4)
-            layer.stroke(edge(1.9), with: along(color.ray(0.07), 0.95, 0.45, 0.95), lineWidth: 2.8)
+            layer.addFilter(.blur(radius: 1.4))
+            layer.stroke(edge(-1.3), with: along(color.ray(-0.05), 0.9, 1.15), lineWidth: 2)
+            layer.stroke(edge(1.7), with: along(color.ray(0.05), 0.95, 1.15), lineWidth: 2.6)
         }
-        canvas.drawLayer { layer in
-            layer.addFilter(.blur(radius: 3))
-            layer.stroke(edge(0), with: along(.white, 0.6 + 0.3 * energy, 0, 0.9), lineWidth: 4.5)
-        }
-        canvas.stroke(edge(0), with: along(.white, 0.95), lineWidth: 1.3)
+        canvas.stroke(edge(0), with: along(.white, 0.98, 0.95), lineWidth: 1.4)
     }
 }
 
@@ -322,12 +281,6 @@ private struct Fallen: ViewModifier {
     func body(content: Content) -> some View {
         content.scaleEffect(x: 1 - 0.62 * by, y: 1 - 0.4 * by, anchor: .bottom).blur(radius: 7 * by).offset(y: 96 * by).opacity(1 - Double(by) * 0.9)
     }
-}
-
-/// Still part of the drop beside it.
-private struct Parted: ViewModifier {
-    let by: CGFloat
-    func body(content: Content) -> some View { content.scaleEffect(1 - 0.55 * by).offset(x: -46 * by).opacity(1 - Double(by)) }
 }
 
 /// Words not dry yet.
