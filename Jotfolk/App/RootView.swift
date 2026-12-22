@@ -243,6 +243,22 @@ struct RootView: View {
                 appModel.open(page)
             }
         }
+        // `-list [sections|plain|new]`: a list on screen, made for the picture.
+        if let index = arguments.firstIndex(of: "-list") {
+            let kind = index + 1 < arguments.count ? arguments[index + 1] : "plain", repository = PageRepository(context: modelContext)
+            let list = repository.createPage(title: kind == "new" ? "" : kind == "sections" ? "Compra de la semana" : "Mudanza", icon: Glyph.listTodo.rawValue)
+            repository.appendBlock(to: list, type: .todo)
+            if kind == "sections" {
+                repository.add(Checklist.lines("# Fruta\nPlátanos\nPeras conferencia\n- [x] Uvas\n# Nevera\nLeche sin lactosa\n- [x] Yogures\nQueso fresco\n# Limpieza\nJabón de manos"), to: list)
+            } else if kind != "new" {
+                let made = repository.add(Checklist.lines("Reservar la furgoneta\nCambiar la dirección del banco y del seguro del coche antes de que llegue el recibo\nEmpaquetar la cocina\nVasos y platos\nOllas\nAvisar al portero\n- [x] Firmar el contrato\n- [x] Pedir cajas"), to: list)
+                repository.setDue(made[0], .today()); repository.setReminder(made[0], ReminderTime(hour: 9)); repository.setPriority(made[0], .high)
+                repository.setDue(made[1], .today().adding(days: -1))
+                repository.setIndent(made[3], 1); repository.setIndent(made[4], 1)
+                repository.setRepeat(made[5], .weekly(weekday: 2))
+            }
+            appModel.open(list)
+        }
         // `-dayDone`: the last task of the day, just done.
         if arguments.contains("-dayDone") { Task { try? await Task.sleep(for: .seconds(2)); NotificationCenter.default.post(name: .jotDayDone, object: nil) } }
         // `-quickOpen [text]`: Quick Open (⌘K), with that text typed.

@@ -305,7 +305,7 @@ struct BlockTextView: UIViewRepresentable {
                 }
                 styleKey = key
             }
-            view.placeholderLabel.text = view.showsLineNumbers ? nil : BlockStyle.placeholder(type)
+            view.placeholderLabel.text = view.showsLineNumbers ? nil : editor.isList && type != .todo ? String(localized: "Section") : BlockStyle.placeholder(type)
             view.placeholderLabel.font = font
             view.showsPlaceholderWhenIdle = type != .paragraph
             view.updatePlaceholder()

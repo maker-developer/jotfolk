@@ -35,7 +35,13 @@ struct PageView: View {
     @State private var boardRequest: BoardRequest?
     /// And of the code.
     @State private var codeRequest: CodeRequest?
+    /// And of the list.
+    @State private var listRequest: ChecklistRequest?
     #endif
+    /// A list the person wants to write around, for now.
+    @State private var showsAsPage = false
+    /// Whether it was a list when it was opened: one that becomes one while it's written stays a page.
+    @State private var openedAsList: Bool?
     @State private var isRenaming = false
     @State private var newTitle = ""
     /// A PDF or Markdown file of this page, ready to share.
@@ -97,8 +103,24 @@ struct PageView: View {
         #endif
     }
 
-    /// A spreadsheet, a database, a drawing or a file of code: it takes the whole screen, and is named from the bar.
-    private var isWhole: Bool { page.kind == .database || spreadsheet != nil || wholeDrawing != nil || wholeCode != nil }
+    /// Nothing but things to do, made as a list or not.
+    private var canBeList: Bool {
+        #if os(iOS)
+        guard page.kind == .document, page.coverAssetUUID == nil, !page.isTemplate, page.fileType == nil, page.visibleChildren.isEmpty else { return false }
+        let items = editor.blocks.map(\.checklistItem)
+        return page.madeAs == .checklist ? Checklist.isList(items) : Checklist.readsAsList(items)
+        #else
+        return false
+        #endif
+    }
+
+    private var isList: Bool {
+        guard !showsAsPage, page.madeAs == .checklist || openedAsList != false else { return false }
+        return canBeList
+    }
+
+    /// A spreadsheet, a database, a drawing, a file of code or a list: it takes the whole screen, and is named from the bar.
+    private var isWhole: Bool { page.kind == .database || spreadsheet != nil || wholeDrawing != nil || wholeCode != nil || isList }
 
     var body: some View {
         let spreadsheet = spreadsheet
@@ -120,6 +142,11 @@ struct PageView: View {
             } else if page.kind == .database, let database = page.database {
                 DatabaseScreen(page: page, database: database, canEdit: canEdit, request: $databaseRequest)
                     .id(database.uuid)
+            } else if isList {
+                #if os(iOS)
+                ChecklistScreen(page: page, editor: editor, canEdit: canEdit, request: $listRequest)
+                    .id(page.uuid)
+                #endif
             } else {
                 ScrollView {
                     scrollContent
@@ -132,6 +159,7 @@ struct PageView: View {
                 appModel.pendingCommentsPageID = nil
                 editor.commentRequest = .init()
             }
+            openedAsList = openedAsList ?? canBeList
             live?.show(page.uuid)
             appModel.stage.register(editor, for: page.uuid)
             PageHistoryStore.shared.record(page, repository: repository, force: true)
@@ -292,6 +320,7 @@ struct PageView: View {
         .task(id: projectPlace.fileMode) {
             prepareFile(projectPlace)
         }
+        .onChange(of: isList, initial: true) { _, isList in editor.isList = isList }
         .task(id: projectPlace.isCode) {
             editor.isCodeFile = projectPlace.isCode
         }
@@ -772,12 +801,83 @@ struct PageView: View {
     private var barTitle: String {
         guard page.title.isEmpty, isWhole else { return page.displayTitle }
         if wholeDrawing != nil { return String(localized: "New Drawing") }
+        if isList { return String(localized: "New List") }
         return page.kind == .database ? String(localized: "New Database") : String(localized: "New Spreadsheet")
     }
 
     private func rename() {
         newTitle = page.title
         isRenaming = true
+    }
+
+    @ViewBuilder
+    private var sharingMenu: some View {
+        Button { isSharing = true } label: { Label("Share…", glyph: .users) }
+        if isOwnPage {
+            Button { isPublishing = true } label: { Label("Publish to Web…", glyph: .globe) }
+        }
+        Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
+    }
+
+    /// What's done with any page that's shown whole, whatever is in it.
+    @ViewBuilder
+    private var keepingMenu: some View {
+        if canEdit {
+            Section {
+                if !isSharedWithMeRoot {
+                    Button { repository.setFavorite(page, !page.isFavorite) } label: {
+                        Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
+                    }
+                }
+                Button { duplicatePage() } label: { Label("Duplicate", glyph: .copy) }
+                Button { isShowingHistory = true } label: { Label("Page History", glyph: .clock) }
+                if !isSharedWithMeRoot {
+                    Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
+                    Button(role: .destructive) {
+                        appModel.leave(pageIDs: page.subtreeIDs)
+                        Sounds.delete()
+                        repository.trash(page)
+                    } label: { Label("Move to Trash", glyph: .trash) }
+                }
+            }
+        }
+    }
+
+    /// What a list offers.
+    @ViewBuilder
+    private var listMenu: some View {
+        #if os(iOS)
+        if canEdit {
+            let tally = Checklist.tally(editor.blocks.map(\.checklistItem))
+            Section {
+                Button { listRequest = .newSection } label: { Label("New Section", glyph: .plus) }
+                Menu {
+                    Button { listRequest = .sort(.date) } label: { Label("Date", glyph: .calendar) }
+                    Button { listRequest = .sort(.priority) } label: { Label("Priority", glyph: .flag) }
+                    Button { listRequest = .sort(.name) } label: { Label("Name", glyph: .type) }
+                } label: { Label("Sort By", glyph: .sort) }
+                if tally.done > 0 {
+                    Button { listRequest = .startOver } label: { Label("Start Over", glyph: .sync) }
+                    Button(role: .destructive) { listRequest = .clearDone } label: { Label("Delete What's Done", glyph: .trash) }
+                }
+            }
+            Section {
+                Button { rename() } label: { Label("Rename", glyph: .type) }
+                Button { isPickingIcon = true } label: { Label("Change Icon", glyph: .image) }
+                Button { showsAsPage = true } label: { Label("Open as Page", glyph: .fileText) }
+            }
+        }
+        #endif
+        Section {
+            Menu {
+                Button { export(.pdf) } label: { Label("PDF", glyph: .fileText) }
+                Button { export(.markdown) } label: { Label("Markdown", glyph: .code) }
+            } label: {
+                Label("Export", glyph: .upload)
+            }
+            sharingMenu
+        }
+        keepingMenu
     }
 
     /// What a spreadsheet offers: nothing about blocks, covers or subpages.
@@ -811,32 +911,8 @@ struct PageView: View {
                 } label: { Label("Make a Database", glyph: .layoutList) }
             }
         }
-        Section {
-            Button { isSharing = true } label: { Label("Share…", glyph: .users) }
-            if isOwnPage {
-                Button { isPublishing = true } label: { Label("Publish to Web…", glyph: .globe) }
-            }
-            Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
-        }
-        if canEdit {
-            Section {
-                if !isSharedWithMeRoot {
-                    Button { repository.setFavorite(page, !page.isFavorite) } label: {
-                        Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
-                    }
-                }
-                Button { duplicatePage() } label: { Label("Duplicate", glyph: .copy) }
-                Button { isShowingHistory = true } label: { Label("Page History", glyph: .clock) }
-                if !isSharedWithMeRoot {
-                    Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
-                    Button(role: .destructive) {
-                        appModel.leave(pageIDs: page.subtreeIDs)
-                        Sounds.delete()
-                        repository.trash(page)
-                    } label: { Label("Move to Trash", glyph: .trash) }
-                }
-            }
-        }
+        Section { sharingMenu }
+        keepingMenu
     }
 
     #if os(iOS)
@@ -853,25 +929,7 @@ struct PageView: View {
             }
             Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
         }
-        if canEdit {
-            Section {
-                if !isSharedWithMeRoot {
-                    Button { repository.setFavorite(page, !page.isFavorite) } label: {
-                        Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
-                    }
-                }
-                Button { duplicatePage() } label: { Label("Duplicate", glyph: .copy) }
-                Button { isShowingHistory = true } label: { Label("Page History", glyph: .clock) }
-                if !isSharedWithMeRoot {
-                    Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
-                    Button(role: .destructive) {
-                        appModel.leave(pageIDs: page.subtreeIDs)
-                        Sounds.delete()
-                        repository.trash(page)
-                    } label: { Label("Move to Trash", glyph: .trash) }
-                }
-            }
-        }
+        keepingMenu
     }
 
     /// What a drawing offers: its paper, and ways to take it elsewhere.
@@ -905,25 +963,7 @@ struct PageView: View {
             }
             Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
         }
-        if canEdit {
-            Section {
-                if !isSharedWithMeRoot {
-                    Button { repository.setFavorite(page, !page.isFavorite) } label: {
-                        Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
-                    }
-                }
-                Button { duplicatePage() } label: { Label("Duplicate", glyph: .copy) }
-                Button { isShowingHistory = true } label: { Label("Page History", glyph: .clock) }
-                if !isSharedWithMeRoot {
-                    Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
-                    Button(role: .destructive) {
-                        appModel.leave(pageIDs: page.subtreeIDs)
-                        Sounds.delete()
-                        repository.trash(page)
-                    } label: { Label("Move to Trash", glyph: .trash) }
-                }
-            }
-        }
+        keepingMenu
     }
 
     /// All of the drawing as one file, whatever part of it is on screen.
@@ -965,13 +1005,7 @@ struct PageView: View {
                 appModel.open(copy)
             } label: { Label("Copy to a Spreadsheet", glyph: .spreadsheet) }
         }
-        Section {
-            Button { isSharing = true } label: { Label("Share…", glyph: .users) }
-            if isOwnPage {
-                Button { isPublishing = true } label: { Label("Publish to Web…", glyph: .globe) }
-            }
-            Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
-        }
+        Section { sharingMenu }
         if canEdit, !isSharedWithMeRoot {
             Section {
                 Button { repository.setFavorite(page, !page.isFavorite) } label: {
@@ -1061,7 +1095,14 @@ struct PageView: View {
                     #if os(iOS)
                     codeMenu(wholeCode)
                     #endif
-                } else if page.kind == .database, let database = page.database { databaseMenu(database) } else {
+                } else if page.kind == .database, let database = page.database { databaseMenu(database) } else if isList { listMenu } else {
+                if canBeList {
+                    Button {
+                        editor.dismissKeyboard()
+                        openedAsList = true
+                        showsAsPage = false
+                    } label: { Label("Open as List", glyph: .listTodo) }
+                }
                 Button { isSharing = true } label: { Label("Share…", glyph: .users) }
                 if isOwnPage {
                     Button { isPublishing = true } label: { Label("Publish to Web…", glyph: .globe) }

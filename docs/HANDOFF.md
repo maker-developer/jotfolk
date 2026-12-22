@@ -25,6 +25,11 @@ what has to stay true. History is in git, not here.
 - **Sync:** each page, block, value… is a row of `sync_records`. A device pushes what SwiftData's
   history says changed and pulls what came after the last `seq`; conflicts merge field by field and
   text word by word. Files go to a private bucket by SHA-256.
+- **Whole-screen formats.** A page that's only a sheet, a drawing, a file of code, a database or a
+  list shows it on the whole screen (`PageView.isWhole`), named from the bar. A list
+  (`Page/List`, rules in `JotfolkCore/Checklist.swift`) is a page of to-dos and headings and
+  nothing else; one more kind of block and it's an ordinary page again. Holding a row only moves
+  it: nothing else may answer to a long press there.
 - **A database's rows hang from the database record**, not from the page that shows it.
 
 ## Jot and the agents
@@ -62,7 +67,8 @@ what has to stay true. History is in git, not here.
   Then `-tab jot|home|projects|calendar`, `-openPage "<title>"`, `-homeSheet account`,
   `-settings agents`, `-drawer`, `-newAgent`, `-quickOpen <text>`, `-dayDone`,
   `-openJot run -jotScript read|write|ask|home|clean|long` (Jot at work, without AI),
-  `-openJot hands` (an agent using the app). `openForScreenshots` in each screen has the rest.
+  `-openJot hands` (an agent using the app),
+  `-list plain|sections|new` with `-listDo tick|add|write|finish|again|sort|section`. `openForScreenshots` in each screen has the rest.
 - The project also lists the Mac, but the app doesn't build for it since the agents came: what's
   under `#if os(macOS)` waits for that work.
 - Tests that need drawings are skipped by `swift test`: PencilKit closes processes that aren't an

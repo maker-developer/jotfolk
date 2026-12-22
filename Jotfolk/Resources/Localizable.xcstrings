@@ -10474,9 +10474,21 @@
     "%lld left": {
       "localizations": {
         "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quedan %lld"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Queda %lld"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Quedan %lld"
+                }
+              }
+            }
           }
         }
       }
@@ -22335,6 +22347,190 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld pasos antes"
+          }
+        }
+      }
+    },
+    "Add to the list": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir a la lista"
+          }
+        }
+      }
+    },
+    "Removes it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo quita"
+          }
+        }
+      }
+    },
+    "Add to %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir a %@"
+          }
+        }
+      }
+    },
+    "Everything to do again": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo por hacer otra vez"
+          }
+        }
+      }
+    },
+    "Sorted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenada"
+          }
+        }
+      }
+    },
+    "Deleted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrado"
+          }
+        }
+      }
+    },
+    "%lld for today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld para hoy"
+          }
+        }
+      }
+    },
+    "All done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todo hecho"
+          }
+        }
+      }
+    },
+    "Write the first thing below": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe lo primero aquí abajo"
+          }
+        }
+      }
+    },
+    "New List": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nueva lista"
+          }
+        }
+      }
+    },
+    "New Section": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nueva sección"
+          }
+        }
+      }
+    },
+    "Start Over": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver a empezar"
+          }
+        }
+      }
+    },
+    "Delete What's Done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar lo hecho"
+          }
+        }
+      }
+    },
+    "Open as List": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir como lista"
+          }
+        }
+      }
+    },
+    "%lld late": {
+      "localizations": {
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld atrasada"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld atrasadas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld deleted": {
+      "localizations": {
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld borrada"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld borradas"
+                }
+              }
+            }
           }
         }
       }

@@ -224,6 +224,10 @@ final class PageEditor {
             runSlash(first)
             return
         }
+        if isList {
+            returnInList(block, before: before, after: after)
+            return
+        }
         var action = BlockEditing.returnAction(for: block.shape, text: before + after)
         // A toggle heading puts what comes next inside it, like a toggle.
         if block.folds, block.type != .toggle, !(before + after).isEmpty, !before.isEmpty {
@@ -259,9 +263,42 @@ final class PageEditor {
         }
     }
 
+    /// In a list, Return goes on to the next thing to do, and an empty one ends the writing.
+    private func returnInList(_ block: Block, before: String, after: String) {
+        guard let repository else { return }
+        guard !(before + after).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            dismissKeyboard()
+            return
+        }
+        var indent = block.type == .todo ? block.indent : 0
+        if before.isEmpty {
+            focus(repository.insertBlock(in: page, after: previousBlock(of: block), type: .todo, indent: indent))
+            return
+        }
+        // After one that holds others, it's one more of them: else it would take them away.
+        if let next = nextBlock(of: block), next.type == .todo, next.indent > indent { indent = next.indent }
+        let total = block.plainText.utf16.count
+        let head = block.rich.slice(0..<min(before.utf16.count, total)), tail = block.rich.slice(max(total - after.utf16.count, 0)..<total)
+        repository.setText(block, before, rich: head)
+        let next = repository.insertBlock(in: page, after: block, type: .todo, text: after, indent: indent)
+        repository.setText(next, after, rich: tail)
+        focus(next, caret: 0)
+    }
+
     /// Backspace with the caret at the very start of a block.
     func backspaceAtStart(of block: Block) {
         guard let repository else { return }
+        if isList {
+            if !block.checklistItem.isBlank {
+                if block.indent > 0 { repository.setIndent(block, block.indent - 1) }
+            } else if let previous = blocks.prefix(while: { $0.uuid != block.uuid }).last(where: { !$0.isChecked && !$0.checklistItem.isBlank }) {
+                // The list takes the empty line away once the keyboard has left it.
+                focus(previous, caret: previous.plainText.utf16.count)
+            } else {
+                dismissKeyboard()
+            }
+            return
+        }
         let previous = previousVisibleBlock(of: block)
         switch BlockEditing.backspaceAction(for: block.shape, previous: previous?.shape) {
         case .convertToParagraph:
@@ -294,9 +331,10 @@ final class PageEditor {
         }
         repository.setText(block, before + lines[0])
         let continues = [.bulleted, .numbered, .todo].contains(block.type)
+        let next: BlockType = isList ? .todo : continues ? block.type : .paragraph
         var last = block
         for line in lines.dropFirst() {
-            last = repository.insertBlock(in: page, after: last, type: continues ? block.type : .paragraph, text: line, indent: block.indent)
+            last = repository.insertBlock(in: page, after: last, type: next, text: line, indent: block.indent)
         }
         let caret = last.plainText.utf16.count
         repository.setText(last, last.plainText + after)
@@ -831,6 +869,7 @@ final class PageEditor {
     /// Opens the menu when one `/` is typed at a word start, follows the words after it, and
     /// closes it when the `/` goes away or the words find nothing and end in a space.
     private func trackSlash(in block: Block, old: String, new: String) {
+        guard !isList else { return }
         let newUnits = Array(new.utf16)
         if var request = slash, request.blockID == block.uuid {
             guard request.location < newUnits.count, newUnits[request.location] == UInt16(UInt8(ascii: "/")) else {
@@ -1197,6 +1236,9 @@ final class PageEditor {
     /// True while the page is a code file: its one code block is the file, so writing at the
     /// end goes on in the code instead of starting a paragraph under it.
     var isCodeFile = false
+
+    /// True while the page shows as a list: every line in it is something to do, or a section.
+    @ObservationIgnored var isList = false
 
     /// A tap below the last block: keep writing at the end of the page.
     func continueAtEnd() {
