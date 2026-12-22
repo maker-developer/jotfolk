@@ -19,7 +19,7 @@
 
 import Anthropic from "npm:@anthropic-ai/sdk@1.24.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { MODELS, pick, type Model, type Service } from "../_shared/models.ts";
+import { counted, MODELS, pick, type Model, type Service } from "../_shared/models.ts";
 import { answer, claudeRequest } from "./claude.ts";
 import { MANUAL } from "../_shared/manual.ts";
 
@@ -134,7 +134,9 @@ function usageTap(promptBytes: number, onDone: (input: number, output: number) =
       const chunk = JSON.parse(payload);
       const usage = chunk?.usage ?? chunk?.result?.usage;
       if (usage) {
-        input = Number(usage.prompt_tokens ?? usage.input_tokens ?? input);
+        const read = Number(usage.prompt_tokens ?? usage.input_tokens ?? input);
+        const remembered = Number(usage.prompt_tokens_details?.cached_tokens ?? 0);
+        input = Number(usage.jot_counted_input ?? counted(read - remembered, remembered));
         output = Number(usage.completion_tokens ?? usage.output_tokens ?? output);
       }
       const delta = chunk?.choices?.[0]?.delta;

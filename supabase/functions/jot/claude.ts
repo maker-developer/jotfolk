@@ -2,7 +2,7 @@
 // is put in Claude's words here, and Claude's answer is streamed back as the app reads it, so
 // the app doesn't know which model answers.
 
-import { claudeExtras, type ClaudeClient } from "../_shared/models.ts";
+import { claudeExtras, counted, type ClaudeClient } from "../_shared/models.ts";
 
 type Block = Record<string, any>;
 type Turn = { role: "user" | "assistant" | "system"; content: string | Block[] };
@@ -118,13 +118,14 @@ export async function* chunks(stream: AsyncIterable<any>): AsyncGenerator<string
   const delta = (fields: Record<string, unknown>, finish: string | null = null) => line({ choices: [{ index: 0, delta: fields, finish_reason: finish }] });
   let calls: { id: string; name: string; json: string; whole: boolean }[] = [];
   const at = new Map<number, number>();
-  let input = 0, output = 0, stop = "end_turn", said = false;
+  let input = 0, reading = 0, output = 0, stop = "end_turn", said = false;
 
   for await (const event of stream) {
     switch (event.type) {
       case "message_start": {
         const usage = event.message?.usage ?? {};
         input = (usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
+        reading = counted(usage.input_tokens ?? 0, usage.cache_read_input_tokens ?? 0, usage.cache_creation_input_tokens ?? 0);
         output = usage.output_tokens ?? 0;
         break;
       }
@@ -171,7 +172,7 @@ export async function* chunks(stream: AsyncIterable<any>): AsyncGenerator<string
     yield delta({ tool_calls: ready.map((call, index) => ({ index, id: call.id, type: "function", function: { name: call.name, arguments: call.json || "{}" } })) });
   }
   yield delta({}, ready.length ? "tool_calls" : stop === "max_tokens" ? "length" : "stop");
-  yield line({ choices: [], usage: { prompt_tokens: input, completion_tokens: output, total_tokens: input + output } });
+  yield line({ choices: [], usage: { prompt_tokens: input, completion_tokens: output, total_tokens: input + output, jot_counted_input: reading } });
   yield "data: [DONE]\n\n";
 }
 

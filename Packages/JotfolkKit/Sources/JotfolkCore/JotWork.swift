@@ -443,8 +443,9 @@ public enum ConversationBrief {
         return index > 0 ? index : nil
     }
 
-    /// The most a thread may be when it can't be folded.
-    public static let heaviest = 160_000
+    /// The most a thread carries when it can't be folded: every message sends it whole again, so
+    /// what was read long ago is read again when it's needed instead.
+    public static let heaviest = 60_000
 
     /// A history that's still too long loses the long results of its older turns, the oldest
     /// first: what a page said then can be read again. Every call keeps its result.

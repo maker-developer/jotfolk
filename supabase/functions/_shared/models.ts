@@ -25,6 +25,12 @@ export function pick(id: unknown, has: (service: Service) => boolean): Model | n
   return MODELS.find((model) => model.id === id && has(model.service)) ?? MODELS.find((model) => has(model.service)) ?? null;
 }
 
+/// What an answer's reading counts towards the day's allowance: what the service remembers from
+/// the request before costs a tenth, so it counts a tenth; remembering it costs a quarter more.
+export function counted(fresh: number, remembered: number, kept = 0): number {
+  return Math.ceil(fresh + remembered * 0.1 + kept * 1.25);
+}
+
 /// Claude's settings that depend on the model. Declined requests go on with the model Anthropic
 /// recommends for each reason, inside the same call; Haiku has no such second model.
 export function claudeExtras(model: string): { betas?: string[]; fallbacks?: "default" } {

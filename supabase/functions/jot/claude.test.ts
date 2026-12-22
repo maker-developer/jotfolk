@@ -72,7 +72,7 @@ test("an answer with thinking, words and calls comes out as the app reads it", a
   assert.equal(out[1].choices[0].delta.content, "Voy.");
   assert.deepEqual(out[2].choices[0].delta.tool_calls.map((c: any) => [c.index, c.id, c.function.arguments]), [[0, "t1", '{"page":"x"}'], [1, "t2", "{}"]]);
   assert.equal(out[3].choices[0].finish_reason, "tool_calls");
-  assert.deepEqual(out[4].usage, { prompt_tokens: 100, completion_tokens: 7, total_tokens: 107 });
+  assert.deepEqual(out[4].usage, { prompt_tokens: 100, completion_tokens: 7, total_tokens: 107, jot_counted_input: 19 });
 });
 
 test("a call that was cut, or left by a model that was replaced, isn't carried out", async () => {
