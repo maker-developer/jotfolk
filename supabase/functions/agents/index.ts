@@ -9,6 +9,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { advance, OpenAIError, type Engine } from "./engine.ts";
+import { splitRequest } from "./app.ts";
 import type { Agent, Run } from "./prompt.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
@@ -129,7 +130,7 @@ const env: Engine = {
         .order("created_at", { ascending: false }).limit(8),
     );
     return (rows as any[]).reverse().flatMap((past) => {
-      const asked = String(past.request ?? "").trim()
+      const asked = splitRequest(past.request).words
         || (past.trigger === "schedule" ? "(Scheduled run) Do your task now." : "Do your task now.");
       const replied = String(past.summary ?? (past.error ? `(I couldn't finish: ${past.error})` : "")).trim().slice(0, 3000);
       return replied ? [{ role: "user", content: asked }, { role: "assistant", content: replied }] : [];
@@ -190,7 +191,7 @@ const env: Engine = {
       if (!run) return null;
       let question: string | null = null;
       if (run.status === "waiting") {
-        const asked = await must(admin.from("agent_steps").select("detail").eq("run_id", run.id).eq("kind", "question").order("created_at", { ascending: false }).limit(1));
+        const asked = await must(admin.from("agent_steps").select("detail").eq("run_id", run.id).eq("kind", "question").not("tool", "like", "app.%").order("created_at", { ascending: false }).limit(1));
         question = (asked as any[])[0]?.detail ?? null;
       }
       return { status: run.status, summary: run.summary, error: run.error, question, finished_at: run.finished_at };

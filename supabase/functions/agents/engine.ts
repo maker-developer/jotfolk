@@ -9,6 +9,8 @@
 // reaches its limits.
 
 import { instructions, NUDGE, type Agent, type Run, type RunState } from "./prompt.ts";
+import { appAnswer, appStep, appTools, hasApp, isAppTool, splitRequest } from "./app.ts";
+import { mapOf } from "./map.ts";
 import { onWeb, THREAD, type Place } from "./places.ts";
 import { declarations, destination, runTool, type Store, type ToolStep } from "./tools.ts";
 
@@ -54,6 +56,8 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
   if (!agent) return;
   const rootTitle = agent.write_root ? await env.pageTitle(agent.write_root) : null;
   let state: RunState = { ...(run.state ?? {}) };
+  const words = splitRequest(run.request).words;
+  const inApp = hasApp(run);
 
   const save = async (patch: Partial<Run> & Record<string, unknown> = {}) => {
     run.state = state;
@@ -86,7 +90,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
       model: env.model,
       instructions: instructions(agent, run, rootTitle, new Date(env.now())),
       input,
-      tools: declarations(agent),
+      tools: inApp ? [...withoutTwins(declarations(agent)), ...appTools(agent)] : declarations(agent),
       background: true,
       store: true,
       max_output_tokens: LIMITS.outputTokens,
@@ -114,9 +118,14 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
     while (env.now() < deadline - 10_000) {
       // The person answered the question the run waits on.
       if (state.ask_call && state.answer !== undefined) {
-        const input = [...(state.outputs ?? []), output(state.ask_call, { ok: true, answer: state.answer })];
-        state = { ...state, outputs: undefined, ask_call: undefined, answer: undefined };
-        if (!(await submit(input))) return;
+        const said = appAnswer(state.answer);
+        // The app's own answer goes as it is; the person's words, as an answer. Then on with the
+        // other calls of the same turn: OpenAI wants the result of every one.
+        const result = said === state.answer
+          ? output(state.ask_call, { ok: true, answer: said })
+          : { type: "function_call_output" as const, call_id: state.ask_call, output: said };
+        state = { ...state, outputs: [...(state.outputs ?? []), result], ask_call: undefined, answer: undefined };
+        await save();
         continue;
       }
       if (state.ask_call) {
@@ -126,7 +135,11 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
       if (!state.response_id) {
         // The person's message starts the run; with none, it's the plain task. What came before
         // (their messages and the agent's replies) goes first, so it's one conversation.
-        const opening = run.request.trim()
+        if (state.map === undefined) {
+          state.map = await mapOf(agent, env);
+          run.state = state;
+        }
+        const opening = words
           || (run.trigger === "schedule" ? "It's your scheduled time. Do your task now." : "Do your task now.");
         const before = env.history ? await env.history(run) : [];
         if (!(await submit([...before, { role: "user", content: opening }]))) return;
@@ -155,14 +168,14 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
 
       const calls = items.filter((item) => item.type === "function_call");
       if (!calls.length) {
-        const words = messageText(items);
+        const reply = messageText(items);
         if (response.status === "incomplete" && response.incomplete_details?.reason === "max_output_tokens") {
           if (!(await submit([{ role: "user", content: "Your answer was cut off. Go on, in smaller parts." }]))) return;
           continue;
         }
         // When the person wrote something, words without tools are the reply: no need to push for finish.
-        if ((state.nudges ?? 0) >= 2 || (words && run.request.trim())) {
-          await finish(words || "Done.");
+        if ((state.nudges ?? 0) >= 2 || (reply && words)) {
+          await finish(reply || "Done.");
           return;
         }
         state.nudges = (state.nudges ?? 0) + 1;
@@ -185,6 +198,14 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
             continue;
           }
           await env.addStep(run, { ...asked, place: THREAD });
+          state.outputs = outputs;
+          state.ask_call = call.call_id;
+          await save({ status: "waiting", lease_until: null });
+          return;
+        }
+        if (isAppTool(call.name) && inApp) {
+          // The app does it in front of the person, and answers.
+          await env.addStep(run, appStep(call.name, args));
           state.outputs = outputs;
           state.ask_call = call.call_id;
           await save({ status: "waiting", lease_until: null });
@@ -247,6 +268,11 @@ export function waitingStep(name: string, args: Record<string, unknown>): { kind
   if (!questions.length) return null;
   const title = String(args.title ?? "").trim().slice(0, 120) || "Quiz";
   return { kind: "question", tool: "start_quiz", subject: title, detail: JSON.stringify({ title, questions }) };
+}
+
+/// In the app, to-dos are made there: it knows hours, lengths and repeats, and they're seen.
+function withoutTwins(tools: unknown[]): unknown[] {
+  return tools.filter((tool: any) => tool.name !== "add_task");
 }
 
 function output(callID: string, value: unknown) {

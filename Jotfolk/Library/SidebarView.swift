@@ -185,7 +185,7 @@ struct SidebarView: View {
                                 }
                             } icon: {
                                 SidebarInkIcon(paint: .peach, isOpen: appModel.isAssistantPresented) {
-                                    AssistantMark.colorIcon(size: Theme.Icon.m)
+                                    JotTabIcon.image.resizable().scaledToFit().frame(width: Theme.Icon.m + 3, height: Theme.Icon.m + 3)
                                 }
                             }
                         }

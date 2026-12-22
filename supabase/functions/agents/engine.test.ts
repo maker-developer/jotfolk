@@ -4,6 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { advance, OpenAIError, waitingStep, type Engine } from "./engine.ts";
+import { APP_MARK, splitRequest } from "./app.ts";
+import { drawMap } from "./map.ts";
 import { onWeb, placeOf, written } from "./places.ts";
 import { declarations, runTool, type Store } from "./tools.ts";
 import { instructions, localNow, type Agent, type Run } from "./prompt.ts";
@@ -448,7 +450,9 @@ test("an agent goes to the place before it works there, and says the exact one a
   w.env.addStep = async (r, step) => { order.push(step.kind); return addStep(r, step); };
   await advance(run(), w.env, 10_000_000);
 
-  assert.deepEqual(order.slice(0, 3), ["going", "page_append_as", "tool"]);
+  // Its map and the look for twins come first; then it goes, works and says so.
+  const seen = order.filter((name) => !["page_tree_as", "tasks_open_as"].includes(name));
+  assert.deepEqual(seen.slice(0, 3), ["going", "page_append_as", "tool"]);
   assert.deepEqual(w.steps[0], { kind: "going", tool: "append_to_page", place: { in: "page", page: ROOT, end: true } });
   assert.deepEqual(w.steps[1].place, { in: "page", page: ROOT, block: "b1", last: "b2", blocks: ["b1", "b2"] });
   assert.deepEqual(w.steps.at(-2).place, { in: "web" });
@@ -498,4 +502,82 @@ test("to-dos are worked on in their day, or on their page", async () => {
   assert.deepEqual(await place("update_task", { task: TASK, due: "" }), block(PAGE, TASK));
   assert.deepEqual(await place("create_page", { title: "Nueva", content: "a" }), { in: "page", page: PAGE, block: "b1", last: "b3", blocks: ["b1", "b2", "b3"] });
   assert.deepEqual(await place("trash_page", { page: PAGE }), { in: "projects" });
+});
+
+// MARK: - The app, the map and where things go
+
+const inApp = (words: string) => `${words}\n${APP_MARK}${JSON.stringify({ device: "phone-1", where: "On the calendar, at 2026-12-23." })}`;
+
+test("the person's words come apart from what the app said", () => {
+  assert.deepEqual(splitRequest(inApp("Pon un widget")), { words: "Pon un widget", app: { device: "phone-1", where: "On the calendar, at 2026-12-23." } });
+  assert.deepEqual(splitRequest("Hola"), { words: "Hola", app: null });
+  assert.deepEqual(splitRequest(`Hola ${APP_MARK}{roto`), { words: "Hola", app: null });
+});
+
+test("with the app open, its calls are carried out there, one after another, and the turn goes on", async () => {
+  const w = world([
+    [call("c1", "read_home", {}), call("c2", "create_task", { text: "Llamar al banco", due: "2026-12-23" }), call("c3", "search_pages", { query: "banco" })],
+    [call("c4", "finish", { summary: "Listo." })],
+  ]);
+  const r = run({ trigger: "chat", request: inApp("Ordena mi Inicio") });
+  await advance(r, w.env, 10_000_000);
+  assert.equal(w.posts[0].input.at(-1).content, "Ordena mi Inicio");
+  assert.match(w.posts[0].instructions, /On the calendar, at 2026-12-23/);
+  const offered = w.posts[0].tools.map((t: any) => t.name);
+  assert.ok(offered.includes("change_home") && offered.includes("create_task") && !offered.includes("add_task"));
+  assert.deepEqual([w.steps.at(-1).kind, w.steps.at(-1).tool], ["question", "app.read_home"]);
+  assert.equal(w.saves.at(-1).status, "waiting");
+
+  r.state.answer = `${APP_MARK}{"widgets":[]}`;
+  await advance(r, w.env, 20_000_000);
+  assert.equal(w.posts.length, 1, "it waits for the second call before going back to OpenAI");
+  assert.equal(w.steps.at(-1).tool, "app.create_task");
+  assert.equal(w.steps.at(-1).subject, "Llamar al banco");
+
+  r.state.answer = `${APP_MARK}{"ok":true}`;
+  await advance(r, w.env, 30_000_000);
+  assert.deepEqual(w.posts[1].input.map((i: any) => i.call_id), ["c1", "c2", "c3"]);
+  assert.equal(w.posts[1].input[0].output, '{"widgets":[]}');
+  assert.equal(w.saves.at(-1).status, "done");
+});
+
+test("on its schedule, or without the app, it has only the server's tools", async () => {
+  for (const r of [run({ trigger: "schedule", request: inApp("") }), run({ trigger: "chat", request: "Hola" })]) {
+    const w = world([[call("c1", "finish", { summary: "Ok." })]]);
+    await advance(r, w.env, 10_000_000);
+    const offered = w.posts[0].tools.map((t: any) => t.name);
+    assert.ok(!offered.includes("change_home") && offered.includes("add_task"));
+    assert.match(w.posts[0].instructions, /Not in the app/);
+  }
+});
+
+test("one that may only read looks at the app and changes nothing in it", async () => {
+  const w = world([[call("c1", "finish", { summary: "Ok." })]], agent({ can_write: false }));
+  await advance(run({ trigger: "chat", request: inApp("Hola") }), w.env, 10_000_000);
+  const offered = w.posts[0].tools.map((t: any) => t.name);
+  assert.ok(offered.includes("read_home") && offered.includes("open_place"));
+  assert.ok(!offered.includes("change_home") && !offered.includes("create_task") && !offered.includes("publish_page"));
+});
+
+test("the map shows what's inside what, and folds when it's too long", () => {
+  const map = drawMap([
+    { id: "a", title: "Medicina", depth: 0 }, { id: "b", title: "Fisiología", parent: "a", depth: 1 }, { id: "c", title: "Notas", kind: "database", depth: 0 },
+  ], new Map([["b", 3]]));
+  assert.equal(map, "- Medicina [a]\n  - Fisiología (3 open to-dos) [b]\n- Notas (database) [c]");
+  const many = [{ id: "top", title: "Todo", depth: 0 }, ...Array.from({ length: 300 }, (_, i) => ({ id: `p${i}`, title: `P${i}`, parent: "top", depth: 1 }))];
+  assert.equal(drawMap(many, new Map()), "- Todo (300 pages inside) [top]");
+});
+
+test("nothing is made twice in the same place", async () => {
+  const store = {
+    async rpc(name: string, args: any) {
+      if (name === "page_tree_as") return [{ id: ROOT, title: "Viaje a Lisboa", parent: args.p_root, depth: 0 }];
+      if (name === "tasks_open_as") return [{ id: OUTSIDE, text: "Comprar pan.", page: ROOT, pageTitle: "Tareas" }];
+      throw new Error(`unexpected ${name}`);
+    },
+  } as unknown as Store;
+  const page = await runTool("create_page", { title: "viaje a lisboa", parent: "top" }, agent(), run(), store);
+  assert.match(String((page.result as any).error), /already a page/);
+  const task = await runTool("add_task", { text: "comprar pan", page: ROOT }, agent(), run(), store);
+  assert.match(String((task.result as any).error), /already on .Tareas/);
 });

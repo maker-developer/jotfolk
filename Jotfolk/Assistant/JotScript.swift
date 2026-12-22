@@ -1,11 +1,23 @@
 #if DEBUG
 import Foundation
 import JotfolkCore
+import JotfolkData
 
 /// Jot working without the AI, to see its cursor at work: the same turns a model would send, run
 /// by the real tools on the sample pages. `-jotScript folder|read|write|ask|home` and `-openJot run`.
 enum JotScript {
     nonisolated(unsafe) private static var round = 0
+
+    /// Writes the app's own tools as the agents' server offers them (supabase/functions/agents/
+    /// appTools.ts), so they're described in one place: `-dumpAppTools`, then copy the file.
+    static func dumpAppTools() {
+        let wanted = ["create_task", "make_folder", "set_look", "set_favorite", "place_page", "duplicate_page", "list_library", "list_trash", "restore_page", "spread_late",
+                      "read_sheet", "make_spreadsheet", "write_cells", "add_chart", "create_database", "add_rows", "update_rows", "add_property", "rename_property", "set_view", "delete_rows"]
+        let own = ["open_place", "read_home", "change_home", "make_smart_folder", "remove_smart_folder", "publish_page", "read_comments", "add_comment"]
+        let all = (AssistantTools.declarations.arrayValue ?? []).filter { wanted.contains($0["name"]?.stringValue ?? "") } + JotAppTools.declarations.filter { own.contains($0["name"]?.stringValue ?? "") }
+        guard let data = try? JSONValue.array(all).data() else { return }
+        try? data.write(to: URL.documentsDirectory.appendingPathComponent("appTools.json"))
+    }
 
     nonisolated static var isOn: Bool { ProcessInfo.processInfo.arguments.contains("-jotScript") }
 

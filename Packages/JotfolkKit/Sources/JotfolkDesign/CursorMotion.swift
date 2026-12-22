@@ -23,6 +23,10 @@ public final class CursorMotion {
         public var isMoving = false
         /// It has somewhere to be. One with no place, or whose place has gone, isn't drawn.
         public var isSeen = false
+        /// How far down it presses, from 0 to 1.
+        public var press: CGFloat = 0
+        /// The ring its touch leaves, from 0 to 1 as it spreads; `nil` when there's none.
+        public var ring: CGFloat?
 
         public init(point: CGPoint = .zero, isSeen: Bool = false) {
             self.point = point
@@ -44,6 +48,7 @@ public final class CursorMotion {
     private var hasStarted = false
     /// How long its place has been out of sight.
     private var lost: CGFloat = 0
+    private var touched: Date?
     private var side: CGFloat = 1
 
     public init() {}
@@ -60,7 +65,24 @@ public final class CursorMotion {
         hasStarted = true
     }
 
+    /// Presses what's under its tip, as a finger does.
+    public func touch() { touched = .now }
+
+    /// How long a touch takes to go down.
+    public static let down: TimeInterval = 0.09
+
     public func step(to now: Date) -> Pose {
+        var pose = move(to: now)
+        if let touched {
+            let age = now.timeIntervalSince(touched)
+            pose.press = age < Self.down ? max(0, age / Self.down) : max(0, 1 - (age - Self.down) / 0.24)
+            pose.ring = (Self.down...0.62).contains(age) ? (age - Self.down) / 0.53 : nil
+            if age > 0.7 { self.touched = nil }
+        }
+        return pose
+    }
+
+    private func move(to now: Date) -> Pose {
         let passed = min(max(now.timeIntervalSince(last ?? now), 0), 1.0 / 20)
         last = now
         guard let target = aim() else {
@@ -147,7 +169,8 @@ extension View {
     public func posed(_ pose: CursorMotion.Pose, size: CGFloat, tip: CGPoint) -> some View {
         // Longer the way it goes, thinner across: the same amount of gum.
         let long = 1 + pose.stretch, thin = 1 / sqrt(max(long, 0.4))
-        return rotationEffect(-pose.heading)
+        return scaleEffect(1 - 0.2 * pose.press, anchor: UnitPoint(x: tip.x / 100, y: tip.y / 100))
+            .rotationEffect(-pose.heading)
             .scaleEffect(x: long, y: thin)
             .rotationEffect(pose.heading)
             .rotationEffect(pose.lean, anchor: UnitPoint(x: tip.x / 100, y: tip.y / 100))

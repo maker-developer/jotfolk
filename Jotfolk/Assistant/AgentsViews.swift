@@ -362,6 +362,7 @@ struct AgentDetailView: View {
 
     /// What the waiting run asks, when it's options to pick or a quiz to take.
     private var pendingRequest: AssistantRequest? {
+        if let latest, let asked = store.asked[latest.id] { return .permission(asked.request) }
         guard isWaiting, let latest, let step = steps[latest.id]?.last(where: { $0.kind == .question }) else { return nil }
         return AgentAsk.request(step)
     }
@@ -369,6 +370,17 @@ struct AgentDetailView: View {
     /// Sends the pick, the words written instead, or the quiz's results, as the answer.
     private func answer(_ request: AssistantRequest, with reply: AssistantModel.RequestReply) {
         guard let latest else { return }
+        if case .permission = request, let agent {
+            perform {
+                switch reply {
+                case .allow(let always): try await store.reply(true, always: always, to: latest.id, of: agent, on: appModel.stage)
+                case .typed(let text): try await store.reply(false, words: text, to: latest.id, of: agent, on: appModel.stage)
+                default: try await store.reply(false, to: latest.id, of: agent, on: appModel.stage)
+                }
+                await refresh()
+            }
+            return
+        }
         let words: String
         switch (request, reply) {
         case (_, .answer(.selected(let picked))): words = picked.joined(separator: "; ")
@@ -539,7 +551,7 @@ private struct AgentTurn: View {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     reply
                     if isOpen, let steps, !steps.isEmpty {
-                        StepTrail(steps: steps, freshAfter: freshAfter, isLive: run.status.isActive)
+                        StepTrail(steps: steps, freshAfter: freshAfter, isLive: run.status.isActive, color: agent.look.color)
                             .transition(AnyTransition.opacity.combined(with: .offset(y: -6)).jfMotion())
                     }
                     if !run.status.isActive {
@@ -590,6 +602,7 @@ private struct AgentTurn: View {
                 count: steps?.filter { $0.kind == .tool }.count ?? 0,
                 since: run.createdAt ?? .now,
                 isOpen: isOpen,
+                color: agent.look.color,
                 onToggle: onToggle
             )
         case .waiting:
@@ -633,12 +646,12 @@ private struct AgentTurn: View {
     /// The pages it made or changed, as small painted cards that bloom in one after another.
     @ViewBuilder
     private var made: some View {
-        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page", "create_agent", "message_agent"].contains($0.tool ?? "") }
+        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page", "create_agent", "message_agent", "create_task", "change_home", "make_folder", "make_smart_folder", "make_spreadsheet", "create_database"].contains($0.tool ?? "") }
         let isUndone = (steps ?? []).contains { $0.kind == .undone }
         if !cards.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(cards.prefix(6).enumerated()), id: \.element.id) { index, step in
-                    MadeCard(step: step, index: index, isUndone: isUndone, isFresh: isFresh)
+                    MadeCard(step: step, index: index, isUndone: isUndone, isFresh: isFresh, color: agent.look.color)
                 }
             }
         }
@@ -681,9 +694,13 @@ private struct MadeCard: View {
     let index: Int
     let isUndone: Bool
     let isFresh: Bool
+    let color: CursorColor
     @State private var shown: Bool
+    @Environment(AppModel.self) private var appModel
+    @Environment(\.modelContext) private var modelContext
 
-    init(step: AgentStep, index: Int, isUndone: Bool, isFresh: Bool) {
+    init(step: AgentStep, index: Int, isUndone: Bool, isFresh: Bool, color: CursorColor) {
+        self.color = color
         self.step = step
         self.index = index
         self.isUndone = isUndone
@@ -691,24 +708,37 @@ private struct MadeCard: View {
         _shown = State(initialValue: !isFresh)
     }
 
+    /// The page it's about, while it's there to open.
+    private var page: Page? {
+        guard !isUndone, step.tool != "trash_page", let id = step.place?.page, let page = PageRepository(context: modelContext).page(with: id), !page.isTrashed else { return nil }
+        return page
+    }
+
     var body: some View {
-        HStack(spacing: Theme.Space.s) {
-            if shown {
-                InkBadge(paint: paint, glyph: glyph, size: 30, variant: index, isFaded: isUndone, isFresh: isFresh)
-            } else {
-                Color.clear.frame(width: 30, height: 30)
+        let page = page
+        Button { if let page { appModel.open(page) } } label: {
+            HStack(spacing: Theme.Space.s + 2) {
+                GlyphIcon(glyph, size: 15)
+                    .foregroundStyle(isUndone ? Theme.graphite : color.deep)
+                    .frame(width: 32, height: 32)
+                    .background(isUndone ? Theme.ink.opacity(0.05) : color.body.opacity(0.17), in: .circle)
+                Text(verbatim: AgentText.tool(step))
+                    .font(.jfSecondary.weight(.medium))
+                    .foregroundStyle(isUndone ? Theme.graphite : Theme.ink)
+                    .strikethrough(isUndone, color: Theme.graphite)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if page != nil { GlyphIcon(.chevronRight, size: 13).foregroundStyle(Theme.graphite) }
             }
-            Text(verbatim: AgentText.tool(step))
-                .font(.jfSecondary.weight(.medium))
-                .foregroundStyle(isUndone ? Theme.graphite : Theme.ink)
-                .strikethrough(isUndone, color: Theme.graphite)
-                .lineLimit(2)
-            Spacer(minLength: 0)
+            .padding(.leading, 6)
+            .padding(.trailing, Theme.Space.m)
+            .padding(.vertical, 6)
+            .background(Theme.card, in: .rect(cornerRadius: 16, style: .continuous))
+            .contentShape(.rect(cornerRadius: 16))
         }
-        .padding(.leading, 4)
-        .padding(.trailing, Theme.Space.m)
-        .padding(.vertical, 4)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.card))
+        .buttonStyle(.pressableRow)
+        .disabled(page == nil)
         .opacity(shown ? 1 : 0)
         .offset(y: shown ? 0 : 10)
         .task {
@@ -718,20 +748,13 @@ private struct MadeCard: View {
         }
     }
 
-    private var paint: InkPaint {
-        switch step.tool ?? "" {
-        case "add_task", "update_task": .sage
-        case "create_page", "move_page": .sky
-        case "trash_page", "create_agent", "message_agent": .honey
-        default: .peach
-        }
-    }
-
     private var glyph: Glyph {
         switch step.tool ?? "" {
-        case "add_task": .listTodo
+        case "add_task", "create_task": .listTodo
         case "create_page": .filePlus
-        case "move_page": .folder
+        case "move_page", "make_folder", "make_smart_folder": .folder
+        case "change_home": .home
+        case "make_spreadsheet", "create_database": .filePlus
         case "trash_page": .trash
         case "create_agent": .users
         case "message_agent": .send
@@ -787,14 +810,13 @@ private struct LiveLine: View {
     let count: Int
     let since: Date
     let isOpen: Bool
+    let color: CursorColor
     let onToggle: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: onToggle) {
             HStack(spacing: Theme.Space.s) {
-                Circle().fill(Theme.graphite).frame(width: 6, height: 6)
-                    .foregroundStyle(Theme.ink2)
                 TimelineView(.animation(paused: reduceMotion)) { context in
                     let cycle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
                     let x = reduceMotion ? 0.5 : CGFloat(cycle) * 2.4 - 0.7
@@ -804,9 +826,9 @@ private struct LiveLine: View {
                         .foregroundStyle(LinearGradient(
                             stops: [
                                 .init(color: Theme.graphite, location: 0),
-                                .init(color: AssistantRing.paintColors[0], location: 0.38),
-                                .init(color: AssistantRing.paintColors[2], location: 0.5),
-                                .init(color: AssistantRing.paintColors[3], location: 0.62),
+                                .init(color: color.body, location: 0.42),
+                                .init(color: color.deep, location: 0.5),
+                                .init(color: color.body, location: 0.58),
                                 .init(color: Theme.graphite, location: 1),
                             ],
                             startPoint: UnitPoint(x: x - 0.6, y: 0.5),
@@ -843,12 +865,33 @@ private struct StepTrail: View {
     let steps: [AgentStep]
     let freshAfter: Int
     let isLive: Bool
+    let color: CursorColor
+
+    /// What it did, with the same thing done several times in a row said once.
+    private struct Line: Identifiable {
+        var step: AgentStep
+        var count = 1
+        var id: Int { step.id }
+    }
+
+    private var lines: [Line] {
+        let told: Set<String> = ["read_page", "search_pages", "project_tree", "web_search", "read_link"]
+        var lines: [Line] = []
+        for step in steps where step.kind == .tool || step.kind == .thinking || step.kind == .answer {
+            if let last = lines.last, step.kind == .tool, last.step.kind == .tool, last.step.tool == step.tool, !step.failed, !last.step.failed, told.contains(step.tool ?? "") {
+                lines[lines.count - 1] = Line(step: step, count: last.count + 1)
+            } else {
+                lines.append(Line(step: step))
+            }
+        }
+        return lines
+    }
 
     var body: some View {
-        let shown = steps.filter { $0.kind == .tool || $0.kind == .thinking || $0.kind == .answer }
+        let shown = lines
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(shown) { step in
-                TrailRow(step: step, isFresh: step.id > freshAfter, isCurrent: isLive && step.id == shown.last?.id)
+            ForEach(shown) { line in
+                TrailRow(step: line.step, count: line.count, color: color, isFresh: line.id > freshAfter, isCurrent: isLive && line.id == shown.last?.id)
                     .transition(.identity)
             }
             if isLive {
@@ -880,14 +923,18 @@ private struct NextStepHint: View {
 
 private struct TrailRow: View {
     let step: AgentStep
+    let count: Int
+    let color: CursorColor
     let isFresh: Bool
     let isCurrent: Bool
     @State private var isOpen = false
     @State private var arrived: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(step: AgentStep, isFresh: Bool, isCurrent: Bool) {
+    init(step: AgentStep, count: Int, color: CursorColor, isFresh: Bool, isCurrent: Bool) {
         self.step = step
+        self.count = count
+        self.color = color
         self.isFresh = isFresh
         self.isCurrent = isCurrent
         _arrived = State(initialValue: !isFresh)
@@ -899,14 +946,13 @@ private struct TrailRow: View {
                 ZStack {
                     if isCurrent {
                         Circle()
-                            .stroke(paint.rim.opacity(0.6), lineWidth: 1.5)
+                            .stroke(color.body.opacity(0.6), lineWidth: 1.5)
                             .frame(width: 20, height: 20)
                             .phaseAnimator([1, 1.55]) { ring, phase in
                                 ring.scaleEffect(phase).opacity(Double(1.6 - phase))
                             } animation: { _ in .easeOut(duration: 1.1) }
                     }
-                    InkBlob(variant: step.id % 3)
-                        .fill(paint.fill.opacity(step.kind == .thinking ? 0.3 : 0.65))
+                    Circle().fill(step.kind == .thinking ? Theme.ink.opacity(0.05) : color.body.opacity(0.17))
                     Group {
                         if isFresh, !reduceMotion {
                             InkGlyph(glyph, size: 10, weight: 1.9, delay: 0.15)
@@ -914,7 +960,7 @@ private struct TrailRow: View {
                             GlyphIcon(glyph, size: 10, weight: 1.9)
                         }
                     }
-                    .foregroundStyle(step.kind == .thinking ? Theme.graphite : paint.deep)
+                    .foregroundStyle(step.kind == .thinking ? Theme.graphite : color.deep)
                 }
                 .frame(width: 20, height: 20)
                 .scaleEffect(arrived ? 1 : 0.2)
@@ -960,22 +1006,13 @@ private struct TrailRow: View {
                 .foregroundStyle(Theme.ink2)
         } else {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: AgentText.tool(step))
+                Text(verbatim: count > 1 ? AgentText.several(step, count) : AgentText.tool(step))
                     .foregroundStyle(step.failed ? Theme.graphite : (isCurrent ? Theme.ink : Theme.ink2))
                     .strikethrough(step.failed, color: Theme.graphite)
                 if step.failed, let detail = step.detail {
                     Text(verbatim: detail).font(.jfLabel).foregroundStyle(Theme.graphite)
                 }
             }
-        }
-    }
-
-    private var paint: InkPaint {
-        switch step.tool ?? "" {
-        case "search_pages", "recent_pages", "read_page", "create_page", "project_tree", "move_page": .sky
-        case "open_tasks", "add_task", "complete_task", "update_task", "remember", "forget", "set_home_card", "clear_home_card": .sage
-        case "code", "list_agents", "create_agent", "message_agent", "check_agent": .honey
-        default: .peach
         }
     }
 
@@ -991,7 +1028,11 @@ private struct TrailRow: View {
         case "message_agent": return .send
         case "update_task": return .pencil
         case "trash_page": return .trash
-        case "set_home_card", "clear_home_card": return .home
+        case "set_home_card", "clear_home_card", "read_home", "change_home": return .home
+        case "create_task", "spread_late": return .listTodo
+        case "make_folder", "make_smart_folder", "set_look", "set_favorite", "place_page", "duplicate_page", "list_library", "list_trash", "restore_page": return .folder
+        case "read_comments", "add_comment": return .message
+        case "publish_page": return .globe
         case "read_page": return .fileText
         case "open_tasks", "add_task", "complete_task": return .listTodo
         case "create_page": return .filePlus
@@ -1006,7 +1047,7 @@ private struct TrailRow: View {
 
 private extension AgentStep {
     var changesPages: Bool {
-        kind == .tool && !failed && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "complete_task", "update_task", "move_page", "trash_page"].contains(tool ?? "")
+        kind == .tool && !failed && tool != "set_home_card" && AgentText.writes(tool)
     }
 }
 

@@ -522,7 +522,7 @@ public struct AssistantTools {
         }
         if let id = openPageID, let page = repository.page(with: id), !page.isTrashed {
             lines.append("")
-            lines.append("The person has this page open (\(page.uuid.uuidString) | \(path(of: page))):")
+            lines.append("The page they have open, or had last (WHERE THE PERSON IS NOW says which) (\(page.uuid.uuidString) | \(path(of: page))):")
             lines.append("Each block starts with its id in brackets, for edit_block, insert_blocks, delete_blocks and move_blocks.")
             lines.append(String(outline(of: page, withRefs: true).prefix(maxPageCharacters)))
             if let project = projectContextLine() { lines.append(project) }
@@ -599,12 +599,12 @@ public struct AssistantTools {
         ],
         [
             "name": "create_task",
-            "description": "Adds one to-do, optionally with a due day, a reminder time and a repeat. Without a page it goes to the open page, or to the person's weekly page. For something every day or every weekday, make one to-do with repeat, not one per day. A day that has passed is refused unless past is true.",
+            "description": "Adds one to-do, optionally with a due day, a reminder time and a repeat. Without a page it goes to “Tareas”, the person's list, which is right for anything loose: an errand, a call, an appointment. Give a page only when it's about that very thing and holds its to-dos, or when they say so. For something every day or every weekday, make one to-do with repeat, not one per day. A day that has passed is refused unless past is true.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "text": ["type": "string"],
-                    "page": ["type": "string", "description": "Optional page id."],
+                    "page": ["type": "string", "description": "Only when a page is about this very thing: its id. Omit it otherwise."],
                     "due": ["type": "string", "description": "Due day, yyyy-MM-dd."],
                     "reminder": ["type": "string", "description": "Reminder time on the due day, HH:mm (24-hour)."],
                     "minutes": ["type": "integer", "description": "How long it takes, 15 to 1440. Needs a reminder time."],
@@ -1028,12 +1028,11 @@ public struct AssistantTools {
 
     static let lengthNeedsTime = "How long it takes needs a time: give reminder too."
 
-    /// The page a new to-do goes to: the one named, else the open one, the weekly page or the one
-    /// for loose to-dos, whichever may be written in. `nil` when one has to be made.
+    /// The page a new to-do goes to: the one named, else the list of loose to-dos, as everywhere in
+    /// the app. Never the page that happens to be open. `nil` when the list has to be made.
     func taskPage(_ args: JSONValue) -> Page? {
         if let reference = args["page"]?.stringValue, !reference.isEmpty { return findPage(reference) }
-        if let open = openPage, canEdit(open) { return open }
-        if let week = repository.page(with: SampleContent.IDs.week), !week.isTrashed, canEdit(week) { return week }
+        if let projectPage, canEdit(projectPage) { return projectPage }
         return documentPages().first { $0.parent == nil && $0.title == Self.tasksPageTitle && canEdit($0) }
     }
 

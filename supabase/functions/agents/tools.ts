@@ -196,13 +196,15 @@ export function declarations(agent: Agent): unknown[] {
   if (agent.can_write) {
     tools.push(
       fn("create_page", "Makes a page with a title and content.", {
-        title: { type: "string" }, content, parent: { type: "string", description: "The id of the page it goes under. Optional." },
-      }, ["title"]),
+        title: { type: "string" }, content,
+        parent: { type: "string", description: "The id of the page or folder it goes under, from THEIR PAGES; \u201ctop\u201d only for something that starts a subject of its own." },
+        why_here: { type: "string", description: "In a few words, why the person would look for it there." },
+      }, ["title", "parent", "why_here"]),
       fn("append_to_page", "Adds content at the end of a page. For long work, call it once per part.", { page, content }, ["page", "content"]),
       fn("replace_page_content", "Writes a page's text anew: its text blocks are replaced by the content (pictures, files and drawings stay). Use it to rewrite or fix a page you read; it can be undone.", { page, content }, ["page", "content"]),
       fn("rename_page", "Gives a page another title.", { page, title: { type: "string" } }, ["page", "title"]),
-      fn("add_task", "Adds a to-do, with a due day if given. A to-do with a due day shows in the Calendar tab on that day: this is how to put something on the person's calendar. Without a page it goes to their \u201cTareas\u201d page (made the first time).", {
-        page: { type: "string", description: "The page's id, when the to-do belongs to one. Optional." },
+      fn("add_task", "Adds a to-do, with a due day if given. A to-do with a due day shows in the Calendar tab on that day: this is how to put something on the person's calendar. Without a page it goes to their \u201cTareas\u201d list, which is right for anything loose.", {
+        page: { type: "string", description: "Only when a page is about this very thing and holds its to-dos. Omit it otherwise." },
         text: { type: "string" }, due: { type: "string", description: "yyyy-MM-dd. Optional." },
       }, ["text"]),
       fn("complete_task", "Checks a to-do off (or opens it again with done false).", {
@@ -315,11 +317,13 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
     case "create_page": {
       const pageTitle = text(args.title, 200);
       if (!pageTitle) throw new Error("Give the page a title.");
-      let parent = args.parent == null || args.parent === "" ? null : pageID(args.parent);
+      let parent = args.parent == null || args.parent === "" || /^top/i.test(String(args.parent)) ? null : pageID(args.parent);
       if (agent.write_root) {
         parent = parent ?? agent.write_root;
         await mayWrite(parent, agent, store);
       }
+      const twin = await sameTitle(pageTitle, parent, agent, store);
+      if (twin) throw new Error(`There's already a page called \u201c${pageTitle}\u201d there (id ${twin}): add to it, or give this one a title that tells them apart.`);
       const blocks = markdownBlocks(content(args.content));
       const made = await store.rpc("page_create_as", { p_owner: owner, p_title: pageTitle, p_blocks: blocks, p_parent: parent });
       const user = (await store.recordUser("page", made.id)) ?? owner;
@@ -368,13 +372,15 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       const task = text(args.text, 2000);
       if (!task) throw new Error("Say what the to-do is.");
       const due = args.due == null || args.due === "" ? null : day(args.due);
+      const again = await sameTask(task, agent, store);
+      if (again) throw new Error(`That to-do is already on \u201c${title(again.pageTitle)}\u201d (id ${again.id}). Change it with update_task instead of adding it twice.`);
       const added = await store.rpc("page_append_as", { p_owner: owner, p_page: id, p_blocks: [taskBlock(task, due)] });
       const user = (await store.recordUser("page", id)) ?? owner;
       await store.addChange(run, { kind: "added_blocks", record_user: user, page: id, data: { blocks: added.blocks } });
       step.subject = task;
       // Put on a page the person named, it's worked on there; else, with a day, on the calendar.
       step.place = due && !args.page ? onDay(due, added.blocks[0]) : written(id, added.blocks);
-      return { ok: true, task: added.blocks[0], page: id, due };
+      return { ok: true, task: added.blocks[0], page: id, put_on: title(added.title), due };
     }
     case "complete_task": {
       const task = String(args.task ?? "").trim().toLowerCase();
@@ -628,6 +634,32 @@ function agentID(value: unknown): string {
   const id = String(value ?? "").trim().toLowerCase();
   if (!UUID.test(id)) throw new Error("That isn't an agent id. Use one from list_agents.");
   return id;
+}
+
+/// A page with that title in the same place, if there is one. Not finding out isn't a reason to
+/// stop the work.
+async function sameTitle(wanted: string, parent: string | null, agent: Agent, store: Store): Promise<string | null> {
+  try {
+    const near = await store.rpc("page_tree_as", { p_owner: agent.owner_id, p_root: parent, p_depth: 1 });
+    const found = (near as any[]).find((p) => (parent ? p.parent === parent : !p.parent) && fold(p.title) === fold(wanted));
+    return found?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/// An open to-do with the same words.
+async function sameTask(words: string, agent: Agent, store: Store): Promise<{ id: string; pageTitle: string } | null> {
+  try {
+    const open = await store.rpc("tasks_open_as", { p_owner: agent.owner_id, p_limit: 200 });
+    return (open as any[]).find((t) => fold(t.text) === fold(words)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function fold(value: unknown): string {
+  return String(value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[.!\u2026\s]+$/g, "").trim();
 }
 
 /// Where a to-do with no page goes: the agent's project, else the person's top-level

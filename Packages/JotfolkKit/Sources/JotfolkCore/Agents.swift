@@ -137,6 +137,10 @@ public struct AgentRun: Identifiable, Equatable, Sendable {
     public var finishedAt: Date?
     /// A run on its schedule that found nothing new: it stays out of the chat and sends no notice.
     public var quiet = false
+    /// The device the person wrote from with the app open, which carries out what's asked of the app.
+    public var device: String?
+    /// Set by the app while it carries out something for it: the server says it waits.
+    public var isWithApp = false
 
     /// A run on its schedule that brought something: the person is told.
     public var isNews: Bool { trigger == "schedule" && status == .done && !quiet }
@@ -149,7 +153,7 @@ public struct AgentRun: Identifiable, Equatable, Sendable {
         self.id = id
         self.agent = agent
         self.trigger = row["trigger"]?.stringValue ?? "manual"
-        self.request = row["request"]?.stringValue ?? ""
+        (self.request, self.device) = AgentApp.split(row["request"]?.stringValue ?? "")
         self.status = status
         self.steps = row["steps"]?.intValue ?? 0
         self.inputTokens = row["input_tokens"]?.intValue ?? 0
@@ -159,6 +163,43 @@ public struct AgentRun: Identifiable, Equatable, Sendable {
         self.createdAt = row["created_at"]?.stringValue.flatMap(SyncDates.date)
         self.finishedAt = row["finished_at"]?.stringValue.flatMap(SyncDates.date)
         self.quiet = row["quiet"]?.boolValue ?? false
+    }
+}
+
+/// What goes between an agent on the server and the app the person has open: where they are, sent
+/// with their words, and the calls the app carries out for it (supabase/functions/agents/app.ts).
+public enum AgentApp {
+    /// What's after it is the app's, not the person's: never shown.
+    public static let mark = "\u{27E6}app\u{27E7}"
+    /// What a request and an answer may measure on the server.
+    static let limit = 4000
+
+    /// The person's words with where they are; without it when both don't fit.
+    public static func request(_ words: String, device: String, place: String) -> String {
+        let said: JSONValue = ["device": .string(device), "where": .string(String(place.prefix(1200)))]
+        guard let data = try? said.data() else { return words }
+        let whole = words + "\n" + mark + String(decoding: data, as: UTF8.self)
+        return whole.count <= limit ? whole : words
+    }
+
+    public static func split(_ request: String) -> (words: String, device: String?) {
+        guard let at = request.range(of: mark, options: .backwards) else { return (request, nil) }
+        let words = request[..<at.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+        return (words, (try? JSONValue(data: Data(request[at.upperBound...].utf8)))?["device"]?.stringValue)
+    }
+
+    /// What came of a call, as the server takes it.
+    public static func answer(_ response: JSONValue) -> String {
+        let text = (try? response.data()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+        if text.count <= limit - 60 { return mark + text }
+        // Cut inside a string of its own, so it stays something that can be read.
+        var room = limit - 300
+        while room > 200 {
+            let cut: JSONValue = ["result": .string(String(text.prefix(room))), "note": "It was longer: this is the start. Ask for less at a time."]
+            if let data = try? cut.data(), data.count < limit - 60 { return mark + String(decoding: data, as: UTF8.self) }
+            room = room * 3 / 4
+        }
+        return mark + "{\"ok\":true}"
     }
 }
 
@@ -178,10 +219,30 @@ public struct AgentStep: Identifiable, Equatable, Sendable {
     public var failed: Bool
     /// Where in the app it worked; `nil` when nowhere, and on steps from before places.
     public var place: AgentPlace?
+    /// What a call to the app carries; `nil` on everything else.
+    public var args: JSONValue?
     public var createdAt: Date?
+
+    /// It's for the app to carry out.
+    public var isForApp: Bool { args != nil }
 
     public init?(row: JSONValue) {
         guard let id = row["id"]?.intValue, let kind = row["kind"]?.stringValue.flatMap(Kind.init(rawValue:)) else { return nil }
+        // What the app answered by itself isn't something the person said.
+        if kind == .answer, row["detail"]?.stringValue?.hasPrefix(AgentApp.mark) == true { return nil }
+        if kind == .question, let tool = row["tool"]?.stringValue, tool.hasPrefix("app.") {
+            // Something for the app to do: one more thing it did, not a question.
+            self.id = id
+            self.kind = .tool
+            self.tool = String(tool.dropFirst(4))
+            self.subject = row["subject"]?.stringValue
+            self.detail = nil
+            self.failed = false
+            self.place = nil
+            self.args = row["detail"]?.stringValue.flatMap { try? JSONValue(data: Data($0.utf8)) } ?? [:]
+            self.createdAt = row["created_at"]?.stringValue.flatMap(SyncDates.date)
+            return
+        }
         self.id = id
         self.kind = kind
         self.tool = row["tool"]?.stringValue

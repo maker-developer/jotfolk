@@ -31,6 +31,14 @@ enum Route: Hashable {
     case folder(UUID)
     case smart(UUID)
     case trash
+
+    /// The page or folder it shows.
+    var page: UUID? {
+        switch self {
+        case .page(let id), .folder(let id): id
+        default: nil
+        }
+    }
 }
 
 /// App-wide UI state shared by the sidebar, the tabs, the detail column and the menu commands.
@@ -94,7 +102,19 @@ final class AppModel {
     /// Home's widgets, for its screen and for Jot, who arranges them too.
     @ObservationIgnored private(set) lazy var home = HomeStore()
 
-    var tab: AppTab = .home
+    var tab: AppTab = .home {
+        didSet { if tab == .jot, oldValue != .jot { cameFrom = oldValue } }
+    }
+    /// The tab they were on before going to the thread, which is what they mean by "here".
+    private(set) var cameFrom: AppTab = .home
+    func path(of tab: AppTab) -> [Route] {
+        switch tab {
+        case .home: homePath
+        case .projects: projectsPath
+        case .calendar: calendarPath
+        default: []
+        }
+    }
     var homePath: [Route] = []
     var calendarPath: [Route] = []
     var projectsPath: [Route] = []

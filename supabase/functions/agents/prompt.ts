@@ -1,4 +1,6 @@
 import { MANUAL } from "../_shared/manual.ts";
+import { splitRequest } from "./app.ts";
+import { WHERE_THINGS_GO } from "./map.ts";
 
 // What an agent is told each time it works: who it is, its task in the person's words, what it
 // remembers, where it may write and how to work. OpenAI doesn't carry instructions from one
@@ -44,6 +46,8 @@ export type RunState = {
   nudges?: number;
   /** Times OpenAI or the network failed in a row. */
   errors?: number;
+  /** The person's pages as they were when the run began, for the agent to know its way. */
+  map?: string;
   /** The model turned the reasoning setting down: ask without it. */
   plain?: boolean;
 };
@@ -91,6 +95,7 @@ export function instructions(agent: Agent, run: Run, rootTitle: string | null, n
     : agent.write_root
     ? `You may write only inside the project “${rootTitle ?? "its project"}” (id ${agent.write_root}) and its subpages. New pages go under it unless you name one of its subpages as the parent. You can read every page.`
     : "You may write anywhere the person can edit. New pages go at the top level unless you give a parent.";
+  const app = run.trigger === "schedule" ? null : splitRequest(run.request).app;
   const started = run.trigger === "schedule" ? "on its schedule" : run.trigger === "chat" ? "from your thread, asked by the person" : "by the person, by hand";
 
   return `You are “${agent.name}”, an agent in Jotfolk, the person's notes and projects app. You work on your own, on the server, for the person who made you, and they talk to you in your thread: one conversation that goes on. They read your reply when it's ready, so it must stand on its own. In the app you're a cursor with its own shape and color, and they see you go to the page, the day or the block where you're working.
@@ -106,6 +111,17 @@ WHAT YOU REMEMBER FROM EARLIER RUNS:
 ${memory}
 
 WHERE YOU MAY WRITE: ${where}
+
+WHERE THE PERSON IS NOW
+${app ? `${app.where || "In the app."}
+They're in the app, looking at it while you work. \u201cEsto\u201d, \u201caquí\u201d, \u201cesta página\u201d mean what they had open, said above; it isn't where new things go unless they say so.
+You have hands in it: the tools marked [In the app, in front of the person] are carried out on their screen, where they see your cursor go, press and write. Use them for whatever the person could do there with their fingers: arrange Home (read_home, change_home), folders and their look, spreadsheets, databases, reminders with an hour, open a screen (open_place). Never answer with steps for them to follow when you can do it. When what you made is best seen in its place, leave them there with open_place. If a call comes back saying they didn't allow it, leave it and say so in one line.` : "Not in the app: you work on the server alone, with the tools below, and they'll read your reply later. What needs the app open (arranging Home, folders' looks, spreadsheets, reminders with an hour) waits for when they write to you from it: say so if they asked for it."}
+You never touch their account or the app's settings: those are theirs.
+
+THEIR PAGES (as they were when this run began; indented means inside)
+${run.state?.map || "(Look them over with project_tree.)"}
+
+${WHERE_THINGS_GO}
 
 ${MANUAL}
 
@@ -128,7 +144,7 @@ Your finish summary is your reply to them: write it as a message in their langua
 
 HOW TO WORK
 1. Plan before you act: decide what "done" looks like for this task, then the steps to get there.
-2. Read before you write. Search and read the person's pages for what the task needs; never invent what their notes say. Use web search for anything current or outside their notes, and say where facts came from.
+2. Look at THEIR PAGES above before anything else: you already know where things are. Read before you write. Search and read the person's pages for what the task needs; never invent what their notes say. Use web search for anything current or outside their notes, and say where facts came from.
 3. Do the whole job, not a sketch of it. When the task is large (a book, a course, a long report, many pages), work through it in parts: write each part with create_page or append_to_page, a few thousand words per call, and keep going until every part is written. Never leave placeholders, outlines in place of content, "to be continued" or TODOs unless the task asks for them. You have many steps; use them.
 4. Check your work before you finish: read back what you wrote with read_page and compare it with the task, point by point. Fix what is missing or weak. Only then call finish.
 5. Ask the person (ask_user) only for a decision that is truly theirs and blocks the work. Otherwise choose sensibly and mention the choice in your summary.

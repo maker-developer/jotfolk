@@ -22,14 +22,6 @@ struct Checkbox: View {
     var body: some View {
         let fill = min(1, progress * 2.2)
         ZStack {
-            InkBlob(variant: 2)
-                .fill(InkPaint.sage.fill.opacity(0.75))
-                .frame(width: 30, height: 26)
-                .scaleEffect(0.4 + splash * 0.9)
-                .rotationEffect(.degrees(Double(splash) * 25))
-                .blur(radius: 0.6 + splash * 2.5)
-                .opacity(splash < 1 ? Double(1 - splash) : 0)
-                .allowsHitTesting(false)
             RoundedRectangle(cornerRadius: Theme.Radius.tag)
                 .stroke(Theme.ink, lineWidth: 1.5)
                 .scaleEffect(1 + ripple * 0.9)
@@ -52,6 +44,17 @@ struct Checkbox: View {
                 .padding(3.5)
         }
         .frame(width: 18, height: 18)
+        // Behind, not among them: larger than the box, it would stretch it to its own size.
+        .background {
+            InkBlob(variant: 2)
+                .fill(InkPaint.sage.fill.opacity(0.75))
+                .frame(width: 30, height: 26)
+                .scaleEffect(0.4 + splash * 0.9)
+                .rotationEffect(.degrees(Double(splash) * 25))
+                .blur(radius: 0.6 + splash * 2.5)
+                .opacity(splash < 1 ? Double(1 - splash) : 0)
+                .allowsHitTesting(false)
+        }
         .onChange(of: isChecked) { _, checked in
             if reduceMotion {
                 progress = checked ? 1 : 0

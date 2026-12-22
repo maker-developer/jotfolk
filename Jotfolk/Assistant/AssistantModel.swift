@@ -1180,7 +1180,7 @@ final class AssistantModel {
                 if let stage {
                     let title = steps[index].flatMap { id in messages.first { $0.id == replyID }?.steps.first { $0.id == id }?.title }
                     let isWriting = AssistantTools.writingTools.contains(name)
-                    await stage.will(AgentStage.jot, tools.places(before: name, args), isWriting ? .moving : .reading, line: title, waits: isWriting)
+                    await stage.will(AgentStage.jot, tools.places(before: name, args), isWriting ? .moving : .reading, line: title, waits: isWriting, makes: AgentText.makes(name))
                     // Stopped on the way: the call still gets its result, so nothing is left hanging.
                     if Task.isCancelled {
                         turn.results[index] = Self.result(of: call, ["error": "The person stopped this."])
@@ -1296,6 +1296,7 @@ final class AssistantModel {
                 try Task.checkCancellation()
                 let tools = makeTools()
                 var system = Self.instructions + "\n\n" + tools.context()
+                if let app = stage?.app { system += "\n\nWHERE THE PERSON IS NOW\n" + AppSense.describe(app, tools.repository) }
                 if let brief {
                     system += "\n\nEarlier in this conversation (a brief; the older messages aren't shown):\n" + brief
                 }
@@ -1818,6 +1819,22 @@ final class AssistantModel {
     account and the app's settings (their profile, password, plan, theme, sounds, notices, \
     privacy and connections), and you can't empty the Trash or invite people to a page: say in \
     one line that it's theirs to do and where.
+
+    Where things go (a thing in the wrong place is worse than not done). Before you make or add \
+    anything, decide where the person would look for it later:
+    - They named a place: there, exactly. "Aquí", "esta página": what they have open, said in \
+    WHERE THE PERSON IS NOW. Otherwise what happens to be open is NOT where new things go.
+    - It belongs to a subject, project or folder they have: inside that one. Find it in the \
+    list of Pages by meaning, not only by the same words. If two could hold it, the narrower \
+    one; if you truly can't tell, ask with ask_choice, naming the two.
+    - It starts something of its own: a page at the top level, or a folder with its pages inside \
+    when it will have several. Never inside a page that is only recent or open.
+    - A page already covers it: add to that page; never a second one with the same purpose.
+    - To-dos: give a page only when it is about that very thing and already holds to-dos, or is \
+    that project's plan. An errand, a call, an appointment, anything loose goes with no page: it \
+    lands in "Tareas" and, with a due day, shows on the Calendar. Never in study notes, code, \
+    samples or the page that happens to be open. Look with list_tasks first: it may be there.
+    - Say in your reply where you put it, by the page's title.
 
     Next steps:
     - When you finish an answer, end it with one last line exactly like \

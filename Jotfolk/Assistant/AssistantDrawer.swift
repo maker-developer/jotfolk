@@ -35,7 +35,7 @@ struct AssistantDrawerHost<Content: View>: View {
                     .frame(maxHeight: .infinity)
                     // The list drifts in a little behind the chat, as if from under it.
                     .offset(x: reduceMotion ? 0 : -24 * (1 - progress))
-                    .opacity(0.4 + 0.6 * progress)
+                    .opacity(min(1, progress * 12) * (0.4 + 0.6 * progress))
                     .accessibilityHidden(!isOpen)
 
                 content

@@ -67,11 +67,13 @@ struct RootView: View {
         }
         .onAppear {
             appModel.usesTabs = usesTabs
+            AgentsStore.shared.stage = appModel.stage
             openPendingPage()
             #if DEBUG
             // For screenshots from the command line: `-openJot` opens Jot, `-openJot 1` also opens
             // its newest saved conversation.
             let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-dumpAppTools") { JotScript.dumpAppTools() }
             // Saves a web page the way save_link does and opens it: `-saveLink <url>`.
             if let index = arguments.firstIndex(of: "-saveLink"), index + 1 < arguments.count {
                 let address = arguments[index + 1]
@@ -108,6 +110,29 @@ struct RootView: View {
             if let index = arguments.firstIndex(of: "-openJot") {
                 let assistant = appModel.assistant
                 switch index + 1 < arguments.count ? arguments[index + 1] : "" {
+                case "hands":
+                    // An agent using the app, as the server would ask, on the sample pages.
+                    Task {
+                        await AgentsStore.shared.refresh()
+                        guard let agent = AgentsStore.shared.agents.first else { return }
+                        try? await Task.sleep(for: .seconds(1))
+                        let run = UUID(), stage = appModel.stage
+                        @MainActor func ask(_ id: Int, _ tool: String, _ args: JSONValue) async -> JSONValue {
+                            guard let detail = try? args.data(), let step = AgentStep(row: ["id": .number(Double(id)), "kind": "question", "tool": .string("app." + tool), "subject": args["title"] ?? args["text"] ?? .null,
+                                                                                            "detail": .string(String(decoding: detail, as: UTF8.self))]) else { return .null }
+                            stage.say(agent.id, AgentText.line(step) ?? "")
+                            guard case .answer(let said) = await AgentHands.shared.perform(step, of: agent, run: run, granted: true, stage: stage) else { return "asks" }
+                            print("HANDS \(tool) \(String(String(decoding: (try? said.data()) ?? Data(), as: UTF8.self).prefix(300)))")
+                            return said
+                        }
+                        print("HANDS where: " + AppSense.describe(appModel, PageRepository(context: modelContext)))
+                        stage.begin(agent.id, name: agent.name, look: agent.look, line: "")
+                        let folder = await ask(1, "make_folder", ["title": "Viaje a Lisboa", "color": "sea"])
+                        _ = await ask(2, "create_database", ["title": "Sitios", "parent": folder["page_id"] ?? folder["created_page_id"] ?? .null, "properties": [["name": "Barrio", "type": "text"]], "rows": [["title": "Torre de Belém"], ["title": "Alfama"]]])
+                        _ = await ask(3, "create_task", ["text": "Reservar el hotel", "due": .string(DueDay.today().adding(days: 2).string)])
+                        _ = await ask(4, "change_home", ["action": "add", "kind": "countdown", "size": "small", "color": "sea", "title": "Lisboa", "day": .string(DueDay.today().adding(days: 40).string)])
+                        stage.end(agent.id, .done, "Todo listo para Lisboa", stays: true)
+                    }
                 case "agent":
                     // An agent at work whose steps don't say where: it has no spot to stand on.
                     Task {

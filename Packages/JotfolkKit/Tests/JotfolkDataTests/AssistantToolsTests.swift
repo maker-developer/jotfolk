@@ -60,9 +60,10 @@ struct AssistantToolsTests {
         #expect(tasks == ["Atrasada", "Hoy"])
     }
 
-    @Test func createTaskGoesToTheOpenPageWithItsReminder() {
+    @Test func createTaskGoesToThePageNamedWithItsReminder() {
         let page = repository.createPage(title: "Bioquímica")
         let outcome = tools(open: page).run("create_task", [
+            "page": .string(page.uuid.uuidString),
             "text": "Repasar Krebs", "due": "2026-12-17", "reminder": "09:00", "repeat": "weekly",
         ])
         let block = page.orderedBlocks.last
@@ -73,6 +74,16 @@ struct AssistantToolsTests {
         #expect(block?.repeatRule == .weekly(weekday: 5))
         #expect(outcome.change?.kind == .addedTask)
         #expect(outcome.change?.createdBlockIDs == [block!.uuid])
+    }
+
+    /// Loose to-dos go to their list, never to whatever page is open.
+    @Test func aLooseTaskIgnoresTheOpenPage() throws {
+        let notes = repository.createPage(title: "Apuntes de Fisiología")
+        let outcome = tools(open: notes).run("create_task", ["text": "Comprar pan"])
+        #expect(notes.orderedBlocks.isEmpty)
+        #expect(outcome.change?.pageTitle == "Tareas")
+        let again = tools(open: notes).run("create_task", ["text": "Llamar al banco"])
+        #expect(again.change?.pageID == outcome.change?.pageID)
     }
 
     @Test func createTaskWithoutAPageMakesATasksPageThatUndoRemoves() throws {

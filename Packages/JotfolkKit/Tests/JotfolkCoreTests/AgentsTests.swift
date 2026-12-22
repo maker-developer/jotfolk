@@ -84,6 +84,43 @@ struct AgentsTests {
         #expect(asked.contains("id=gt.7"))
     }
 
+    /// Where the person is travels with their words and is never shown as theirs.
+    @Test func whatTheAppSaysStaysApart() throws {
+        let sent = AgentApp.request("Pon esto en Inicio", device: "phone-1", place: "On the page “Viaje” [\"x\"], at the top level.")
+        #expect(sent.count <= 4000)
+        let row: JSONValue = ["id": .string(UUID().uuidString), "agent_id": .string(UUID().uuidString), "trigger": "chat", "status": "running", "request": .string(sent)]
+        let run = try #require(AgentRun(row: row))
+        #expect(run.request == "Pon esto en Inicio")
+        #expect(run.device == "phone-1")
+        // Words that fill the message go alone, whole.
+        let long = String(repeating: "a", count: 3990)
+        #expect(AgentApp.request(long, device: "phone-1", place: "Home") == long)
+        #expect(AgentApp.split("Hola").device == nil)
+    }
+
+    @Test func aCallToTheAppIsWorkAndItsAnswerIsNotShown() throws {
+        let steps = try AgentsAPI.steps(from: Data("""
+        [{"id":1,"kind":"question","tool":"app.make_folder","subject":"Viaje","detail":"{\\"title\\":\\"Viaje\\"}"},
+         {"id":2,"kind":"answer","detail":"\(AgentApp.mark){\\"ok\\":true}"},
+         {"id":3,"kind":"question","tool":"ask_choice","subject":"¿Cuál?","detail":"{}"},
+         {"id":4,"kind":"answer","detail":"La primera"}]
+        """.utf8))
+        #expect(steps.map(\.id) == [1, 3, 4])
+        #expect(steps[0].kind == .tool && steps[0].tool == "make_folder" && steps[0].isForApp)
+        #expect(steps[0].args?["title"]?.stringValue == "Viaje")
+        #expect(steps[1].kind == .question && !steps[1].isForApp)
+    }
+
+    /// The server keeps 4000 characters of an answer: a longer one still has to be read.
+    @Test func aLongAnswerIsCutWhereItCanStillBeRead() throws {
+        let long: JSONValue = ["rows": .array((0..<400).map { .string("Fila «\($0)» \"con comillas\"\n") })]
+        let answer = AgentApp.answer(long)
+        #expect(answer.count <= 4000)
+        let read = try JSONValue(data: Data(answer.dropFirst(AgentApp.mark.count).utf8))
+        #expect(read["result"]?.stringValue?.isEmpty == false)
+        #expect(AgentApp.answer(["ok": true]) == AgentApp.mark + "{\"ok\":true}")
+    }
+
     /// A server from before refuses the whole request for one column it doesn't give.
     @Test func leavesOutWhatAnOlderServerLacks() throws {
         let id = UUID()

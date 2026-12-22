@@ -1,6 +1,304 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Arranging your Home…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenando tu Inicio…"
+          }
+        }
+      }
+    },
+    "Making “%@”…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creando «%@»…"
+          }
+        }
+      }
+    },
+    "Putting your pages in order…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenando tus páginas…"
+          }
+        }
+      }
+    },
+    "Working on a table…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabajando en una tabla…"
+          }
+        }
+      }
+    },
+    "Finding room for what's overdue…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando hueco a lo atrasado…"
+          }
+        }
+      }
+    },
+    "Taking you there…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llevándote allí…"
+          }
+        }
+      }
+    },
+    "Publishing a page…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicando una página…"
+          }
+        }
+      }
+    },
+    "Looking at the comments…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando los comentarios…"
+          }
+        }
+      }
+    },
+    "Looked at your Home": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miré tu Inicio"
+          }
+        }
+      }
+    },
+    "Arranged your Home": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordené tu Inicio"
+          }
+        }
+      }
+    },
+    "Gave a page a new look": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambié el aspecto de una página"
+          }
+        }
+      }
+    },
+    "Put your pages in order": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordené tus páginas"
+          }
+        }
+      }
+    },
+    "Read a spreadsheet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leí una hoja de cálculo"
+          }
+        }
+      }
+    },
+    "Worked on a spreadsheet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabajé en una hoja de cálculo"
+          }
+        }
+      }
+    },
+    "Worked on a database": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabajé en una base de datos"
+          }
+        }
+      }
+    },
+    "Gave what was overdue a new day": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di un nuevo día a lo atrasado"
+          }
+        }
+      }
+    },
+    "Took you there": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te llevé allí"
+          }
+        }
+      }
+    },
+    "Published a page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publiqué una página"
+          }
+        }
+      }
+    },
+    "Read the comments": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leí los comentarios"
+          }
+        }
+      }
+    },
+    "Left a comment": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejé un comentario"
+          }
+        }
+      }
+    },
+    "Worked on it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabajé en ello"
+          }
+        }
+      }
+    },
+    "Read %lld pages": {
+      "localizations": {
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Leí %lld página"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Leí %lld páginas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Searched your notes %lld times": {
+      "localizations": {
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Busqué %lld vez en tus notas"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Busqué %lld veces en tus notas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Searched the web %lld times": {
+      "localizations": {
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Busqué %lld vez en la web"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Busqué %lld veces en la web"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Read %lld web pages": {
+      "localizations": {
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Leí %lld página web"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Leí %lld páginas web"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Anyone with the link will be able to read it.": {
       "localizations": {
         "es": {

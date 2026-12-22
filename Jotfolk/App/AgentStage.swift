@@ -126,7 +126,8 @@ final class AgentStage {
     }
 
     private enum Act {
-        case go([AgentPlace], CursorMood, String?)
+        /// `makes`: it's going to make something, as the + does.
+        case go([AgentPlace], CursorMood, String?, makes: Bool = false)
         case write([UUID], in: UUID)
         case end(Strip.State, String, stays: Bool)
     }
@@ -162,6 +163,9 @@ final class AgentStage {
         return app.usesTabs ? app.tab == .jot && app.jotPath.isEmpty : app.isAssistantPresented
     }
 
+    /// Whether the strip has a place: on the phone any thread has its field there.
+    func showsStrip(of id: UUID) -> Bool { !(app?.usesTabs == false ? showsThread(of: id) : showsThread) }
+
     /// Whose thread it is: an agent never stands in another's.
     private func showsThread(of id: UUID) -> Bool {
         showsThread && (app?.openAgentID ?? Self.jot) == id
@@ -174,14 +178,14 @@ final class AgentStage {
     // MARK: Called by who does the work
 
     /// Someone starts on something.
-    func begin(_ id: UUID, name: String, look: CursorLook, line: String) {
+    func begin(_ id: UUID, name: String, look: CursorLook, line: String, follows: Bool = true) {
         let actor = actor(id) ?? {
             let new = AgentActor(id: id, name: name, look: look)
             actors.append(new)
             return new
         }()
         queues[id] = []
-        isFollowing = true
+        isFollowing = follows
         opened = []
         stripFading?.cancel()
         actor.mood = .thinking
@@ -202,13 +206,13 @@ final class AgentStage {
 
     /// It's about to act there. A change waits for it to be there, so what's seen is what happens;
     /// with more to do behind, or nobody looking, the work doesn't wait.
-    func will(_ id: UUID, _ places: [AgentPlace], _ mood: CursorMood, line: String?, waits: Bool) async {
+    func will(_ id: UUID, _ places: [AgentPlace], _ mood: CursorMood, line: String?, waits: Bool, makes: Bool = false) async {
         guard actor(id) != nil, !places.isEmpty else { return }
         let isFree = queues[id]?.isEmpty ?? true
-        add(id, .go(places, mood, line))
+        add(id, .go(places, mood, line, makes: makes))
         guard waits, isFree, isInFront, !isStill else { return }
         // Bounded: the work never hangs on a movement.
-        for _ in 0..<56 {
+        for _ in 0..<(makes ? 104 : 72) {
             guard !Task.isCancelled, !(queues[id]?.isEmpty ?? true) || runners[id] != nil else { return }
             try? await Task.sleep(for: .milliseconds(25))
         }
@@ -217,7 +221,9 @@ final class AgentStage {
     /// It acted: where, and which blocks have new words.
     func did(_ id: UUID, _ places: [AgentPlace], written: [UUID], page: UUID?, _ mood: CursorMood) {
         guard actor(id) != nil else { return }
-        if !written.isEmpty, let page {
+        // A to-do put on a day is seen on that day, not in the page that keeps it.
+        let isOnDay = if case .task = places.first { true } else { false }
+        if !isOnDay, !written.isEmpty, let page {
             // Only when it will be seen being written; else the words are simply there.
             if isInFront, !isStill, isFollowing || isShown(page) {
                 hide(written, in: page)
@@ -324,7 +330,7 @@ final class AgentStage {
         let haste = 1 + 0.35 * CGFloat(min(queues[id]?.count ?? 0, 5))
         actor.motion.haste = haste
         switch act {
-        case .go(let places, let mood, let line):
+        case .go(let places, let mood, let line, let makes):
             if let line { say(line, by: actor) }
             for place in places.prefix(4) {
                 await show(place, actor)
@@ -334,6 +340,13 @@ final class AgentStage {
                 guard !Task.isCancelled else { return }
                 actor.mood = mood
                 if mood == .reading, case .page(let page) = place { await skim(page, actor, haste) }
+                if mood != .reading, isTouched(place), haste < 1.6 { await touch(actor) }
+            }
+            if makes, isFollowing, haste < 1.6, let app, app.usesTabs, let plus = tabSpot(.create) {
+                actor.motion.aim = { plus }
+                await arrive(actor, within: 0.6)
+                guard !Task.isCancelled else { return }
+                await touch(actor)
             }
         case .write(let blocks, let page):
             await write(blocks, in: page, actor, haste)
@@ -354,6 +367,35 @@ final class AgentStage {
     }
 
     // MARK: Going there
+
+    /// What's pressed when it's used; a page or a block is written on, not pressed.
+    private func isTouched(_ place: AgentPlace) -> Bool {
+        switch place {
+        case .task, .row, .day, .folder: anchors.frame(place) != nil
+        default: false
+        }
+    }
+
+    /// Presses what it's on, and what it presses answers after.
+    private func touch(_ actor: AgentActor) async {
+        guard !isStill else { return }
+        actor.motion.touch()
+        try? await Task.sleep(for: .seconds(CursorMotion.down))
+        if isFollowing, isInFront { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.7) }
+        try? await Task.sleep(for: .milliseconds(50))
+    }
+
+    /// What it has its hands on, softly lit: a line, a row, a day, a folder.
+    func lit(_ actor: AgentActor) -> CGRect? {
+        guard let place = actor.place, actor.mood == .reading || actor.mood == .writing || actor.mood == .moving, actor.motion.distance < 90 else { return nil }
+        switch place {
+        case .block, .row, .task, .day, .folder:
+            guard let frame = anchors.frame(place), frame.height < 420, bounds.insetBy(dx: 0, dy: 60).intersects(frame) else { return nil }
+            return frame.insetBy(dx: -6, dy: -4).intersection(bounds.insetBy(dx: 6, dy: 0))
+        default:
+            return nil
+        }
+    }
 
     /// Its tip goes to a place, and stays on it however the page moves.
     private func stand(_ actor: AgentActor, at place: AgentPlace) {
@@ -414,9 +456,8 @@ final class AgentStage {
         case .chat, .web: return
         case .page(let id), .block(_, let id), .end(let id), .row(_, let id):
             if !isShown(id) {
-                await press(.projects, actor)
                 opened.insert(id)
-                if app.usesTabs { app.projectsPath = [.page(id)] } else { app.selection = .page(id) }
+                guard await walk(to: id, .page(id), actor) else { return }
                 await wait { self.isShown(id) }
                 // The page arrives before it's touched.
                 try? await Task.sleep(for: .milliseconds(180))
@@ -424,8 +465,7 @@ final class AgentStage {
             if case .block(let block, _) = place { await bring(block, of: id) }
         case .folder(let id):
             guard anchors.frame(place) == nil else { return }
-            await press(.projects, actor)
-            if app.usesTabs { app.projectsPath = [.folder(id)] } else { app.selection = .folder(id) }
+            guard await walk(to: id, .folder(id), actor) else { return }
             await wait { self.anchors.frame(place) != nil }
         case .day(let day), .task(_, let day):
             if anchors.frame(.calendar) == nil {
@@ -456,6 +496,54 @@ final class AgentStage {
         }
     }
 
+    /// Goes in as a hand would: the tab, the folder and the page inside it, pressing each one that's
+    /// in sight; what isn't, it opens directly. False when there's nothing to open.
+    private func walk(to id: UUID, _ target: Route, _ actor: AgentActor) async -> Bool {
+        guard let app, let space = AccountSpaces.shared.current else { return false }
+        let repository = PageRepository(context: space.container.mainContext)
+        // Made on the server a moment ago, it may still be on its way here.
+        if repository.page(with: id) == nil { await space.sync.refresh() }
+        guard let page = repository.page(with: id), !page.isTrashed, !Task.isCancelled else { return false }
+        guard app.usesTabs else {
+            if anchors.frame(.folder(id)).map(bounds.contains) == true {
+                stand(actor, at: .folder(id))
+                await arrive(actor, within: 0.6)
+                await touch(actor)
+            }
+            app.selection = page.isFolder && target == .folder(id) ? .folder(id) : .page(id)
+            return true
+        }
+        await press(.projects, actor)
+        guard !Task.isCancelled else { return false }
+        let way = page.ancestors.map { $0.isFolder ? Route.folder($0.uuid) : .page($0.uuid) } + [target]
+        var path = app.projectsPath, left = way[...]
+        if let last = path.last, let at = way.firstIndex(of: last) {
+            left = way[(at + 1)...]
+        } else if !path.isEmpty {
+            path = []
+            app.projectsPath = []
+            try? await Task.sleep(for: .milliseconds(320))
+        }
+        for route in left {
+            guard let next = route.page else { break }
+            let isHurried = isStill || actor.motion.haste > 1.6
+            func inSight() -> Bool { anchors.frame(.folder(next)).map { bounds.insetBy(dx: 0, dy: 100).contains(CGPoint(x: $0.midX, y: $0.midY)) } ?? false }
+            if !isHurried { for _ in 0..<14 where !inSight() && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(25)) } }
+            guard !isHurried, inSight(), !Task.isCancelled, isFollowing else {
+                app.projectsPath = path + left.suffix(from: left.firstIndex(of: route)!)
+                return !Task.isCancelled
+            }
+            stand(actor, at: .folder(next))
+            actor.mood = .moving
+            await arrive(actor, within: 0.6)
+            await touch(actor)
+            guard !Task.isCancelled, isFollowing else { return false }
+            path.append(route)
+            app.projectsPath = path
+        }
+        return true
+    }
+
     private func wait(until isThere: @escaping () -> Bool) async {
         for _ in 0..<45 where !isThere() && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(25)) }
     }
@@ -470,12 +558,12 @@ final class AgentStage {
         actor.motion.aim = { spot }
         await arrive(actor, within: 0.55)
         guard !Task.isCancelled else { return }
+        await touch(actor)
         app.tab = tab
-        try? await Task.sleep(for: .milliseconds(90))
     }
 
     private func tabSpot(_ tab: AppTab) -> CGPoint? {
-        let order: [AppTab] = [.home, .projects, .calendar, .jot]
+        let order: [AppTab] = [.home, .projects, .calendar, .jot, .create]
         guard let place = order.firstIndex(of: tab), let window = anchors.window else { return nil }
         func bar(in view: UIView) -> UITabBar? {
             if let bar = view as? UITabBar { return bar }
@@ -495,7 +583,7 @@ final class AgentStage {
             if let last = spots.last, abs(last.x - frame.midX) < 20 { continue }
             spots.append(CGPoint(x: frame.midX, y: frame.midY))
         }
-        return spots.count >= order.count ? spots[place] : nil
+        return spots.count > place ? spots[place] : nil
     }
 
     // MARK: Reading and writing
@@ -619,7 +707,7 @@ struct AgentStageLayer: View {
 
     var body: some View {
         ZStack {
-            ForEach(stage.actors) { actor in if actor.isOut { ActorView(actor: actor, others: stage.actors.count { $0.isOut } > 1) } }
+            ForEach(stage.actors) { actor in if actor.isOut { ActorView(actor: actor, stage: stage, others: stage.actors.count { $0.isOut } > 1) } }
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
@@ -629,6 +717,7 @@ struct AgentStageLayer: View {
 
 private struct ActorView: View {
     let actor: AgentActor
+    let stage: AgentStage
     /// With more than one out, each says its name.
     let others: Bool
     @State private var lids: CGFloat = 1
@@ -640,6 +729,19 @@ private struct ActorView: View {
         TimelineView(.animation) { context in
             let pose = actor.motion.step(to: context.date), tip = actor.look.shape.tip
             ZStack(alignment: .topLeading) {
+                if pose.isSeen, let lit = stage.lit(actor) {
+                    RoundedRectangle(cornerRadius: min(lit.height / 2, 14), style: .continuous)
+                        .fill(actor.look.color.body.opacity(0.13))
+                        .frame(width: lit.width, height: lit.height)
+                        .offset(x: lit.minX, y: lit.minY)
+                        .transition(.opacity)
+                }
+                if let ring = pose.ring, !reduceMotion {
+                    let side = 14 + 44 * (1 - pow(1 - ring, 3))
+                    Circle().strokeBorder(actor.look.color.body.opacity(0.7 * (1 - ring)), lineWidth: 3 * (1 - ring) + 0.6)
+                        .frame(width: side, height: side)
+                        .offset(x: pose.point.x - side / 2, y: pose.point.y - side / 2)
+                }
                 AgentCursor(actor.look, mood: actor.mood, size: Self.size, gaze: pose.gaze, lids: lids)
                     .animation(.spring(duration: 0.34, bounce: 0.3), value: actor.mood)
                     .posed(reduceMotion ? CursorMotion.Pose(point: pose.point, isSeen: pose.isSeen) : pose, size: Self.size, tip: tip)
@@ -681,7 +783,7 @@ struct AgentStrip: View {
     @Environment(AppModel.self) private var appModel
 
     var body: some View {
-        if let strip = stage.strip, !stage.showsThread, let actor = stage.actors.first(where: { $0.id == strip.agent }) {
+        if let strip = stage.strip, stage.showsStrip(of: strip.agent), let actor = stage.actors.first(where: { $0.id == strip.agent }) {
             HStack(spacing: 10) {
                 Button { open(strip) } label: {
                     HStack(spacing: 10) {

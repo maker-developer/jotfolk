@@ -121,14 +121,14 @@ enum JotAppTools {
     }
 
     @MainActor
-    static func perform(_ name: String, _ args: JSONValue, stage: AgentStage?, repository: PageRepository) async -> JSONValue {
+    static func perform(_ name: String, _ args: JSONValue, stage: AgentStage?, repository: PageRepository, by actor: UUID = AgentStage.jot) async -> JSONValue {
         if AgentsStore.shared.agents.isEmpty, name.hasSuffix("_agent") || args["place"]?.stringValue == "agent" { await AgentsStore.shared.refresh() }
         do {
             switch name {
-            case open: return try await go(args, stage, repository)
+            case open: return try await go(args, stage, repository, actor)
             case "read_home": return home(try app(stage), repository)
-            case "change_home": return try await changeHome(args, stage, repository)
-            case "make_smart_folder": return try await makeSmartFolder(args, stage, repository)
+            case "change_home": return try await changeHome(args, stage, repository, actor)
+            case "make_smart_folder": return try await makeSmartFolder(args, stage, repository, actor)
             case "remove_smart_folder":
                 let folder = try smartFolder(args["folder"]?.stringValue)
                 withAnimation(Theme.Motion.lively) { LibraryStore.shared.kept.saved.removeAll { $0.id == folder.id } }
@@ -162,7 +162,7 @@ enum JotAppTools {
     }
 
     @MainActor
-    private static func go(_ args: JSONValue, _ stage: AgentStage?, _ repository: PageRepository) async throws -> JSONValue {
+    private static func go(_ args: JSONValue, _ stage: AgentStage?, _ repository: PageRepository, _ actor: UUID) async throws -> JSONValue {
         let app = try app(stage)
         guard let stage else { throw Refusal("The app isn't in front now.") }
         let place: AgentPlace
@@ -174,12 +174,12 @@ enum JotAppTools {
             if let mode = args["view"]?.stringValue.flatMap(CalendarMode.init(rawValue:)) { app.calendar.see(mode) }
             place = args["day"]?.stringValue.flatMap(DueDay.init(string:)).map(AgentPlace.day) ?? .calendar
         case "trash":
-            await stage.take(AgentStage.jot, to: .projects)
+            await stage.take(actor, to: .projects)
             app.go(to: .trash)
             return ["ok": true, "opened": "trash"]
         case "smart_folder":
             let folder = try smartFolder(args["page"]?.stringValue)
-            await stage.take(AgentStage.jot, to: .projects)
+            await stage.take(actor, to: .projects)
             app.go(to: .smart(folder.id))
             return ["ok": true, "opened": .string(folder.name)]
         case "agent":
@@ -191,7 +191,7 @@ enum JotAppTools {
             title = page.displayTitle
             place = kind == "folder" || page.isFolder ? .folder(page.uuid) : .page(page.uuid)
         }
-        await stage.take(AgentStage.jot, to: place)
+        await stage.take(actor, to: place)
         return ["ok": true, "opened": .string(title.isEmpty ? args["place"]?.stringValue ?? "" : title)]
     }
 
@@ -218,7 +218,7 @@ enum JotAppTools {
     }
 
     @MainActor
-    private static func changeHome(_ args: JSONValue, _ stage: AgentStage?, _ repository: PageRepository) async throws -> JSONValue {
+    private static func changeHome(_ args: JSONValue, _ stage: AgentStage?, _ repository: PageRepository, _ actor: UUID) async throws -> JSONValue {
         let app = try app(stage), store = app.home, before = store.board
         let action = args["action"]?.stringValue ?? ""
 
@@ -295,7 +295,7 @@ enum JotAppTools {
             throw Refusal("Unknown action.")
         }
         // It goes to Home first, so it's seen changing.
-        await stage?.will(AgentStage.jot, [.home], .writing, line: nil, waits: true)
+        await stage?.will(actor, [.home], .writing, line: nil, waits: true)
         withAnimation(Theme.Motion.lively) { store.board = board }
         store.offer("Home changed") { [weak store] in store?.board = before }
         return home(app, repository)
@@ -304,7 +304,7 @@ enum JotAppTools {
     // MARK: Projects
 
     @MainActor
-    private static func makeSmartFolder(_ args: JSONValue, _ stage: AgentStage?, _ repository: PageRepository) async throws -> JSONValue {
+    private static func makeSmartFolder(_ args: JSONValue, _ stage: AgentStage?, _ repository: PageRepository, _ actor: UUID) async throws -> JSONValue {
         let name = (args["title"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw Refusal("It needs a name.") }
         var place: UUID?
@@ -318,7 +318,7 @@ enum JotAppTools {
         let sign = LibraryFilter.allCases.first(where: filters.contains)?.glyph.rawValue ?? Glyph.searchSoft.rawValue
         let paint = Gouache(named: args["color"]?.stringValue) ?? Gouache.born.randomElement() ?? .sky
         let folder = SavedFolder(name: String(name.prefix(80)), icon: PageMark(sign: sign, paint: paint.rawValue, isFolder: true).icon, query: query)
-        await stage?.will(AgentStage.jot, [.projects], .writing, line: nil, waits: true)
+        await stage?.will(actor, [.projects], .writing, line: nil, waits: true)
         withAnimation(Theme.Motion.lively) { LibraryStore.shared.kept.saved.append(folder) }
         return ["ok": true, "id": .string(folder.id.uuidString), "title": .string(folder.name)]
     }

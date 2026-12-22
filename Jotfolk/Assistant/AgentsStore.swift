@@ -3,6 +3,8 @@ import Observation
 import UserNotifications
 import JotfolkCore
 import JotfolkDesign
+import JotfolkData
+import SwiftData
 
 /// The person's agents, as the server keeps them, and what the app asks of them: make and
 /// change one, start a run, stop it, answer its question, undo what it did. The work itself
@@ -20,7 +22,13 @@ final class AgentsStore {
     private(set) var isLoaded = false
     /// The runs whose agent is led over the app, by the run.
     @ObservationIgnored private var leading: [UUID: (agent: UUID, task: Task<Void, Never>)] = [:]
-    @ObservationIgnored private weak var stage: AgentStage?
+    /// Where the agents are seen over the app; set when a window opens.
+    @ObservationIgnored weak var stage: AgentStage?
+    /// What a run wants to do in the app and has to be allowed first, by the run.
+    private(set) var asked: [UUID: (step: AgentStep, request: AssistantPermissionRequest)] = [:]
+    /// Runs waiting for the person, as opposed to those waiting a moment for the app.
+    @ObservationIgnored private var asking: Set<UUID> = []
+    @ObservationIgnored private var resumed: Set<UUID> = []
     /// Whether the server gives what came later: asked for until it says no.
     @ObservationIgnored private var givesQuiet = true
     @ObservationIgnored private var givesPlaces = true
@@ -35,6 +43,7 @@ final class AgentsStore {
         }
         guard CloudAccount.shared.isSignedIn else {
             for agent in agents { quit(agent.id) }
+            asked = [:]
             agents = []
             latest = [:]
             cards = []
@@ -51,6 +60,7 @@ final class AgentsStore {
                 var latest: [UUID: AgentRun] = [:]
                 for run in runs where !run.quiet && latest[run.agent] == nil { latest[run.agent] = run }
                 self.latest = latest
+                resume()
                 await AgentNotices.tell(about: runs, agents: agents)
             }
         }
@@ -61,11 +71,22 @@ final class AgentsStore {
     private func readRuns(_ make: @escaping @Sendable (CloudConfig, String, Bool) -> URLRequest) async throws -> [AgentRun] {
         let full = givesQuiet
         do {
-            return try AgentsAPI.runs(from: await SharingClient.send { make($0, $1, full) })
+            return seen(try AgentsAPI.runs(from: await SharingClient.send { make($0, $1, full) }))
         } catch SyncFailure.server(let status, _) where full && (400..<500).contains(status) {
             let runs = try AgentsAPI.runs(from: await SharingClient.send { make($0, $1, false) })
             givesQuiet = false
-            return runs
+            return seen(runs)
+        }
+    }
+
+    /// Waiting for the app to do something is part of its work, not a question to the person.
+    private func seen(_ runs: [AgentRun]) -> [AgentRun] {
+        runs.map { run in
+            guard run.status == .waiting, leading[run.id] != nil, !asking.contains(run.id) else { return run }
+            var run = run
+            run.isWithApp = true
+            run.status = .running
+            return run
         }
     }
 
@@ -107,22 +128,40 @@ final class AgentsStore {
     }
 
     /// Follows a run step by step and takes the agent's cursor to where each one happens.
-    func lead(_ agent: Agent, run: UUID, on stage: AgentStage) {
+    /// - Parameter isResumed: it was going when the app opened: it's shown without taking the
+    ///   person anywhere.
+    func lead(_ agent: Agent, run: UUID, on stage: AgentStage, isResumed: Bool = false) {
         guard leading[run] == nil else { return }
         self.stage = stage
+        asking.remove(run)
         let task = Task {
             defer { leading[run] = nil }
-            stage.begin(agent.id, name: agent.name, look: agent.look, line: String(localized: "Thinking"))
             var last = 0, made = false, misses = 0
-            while !Task.isCancelled {
+            /// The call the app has to carry out, while it's the last thing said.
+            var call: AgentStep?
+            var carried: Set<Int> = []
+            if isResumed {
+                // What it did before isn't acted out again.
+                let past = (try? await steps(of: run, after: 0)) ?? []
+                last = past.last?.id ?? 0
+                call = past.last { $0.isForApp || $0.kind == .question }.flatMap { $0.isForApp && $0.id == past.last?.id ? $0 : nil }
+                if call == nil, latest[agent.id]?.status == .waiting { return }
+            }
+            stage.begin(agent.id, name: agent.name, look: agent.look, line: String(localized: "Thinking"), follows: !isResumed)
+            @MainActor func read() async {
                 for step in (try? await steps(of: run, after: last)) ?? [] {
                     last = max(last, step.id)
+                    if step.isForApp { call = step; made = made || AgentText.writes(step.tool); continue }
+                    if step.kind == .question { call = nil }
                     let isWriting = AgentText.writes(step.tool)
                     if step.kind == .tool, isWriting, !step.failed { made = true }
                     if step.kind == .tool || step.kind == .going, let words = AgentText.line(step) { stage.say(agent.id, words, isWriting ? .writing : .reading) }
                     guard let place = step.place else { continue }
-                    if step.kind == .going { await stage.will(agent.id, [place], isWriting ? .moving : .reading, line: nil, waits: false) } else { stage.did(agent.id, [place], written: [], page: nil, isWriting ? .writing : .reading) }
+                    if step.kind == .going { await stage.will(agent.id, [place], isWriting ? .moving : .reading, line: nil, waits: false, makes: AgentText.makes(step.tool)) } else { stage.did(agent.id, [place], written: [], page: nil, isWriting ? .writing : .reading) }
                 }
+            }
+            while !Task.isCancelled {
+                await read()
                 guard !Task.isCancelled else { return }
                 guard let now = await refreshRun(run) else {
                     // No word of it for a while: it isn't shown as working when nobody knows.
@@ -133,7 +172,33 @@ final class AgentsStore {
                 }
                 misses = 0
                 guard !Task.isCancelled else { return }
-                if now.status == .waiting {
+                if now.status == .waiting || now.isWithApp {
+                    // It may have asked between one look and the other.
+                    await read()
+                    if let step = call, !carried.contains(step.id), now.device == AppSense.device {
+                        carried.insert(step.id)
+                        stage.say(agent.id, AgentText.line(step) ?? "", AgentText.writes(step.tool) ? .writing : .reading)
+                        switch await AgentHands.shared.perform(step, of: agent, run: run, granted: false, stage: stage) {
+                        case .answer(let response):
+                            guard !Task.isCancelled else { return }
+                            // It waits on this: a bad moment of the network isn't the end of it.
+                            for pause in [1.0, 3, 6] {
+                                do { try await self.answer(run, AgentApp.answer(response)); break } catch { try? await Task.sleep(for: .seconds(pause)) }
+                            }
+                            call = nil
+                            continue
+                        case .asks(let request):
+                            asked[run] = (step, request)
+                        }
+                    } else if let step = call, carried.contains(step.id) || now.device != AppSense.device {
+                        // Answered already, or for another device to do.
+                        try? await Task.sleep(for: .seconds(1))
+                        misses += 1
+                        if misses > 40 { stage.forget(agent.id); return }
+                        continue
+                    }
+                    asking.insert(run)
+                    await refreshRun(run)
                     stage.end(agent.id, .asking, String(localized: "I need you for a moment"), stays: false)
                     return
                 }
@@ -146,6 +211,36 @@ final class AgentsStore {
             }
         }
         leading[run] = (agent.id, task)
+    }
+
+    /// What the person said to something an agent wanted to do in the app.
+    func reply(_ allowed: Bool, always: Bool = false, words: String? = nil, to run: UUID, of agent: Agent, on stage: AgentStage) async throws {
+        guard let (step, request) = asked[run] else { return }
+        asked[run] = nil
+        var response = AssistantPermission.declined(reply: words)
+        if allowed {
+            if always, request.canAlwaysAllow { AgentHands.shared.allow(request.tool, in: run) }
+            stage.begin(agent.id, name: agent.name, look: agent.look, line: AgentText.line(step) ?? "")
+            if case .answer(let done) = await AgentHands.shared.perform(step, of: agent, run: run, granted: true, stage: stage) { response = done }
+        }
+        try await answer(run, AgentApp.answer(response))
+        lead(agent, run: run, on: stage)
+    }
+
+    /// Runs that were going when the app opened: seen again, and what they ask of the app, done.
+    private func resume() {
+        guard let stage, !Self.isSample else { return }
+        for agent in agents {
+            guard let run = latest[agent.id], run.device == AppSense.device, !run.status.isOver, leading[run.id] == nil, asked[run.id] == nil, !resumed.contains(run.id) else { continue }
+            resumed.insert(run.id)
+            lead(agent, run: run.id, on: stage, isResumed: true)
+        }
+    }
+
+    /// Where the person is, sent with their words.
+    private func located(_ words: String) -> String {
+        guard let app = stage?.app, let context = AccountSpaces.shared.current?.container.mainContext else { return words }
+        return AgentApp.request(words, device: AppSense.device, place: AppSense.describe(app, PageRepository(context: context)))
     }
 
     /// Takes an agent off the app, wherever its cursor is: it was deleted, or its account left.
@@ -173,7 +268,8 @@ final class AgentsStore {
     /// Starts a run; answers its id.
     @discardableResult
     func start(_ agent: Agent, request: String = "", fromChat: Bool = false) async throws -> UUID {
-        let id = try AgentsAPI.startedRun(from: await send { AgentsAPI.start($0, accessToken: $1, agent: agent.id, request: request, fromChat: fromChat) })
+        let located = located(request)
+        let id = try AgentsAPI.startedRun(from: await send { AgentsAPI.start($0, accessToken: $1, agent: agent.id, request: located, fromChat: fromChat) })
         await refreshRun(id)
         return id
     }
@@ -189,6 +285,7 @@ final class AgentsStore {
     }
 
     func undo(_ run: UUID) async throws {
+        AgentHands.shared.undo(run)
         _ = try await send { AgentsAPI.undo($0, accessToken: $1, run: run) }
         await refreshRun(run)
     }
@@ -537,7 +634,13 @@ enum AgentText {
 
     /// Whether a tool changes something.
     static func writes(_ tool: String?) -> Bool {
-        ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "complete_task", "update_task", "move_page", "trash_page", "set_home_card"].contains(tool ?? "")
+        ["append_to_page", "replace_page_content", "add_task", "complete_task", "set_home_card", "change_home", "make_smart_folder"].contains(tool ?? "")
+            || AssistantTools.writingTools.contains(tool ?? "")
+    }
+
+    /// Whether a tool makes something new, as the + does.
+    static func makes(_ tool: String?) -> Bool {
+        ["create_page", "add_task", "create_task", "make_folder", "make_spreadsheet", "create_database", "make_smart_folder"].contains(tool ?? "")
     }
 
     /// What it's doing, short, for its cursor.
@@ -576,7 +679,27 @@ enum AgentText {
         case "set_home_card", "clear_home_card": return String(localized: "Updating its card on Home…")
         case "update_myself": return String(localized: "Getting ready for the job…")
         case "set_my_schedule": return String(localized: "Setting when it works…")
+        case "create_task": return String(localized: "Adding a to-do…")
+        case "read_home", "change_home": return String(localized: "Arranging your Home…")
+        case "make_folder", "make_smart_folder", "make_spreadsheet", "create_database": return String(localized: "Making “\(subject)”…")
+        case "set_look", "set_favorite", "place_page", "duplicate_page", "restore_page", "remove_smart_folder", "list_library", "list_trash": return String(localized: "Putting your pages in order…")
+        case "read_sheet", "write_cells", "add_chart", "add_rows", "update_rows", "add_property", "rename_property", "set_view", "delete_rows": return String(localized: "Working on a table…")
+        case "spread_late": return String(localized: "Finding room for what's overdue…")
+        case "open_place": return String(localized: "Taking you there…")
+        case "publish_page": return String(localized: "Publishing a page…")
+        case "read_comments", "add_comment": return String(localized: "Looking at the comments…")
         default: return String(localized: "Working…")
+        }
+    }
+
+    /// The same thing done several times in a row, said once.
+    static func several(_ step: AgentStep, _ count: Int) -> String {
+        switch step.tool ?? "" {
+        case "read_page": String(localized: "Read \(count) pages")
+        case "search_pages": String(localized: "Searched your notes \(count) times")
+        case "web_search": String(localized: "Searched the web \(count) times")
+        case "read_link": String(localized: "Read \(count) web pages")
+        default: String(localized: "Looked over your pages")
         }
     }
 
@@ -613,7 +736,22 @@ enum AgentText {
         case "clear_home_card": return String(localized: "Took its card off Home")
         case "update_myself": return String(localized: "Became “\(subject)”")
         case "set_my_schedule": return subject == "never" ? String(localized: "Works only when you ask") : String(localized: "Set itself to work on its own")
-        default: return step.tool ?? ""
+        case "create_task": return String(localized: "Added the to-do “\(subject)”")
+        case "read_home": return String(localized: "Looked at your Home")
+        case "change_home": return String(localized: "Arranged your Home")
+        case "make_folder", "make_smart_folder", "make_spreadsheet", "create_database": return String(localized: "Created “\(subject)”")
+        case "list_library", "list_trash": return String(localized: "Looked over your pages")
+        case "set_look": return String(localized: "Gave a page a new look")
+        case "set_favorite", "place_page", "duplicate_page", "restore_page", "remove_smart_folder": return String(localized: "Put your pages in order")
+        case "read_sheet": return String(localized: "Read a spreadsheet")
+        case "write_cells", "add_chart": return String(localized: "Worked on a spreadsheet")
+        case "add_rows", "update_rows", "add_property", "rename_property", "set_view", "delete_rows": return String(localized: "Worked on a database")
+        case "spread_late": return String(localized: "Gave what was overdue a new day")
+        case "open_place": return String(localized: "Took you there")
+        case "publish_page": return String(localized: "Published a page")
+        case "read_comments": return String(localized: "Read the comments")
+        case "add_comment": return String(localized: "Left a comment")
+        default: return String(localized: "Worked on it")
         }
     }
 }
