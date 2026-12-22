@@ -248,7 +248,7 @@ struct CodeJotSheet: View {
                 // The code's own bar is above: another inside it would never settle.
                 VStack(spacing: 0) {
                     HStack {
-                        Text("Assistant").font(.jfHeading3).foregroundStyle(Theme.ink)
+                        Text(verbatim: "Jot").font(.jfHeading3).foregroundStyle(Theme.ink)
                         Spacer()
                         Button { jot.stop(); jot.isOpen = false } label: {
                             GlyphIcon(.close, size: 20, weight: GlyphStroke.control).foregroundStyle(Theme.ink2).frame(width: 44, height: 44).contentShape(.rect)
@@ -263,7 +263,7 @@ struct CodeJotSheet: View {
             } else {
                 NavigationStack {
                     page
-                        .navigationTitle("Assistant")
+                        .navigationTitle(Text(verbatim: "Jot"))
                         #if os(iOS)
                         .navigationBarTitleDisplayMode(.inline)
                         #endif

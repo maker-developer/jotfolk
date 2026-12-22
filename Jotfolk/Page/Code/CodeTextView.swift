@@ -394,7 +394,7 @@ final class CodeTextView: UITextView, UITextViewDelegate, @preconcurrency NSLayo
 
     func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
         guard model.asks, range.length > 0 else { return nil }
-        let ask = UIAction(title: String(localized: "Assistant"), image: UIImage(systemName: "lightbulb")) { [weak self] _ in self?.model.openJot() }
+        let ask = UIAction(title: "Jot", image: UIImage(systemName: "lightbulb")) { [weak self] _ in self?.model.openJot() }
         return UIMenu(children: [ask] + suggestedActions)
     }
 

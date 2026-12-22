@@ -475,11 +475,17 @@ struct AssistantPanel: View {
             .glassEffect(.regular.interactive(), in: .capsule)
     }
 
-    /// The conversation's name, and below it what the assistant is doing.
+    /// Its face and its name, and below it what it's doing.
     private var nameContent: some View {
-        VStack(spacing: 1) {
-            // Only the name: a capsule on glass already says it opens something, and pinning
-            // shows in the drawer.
+        HStack(spacing: 8) {
+            AgentFace(.jot, mood: assistant.mood, size: 26)
+            nameWords
+        }
+    }
+
+    private var nameWords: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            // Only the name: a capsule on glass already says it opens something.
             Text(verbatim: "Jot")
                 .font(.jfSecondary.weight(.semibold))
                 .foregroundStyle(Theme.ink)
@@ -590,7 +596,7 @@ struct AssistantPanel: View {
     private var inputBarContent: some View {
         glassBar
         // Where it stands when it needs an answer.
-        .overlay(alignment: .topLeading) { Color.clear.frame(width: 12, height: 12).offset(x: 14, y: -34).agentPlace(.chat) }
+        .overlay(alignment: .topLeading) { Color.clear.frame(width: 12, height: 12).agentPlace(.chat).offset(x: 14, y: -40) }
         // Full screen its edges line up with the tab bar's, and it keeps a breath above it.
         .padding(.horizontal, style == .screen ? Self.screenInset : Theme.Space.m)
         .padding(.top, Theme.Space.s)
@@ -2731,6 +2737,7 @@ private struct ChangeCard: View {
             guard let edit = change.database else { return "" }
             var parts: [String] = []
             if !edit.addedRows.isEmpty { parts.append(String(localized: "\(edit.addedRows.count) rows added")) }
+            if let rows = edit.trashedRows, !rows.isEmpty { parts.append(String(localized: "\(rows.count) rows in the Trash")) }
             if edit.changedRows > 0 { parts.append(String(localized: "\(edit.changedRows) rows changed")) }
             if !edit.addedProperties.isEmpty { parts.append(String(localized: "\(edit.addedProperties.count) new properties")) }
             return parts.joined(separator: " · ")
@@ -2873,7 +2880,7 @@ private struct SuggestionRows: View {
 
 /// The side panel keeps its own header on top; full screen the system's bar does that, and
 /// no empty bar is added under it (an empty one drew a hard line across the top).
-private struct PanelHeaderBar<Header: View>: ViewModifier {
+struct PanelHeaderBar<Header: View>: ViewModifier {
     let isPanel: Bool
     @ViewBuilder var header: Header
 

@@ -26,6 +26,19 @@ extension Agent {
     }
 }
 
+extension AssistantModel {
+    /// How Jot is now, wherever its face is.
+    var mood: CursorMood {
+        if openRequest != nil { return .asking }
+        switch activity {
+        case .thinking: return .thinking
+        case .reading: return .reading
+        case .creating, .writing: return .writing
+        case nil: return .calm
+        }
+    }
+}
+
 // MARK: - The drawer
 
 struct AssistantDrawer: View {
@@ -40,31 +53,15 @@ struct AssistantDrawer: View {
     static var rowHeight: CGFloat { 64 }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 2) {
-                    row(look: .jot, name: "Jot", line: jotLine, mood: jotMood, isOpen: appModel.openAgentID == nil, order: 0) { open(nil) }
-                    ForEach(Array(store.agents.enumerated()), id: \.element.id) { place, agent in
-                        let run = store.latest[agent.id]
-                        row(look: agent.look, name: agent.name, line: line(agent, run), mood: agent.mood(run), isOpen: appModel.openAgentID == agent.id, isWaiting: run?.status == .waiting, order: place + 1) { open(agent.id) }
-                            .contextMenu {
-                                Button { Task { _ = try? await store.start(agent) } } label: { Label("Work Now", glyph: .play) }
-                                    .disabled(run?.status.isActive == true || agent.isNew)
-                                Divider()
-                                Button(role: .destructive) { deleting = agent } label: { Label("Delete", glyph: .trash) }
-                            }
-                    }
+        Group {
+            if appModel.usesTabs {
+                NavigationStack { list.navigationTitle(Text("Agents")).navigationBarTitleDisplayMode(.inline) }
+            } else {
+                // Beside the app (iPad) a bar of its own would take the place of the screen's.
+                list.safeAreaBar(edge: .top, spacing: 0) {
+                    Text("Agents").font(.headline).foregroundStyle(Theme.ink).frame(maxWidth: .infinity).padding(.top, Theme.Space.l).padding(.bottom, Theme.Space.s).accessibilityAddTraits(.isHeader)
                 }
-                .padding(.horizontal, Theme.Space.s)
-                .padding(.top, Theme.Space.s)
-                .padding(.bottom, Theme.Space.xxl)
-                .animation(Theme.Motion.standard, value: store.agents.map(\.id))
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .background(Theme.paper)
-            .navigationTitle(Text("Agents"))
-            .navigationBarTitleDisplayMode(.inline)
-            .safeAreaBar(edge: .bottom, spacing: 0) { newButton }
         }
         .task { await store.refresh() }
         .onChange(of: appModel.isAssistantDrawerOpen) { _, isOpen in if isOpen { Task { await store.refresh() } } }
@@ -85,6 +82,31 @@ struct AssistantDrawer: View {
         #if DEBUG
         .onAppear { if ProcessInfo.processInfo.arguments.contains("-newAgent") { isMaking = true } }
         #endif
+    }
+
+    private var list: some View {
+        ScrollView {
+            VStack(spacing: 2) {
+                row(look: .jot, name: "Jot", line: jotLine, mood: appModel.assistant.mood, isOpen: appModel.openAgentID == nil, order: 0) { open(nil) }
+                ForEach(Array(store.agents.enumerated()), id: \.element.id) { place, agent in
+                    let run = store.latest[agent.id]
+                    row(look: agent.look, name: agent.name, line: line(agent, run), mood: agent.mood(run), isOpen: appModel.openAgentID == agent.id, isWaiting: run?.status == .waiting, order: place + 1) { open(agent.id) }
+                        .contextMenu {
+                            Button { Task { _ = try? await store.start(agent) } } label: { Label("Work Now", glyph: .play) }
+                                .disabled(run?.status.isActive == true || agent.isNew)
+                            Divider()
+                            Button(role: .destructive) { deleting = agent } label: { Label("Delete", glyph: .trash) }
+                        }
+                }
+            }
+            .padding(.horizontal, Theme.Space.s)
+            .padding(.top, Theme.Space.s)
+            .padding(.bottom, Theme.Space.xxl)
+            .animation(Theme.Motion.standard, value: store.agents.map(\.id))
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Theme.paper)
+        .safeAreaBar(edge: .bottom, spacing: 0) { newButton }
     }
 
     private func row(look: CursorLook, name: String, line: String, mood: CursorMood, isOpen: Bool, isWaiting: Bool = false, order: Int, action: @escaping () -> Void) -> some View {
@@ -119,17 +141,6 @@ struct AssistantDrawer: View {
         }
         .padding(.horizontal, Theme.Space.l)
         .padding(.vertical, Theme.Space.s)
-    }
-
-    private var jotMood: CursorMood {
-        let assistant = appModel.assistant
-        if assistant.openRequest != nil { return .asking }
-        switch assistant.activity {
-        case .thinking: return .thinking
-        case .reading: return .reading
-        case .creating, .writing: return .writing
-        case nil: return .calm
-        }
     }
 
     private var jotLine: String {

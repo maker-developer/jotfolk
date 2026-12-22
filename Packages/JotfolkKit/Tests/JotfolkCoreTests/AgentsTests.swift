@@ -84,6 +84,18 @@ struct AgentsTests {
         #expect(asked.contains("id=gt.7"))
     }
 
+    /// A server from before refuses the whole request for one column it doesn't give.
+    @Test func leavesOutWhatAnOlderServerLacks() throws {
+        let id = UUID()
+        func words(_ request: URLRequest) -> String { request.url?.absoluteString ?? "" }
+        #expect(words(AgentsAPI.runs(.jotfolk, accessToken: "jwt")).contains("quiet"))
+        #expect(!words(AgentsAPI.runs(.jotfolk, accessToken: "jwt", agent: id, withQuiet: false)).contains("quiet"))
+        #expect(!words(AgentsAPI.run(.jotfolk, accessToken: "jwt", id: id, withQuiet: false)).contains("quiet"))
+        let steps = words(AgentsAPI.steps(.jotfolk, accessToken: "jwt", run: id, withPlace: false))
+        #expect(!steps.contains("place"))
+        #expect(steps.contains("failed,created_at"))
+    }
+
     @Test func readsCardsForHome() throws {
         let cards = try AgentsAPI.cards(from: Data("""
         [{"agent_id":"0b5c8a8e-6d1f-4a51-9a4d-1d2a3b4c5d6e","title":"Hoy","body":"Tres cosas.",

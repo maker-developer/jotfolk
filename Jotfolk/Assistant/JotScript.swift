@@ -3,7 +3,7 @@ import Foundation
 import JotfolkCore
 
 /// Jot working without the AI, to see its cursor at work: the same turns a model would send, run
-/// by the real tools on the sample pages. `-jotScript folder|read|write|ask` and `-openJot run`.
+/// by the real tools on the sample pages. `-jotScript folder|read|write|ask|home` and `-openJot run`.
 enum JotScript {
     nonisolated(unsafe) private static var round = 0
 
@@ -14,6 +14,7 @@ enum JotScript {
         case "read": "¿Qué me queda esta semana?"
         case "write": "Apúntame tres ideas para el lanzamiento"
         case "ask": "Hazme un plan de repaso"
+        case "home": "Ponme en Inicio una cuenta atrás para el examen"
         default: "Quiero lanzar una marca de ropa en marzo"
         }
     }
@@ -46,6 +47,12 @@ enum JotScript {
         case "ask": [
             [call("ask_choice", ["question": "¿Para qué examen es?", "options": ["Fisiología", "Anatomía", "Los dos"], "recommended": "Fisiología"])],
             [["text": "Perfecto."]],
+        ]
+        case "home": [
+            [call("read_home", [:])],
+            [call("change_home", ["action": "add", "kind": "countdown", "size": "small", "color": "coral", "title": "Examen de Anatomía", "day": day(12)])],
+            [call("change_home", ["action": "add", "kind": "focus", "size": "small", "color": "leaf", "minutes": 25])],
+            [["text": "Ya tienes la cuenta atrás en Inicio, y a su lado un temporizador para estudiar."]],
         ]
         default: [
             [call("make_folder", ["title": "Marca de ropa", "color": "coral", "icon": "bag"])],

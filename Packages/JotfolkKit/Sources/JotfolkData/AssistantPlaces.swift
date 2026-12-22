@@ -111,7 +111,7 @@ extension AssistantTools {
             guard let page = findDatabase(args["database"]?.stringValue), let database = page.database else { return [] }
             return (args["rows"]?.arrayValue ?? []).compactMap { findRow($0["row"]?.stringValue ?? "", in: database) }
                 .map { .row($0.uuid, in: page.uuid) }
-        case "add_property", "set_view":
+        case "add_property", "set_view", "delete_rows", "rename_property":
             return findDatabase(args["database"]?.stringValue).map { [.page($0.uuid)] } ?? []
         case "project_tree", Self.checkWebTool:
             return resolveProject(args).map { [place(of: $0)] } ?? []

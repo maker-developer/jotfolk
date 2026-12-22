@@ -7,7 +7,7 @@ import JotfolkCore
 // changes in an answer gets one card, whose Undo puts all of it back.
 
 extension AssistantTools {
-    static let databaseTools: Set<String> = ["create_database", "add_rows", "update_rows", "add_property", "set_view"]
+    static let databaseTools: Set<String> = ["create_database", "add_rows", "update_rows", "add_property", "set_view", "delete_rows", "rename_property"]
 
     // MARK: Reading
 
@@ -263,6 +263,46 @@ extension AssistantTools {
             }
             edit.addedProperties.append(property.uuid)
             return ["added_property": .string(name)]
+        }
+    }
+
+    /// Moves rows to the Trash, where they can be restored.
+    func deleteRows(_ args: JSONValue) -> Outcome {
+        guard let page = findDatabase(args["database"]?.stringValue), let database = page.database else {
+            return Outcome(response: ["error": "No database matches. Pass its id or title (read_page shows databases)."])
+        }
+        let references = pageList(args["rows"])
+        let rows = references.map { ($0, findRow($0, in: database)) }
+        let missing = rows.filter { $0.1 == nil }.map(\.0)
+        guard !rows.isEmpty, missing.isEmpty else {
+            return Outcome(response: ["error": .string("Rows not found: \(missing.prefix(10).joined(separator: ", ")). Nothing was removed; use the ids in brackets from read_page.")])
+        }
+        return changingDatabase(page) { edit in
+            for row in rows.compactMap(\.1) where row.trashedAt == nil {
+                repository.deleteRow(row)
+                edit.trashedRows = (edit.trashedRows ?? []) + [row.uuid]
+            }
+            return ["trashed": .number(Double(rows.count)), "rows_now": .number(Double(database.liveRows.count))]
+        }
+    }
+
+    func renamePropertyTool(_ args: JSONValue) -> Outcome {
+        guard let page = findDatabase(args["database"]?.stringValue), let database = page.database else {
+            return Outcome(response: ["error": "No database matches. Pass its id or title (read_page shows databases)."])
+        }
+        let old = args["name"]?.stringValue ?? "", new = (args["new_name"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let property = database.orderedProperties.first(where: { Self.fold($0.name) == Self.fold(old) }) else {
+            return Outcome(response: ["error": .string("No property is called “\(old)”.")])
+        }
+        guard !new.isEmpty, !database.orderedProperties.contains(where: { $0.uuid != property.uuid && Self.fold($0.name) == Self.fold(new) }) else {
+            return Outcome(response: ["error": "Give a new name that no other property has."])
+        }
+        return changingDatabase(page) { edit in
+            var renamed = edit.renamed ?? [:]
+            if renamed[property.uuid] == nil { renamed[property.uuid] = property.name }
+            edit.renamed = renamed
+            repository.renameProperty(property, to: new)
+            return ["renamed": .string(new)]
         }
     }
 
@@ -530,6 +570,12 @@ extension AssistantTools {
     func undoDatabase(_ change: AssistantChange) {
         defer { edits.forget(change.pageID) }
         guard let edit = change.database, let page = repository.page(with: change.pageID), let database = page.database else { return }
+        for id in edit.trashedRows ?? [] {
+            if let row = repository.page(with: id) { row.trashedAt = nil; row.updatedAt = .now }
+        }
+        for (id, name) in edit.renamed ?? [:] {
+            if let property = database.property(id) { repository.renameProperty(property, to: name) }
+        }
         for id in edit.addedRows {
             if let row = repository.page(with: id) { repository.deletePermanently(row) }
         }
@@ -622,6 +668,31 @@ extension AssistantTools {
                     "options": ["type": "array", "items": ["type": "string"]],
                 ],
                 "required": ["name", "type"],
+            ],
+        ],
+        [
+            "name": "delete_rows",
+            "description": "Moves rows of a database to the Trash (they can be restored). The app asks the person to confirm.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "database": ["type": "string", "description": "Database id or title. Omit for the open one."],
+                    "rows": ["type": "array", "items": ["type": "string"], "description": "The rows' ids, in brackets in read_page."],
+                ],
+                "required": ["rows"],
+            ],
+        ],
+        [
+            "name": "rename_property",
+            "description": "Gives a database's property (a column) another name.",
+            "parameters": [
+                "type": "object",
+                "properties": [
+                    "database": ["type": "string", "description": "Database id or title. Omit for the open one."],
+                    "name": ["type": "string", "description": "The name it has."],
+                    "new_name": ["type": "string"],
+                ],
+                "required": ["name", "new_name"],
             ],
         ],
         [

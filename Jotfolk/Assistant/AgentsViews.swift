@@ -17,6 +17,8 @@ struct AgentDetailView: View {
     var isCover = false
     /// In the Assistant tab, in Jot's place: ☰ opens the drawer, like the chat's.
     var showsMenu = false
+    /// Beside the app (iPad): it brings its own header, since the bar over it is the screen's.
+    var isPanel = false
     @State private var store = AgentsStore.shared
     @State private var runs: [AgentRun] = []
     @State private var steps: [UUID: [AgentStep]] = [:]
@@ -60,7 +62,8 @@ struct AgentDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         #endif
-        .toolbar { toolbar }
+        .toolbar { if !isPanel { toolbar } }
+        .modifier(PanelHeaderBar(isPanel: isPanel) { header })
         // Deleted from the drawer while open here: back to Jot's chat.
         .onChange(of: agent == nil) { _, gone in
             guard gone, isLoaded else { return }
@@ -108,23 +111,44 @@ struct AgentDetailView: View {
         if let agent {
             // Its icon and name on glass, like a chat's name, level with the buttons beside it.
             // Its icon and name on glass, like a chat's name: nothing to set, only to talk.
-            ToolbarItem(placement: .principal) {
-                HStack(spacing: 7) {
-                    AgentCursor(agent.look, size: 22, hasShadow: false)
-                    Text(verbatim: agent.name)
-                        .font(.jfSecondary.weight(.semibold))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
-                        .frame(maxWidth: 200)
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-                .modifier(BarTitleCapsule())
-                .accessibilityElement(children: .combine)
-                .contentTransition(.opacity)
-                .animation(Theme.Motion.standard, value: agent.name)
-            }
+            ToolbarItem(placement: .principal) { nameCapsule(agent) }
             .sharedBackgroundVisibility(.hidden)
         }
+    }
+
+    private func nameCapsule(_ agent: Agent) -> some View {
+        HStack(spacing: 7) {
+            AgentCursor(agent.look, size: 24, hasShadow: false)
+            Text(verbatim: agent.name)
+                .font(.jfSecondary.weight(.semibold))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .frame(maxWidth: 200)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .modifier(BarTitleCapsule())
+        .accessibilityElement(children: .combine)
+        .contentTransition(.opacity)
+        .animation(Theme.Motion.standard, value: agent.name)
+    }
+
+    /// The same as Jot's in the side panel.
+    private var header: some View {
+        HStack(spacing: Theme.Space.m) {
+            Button { appModel.isAssistantDrawerOpen.toggle() } label: { ChatSymbol("text.alignleft", size: GlyphStroke.controlSize) }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
+                .tint(Theme.ink)
+                .accessibilityLabel(Text("Agents"))
+            Spacer(minLength: 0)
+            if let agent { nameCapsule(agent) }
+            Spacer(minLength: 0)
+            Color.clear.frame(width: Theme.Control.large, height: Theme.Control.large)
+        }
+        .padding(.horizontal, Theme.Space.l)
+        .padding(.top, Theme.Space.m)
+        .padding(.bottom, Theme.Space.s)
     }
 
     private func isOpen(_ run: AgentRun) -> Bool {
@@ -186,7 +210,7 @@ struct AgentDetailView: View {
             }
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            if let request = pendingRequest {
+            Group { if let request = pendingRequest {
                 // Options or a quiz the agent set, as the chat shows them: they bring their own
                 // way to answer, so they take the field's place.
                 RequestPanel(request: request, quizAnswers: quizAnswers, onQuizAnswer: { quizAnswers.append($0) }) { reply in
@@ -197,7 +221,9 @@ struct AgentDetailView: View {
                 .transition(AnyTransition.opacity.combined(with: .offset(y: 16)).jfMotion())
             } else {
                 composer(agent)
-            }
+            } }
+            // Where its cursor rests in its own thread, over the field or its question.
+            .overlay(alignment: .topLeading) { Color.clear.frame(width: 12, height: 12).agentPlace(.chat).offset(x: 34, y: -40) }
         }
         .animation(Theme.Motion.standard, value: pendingRequest)
         // The words soften under the bars, the system's own way, as in a chat: no band.
@@ -354,6 +380,7 @@ struct AgentDetailView: View {
         quizAnswers = []
         perform {
             try await store.answer(latest.id, words)
+            if let agent { store.lead(agent, run: latest.id, on: appModel.stage) }
             await refresh()
         }
     }
@@ -392,6 +419,11 @@ struct AgentDetailView: View {
     }
 
     private func refresh() async {
+        if agent == nil {
+            // Opened before the list was read, or deleted elsewhere: then back to Jot.
+            await store.refresh()
+            if agent == nil, store.isLoaded { if showsMenu { appModel.openAgentID = nil } else { dismiss() } }
+        }
         guard let agent, let found = try? await store.runs(of: agent) else { return }
         let before = Dictionary(runs.map { ($0.id, $0.status) }, uniquingKeysWith: { a, _ in a })
         let fresh = Array(found.reversed())

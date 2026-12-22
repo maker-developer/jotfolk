@@ -60,7 +60,7 @@ final class BackgroundAnswer {
         let status = await center.notificationSettings().authorizationStatus
         guard status == .authorized || status == .provisional else { return }
         let content = UNMutableNotificationContent()
-        content.title = String(localized: "Assistant")
+        content.title = "Jot"
         content.body = Self.preview(of: text)
         content.sound = .default
         content.threadIdentifier = Self.userInfoKey

@@ -18,7 +18,12 @@ final class AgentsStore {
     /// The agents' cards on Home, the newest first.
     private(set) var cards: [AgentCard] = []
     private(set) var isLoaded = false
-    @ObservationIgnored private var leading: [UUID: Task<Void, Never>] = [:]
+    /// The runs whose agent is led over the app, by the run.
+    @ObservationIgnored private var leading: [UUID: (agent: UUID, task: Task<Void, Never>)] = [:]
+    @ObservationIgnored private weak var stage: AgentStage?
+    /// Whether the server gives what came later: asked for until it says no.
+    @ObservationIgnored private var givesQuiet = true
+    @ObservationIgnored private var givesPlaces = true
 
     /// Sample agents, for screenshots without an account.
     static var isSample: Bool { ProcessInfo.processInfo.arguments.contains("-screenshots") }
@@ -29,24 +34,39 @@ final class AgentsStore {
             return
         }
         guard CloudAccount.shared.isSignedIn else {
+            for agent in agents { quit(agent.id) }
             agents = []
             latest = [:]
             cards = []
             return
         }
-        do {
-            let agents = try AgentsAPI.agents(from: await SharingClient.send { AgentsAPI.agents($0, accessToken: $1) })
-            let runs = try AgentsAPI.runs(from: await SharingClient.send { AgentsAPI.runs($0, accessToken: $1, limit: 100) })
-            var latest: [UUID: AgentRun] = [:]
-            for run in runs where !run.quiet && latest[run.agent] == nil { latest[run.agent] = run }
+        // Offline, or the server doesn't have agents yet: the list stays as it was.
+        if let agents = try? AgentsAPI.agents(from: await SharingClient.send({ AgentsAPI.agents($0, accessToken: $1) })) {
+            // One deleted on another device isn't at work here any more.
+            for gone in Set(self.agents.map(\.id)).subtracting(agents.map(\.id)) { quit(gone) }
             self.agents = agents
-            self.latest = latest
             isLoaded = true
-            await AgentNotices.tell(about: runs, agents: agents)
-        } catch {
-            // Offline, or the server doesn't have agents yet: the list stays as it was.
+            // Who they are doesn't wait for how their work goes.
+            if let runs = try? await readRuns({ AgentsAPI.runs($0, accessToken: $1, limit: 100, withQuiet: $2) }) {
+                var latest: [UUID: AgentRun] = [:]
+                for run in runs where !run.quiet && latest[run.agent] == nil { latest[run.agent] = run }
+                self.latest = latest
+                await AgentNotices.tell(about: runs, agents: agents)
+            }
         }
         await refreshCards()
+    }
+
+    /// Runs, without what this server doesn't give.
+    private func readRuns(_ make: @escaping @Sendable (CloudConfig, String, Bool) -> URLRequest) async throws -> [AgentRun] {
+        let full = givesQuiet
+        do {
+            return try AgentsAPI.runs(from: await SharingClient.send { make($0, $1, full) })
+        } catch SyncFailure.server(let status, _) where full && (400..<500).contains(status) {
+            let runs = try AgentsAPI.runs(from: await SharingClient.send { make($0, $1, false) })
+            givesQuiet = false
+            return runs
+        }
     }
 
     /// The cards alone, after a run that may have changed one.
@@ -89,10 +109,11 @@ final class AgentsStore {
     /// Follows a run step by step and takes the agent's cursor to where each one happens.
     func lead(_ agent: Agent, run: UUID, on stage: AgentStage) {
         guard leading[run] == nil else { return }
-        leading[run] = Task {
+        self.stage = stage
+        let task = Task {
             defer { leading[run] = nil }
             stage.begin(agent.id, name: agent.name, look: agent.look, line: String(localized: "Thinking"))
-            var last = 0, made = false
+            var last = 0, made = false, misses = 0
             while !Task.isCancelled {
                 for step in (try? await steps(of: run, after: last)) ?? [] {
                     last = max(last, step.id)
@@ -102,7 +123,16 @@ final class AgentsStore {
                     guard let place = step.place else { continue }
                     if step.kind == .going { await stage.will(agent.id, [place], isWriting ? .moving : .reading, line: nil, waits: false) } else { stage.did(agent.id, [place], written: [], page: nil, isWriting ? .writing : .reading) }
                 }
-                guard let now = await refreshRun(run) else { try? await Task.sleep(for: .seconds(2)); continue }
+                guard !Task.isCancelled else { return }
+                guard let now = await refreshRun(run) else {
+                    // No word of it for a while: it isn't shown as working when nobody knows.
+                    misses += 1
+                    if misses >= 8 { stage.forget(agent.id); return }
+                    try? await Task.sleep(for: .seconds(min(Double(misses), 4)))
+                    continue
+                }
+                misses = 0
+                guard !Task.isCancelled else { return }
                 if now.status == .waiting {
                     stage.end(agent.id, .asking, String(localized: "I need you for a moment"), stays: false)
                     return
@@ -115,6 +145,16 @@ final class AgentsStore {
                 try? await Task.sleep(for: .seconds(1.2))
             }
         }
+        leading[run] = (agent.id, task)
+    }
+
+    /// Takes an agent off the app, wherever its cursor is: it was deleted, or its account left.
+    private func quit(_ agent: UUID) {
+        for (run, work) in leading where work.agent == agent {
+            work.task.cancel()
+            leading[run] = nil
+        }
+        stage?.forget(agent)
     }
 
     /// Stops what an agent is on, whichever run it is.
@@ -124,6 +164,7 @@ final class AgentsStore {
 
     func delete(_ agent: Agent) async throws {
         _ = try await send { AgentsAPI.delete($0, accessToken: $1, agent: agent.id) }
+        quit(agent.id)
         agents.removeAll { $0.id == agent.id }
         latest[agent.id] = nil
         cards.removeAll { $0.id == agent.id }
@@ -155,14 +196,15 @@ final class AgentsStore {
     func runs(of agent: Agent) async throws -> [AgentRun] {
         if Self.isSample { return (latest[agent.id].map { [$0] } ?? []) + Self.sampleConversation(agent) }
         // A run that found nothing new isn't a message in the chat.
-        return try AgentsAPI.runs(from: await send { AgentsAPI.runs($0, accessToken: $1, agent: agent.id) }).filter { !$0.quiet }
+        let id = agent.id
+        return try await readRuns { AgentsAPI.runs($0, accessToken: $1, agent: id, withQuiet: $2) }.filter { !$0.quiet }
     }
 
     /// A run as it is now, kept as its agent's latest when it is.
     @discardableResult
     func refreshRun(_ id: UUID) async -> AgentRun? {
         if Self.isSample { return latest.values.first { $0.id == id } }
-        guard let run = try? AgentsAPI.runs(from: await SharingClient.send { AgentsAPI.run($0, accessToken: $1, id: id) }).first else { return nil }
+        guard let run = try? await readRuns({ AgentsAPI.run($0, accessToken: $1, id: id, withQuiet: $2) }).first else { return nil }
         if let current = latest[run.agent], current.id != run.id, (current.createdAt ?? .distantPast) > (run.createdAt ?? .distantPast) {
             return run
         }
@@ -175,7 +217,14 @@ final class AgentsStore {
 
     func steps(of run: UUID, after: Int) async throws -> [AgentStep] {
         if Self.isSample { return after == 0 ? (run == Self.quizRunID ? Self.sampleQuizSteps : Self.sampleSteps) : [] }
-        return try AgentsAPI.steps(from: await send { AgentsAPI.steps($0, accessToken: $1, run: run, after: after) })
+        let full = givesPlaces
+        do {
+            return try AgentsAPI.steps(from: await SharingClient.send { AgentsAPI.steps($0, accessToken: $1, run: run, after: after, withPlace: full) })
+        } catch SyncFailure.server(let status, _) where full && (400..<500).contains(status) {
+            let steps = try AgentsAPI.steps(from: await SharingClient.send { AgentsAPI.steps($0, accessToken: $1, run: run, after: after, withPlace: false) })
+            givesPlaces = false
+            return steps
+        }
     }
 
     func agent(named reference: String) -> Agent? {

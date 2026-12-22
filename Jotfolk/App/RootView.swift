@@ -108,6 +108,18 @@ struct RootView: View {
             if let index = arguments.firstIndex(of: "-openJot") {
                 let assistant = appModel.assistant
                 switch index + 1 < arguments.count ? arguments[index + 1] : "" {
+                case "agent":
+                    // An agent at work whose steps don't say where: it has no spot to stand on.
+                    Task {
+                        await AgentsStore.shared.refresh()
+                        guard let agent = AgentsStore.shared.agents.first, let run = AgentsStore.shared.latest[agent.id] else { return }
+                        AgentsStore.shared.lead(agent, run: run.id, on: appModel.stage)
+                        try? await Task.sleep(for: .seconds(6))
+                        appModel.openAgent(agent.id)
+                        try? await Task.sleep(for: .seconds(6))
+                        appModel.tab = .home
+                        appModel.stage.forget(agent.id)
+                    }
                 case "run":
                     assistant.stage = appModel.stage
                     Task {
@@ -424,7 +436,7 @@ private struct AppSplitView: View {
                 Group {
                     if appModel.isAssistantPresented { AssistantDrawerHost {
                         if let agent = appModel.openAgentID {
-                            NavigationStack { AgentDetailView(id: agent, showsMenu: true) }.id(agent)
+                            AgentDetailView(id: agent, showsMenu: true, isPanel: true).id(agent)
                         } else {
                             AssistantPanel(pageID: appModel.visiblePageID)
                         }

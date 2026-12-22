@@ -582,10 +582,8 @@ private struct PermissionPanel: View {
         } actions: {
             RequestButton("Don't Allow", kind: .quiet) { onReply(.decline) }
                 .keyboardShortcut(.cancelAction)
-            // Moving pages to the Trash is the one change that removes something: its answer
-            // says so, in the carmine.
-            RequestButton(permission.action == .trashPage ? "Trash Page" : "Allow",
-                          kind: permission.action == .trashPage ? .destructive : .primary) {
+            // What takes something away says so in its answer, in the carmine.
+            RequestButton(permission.answer, kind: permission.takesAway ? .destructive : .primary) {
                 onReply(.allow(always: permission.canAlwaysAllow && dontAskAgain))
             }
             .keyboardShortcut(.defaultAction)
@@ -1597,6 +1595,23 @@ extension AssistantPermissionRequest {
         case .updateTask: .checkSquare
         case .trashPage: .trash
         case .editPage: .pencil
+        case .publishPage, .unpublishPage: .globe
+        case .addComment: .message
+        case .changeAgent: .pencil
+        case .deleteAgent, .trashRows: .trash
+        }
+    }
+
+    var takesAway: Bool { [.trashPage, .trashRows, .deleteAgent].contains(action) }
+
+    /// The word of its yes.
+    var answer: LocalizedStringKey {
+        switch action {
+        case .trashPage: "Trash Page"
+        case .deleteAgent: "Delete"
+        case .trashRows: "Move to Trash"
+        case .publishPage: "Publish"
+        default: "Allow"
         }
     }
 
@@ -1617,6 +1632,12 @@ extension AssistantPermissionRequest {
             return String(localized: "Move “\(target)” to the Trash")
         case .editPage:
             return String(localized: "Edit “\(target)”")
+        case .publishPage: return String(localized: "Publish “\(target)” on the web")
+        case .unpublishPage: return String(localized: "Take “\(target)” off the web")
+        case .addComment: return String(localized: "Comment on “\(target)”")
+        case .changeAgent: return String(localized: "Change the agent “\(target)”")
+        case .deleteAgent: return String(localized: "Delete the agent “\(target)”")
+        case .trashRows: return String(localized: "Move \(count) rows of “\(target)” to the Trash")
         }
     }
 
@@ -1625,6 +1646,12 @@ extension AssistantPermissionRequest {
         switch action {
         case .addToPage, .editPage:
             return [String(localized: "It's not the page you have open.")]
+        case .publishPage: return [String(localized: "Anyone with the link will be able to read it.")]
+        case .unpublishPage: return [String(localized: "Its link will stop working.")]
+        case .addComment: return [changes["text"] ?? "", String(localized: "In your name.")]
+        case .changeAgent: return []
+        case .deleteAgent: return [String(localized: "With its thread, for good. What it wrote stays in your pages.")]
+        case .trashRows: return [String(localized: "You can restore them from the Trash for 30 days.")]
         case .updateTask:
             var lines: [String] = []
             if changes.count > 1, let done = changes["done"] {

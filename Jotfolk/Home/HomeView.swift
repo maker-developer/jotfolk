@@ -21,7 +21,7 @@ struct HomeView: View {
     private var todos: [Block]
     @AppStorage("account.name") private var accountName = ""
 
-    @State private var store = HomeStore()
+    private var store: HomeStore { appModel.home }
     @State private var today = DueDay.today()
     @State private var activity = AccountActivity.empty
     /// Tasks checked here, which stay crossed out until Home is left, so the check is seen.

@@ -972,10 +972,7 @@ final class AssistantModel {
             for (index, call) in calls.enumerated() {
                 let name = call["name"]?.stringValue ?? ""
                 let args = call["args"] ?? [:]
-                if JotAppTools.names.contains(name) {
-                    outside[index] = await JotAppTools.perform(name, args, stage: stage, repository: PageRepository(context: context))
-                    if outside[index]?["error"] == nil { hasTaken = true }
-                } else if AgentChatTools.names.contains(name) {
+                if AgentChatTools.names.contains(name) {
                     outside[index] = await AgentChatTools.perform(name, args)
                 } else if name == AssistantTools.searchWebTool {
                     let search = await AssistantWeb.search(args["query"]?.stringValue ?? "")
@@ -1038,6 +1035,18 @@ final class AssistantModel {
             }
         }
 
+        /// What Jot does with the app itself, in its turn and once it may.
+        func performInApp(_ call: JSONValue, stepID: UUID?) async -> JSONValue {
+            let name = call["name"]?.stringValue ?? ""
+            let response = await JotAppTools.perform(name, call["args"] ?? [:], stage: stage, repository: PageRepository(context: context))
+            // It leaves the person looking at what they asked to see.
+            if response["error"] == nil, [JotAppTools.open, "change_home", "make_smart_folder"].contains(name) { hasTaken = true }
+            update { message in
+                if let step = message.steps.firstIndex(where: { $0.id == stepID }) { message.steps[step].isDone = true }
+            }
+            return Self.result(of: call, response)
+        }
+
         /// Gives the turn's calls their results in order, until one needs the person. True when
         /// every call has its result.
         func resolve(_ turn: inout PendingTurn, tools: AssistantTools, steps: [Int: UUID]) async -> Bool {
@@ -1052,6 +1061,15 @@ final class AssistantModel {
                         return false
                     }
                     turn.results[index] = Self.result(of: call, ["error": "A question needs its words, and options or fields."])
+                    continue
+                }
+                if JotAppTools.names.contains(name) {
+                    if let permission = JotAppTools.permission(name, args, alwaysAllowed: alwaysAllowed, repository: PageRepository(context: context)) {
+                        turn.waiting = index
+                        turn.request = .permission(permission)
+                        return false
+                    }
+                    turn.results[index] = await performInApp(call, stepID: steps[index])
                     continue
                 }
                 if name == JotDocument.tool {
@@ -1070,7 +1088,7 @@ final class AssistantModel {
                     continue
                 }
                 if name == AssistantTools.searchWebTool || name == AssistantTools.createImageTool || name == AssistantTools.readLinkTool
-                    || AgentChatTools.names.contains(name) || JotAppTools.names.contains(name) {
+                    || AgentChatTools.names.contains(name) {
                     let response = outside.removeValue(forKey: index)
                         ?? ["error": "That didn't run this time: call it again."]
                     turn.results[index] = Self.result(of: call, response)
@@ -1229,7 +1247,8 @@ final class AssistantModel {
                     if always, permission.canAlwaysAllow { alwaysAllowed.insert(permission.tool) }
                     begin(label(for: call, tools: tools), stepActivity(for: call))
                     let stepID = messages.first(where: { $0.id == replyID })?.steps.last?.id
-                    turn.results[index] = perform(call, tools: tools, stepID: stepID)
+                    turn.results[index] = JotAppTools.names.contains(permission.tool)
+                        ? await performInApp(call, stepID: stepID) : perform(call, tools: tools, stepID: stepID)
                 case (.permission, .typed(let text)):
                     turn.results[index] = Self.result(of: call, AssistantPermission.declined(reply: text))
                 case (.review(let review), .reviewed(let accepted)):
@@ -1544,6 +1563,7 @@ final class AssistantModel {
         case "search_notes", "read_page", "list_tasks", "list_library", "list_trash", "read_sheet", "project_tree", "read_file", "check_web", "search_web", "read_link", JotDocument.tool: .reading
         case "create_image", "save_link", "create_agent", "run_agent": .creating
         case "list_agents": .reading
+        case let name where JotAppTools.names.contains(name): JotAppTools.readers.contains(name) ? .reading : .creating
         case let name where AssistantTools.writingTools.contains(name): .creating
         case "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
              "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file",
@@ -1598,11 +1618,11 @@ final class AssistantModel {
         case "create_database":
             let database = args["title"]?.stringValue ?? ""
             return String(localized: "Creating “\(database)”")
-        case "add_rows", "update_rows", "add_property":
+        case "add_rows", "update_rows", "add_property", "delete_rows", "rename_property":
             let database = tools.findDatabase(args["database"]?.stringValue)?.title ?? String(localized: "the database")
             switch name {
             case "add_rows": return String(localized: "Adding rows to “\(database)”")
-            case "update_rows": return String(localized: "Updating “\(database)”")
+            case "update_rows", "delete_rows", "rename_property": return String(localized: "Updating “\(database)”")
             default: return String(localized: "Adding “\(args["name"]?.stringValue ?? "")” to “\(database)”")
             }
         case JotDocument.tool:
@@ -1668,6 +1688,20 @@ final class AssistantModel {
             return String(localized: "Arranging “\(tools.findDatabase(args["database"]?.stringValue)?.title ?? String(localized: "the database"))”")
         case JotAppTools.open:
             return String(localized: "Taking you there")
+        case "read_home", "change_home":
+            return name == "read_home" ? String(localized: "Looking at your Home") : String(localized: "Arranging your Home")
+        case "make_smart_folder":
+            return String(localized: "Making the folder “\(args["title"]?.stringValue ?? "")”")
+        case "remove_smart_folder":
+            return String(localized: "Tidying your folders")
+        case "publish_page":
+            return args["on"]?.boolValue == false ? String(localized: "Taking a page off the web") : String(localized: "Publishing a page")
+        case "read_comments":
+            return String(localized: "Reading the comments")
+        case "add_comment":
+            return String(localized: "Leaving a comment")
+        case "update_agent", "stop_agent", "delete_agent":
+            return String(localized: "Seeing to “\(args["agent"]?.stringValue ?? "")”")
         default:
             return String(localized: "Working")
         }
@@ -1773,6 +1807,17 @@ final class AssistantModel {
     pages, organize them, make pages, folders, spreadsheets, databases and to-dos, help them \
     study, and answer their questions. This is one thread that never ends: there are no chats \
     to open or close.
+
+    The app is yours to use, all of it: whatever the person can do in it with their hands you do \
+    with your tools, so never answer with steps for them to follow when you can do it yourself. \
+    Besides pages, folders, to-dos, spreadsheets and databases, you arrange Home and its widgets \
+    (read_home, change_home), take them to any screen (open_place), make folders that fill \
+    themselves, publish pages and take them off the web, read and leave comments, and make, \
+    change, start, stop and delete agents. If anything about the app says that you can't touch \
+    Home's widgets, it's from before: you can. The one place you never enter is the person's \
+    account and the app's settings (their profile, password, plan, theme, sounds, notices, \
+    privacy and connections), and you can't empty the Trash or invite people to a page: say in \
+    one line that it's theirs to do and where.
 
     Next steps:
     - When you finish an answer, end it with one last line exactly like \

@@ -91,6 +91,8 @@ final class AppModel {
     let calendar = CalendarDesk()
     let dayCarry = DayCarry()
     @ObservationIgnored let library = LibraryReader()
+    /// Home's widgets, for its screen and for Jot, who arranges them too.
+    @ObservationIgnored private(set) lazy var home = HomeStore()
 
     var tab: AppTab = .home
     var homePath: [Route] = []

@@ -336,6 +336,8 @@ public struct AssistantTools {
         case "write_cells": writeCells(args)
         case "add_chart": addChart(args)
         case "set_view": setView(args)
+        case "delete_rows": deleteRows(args)
+        case "rename_property": renamePropertyTool(args)
         default: Outcome(response: ["error": .string("Unknown tool \(name).")])
         }
     }
@@ -356,6 +358,13 @@ public struct AssistantTools {
     /// would fail anyway doesn't ask: it runs and returns its error.
     public func permission(for name: String, _ args: JSONValue, alwaysAllowed: Set<String> = []) -> AssistantPermissionRequest? {
         if rightsRefusal(name, args) != nil { return nil }
+        // Taking rows away asks always, wherever they are.
+        if name == "delete_rows" {
+            guard let page = findDatabase(args["database"]?.stringValue), let database = page.database else { return nil }
+            let rows = pageList(args["rows"]).compactMap { findRow($0, in: database) }
+            guard !rows.isEmpty else { return nil }
+            return AssistantPermissionRequest(tool: name, action: .trashRows, target: page.title, count: rows.count)
+        }
         // Changing a database asks, unless it is open, shown in the open page or Jot's own.
         if Self.databaseTools.contains(name), name != "create_database" {
             guard let database = findDatabase(args["database"]?.stringValue), !ownPages.contains(database.uuid),

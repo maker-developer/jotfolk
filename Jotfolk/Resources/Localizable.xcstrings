@@ -1,6 +1,266 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Anyone with the link will be able to read it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cualquiera con el enlace podrá leerla."
+          }
+        }
+      }
+    },
+    "Arranging your Home": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenando tu Inicio"
+          }
+        }
+      }
+    },
+    "Change the agent “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar el agente «%@»"
+          }
+        }
+      }
+    },
+    "Comment on “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comentar en «%@»"
+          }
+        }
+      }
+    },
+    "Delete the agent “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar el agente «%@»"
+          }
+        }
+      }
+    },
+    "In your name.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En tu nombre."
+          }
+        }
+      }
+    },
+    "Its link will stop working.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su enlace dejará de funcionar."
+          }
+        }
+      }
+    },
+    "Leaving a comment": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejando un comentario"
+          }
+        }
+      }
+    },
+    "Looking at your Home": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando tu Inicio"
+          }
+        }
+      }
+    },
+    "Publish “%@” on the web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicar «%@» en la web"
+          }
+        }
+      }
+    },
+    "Publishing a page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publicando una página"
+          }
+        }
+      }
+    },
+    "Reading the comments": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo los comentarios"
+          }
+        }
+      }
+    },
+    "Seeing to “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocupándome de «%@»"
+          }
+        }
+      }
+    },
+    "Take “%@” off the web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitar «%@» de la web"
+          }
+        }
+      }
+    },
+    "Taking a page off the web": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitando una página de la web"
+          }
+        }
+      }
+    },
+    "Tidying your folders": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordenando tus carpetas"
+          }
+        }
+      }
+    },
+    "With its thread, for good. What it wrote stays in your pages.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con su conversación, para siempre. Lo que escribió se queda en tus páginas."
+          }
+        }
+      }
+    },
+    "You can restore them from the Trash for 30 days.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes recuperarlas de la papelera durante 30 días."
+          }
+        }
+      }
+    },
+    "%lld rows in the Trash": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld row in the Trash"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld rows in the Trash"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld fila a la papelera"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld filas a la papelera"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Move %lld rows of “%@” to the Trash": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Move a row of “%2$@” to the Trash"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Move %1$lld rows of “%2$@” to the Trash"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Mover una fila de «%2$@» a la papelera"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Mover %1$lld filas de «%2$@» a la papelera"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Finding room for what's overdue": {
       "localizations": {
         "es": {

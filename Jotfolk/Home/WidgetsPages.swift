@@ -470,7 +470,7 @@ struct AssistantWidget: View {
     var body: some View {
         let questions = questions
         VStack(alignment: .leading, spacing: 8) {
-            WidgetHeading(Text("Assistant"), sign: .bulbLit)
+            WidgetHeading(Text(verbatim: "Jot"), sign: .bulbLit)
             if space.size == .small {
                 Spacer(minLength: 0)
                 Text(verbatim: questions[0]).font(.subheadline.weight(.semibold)).lineLimit(4).minimumScaleFactor(0.85)

@@ -28,6 +28,15 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
         case trashPage
         /// Change, remove, insert or move blocks in a page other than the open one.
         case editPage
+        /// Put a page on the web for anyone with its link, or take it off.
+        case publishPage
+        case unpublishPage
+        /// Say something on a page in the person's name (`changes["text"]`).
+        case addComment
+        case changeAgent
+        case deleteAgent
+        /// Move rows of a database to the Trash.
+        case trashRows
     }
 
     /// The tool that waits, so "always allow" covers the same kind of action.
@@ -55,7 +64,7 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
 
     /// True when the person may let this kind of action through for the rest of the
     /// conversation. Moving pages to the Trash always asks.
-    public var canAlwaysAllow: Bool { action != .trashPage }
+    public var canAlwaysAllow: Bool { ![.trashPage, .trashRows, .publishPage, .unpublishPage, .addComment, .deleteAgent].contains(action) }
 }
 
 /// When Jot must ask first. Reading, asking and creating new things don't ask (everything Jot
@@ -83,10 +92,10 @@ public enum AssistantPermission {
         case "create_page", "create_task", "create_database", "create_image", "save_link", "make_spreadsheet": .create
         // Not `move_page` nor `place_page`: another folder can be one that others see.
         case "rename_page", "make_folder", "set_look", "set_favorite", "duplicate_page", "restore_page": .arrange
-        case "add_rows", "update_rows", "add_property", "set_view": .edit
+        case "add_rows", "update_rows", "add_property", "set_view", "rename_property": .edit
         case "add_blocks": .add
         case "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file", "write_cells", "add_chart": .edit
-        case "trash_page": .remove
+        case "trash_page", "delete_rows": .remove
         // `update_task`, `spread_late` and whatever this version doesn't know.
         default: .change
         }

@@ -21,8 +21,13 @@ public final class CursorMotion {
         /// From -1 to 1 each way, when it has something to look at.
         public var gaze: CGPoint?
         public var isMoving = false
+        /// It has somewhere to be. One with no place, or whose place has gone, isn't drawn.
+        public var isSeen = false
 
-        public init(point: CGPoint = .zero) { self.point = point }
+        public init(point: CGPoint = .zero, isSeen: Bool = false) {
+            self.point = point
+            self.isSeen = isSeen
+        }
     }
 
     public private(set) var pose = Pose()
@@ -37,13 +42,16 @@ public final class CursorMotion {
     private var last: Date?
     private var goal: CGPoint?
     private var hasStarted = false
+    /// How long its place has been out of sight.
+    private var lost: CGFloat = 0
     private var side: CGFloat = 1
 
     public init() {}
 
     /// Appears at a point, without travelling to it.
     public func place(at point: CGPoint) {
-        pose = Pose(point: point)
+        pose = Pose(point: point, isSeen: true)
+        lost = 0
         velocity = .zero
         stretchSpeed = 0
         goal = point
@@ -56,9 +64,16 @@ public final class CursorMotion {
         let passed = min(max(now.timeIntervalSince(last ?? now), 0), 1.0 / 20)
         last = now
         guard let target = aim() else {
+            // Between one screen and the next it waits where it was; past that, there's no place.
+            lost += passed
+            velocity = .zero
+            distance = 0
+            if lost > 1.4 { hasStarted = false }
+            pose.isSeen = hasStarted
             settle(passed)
             return pose
         }
+        lost = 0
         guard hasStarted else {
             place(at: target)
             last = now

@@ -87,7 +87,7 @@ struct AccountView: View {
 
                     AccountGroup("Assistant and Your Data") {
                         Button { showsJotSettings = true } label: {
-                            AccountRow(title: Text("Assistant"), subtitle: Text("Conversations and usage"), opens: true) {
+                            AccountRow(title: Text(verbatim: "Jot"), subtitle: Text("Usage"), opens: true) {
                                 AccountIcon(.bulb)
                             }
                         }

@@ -162,6 +162,11 @@ final class AgentStage {
         return app.usesTabs ? app.tab == .jot && app.jotPath.isEmpty : app.isAssistantPresented
     }
 
+    /// Whose thread it is: an agent never stands in another's.
+    private func showsThread(of id: UUID) -> Bool {
+        showsThread && (app?.openAgentID ?? Self.jot) == id
+    }
+
     private var isStill: Bool { UIAccessibility.isReduceMotionEnabled }
     private var isInFront: Bool { UIApplication.shared.applicationState != .background }
     private var bounds: CGRect { anchors.window?.bounds ?? UIScreen.main.bounds }
@@ -243,6 +248,19 @@ final class AgentStage {
         actor.mood = .sorry
         withAnimation(Theme.Motion.standard) { strip = nil }
         leave(actor, after: 0.9)
+    }
+
+    /// Off the app for good, wherever it was: deleted, or nobody knows of it any more.
+    func forget(_ id: UUID) {
+        queues[id] = nil
+        runners[id]?.cancel()
+        runners[id] = nil
+        guard actor(id) != nil else { return }
+        if strip?.agent == id { uncoverAll() }
+        withAnimation(Theme.Motion.standard) {
+            actors.removeAll { $0.id == id }
+            if strip?.agent == id { strip = nil }
+        }
     }
 
     /// The person asked to be taken there: it opens even if it's in sight as a card.
@@ -327,7 +345,7 @@ final class AgentStage {
 
     private func say(_ line: String, by actor: AgentActor) {
         if strip?.agent == actor.id, strip?.state == .working { withAnimation(Theme.Motion.quick) { strip?.line = line } }
-        guard !showsThread || !(app?.usesTabs ?? true) else { return }
+        guard !showsThread(of: actor.id) || !(app?.usesTabs ?? true) else { return }
         withAnimation(Theme.Motion.pop) { actor.tag = line }
         Task {
             try? await Task.sleep(for: .seconds(2))
@@ -340,7 +358,8 @@ final class AgentStage {
     /// Its tip goes to a place, and stays on it however the page moves.
     private func stand(_ actor: AgentActor, at place: AgentPlace) {
         actor.place = place
-        actor.motion.aim = { [weak self] in self?.point(of: place) }
+        let id = actor.id
+        actor.motion.aim = { [weak self] in self?.point(of: place, for: id) }
         actor.motion.lookAt = { nil }
     }
 
@@ -356,28 +375,32 @@ final class AgentStage {
     }
 
     /// Where the tip goes for each thing.
-    private func point(of place: AgentPlace) -> CGPoint? {
+    private func point(of place: AgentPlace, for id: UUID) -> CGPoint? {
         let bounds = bounds
-        func inside(_ point: CGPoint) -> CGPoint { CGPoint(x: min(max(point.x, 8), bounds.width - 30), y: min(max(point.y, 56), bounds.height - 90)) }
+        /// Kept off the edges; what has scrolled away has no point.
+        func inside(_ point: CGPoint) -> CGPoint? {
+            guard bounds.insetBy(dx: -30, dy: -30).contains(point) else { return nil }
+            return CGPoint(x: min(max(point.x, 8), bounds.width - 30), y: min(max(point.y, 56), bounds.height - 90))
+        }
         switch place {
         case .chat:
-            guard showsThread else { return nil }
-            return anchors.frame(.chat).map { inside(CGPoint(x: $0.minX + 4, y: $0.minY + 2)) }
-        case .page(let id):
+            guard showsThread(of: id), app?.isAssistantDrawerOpen != true else { return nil }
+            return anchors.frame(.chat).flatMap { inside(CGPoint(x: $0.minX + 4, y: $0.minY + 2)) }
+        case .page(let page):
             // Open, by its title; else by its card, wherever it is.
-            return anchors.frame(place).map { inside(CGPoint(x: $0.minX + min($0.width * 0.5, 130), y: $0.midY)) } ?? anchors.frame(.folder(id)).map { inside(CGPoint(x: $0.midX, y: $0.midY)) }
+            return anchors.frame(place).flatMap { inside(CGPoint(x: $0.minX + min($0.width * 0.5, 130), y: $0.midY)) } ?? anchors.frame(.folder(page)).flatMap { inside(CGPoint(x: $0.midX, y: $0.midY)) }
         case .folder:
-            return anchors.frame(place).map { inside(CGPoint(x: $0.midX, y: $0.midY)) }
+            return anchors.frame(place).flatMap { inside(CGPoint(x: $0.midX, y: $0.midY)) }
         case .block, .row, .task:
             if let frame = anchors.frame(place) { return inside(CGPoint(x: frame.minX + min(frame.width * 0.32, 96), y: frame.minY + min(frame.height / 2, 16))) }
-            if case .task(_, let day) = place { return point(of: .day(day)) }
-            return place.page.flatMap { anchors.frame(.page($0)) }.map { inside(CGPoint(x: $0.minX + 60, y: $0.midY)) }
+            if case .task(_, let day) = place { return point(of: .day(day), for: id) }
+            return place.page.flatMap { anchors.frame(.page($0)) }.flatMap { inside(CGPoint(x: $0.minX + 60, y: $0.midY)) }
         case .end(let page):
-            return (anchors.frame(place) ?? anchors.frame(.page(page))).map { inside(CGPoint(x: $0.minX + 14, y: $0.minY + 12)) }
+            return (anchors.frame(place) ?? anchors.frame(.page(page))).flatMap { inside(CGPoint(x: $0.minX + 14, y: $0.minY + 12)) }
         case .day:
-            return anchors.frame(place).map { inside(CGPoint(x: $0.midX, y: $0.minY + min($0.height * 0.6, 44))) }
+            return anchors.frame(place).flatMap { inside(CGPoint(x: $0.midX, y: $0.minY + min($0.height * 0.6, 44))) }
         case .home, .projects, .calendar:
-            return anchors.frame(place).map { inside(CGPoint(x: $0.midX, y: $0.minY + min($0.height * 0.4, 220))) }
+            return anchors.frame(place).flatMap { inside(CGPoint(x: $0.midX, y: $0.minY + min($0.height * 0.4, 220))) }
         case .web: return nil
         }
     }
@@ -554,14 +577,14 @@ final class AgentStage {
         withAnimation(Theme.Motion.pop) { strip = Strip(agent: actor.id, state: state, line: line) }
         guard let app else { return }
         // A question is answered in the thread; so is what left nothing to look at.
-        if !showsThread, isFollowing, state == .asking || !stays {
+        if !showsThread(of: actor.id), isFollowing, state == .asking || !stays {
             try? await Task.sleep(for: .milliseconds(state == .asking ? 250 : 500))
             guard !Task.isCancelled, isFollowing else { return }
             await press(.jot, actor)
             actor.id == Self.jot ? app.openJot() : app.openAgent(actor.id)
             await wait { self.anchors.frame(.chat) != nil }
         }
-        if showsThread {
+        if showsThread(of: actor.id) {
             stand(actor, at: .chat)
             withAnimation(Theme.Motion.standard) { if strip?.state != .asking { strip = nil } }
             if state == .asking { return }
@@ -581,7 +604,7 @@ final class AgentStage {
     private func leave(_ actor: AgentActor, after seconds: Double) {
         Task {
             try? await Task.sleep(for: .seconds(seconds))
-            guard queues[actor.id]?.isEmpty ?? true, runners[actor.id] == nil || strip?.state != .working else { return }
+            guard queues[actor.id]?.isEmpty ?? true, runners[actor.id] == nil || strip?.agent != actor.id || strip?.state != .working else { return }
             withAnimation(Theme.Motion.standard) { actor.isOut = false }
             actor.mood = .calm
         }
@@ -619,7 +642,7 @@ private struct ActorView: View {
             ZStack(alignment: .topLeading) {
                 AgentCursor(actor.look, mood: actor.mood, size: Self.size, gaze: pose.gaze, lids: lids)
                     .animation(.spring(duration: 0.34, bounce: 0.3), value: actor.mood)
-                    .posed(reduceMotion ? CursorMotion.Pose(point: pose.point) : pose, size: Self.size, tip: tip)
+                    .posed(reduceMotion ? CursorMotion.Pose(point: pose.point, isSeen: pose.isSeen) : pose, size: Self.size, tip: tip)
                 if let words = actor.tag ?? (others ? actor.name : nil) {
                     Text(verbatim: words)
                         .font(.caption2.weight(.semibold)).lineLimit(1)
@@ -634,6 +657,8 @@ private struct ActorView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .opacity(pose.isSeen ? 1 : 0)
+            .animation(.easeOut(duration: 0.22), value: pose.isSeen)
         }
         .transition(.scale(scale: 0.2).combined(with: .opacity))
         .task {

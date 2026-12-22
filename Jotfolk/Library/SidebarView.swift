@@ -177,7 +177,7 @@ struct SidebarView: View {
                         } label: {
                             Label {
                                 HStack {
-                                    Text("Assistant")
+                                    Text(verbatim: "Jot")
                                     Spacer(minLength: Theme.Space.s)
                                     Text(verbatim: "⌘J")
                                         .font(.jfLabel)

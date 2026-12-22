@@ -337,27 +337,31 @@ public struct AgentCard: Identifiable, Equatable, Sendable {
 }
 
 public enum AgentsAPI {
-    static let runColumns = "id,agent_id,trigger,request,status,steps,input_tokens,output_tokens,summary,error,created_at,finished_at,quiet"
+    /// `quiet` and a step's `place` came later: a server that doesn't give them yet refuses the
+    /// whole request, so they can be left out.
+    static func runColumns(_ withQuiet: Bool) -> String {
+        "id,agent_id,trigger,request,status,steps,input_tokens,output_tokens,summary,error,created_at,finished_at" + (withQuiet ? ",quiet" : "")
+    }
 
     public static func agents(_ config: CloudConfig, accessToken: String) -> URLRequest {
         select(config, accessToken: accessToken, "agents", "select=*&order=created_at.asc")
     }
 
     /// The latest runs, of one agent or of all.
-    public static func runs(_ config: CloudConfig, accessToken: String, agent: UUID? = nil, limit: Int = 30) -> URLRequest {
-        var query = "select=\(runColumns)&order=created_at.desc&limit=\(limit)"
+    public static func runs(_ config: CloudConfig, accessToken: String, agent: UUID? = nil, limit: Int = 30, withQuiet: Bool = true) -> URLRequest {
+        var query = "select=\(runColumns(withQuiet))&order=created_at.desc&limit=\(limit)"
         if let agent { query += "&agent_id=eq.\(agent.uuidString.lowercased())" }
         return select(config, accessToken: accessToken, "agent_runs", query)
     }
 
-    public static func run(_ config: CloudConfig, accessToken: String, id: UUID) -> URLRequest {
-        select(config, accessToken: accessToken, "agent_runs", "select=\(runColumns)&id=eq.\(id.uuidString.lowercased())")
+    public static func run(_ config: CloudConfig, accessToken: String, id: UUID, withQuiet: Bool = true) -> URLRequest {
+        select(config, accessToken: accessToken, "agent_runs", "select=\(runColumns(withQuiet))&id=eq.\(id.uuidString.lowercased())")
     }
 
     /// A run's steps after `after` (the last one the app has), in order.
-    public static func steps(_ config: CloudConfig, accessToken: String, run: UUID, after: Int = 0) -> URLRequest {
+    public static func steps(_ config: CloudConfig, accessToken: String, run: UUID, after: Int = 0, withPlace: Bool = true) -> URLRequest {
         select(config, accessToken: accessToken, "agent_steps",
-               "select=id,kind,tool,subject,detail,failed,place,created_at&run_id=eq.\(run.uuidString.lowercased())&id=gt.\(after)&order=id.asc&limit=500")
+               "select=id,kind,tool,subject,detail,failed,\(withPlace ? "place," : "")created_at&run_id=eq.\(run.uuidString.lowercased())&id=gt.\(after)&order=id.asc&limit=500")
     }
 
     /// The agents' cards on Home, the newest first.

@@ -91,6 +91,32 @@ struct AssistantDatabaseTests {
         #expect(elsewhere.permission(for: "add_rows", ["database": "Tareas", "rows": []])?.action == .editPage)
     }
 
+    @Test func trashesRowsOnlyWithAYesAndPutsThemBack() throws {
+        let page = makeDatabase()
+        let database = try #require(page.database)
+        // Even in the open page, and even when everything was allowed.
+        let asked = tools.permission(for: "delete_rows", ["rows": ["Reservar sala"]], alwaysAllowed: ["delete_rows"])
+        #expect(asked?.action == .trashRows)
+        #expect(asked?.count == 1)
+        #expect(asked?.canAlwaysAllow == false)
+        #expect(tools.run("delete_rows", ["rows": ["Reservar sala", "zzzzz"]]).response["error"] != nil)
+        #expect(database.liveRows.count == 2)
+        let gone = tools.run("delete_rows", ["rows": ["Reservar sala"]])
+        #expect(database.liveRows.map(\.title) == ["Enviar invitaciones"])
+        _ = tools.undo(try #require(gone.change))
+        #expect(Set(database.liveRows.map(\.title)) == ["Reservar sala", "Enviar invitaciones"])
+    }
+
+    @Test func renamesAPropertyAndTakesItBack() throws {
+        let page = makeDatabase()
+        let database = try #require(page.database)
+        #expect(tools.run("rename_property", ["name": "Prioridad", "new_name": "Fecha"]).response["error"] != nil)
+        let renamed = tools.run("rename_property", ["name": "Prioridad", "new_name": "Urgencia"])
+        #expect(database.orderedProperties.contains { $0.name == "Urgencia" })
+        _ = tools.undo(try #require(renamed.change))
+        #expect(database.orderedProperties.contains { $0.name == "Prioridad" })
+    }
+
     @Test func addsAProperty() throws {
         let page = makeDatabase()
         let outcome = tools.run("add_property", ["database": "Tareas", "name": "Responsable", "type": "text"])

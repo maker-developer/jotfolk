@@ -113,7 +113,7 @@ extension HomeWidget.Kind {
         case .folder: "A Folder"
         case .favorites: "Favorites"
         case .jot: "Quick Note"
-        case .assistant: "Assistant"
+        case .assistant: "Jot"
         case .data: "A Figure"
         case .result: "A Function"
         case .progress: "Your Rhythm"

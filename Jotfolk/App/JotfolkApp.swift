@@ -209,7 +209,7 @@ struct AppCommands: Commands {
             Button("Calendar") { appModel?.go(to: .calendar) }
                 .keyboardShortcut("2", modifiers: .command)
                 .disabled(!isOpen)
-            Button("Assistant") { appModel?.toggleJot() }
+            Button("Jot") { appModel?.toggleJot() }
                 .keyboardShortcut("j", modifiers: .command)
                 .disabled(!isOpen)
             Button("Trash") { appModel?.go(to: .trash) }

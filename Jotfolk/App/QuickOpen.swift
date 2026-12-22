@@ -255,7 +255,7 @@ struct QuickOpen: View {
         case .place(.trash): String(localized: "Trash")
         case .place(.library): String(localized: "Projects")
         case .place(.page), .place(.folder), .place(.smart): ""
-        case .jot: String(localized: "Assistant")
+        case .jot: "Jot"
         case .page(let page): page.displayTitle
         case .newPage(let title): String(localized: "New Project “\(title)”")
         }
