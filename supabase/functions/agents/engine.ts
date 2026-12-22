@@ -6,7 +6,8 @@
 // twice. When a response asks for tools, they run here, their results are kept in the run as
 // they come (a wake that ends half way never runs one twice), and they go back in one request.
 // The run ends when the agent calls finish, asks the person something (it waits), fails, or
-// reaches its limits.
+// reaches its limits. How a long one goes on by itself, and is checked before it ends, is in
+// stretches.ts.
 
 import { instructions, NUDGE, type Agent, type Run, type RunState } from "./prompt.ts";
 import { appAnswer, appStep, appTools, hasApp, isAppTool, splitRequest } from "./app.ts";
@@ -14,18 +15,8 @@ import type { ClaudeClient } from "../_shared/models.ts";
 import { claude } from "./claude.ts";
 import { mapOf } from "./map.ts";
 import { onWeb, THREAD, type Place } from "./places.ts";
+import { check, goingOn, isFull, LAST_WORD, LIMITS, needsCheck, nextStretch, note, NOTE_TO_SELF, pause, turning } from "./stretches.ts";
 import { declarations, destination, runTool, type Store, type ToolStep } from "./tools.ts";
-
-export const LIMITS = {
-  /** Requests per run: plenty for a long job done in parts, a stop for one going in circles. */
-  steps: 80,
-  /** Tokens read per run (most of them cached), so a runaway can't spend without end. */
-  inputTokens: 6_000_000,
-  /** Failures in a row (OpenAI or the network) before the run gives up. */
-  errors: 5,
-  /** The longest answer one request may write. */
-  outputTokens: 32_000,
-};
 
 export interface Engine extends Store {
   openai(method: "GET" | "POST", path: string, body?: unknown): Promise<any>;
@@ -94,16 +85,17 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
     await env.finishedAgent(agent);
   };
 
-  /// Asks OpenAI for the next response; false when the run had to end instead.
-  const submit = async (input: unknown[]): Promise<boolean> => {
-    if (run.steps >= LIMITS.steps || run.input_tokens >= LIMITS.inputTokens) {
-      await finish("I reached the most work one run may do. Run me again to continue from where I stopped.");
-      return false;
-    }
+  // What the run is about, in the person's words: their message, or the agent's task.
+  const asked = words || `Your task: ${agent.instructions}`;
+
+  /// Asks OpenAI for the next response. What it means for the run (`then`) is kept only once the
+  /// service has the request: one that didn't arrive is made again, the same.
+  const submit = async (input: unknown[], then: Partial<RunState> = {}): Promise<void> => {
+    const turn = state.response_id ? state.turning ?? turning(run, state) : undefined;
     const body: Record<string, unknown> = {
       model: thinker.model,
       instructions: instructions(agent, run, rootTitle, new Date(env.now())),
-      input,
+      input: turn ? [...input, { role: "user", content: turn === "note" ? NOTE_TO_SELF : LAST_WORD }] : input,
       tools,
       background: true,
       store: true,
@@ -117,15 +109,19 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
     } catch (error) {
       if (error instanceof OpenAIError && error.status === 400 && /reasoning/i.test(error.message) && !state.plain) {
         state.plain = true;
-        return submit(input);
+        return submit(input, then);
       }
       throw error;
     }
-    state.response_id = made.id;
-    state.errors = 0;
+    state = { ...state, ...then, response_id: made.id, errors: 0, outputs: undefined, turning: turn };
     run.steps += 1;
     await save();
-    return true;
+  };
+
+  /// Goes on in a new conversation, with a note of the last one; the loop opens it.
+  const goOn = async (words: string, more: Partial<RunState> = {}) => {
+    state = { ...nextStretch(run, state, words), ...more };
+    await save();
   };
 
   try {
@@ -138,7 +134,8 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
         const result = said === state.answer
           ? output(state.ask_call, { ok: true, answer: said })
           : { type: "function_call_output" as const, call_id: state.ask_call, output: said };
-        state = { ...state, outputs: [...(state.outputs ?? []), result], ask_call: undefined, answer: undefined };
+        if (state.ask_tool) note(state, state.ask_tool.name, state.ask_tool.args, parse(said));
+        state = { ...state, outputs: [...(state.outputs ?? []), result], ask_call: undefined, ask_tool: undefined, answer: undefined };
         await save();
         continue;
       }
@@ -156,7 +153,8 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
         const opening = words
           || (run.trigger === "schedule" ? "It's your scheduled time. Do your task now." : "Do your task now.");
         const before = env.history ? await env.history(run) : [];
-        if (!(await submit([...before, { role: "user", content: opening }]))) return;
+        const parts = [opening, ...(state.stretch ? [goingOn(state)] : []), ...(state.checking ? [check(state, asked)] : [])];
+        await submit([...before, { role: "user", content: parts.join("\n\n") }], { checking: undefined });
         continue;
       }
 
@@ -178,31 +176,53 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
       if (state.logged !== response.id) {
         run.input_tokens += response.usage?.input_tokens ?? 0;
         run.output_tokens += response.usage?.output_tokens ?? 0;
-        for (const item of items) await logItem(item, run, env);
+        // A note to itself isn't something it says to the person.
+        for (const item of items) if (!(state.turning === "note" && item.type === "message")) await logItem(item, run, env);
         state.logged = response.id;
         await save();
       }
 
       const calls = items.filter((item) => item.type === "function_call");
+      const reply = messageText(items);
+      if (state.turning) {
+        const ended = calls.find((call) => call.name === "finish");
+        const summary = ended ? String(parse(ended.arguments).summary ?? "").trim() : "";
+        if (state.turning === "last") {
+          await finish(summary || reply || "I couldn't finish all of it in one go. Tell me to go on and I'll pick it up from here.");
+          return;
+        }
+        // Nothing left: it's done, after its check. Else, on with what's left.
+        if (!ended) await goOn(reply);
+        else if (needsCheck(state, agent, words)) await goOn(summary, { checked: true, checking: true });
+        else {
+          await finish(summary || reply);
+          return;
+        }
+        continue;
+      }
       if (!calls.length) {
-        const reply = messageText(items);
         if (response.status === "incomplete" && response.incomplete_details?.reason === "max_output_tokens") {
-          if (!(await submit([{ role: "user", content: "Your answer was cut off. Go on, in smaller parts." }]))) return;
+          await submit([{ role: "user", content: "Your answer was cut off. Go on, in smaller parts." }]);
           continue;
         }
         // When the person wrote something, words without tools are the reply: no need to push for finish.
         if ((state.nudges ?? 0) >= 2 || (reply && words)) {
+          if (needsCheck(state, agent, words)) {
+            if (isFull(run, state)) await goOn(reply, { checked: true, checking: true });
+            else await submit([{ role: "user", content: check(state, asked) }], { checked: true });
+            continue;
+          }
           await finish(reply || "Done.");
           return;
         }
-        state.nudges = (state.nudges ?? 0) + 1;
-        if (!(await submit([{ role: "user", content: NUDGE }]))) return;
+        await submit([{ role: "user", content: NUDGE }], { nudges: (state.nudges ?? 0) + 1 });
         continue;
       }
 
       const outputs = [...(state.outputs ?? [])];
       let summary: string | null = null;
       let nothingNew = false;
+      let ending: string | null = null;
       for (const call of calls) {
         if (outputs.some((o) => o.call_id === call.call_id)) continue;
         const args = parse(call.arguments);
@@ -225,29 +245,35 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
           await env.addStep(run, appStep(call.name, args));
           state.outputs = outputs;
           state.ask_call = call.call_id;
+          state.ask_tool = { name: call.name, args };
           await save({ status: "waiting", lease_until: null });
           return;
         }
         if (call.name === "finish") {
           summary = String(args.summary ?? "").trim() || "Done.";
           nothingNew = args.nothing_new === true;
-          outputs.push(output(call.call_id, { ok: true }));
+          ending = call.call_id;
           continue;
         }
         await goTo(destination(call.name, args, agent), call.name, run, env);
         const { result, step } = await runTool(call.name, args, agent, run, env);
         await logTool(step, run, env);
+        note(state, call.name, args, result);
         outputs.push(output(call.call_id, result));
         state.outputs = outputs;
         await save();
       }
-      if (summary !== null) {
-        state.outputs = undefined;
-        await finish(summary, nothingNew);
-        return;
+      if (summary !== null && ending !== null) {
+        if (nothingNew || !needsCheck(state, agent, words)) {
+          state.outputs = undefined;
+          await finish(summary, nothingNew);
+          return;
+        }
+        if (isFull(run, state)) await goOn(summary, { checked: true, checking: true });
+        else await submit([...outputs, output(ending, { ok: false, not_yet: check(state, asked) })], { checked: true });
+        continue;
       }
-      state.outputs = undefined;
-      if (!(await submit(outputs))) return;
+      await submit(outputs);
     }
     // Out of time for this wake: let the next one go on.
     await save({ lease_until: null });
@@ -262,7 +288,8 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
     if (state.errors >= LIMITS.errors) {
       await safely(() => fail(message));
     } else {
-      await safely(() => save({ lease_until: null }));
+      // It's tried again in a while, not at once: a bad moment passes.
+      await safely(() => save({ lease_until: new Date(env.now() + pause(state.errors!)).toISOString() }));
     }
   }
 }

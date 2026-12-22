@@ -44,6 +44,11 @@ what has to stay true. History is in git, not here.
 - **Budgets and brakes** are in `JotWork.swift`. A long job has a plan, isn't interrupted with
   questions when told not to, and is held against the request before it ends. Totals come from the
   rows: a database read brings each column's exact sum.
+- **An agent's run gets to the end by itself** (`agents/stretches.ts`): a long one goes on in
+  stretches of 60 requests, each a new conversation that opens with the note the last one left;
+  240 in all, or two stretches that made nothing, and it says what's left. Before it ends, what it
+  made is held once against the request (three things or more, a long request, or a call that
+  failed). A bad moment of the AI service is waited out for about ten minutes.
 - After changing a tool the app offers: run with `-dumpAppTools`, write its file into
   `supabase/functions/agents/appTools.ts`, and deploy `agents`.
 - Jot's search on the web, its pictures and transcriptions still use an OpenAI key kept on the

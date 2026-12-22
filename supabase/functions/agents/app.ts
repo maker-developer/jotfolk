@@ -54,6 +54,11 @@ export function appTools(agent: Agent): unknown[] {
     .map((tool) => ({ type: "function", name: tool.name, description: `[In the app, in front of the person] ${tool.description}`, parameters: tool.parameters, strict: false }));
 }
 
+/// A call that changes nothing in the app.
+export function onlyLooks(name: string): boolean {
+  return LOOKING.has(name);
+}
+
 export function isAppTool(name: string): boolean {
   return NAMES.has(name);
 }

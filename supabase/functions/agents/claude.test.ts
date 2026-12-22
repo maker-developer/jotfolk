@@ -102,6 +102,24 @@ test("an answer cut by its length never carries out the call it was writing", as
   assert.match(w.asked[1].messages.at(-1).content.at(-1).text, /cut off/);
 });
 
+test("a new stretch is a new conversation with its note", async () => {
+  const w = world([
+    said([use("c1", "create_page", { title: "Uno", parent: "top" })], "tool_use", { container: { id: "box" } }),
+    said([{ type: "text", text: "Hecha Uno; falta Dos." }], "end_turn"),
+    said([use("c2", "create_page", { title: "Dos", parent: "top" })]),
+    said([use("c3", "finish", { summary: "Las dos." })]),
+  ]);
+  const r = { ...run(), steps: 59 };
+  await advance(r, w.env, Date.now() + 115_000);
+  assert.equal(w.saves.at(-1).summary, "Las dos.");
+  const [, note, next] = w.asked;
+  assert.deepEqual(note.messages.at(-1).content.map((b: any) => b.type), ["tool_result", "text"]);
+  assert.equal(next.messages.length, 1);
+  assert.equal(next.container, undefined, "the old container may be gone by then");
+  assert.match(next.messages[0].content[0].text, /^Hazlo[^]*Hecha Uno; falta Dos\./);
+  assert.ok(!w.steps.some((s) => s.kind === "message"));
+});
+
 test("a wrong key says so at once, with Claude's name", async () => {
   const w = world([new OpenAIError("invalid x-api-key", 401)]);
   await advance(run(), w.env, Date.now() + 115_000);

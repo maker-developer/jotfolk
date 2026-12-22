@@ -267,8 +267,10 @@ async function work(): Promise<void> {
     await Promise.race([...running, new Promise((resolve) => setTimeout(resolve, 3_000))]);
   }
   await Promise.allSettled(running);
-  // Work left half way goes on at once, not at the next minute.
-  const { count } = await admin.from("agent_runs").select("id", { count: "exact", head: true }).in("status", ["queued", "running"]);
+  // Work left half way goes on at once, not at the next minute. What another wake holds, or is
+  // letting the AI service rest, isn't left: waking for it would be waking for ever.
+  const { count } = await admin.from("agent_runs").select("id", { count: "exact", head: true }).in("status", ["queued", "running"])
+    .or(`lease_until.is.null,lease_until.lt."${new Date().toISOString()}"`);
   if (count) {
     const { error } = await admin.rpc("agents_wake");
     if (error) console.error("wake again", error.message);

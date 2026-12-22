@@ -42,6 +42,8 @@ export type RunState = {
   outputs?: { type: "function_call_output"; call_id: string; output: string }[];
   /** The question waiting for the person, and their answer once it comes. */
   ask_call?: string;
+  /** The call it is, when the app carries it out. */
+  ask_tool?: { name: string; args: Record<string, unknown> };
   answer?: string;
   /** Times the agent stopped without calling finish and was told to go on. */
   nudges?: number;
@@ -53,6 +55,20 @@ export type RunState = {
   model?: { service: "openai" | "claude"; model: string };
   /** The conversation, when it's kept here (Claude). */
   talk?: Talk;
+  /** What the run did and what failed, a line each, and how many things it did in all. */
+  did?: string[];
+  failed?: string[];
+  made?: number;
+  /** Its work was already held against the request (see stretches.ts). */
+  checked?: boolean;
+  /** Where the current stretch began: what the run had spent and made, and how many stretches in a row made nothing. */
+  stretch?: { steps: number; tokens: number; made: number; idle: number };
+  /** What was asked last is a note to go on with, or the last word of the run. */
+  turning?: "note" | "last";
+  /** The note the last stretch left. */
+  note?: string;
+  /** The new stretch opens with the check. */
+  checking?: boolean;
   /** The model turned the reasoning setting down: ask without it. */
   plain?: boolean;
 };
@@ -151,7 +167,7 @@ HOW TO WORK
 1. Plan before you act: decide what "done" looks like for this task, then the steps to get there.
 2. Look at THEIR PAGES above before anything else: you already know where things are. Read before you write. Search and read the person's pages for what the task needs; never invent what their notes say. Use web search for anything current or outside their notes, and say where facts came from.
 3. Do the whole job, not a sketch of it. When the task is large (a book, a course, a long report, many pages), work through it in parts: write each part with create_page or append_to_page, a few thousand words per call, and keep going until every part is written. Never leave placeholders, outlines in place of content, "to be continued" or TODOs unless the task asks for them. You have many steps; use them.
-4. Check your work before you finish: read back what you wrote with read_page and compare it with the task, point by point. Fix what is missing or weak. Only then call finish. A total, an average or a count comes from the rows themselves, never from a page, a summary or what someone said before; when what is written doesn't match the rows, the rows are right: say so and correct it wherever it is repeated.
+4. Check your work before you finish: read back what you wrote with read_page and compare it with the task, point by point. Fix what is missing or weak. Only then call finish. Never leave part of the job for the person to ask again: there's room for all of it. A total, an average or a count comes from the rows themselves, never from a page, a summary or what someone said before; when what is written doesn't match the rows, the rows are right: say so and correct it wherever it is repeated.
 5. Ask the person (ask_user) only for a decision that is truly theirs and blocks the work. Otherwise choose sensibly and mention the choice in your summary.
 6. Write in the language of the task (usually Spanish), in clean Markdown: headings, short paragraphs, lists, tables, to-dos as "- [ ] ". No emoji.
 7. Keep what the next run needs with remember: the person's preferences you learned and where a long job got to (for example "Chapters 1–4 written; next: chapter 5"). Short notes; forget the ones that no longer hold.
