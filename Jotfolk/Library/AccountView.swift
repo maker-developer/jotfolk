@@ -16,7 +16,6 @@ struct AccountView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var appModel
     @AppStorage("account.name") private var name = ""
-    @State private var showsJotSettings = false
     @State private var isConfirmingSignOut = false
     @State private var showsDeleteAccount = false
     @State private var notificationsAllowed: Bool?
@@ -85,10 +84,10 @@ struct AccountView: View {
                     }
                     .jfArrival(3)
 
-                    AccountGroup("Assistant and Your Data") {
-                        Button { showsJotSettings = true } label: {
-                            AccountRow(title: Text(verbatim: "Jot"), subtitle: Text("Usage"), opens: true) {
-                                AccountIcon(.bulb)
+                    AccountGroup("Agents and Your Data") {
+                        NavigationLink { AgentSettings() } label: {
+                            AccountRow(title: Text("Agents"), subtitle: Text("Model and usage"), opens: true) {
+                                AccountIcon(.users)
                             }
                         }
                         .buttonStyle(.pressableRow)
@@ -167,7 +166,6 @@ struct AccountView: View {
                         .accessibilityLabel(Text("Close"))
                 }
             }
-            .sheet(isPresented: $showsJotSettings) { JotDetailsSheet(showsConversation: false) }
             #if DEBUG
             // Screenshots: `-aiDemo` opens Connect AI with sample links, `-settings <name>` a
             // settings screen.
@@ -287,7 +285,7 @@ struct AccountAvatar: View {
 /// `-settings general|tasks|notifications|sounds|privacy|data|about`: opens that settings screen
 /// on top of Account, for screenshots (with `-homeSheet account`).
 enum DebugSettingsScreen: String, Hashable, Identifiable {
-    case general, tasks, notifications, sounds, privacy, data, about
+    case agents, general, tasks, notifications, sounds, privacy, data, about
     var id: String { rawValue }
 
     static var fromArguments: DebugSettingsScreen? {
@@ -305,6 +303,7 @@ enum DebugSettingsScreen: String, Hashable, Identifiable {
         case .privacy: PrivacySettings()
         case .data: DataSettings()
         case .about: AboutJotfolk()
+        case .agents: AgentSettings()
         }
     }
 }

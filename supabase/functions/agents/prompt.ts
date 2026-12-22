@@ -1,5 +1,6 @@
 import { MANUAL } from "../_shared/manual.ts";
 import { splitRequest } from "./app.ts";
+import type { Talk } from "./claude.ts";
 import { WHERE_THINGS_GO } from "./map.ts";
 
 // What an agent is told each time it works: who it is, its task in the person's words, what it
@@ -48,6 +49,10 @@ export type RunState = {
   errors?: number;
   /** The person's pages as they were when the run began, for the agent to know its way. */
   map?: string;
+  /** The model this run thinks with, from beginning to end. */
+  model?: { service: "openai" | "claude"; model: string };
+  /** The conversation, when it's kept here (Claude). */
+  talk?: Talk;
   /** The model turned the reasoning setting down: ask without it. */
   plain?: boolean;
 };

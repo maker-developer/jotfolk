@@ -10,6 +10,8 @@
 
 import { instructions, NUDGE, type Agent, type Run, type RunState } from "./prompt.ts";
 import { appAnswer, appStep, appTools, hasApp, isAppTool, splitRequest } from "./app.ts";
+import type { ClaudeClient } from "../_shared/models.ts";
+import { claude } from "./claude.ts";
 import { mapOf } from "./map.ts";
 import { onWeb, THREAD, type Place } from "./places.ts";
 import { declarations, destination, runTool, type Store, type ToolStep } from "./tools.ts";
@@ -37,6 +39,10 @@ export interface Engine extends Store {
   now(): number;
   sleep(ms: number): Promise<void>;
   model: string;
+  /** The model the person picked for their agents; without it, `model`. */
+  modelFor?(owner: string): Promise<{ service: "openai" | "claude"; model: string }>;
+  /** Anthropic's client, when the server has its key. */
+  claude?: ClaudeClient;
 }
 
 class Stop extends Error {}
@@ -58,6 +64,14 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
   let state: RunState = { ...(run.state ?? {}) };
   const words = splitRequest(run.request).words;
   const inApp = hasApp(run);
+  // One model for the whole run, even if the person picks another meanwhile. One begun before
+  // there was a choice goes on with OpenAI's.
+  state.model ??= state.response_id || !env.modelFor ? { service: "openai", model: env.model } : await env.modelFor(agent.owner_id);
+  const thinker = state.model;
+  const isClaude = thinker.service === "claude" && env.claude !== undefined;
+  const service = isClaude ? "Claude" : "OpenAI";
+  const ask = isClaude ? claude(env.claude!, () => state, { now: () => env.now(), deadline }) : env.openai;
+  const tools = inApp ? [...withoutTwins(declarations(agent)), ...appTools(agent)] : declarations(agent);
 
   const save = async (patch: Partial<Run> & Record<string, unknown> = {}) => {
     run.state = state;
@@ -87,10 +101,10 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
       return false;
     }
     const body: Record<string, unknown> = {
-      model: env.model,
+      model: thinker.model,
       instructions: instructions(agent, run, rootTitle, new Date(env.now())),
       input,
-      tools: inApp ? [...withoutTwins(declarations(agent)), ...appTools(agent)] : declarations(agent),
+      tools,
       background: true,
       store: true,
       max_output_tokens: LIMITS.outputTokens,
@@ -99,7 +113,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
     };
     let made;
     try {
-      made = await env.openai("POST", "/responses", body);
+      made = await ask("POST", "/responses", body);
     } catch (error) {
       if (error instanceof OpenAIError && error.status === 400 && /reasoning/i.test(error.message) && !state.plain) {
         state.plain = true;
@@ -146,14 +160,17 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
         continue;
       }
 
-      const response = await env.openai("GET", `/responses/${state.response_id}`);
+      // Claude answers while one waits, and needs to know what it may use.
+      const response = await ask("GET", `/responses/${state.response_id}`, isClaude ? { model: thinker.model, tools } : undefined);
+      // No time left in this wake for it: the next one asks again.
+      if (response.status === "later") break;
       if (response.status === "queued" || response.status === "in_progress") {
         if (env.now() > deadline - 15_000) break;
         await env.sleep(1_200);
         continue;
       }
       if (response.status === "failed" || response.status === "cancelled") {
-        await fail(`OpenAI: ${response.error?.message ?? response.status}`);
+        await fail(`${service}: ${response.error?.message ?? response.status}`);
         return;
       }
 
@@ -237,7 +254,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
   } catch (error) {
     if (error instanceof Stop) return;
     if (error instanceof OpenAIError && error.status >= 400 && error.status < 500 && error.status !== 429) {
-      await safely(() => fail(`OpenAI: ${error.message}`));
+      await safely(() => fail(`${service}: ${error.message}`));
       return;
     }
     state.errors = (state.errors ?? 0) + 1;

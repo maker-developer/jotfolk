@@ -6,15 +6,21 @@
 // plus `jot_thoughts` (false when the app asks for no thinking). The server picks the service
 // and the model, and streams the service's answer back unchanged as server-sent events.
 //
-// The service is OpenAI, with the same key the agents use (OPENAI_API_KEY), so all of
-// Jotfolk's AI is paid from one account. JOT_MODEL (optional) changes the model.
+// The person picks the model in the app, the same for Jot and for their agents (see
+// _shared/models.ts): OpenAI's or Claude, with the platform's keys (OPENAI_API_KEY,
+// ANTHROPIC_API_KEY), never the person's. Claude's answers go out in the same format.
+//
+// GET answers the models there are, which can be used, and the one picked.
 //
 // Errors use the shape {"error": {"code", "message", "status"}}, with these statuses:
 // UNAUTHENTICATED (no or expired session), JOT_DAILY_LIMIT (allowance used up),
 // JOT_NOT_CONFIGURED (no service set up), JOT_UNAVAILABLE (the service refused the server's
 // key, ran out or is down), INVALID_ARGUMENT (a request the server won't send on).
 
+import Anthropic from "npm:@anthropic-ai/sdk@1.24.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { MODELS, pick, type Model, type Service } from "../_shared/models.ts";
+import { answer, claudeRequest } from "./claude.ts";
 import { MANUAL } from "../_shared/manual.ts";
 
 const MAX_BODY_BYTES = 2_000_000;
@@ -22,20 +28,17 @@ const MAX_OUTPUT_TOKENS = 8192;
 const ALLOWED_FIELDS = new Set(["messages", "tools", "tool_choice", "max_tokens"]);
 // Also read, never sent on: jot_thoughts, jot_manual.
 
-type Backend = { name: "openai"; url: string; key: string; model: string };
+const CHAT_COMPLETIONS = "https://api.openai.com/v1/chat/completions";
+const keys: Record<Service, string> = { openai: Deno.env.get("OPENAI_API_KEY") ?? "", claude: Deno.env.get("ANTHROPIC_API_KEY") ?? "" };
+const has = (service: Service) => keys[service] !== "";
+const claude = has("claude") ? new Anthropic({ apiKey: keys.claude }) : null;
 
-/// The chat's model: light and quick, like the agents'.
-const DEFAULT_MODEL = "gpt-6-luna";
-
-function backend(): Backend | null {
-  const key = Deno.env.get("OPENAI_API_KEY") ?? "";
-  if (!key) return null;
-  return {
-    name: "openai",
-    url: "https://api.openai.com/v1/chat/completions",
-    key,
-    model: Deno.env.get("JOT_MODEL") || DEFAULT_MODEL,
-  };
+/// The model the person picked for Jot and their agents. Not knowing it isn't a reason not to
+/// answer: then it's the first.
+async function chosen(userId: string): Promise<string | null> {
+  const { data, error } = await admin.from("profiles").select("ai_model").eq("id", userId).limit(1);
+  if (error) console.error("model", error.message);
+  return (data as { ai_model: string | null }[] | null)?.[0]?.ai_model ?? null;
 }
 
 const url = Deno.env.get("SUPABASE_URL")!;
@@ -71,7 +74,7 @@ function allowanceHeaders(allowance: Allowance): Record<string, string> {
 
 /// The request as the service gets it: the app's conversation, the server's model, a capped
 /// length, and the settings that keep each service's models on track.
-function prepare(body: Record<string, unknown>, service: Backend): Record<string, unknown> {
+function prepare(body: Record<string, unknown>, model: string): Record<string, unknown> {
   const clean: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(body)) {
     if (ALLOWED_FIELDS.has(key)) clean[key] = value;
@@ -80,7 +83,7 @@ function prepare(body: Record<string, unknown>, service: Backend): Record<string
   delete clean.max_tokens;
   // OpenAI's reasoning models take max_completion_tokens, not max_tokens.
   clean.max_completion_tokens = Math.min(Number.isFinite(asked) && asked > 0 ? asked : 4096, MAX_OUTPUT_TOKENS);
-  clean.model = service.model;
+  clean.model = model;
   // The app's chat asks for the manual of the app the agents read too, so both know it alike.
   if (body.jot_manual === true && Array.isArray(clean.messages)) clean.messages = withManual(clean.messages);
   clean.stream = true;
@@ -161,7 +164,7 @@ function usageTap(promptBytes: number, onDone: (input: number, output: number) =
 }
 
 Deno.serve(async (req) => {
-  if (req.method !== "POST") return failure(405, "INVALID_ARGUMENT", "Use POST.");
+  if (req.method !== "POST" && req.method !== "GET") return failure(405, "INVALID_ARGUMENT", "Use POST.");
 
   // Who is asking: the session token, checked against the project's signing keys.
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
@@ -174,8 +177,11 @@ Deno.serve(async (req) => {
   const userId = String(claims.sub);
   const isGuest = claims.is_anonymous === true;
 
-  const service = backend();
-  if (!service) return failure(503, "JOT_NOT_CONFIGURED", "Jot isn't set up on the server yet.");
+  const picked: Model | null = pick(await chosen(userId), has);
+  if (req.method === "GET") {
+    return Response.json({ models: MODELS.map((model) => ({ id: model.id, available: has(model.service) })), picked: picked?.id ?? null });
+  }
+  if (!picked) return failure(503, "JOT_NOT_CONFIGURED", "Jot isn't set up on the server yet.");
 
   // What is left of today's allowance.
   const { data: rows, error: allowanceError } = await admin.rpc("jot_allowance", { p_user: userId, p_is_guest: isGuest });
@@ -204,25 +210,38 @@ Deno.serve(async (req) => {
     return failure(400, "INVALID_ARGUMENT", "The request has no messages.");
   }
 
-  const upstream = await fetch(service.url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${service.key}` },
-    body: JSON.stringify(prepare(body, service)),
-    signal: req.signal,
-  });
-
-  if (!upstream.ok || !upstream.body) {
-    const detail = await upstream.text().catch(() => "");
-    console.error(service.name, upstream.status, detail.slice(0, 2000));
-    // A request the model can't take (a setting it refuses, a malformed turn) goes back as
-    // is, so the app can ask again without it. The server's own key, credit or quota failing
-    // is not the person's problem to fix.
-    const isAboutKeyOrQuota = /api key|invalid_api_key|authentication|billing|quota|credit/i.test(detail);
-    if ((upstream.status === 400 || upstream.status === 422) && !isAboutKeyOrQuota) {
-      return new Response(detail, { status: 400, headers: { "Content-Type": "application/json" } });
+  let stream: ReadableStream<Uint8Array>;
+  if (picked.service === "claude" && claude) {
+    try {
+      stream = await answer(claude as any, claudeRequest(body, picked.model, body.jot_manual === true ? MANUAL : null), req.signal);
+    } catch (error) {
+      const status = error instanceof Anthropic.APIError ? error.status ?? 0 : 0;
+      console.error("claude", status, error instanceof Error ? error.message.slice(0, 2000) : error);
+      if (error instanceof Anthropic.RateLimitError || status === 529) return failure(429, "RESOURCE_EXHAUSTED", "Jot is busy. Try again in a minute.");
+      return failure(502, "JOT_UNAVAILABLE", "Jot isn't available right now. Try again in a minute.");
     }
-    if (upstream.status === 429 && !isAboutKeyOrQuota) return failure(429, "RESOURCE_EXHAUSTED", "Jot is busy. Try again in a minute.");
-    return failure(502, "JOT_UNAVAILABLE", "Jot isn't available right now. Try again in a minute.");
+  } else {
+    const upstream = await fetch(CHAT_COMPLETIONS, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${keys.openai}` },
+      body: JSON.stringify(prepare(body, picked.model)),
+      signal: req.signal,
+    });
+  
+    if (!upstream.ok || !upstream.body) {
+      const detail = await upstream.text().catch(() => "");
+      console.error("openai", upstream.status, detail.slice(0, 2000));
+      // A request the model can't take (a setting it refuses, a malformed turn) goes back as
+      // is, so the app can ask again without it. The server's own key, credit or quota failing
+      // is not the person's problem to fix.
+      const isAboutKeyOrQuota = /api key|invalid_api_key|authentication|billing|quota|credit/i.test(detail);
+      if ((upstream.status === 400 || upstream.status === 422) && !isAboutKeyOrQuota) {
+        return new Response(detail, { status: 400, headers: { "Content-Type": "application/json" } });
+      }
+      if (upstream.status === 429 && !isAboutKeyOrQuota) return failure(429, "RESOURCE_EXHAUSTED", "Jot is busy. Try again in a minute.");
+      return failure(502, "JOT_UNAVAILABLE", "Jot isn't available right now. Try again in a minute.");
+    }
+    stream = upstream.body;
   }
 
   const tap = usageTap(raw.byteLength, (input, output) => {
@@ -232,12 +251,12 @@ Deno.serve(async (req) => {
     (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(record);
   });
 
-  return new Response(upstream.body.pipeThrough(tap), {
+  return new Response(stream.pipeThrough(tap), {
     status: 200,
     headers: {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache",
-      "X-Jot-Service": service.name,
+      "X-Jot-Service": picked.service,
       ...allowanceHeaders(allowance),
     },
   });

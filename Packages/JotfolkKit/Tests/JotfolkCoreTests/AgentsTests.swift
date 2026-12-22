@@ -84,6 +84,17 @@ struct AgentsTests {
         #expect(asked.contains("id=gt.7"))
     }
 
+    @Test func readsAndPicksTheModel() throws {
+        let read = try #require(AgentModels(data: Data(#"{"models":[{"id":"luna","available":true},{"id":"opus","available":false},{"id":"later","available":true}],"picked":"luna"}"#.utf8)))
+        #expect(read.offered.map(\.model) == [.luna, .opus])
+        #expect(read.offered.map(\.isAvailable) == [true, false])
+        #expect(read.picked == .luna)
+        let request = AgentModels.pick(.opus, .jotfolk, accessToken: "jwt", userID: "ABC")
+        #expect(request.httpMethod == "PATCH")
+        #expect(request.url?.query == "id=eq.abc")
+        #expect(request.httpBody.map { String(decoding: $0, as: UTF8.self) } == #"{"ai_model":"opus"}"#)
+    }
+
     /// Where the person is travels with their words and is never shown as theirs.
     @Test func whatTheAppSaysStaysApart() throws {
         let sent = AgentApp.request("Pon esto en Inicio", device: "phone-1", place: "On the page “Viaje” [\"x\"], at the top level.")

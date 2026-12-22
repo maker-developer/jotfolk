@@ -4,10 +4,12 @@
 // runs no other wake holds, and carries each forward for about a minute and a half, in the
 // background, so the caller isn't kept waiting. See supabase/migrations/20261227120000_agents.sql.
 //
-// Secrets: OPENAI_API_KEY (the account that pays for the agents' work). The model is fixed
-// here (see MODEL): agents run many steps, so they think with a model that costs little.
+// Secrets: OPENAI_API_KEY and ANTHROPIC_API_KEY (the accounts that pay for the agents' work).
+// The person picks the model for all their agents in the app (see _shared/models.ts).
 
+import Anthropic from "npm:@anthropic-ai/sdk@1.24.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { pick, type ClaudeClient } from "../_shared/models.ts";
 import { advance, OpenAIError, type Engine } from "./engine.ts";
 import { splitRequest } from "./app.ts";
 import type { Agent, Run } from "./prompt.ts";
@@ -16,10 +18,9 @@ const url = Deno.env.get("SUPABASE_URL")!;
 const secretKey = readKey("SUPABASE_SECRET_KEYS") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
 const openAIKey = Deno.env.get("OPENAI_API_KEY") ?? "";
-/// GPT-6 Luna: good at tools and long work, at a fraction of Astra's and Sol's price. Not read
-/// from a secret on purpose, so a typo there can't make every run cost many times more.
-const MODEL = "gpt-6-luna";
-const model = MODEL;
+const claudeKey = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
+/// Without a choice, or when the picked one has no key.
+const model = "gpt-6-luna";
 /// The pictures agents make, with the same model the app's chat uses.
 const IMAGE_MODEL = "gpt-image-1";
 
@@ -78,8 +79,35 @@ async function must<T>(query: PromiseLike<{ data: T; error: any }>): Promise<T> 
   return data;
 }
 
+/// Anthropic's errors as the engine reads them: with their status, to know which to try again.
+function anthropic(): ClaudeClient {
+  const client = new Anthropic({ apiKey: claudeKey });
+  return {
+    beta: { messages: { stream(body, options) {
+      const stream = client.beta.messages.stream(body, options);
+      return {
+        [Symbol.asyncIterator]: () => stream[Symbol.asyncIterator](),
+        async finalMessage() {
+          try {
+            return await stream.finalMessage();
+          } catch (error) {
+            if (error instanceof Anthropic.APIError && typeof error.status === "number") throw new OpenAIError(error.message, error.status);
+            throw error;
+          }
+        },
+      };
+    } } },
+  };
+}
+
 const env: Engine = {
   model,
+  ...(claudeKey ? { claude: anthropic() } : {}),
+  async modelFor(owner) {
+    const { data } = await admin.from("profiles").select("ai_model").eq("id", owner).limit(1);
+    const picked = pick((data as any[] | null)?.[0]?.ai_model, (service) => service === "claude" ? claudeKey !== "" : openAIKey !== "");
+    return picked ? { service: picked.service, model: picked.model } : { service: "openai", model };
+  },
   openai,
   now: () => Date.now(),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -214,18 +242,18 @@ const env: Engine = {
 async function work(): Promise<void> {
   const deadline = Date.now() + WAKE_MS;
   await admin.rpc("agents_enqueue_due");
-  if (!openAIKey) {
+  if (!openAIKey && !claudeKey) {
     // Nothing can think without the key: the runs say so instead of waiting for ever.
     const runs = await must(admin.rpc("agents_lease", { p_limit: 10, p_seconds: 60 }));
     for (const run of runs as Run[]) {
-      await env.addStep(run, { kind: "error", detail: "The agents aren't set up on the server yet (no OpenAI key).", failed: true });
-      await env.saveRun(run, { status: "failed", error: "The agents aren't set up on the server yet (no OpenAI key).", finished: true });
+      await env.addStep(run, { kind: "error", detail: "The agents aren't set up on the server yet (no key).", failed: true });
+      await env.saveRun(run, { status: "failed", error: "The agents aren't set up on the server yet (no key).", finished: true });
     }
     return;
   }
   // Keep taking runs while there's time: a run that ends early frees its place.
   const running = new Set<Promise<void>>();
-  while (Date.now() < deadline - 20_000) {
+  while (Date.now() < deadline - 55_000) {
     const room = AT_ONCE - running.size;
     if (room > 0) {
       const runs = await must(admin.rpc("agents_lease", { p_limit: room, p_seconds: Math.ceil((deadline - Date.now()) / 1000) + 30 }));
@@ -239,6 +267,12 @@ async function work(): Promise<void> {
     await Promise.race([...running, new Promise((resolve) => setTimeout(resolve, 3_000))]);
   }
   await Promise.allSettled(running);
+  // Work left half way goes on at once, not at the next minute.
+  const { count } = await admin.from("agent_runs").select("id", { count: "exact", head: true }).in("status", ["queued", "running"]);
+  if (count) {
+    const { error } = await admin.rpc("agents_wake");
+    if (error) console.error("wake again", error.message);
+  }
 }
 
 Deno.serve(async (request) => {

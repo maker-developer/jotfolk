@@ -1,6 +1,136 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Agents and Your Data": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agentes y tus datos"
+          }
+        }
+      }
+    },
+    "Model and usage": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modelo y uso"
+          }
+        }
+      }
+    },
+    "What Jot and your agents think with, the same for all of them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con qué piensan Jot y tus agentes. Es el mismo para todos."
+          }
+        }
+      }
+    },
+    "It changes from their next message on. Your pages reach the maker of the model you pick only when Jot or an agent works with them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambia a partir del próximo mensaje. Tus páginas solo llegan a la empresa del modelo que elijas cuando Jot o un agente trabaja con ellas."
+          }
+        }
+      }
+    },
+    "Couldn't read the models": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudieron leer los modelos"
+          }
+        }
+      }
+    },
+    "Check your connection and open this again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Revisa la conexión y vuelve a entrar."
+          }
+        }
+      }
+    },
+    "Who They Are": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quiénes son"
+          }
+        }
+      }
+    },
+    "What's left today, and what's been read and written.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que te queda hoy y lo que han leído y escrito."
+          }
+        }
+      }
+    },
+    "Not on the server yet": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no está en el servidor"
+          }
+        }
+      }
+    },
+    "Light and quick, for everyday things.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligero y rápido, para el día a día."
+          }
+        }
+      }
+    },
+    "The quickest Claude, for short tasks.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Claude más rápido, para tareas cortas."
+          }
+        }
+      }
+    },
+    "Thinks well and doesn't take long.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piensa bien y no tarda mucho."
+          }
+        }
+      }
+    },
+    "The most capable, for long and hard work. It takes more time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El más capaz, para trabajos largos y difíciles. Tarda más."
+          }
+        }
+      }
+    },
     "Looked at your screen": {
       "localizations": {
         "es": {
