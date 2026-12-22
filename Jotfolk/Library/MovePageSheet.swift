@@ -7,7 +7,8 @@ import JotfolkDesign
 /// rest of the pages, found by name; and a new folder made on the spot.
 struct MovePageSheet: View {
     let pages: [Page]
-    var moved: () -> Void = {}
+    /// Moves them; without it they're moved here, plainly.
+    var move: (([Page], Page?) -> Void)?
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -118,10 +119,9 @@ struct MovePageSheet: View {
     }
 
     private func move(to destination: Page?) {
-        withAnimation(Theme.Motion.standard) {
-            for page in pages where !(destination.map(page.contains) ?? false) { try? repository.move(page, to: destination) }
+        if let move { move(pages, destination) } else {
+            withAnimation(Theme.Motion.standard) { try? repository.place(pages.filter { page in !(destination.map(page.contains) ?? false) }, in: destination) }
         }
-        moved()
         dismiss()
     }
 }

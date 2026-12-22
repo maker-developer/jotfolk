@@ -266,7 +266,7 @@ struct FolderWidget: View {
                     .frame(width: 112, alignment: .leading)
                     .contentShape(.rect)
                     .onTapGesture { actions.folder(folder) }
-                    .overlay(alignment: .topTrailing) { plus(folder).offset(x: 4, y: -4) }
+                    .overlay(alignment: .bottomTrailing) { plus(folder) }
                     rows(inside, limit: 3, dates: false)
                 }
             default:

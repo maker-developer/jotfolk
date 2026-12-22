@@ -105,7 +105,7 @@ private struct PageTreeRow: View {
             }
         }
         .padding(.leading, CGFloat(node.depth) * Theme.Space.l)
-        .tag(SidebarItem.page(node.page.uuid))
+        .tag(node.page.isFolder ? SidebarItem.folder(node.page.uuid) : .page(node.page.uuid))
         .contextMenu { PageMenuItems(page: node.page, actions: actions) }
         .swipeActions(edge: .trailing) {
             // The top of a page others shared is left from Share, not trashed; and pages

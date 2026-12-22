@@ -240,7 +240,7 @@ struct QuickOpen: View {
         case .place(.home): GlyphIcon(.home, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .place(.calendar): GlyphIcon(.calendarCheck, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .place(.trash): GlyphIcon(.trash, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
-        case .place(.library), .place(.folder): GlyphIcon(.notebook, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
+        case .place(.library), .place(.folder), .place(.smart): GlyphIcon(.notebook, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .place(.page): GlyphIcon(.file, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .jot: AssistantMark.colorIcon(size: Theme.Icon.m)
         case .page(let page): PageGlyph(page: page, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
@@ -254,7 +254,7 @@ struct QuickOpen: View {
         case .place(.calendar): String(localized: "Calendar")
         case .place(.trash): String(localized: "Trash")
         case .place(.library): String(localized: "Projects")
-        case .place(.page), .place(.folder): ""
+        case .place(.page), .place(.folder), .place(.smart): ""
         case .jot: String(localized: "Assistant")
         case .page(let page): page.displayTitle
         case .newPage(let title): String(localized: "New Project “\(title)”")

@@ -14,14 +14,16 @@ final class FloatingMenu {
         let place: CGRect
         let lifted: AnyView
         let menu: AnyView
+        /// What was lifted can be touched too.
+        let isLive: Bool
     }
 
     fileprivate(set) var shown: Shown?
     /// Settled where it goes; false on the way in and on the way out.
     fileprivate(set) var isOpen = false
 
-    func show(_ id: UUID, at place: CGRect, lifted: some View, menu: some View) {
-        shown = Shown(id: id, place: place, lifted: AnyView(lifted), menu: AnyView(menu))
+    func show(_ id: UUID, at place: CGRect, lifted: some View, menu: some View, isLive: Bool = false) {
+        shown = Shown(id: id, place: place, lifted: AnyView(lifted), menu: AnyView(menu), isLive: isLive)
         isOpen = false
     }
 
@@ -68,15 +70,20 @@ struct FloatingMenuLayer: View {
                         .accessibilityLabel(Text("Close"))
                         .accessibilityAddTraits(.isButton)
                     shown.lifted
-                        .allowsHitTesting(false)
+                        .allowsHitTesting(shown.isLive && menu.isOpen)
                         .fixedSize()
                         .onGeometryChange(for: CGSize.self) { $0.size } action: { lifted = $0 }
                         .scaleEffect(menu.isOpen ? spot.scale : 1, anchor: .topLeading)
                         .shadow(color: .black.opacity(menu.isOpen ? 0.16 : 0), radius: 26, y: 12)
                         .offset(x: menu.isOpen ? spot.lifted.x : shown.place.minX, y: menu.isOpen ? spot.lifted.y : shown.place.minY)
-                    shown.menu
+                    // Whole when it fits; else it scrolls.
+                    ViewThatFits(in: .vertical) {
+                        shown.menu
+                        ScrollView { shown.menu }.scrollBounceBehavior(.basedOnSize)
+                    }
                         .environment(\.closeFloatingMenu, CloseFloatingMenu { [menu] action in menu.close(then: action) })
                         .frame(width: min(300, room.width))
+                        .frame(maxHeight: room.height)
                         .fixedSize(horizontal: false, vertical: true)
                         .glassEffect(.regular, in: .rect(cornerRadius: 30, style: .continuous))
                         .onGeometryChange(for: CGSize.self) { $0.size } action: { panel = $0 }
@@ -102,6 +109,15 @@ struct FloatingMenuLayer: View {
     /// The thing stays where it was when it can; both fit, one above the other.
     private func spots(_ place: CGRect, in room: CGRect) -> (lifted: CGPoint, menu: CGPoint, scale: CGFloat, corner: UnitPoint) {
         let size = lifted == .zero ? place.size : lifted
+        // Beside it, where there's no room under it but there is at its side.
+        if size.height + panel.height + Self.gap > room.height, size.width + panel.width + Self.gap <= room.width, size.width > 60 {
+            let fit = min(1, room.height / max(size.height, 1))
+            let width = size.width * fit, isLeft = place.midX < room.midX
+            let x = isLeft ? min(max(place.minX, room.minX), room.maxX - width - Self.gap - panel.width) : max(min(place.maxX, room.maxX) - width, room.minX + panel.width + Self.gap)
+            let y = max(room.minY, min(place.minY, room.maxY - size.height * fit))
+            let top = max(room.minY, min(y, room.maxY - panel.height))
+            return (CGPoint(x: x, y: y), CGPoint(x: isLeft ? x + width + Self.gap : x - Self.gap - panel.width, y: top), fit, isLeft ? .topLeading : .topTrailing)
+        }
         let scale = min(1, max(0.45, (room.height - panel.height - Self.gap) / max(size.height, 1)), room.width / max(size.width, 1))
         let shown = CGSize(width: size.width * scale, height: size.height * scale)
         let lowest = room.maxY - panel.height - Self.gap - shown.height

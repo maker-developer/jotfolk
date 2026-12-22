@@ -32,6 +32,9 @@ public struct PageExporter {
     public var databaseTable: (UUID) -> (title: String, table: TableContent)?
     /// The page's cover: a photo, or one of the app's colors as a CSS background.
     public var cover: Cover?
+    /// Where a block's picture or file goes, beside the page, for Markdown to point at it. Without
+    /// it, or when it answers nothing, they're only named.
+    public var attachment: ((Block) -> String?)?
 
     public enum Cover {
         case photo(data: Data, mime: String)
@@ -92,6 +95,14 @@ public struct PageExporter {
             let text = Self.markdownInline(block.plainText, rich: block.rich)
             let line: String
             var isList = false
+            if [.canvas, .image, .pdf, .file, .audio].contains(block.type), let path = attachment?(block) {
+                let name = block.type == .canvas ? labels.handwriting : block.type == .image ? (text.isEmpty ? labels.photo : text) : block.asset?.filename ?? path
+                let address = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path
+                if !lines.isEmpty, lines.last != "" { lines.append("") }
+                lines.append("\(pad)\(block.type == .image || block.type == .canvas ? "!" : "")[\(name)](\(address))")
+                previousWasList = false
+                continue
+            }
             switch block.type {
             case .paragraph: line = pad + text
             case .heading1: line = "## \(text)"

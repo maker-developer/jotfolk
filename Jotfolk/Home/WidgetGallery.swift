@@ -301,10 +301,11 @@ struct PaintJars: View {
 /// The same jars in a row, for where there's only room for one.
 struct PaintRow: View {
     @Binding var paint: String?
+    var hasPaper = true
 
     var body: some View {
         HStack(spacing: 0) {
-            ForEach([Gouache?.none] + Gouache.allCases.map(Optional.some), id: \.self) { option in
+            ForEach((hasPaper ? [Gouache?.none] : []) + Gouache.allCases.map(Optional.some), id: \.self) { option in
                 let isChosen = paint == option?.rawValue
                 let variant = option.flatMap { Gouache.allCases.firstIndex(of: $0) } ?? 1
                 Button { paint = option?.rawValue } label: {

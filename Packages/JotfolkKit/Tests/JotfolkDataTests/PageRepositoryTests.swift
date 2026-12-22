@@ -259,3 +259,58 @@ struct PageRepositoryTests {
         }
     }
 }
+
+@MainActor
+struct LibraryRepositoryTests {
+    let container: ModelContainer
+    let repository: PageRepository
+
+    init() throws {
+        container = try Persistence.makeContainer(inMemory: true)
+        repository = PageRepository(context: container.mainContext)
+    }
+
+    @Test func severalPagesGoTogetherAndComeBack() throws {
+        let folder = repository.createPage(title: "Folder"), inside = repository.createPage(title: "Inside", parent: folder)
+        let a = repository.createPage(title: "A"), b = repository.createPage(title: "B"), c = repository.createPage(title: "C")
+        let old = Date(timeIntervalSince1970: 1000)
+        for page in [a, b, c] { page.updatedAt = old }
+        let before = repository.remember([a, c])
+
+        try repository.place([a, c], in: folder, before: inside)
+        #expect(folder.visibleChildren.map(\.title) == ["A", "C", "Inside"])
+        #expect(repository.rootPages().map(\.title) == ["Folder", "B"])
+        // Being put somewhere isn't being edited.
+        #expect(a.updatedAt == old)
+
+        repository.putBack(before)
+        #expect(repository.rootPages().map(\.title) == ["Folder", "A", "B", "C"])
+        #expect(folder.visibleChildren.map(\.title) == ["Inside"])
+    }
+
+    @Test func aPlaceInsideWhatMovesIsRefused() {
+        let folder = repository.createPage(title: "Folder"), inside = repository.createPage(title: "Inside", parent: folder)
+        #expect(throws: RepositoryError.self) { try repository.place([folder], in: inside) }
+        // What's under something that moves goes with it, once.
+        #expect(repository.topmost([folder, inside]).map(\.title) == ["Folder"])
+    }
+
+    @Test func keysThatCollideAreMadeAnew() throws {
+        let pages = ["A", "B", "C"].map { repository.createPage(title: $0) }
+        pages[1].sortKey = pages[0].sortKey
+        let new = repository.createPage(title: "New")
+        let second = repository.rootPages()[1]
+        try repository.place([new], in: nil, before: second)
+        #expect(repository.rootPages()[1].title == "New")
+        #expect(Set(repository.rootPages().map(\.sortKey)).count == 4)
+    }
+
+    @Test func theTrashIsTakenBack() {
+        let folder = repository.createPage(title: "Folder", icon: "folder#rose"), inside = repository.createPage(title: "Inside", parent: folder)
+        folder.updatedAt = Date(timeIntervalSince1970: 1000)
+        let before = repository.remember([folder])
+        repository.trash(folder)
+        repository.putBack(before)
+        #expect(folder.trashedAt == nil && inside.trashedAt == nil && folder.updatedAt == Date(timeIntervalSince1970: 1000))
+    }
+}

@@ -160,29 +160,21 @@ struct HomeView: View {
     /// What was just done and can be taken back, or how Home is arranged, the first time.
     @ViewBuilder
     private var word: some View {
-        Group {
-            if let undoable = store.undoable {
-                HStack(spacing: 14) {
-                    Text(undoable.words).font(.subheadline)
-                    Button { store.takeBack() } label: { Text("Undo").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent).contentShape(.rect.inset(by: -12)) }
-                        .buttonStyle(.plain)
-                }
-                .id(undoable.id)
-            } else if saysGestures, !isEditing {
-                HStack(spacing: 10) {
-                    GlyphIcon(.grid, size: 18, weight: GlyphStroke.control)
-                    Text("Hold an empty spot to arrange Home").font(.subheadline)
-                }
-                .onTapGesture { withAnimation(Theme.Motion.standard) { saysGestures = false } }
+        if store.undo.current != nil {
+            UndoPill(offer: store.undo)
+        } else if saysGestures, !isEditing {
+            HStack(spacing: 10) {
+                GlyphIcon(.grid, size: 18, weight: GlyphStroke.control)
+                Text("Hold an empty spot to arrange Home").font(.subheadline)
             }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 20)
+            .frame(height: 46)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            .padding(.bottom, Theme.Space.l)
+            .onTapGesture { withAnimation(Theme.Motion.standard) { saysGestures = false } }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
-        .foregroundStyle(Theme.ink)
-        .padding(.horizontal, 20)
-        .frame(height: 46)
-        .glassEffect(.regular.interactive(), in: .capsule)
-        .opacity(store.undoable != nil || (saysGestures && !isEditing) ? 1 : 0)
-        .padding(.bottom, Theme.Space.l)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     private func sayGestures() async {
@@ -216,8 +208,7 @@ struct HomeView: View {
     private var actions: HomeActions {
         HomeActions(
             open: { page, source in
-                if let source { appModel.zoomSource = PageZoomSource(id: source, page: page.uuid) }
-                appModel.open(page)
+                appModel.open(page, from: source)
             },
             toggle: toggle,
             calendar: { appModel.go(to: .calendar) },

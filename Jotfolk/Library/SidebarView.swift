@@ -82,7 +82,7 @@ struct SidebarView: View {
                 case .page(let id): appModel.show(.page(id))
                 case .folder(let id): appModel.show(.folder(id))
                 case .trash: appModel.show(.trash)
-                case .home, .calendar, .library, nil: break
+                case .home, .calendar, .library, .smart, nil: break
                 }
             })
         }
@@ -198,7 +198,7 @@ struct SidebarView: View {
                     Section {
                         ForEach(favorites) { page in
                             PageRowLabel(page: page)
-                                .tag(SidebarItem.page(page.uuid))
+                                .tag(page.isFolder ? SidebarItem.folder(page.uuid) : .page(page.uuid))
                                 .contextMenu { PageMenuItems(page: page, actions: actions) }
                                 .listRowBackground(rowBackground)
                         }
@@ -254,7 +254,7 @@ struct SidebarView: View {
                     }
                     ForEach(searchResults) { page in
                         PageRowLabel(page: page, showsPath: true)
-                            .tag(SidebarItem.page(page.uuid))
+                            .tag(page.isFolder ? SidebarItem.folder(page.uuid) : .page(page.uuid))
                     }
                     .listRowBackground(rowBackground)
                 } header: {
@@ -340,6 +340,7 @@ struct PageActions {
     /// Its icon and its paint.
     var look: ((Page) -> Void)? = nil
     var newFolder: ((Page) -> Void)? = nil
+    var export: ((Page) -> Void)? = nil
 }
 
 /// The context-menu items for a page.

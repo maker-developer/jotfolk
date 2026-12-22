@@ -11,17 +11,10 @@ import JotfolkDesign
 final class HomeStore {
     private static let key = "account.homeBoard"
 
-    /// Something just done that can be taken back for a moment.
-    struct Undoable: Identifiable {
-        let id = UUID()
-        let words: LocalizedStringKey
-        let undo: () -> Void
-    }
-
     var board: HomeBoard {
         didSet { if board != oldValue { save() } }
     }
-    private(set) var undoable: Undoable?
+    let undo = UndoOffer()
     /// Which of the widgets sharing a place is in front, by the place.
     @ObservationIgnored var fronts: [UUID: UUID] = [:]
 
@@ -32,7 +25,6 @@ final class HomeStore {
     }
 
     @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private var fading: Task<Void, Never>?
 
     init(defaults: UserDefaults? = nil) {
         let defaults = defaults ?? AccountSpaces.shared.current?.defaults ?? .standard
@@ -44,24 +36,7 @@ final class HomeStore {
     private func save() { defaults.set(try? JSONEncoder().encode(board), forKey: Self.key) }
 
     /// Offers to take something back, for a few seconds.
-    func offer(_ words: LocalizedStringKey, undo: @escaping () -> Void) {
-        fading?.cancel()
-        withAnimation(Theme.Motion.pop) { undoable = Undoable(words: words, undo: undo) }
-        fading = Task {
-            try? await Task.sleep(for: .seconds(6))
-            guard !Task.isCancelled else { return }
-            withAnimation(Theme.Motion.standard) { undoable = nil }
-        }
-    }
-
-    func takeBack() {
-        fading?.cancel()
-        let undo = undoable?.undo
-        withAnimation(Theme.Motion.lively) {
-            undoable = nil
-            undo?()
-        }
-    }
+    func offer(_ words: LocalizedStringResource, undo: @escaping () -> Void) { self.undo.offer(words, undo: undo) }
 
     func add(_ widget: HomeWidget) { board.widgets.insert(widget, at: 0) }
 

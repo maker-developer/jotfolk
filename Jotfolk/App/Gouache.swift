@@ -122,6 +122,19 @@ extension Page {
     }
 }
 
+extension Page {
+    /// What it was made as, whatever paint it was given since.
+    var madeAs: PageFormat? {
+        guard kind == .document, !mark.isFolder else { return format }
+        switch mark.sign {
+        case Glyph.spreadsheet.rawValue: return .sheet
+        case Glyph.listTodo.rawValue: return .checklist
+        case Glyph.penNib.rawValue: return .drawing
+        default: return format
+        }
+    }
+}
+
 /// A page's icon wherever it shows, drawn as what it is.
 struct PageGlyph: View {
     let page: Page
@@ -185,53 +198,6 @@ enum SignPainter {
     }
 }
 
-// MARK: - A folder
-
-/// A folder with a sheet peeking out of it and, if it has one, its sign on the front.
-struct FolderFace: View {
-    let paint: Gouache
-    var sign: String?
-    var size: CGFloat = 32
-
-    static let back: Path = {
-        var path = Path()
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-        path.move(to: p(3.4, 13))
-        path.addCurve(to: p(8.8, 6.4), control1: p(3.4, 8.6), control2: p(4.8, 6.6))
-        path.addLine(to: p(17.4, 6.2))
-        path.addCurve(to: p(24.4, 10.6), control1: p(21.4, 6), control2: p(21.6, 10.4))
-        path.addLine(to: p(39, 10.8))
-        path.addCurve(to: p(44.6, 16.6), control1: p(43, 10.8), control2: p(44.6, 12.4))
-        path.addLine(to: p(44.2, 38))
-        path.addLine(to: p(3.8, 38))
-        path.closeSubpath()
-        return path
-    }()
-    static let sheet = HandCut.tile(CGPoint(x: 8.2, y: 12.8), CGPoint(x: 39.8, y: 13.6), CGPoint(x: 39.6, y: 34), CGPoint(x: 8.4, y: 34), radius: 3.4, bow: 0.2)
-    static let front = HandCut.tile(CGPoint(x: 2.4, y: 18.4), CGPoint(x: 45.4, y: 17.6), CGPoint(x: 44, y: 43.2), CGPoint(x: 4, y: 43.8), radius: 7, bow: 0.6)
-    private static let streaks: [Path] = [(22.4, 7, 27), (24.8, 10, 19), (37.6, 25, 41), (39.8, 31, 39)].map { y, from, to in
-        var path = Path()
-        path.move(to: CGPoint(x: from, y: y + 0.6))
-        path.addQuadCurve(to: CGPoint(x: to, y: y - 0.7), control: CGPoint(x: (from + to) / 2, y: y - 0.9))
-        return path
-    }
-
-    var body: some View {
-        Canvas { context, size in
-            let isSmall = size.width < 25
-            context.scaleBy(x: size.width / 48, y: size.width / 48)
-            context.fill(Self.back, with: .color(paint.under))
-            context.fill(Self.sheet, with: .color(PageFormat.cream))
-            HandCut.coat(&context, body: Self.front, paint: paint.paint, under: paint.under, isSmall: isSmall, streaks: Self.streaks, lift: isSmall ? 1.4 : 1.8)
-            if sign != nil, size.width >= 17 {
-                SignPainter.draw(sign, in: &context, center: CGPoint(x: 24, y: 29.8), side: isSmall ? 19.5 : 17.5, weight: isSmall ? 3.1 : 2.4)
-            }
-        }
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-    }
-}
-
 // MARK: - A file
 
 /// A file of a project: a sheet in its language's color, with the language's sign.
@@ -267,97 +233,12 @@ struct FileFace: View {
     }
 }
 
-// MARK: - A folder, large
-
-/// A folder as a thing to open: the papers it holds stand in it, each with the color of what it
-/// is, and the front leans out when it's opened or something is dropped on it.
-struct FolderPicture: View {
-    let paint: Gouache
-    var sign: String?
-    /// The colors of the first few things inside.
-    var papers: [Color] = []
-    var isOpen = false
-    var width: CGFloat = 120
-
-    static let ratio: CGFloat = 0.78
-    private var unit: CGFloat { width / 100 }
-    private static let back: Path = {
-        var path = Path()
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-        path.move(to: p(3, 22))
-        path.addCurve(to: p(12, 11.4), control1: p(3, 14.4), control2: p(6, 11.6))
-        path.addLine(to: p(32, 11))
-        path.addCurve(to: p(45, 18.4), control1: p(39, 10.8), control2: p(39.6, 18))
-        path.addLine(to: p(88, 18.8))
-        path.addCurve(to: p(97, 28), control1: p(94.4, 18.8), control2: p(97, 21.6))
-        path.addLine(to: p(96.4, 70))
-        path.addLine(to: p(3.6, 70))
-        path.closeSubpath()
-        return path
-    }()
-    private static let front = HandCut.tile(CGPoint(x: 1.4, y: 33), CGPoint(x: 98.8, y: 32), CGPoint(x: 97, y: 75.6), CGPoint(x: 3.2, y: 76.4), radius: 10.5, bow: 0.9)
-    private static let streaks: [Path] = [(39.4, 9, 62), (42.6, 14, 40), (45.4, 10, 27), (66, 58, 92), (69.6, 70, 88)].map { y, from, to in
-        var path = Path()
-        path.move(to: CGPoint(x: from, y: y + 0.8))
-        path.addQuadCurve(to: CGPoint(x: to, y: y - 1), control: CGPoint(x: (from + to) / 2, y: y - 1.2))
-        return path
-    }
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            Canvas { context, _ in
-                context.scaleBy(x: unit, y: unit)
-                context.fill(Self.back, with: .color(paint.under))
-            }
-            ForEach(Array(papers.prefix(3).enumerated()), id: \.offset) { index, color in
-                paper(color, index)
-            }
-            Canvas { context, _ in
-                context.scaleBy(x: unit, y: unit)
-                HandCut.coat(&context, body: Self.front, paint: paint.paint, under: paint.under, isSmall: false, streaks: Self.streaks, lift: 2.6)
-                if let sign {
-                    SignPainter.draw(sign, in: &context, center: CGPoint(x: 50, y: 53.4), side: 27, weight: 3)
-                }
-            }
-            .rotation3DEffect(.degrees(isOpen ? -24 : 0), axis: (1, 0, 0), anchor: .bottom, perspective: 0.45)
-        }
-        .frame(width: width, height: width * Self.ratio)
-        .animation(Theme.Motion.lively, value: isOpen)
-        .accessibilityHidden(true)
-    }
-
-    private func paper(_ color: Color, _ index: Int) -> some View {
-        let count = min(papers.count, 3)
-        let spread = CGFloat(index) - CGFloat(count - 1) / 2
-        let shape = RoundedRectangle(cornerRadius: 3.4 * unit, style: .continuous)
-        return shape
-            .fill(PageFormat.cream)
-            .overlay(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: 3.4 * unit) {
-                    Capsule().fill(color).frame(width: 13 * unit, height: 3.4 * unit)
-                    Capsule().fill(Color.black.opacity(0.13)).frame(width: 21 * unit, height: 2 * unit)
-                }
-                .padding(4.4 * unit)
-            }
-            .overlay { shape.strokeBorder(.black.opacity(0.07), lineWidth: 0.6) }
-            .frame(width: 40 * unit, height: 46 * unit)
-            .rotationEffect(.degrees(Double(spread) * 5))
-            .offset(x: (30 + spread * (count == 3 ? 24 : 27)) * unit, y: (10 + abs(spread) * 3 - (isOpen ? 8 : 0)) * unit)
-    }
-}
-
 extension Page {
     /// The color of what a page is, for the paper that peeks out of its folder.
     var faceColor: Color {
         if isFolder { return gouache.paint }
         if let type = fileType { return type.color }
         return format?.paint ?? gouache.paint
-    }
-
-    /// Itself as a folder to open.
-    func folderPicture(width: CGFloat, isOpen: Bool = false) -> FolderPicture {
-        let sign = mark.sign == Glyph.fileText.rawValue ? nil : mark.sign
-        return FolderPicture(paint: gouache, sign: sign, papers: visibleChildren.filter { $0.kind != .row }.prefix(3).map(\.faceColor), isOpen: isOpen, width: width)
     }
 }
 
@@ -370,7 +251,6 @@ extension Page {
                 }
             }
         }
-        FolderPicture(paint: .coral, sign: "leaf", papers: [.blue, .green, .orange])
     }
     .padding()
 }

@@ -9,6 +9,8 @@ enum SidebarItem: Hashable {
     /// Every folder and page, to look through and put in order.
     case library
     case folder(UUID)
+    /// A folder that fills itself.
+    case smart(UUID)
     case trash
     case page(UUID)
 }
@@ -27,6 +29,7 @@ enum AppTab: Hashable {
 enum Route: Hashable {
     case page(UUID)
     case folder(UUID)
+    case smart(UUID)
     case trash
     /// The open conversation with Jot, full screen (iPhone).
     case jotChat
@@ -80,6 +83,10 @@ final class AppModel {
 
     /// The menu floating over this window, by what was held.
     let floating = FloatingMenu()
+    /// What's being carried over this window, and what was just done in Projects.
+    let carry = Carry()
+    let undo = UndoOffer()
+    @ObservationIgnored let library = LibraryReader()
 
     var tab: AppTab = .home
     var homePath: [Route] = []
@@ -111,15 +118,17 @@ final class AppModel {
     var isCreating = false
     /// The form of a to-do, a reminder or a project, once picked there.
     var createStep: CreateSheet.Step?
-    /// The Home card the last page was opened from, so it can grow out of it (iPhone).
-    var zoomSource: PageZoomSource?
+    /// The card each page on the way was opened from, so it can grow out of it and shrink back
+    /// (iPhone).
+    var zoomSources: [UUID: String] = [:]
     /// A code project whose history should open once its page shows.
     var projectHistoryRequest: UUID?
     /// A code project whose web preview should open once its page shows.
     var webPreviewRequest: UUID?
 
     /// Shows a page: pushes it on iPhone, selects it in the sidebar elsewhere.
-    func open(_ page: Page) {
+    func open(_ page: Page, from source: String? = nil) {
+        zoomSources[page.uuid] = source
         for ancestor in page.ancestors {
             expandedPages.insert(ancestor.uuid)
         }
@@ -127,8 +136,26 @@ final class AppModel {
     }
 
     /// Opens a folder on what it holds.
-    func openFolder(_ folder: Page) {
+    func openFolder(_ folder: Page, from source: String? = nil) {
+        zoomSources[folder.uuid] = source
         show(.folder(folder.uuid))
+    }
+
+    /// Goes up from a folder to the one it's in: back, when that's where one came from.
+    func leaveFolder(to parent: Page?) {
+        guard usesTabs else {
+            if let parent { parent.isFolder ? openFolder(parent) : open(parent) } else { selection = .library }
+            return
+        }
+        let before = currentPath.dropLast().last
+        if let parent {
+            if before == .folder(parent.uuid) || before == .page(parent.uuid) { currentPath.removeLast() } else { parent.isFolder ? openFolder(parent) : open(parent) }
+        } else if tab == .projects {
+            projectsPath = []
+        } else {
+            projectsPath = []
+            tab = .projects
+        }
     }
 
     /// Opens a code project with its history of restore points over it.
@@ -167,6 +194,7 @@ final class AppModel {
             case .calendar: tab = .calendar
             case .library: tab = .projects
             case .folder(let id): show(.folder(id))
+            case .smart(let id): show(.smart(id))
             case .trash: show(.trash)
             case .page(let id): show(.page(id))
             }
@@ -211,6 +239,7 @@ final class AppModel {
             switch route {
             case .page(let id): selection = .page(id)
             case .folder(let id): selection = .folder(id)
+            case .smart(let id): selection = .smart(id)
             case .trash: selection = .trash
             case .jotChat: isAssistantPresented = true
             }
@@ -257,8 +286,10 @@ final class AppModel {
     /// The page in front of the person, which Jot treats as "this page".
     var visiblePageID: UUID? {
         if usesTabs {
-            if case .page(let id) = currentPath.last { return id }
-            return nil
+            switch currentPath.last {
+            case .page(let id), .folder(let id): return id
+            default: return nil
+            }
         }
         return selectedPageID
     }

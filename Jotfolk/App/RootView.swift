@@ -59,6 +59,7 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
+        .overlay { CarryLayer(carry: appModel.carry) }
         .overlay { FloatingMenuLayer(menu: appModel.floating) }
         .onReceive(NotificationCenter.default.publisher(for: .jotDayDone)) { _ in
             let id = UUID()
@@ -364,6 +365,9 @@ private struct AppSplitView: View {
                     case .folder(let id):
                         FolderDetail(id: id)
                             .id(id)
+                    case .smart(let id):
+                        SmartFolderView(id: id)
+                            .id(id)
                     case .trash:
                         TrashView()
                     case .page(let id):
@@ -427,6 +431,7 @@ private struct AppTabs: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var homeZoom
+    @Namespace private var projectsZoom
     @State private var showsImport = false
     /// How far the + has turned into a × (`PlusTabIcon`).
     @State private var turn = 0
@@ -469,6 +474,7 @@ private struct AppTabs: View {
                 NavigationStack(path: $appModel.projectsPath) {
                     SidebarView(mode: .tab).withRoutes()
                 }
+                .environment(\.pageZoom, projectsZoom)
                 .accessibilityHidden(appModel.isCreating)
                 .overlay { createMenu(over: .projects) }
             } label: {
@@ -586,6 +592,10 @@ extension View {
                     .pageZoomDestination(id)
             case .folder(let id):
                 FolderDetail(id: id)
+                    .glyphBackButton()
+                    .pageZoomDestination(id)
+            case .smart(let id):
+                SmartFolderView(id: id)
                     .glyphBackButton()
             case .trash:
                 TrashView()

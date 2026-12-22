@@ -4,13 +4,6 @@ import JotfolkDesign
 /// On iPhone, a page opened from a card on Home grows out of that card, and shrinks back into
 /// it when you go back (or pull the page down). Elsewhere pages open as before.
 
-/// The card a page was opened from: `id` names the card (a page can have one in Recent and
-/// one in Favorites), `page` the page it opened.
-struct PageZoomSource: Equatable {
-    let id: String
-    let page: UUID
-}
-
 extension EnvironmentValues {
     /// Shared by a tab's cards and the pages its stack pushes; nil where pages don't zoom.
     @Entry var pageZoom: Namespace.ID? = nil
@@ -50,16 +43,22 @@ private struct PageZoomSourceModifier: ViewModifier {
 
 private struct PageZoomDestinationModifier: ViewModifier {
     let page: UUID
+    /// Where it grew from, once and for all: the same page opened again elsewhere doesn't change it.
+    @State private var kept: String??
     @Environment(\.pageZoom) private var namespace
     @Environment(AppModel.self) private var appModel
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        if let namespace, let source = appModel.zoomSource, source.page == page {
-            content.navigationTransition(.zoom(sourceID: source.id, in: namespace))
-        } else {
-            content
+        let source: String? = kept ?? appModel.zoomSources[page]
+        Group {
+            if let namespace, let source {
+                content.navigationTransition(.zoom(sourceID: source, in: namespace))
+            } else {
+                content
+            }
         }
+        .onAppear { if kept == nil { kept = .some(appModel.zoomSources[page]) } }
         #else
         content
         #endif
