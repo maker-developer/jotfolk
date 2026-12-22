@@ -11,11 +11,10 @@ import JotfolkDesign
 /// The paints, the same ones the tab bar uses: each a fill and the rim where it dried, deeper in
 /// dark mode so they hold on the dark sheet.
 enum InkPaint {
-    /// Jot's own color.
     case peach
     /// Warm sand, like Home.
     case honey
-    /// Like pages.
+    /// Like pages, and Jot's own.
     case sky
     /// Like tasks and lists.
     case sage

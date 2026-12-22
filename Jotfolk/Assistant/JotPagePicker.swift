@@ -30,7 +30,7 @@ struct JotPagePicker: View {
                         dismiss()
                     } label: {
                         // Pages as in the Pages tab; the one Jot reads now has its check on a
-                        // dab of Jot's peach.
+                        // dab of Jot's blue.
                         ProjectsRow(page: page, line: .path) {
                             if page.uuid == current {
                                 ChatSymbol("checkmark", size: Theme.Icon.s)
@@ -38,8 +38,8 @@ struct JotPagePicker: View {
                                     .frame(width: 24, height: 24)
                                     .background {
                                         ZStack {
-                                            InkBlob(variant: 1).fill(InkPaint.peach.fill.opacity(0.92))
-                                            InkBlob(variant: 1).stroke(InkPaint.peach.rim.opacity(0.55), lineWidth: 0.8)
+                                            InkBlob(variant: 1).fill(InkPaint.sky.fill.opacity(0.92))
+                                            InkBlob(variant: 1).stroke(InkPaint.sky.rim.opacity(0.55), lineWidth: 0.8)
                                         }
                                     }
                                     .accessibilityLabel(Text("Selected"))

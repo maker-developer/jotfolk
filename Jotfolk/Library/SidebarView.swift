@@ -184,7 +184,7 @@ struct SidebarView: View {
                                         .foregroundStyle(Theme.graphite)
                                 }
                             } icon: {
-                                SidebarInkIcon(paint: .peach, isOpen: appModel.isAssistantPresented) {
+                                SidebarInkIcon(paint: .sky, isOpen: appModel.isAssistantPresented) {
                                     JotTabIcon.image.resizable().scaledToFit().frame(width: Theme.Icon.m + 3, height: Theme.Icon.m + 3)
                                 }
                             }

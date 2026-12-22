@@ -263,10 +263,10 @@ struct AnswerTaskMark: View {
 
 // MARK: - Headings and rules
 
-/// A short stroke of peach under a heading in Jot's answer, like a pen underlining a title.
+/// A short stroke of Jot's blue under a heading in Jot's answer, like a pen underlining a title.
 /// Other places give it their own paint (Today's sage).
 struct HeadingStroke: View {
-    var paint: InkPaint = .peach
+    var paint: InkPaint = .sky
 
     var body: some View {
         InkStroke()
@@ -280,9 +280,9 @@ struct HeadingStroke: View {
 /// like the sections of Jot's conversations.
 struct InkSectionLabel: View {
     let title: LocalizedStringKey
-    var paint: InkPaint = .peach
+    var paint: InkPaint = .sky
 
-    init(_ title: LocalizedStringKey, paint: InkPaint = .peach) {
+    init(_ title: LocalizedStringKey, paint: InkPaint = .sky) {
         self.title = title
         self.paint = paint
     }

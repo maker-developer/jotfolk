@@ -32,8 +32,8 @@ struct PendingAttachmentChip: View {
     var body: some View {
         HStack(spacing: Theme.Space.xs) {
             if attachment.kind == .pdf, !attachment.isReady, !attachment.failed {
-                // While Jot reads it, the page fills with its peach from the foot.
-                PageInk(progress: readShare, ink: .peach, size: Theme.Icon.m)
+                // While Jot reads it, the page fills with its blue from the foot.
+                PageInk(progress: readShare, ink: .sky, size: Theme.Icon.m)
             } else if attachment.kind == .audio {
                 // While it is transcribed, the waveform moves; then it rests.
                 ChatSymbol("waveform", size: 18.75, weight: .regular)

@@ -1919,9 +1919,9 @@ struct JotText: View {
             InkRule()
         case .quote(let line):
             HStack(alignment: .top, spacing: Theme.Space.m) {
-                // A stroke of Jot's peach down the margin.
+                // A stroke of Jot's blue down the margin.
                 Capsule()
-                    .fill(InkPaint.peach.fill.opacity(0.85))
+                    .fill(InkPaint.sky.fill.opacity(0.85))
                     .frame(width: 3)
                 Text(Self.inline(line))
                     .foregroundStyle(Theme.ink2)
