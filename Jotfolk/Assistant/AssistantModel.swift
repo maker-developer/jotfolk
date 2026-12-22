@@ -1069,7 +1069,7 @@ final class AssistantModel {
                 let name = call["name"]?.stringValue ?? ""
                 var args = call["args"] ?? [:]
                 if args[ChatCompletions.Reader.cutMark] != nil {
-                    turn.results[index] = Self.result(of: call, ["error": "This call was too long and was cut before its end, so nothing was done. Do it in pieces: for a file, write_file with its first 150 lines and then write_file with append true for each next piece; for a page, fewer blocks at a time."])
+                    turn.results[index] = Self.result(of: call, ["error": "This call was too long and was cut before its end, so nothing was done. Do it in pieces: for a file, write_file with its first 150 lines and then write_file with append true for each next piece; for a page, fewer blocks at a time, reading it before you add the next."])
                     if let stepID = steps[index] { update { message in if let step = message.steps.firstIndex(where: { $0.id == stepID }) { message.steps[step].isDone = true } } }
                     continue
                 }
@@ -1501,6 +1501,7 @@ final class AssistantModel {
                 // marked isn't always what was made.
                 if calls.isEmpty, !isLastWord, !hasChecked, activePlan != nil, request().count > 300, !workChanges(reply: replyID).isEmpty {
                     hasChecked = true
+                    budget.lookAgain()
                     spoken = ""
                     appendUser([["text": .string("[Jotfolk] Before you end, go through THE REQUEST point by point. For each thing it asks for, look at what exists now with the tools (read_page, project_tree, list_tasks, read_home…), not at what you remember or marked done, and count what has a number. What's missing or doesn't match, do it now, and correct any page that says otherwise. Then give the whole report, in the format they asked for.")]])
                     continue
@@ -1945,6 +1946,10 @@ final class AssistantModel {
     with update_plan as you finish it, and keep going until every step is done. Don't make a \
     plan for small requests.
     - A step is done when a tool's result shows it, never because you said it: don't mark it before. Things to build (files, to-dos, widgets) come before writing about them.
+    - Figures: a total, an average or a count comes from the rows themselves, never from a page, \
+    a summary or what someone said before (even you, even them). A database read with its rows \
+    brings each number column's exact sum, worked out by the app: use it. When what's written \
+    doesn't match the rows, the rows are right: say so, and correct it wherever it's repeated.
     - Stay on the goal and the plan: don't drift into other topics, don't shrink the job, and \
     keep the same depth and quality in the last step as in the first. If you learn something \
     that changes the plan, update it with update_plan instead of quietly doing something else.

@@ -194,6 +194,11 @@ struct WidgetTaskRow: View {
                         Text(verbatim: "·")
                     }
                     Text(task.page.displayTitle)
+                    if task.block.priority == .high, !isDone {
+                        Image(systemName: "flag.fill").font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(ink.isPaper ? Theme.overdue : ink.soft)
+                            .accessibilityLabel(Text(TaskPriority.high.title))
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(ink.soft)

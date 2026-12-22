@@ -108,8 +108,10 @@ public struct TaskSnapshot: Codable, Hashable, Sendable {
     public var minutes: Int?
     /// Missing in what was kept before Jot could change alarms and lengths.
     public var isAlarm: Bool?
+    /// Empty for none; missing in what was kept before there were priorities.
+    public var priority: String?
 
-    public init(text: String, isChecked: Bool, due: String? = nil, reminder: String? = nil, repeatRule: String? = nil, minutes: Int? = nil, isAlarm: Bool? = nil) {
+    public init(text: String, isChecked: Bool, due: String? = nil, reminder: String? = nil, repeatRule: String? = nil, minutes: Int? = nil, isAlarm: Bool? = nil, priority: String? = nil) {
         self.text = text
         self.isChecked = isChecked
         self.due = due
@@ -117,6 +119,7 @@ public struct TaskSnapshot: Codable, Hashable, Sendable {
         self.repeatRule = repeatRule
         self.minutes = minutes
         self.isAlarm = isAlarm
+        self.priority = priority
     }
 }
 
@@ -599,7 +602,7 @@ public struct AssistantTools {
         ],
         [
             "name": "create_task",
-            "description": "Adds one to-do, optionally with a due day, a reminder time and a repeat. Without a page it goes to “Tareas”, the person's list, which is right for anything loose: an errand, a call, an appointment. Give a page only when it's about that very thing and holds its to-dos, or when they say so. For something every day or every weekday, make one to-do with repeat, not one per day. A day that has passed is refused unless past is true.",
+            "description": "Adds one to-do, optionally with a due day, a reminder time, a repeat and a priority. Without a page it goes to “Tareas”, the person's list, which is right for anything loose: an errand, a call, an appointment. Give a page only when it's about that very thing and holds its to-dos, or when they say so. For something every day or every weekday, make one to-do with repeat, not one per day. A day that has passed is refused unless past is true.",
             "parameters": [
                 "type": "object",
                 "properties": [
@@ -609,6 +612,7 @@ public struct AssistantTools {
                     "reminder": ["type": "string", "description": "Reminder time on the due day, HH:mm (24-hour)."],
                     "minutes": ["type": "integer", "description": "How long it takes, 15 to 1440. Needs a reminder time."],
                     "repeat": ["type": "string", "description": "daily, weekdays (Monday to Friday), weekly or monthly (weekly and monthly keep the due day's weekday or day of the month)."],
+                    "priority": ["type": "string", "enum": ["high", "medium", "low"], "description": "Only when they give it one. It shows as a flag: never write it in the text."],
                     "past": ["type": "boolean", "description": "Only when the person wants it on a day that has already passed."],
                 ],
                 "required": ["text"],
@@ -616,7 +620,7 @@ public struct AssistantTools {
         ],
         [
             "name": "update_task",
-            "description": "Changes an existing to-do: checks it off or reopens it, renames it, or changes its due day, reminder, length, repeat or alarm. The app asks the person first. Checking off a repeating to-do moves it to its next day.",
+            "description": "Changes an existing to-do: checks it off or reopens it, renames it, or changes its due day, reminder, length, repeat, priority or alarm. The app asks the person first. Checking off a repeating to-do moves it to its next day.",
             "parameters": [
                 "type": "object",
                 "properties": [
@@ -629,6 +633,7 @@ public struct AssistantTools {
                     "minutes": ["type": "integer", "description": "How long it takes, 15 to 1440; 0 removes it. Needs a reminder time."],
                     "repeat": ["type": "string", "description": "daily, weekdays, weekly or monthly; an empty string stops it."],
                     "alarm": ["type": "boolean", "description": "Ring as an alarm instead of a notification. Needs a reminder time."],
+                    "priority": ["type": "string", "enum": ["high", "medium", "low", "none"]],
                     "past": ["type": "boolean", "description": "Only when the person wants it moved to a day that has already passed."],
                 ],
                 "required": ["task"],
@@ -875,6 +880,7 @@ public struct AssistantTools {
             if let minutes = block.plannedMinutes { entry["minutes"] = .number(Double(minutes)) }
             if let rule = block.repeatRule { entry["repeat"] = .string(rule.string) }
             if block.isAlarm { entry["alarm"] = true }
+            if let priority = block.priority { entry["priority"] = .string(priority.rawValue) }
             return .object(entry)
         }
         return ["today": .string(today.string), "tasks": .array(tasks)]
@@ -975,6 +981,11 @@ public struct AssistantTools {
         if !repeatText.isEmpty && rule == nil {
             return Outcome(response: ["error": "Repeat must be daily, weekdays, weekly or monthly."])
         }
+        let priorityText = args["priority"]?.stringValue ?? ""
+        let priority = TaskPriority(word: priorityText)
+        if !["", "none"].contains(priorityText), priority == nil {
+            return Outcome(response: ["error": "Priority must be high, medium or low."])
+        }
 
         var createdPages: [UUID] = []
         let page: Page
@@ -992,6 +1003,7 @@ public struct AssistantTools {
         if let due { repository.setDue(block, due) }
         if let reminder { repository.setReminder(block, reminder, now: now, calendar: calendar) }
         if let minutes { repository.setPlannedMinutes(block, minutes) }
+        if let priority { repository.setPriority(block, priority) }
         if let rule {
             // "weekly" or "monthly" with no day starts today, keeping today's weekday or date.
             if block.dueDay == nil, ["weekly", "monthly"].contains(repeatText.lowercased()) {
@@ -1022,6 +1034,7 @@ public struct AssistantTools {
         if let time = block.reminderTime { response["reminder"] = .string(time.string) }
         if let minutes = block.plannedMinutes { response["minutes"] = .number(Double(minutes)) }
         if let rule = block.repeatRule { response["repeat"] = .string(rule.string) }
+        if let priority = block.priority { response["priority"] = .string(priority.rawValue) }
         if let note = passedReminderNote(block) { response["warning"] = .string(note) }
         return Outcome(response: .object(response), change: change, written: [block.uuid])
     }
@@ -1048,7 +1061,7 @@ public struct AssistantTools {
         case .failure(let failure): return Outcome(response: failure.response)
         }
         guard !changes.isEmpty else {
-            return Outcome(response: ["error": "Nothing to change: give done, text, due, reminder, minutes, repeat or alarm with a new value."])
+            return Outcome(response: ["error": "Nothing to change: give done, text, due, reminder, minutes, repeat, priority or alarm with a new value."])
         }
         let previous = snapshot(of: block)
         if let text = changes["text"] { repository.setText(block, text) }
@@ -1058,6 +1071,7 @@ public struct AssistantTools {
         }
         if let minutes = changes["minutes"] { repository.setPlannedMinutes(block, Int(minutes)) }
         if let alarm = changes["alarm"] { repository.setAlarm(block, alarm == "true") }
+        if let priority = changes["priority"] { repository.setPriority(block, TaskPriority(rawValue: priority)) }
         if let rule = changes["repeat"] {
             repository.setRepeat(block, RepeatRule(string: rule), today: today, calendar: calendar)
         }
@@ -1087,6 +1101,7 @@ public struct AssistantTools {
         if let time = block.reminderTime { response["reminder"] = .string(time.string) }
         if let minutes = block.plannedMinutes { response["minutes"] = .number(Double(minutes)) }
         if let rule = block.repeatRule { response["repeat"] = .string(rule.string) }
+        if let priority = block.priority { response["priority"] = .string(priority.rawValue) }
         if block.isAlarm { response["alarm"] = true }
         if let note = passedReminderNote(block) { response["warning"] = .string(note) }
         return Outcome(response: .object(response), change: change, written: changes["text"] == nil ? [] : [block.uuid])
@@ -1648,6 +1663,11 @@ public struct AssistantTools {
             if alarm, time == nil { return .failure(ToolFailure("An alarm needs a time: give reminder too.")) }
             changes["alarm"] = alarm ? "true" : "false"
         }
+        if let text = args["priority"]?.stringValue {
+            let priority = TaskPriority(word: text)
+            if !["", "none"].contains(text), priority == nil { return .failure(ToolFailure("Priority must be high, medium, low, or none to remove it.")) }
+            if priority != block.priority { changes["priority"] = priority?.rawValue ?? "" }
+        }
         if let repeatText = args["repeat"]?.stringValue?.trimmingCharacters(in: .whitespaces) {
             if repeatText.isEmpty {
                 if block.repeatRule != nil { changes["repeat"] = "" }
@@ -1674,7 +1694,8 @@ public struct AssistantTools {
             reminder: block.reminderTime?.string,
             repeatRule: block.repeatRule?.string,
             minutes: block.plannedMinutes,
-            isAlarm: block.isAlarm
+            isAlarm: block.isAlarm,
+            priority: block.priority?.rawValue ?? ""
         )
     }
 
@@ -1690,6 +1711,7 @@ public struct AssistantTools {
             block.isAlarm = isAlarm
             block.plannedMinutes = previous.minutes
         }
+        if let priority = previous.priority { block.priority = TaskPriority(rawValue: priority) }
         block.updatedAt = .now
         if let page = block.page { repository.refreshPlainText(of: page) }
     }
@@ -1865,6 +1887,7 @@ public struct AssistantTools {
                 if let time = block.reminderTime { extras.append("\(block.isAlarm ? "alarm" : "reminder") \(time.string)") }
                 if let minutes = block.plannedMinutes { extras.append("\(minutes) min") }
                 if let rule = block.repeatRule { extras.append("repeats \(rule.string)") }
+                if let priority = block.priority { extras.append("\(priority.rawValue) priority") }
                 if !extras.isEmpty { line += " (\(extras.joined(separator: ", ")))" }
                 return line
             case .toggle: return "\(indent)▸ \(text)"

@@ -21,6 +21,7 @@ public struct AssistantRecord: Equatable, Sendable {
         public var due: DueDay?
         public var reminder: ReminderTime?
         public var repeatRule: String?
+        public var priority: TaskPriority?
         public var isNew: Bool
     }
 
@@ -62,6 +63,7 @@ public struct AssistantRecord: Equatable, Sendable {
             if let due = task.due { parts.append("due \(due.string)") } else { parts.append("no due day") }
             if let reminder = task.reminder { parts.append("reminder \(reminder.string)") }
             if let rule = task.repeatRule { parts.append("repeats \(rule)") }
+            if let priority = task.priority { parts.append("\(priority.rawValue) priority") }
             lines.append(parts.joined(separator: ", ") + ".")
         }
         for document in documents {
@@ -119,6 +121,7 @@ extension AssistantTools {
                 due: block.dueDay,
                 reminder: block.reminderTime,
                 repeatRule: block.repeatRule?.string,
+                priority: block.priority,
                 isNew: isNew || (tasks[block.uuid]?.isNew ?? false)
             )
             if tasks[block.uuid] == nil { taskOrder.append(block.uuid) }

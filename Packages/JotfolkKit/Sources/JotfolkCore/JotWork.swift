@@ -274,6 +274,8 @@ public struct JotBudget: Sendable {
     public private(set) var totalTokens = 0
     private var lastInput: Int?
     private var seen: Set<String> = []
+    /// How many times each thing was looked at since something last changed.
+    private var looks: [String: Int] = [:]
     private var appended: Set<String> = []
     /// Set while the answer works on a job with a plan: the job's own budget, counted across its
     /// answers (its safety net included), decides when it ends. The repeat checks still apply.
@@ -310,6 +312,16 @@ public struct JotBudget: Sendable {
     /// adding a corrected copy instead of editing.
     public static let appendingTools: Set<String> = ["add_blocks", "insert_blocks"]
 
+    /// Tools that only look: what they say can have changed, and checking is doing it again.
+    static func onlyLooks(_ name: String) -> Bool {
+        name == "project_tree" || ["read_", "list_", "search_", "find_", "look_"].contains { name.hasPrefix($0) }
+    }
+    /// What a hand does over again: go back to a place, press the same button twice.
+    static let handTools: Set<String> = ["open_place", "press_button"]
+
+    /// The work is about to be checked: everything can be looked at afresh.
+    public mutating func lookAgain() { looks = [:] }
+
     /// Counts a call, or says why it is refused. `target` is the page it writes to, if any.
     public mutating func admit(_ name: String, args: JSONValue, target: String?) -> String? {
         if Self.freeTools.contains(name) { return nil }
@@ -317,6 +329,22 @@ public struct JotBudget: Sendable {
             return "This answer's budget is used up (\(steps) steps, \(tokens) new tokens). Make no more calls: say in two or three sentences what is done and what is left, so the person can say “continue”."
         }
         let key = name + "|" + Self.canonical(args)
+        if Self.onlyLooks(name) {
+            // Twice with nothing changed in between is enough: a third would be going round in circles.
+            guard looks[key, default: 0] < 2 else {
+                return "You have looked at exactly this twice and nothing has changed since: it says the same. Go on with what you know."
+            }
+            looks[key, default: 0] += 1
+            // Having read the page again, what's added next isn't a blind second copy.
+            if name == "read_page" { appended = [] }
+            steps += 1
+            return nil
+        }
+        looks = [:]
+        if Self.handTools.contains(name) {
+            steps += 1
+            return nil
+        }
         if seen.contains(key) {
             return "You already made exactly this call in this answer; its result is above. Don't repeat it: read the page to check, and fix it with edit_block or write_page."
         }

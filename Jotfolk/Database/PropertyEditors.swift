@@ -13,7 +13,8 @@ extension DatabaseNames {
             done: String(localized: "Done"),
             date: String(localized: "Date"),
             table: String(localized: "Table"),
-            board: String(localized: "Board")
+            board: String(localized: "Board"),
+            title: String(localized: "Name")
         )
     }
 }

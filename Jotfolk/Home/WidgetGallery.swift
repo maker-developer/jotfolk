@@ -564,11 +564,12 @@ private struct DataOptions: View {
     @Binding var widget: HomeWidget
     @Environment(\.modelContext) private var modelContext
     @State private var names: [String] = []
+    @State private var chosen: String?
     @State private var columns: [String] = []
 
     var body: some View {
         Section {
-            Picker("Data", selection: Binding(get: { widget.source }, set: { widget.source = $0; widget.column = nil })) {
+            Picker("Data", selection: Binding(get: { chosen }, set: choose)) {
                 Text("Automatic").tag(String?.none)
                 ForEach(names, id: \.self) { Text(verbatim: $0).tag(String?.some($0)) }
             }
@@ -582,10 +583,18 @@ private struct DataOptions: View {
                 ForEach(HomeWidget.Measure.allCases, id: \.self) { Text($0.title).tag($0) }
             }
         }
-        .task(id: widget.source) {
+        .task(id: widget) {
             if names.isEmpty { names = WidgetTable.sources(modelContext).map(\.name) }
-            let table = widget.source.map { WidgetTable.read($0, modelContext) } ?? WidgetTable.first(modelContext)?.table
-            columns = table.map(HomeFigure.columns) ?? []
+            let found = WidgetTable.read(widget, modelContext)
+            chosen = widget.source == nil && widget.target == nil ? nil : found?.name
+            columns = found.map { HomeFigure.columns($0.table) } ?? []
         }
+    }
+
+    private func choose(_ name: String?) {
+        chosen = name
+        widget.source = name
+        widget.target = name.flatMap { name in WidgetTable.sources(modelContext).first { $0.name == name }?.page }
+        widget.column = nil
     }
 }

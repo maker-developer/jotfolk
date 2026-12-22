@@ -49,6 +49,7 @@ struct JotBudgetCountingTests {
         }
         #expect(!budget.isSpent)
         // Repeats are still refused under a job.
+        #expect(budget.admit("read_page", args: ["page": "0"], target: nil) == nil)
         #expect(budget.admit("read_page", args: ["page": "0"], target: nil) != nil)
         // Without a job, the answer's own cap applies.
         budget.isJob = false

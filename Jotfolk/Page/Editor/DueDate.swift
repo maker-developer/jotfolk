@@ -166,14 +166,16 @@ struct DueDateMenuItems: View {
 /// them. Accent when the task is due today, brick red when it is overdue; tapping it offers the quick choices again.
 struct DueChip: View {
     let block: Block
-    let due: DueDay
+    /// None when all it has is a priority.
+    let due: DueDay?
     let editor: PageEditor
 
     var body: some View {
         let today = DueDay.today()
-        let label = DueFormat.label(for: due, today: today)
+        let label = due.map { DueFormat.label(for: $0, today: today) }
         let isToday = !block.isChecked && due == today
-        let isOverdue = !block.isChecked && due < today
+        let isOverdue = !block.isChecked && due.map { $0 < today } ?? false
+        let priority = block.priority.map { String(localized: $0.title) }
         let reminder = block.reminderTime.map(ReminderFormat.label(for:))
         let repeats = block.repeatRule.map(RepeatFormat.label(for:))
         Menu {
@@ -189,10 +191,17 @@ struct DueChip: View {
             } label: {
                 Label("Repeat", glyph: .sync)
             }
+            Menu {
+                PriorityMenuItems(block: block, editor: editor)
+            } label: {
+                Label("Priority", glyph: .flag)
+            }
         } label: {
             HStack(spacing: Theme.Space.xs) {
-                ChatSymbol("calendar", size: 13.125, weight: .medium)
-                Text(label)
+                if let label {
+                    ChatSymbol("calendar", size: 13.125, weight: .medium)
+                    Text(label)
+                }
                 if let reminder {
                     ChatSymbol(ReminderFormat.symbol(for: block), size: 13.125, weight: .medium)
                         .padding(.leading, Theme.Space.xs)
@@ -202,6 +211,11 @@ struct DueChip: View {
                     ChatSymbol("repeat", size: 13.125, weight: .medium)
                         .padding(.leading, Theme.Space.xs)
                 }
+                if let mark = block.priority {
+                    PriorityFlag(priority: mark, isDone: block.isChecked)
+                        .padding(.leading, label == nil ? 0 : Theme.Space.xs)
+                    if label == nil, let priority { Text(verbatim: priority) }
+                }
             }
             .font(.jfLabel)
             .foregroundStyle(isOverdue ? Theme.overdue : isToday ? Theme.accent : Theme.graphite)
@@ -209,8 +223,8 @@ struct DueChip: View {
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel(Text("Due Date"))
-        .accessibilityValue(Text([label, reminder, repeats].compactMap { $0 }.joined(separator: ", ")))
+        .accessibilityLabel(due == nil ? Text("Priority") : Text("Due Date"))
+        .accessibilityValue(Text([label, reminder, repeats, priority].compactMap { $0 }.joined(separator: ", ")))
     }
 }
 

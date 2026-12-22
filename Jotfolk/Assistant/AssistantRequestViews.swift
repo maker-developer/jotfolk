@@ -1674,6 +1674,7 @@ extension AssistantPermissionRequest {
                     lines.append(String(localized: "Remove the reminder"))
                 }
             }
+            if let priority = changes["priority"] { lines.append(String(localized: TaskPriority(rawValue: priority)?.title ?? "No Priority")) }
             if !place.isEmpty { lines.append(String(localized: "In “\(place)”")) }
             return lines
         case .trashPage:

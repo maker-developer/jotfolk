@@ -111,6 +111,16 @@ extension Block {
         }
     }
 
+    /// How much the to-do matters, once someone says so.
+    public var priority: TaskPriority? {
+        get { payloadValue.priority.flatMap(TaskPriority.init(rawValue:)) }
+        set {
+            var value = payloadValue
+            value.priority = newValue?.rawValue
+            payloadValue = value
+        }
+    }
+
     /// Whether the to-do's reminder rings as a full alarm (iPhone and iPad) instead of a
     /// notification. Only meaningful with a `reminderTime`.
     public var isAlarm: Bool {
@@ -231,6 +241,7 @@ extension Block {
         var remind: String?
         var minutes: Int?
         var repeatRule: String?
+        var priority: String?
         var alarm: Bool?
         var lang: String?
         var table: TableContent?
@@ -244,7 +255,7 @@ extension Block {
         var syncConflict: ConflictMark?
 
         enum CodingKeys: String, CodingKey {
-            case page, due, remind, minutes, alarm, lang, table, sheet, board, bookmark, toggle, view, run, syncConflict
+            case page, due, remind, minutes, priority, alarm, lang, table, sheet, board, bookmark, toggle, view, run, syncConflict
             case repeatRule = "repeat"
         }
     }

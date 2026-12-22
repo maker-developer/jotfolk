@@ -41,7 +41,7 @@ enum JotAppTools {
             "page": words("The page or project it's on (id), to open it first when it isn't on screen."),
         ], required: ["button"]),
         tool("read_home", "Home as the person has it on this device: its widgets in order, with their ids, kinds, sizes and what each shows.", [:]),
-        tool("change_home", "Arranges Home: adds, changes, moves or removes a widget, or starts it over from a ready-made board. The person can undo it there. Read it first with read_home. Kinds: smart (what matters now), today (to-dos), calendar, agent (an agent's card), recent, page, folder, favorites, jot (a quick note), assistant (questions to ask you), data (a figure from a spreadsheet or database), progress (days in a row), countdown (to a day), habit, focus (a timer).", [
+        tool("change_home", "Arranges Home: adds, changes, moves or removes a widget, or starts it over from a ready-made board. The person can undo it there. Read it first with read_home. Kinds: smart (what matters now), today (to-dos), calendar, agent (an agent's card), recent, page, folder, favorites, jot (a quick note), assistant (questions to ask you), data (a figure from a spreadsheet or database: give its source, and its column and measure; the answer says the number it shows_now), progress (days in a row), countdown (to a day), habit, focus (a timer).", [
             "action": one(of: ["add", "change", "move", "remove", "start_from"]),
             "widget": words("For change, move and remove: its id."),
             "kind": one(of: HomeWidget.Kind.allCases.filter { $0 != .result }.map(\.rawValue), "For add."),
@@ -51,8 +51,8 @@ enum JotAppTools {
             "title": words("A countdown's or a habit's name."),
             "day": words("A countdown's day, yyyy-MM-dd."),
             "minutes": ["type": "integer", "description": "How long a focus lasts."],
-            "source": words("For data: the title of the spreadsheet or database."),
-            "column": words("For data: the column."),
+            "source": words("For data: the title or id of the spreadsheet or database."),
+            "column": words("For data: the column with the numbers. Not for count."),
             "measure": one(of: HomeWidget.Measure.allCases.map(\.rawValue), "For data: what to do with the column."),
             "goal": ["type": "number", "description": "For data: what the figure is heading for."],
             "position": ["type": "integer", "description": "For add and move: its place in the order, 1 is the first."],
@@ -233,6 +233,16 @@ enum JotAppTools {
             if let day = widget.day { row["day"] = .string(day.string) }
             if let source = widget.source { row["source"] = .string(source) }
             if let column = widget.column { row["column"] = .string(column) }
+            if widget.kind == .data {
+                let found = WidgetTable.read(widget, repository.context)
+                if let found { row["source"] = .string(found.name) }
+                if let value = (found?.table).flatMap({ HomeFigure.value($0, column: widget.column, measure: widget.measure ?? .sum) }) {
+                    row["measure"] = .string((widget.measure ?? .sum).rawValue)
+                    row["shows_now"] = .number(value)
+                } else {
+                    row["empty"] = "It shows nothing: change it with a source and a column that has numbers."
+                }
+            }
             if let target = widget.target {
                 row["shows"] = .string(repository.page(with: target)?.displayTitle ?? AgentsStore.shared.agents.first { $0.id == target }?.name ?? "")
             }
@@ -240,6 +250,55 @@ enum JotAppTools {
         }
         let widgets = app.home.board.widgets.enumerated().flatMap { place, widget in widget.pile.map { row($0, place + 1) } }
         return ["widgets": .array(widgets), "note": "Widgets with the same position are stacked. This is Home on this device: the iPhone and the iPad each have theirs."]
+    }
+
+    /// A figure never stays without its number: its data is found by name or id, and what doesn't
+    /// match comes back with what there is to choose from.
+    @MainActor
+    private static func figure(_ widget: inout HomeWidget, _ args: JSONValue, _ repository: PageRepository) throws {
+        func plain(_ text: String) -> String { text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).trimmingCharacters(in: .whitespacesAndNewlines) }
+        func list(_ names: [String]) -> String { names.prefix(20).map { "“\($0)”" }.joined(separator: ", ") }
+        let sources = WidgetTable.sources(repository.context), names = sources.map(\.name)
+        guard !names.isEmpty else { throw Refusal("There's no spreadsheet or database yet to take a figure from: make it first.") }
+        // What was said in this call: a page by its id, or a name.
+        if let asked = args["source"]?.stringValue {
+            widget.target = nil
+            if let id = UUID(uuidString: asked) {
+                guard let page = page(["page": .string(asked)], repository), page.database != nil || sources.contains(where: { $0.page == id }) else { throw Refusal("No spreadsheet or database has that id. Give one of these as source: \(list(names)).") }
+                widget.target = page.uuid
+                widget.source = page.displayTitle
+            } else {
+                let twins = repository.databasePages().filter { !$0.isTrashed && plain($0.title) == plain(asked) }
+                if twins.count > 1 {
+                    throw Refusal("\(twins.count) databases are called “\(asked)”. Give the id of the one you mean as source: " + twins.map { "\($0.uuid.uuidString) (\($0.database?.liveRows.count ?? 0) rows)" }.joined(separator: ", ") + ".")
+                }
+                let near = sources.filter { plain($0.name).contains(plain(asked)) }
+                guard let found = sources.first(where: { $0.name == asked }) ?? sources.first(where: { plain($0.name) == plain(asked) })
+                    ?? sources.first(where: { plain($0.name).hasPrefix(plain(asked) + " · ") }) ?? (near.count == 1 ? near[0] : nil)
+                else { throw Refusal("No spreadsheet or database is called “\(asked)”. Give one of these as source: \(list(names)).") }
+                widget.target = found.page
+                widget.source = found.name
+            }
+        }
+        guard let (source, table) = WidgetTable.read(widget, repository.context) else {
+            throw Refusal(widget.source == nil && widget.target == nil ? "None has a column with numbers. To count rows, give measure count and one of these as source: \(list(names))." : "That data can't be read. Give one of these as source: \(list(names)).")
+        }
+        if widget.source == nil, widget.target == nil {
+            widget.source = source
+            widget.target = sources.first { $0.name == source }?.page
+        }
+        let columns = HomeFigure.columns(table)
+        if widget.measure == .count {
+            widget.column = nil
+        } else if let asked = widget.column {
+            guard let found = columns.first(where: { plain($0) == plain(asked) }) else {
+                throw Refusal(columns.isEmpty ? "“\(source)” has no column with numbers: give measure count, to count its rows."
+                    : "“\(asked)” isn't a column with numbers in “\(source)”. These are: \(list(columns)).")
+            }
+            widget.column = found
+        } else if columns.isEmpty {
+            throw Refusal("“\(source)” has no column with numbers: give measure count, to count its rows.")
+        }
     }
 
     @MainActor
@@ -275,6 +334,7 @@ enum JotAppTools {
                     widget.target = page.uuid
                 }
             }
+            if widget.kind == .data, action == "add" || args["source"] != nil || args["column"] != nil || args["measure"] != nil { try figure(&widget, args, repository) }
             switch widget.kind {
             case .page, .folder: if widget.target == nil { throw Refusal("Say which page or folder it shows, as target.") }
             case .countdown: if widget.day == nil { throw Refusal("A countdown needs its day, and a title.") }

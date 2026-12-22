@@ -313,6 +313,19 @@ enum WidgetTable {
         return PageRepository(context: context).codeTable(source, titleColumn: String(localized: "Name"), spanish: SheetWords.isSpanish)
     }
 
+    /// A widget's data: by its page when it's known, as two can have one name and names change;
+    /// else by name; else the first there is.
+    static func read(_ widget: HomeWidget, _ context: ModelContext) -> (name: String, table: SheetTable)? {
+        let repository = PageRepository(context: context)
+        if let id = widget.target ?? widget.source.flatMap(UUID.init(uuidString:)), let page = repository.page(with: id), !page.isTrashed {
+            if let database = page.database { return (page.displayTitle, repository.sheetTable(of: database, titleColumn: String(localized: "Name"))) }
+            let sheets = sources(context).filter { $0.page == id }
+            if let sheet = sheets.first(where: { $0.name == widget.source }) ?? sheets.first, let table = read(sheet.name, context) { return (sheet.name, table) }
+        }
+        guard let name = widget.source else { return first(context) }
+        return read(name, context).map { (name, $0) }
+    }
+
     /// The first with numbers in it, for a figure nobody has set up yet.
     static func first(_ context: ModelContext) -> (name: String, table: SheetTable)? {
         for source in sources(context).prefix(12) {
@@ -431,8 +444,7 @@ struct DataWidget: View {
     }
 
     private func read() {
-        var found: (name: String, table: SheetTable)?
-        if let name = widget.source { found = WidgetTable.read(name, modelContext).map { (name, $0) } } else { found = WidgetTable.first(modelContext) }
+        let found = WidgetTable.read(widget, modelContext)
         withAnimation(Theme.Motion.gentle) {
             isRead = true
             guard let found, let value = HomeFigure.value(found.table, column: widget.column, measure: measure) else {
@@ -447,7 +459,9 @@ struct DataWidget: View {
 
     /// The page the numbers live in, or what to choose while there are none.
     private func open() {
-        if let name = reading?.name, let page = data.pages.first(where: { $0.title == name || name.hasPrefix($0.title + " · ") }) {
+        if let page = data.page(widget.target ?? widget.source.flatMap(UUID.init(uuidString:))) {
+            actions.open(page, nil)
+        } else if let name = reading?.name, let page = data.pages.first(where: { $0.title == name || name.hasPrefix($0.title + " · ") }) {
             actions.open(page, nil)
         } else {
             actions.configure(widget)

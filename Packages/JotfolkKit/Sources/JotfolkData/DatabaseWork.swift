@@ -385,6 +385,10 @@ extension PageRepository {
     public func sheetTable(named name: String, titleColumn: String = "Name") -> SheetTable? {
         func fold(_ text: String) -> String { text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).trimmingCharacters(in: .whitespaces) }
         guard let database = databasePages().first(where: { fold($0.title) == fold(name) })?.database else { return nil }
+        return sheetTable(of: database, titleColumn: titleColumn)
+    }
+
+    public func sheetTable(of database: Database, titleColumn: String = "Name") -> SheetTable {
         let properties = database.orderedProperties
         let options = properties.map(\.settings.options)
         let rows = database.liveRows.map { row -> [SheetValue] in

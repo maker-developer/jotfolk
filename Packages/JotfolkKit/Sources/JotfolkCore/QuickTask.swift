@@ -10,6 +10,7 @@ public struct QuickTask: Equatable, Sendable {
     /// How long it takes.
     public var minutes: Int?
     public var rule: RepeatRule?
+    public var priority: TaskPriority?
     /// The day wasn't said: it's the next one that hour comes round.
     public var dayIsGuessed = false
     /// Where in what was written the understood parts are, in characters.
@@ -98,6 +99,7 @@ private struct Reader {
     // MARK: Reading
 
     mutating func read() -> QuickTask {
+        readPriority()
         readRepeat()
         readRange()
         readLength()
@@ -108,6 +110,13 @@ private struct Reader {
         task.spans.sort { $0.lowerBound < $1.lowerBound }
         task.title = words()
         return task
+    }
+
+    private mutating func readPriority() {
+        guard let found = find("(?:con |with )?(?:prioridad (alta|media|baja)|(alta|baja) prioridad|(high|medium|low) priority)"),
+              let word = found.groups.compactMap({ $0 }).first, let priority = TaskPriority(word: word) else { return }
+        task.priority = priority
+        take(found.range)
     }
 
     private mutating func readRepeat() {

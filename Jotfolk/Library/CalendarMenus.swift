@@ -104,6 +104,13 @@ struct TaskMenuPanel: View {
                         chip(Text("Weekly"), isOn: { if case .weekly = task.rule { true } else { false } }()) { desk.setRepeat(task, .weekly(weekday: 1), modelContext, appModel) }
                         chip(Text("Monthly"), isOn: { if case .monthly = task.rule { true } else { false } }()) { desk.setRepeat(task, .monthly(day: 1), modelContext, appModel) }
                     }
+                    label("Priority")
+                    HStack(spacing: 5) {
+                        chip(Text(LocalizedStringResource("priority.none", defaultValue: "None")), isOn: task.block.priority == nil) { desk.setPriority(task, nil, modelContext, appModel) }
+                        chip(Text("Low"), isOn: task.block.priority == .low) { desk.setPriority(task, .low, modelContext, appModel) }
+                        chip(Text(LocalizedStringResource("priority.medium", defaultValue: "Medium")), isOn: task.block.priority == .medium) { desk.setPriority(task, .medium, modelContext, appModel) }
+                        chip(Text("High"), isOn: task.block.priority == .high) { desk.setPriority(task, .high, modelContext, appModel) }
+                    }
                     .padding(.bottom, 6)
                 }
             }

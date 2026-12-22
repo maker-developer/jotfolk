@@ -166,6 +166,7 @@ struct CalendarTaskRow: View {
                         CalendarRowMetrics.glyph(.sync)
                             .accessibilityLabel(Text(verbatim: RepeatFormat.label(for: rule)))
                     }
+                    if let priority = block.priority { PriorityFlag(priority: priority, isDone: isDone) }
                 }
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
@@ -243,6 +244,7 @@ struct TaskPeek: View {
                 if let rule = block.repeatRule {
                     detail(RepeatFormat.label(for: rule), glyph: .sync)
                 }
+                if let priority = block.priority { PriorityFlag(priority: priority, isDone: block.isChecked) }
             }
             .font(.footnote)
             .foregroundStyle(Theme.graphite)

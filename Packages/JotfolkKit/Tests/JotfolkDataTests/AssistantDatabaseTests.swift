@@ -55,6 +55,42 @@ struct AssistantDatabaseTests {
         #expect(outline.contains("Fecha: 2027-03-05/2027-03-08"))
     }
 
+    /// Only what was asked for: nothing of its own, and the names' column isn't made twice.
+    @Test func hasExactlyTheColumnsAskedFor() throws {
+        let made = tools.run("create_database", [
+            "title": "Contactos",
+            "properties": [["name": "Nombre", "type": "text"], ["name": "Teléfono", "type": "text"], ["name": "Deuda", "type": "number"]],
+            "rows": [["title": "Ana Ruiz", "values": ["Nombre": "Ana Ruiz", "Teléfono": "786-555-0103", "Deuda": 200]], ["values": ["Nombre": "Luis Gómez", "Deuda": 300]]],
+        ])
+        let page = try #require(repository.page(with: UUID(uuidString: made.response["created_database_id"]?.stringValue ?? "")!))
+        let database = try #require(page.database)
+        #expect(database.orderedProperties.map(\.name) == ["Teléfono", "Deuda"])
+        #expect(database.liveRows.map(\.title) == ["Ana Ruiz", "Luis Gómez"])
+        #expect(database.orderedViews.map(\.type) == [.table])
+        #expect(made.response["warnings"] == nil)
+        #expect(made.response["content"]?.stringValue?.contains("Exact, over all 2 rows: Deuda sum 500, average 250") == true)
+        // With nothing asked for, it starts as any new one does.
+        let plain = tools.run("create_database", ["title": "Vacía"])
+        let other = try #require(repository.page(with: UUID(uuidString: plain.response["created_database_id"]?.stringValue ?? "")!)?.database)
+        #expect(other.orderedProperties.map(\.type) == [.status, .date])
+        #expect(other.orderedViews.count == 2)
+    }
+
+    @Test func aTaskHasItsPriority() throws {
+        let made = tools.run("create_task", ["text": "Cobrar a Luis", "due": "2030-01-02", "priority": "high"])
+        #expect(made.response["priority"]?.stringValue == "high")
+        let id = try #require(made.response["id"]?.stringValue)
+        #expect(tools.run("create_task", ["text": "Otra", "priority": "azul"]).response["error"] != nil)
+        let listed = tools.run("list_tasks", ["from": "2030-01-01", "to": "2030-01-03"]).response["tasks"]?.arrayValue
+        #expect(listed?.first?["priority"]?.stringValue == "high")
+        let changed = tools.run("update_task", ["task": .string(id), "priority": "none"])
+        #expect(changed.response["priority"] == nil && changed.response["error"] == nil)
+        // Undone, it has it again.
+        tools.undo(try #require(changed.change))
+        let after = tools.run("list_tasks", ["from": "2030-01-01", "to": "2030-01-03"]).response["tasks"]?.arrayValue
+        #expect(after?.first?["priority"]?.stringValue == "high")
+    }
+
     @Test func addsAndChangesRowsOnOneCard() throws {
         let page = makeDatabase()
         let database = try #require(page.database)

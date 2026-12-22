@@ -1145,6 +1145,10 @@ final class PageEditor {
         ReminderScheduler.shared.refreshSoon()
     }
 
+    func setPriority(_ priority: TaskPriority?, for block: Block) {
+        repository?.setPriority(block, priority)
+    }
+
     /// Sets or clears the time a to-do reminds you; undated to-dos get the next day that
     /// time comes round. The first reminder asks for permission to send notifications.
     func setReminder(_ time: ReminderTime?, for block: Block) {

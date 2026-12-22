@@ -163,6 +163,11 @@ struct EditorToolbar: View {
                 } label: {
                     Label("Repeat", glyph: .sync)
                 }
+                Menu {
+                    PriorityMenuItems(block: block, editor: editor)
+                } label: {
+                    Label("Priority", glyph: .flag)
+                }
                 Divider()
             }
             Button { editor.redo() } label: { Label("Redo", glyph: .redo) }

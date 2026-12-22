@@ -10,6 +10,8 @@ public struct CodeSource: Hashable, Identifiable, Sendable {
     /// Whether it's in the page the code is in.
     public var isHere: Bool
     public var id: String { name }
+    /// The page the data is.
+    public var page: UUID?
     fileprivate var block: UUID?
     fileprivate var place = 0
 }
@@ -21,7 +23,7 @@ extension PageRepository {
         var found: [(source: CodeSource, at: Date)] = []
         let embedded = Set((page?.orderedBlocks ?? []).filter { $0.type == .databaseEmbed }.compactMap(\.linkedPageID))
         for database in databasePages() where !database.isTrashed && !database.title.isEmpty {
-            found.append((CodeSource(name: database.title, kind: .database, isHere: embedded.contains(database.uuid)), database.updatedAt))
+            found.append((CodeSource(name: database.title, kind: .database, isHere: embedded.contains(database.uuid), page: database.uuid), database.updatedAt))
         }
         let sheet = BlockType.sheet.rawValue
         let sheets = (try? context.fetch(FetchDescriptor<Block>(predicate: #Predicate { $0.typeRaw == sheet }))) ?? []
@@ -31,7 +33,7 @@ extension PageRepository {
             let book = block.workbook
             for (index, sheet) in book.sheets.enumerated() where sheet.usedExtent != nil {
                 let name = book.sheets.count > 1 ? "\(title) · \(sheet.name)" : title
-                found.append((CodeSource(name: name, kind: .sheet, isHere: owner.uuid == page?.uuid, block: block.uuid, place: index), block.updatedAt))
+                found.append((CodeSource(name: name, kind: .sheet, isHere: owner.uuid == page?.uuid, page: owner.uuid, block: block.uuid, place: index), block.updatedAt))
             }
         }
         for (index, block) in (page?.orderedBlocks ?? []).filter({ $0.type == .table }).enumerated() {

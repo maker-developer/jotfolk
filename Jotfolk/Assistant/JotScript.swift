@@ -26,6 +26,7 @@ enum JotScript {
         case "read": "¿Qué me queda esta semana?"
         case "write": "Apúntame tres ideas para el lanzamiento"
         case "ask": "Hazme un plan de repaso"
+        case "clean": "Haz la base Contactos limpios, una tarea por cada deuda grande y pon el total en Inicio."
         case "long": "Quiero que me hagas una web pequeña llamada Atlas dentro de la carpeta Trabajo, con su index.html y sus estilos, y tres tareas para pulirla. Trabaja hasta terminar y no me preguntes nada: decide tú lo que falte, reintenta lo que falle y al final dime qué hiciste, qué comprobaste y qué quedó sin hacer, contando los archivos y las tareas de verdad."
         case "preview": "Ábreme la vista previa de Acuarela"
         case "home": "Ponme en Inicio una cuenta atrás para el examen"
@@ -61,6 +62,18 @@ enum JotScript {
         case "ask": [
             [call("ask_choice", ["question": "¿Para qué examen es?", "options": ["Fisiología", "Anatomía", "Los dos"], "recommended": "Fisiología"])],
             [["text": "Perfecto."]],
+        ]
+        case "clean": [
+            [call("create_database", ["title": "Contactos limpios", "properties": [["name": "Nombre", "type": "text"], ["name": "Teléfono", "type": "text"], ["name": "Deuda", "type": "number"]],
+                                      "rows": [["title": "Luis Gómez", "values": ["Teléfono": "786-555-0105", "Deuda": 300]], ["title": "Ana Ruiz", "values": ["Teléfono": "786-555-0103", "Deuda": 200]],
+                                               ["title": "Lucía Fernández", "values": ["Teléfono": "786-555-0107", "Deuda": 150]]]])],
+            [call("create_task", ["text": "Cobrar a Luis Gómez ($300)", "due": day(0), "priority": "high"])],
+            [call("create_task", ["text": "Cobrar a Ana Ruiz ($200)", "due": day(0), "priority": "medium"])],
+            [call("open_place", ["place": "page", "page": "Tareas"])],
+            [call("change_home", ["action": "add", "kind": "data", "size": "medium", "source": "Contactos sucios"])],
+            [call("change_home", ["action": "add", "kind": "data", "size": "medium", "source": "contactos limpios", "column": "Teléfono"])],
+            [call("change_home", ["action": "add", "kind": "data", "size": "medium", "source": "contactos limpios", "column": "deuda", "measure": "sum"])],
+            [["text": "Hecho."]],
         ]
         case "long": [
             [call("update_plan", ["steps": [["text": "Crear la web"], ["text": "Crear las tareas"]]])],

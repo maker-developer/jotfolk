@@ -148,14 +148,20 @@ extension PageRepository {
         touch(block)
     }
 
+    public func setPriority(_ block: Block, _ priority: TaskPriority?) {
+        guard block.priority != priority else { return }
+        block.priority = priority
+        touch(block)
+    }
+
     /// When a to-do is: what moving it changes, to put back.
     public struct WhenMemory {
         public let id: UUID
-        let day: DueDay?, time: ReminderTime?, minutes: Int?, isAlarm: Bool, rule: RepeatRule?
+        let day: DueDay?, time: ReminderTime?, minutes: Int?, isAlarm: Bool, rule: RepeatRule?, priority: TaskPriority?
     }
 
     public func rememberWhen(_ blocks: [Block]) -> [WhenMemory] {
-        blocks.map { WhenMemory(id: $0.uuid, day: $0.dueDay, time: $0.reminderTime, minutes: $0.plannedMinutes, isAlarm: $0.isAlarm, rule: $0.repeatRule) }
+        blocks.map { WhenMemory(id: $0.uuid, day: $0.dueDay, time: $0.reminderTime, minutes: $0.plannedMinutes, isAlarm: $0.isAlarm, rule: $0.repeatRule, priority: $0.priority) }
     }
 
     /// Those deleted meanwhile stay deleted.
@@ -168,6 +174,7 @@ extension PageRepository {
             block.plannedMinutes = memory.minutes
             block.isAlarm = memory.isAlarm
             block.repeatRule = memory.rule
+            block.priority = memory.priority
             touch(block)
         }
     }

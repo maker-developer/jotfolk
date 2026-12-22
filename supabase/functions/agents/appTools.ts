@@ -3,7 +3,7 @@
 
 export const APP_TOOLS: { name: string; description: string; parameters: Record<string, unknown> }[] = [
  {
-  "description": "Adds one to-do, optionally with a due day, a reminder time and a repeat. Without a page it goes to “Tareas”, the person's list, which is right for anything loose: an errand, a call, an appointment. Give a page only when it's about that very thing and holds its to-dos, or when they say so. For something every day or every weekday, make one to-do with repeat, not one per day. A day that has passed is refused unless past is true.",
+  "description": "Adds one to-do, optionally with a due day, a reminder time, a repeat and a priority. Without a page it goes to “Tareas”, the person's list, which is right for anything loose: an errand, a call, an appointment. Give a page only when it's about that very thing and holds its to-dos, or when they say so. For something every day or every weekday, make one to-do with repeat, not one per day. A day that has passed is refused unless past is true.",
   "name": "create_task",
   "parameters": {
    "properties": {
@@ -22,6 +22,15 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
     "past": {
      "description": "Only when the person wants it on a day that has already passed.",
      "type": "boolean"
+    },
+    "priority": {
+     "description": "Only when they give it one. It shows as a flag: never write it in the text.",
+     "enum": [
+      "high",
+      "medium",
+      "low"
+     ],
+     "type": "string"
     },
     "reminder": {
      "description": "Reminder time on the due day, HH:mm (24-hour).",
@@ -42,7 +51,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Makes a database: a table of rows with properties (a project's tasks with status and dates, a reading list, exams). With in_page it is shown inside that page (make the page first with create_page). Give its properties and, if you know them, its rows. Every database starts with a status and a date property: name them with the first status and date you list.",
+  "description": "Makes a database: a table of rows with properties (a project's tasks with status and dates, a reading list, exams). With in_page it is shown inside that page (make the page first with create_page). Give its properties and, if you know them, its rows. It gets exactly the properties you list, in that order. The rows' titles are its first column, called “Name” (“Nombre” in Spanish): never list that one.",
   "name": "create_database",
   "parameters": {
    "properties": {
@@ -788,7 +797,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Arranges Home: adds, changes, moves or removes a widget, or starts it over from a ready-made board. The person can undo it there. Read it first with read_home. Kinds: smart (what matters now), today (to-dos), calendar, agent (an agent's card), recent, page, folder, favorites, jot (a quick note), assistant (questions to ask you), data (a figure from a spreadsheet or database), progress (days in a row), countdown (to a day), habit, focus (a timer).",
+  "description": "Arranges Home: adds, changes, moves or removes a widget, or starts it over from a ready-made board. The person can undo it there. Read it first with read_home. Kinds: smart (what matters now), today (to-dos), calendar, agent (an agent's card), recent, page, folder, favorites, jot (a quick note), assistant (questions to ask you), data (a figure from a spreadsheet or database: give its source, and its column and measure; the answer says the number it shows_now), progress (days in a row), countdown (to a day), habit, focus (a timer).",
   "name": "change_home",
   "parameters": {
    "properties": {
@@ -832,7 +841,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "column": {
-     "description": "For data: the column.",
+     "description": "For data: the column with the numbers. Not for count.",
      "type": "string"
     },
     "day": {
@@ -895,7 +904,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "source": {
-     "description": "For data: the title of the spreadsheet or database.",
+     "description": "For data: the title or id of the spreadsheet or database.",
      "type": "string"
     },
     "target": {

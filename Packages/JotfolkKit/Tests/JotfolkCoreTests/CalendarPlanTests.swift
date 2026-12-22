@@ -94,6 +94,14 @@ struct QuickTaskTests {
         #expect(task.rule?.string == rule, "\(text)", sourceLocation: place)
     }
 
+    @Test func aPriorityIsReadOutOfTheWords() {
+        let task = read("Llamar a Luis mañana prioridad alta")
+        #expect(task.title == "Llamar a Luis" && task.priority == .high && task.day?.string == "2026-12-22")
+        #expect(read("Pay rent with high priority").priority == .high)
+        #expect(read("Comprar pan").priority == nil)
+        #expect(TaskPriority(word: "Prioridad Media") == .medium && TaskPriority(word: "azul") == nil)
+    }
+
     @Test func plainWordsStayAsTheyAre() {
         check("Comprar pan", "Comprar pan", nil)
         check("Leer 3 capítulos", "Leer 3 capítulos", nil)

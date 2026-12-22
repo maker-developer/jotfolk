@@ -91,8 +91,8 @@ struct BlockRow: View {
                     // item into a to-do) keeps the text view, and with it the keyboard.
                     VStack(alignment: .leading, spacing: 0) {
                         text
-                        if block.type == .todo, let due = block.dueDay {
-                            DueChip(block: block, due: due, editor: editor)
+                        if block.type == .todo, block.dueDay != nil || block.priority != nil {
+                            DueChip(block: block, due: block.dueDay, editor: editor)
                         }
                     }
                 }

@@ -60,7 +60,7 @@ struct QuickTaskSheet: View {
                 .submitLabel(.done)
                 .padding(.horizontal, 4)
             ScrollView(.horizontal) {
-                HStack(spacing: 8) { dayChip; timeChip; if finalTime != nil { lengthChip }; repeatChip; placeChip }
+                HStack(spacing: 8) { dayChip; timeChip; if finalTime != nil { lengthChip }; repeatChip; if let priority = read.priority { chip(.flag, Text(priority.title), isOn: true, paint: .coral) }; placeChip }
                     .padding(.horizontal, Theme.Space.l)
             }
             .scrollIndicators(.hidden)
@@ -206,6 +206,7 @@ struct QuickTaskSheet: View {
             if hour != nil, AccountPreferences.current.alarmByDefault, AlarmRinger.isAvailable { block.isAlarm = true }
             if let long { repository.setPlannedMinutes(block, long) }
             if let often { repository.setRepeat(block, often) }
+            repository.setPriority(block, read.priority)
             page.updatedAt = .now
             let id = block.uuid
             appModel.undo.offer(due.map { "Added to \(DueFormat.label(for: $0))" } ?? "Added to \(page.displayTitle)") {

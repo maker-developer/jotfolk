@@ -411,6 +411,10 @@ final class CalendarDesk {
         change(rule.map { "\(RepeatFormat.label(for: $0))" } ?? "Doesn't repeat", [task], context, appModel) { $0.setRepeat($1.block, rule) }
     }
 
+    func setPriority(_ task: CalendarTask, _ priority: TaskPriority?, _ context: ModelContext, _ appModel: AppModel) {
+        change(priority?.title ?? "No Priority", [task], context, appModel) { $0.setPriority($1.block, priority) }
+    }
+
     func removeDate(_ task: CalendarTask, _ context: ModelContext, _ appModel: AppModel) {
         change("Date removed", [task], context, appModel) { $0.setDue($1.block, nil) }
     }

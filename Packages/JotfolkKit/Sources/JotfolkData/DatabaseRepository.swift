@@ -54,8 +54,10 @@ public struct DatabaseNames: Sendable {
     public var date: String
     public var table: String
     public var board: String
+    /// What the column of the rows' titles is called.
+    public var title: String
 
-    public init(status: String, notStarted: String, inProgress: String, done: String, date: String, table: String, board: String) {
+    public init(status: String, notStarted: String, inProgress: String, done: String, date: String, table: String, board: String, title: String = "Name") {
         self.status = status
         self.notStarted = notStarted
         self.inProgress = inProgress
@@ -63,6 +65,7 @@ public struct DatabaseNames: Sendable {
         self.date = date
         self.table = table
         self.board = board
+        self.title = title
     }
 
     public static let english = DatabaseNames(

@@ -23,7 +23,7 @@ extension AssistantTools {
             if !options.isEmpty { line += ": " + options.joined(separator: " | ") }
             return line + ")"
         }
-        var lines = ["Properties: " + (["Name (title)"] + schema).joined(separator: ", ")]
+        var lines = ["Properties: " + (["\(databaseNames.title) (title)"] + schema).joined(separator: ", ")]
         lines.append("Views: " + database.orderedViews.map { viewLine($0, in: database) }.joined(separator: " · "))
         let rows = database.liveRows
         let refs = BlockRefs.refs(for: rows.map(\.uuid))
@@ -37,7 +37,25 @@ extension AssistantTools {
         }
         if rows.isEmpty { lines.append("(no rows yet)") }
         if rows.count > limit { lines.append("… and \(rows.count - limit) more rows.") }
+        let sums = properties.compactMap { sumLine($0, of: rows) }
+        if !sums.isEmpty { lines.append("Exact, over all \(rows.count) rows: " + sums.joined(separator: " · ")) }
         return lines.joined(separator: "\n")
+    }
+
+    /// A column's sum and average, so nobody adds up by heart or copies an old total.
+    private func sumLine(_ property: PropertyDefinition, of rows: [Page]) -> String? {
+        guard [.number, .formula, .rollup].contains(property.type) else { return nil }
+        let numbers = rows.compactMap { row -> Double? in
+            let value = repository.value(of: property, in: row)
+            guard property.type != .number else { return value.number }
+            if case .number(let number)? = value.result { return number }
+            return nil
+        }.filter(\.isFinite)
+        guard numbers.count > 1 else { return nil }
+        func plain(_ number: Double) -> String { number.formatted(.number.grouping(.never).precision(.fractionLength(0...4)).locale(Locale(identifier: "en_US_POSIX"))) }
+        let sum = numbers.reduce(0, +)
+        let some = numbers.count < rows.count ? ", \(numbers.count) with a value" : ""
+        return "\(property.name) sum \(plain(sum)), average \(plain(sum / Double(numbers.count)))\(some)"
     }
 
     /// A value as the model writes it: days as yyyy-MM-dd.
@@ -116,31 +134,31 @@ extension AssistantTools {
         repository.rename(page, to: title)
         guard let database = page.database else { return Outcome(response: ["error": "The database couldn't be made."]) }
 
-        // Its own Status and Date take the first status and date asked for; the rest are added.
+        // It has what was asked for, in that order. The Status and Date a new one comes with are
+        // only for when nothing was.
         var warnings: [String] = []
-        var claimed = Set<UUID>()
+        var asked: [(name: String, type: PropertyType, options: [String])] = []
         for spec in (args["properties"]?.arrayValue ?? []).prefix(20) {
             let name = (spec["name"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty, let type = JotCell.propertyType(spec["type"]?.stringValue ?? "text") else {
                 warnings.append("Skipped a property without a name or with a type that can't be made.")
                 continue
             }
-            let options = (spec["options"]?.arrayValue ?? []).compactMap(\.stringValue)
-            if type == .status || type == .date,
-               let existing = database.orderedProperties.first(where: { $0.type == type && !claimed.contains($0.uuid) }) {
-                claimed.insert(existing.uuid)
-                if existing.name != name { repository.renameProperty(existing, to: name) }
-                if type == .status { setStatusOptions(options, of: existing) }
-                continue
-            }
-            guard !database.orderedProperties.contains(where: { Self.fold($0.name) == Self.fold(name) }) else { continue }
+            // The column of the names is already there: it's the rows' titles.
+            guard !(type == .text && isTitleColumn(name)), !asked.contains(where: { Self.fold($0.name) == Self.fold(name) }) else { continue }
+            asked.append((name, type, (spec["options"]?.arrayValue ?? []).compactMap(\.stringValue)))
+        }
+        if args["properties"]?.arrayValue?.isEmpty == false { repository.clearProperties(of: database) }
+        for (name, type, options) in asked {
             let property = repository.addProperty(name, type: type, to: database, names: databaseNames)
-            claimed.insert(property.uuid)
-            // People come from who is in the page, never from names alone.
-            if type != .person {
+            if type == .status {
+                setStatusOptions(options, of: property)
+            } else if type != .person {
+                // People come from who is in the page, never from names alone.
                 for option in options.prefix(30) { repository.addOption(option, to: property) }
             }
         }
+        repository.settleBoards(of: database)
         var edit = DatabaseEdit()
         warnings += addRows(args["rows"]?.arrayValue ?? [], to: database, edit: &edit)
         let change = AssistantChange(
@@ -162,6 +180,11 @@ extension AssistantTools {
         }
         if !warnings.isEmpty { response["warnings"] = .array(warnings.prefix(10).map(JSONValue.string)) }
         return Outcome(response: .object(response), change: change)
+    }
+
+    /// Whether a name is that of the column with the rows' titles.
+    private func isTitleColumn(_ name: String) -> Bool {
+        ["name", "title", "nombre", "titulo", Self.fold(databaseNames.title)].contains(Self.fold(name))
     }
 
     /// The page a new database is to be shown in, by id, title or as "open".
@@ -338,6 +361,10 @@ extension AssistantTools {
         var warnings: [String] = []
         for (name, written) in values?.objectValue ?? [:] {
             guard let property = database.orderedProperties.first(where: { Self.fold($0.name) == Self.fold(name) }) else {
+                if isTitleColumn(name) {
+                    if row.title.isEmpty, let title = written.stringValue { row.title = title }
+                    continue
+                }
                 warnings.append("No property “\(name)”: add it with add_property first.")
                 continue
             }
@@ -407,7 +434,7 @@ extension AssistantTools {
 
     /// A view in a few words: "By date (calendar, 1 filter, sorted by Date)".
     func viewLine(_ view: ViewDefinition, in database: Database) -> String {
-        func name(_ id: UUID) -> String? { id == DatabaseField.title ? "Name" : database.property(id)?.name }
+        func name(_ id: UUID) -> String? { id == DatabaseField.title ? databaseNames.title : database.property(id)?.name }
         let config = view.settings
         var parts = [view.type.rawValue]
         if config.filterCount > 0 { parts.append("\(config.filterCount) filter\(config.filterCount == 1 ? "" : "s")") }
@@ -491,8 +518,8 @@ extension AssistantTools {
         let folded = Self.fold((name ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
         let properties = database.orderedProperties
         if let property = properties.first(where: { Self.fold($0.name) == folded }) { return property }
-        if ["name", "title", "nombre", "titulo"].contains(folded) { return nil }
-        throw ToolFailure("No property “\(name ?? "")”. Its properties: \((["Name"] + properties.map(\.name)).joined(separator: ", ")).")
+        if isTitleColumn(folded) { return nil }
+        throw ToolFailure("No property “\(name ?? "")”. Its properties: \(([databaseNames.title] + properties.map(\.name)).joined(separator: ", ")).")
     }
 
     private func viewSort(_ value: JSONValue, in database: Database) throws -> ViewSort {
@@ -502,7 +529,7 @@ extension AssistantTools {
 
     private func viewFilter(_ value: JSONValue, in database: Database) throws -> ViewFilter {
         let property = try viewProperty(value["property"]?.stringValue, in: database)
-        let name = property?.name ?? "Name"
+        let name = property?.name ?? databaseNames.title
         let valid = FilterOperator.available(for: property?.type)
         guard let op = valid.first(where: { Self.fold($0.rawValue) == Self.fold(value["op"]?.stringValue ?? "") }) else {
             throw ToolFailure("“\(name)” takes one of these: \(valid.map(\.rawValue).joined(separator: ", ")).")
@@ -597,7 +624,7 @@ extension AssistantTools {
     nonisolated static let databaseDeclarations: [JSONValue] = [
         [
             "name": "create_database",
-            "description": "Makes a database: a table of rows with properties (a project's tasks with status and dates, a reading list, exams). With in_page it is shown inside that page (make the page first with create_page). Give its properties and, if you know them, its rows. Every database starts with a status and a date property: name them with the first status and date you list.",
+            "description": "Makes a database: a table of rows with properties (a project's tasks with status and dates, a reading list, exams). With in_page it is shown inside that page (make the page first with create_page). Give its properties and, if you know them, its rows. It gets exactly the properties you list, in that order. The rows' titles are its first column, called “Name” (“Nombre” in Spanish): never list that one.",
             "parameters": [
                 "type": "object",
                 "properties": [

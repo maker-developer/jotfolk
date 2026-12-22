@@ -136,6 +136,30 @@ struct JotBudgetTests {
         #expect(budget.steps == 1)
     }
 
+    /// Checking is looking again: it's never refused after a change, only when it goes round in circles.
+    @Test func whatChangedCanBeLookedAtAgain() {
+        var budget = JotBudget()
+        let page: JSONValue = ["page": "a"]
+        #expect(budget.admit("read_page", args: page, target: nil) == nil)
+        #expect(budget.admit("read_page", args: page, target: nil) == nil)
+        #expect(budget.admit("read_page", args: page, target: nil) != nil)
+        #expect(budget.admit("edit_block", args: ["block": "1", "text": "x"], target: "a") == nil)
+        #expect(budget.admit("read_page", args: page, target: nil) == nil)
+        #expect(budget.admit("read_page", args: page, target: nil) == nil)
+        budget.lookAgain()
+        #expect(budget.admit("read_page", args: page, target: nil) == nil)
+        // The same button twice, and back to the same place.
+        for _ in 0..<3 {
+            #expect(budget.admit("press_button", args: ["button": "Next"], target: nil) == nil)
+            #expect(budget.admit("open_place", args: ["place": "home"], target: nil) == nil)
+        }
+        // More can be added to a page once it was read again.
+        #expect(budget.admit("add_blocks", args: ["blocks": ["1"]], target: "a") == nil)
+        #expect(budget.admit("add_blocks", args: ["blocks": ["2"]], target: "a") != nil)
+        #expect(budget.admit("read_page", args: page, target: nil) == nil)
+        #expect(budget.admit("add_blocks", args: ["blocks": ["2"]], target: "a") == nil)
+    }
+
     @Test func addingToTheSamePageTwiceIsRefused() {
         var budget = JotBudget()
         #expect(budget.admit("add_blocks", args: ["blocks": ["one"]], target: "p") == nil)
