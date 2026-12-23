@@ -37,6 +37,8 @@ enum JotHelpers {
     private static let rounds = 16
     /// What each may spend, read again and all: more than this and it tells what it has.
     private static let allowance = 220_000
+    /// How long each may take, in seconds, before it tells what it has.
+    private static let time: TimeInterval = 240
 
     nonisolated static let declaration: JSONValue = [
         "name": "work_together",
@@ -146,12 +148,13 @@ enum JotHelpers {
             stage?.part(note.id)
         }
         var cards: [WebCard] = [], history: [JSONValue] = [["role": "user", "parts": [["text": .string(note.task)]]]], read = 0
+        let start = Date.now
         let client = JotClient.live(includeThoughts: false)
         let tools: JSONValue = .array([BrowserTools.declarations[0], found] + (AssistantTools.declarations.arrayValue ?? []).filter { $0["name"]?.stringValue == AssistantTools.readLinkTool })
         do {
             for round in 0..<rounds {
                 try Task.checkCancellation()
-                let isLast = round == rounds - 1 || read > allowance
+                let isLast = round == rounds - 1 || read > allowance || Date.now.timeIntervalSince(start) > time
                 if isLast { history.append(["role": "user", "parts": [["text": "[Jotfolk] That's all the room there is: write your report now with what you have."]]]) }
                 var turn = StreamedTurn()
                 history = ConversationBrief.forgetViews(history, of: BrowserTools.names, keeping: 2)

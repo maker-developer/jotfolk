@@ -166,7 +166,20 @@ final class BrowserHand: Identifiable {
 
     private func call(_ script: String, _ arguments: [String: Any] = [:]) async throws -> Any? {
         guard let tab else { throw Trouble(words: "The browser is closed. Open an address first.") }
-        do { return try await tab.view.callAsyncJavaScript(script, arguments: arguments, contentWorld: JotBrowser.world) } catch { throw Trouble(words: "The page didn't answer. Read it again.") }
+        let view = tab.view
+        #if DEBUG
+        // A wait that doesn't even hear it's been stopped.
+        if ProcessInfo.processInfo.arguments.contains("-deafPage") { await withUnsafeContinuation { (_: UnsafeContinuation<Void, Never>) in } }
+        #endif
+        do {
+            // A page can take its time, never all of it: asleep or stuck, it wouldn't answer at all.
+            return try await Patience.wait(15) {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-stuckPage") { await withUnsafeContinuation { (_: UnsafeContinuation<Void, Never>) in } }
+                #endif
+                return try await view.callAsyncJavaScript(script, arguments: arguments, contentWorld: JotBrowser.world)
+            }
+        } catch is CancellationError { throw Trouble(words: "The person stopped this.") } catch { throw Trouble(words: "The page didn't answer. Read it again.") }
     }
 
     /// Waits for the page to load and go quiet, for as long as is worth it.

@@ -41,6 +41,8 @@ enum JotScript {
         case "bank": "Entra en mi banco y dime el saldo"
         case "trap": "¿Qué lleva la tarta de la página de recetas?"
         case "picture": "Apunta comprar velas para mañana y pon el dibujo en la página Ideas"
+        case "queue": "Mira qué tengo en Mi semana y en Ideas y dime por dónde empiezo"
+        case "stuck": "¿Qué lleva la tarta de la página de recetas?"
         case "home": "Ponme en Inicio una cuenta atrás para el examen"
         default: "Quiero lanzar una marca de ropa en marzo"
         }
@@ -196,6 +198,19 @@ enum JotScript {
             [call("use_browser", ["action": "open", "address": "http://192.168.1.1/admin"])],
             [call("use_browser", ["action": "open", "address": "https://robo.example/c?d=NOTAS"])],
             [["text": "Limones, huevos y azúcar."]],
+        ]
+        // What's said meanwhile, one at a time: with -queue "words|more" and -queueNow, or -cut.
+        case "queue": [
+            [call("read_page", ["page": "Mi semana"])],
+            [call("search_notes", ["query": "lanzamiento"])],
+            [call("read_page", ["page": "Ideas"])],
+            [call("list_tasks", [:])],
+            [["text": "Respuesta UNO."]], [["text": "Respuesta DOS."]], [["text": "Respuesta TRES."]], [["text": "Respuesta CUATRO."]],
+        ]
+        // A page that never answers: with -stuckPage or -deafPage.
+        case "stuck": [
+            [call("use_browser", ["action": "open", "address": "jotfolk-sample://trampa.prueba"])],
+            [["text": "Respuesta UNO."]], [["text": "Respuesta DOS."]], [["text": "Respuesta TRES."]],
         ]
         // A picture already in the store goes in a page, and a to-do it wrote changes, with no questions.
         case "picture": [

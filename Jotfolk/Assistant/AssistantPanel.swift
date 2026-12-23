@@ -138,11 +138,12 @@ struct AssistantPanel: View {
                             turn(row.messages[0])
                         }
                     }
-                    if let queued = assistant.queued {
-                        QueuedBubble(text: queued.text, isHeld: !assistant.isThinking && assistant.openRequest == nil, onEdit: editQueued,
-                                     onRemove: { withAnimation(Theme.Motion.standard) { _ = assistant.unqueue() } },
-                                     onSend: { assistant.sendQueuedNow(context: modelContext); followLatest() })
-                            .id("queued")
+                    ForEach(assistant.queued) { queued in
+                        let isNext = queued.id == assistant.queued.first?.id
+                        QueuedBubble(text: queued.text, isHeld: !assistant.isThinking && assistant.openRequest == nil,
+                                     isGoing: isNext && assistant.isMakingWay, isNext: isNext, onEdit: { editQueued(queued.id) },
+                                     onRemove: { withAnimation(Theme.Motion.standard) { _ = assistant.unqueue(queued.id) } },
+                                     onSend: { withAnimation(Theme.Motion.standard) { assistant.sendQueuedNow(queued.id, context: modelContext) }; followLatest() })
                             // Its turn: the same words take their place, so it just goes.
                             .transition(.asymmetric(insertion: Self.personTransition.jfMotion(), removal: .identity))
                     }
@@ -298,15 +299,27 @@ struct AssistantPanel: View {
                 try? await Task.sleep(for: .milliseconds(700))
                 dictation.debugShowRecording(transcribing: index + 1 < arguments.count && arguments[index + 1] == "transcribing")
             }
-            // Said while it works: -queue "words".
+            // iOS puts it to sleep and they come back: -cut 2.5 (seconds in).
+            if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-cut"), index + 1 < ProcessInfo.processInfo.arguments.count, let seconds = Double(ProcessInfo.processInfo.arguments[index + 1]) {
+                Task {
+                    while !assistant.isThinking { try? await Task.sleep(for: .milliseconds(200)) }
+                    try? await Task.sleep(for: .seconds(seconds))
+                    assistant.pauseForSleep()
+                    print("CUT")
+                    try? await Task.sleep(for: .seconds(4))
+                    assistant.goOnIfCut(context: modelContext)
+                }
+            }
+            // Said while it works: -queue "words|and more".
             if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-queue"), index + 1 < ProcessInfo.processInfo.arguments.count {
                 while !assistant.isThinking { try? await Task.sleep(for: .milliseconds(200)) }
                 try? await Task.sleep(for: .milliseconds(1500))
-                send(ProcessInfo.processInfo.arguments[index + 1])
+                for words in ProcessInfo.processInfo.arguments[index + 1].split(separator: "|") { send(String(words)) }
+                if ProcessInfo.processInfo.arguments.contains("-smallBrowser") { Task { try? await Task.sleep(for: .seconds(2)); JotBrowser.shared.show(.small) } }
                 // And not made to wait: -queueNow.
-                if ProcessInfo.processInfo.arguments.contains("-queueNow") {
+                if ProcessInfo.processInfo.arguments.contains("-queueNow"), let first = assistant.queued.first {
                     try? await Task.sleep(for: .milliseconds(1500))
-                    assistant.sendQueuedNow(context: modelContext)
+                    assistant.sendQueuedNow(first.id, context: modelContext)
                 }
             }
             if ProcessInfo.processInfo.arguments.contains("-scrolledUp"), !assistant.messages.isEmpty {
@@ -395,8 +408,6 @@ struct AssistantPanel: View {
             // OpenAI's models change: the list is brought up to date once a day.
             Task { await OpenAICatalog.refreshIfStale() }
             if draft.isEmpty, !savedDraft.isEmpty { draft = savedDraft }
-            // The app closed before their turn came: the words aren't lost.
-            if let left = assistant.takeLeftover(), !draft.contains(left) { draft = draft.isEmpty ? left : left + "\n" + draft }
             takeDraft()
         }
         .onDisappear { dictation.stop() }
@@ -1160,8 +1171,8 @@ struct AssistantPanel: View {
     }
 
     /// What was waiting its turn comes back to the field, before anything already written there.
-    private func editQueued() {
-        guard let queued = assistant.unqueue() else { return }
+    private func editQueued(_ id: UUID) {
+        guard let queued = assistant.unqueue(id) else { return }
         draft = draft.isEmpty ? queued.text : queued.text + "\n" + draft
         attachments += queued.documents.map { document in
             var pending = PendingAttachment(name: document.name, kind: document.kind)

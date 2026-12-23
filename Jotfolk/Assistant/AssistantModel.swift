@@ -174,7 +174,9 @@ final class AssistantModel {
     private(set) var messages: [Message] = []
     private(set) var isThinking = false
     /// What the person said meanwhile, waiting its turn.
-    private(set) var queued: Queued?
+    private(set) var queued: [Queued] = []
+    /// The first of them is to be read at its next pause.
+    private(set) var isMakingWay = false
     /// It stopped by itself (no more time in the background, an error): what waits stays.
     @ObservationIgnored private var holdsQueue = false
     /// Changes the person undid from their card.
@@ -377,6 +379,10 @@ final class AssistantModel {
         Self.forgetOwnKeys()
         // Jot's one thread, as it was left.
         if let saved = store.load() { restore(saved) }
+        // What was waiting when the app closed is still there, to be sent or not.
+        queued = (defaults.stringArray(forKey: Self.queueKey) ?? []).map { Queued(text: $0) }
+        holdsQueue = !queued.isEmpty
+        UserDefaults.standard.removeObject(forKey: "jot.queued")
     }
 
     /// Older versions let people use their own key with another AI service. Jot now talks
@@ -422,6 +428,20 @@ final class AssistantModel {
     private var task: Task<Void, Never>?
     /// The answer in progress, so one that was stopped and replaced can't touch the new one.
     private var answerID = UUID()
+    /// The history up to the last point where every call has its result, how many rounds of this
+    /// answer are in it, and where the answer begins: what's left if it's cut.
+    @ObservationIgnored private var sound: [JSONValue] = []
+    @ObservationIgnored private var soundRounds = 0
+    /// The same with only the question in it, for when it's dropped before its first round to read
+    /// something else: it still has to know what was asked.
+    @ObservationIgnored private var askedHistory: [JSONValue]?
+    private var whatStands: [JSONValue] { isMakingWay && soundRounds == 0 ? askedHistory ?? sound : sound }
+    @ObservationIgnored private var begins = 0
+    /// What an answer started with, to go on with it.
+    @ObservationIgnored private var lastContext: ModelContext?
+    @ObservationIgnored private var lastOpenPageID: UUID?
+    /// How many times this request has gone on by itself after iOS cut it.
+    @ObservationIgnored private var timesResumed = 0
     private let background = BackgroundAnswer()
     private let store: ConversationStore
     private let defaults: UserDefaults
@@ -439,7 +459,7 @@ final class AssistantModel {
     // MARK: - Conversation
 
     /// - Parameter room: the project it's asked from, when it's asked there.
-    func send(_ text: String, attaching attached: [JotDocument] = [], from room: JotRoom? = nil, openPageID: UUID?, context: ModelContext) {
+    func send(_ text: String, attaching attached: [JotDocument] = [], from room: JotRoom? = nil, openPageID: UUID?, aside: String? = nil, context: ModelContext) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isThinking else { return }
         // Writing to Jot ends a practice round where it is.
@@ -464,7 +484,8 @@ final class AssistantModel {
             }
             return
         }
-        questionNotes = note.map { [$0] } ?? []
+        questionNotes = [note, aside].compactMap { $0 }
+        timesResumed = 0
         var question = Message(role: .person, text: text)
         question.attachments = shown
         question.room = room
@@ -477,53 +498,66 @@ final class AssistantModel {
 
     // MARK: Said while it works
 
-    /// Words said while it was still working, for when it finishes.
-    struct Queued: Equatable {
+    /// A message said while it was still working. Each waits its turn, in order, and has its own answer.
+    struct Queued: Equatable, Identifiable {
+        var id = UUID()
         var text: String
         var documents: [JotDocument] = []
         var openPageID: UUID?
     }
 
-    private static let leftoverKey = "jot.queued"
+    private static let queueKey = "jot.queue"
 
-    /// Keeps words for when it finishes; more of them join the ones already waiting.
+    /// Keeps a message for when it finishes.
     func queue(_ text: String, attaching documents: [JotDocument] = [], openPageID: UUID?) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        var next = queued ?? Queued(text: "")
-        next.text = next.text.isEmpty ? text : next.text + "\n" + text
-        next.documents += documents
-        next.openPageID = openPageID
-        queued = next
+        queued.append(Queued(text: text, documents: documents, openPageID: openPageID))
         holdsQueue = false
-        UserDefaults.standard.set(next.text, forKey: Self.leftoverKey)
+        keepQueue()
     }
 
-    /// Takes them back, to change or forget.
-    func unqueue() -> Queued? {
-        defer {
-            queued = nil
-            UserDefaults.standard.removeObject(forKey: Self.leftoverKey)
+    /// Takes one back, to change or forget.
+    func unqueue(_ id: UUID) -> Queued? {
+        guard let index = queued.firstIndex(where: { $0.id == id }) else { return nil }
+        defer { keepQueue() }
+        if index == 0 { isMakingWay = false }
+        return queued.remove(at: index)
+    }
+
+    /// The words are kept on the device too: closing the app doesn't lose them.
+    private func keepQueue() {
+        if queued.isEmpty { defaults.removeObject(forKey: Self.queueKey) } else { defaults.set(queued.map(\.text), forKey: Self.queueKey) }
+    }
+
+    /// Without waiting: it reads this one at its next pause, between one thing and the next, so
+    /// nothing done is lost. If no pause comes soon, what it's on is dropped.
+    func sendQueuedNow(_ id: UUID, context: ModelContext) {
+        guard let index = queued.firstIndex(where: { $0.id == id }) else { return }
+        queued.insert(queued.remove(at: index), at: 0)
+        keepQueue()
+        holdsQueue = false
+        guard isThinking else { return sendQueued(context: context) }
+        guard !isMakingWay else { return }
+        isMakingWay = true
+        let answer = answerID
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            // About to end what it's saying: that's worth a little more.
+            if messages.last?.steps.last?.activity == .writing { try? await Task.sleep(for: .seconds(6)) }
+            guard answerID == answer, isThinking, isMakingWay else { return }
+            stop()
         }
-        return queued
-    }
-
-    /// Words that were waiting when the app closed.
-    func takeLeftover() -> String? {
-        guard queued == nil, let text = UserDefaults.standard.string(forKey: Self.leftoverKey) else { return nil }
-        UserDefaults.standard.removeObject(forKey: Self.leftoverKey)
-        return text
-    }
-
-    /// Without waiting: what it's on stops, and it goes on with these.
-    func sendQueuedNow(context: ModelContext) {
-        holdsQueue = false
-        if isThinking { stop() } else { sendQueued(context: context) }
     }
 
     private func sendQueued(context: ModelContext) {
-        guard !isThinking, !holdsQueue, let next = unqueue() else { return }
-        send(next.text, attaching: next.documents, openPageID: next.openPageID, context: context)
+        guard !isThinking, !holdsQueue, let next = queued.first else { return }
+        let aside = isMakingWay
+            ? "(They said this while you were still working, and you paused to read it. Do what it says; then finish what was left of the work before, unless this changes it or drops it.)" : nil
+        queued.removeFirst()
+        isMakingWay = false
+        keepQueue()
+        send(next.text, attaching: next.documents, openPageID: next.openPageID, aside: aside, context: context)
     }
 
     /// What the model is told about files attached to a message.
@@ -657,7 +691,8 @@ final class AssistantModel {
     func retry(openPageID: UUID?, context: ModelContext) {
         guard canRetry, let question = messages.dropLast().last else { return }
         messages.removeLast()
-        startAnswer(question.isAnswer ? .again : .question(question.text), openPageID: openPageID, context: context)
+        // With part of it done, it goes on from there instead of hearing it all again.
+        startAnswer(question.isAnswer || soundRounds > 0 ? .again : .question(question.text), openPageID: openPageID, context: context)
     }
 
     /// How an answer starts: from a new question, from the person's reply to what Jot was
@@ -670,19 +705,18 @@ final class AssistantModel {
 
     private func startAnswer(_ start: Start, openPageID: UUID?, context: ModelContext) {
         isThinking = true
+        lastContext = context
+        lastOpenPageID = openPageID
+        defaults.removeObject(forKey: Self.cutKey)
         var client = JotClient.live(includeThoughts: !noThoughts)
         client.withManual = true
-        // Keeps answering if the person switches apps; if iOS's time runs out first, the
-        // answer stops cleanly and keeps what it has, with Try Again.
-        background.begin { [weak self] in
-            self?.holdsQueue = true
-            self?.background.announceNow(String(localized: "I was cut off halfway. Come back and I can go on."))
-            self?.stop()
-        }
+        // Keeps answering if the person switches apps; if iOS's time runs out first, the answer
+        // stops there and then, keeps what it has, and goes on when they're back (`goOnIfCut`).
+        background.begin { [weak self] in self?.pauseForSleep() }
         let id = UUID()
         answerID = id
         task = Task {
-            await answer(start, openPageID: openPageID, context: context, client: client)
+            await answer(start, id: id, openPageID: openPageID, context: context, client: client)
             // Another conversation took over while this one was being stopped: leave it be.
             guard answerID == id else { return }
             isThinking = false
@@ -713,6 +747,92 @@ final class AssistantModel {
     func stop() {
         task?.cancel()
         stage?.halt(AgentStage.jot)
+        // What it waits for may not hear that it's been stopped: then it's left behind.
+        let answer = answerID
+        Task {
+            try? await Task.sleep(for: .milliseconds(1500))
+            guard answerID == answer, isThinking else { return }
+            letGo()
+            if let lastContext { sendQueued(context: lastContext) }
+        }
+    }
+
+    /// Ends the answer now, with what it has, without waiting for what it was on. Whatever that
+    /// brings later is nobody's: the answer isn't this one any more.
+    private func letGo() {
+        guard isThinking else { return }
+        task?.cancel()
+        answerID = UUID()
+        history = Self.closed(whatStands, pending)
+        if let room { history = JotRoom.marked(history, from: begins, as: room.id) }
+        history = ConversationBrief.forgetViews(history, of: BrowserTools.names, keeping: 0)
+        pending = nil
+        if let index = messages.lastIndex(where: \.isLive) {
+            messages[index].steps.removeAll { !$0.isDone && $0.activity == .thinking }
+            for step in messages[index].steps.indices { messages[index].steps[step].isDone = true }
+            for helper in messages[index].helpers.indices where messages[index].helpers[helper].state == .working { messages[index].helpers[helper].state = .stopped }
+            messages[index].makingImages = []
+            messages[index].isLive = false
+            messages[index].finishedAt = .now
+            messages[index].wasStopped = true
+            if isMakingWay { Self.giveWay(&messages[index]) }
+        }
+        let browser = JotBrowser.shared
+        browser.jot.letGo()
+        // The page it was on doesn't stay over the thread.
+        if browser.size == .whole, browser.offer == nil, !browser.showsTabs, let front = browser.front, front === browser.jot.tab, !front.isPersons { browser.show(.small) }
+        stage?.halt(AgentStage.jot)
+        isThinking = false
+        hasUnsavedChanges = true
+        save()
+        background.end()
+    }
+
+    private static var gaveWay: String { String(localized: "I paused to read you.") }
+    /// Not stopped: it left what it was on to read what they said.
+    private static func giveWay(_ message: inout Message) {
+        message.wasStopped = false
+        if message.text.isEmpty { message.text = gaveWay }
+    }
+
+    private static let cutKey = "jot.cut"
+
+    /// iOS is about to put the app to sleep with the work half done.
+    func pauseForSleep() {
+        guard isThinking else { return }
+        background.announceNow(String(localized: "I had to pause. Come back and I'll go on."))
+        holdsQueue = true
+        letGo()
+        defaults.set(soundRounds, forKey: Self.cutKey)
+    }
+
+    /// The history without a call left hanging: what didn't get done says so.
+    private static func closed(_ history: [JSONValue], _ waiting: PendingTurn?) -> [JSONValue] {
+        guard let last = history.last, last["role"]?.stringValue == "model" else { return history }
+        let calls = (last["parts"]?.arrayValue ?? []).compactMap { $0["functionCall"] }
+        guard !calls.isEmpty else { return history }
+        let results = calls.enumerated().map { index, call -> JSONValue in
+            if let waiting, waiting.results.indices.contains(index), let done = waiting.results[index] { return done }
+            return result(of: call, ["error": "This was stopped before it was done."])
+        }
+        return history + [["role": "user", "parts": .array(results)]]
+    }
+
+    /// The person is back and iOS had put the work to sleep: it goes on from where it was, by
+    /// itself, and then with what was waiting. Three times for a request at most.
+    func goOnIfCut(context: ModelContext) {
+        guard let rounds = defaults.object(forKey: Self.cutKey) as? Int else { return }
+        defaults.removeObject(forKey: Self.cutKey)
+        guard !isThinking, pending == nil, timesResumed < 3, let last = messages.last, last.role == .jot, last.wasStopped else { return }
+        timesResumed += 1
+        holdsQueue = false
+        if rounds == 0, let question = messages.dropLast().last, question.role == .person, !question.isAnswer {
+            // It had done nothing yet: it's the question again.
+            messages.removeLast()
+            return startAnswer(.question(question.text), openPageID: lastOpenPageID, context: context)
+        }
+        messages[messages.count - 1].wasStopped = false
+        startAnswer(.again, openPageID: lastOpenPageID, context: context)
     }
 
     /// The thread changed on another device: it follows, if nothing is going on in it here.
@@ -732,7 +852,10 @@ final class AssistantModel {
         answerID = UUID()
         background.end()
         messages = []
-        _ = unqueue()
+        queued = []
+        isMakingWay = false
+        keepQueue()
+        defaults.removeObject(forKey: Self.cutKey)
         history = []
         brief = nil
         documents = []
@@ -839,15 +962,17 @@ final class AssistantModel {
         return removed
     }
 
-    private func answer(_ start: Start, openPageID: UUID?, context: ModelContext, client: JotClient) async {
+    private func answer(_ start: Start, id: UUID, openPageID: UUID?, context: ModelContext, client: JotClient) async {
         // Where the history goes back to if the answer fails or is stopped: always a point
         // where every call has its result.
-        var historyBefore = history
+        sound = history
+        askedHistory = nil
+        if case .question = start { soundRounds = 0 } else { soundRounds = max(soundRounds, 1) }
         // Asked from a project, it's about that project: its own conversation, its own work.
         let room = room
         let openPageID = room?.id ?? openPageID
-        var begins = history.count
-        defer { if let room { history = JotRoom.marked(history, from: begins, as: room.id) } }
+        begins = history.count
+        defer { if let room, answerID == id { history = JotRoom.marked(history, from: begins, as: room.id) } }
         var client = client
         var reply = Message(role: .jot, text: "", isLive: true)
         reply.startedAt = .now
@@ -1203,6 +1328,11 @@ final class AssistantModel {
         func resolve(_ turn: inout PendingTurn, tools: AssistantTools, steps: [Int: UUID]) async -> Bool {
             for index in turn.results.indices where turn.results[index] == nil {
                 var call = turn.calls[index]
+                // Stopped: nothing more is done, and no call is left without its result.
+                if Task.isCancelled {
+                    turn.results[index] = Self.result(of: call, ["error": "The person stopped this before it was done."])
+                    continue
+                }
                 let name = call["name"]?.stringValue ?? ""
                 var args = call["args"] ?? [:]
                 if args[ChatCompletions.Reader.cutMark] != nil {
@@ -1410,11 +1540,12 @@ final class AssistantModel {
                     // One that can't be folded loses the long results it no longer needs.
                     history = ConversationBrief.lighten(history)
                 }
-                historyBefore = history
+                sound = history
                 begins = history.count
                 if let room { questionNotes.append("(Asked from inside their project “\(room.title)”.)") }
                 appendUser([["text": .string(text)]] + questionNotes.map { ["text": .string($0)] })
                 questionNotes = []
+                askedHistory = history
             case .resume(let answer):
                 guard var turn = pending, let index = turn.waiting, let request = turn.request else {
                     finish()
@@ -1458,13 +1589,15 @@ final class AssistantModel {
                 turn.waiting = nil
                 turn.request = nil
                 turn.studyAnswers = nil
+                guard answerID == id else { return }
                 pending = turn
                 guard await resolve(&turn, tools: tools, steps: [:]) else {
-                    holdForPerson(turn)
+                    if answerID == id { holdForPerson(turn) }
                     return
                 }
+                guard answerID == id else { return }
                 returnResults(turn)
-                historyBefore = history
+                sound = history
                 hasUnsavedChanges = true
                 save()
             case .again:
@@ -1690,19 +1823,36 @@ final class AssistantModel {
                     // What was already looked up behind the question isn't lost, nor paid for twice.
                     for (index, response) in outside where waiting.results[index] == nil && calls[index]["name"]?.stringValue != AssistantTools.saveLinkTool { waiting.results[index] = Self.result(of: calls[index], response) }
                     outside = [:]
-                    holdForPerson(waiting)
+                    if answerID == id { holdForPerson(waiting) }
                     return
                 }
+                guard answerID == id else { return }
                 returnResults(waiting)
+                // Up to here it stands: stopped or cut later, it knows what it did.
+                sound = history
+                soundRounds += 1
+                // They want this read now: the work pauses here, whole.
+                if isMakingWay, !queued.isEmpty {
+                    let soFar = spoken.isEmpty ? Self.gaveWay : spoken
+                    finish { message in message.text = soFar }
+                    return
+                }
             }
             let final = spoken.isEmpty ? String(localized: "Done.") : spoken
             finish { message in message.text = final }
         } catch is CancellationError {
-            history = historyBefore
-            finish { message in message.wasStopped = true }
+            guard answerID == id else { return }
+            history = Self.closed(whatStands, pending)
+            pending = nil
+            let gives = isMakingWay
+            finish { message in
+                message.wasStopped = true
+                if gives { Self.giveWay(&message) }
+            }
         } catch {
+            guard answerID == id else { return }
             // Keep the history the model sees consistent; what was already created keeps its card.
-            history = historyBefore
+            history = sound
             let description = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             finish { message in
                 if message.text.isEmpty {

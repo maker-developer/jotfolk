@@ -96,6 +96,7 @@ struct SignInGate: View {
                 // Back from iOS's Settings, or from saying yes to notifications: what waited, rings.
                 ReminderScheduler.shared.refreshSoon(after: .zero)
                 spaces.current?.appModel.sawThread()
+                if let space = spaces.current { space.appModel.assistant.goOnIfCut(context: space.container.mainContext) }
                 Task {
                     await account.renewIfNeeded()
                     spaces.current?.sync.resume()

@@ -211,3 +211,10 @@ the app open.
 - **No asking twice**: `update_task` doesn't ask about to-dos Jot wrote, those in pages it made, nor one the
   person names in their message (`JotRequest.names`; long messages don't count, they may be pasted). Try both with
   `-jotScript picture`, after putting a JPEG in `Generated Images/11111111-2222-4333-8444-555555555555.jpg`.
+- **Said while it works** (`AssistantModel.queued`): each message waits its turn and has its own answer; the words are
+  kept on the device. *Send Now* has it read at the next pause between two rounds, with nothing lost, and after 4 s
+  without a pause what it's on is dropped. `stop()` leaves behind in 1.5 s what doesn't hear it (`letGo`), and whatever
+  that brings later touches nothing (`answerID`). `sound` is the history up to the last whole round: stopped, it knows
+  what it did. When iOS puts the app to sleep it saves there and goes on by itself on coming back (`goOnIfCut`, three
+  times at most). Every wait on a web page has a limit (`Patience`): one asleep never answered, and hung everything.
+  Try: `-jotScript queue|stuck` with `-queue "a|b"`, `-queueNow`, `-cut 2.5`, `-stuckPage`, `-deafPage`, `-smallBrowser`.

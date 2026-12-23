@@ -385,11 +385,16 @@ struct AnswerMenu<Items: View>: View {
 // MARK: - Waiting its turn
 
 /// Words said while it was still working: they wait at the end of the thread, pale, and go by
-/// themselves when it finishes. A tap takes them back to the field; Send Now doesn't wait.
+/// themselves when it finishes, one message at a time. A tap takes them back to the field; Send Now
+/// has them read at its next pause.
 struct QueuedBubble: View {
     let text: String
     /// They won't go by themselves: something went wrong before their turn.
     var isHeld = false
+    /// Sent now: it's about to read them.
+    var isGoing = false
+    /// The first in line says how it is; the ones behind just wait.
+    var isNext = true
     let onEdit: () -> Void
     let onRemove: () -> Void
     let onSend: () -> Void
@@ -411,26 +416,32 @@ struct QueuedBubble: View {
                     #endif
                     .onTapGesture(perform: onEdit)
                     .contextMenu {
+                        if !isGoing { Button(action: onSend) { Label("Send Now", glyph: .arrowUp) } }
                         Button(action: onEdit) { Label("Edit", glyph: .pencil) }
                         Button(role: .destructive, action: onRemove) { Label("Delete", glyph: .trash) }
                     }
                     .accessibilityAddTraits(.isButton)
             }
-            HStack(spacing: Theme.Space.s) {
-                Text(isHeld ? "Not sent" : "When it finishes")
-                    .foregroundStyle(Theme.graphite)
-                    .contentTransition(.opacity)
-                Button(action: onSend) {
-                    Text("Send Now")
-                        .fontWeight(.medium)
-                        .foregroundStyle(Theme.accent)
+            if isNext {
+                HStack(spacing: Theme.Space.s) {
+                    Text(isGoing ? "Reading it in a moment" : isHeld ? "Not sent" : "When it finishes")
+                        .foregroundStyle(Theme.graphite)
+                        .contentTransition(.opacity)
                         .frame(minHeight: 32)
-                        .contentShape(.rect)
+                    if !isGoing {
+                        Button(action: onSend) {
+                            Text("Send Now")
+                                .fontWeight(.medium)
+                                .foregroundStyle(Theme.accent)
+                                .frame(minHeight: 32)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.pressable)
+                    }
                 }
-                .buttonStyle(.pressable)
+                .font(.jfLabel)
+                .padding(.trailing, Theme.Space.xs)
             }
-            .font(.jfLabel)
-            .padding(.trailing, Theme.Space.xs)
         }
         .frame(maxWidth: ChatInk.readingWidth, alignment: .trailing)
         .frame(maxWidth: .infinity)

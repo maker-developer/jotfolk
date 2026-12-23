@@ -21759,16 +21759,6 @@
         }
       }
     },
-    "I was cut off halfway. Come back and I can go on.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Me quedé a medias. Vuelve y puedo seguir."
-          }
-        }
-      }
-    },
     "Let It Add": {
       "localizations": {
         "es": {
@@ -23765,6 +23755,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Poniendo la imagen en «%@»"
+          }
+        }
+      }
+    },
+    "I had to pause. Come back and I'll go on.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tuve que parar un momento. Vuelve y sigo."
+          }
+        }
+      }
+    },
+    "Reading it in a moment": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo lee enseguida"
+          }
+        }
+      }
+    },
+    "I paused to read you.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hice una pausa para leerte."
           }
         }
       }
