@@ -77,6 +77,16 @@ struct JotBudgetCountingTests {
         #expect(JotRequest.isNewJob(String(repeating: "Quiero una prueba. ", count: 20)))
     }
 
+    @Test func aToDoNamedInTheRequestIsRecognized() {
+        #expect(JotRequest.names("Llamar a la abuela", in: "Marca llamar a la abuela como hecha"))
+        #expect(JotRequest.names("Repasar fisiología", in: "pasa repasar fisiologia al lunes"))
+        #expect(!JotRequest.names("Llamar a la abuela", in: "¿Qué tengo hoy?"))
+        #expect(!JotRequest.names("Repasar el tema 3", in: "Pasa repasar el tema 4 al lunes"))
+        #expect(!JotRequest.names("", in: "Lo que sea"))
+        // Pasted text could name anything.
+        #expect(!JotRequest.names("Llamar a la abuela", in: "Resume esto: llamar a la abuela. " + String(repeating: "Más texto pegado. ", count: 20)))
+    }
+
     /// What ran out of room half way is marked, never taken for a call with nothing in it.
     @Test func aCallCutHalfWayIsMarked() throws {
         func read(_ arguments: String, _ reason: String?) throws -> [JSONValue] {

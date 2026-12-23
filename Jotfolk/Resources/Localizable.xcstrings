@@ -23758,6 +23758,16 @@
           }
         }
       }
+    },
+    "Putting the picture in “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poniendo la imagen en «%@»"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

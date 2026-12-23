@@ -157,6 +157,8 @@ public struct ChangeMemory: Codable, Hashable, Sendable {
         public var look: Look?
         public var isFavorite: Bool?
         public var trash: Trash?
+        /// It had no cover and was given one.
+        public var gotCover: Bool?
     }
 
     public struct TaskBefore: Codable, Hashable, Sendable {
@@ -221,6 +223,10 @@ public struct AssistantTools {
     public var project: UUID?
     /// Pages the assistant itself created in this conversation: changing them doesn't ask.
     public var ownPages: Set<UUID> = []
+    /// To-dos the assistant itself wrote in this conversation, wherever they are: the same.
+    public var ownTasks: Set<UUID> = []
+    /// What the person asked for, in their words: a to-do they name there isn't asked about again.
+    public var request = ""
     /// The person asked from inside the project, a code one: the work is in its files, and nothing
     /// else is made for it.
     public var isInRoom = false
@@ -335,6 +341,7 @@ public struct AssistantTools {
         case "write_file": writeFile(args)
         case "make_folder": makeFolder(args)
         case "set_look": setLook(args)
+        case Self.placeImageTool: placeImage(args)
         case "set_favorite": setFavorite(args)
         case "place_page": placePage(args)
         case "duplicate_page": duplicatePage(args)
@@ -405,6 +412,8 @@ public struct AssistantTools {
         case .edit:
             guard let page = findPage(args["page"]?.stringValue) ?? openPage,
                   !ownPages.contains(page.uuid),
+                  // “Put it in Ideas” is already the yes.
+                  !(name == Self.placeImageTool && JotRequest.names(page.title, in: request)),
                   AssistantPermission.needsPermission(tool: name, targetsOpenPage: isOpen(page), alwaysAllowed: alwaysAllowed)
             else { return nil }
             return AssistantPermissionRequest(tool: name, action: .editPage, target: page.title)
@@ -430,6 +439,8 @@ public struct AssistantTools {
             guard case .success(let block) = findTask(args["task"]?.stringValue, page: args["page"]?.stringValue),
                   case .success(let changes) = taskChanges(block, args), !changes.isEmpty
             else { return nil }
+            if ownTasks.contains(block.uuid) || block.page.map({ ownPages.contains($0.uuid) }) == true
+                || JotRequest.names(block.plainText, in: request) { return nil }
             return AssistantPermissionRequest(
                 tool: name,
                 action: .updateTask,
@@ -1740,7 +1751,7 @@ public struct AssistantTools {
         "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
         "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file",
         "make_folder", "set_look", "set_favorite", "place_page", "duplicate_page", "restore_page", "spread_late",
-        "make_spreadsheet", "write_cells", "add_chart",
+        "make_spreadsheet", "write_cells", "add_chart", placeImageTool,
     ]).union(databaseTools)
 
     var projectPage: Page? {

@@ -252,6 +252,17 @@ public enum JotRequest {
         return ["no me pidas", "no me preguntes", "no preguntes", "sin preguntar", "sin pedirme", "no pares", "no te detengas", "hasta terminar",
                 "don't ask", "don\u{2019}t ask", "do not ask", "without asking", "don't stop", "don\u{2019}t stop", "do not stop"].contains { words.contains($0) }
     }
+
+    /// Whether they named this to-do in what they asked: every word of it is in their message.
+    /// Long messages don't count, since they can carry pasted text.
+    public static func names(_ task: String, in request: String) -> Bool {
+        func words(_ text: String) -> Set<String> {
+            Set(text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                .split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        }
+        let wanted = words(task).filter { $0.count > 2 || $0.allSatisfy(\.isNumber) }
+        return !wanted.isEmpty && !isNewJob(request) && wanted.isSubset(of: words(request))
+    }
 }
 
 /// The brakes on one answer, counted by the app, not by the model: how many tool calls it

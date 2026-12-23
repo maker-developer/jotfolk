@@ -49,7 +49,7 @@ extension AssistantTools {
         func references(_ key: String) -> [String] { (args[key]?.arrayValue ?? []).compactMap(\.stringValue) }
         func at(_ blocks: [Block]) -> [AgentPlace] { page.map { page in blocks.map { .block($0.uuid, in: page.uuid) } } ?? [] }
         switch name {
-        case "add_blocks":
+        case "add_blocks", Self.placeImageTool:
             return page.map { [.end(of: $0.uuid)] } ?? []
         case "write_page":
             return page.map { [place(of: $0)] } ?? []

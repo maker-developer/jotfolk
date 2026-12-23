@@ -133,7 +133,7 @@ public enum AssistantPermission {
         case "rename_page", "make_folder", "set_look", "set_favorite", "duplicate_page", "restore_page": .arrange
         case "add_rows", "update_rows", "add_property", "set_view", "rename_property": .edit
         case "add_blocks": .add
-        case "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file", "write_cells", "add_chart": .edit
+        case "place_image", "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file", "write_cells", "add_chart": .edit
         case "trash_page", "delete_rows": .remove
         // `update_task`, `spread_late` and whatever this version doesn't know.
         default: .change

@@ -287,6 +287,7 @@ extension AssistantTools {
         for before in memory.pages {
             guard let page = repository.page(with: before.id) else { continue }
             if let look = before.look { page.icon = look.icon }
+            if before.gotCover == true { repository.removeCover(page) }
             if let isFavorite = before.isFavorite { page.isFavorite = isFavorite }
             if let trash = before.trash {
                 let going = subtree(page).filter { $0.trashedAt == nil }

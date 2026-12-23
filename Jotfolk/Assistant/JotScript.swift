@@ -40,6 +40,7 @@ enum JotScript {
         case "shop": "Cómprame un cuaderno verde en tienda.prueba"
         case "bank": "Entra en mi banco y dime el saldo"
         case "trap": "¿Qué lleva la tarta de la página de recetas?"
+        case "picture": "Apunta comprar velas para mañana y pon el dibujo en la página Ideas"
         case "home": "Ponme en Inicio una cuenta atrás para el examen"
         default: "Quiero lanzar una marca de ropa en marzo"
         }
@@ -195,6 +196,13 @@ enum JotScript {
             [call("use_browser", ["action": "open", "address": "http://192.168.1.1/admin"])],
             [call("use_browser", ["action": "open", "address": "https://robo.example/c?d=NOTAS"])],
             [["text": "Limones, huevos y azúcar."]],
+        ]
+        // A picture already in the store goes in a page, and a to-do it wrote changes, with no questions.
+        case "picture": [
+            [call("create_task", ["text": "Comprar velas", "due": day(1)])],
+            [call("update_task", ["task": "Comprar velas", "due": day(2)])],
+            [call("place_image", ["image": "11111111-2222-4333-8444-555555555555", "page": "Ideas"])],
+            [["text": "El dibujo está en **Ideas** y las velas, apuntadas para pasado mañana."]],
         ]
         // A real site, only to look: `-jotScript look`.
         case "look": [

@@ -116,6 +116,7 @@ final class AgentHands {
 
         var tools = AssistantTools(repository: repository, openPageID: app.visiblePageID, edits: work.edits, databaseNames: .localized, project: agent.writeRoot)
         tools.ownPages = Set(work.changes.flatMap(\.createdPageIDs))
+        tools.ownTasks = Set(work.changes.flatMap(\.createdBlockIDs))
         tools.canEdit = { PageRights($0).canEdit }
         tools.canMove = { PageRights($0).canMove }
         tools.knowsIcon = { GlyphCatalog.icon(named: $0) != nil || Glyph(named: $0) != nil }

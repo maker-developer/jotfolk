@@ -249,6 +249,58 @@ struct AssistantToolsTests {
         #expect(tasks?.first?["id"]?.stringValue == task.uuid.uuidString)
     }
 
+    @Test func itsOwnToDosAndTheOnesNamedDontAsk() {
+        let page = repository.createPage(title: "Pagos")
+        let task = repository.appendBlock(to: page, type: .todo, text: "Cobrar a Luis")
+        let change: JSONValue = ["task": .string(task.uuid.uuidString), "text": "Cobrar a Luis: 12"]
+        var jot = tools()
+        #expect(jot.permission(for: "update_task", change) != nil)
+        jot.request = "Actualiza lo que haga falta"
+        #expect(jot.permission(for: "update_task", change) != nil)
+        jot.request = "Cambia cobrar a Luis, que ahora debe 12"
+        #expect(jot.permission(for: "update_task", change) == nil)
+        jot.request = ""
+        jot.ownTasks = [task.uuid]
+        #expect(jot.permission(for: "update_task", change) == nil)
+        jot.ownTasks = []
+        jot.ownPages = [page.uuid]
+        #expect(jot.permission(for: "update_task", change) == nil)
+    }
+
+    @Test func putsItsPictureInAPageAndTakesItBack() throws {
+        let id = UUID()
+        try GeneratedImageStore.save(Data([1, 2, 3]), id: id)
+        defer { try? FileManager.default.removeItem(at: GeneratedImageStore.fileURL(id)) }
+        let page = repository.createPage(title: "Resumen")
+        repository.appendBlock(to: page, text: "Uno")
+        repository.appendBlock(to: page, text: "Dos")
+        let target: JSONValue = .string(page.uuid.uuidString), image: JSONValue = .string(id.uuidString)
+        var jot = tools()
+        #expect(jot.permission(for: "place_image", ["image": image, "page": target]) != nil)
+        jot.request = "Ponlo en la página Resumen"
+        #expect(jot.permission(for: "place_image", ["image": image, "page": target]) == nil)
+
+        let end = jot.run("place_image", ["image": image, "page": target])
+        #expect(page.orderedBlocks.map(\.type) == [.paragraph, .paragraph, .image])
+        #expect(page.orderedBlocks.last?.asset?.data == Data([1, 2, 3]))
+        _ = jot.undo(try #require(end.change))
+        #expect(page.orderedBlocks.map(\.plainText) == ["Uno", "Dos"])
+
+        _ = jot.run("place_image", ["image": image, "page": target, "after": "top"])
+        #expect(page.orderedBlocks.first?.type == .image)
+
+        let cover = jot.run("place_image", ["image": image, "page": target, "as": "cover"])
+        #expect(repository.cover(of: page)?.data == Data([1, 2, 3]))
+        // A cover that is already there isn't lost.
+        #expect(jot.run("place_image", ["image": image, "page": target, "as": "cover"]).response["error"] != nil)
+        _ = jot.undo(try #require(cover.change))
+        #expect(page.coverAssetUUID == nil)
+
+        #expect(jot.run("place_image", ["image": .string(UUID().uuidString), "page": target]).response["error"] != nil)
+        jot.canEdit = { _ in false }
+        #expect(jot.run("place_image", ["image": image, "page": target]).change == nil)
+    }
+
     @Test func declarationsIncludeTheQuestions() {
         let names = AssistantTools.declarations.arrayValue?.compactMap { $0["name"]?.stringValue } ?? []
         #expect(names.contains("ask_choice") && names.contains("ask_form") && names.contains("update_task") && names.contains("trash_page"))

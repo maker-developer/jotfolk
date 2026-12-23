@@ -166,7 +166,7 @@ nonisolated enum AssistantWeb {
         }
         return Picture(response: [
             "image_id": .string(image.id.uuidString),
-            "shown": "The picture shows in the chat under your answer, with buttons to add it to a page, use it as a cover or share it. Describe it in a line; don't repeat the prompt.",
+            "shown": "The picture shows in the chat under your answer. To put it in a page or make it a cover, call place_image with this image_id. Describe it in a line; don't repeat the prompt.",
         ], image: image)
     }
 
