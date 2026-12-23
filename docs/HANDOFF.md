@@ -223,3 +223,19 @@ the app open.
   range: that's often the money there is.
 - **A card's link**: a helper on the thing's own page gives that page's address (`BrowserRules.isPage`, never a search or
   a list); what's left without one is told to it, and keeping it again takes the first one's place.
+
+## What it costs, and where things are
+
+- **Agents on Muse forget their searches**: `previous_response_id` carries what was said, not what the web brought nor
+  what was done, so an agent searched the same things after every tool (24 paid searches where 5 were enough).
+  `agents/searches.ts` gives it back what it found, once; 30 searches a run at most; and the prompt tells it to look
+  first, act after and not look again to check. `state.searches` and `state.cached` say how a run went.
+- **What never changes goes first**, for the service to remember it: the agents' prompt ends with the task, the pages and
+  the hour (one hour for the whole run), and Jot's hour, pages and open page go in a `developer` message at the end
+  (`jot/compatible.ts` `ordered`; if Meta ever refuses it, it's asked again the old way).
+- **Marks of sources** (【591†L5-L6】) are taken out on the server (`withoutMarks`) and, in older replies, by the app.
+- **Where they are** (`Jotfolk/Places`): `find_places` asks Apple's map on the device, free, and shows it in the thread
+  (`PlacesCard`); `where_they_are` gives the city and postal code. iOS asks the first time one is needed. The exact spot
+  never leaves the device nor is kept. Agents have both only with the app open, and only if it says it has the map.
+  Try: `-jotScript places [-near 25.8651,-80.2940]`.
+

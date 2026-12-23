@@ -23788,6 +23788,106 @@
           }
         }
       }
+    },
+    "Looking on the map for “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando en el mapa «%@»"
+          }
+        }
+      }
+    },
+    "Seeing where you are": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando dónde estás"
+          }
+        }
+      }
+    },
+    "Looking on the map…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando en el mapa…"
+          }
+        }
+      }
+    },
+    "Seeing where you are…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando dónde estás…"
+          }
+        }
+      }
+    },
+    "Looked on the map for “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscó en el mapa «%@»"
+          }
+        }
+      }
+    },
+    "Saw where you are": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miró dónde estás"
+          }
+        }
+      }
+    },
+    "Directions": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo llegar"
+          }
+        }
+      }
+    },
+    "Call": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llamar"
+          }
+        }
+      }
+    },
+    "Website": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su web"
+          }
+        }
+      }
+    },
+    "Copy Address": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar dirección"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -87,6 +87,8 @@ final class AssistantModel {
         var webSources: [WebSource] = []
         /// What was found on the web, shown as what it is.
         var cards: [WebCardGroup] = []
+        /// Places it found on the map.
+        var places: [PlaceGroup] = []
         /// Who worked with Jot on it, and the agents it made.
         var helpers: [HelperNote] = []
         /// Pictures the assistant made in this answer.
@@ -1318,6 +1320,7 @@ final class AssistantModel {
             // It leaves the person looking at what they asked to see.
             if response["error"] == nil, [JotAppTools.open, "change_home", "make_smart_folder", "press_button"].contains(name) { hasTaken = true }
             update { message in
+                if name == JotAppTools.findPlaces, let group = PlaceGroup(response: response) { message.places.append(group) }
                 if let step = message.steps.firstIndex(where: { $0.id == stepID }) { message.steps[step].isDone = true }
             }
             return Self.result(of: call, response)
@@ -2076,6 +2079,10 @@ final class AssistantModel {
             return BrowserTools.label(name, args)
         case JotAppTools.open:
             return String(localized: "Taking you there")
+        case JotAppTools.findPlaces:
+            return String(localized: "Looking on the map for “\(args["what"]?.stringValue ?? "")”")
+        case JotAppTools.whereTheyAre:
+            return String(localized: "Seeing where you are")
         case "look_at_screen":
             return String(localized: "Looking at your screen")
         case "press_button":
@@ -2242,7 +2249,8 @@ final class AssistantModel {
     themselves, publish pages and take them off the web, read and leave comments, and make, \
     change, start, stop and delete agents. For anything else there is a button: press_button \
     presses it for them ("ábreme la vista previa", "ejecútalo", "expórtalo"), and look_at_screen \
-    says which ones there are. check_web only tests a project by yourself, where they can't see \
+    says which ones there are. For what's near them, where a place is or how far, find_places: never \
+    a web search. check_web only tests a project by yourself, where they can't see \
     it: to show it, press Preview. If anything about the app says that you can't touch \
     Home's widgets, it's from before: you can. The one place you never enter is the person's \
     account and the app's settings (their profile, password, plan, theme, sounds, notices, \

@@ -16,6 +16,7 @@ import { claude } from "./claude.ts";
 import { mapOf } from "./map.ts";
 import { onWeb, THREAD, type Place } from "./places.ts";
 import { check, goingOn, isFull, LAST_WORD, LIMITS, needsCheck, nextStretch, note, NOTE_TO_SELF, pause, turning } from "./stretches.ts";
+import { brought, gather, withinSearches, withoutMarks } from "./searches.ts";
 import { declarations, destination, runTool, type Store, type ToolStep } from "./tools.ts";
 
 export interface Engine extends Store {
@@ -65,7 +66,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
   const isMeta = thinker.service === "meta" && env.meta !== undefined;
   const service = isClaude ? "Claude" : isMeta ? "Meta" : "OpenAI";
   const ask = isClaude ? claude(env.claude!, () => state, { now: () => env.now(), deadline }) : isMeta ? env.meta! : env.openai;
-  const tools = inApp ? [...withoutTwins(declarations(agent)), ...appTools(agent)] : declarations(agent);
+  const tools = inApp ? [...withoutTwins(declarations(agent)), ...appTools(agent, run)] : declarations(agent);
 
   const save = async (patch: Partial<Run> & Record<string, unknown> = {}) => {
     run.state = state;
@@ -78,6 +79,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
     await env.addStep(run, { kind: "done", detail: summary.slice(0, 4000), place: THREAD });
     // Only a run on its schedule may stay quiet: whatever the person asked gets its reply.
     const quiet = nothingNew && run.trigger === "schedule";
+    state.found = undefined;
     await save({ status: "done", summary: summary.slice(0, 4000), finished: true, ...(quiet ? { quiet: true } : {}) });
     await env.finishedAgent(agent);
   };
@@ -95,11 +97,17 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
   /// service has the request: one that didn't arrive is made again, the same.
   const submit = async (input: unknown[], then: Partial<RunState> = {}): Promise<void> => {
     const turn = state.response_id ? state.turning ?? turning(run, state) : undefined;
+    // Meta forgets what its searches found: it's told again, once.
+    const known = isMeta && state.response_id ? brought(state) : null;
+    // The hour is the run's own, not the minute's: with the same words, what was read before is
+    // remembered by the service and costs next to nothing.
+    if (!state.clock || env.now() - state.clock > 3_600_000) state.clock = env.now();
     const body: Record<string, unknown> = {
       model: thinker.model,
-      instructions: instructions(agent, run, rootTitle, new Date(env.now())),
-      input: turn ? [...input, { role: "user", content: turn === "note" ? NOTE_TO_SELF : LAST_WORD }] : input,
-      tools,
+      instructions: instructions(agent, run, rootTitle, new Date(state.clock)),
+      input: [...input, ...(known ? [{ role: "user", content: known }] : []), ...(turn ? [{ role: "user", content: turn === "note" ? NOTE_TO_SELF : LAST_WORD }] : [])],
+      tools: withinSearches(tools, state),
+      ...(isMeta && agent.web ? { include: ["web_search_call.results"] } : {}),
       background: true,
       store: true,
       max_output_tokens: LIMITS.outputTokens,
@@ -116,7 +124,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
       }
       throw error;
     }
-    state = { ...state, ...then, response_id: made.id, errors: 0, outputs: undefined, turning: turn };
+    state = { ...state, ...then, response_id: made.id, errors: 0, outputs: undefined, turning: turn, ...(known ? { found: undefined } : {}) };
     run.steps += 1;
     await save();
   };
@@ -179,6 +187,8 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
       if (state.logged !== response.id) {
         run.input_tokens += response.usage?.input_tokens ?? 0;
         run.output_tokens += response.usage?.output_tokens ?? 0;
+        state.cached = (state.cached ?? 0) + (response.usage?.input_tokens_details?.cached_tokens ?? 0);
+        gather(state, items);
         // A note to itself isn't something it says to the person.
         for (const item of items) if (!(state.turning === "note" && item.type === "message")) await logItem(item, run, env);
         state.logged = response.id;
@@ -328,19 +338,16 @@ function output(callID: string, value: unknown) {
 
 function parse(text: unknown): Record<string, unknown> {
   try {
-    const value = JSON.parse(String(text ?? "{}"));
+    const value = JSON.parse(withoutMarks(String(text ?? "{}")));
     return value && typeof value === "object" ? value : {};
   } catch {
     return {};
   }
 }
 
-/// Drops the citation marks OpenAI's web search leaves in the words (private-use characters
-/// around "cite" and result ids), which would show as junk.
+/// Drops the marks web searches leave in the words, which would show as junk.
 export function cleanText(text: string): string {
-  return text
-    .replace(/\uE200[^\uE201]*\uE201/g, "")
-    .replace(/[\uE200-\uE2FF]/g, "")
+  return withoutMarks(text)
     .replace(/[ \t]+\n/g, "\n")
     .replace(/ {2,}/g, " ");
 }

@@ -13,7 +13,7 @@ enum JotScript {
     static func dumpAppTools() {
         let wanted = ["create_task", "make_folder", "set_look", "set_favorite", "place_page", "duplicate_page", "list_library", "list_trash", "restore_page", "spread_late",
                       "read_sheet", "make_spreadsheet", "write_cells", "add_chart", "create_database", "add_rows", "update_rows", "add_property", "rename_property", "set_view", "delete_rows"]
-        let own = ["open_place", "read_home", "change_home", "make_smart_folder", "remove_smart_folder", "publish_page", "read_comments", "add_comment", "look_at_screen", "press_button"]
+        let own = ["open_place", "read_home", "change_home", "make_smart_folder", "remove_smart_folder", "publish_page", "read_comments", "add_comment", "look_at_screen", "press_button", JotAppTools.findPlaces, JotAppTools.whereTheyAre]
         let all = (AssistantTools.declarations.arrayValue ?? []).filter { wanted.contains($0["name"]?.stringValue ?? "") } + JotAppTools.declarations.filter { own.contains($0["name"]?.stringValue ?? "") }
         guard let data = try? JSONValue.array(all).data() else { return }
         try? data.write(to: URL.documentsDirectory.appendingPathComponent("appTools.json"))
@@ -43,6 +43,7 @@ enum JotScript {
         case "picture": "Apunta comprar velas para mañana y pon el dibujo en la página Ideas"
         case "queue": "Mira qué tengo en Mi semana y en Ideas y dime por dónde empiezo"
         case "stuck": "¿Qué lleva la tarta de la página de recetas?"
+        case "places": "Busca un supermercado que me quede cerca"
         case "home": "Ponme en Inicio una cuenta atrás para el examen"
         default: "Quiero lanzar una marca de ropa en marzo"
         }
@@ -211,6 +212,11 @@ enum JotScript {
         case "stuck": [
             [call("use_browser", ["action": "open", "address": "jotfolk-sample://trampa.prueba"])],
             [["text": "Respuesta UNO."]], [["text": "Respuesta DOS."]], [["text": "Respuesta TRES."]],
+        ]
+        // Real places on the map: with -near 40.4168,-3.7038, or without it to be asked by iOS.
+        case "places": [
+            [call("find_places", ["what": "supermercado", "most": 5])],
+            [["text": "El primero es el que te queda más a mano."]],
         ]
         // A picture already in the store goes in a page, and a to-do it wrote changes, with no questions.
         case "picture": [

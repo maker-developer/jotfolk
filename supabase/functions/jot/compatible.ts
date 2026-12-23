@@ -13,7 +13,8 @@ const ALLOWED_FIELDS = new Set(["messages", "tools", "tool_choice", "max_tokens"
 
 /// The request as the service gets it: the app's conversation, the server's model, a capped
 /// length, and the settings that keep each service's models on track.
-export function prepare(body: Record<string, unknown>, picked: Model, manual: string): Record<string, unknown> {
+/// - Parameter inOrder: for Meta, what never changes first and what changes last (see `ordered`).
+export function prepare(body: Record<string, unknown>, picked: Model, manual: string, inOrder = true): Record<string, unknown> {
   const clean: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(body)) {
     if (ALLOWED_FIELDS.has(key)) clean[key] = value;
@@ -26,6 +27,7 @@ export function prepare(body: Record<string, unknown>, picked: Model, manual: st
   clean.model = picked.model;
   // The app's chat asks for the manual of the app the agents read too, so both know it alike.
   if (body.jot_manual === true && Array.isArray(clean.messages)) clean.messages = withManual(clean.messages, manual);
+  if (isMeta && inOrder && Array.isArray(body.messages)) clean.messages = ordered(body.messages, body.jot_manual === true ? manual : "");
   clean.stream = true;
   clean.stream_options = { include_usage: true };
   const hasTools = Array.isArray(clean.tools) && clean.tools.length > 0;
@@ -41,6 +43,30 @@ export function prepare(body: Record<string, unknown>, picked: Model, manual: st
     clean.reasoning_effort = hasTools || body.jot_thoughts === false ? "none" : "low";
   }
   return clean;
+}
+
+/// Where the app's instructions end and what changes at every message begins (the hour, the pages,
+/// the one that's open): AssistantTools.context() starts with it.
+const CHANGING = "\n\nNow: ";
+
+export function parted(told: string): { steady: string; changing: string } {
+  const at = told.indexOf(CHANGING);
+  return at < 0 ? { steady: told, changing: "" } : { steady: told.slice(0, at), changing: told.slice(at).trim() };
+}
+
+/// The conversation so that what was read before is remembered, which costs Meta a thirty-fifth:
+/// it's remembered from the start up to the first word that changed, so what changes goes last. Its
+/// developer messages count for their role and not for their place.
+/// https://dev.meta.ai/docs/prompt-caching and /docs/protocols/chat-completions
+export function ordered(messages: any[], manual: string): unknown[] {
+  const isTold = (m: any) => m?.role === "system" || m?.role === "developer";
+  const { steady, changing } = parted(messages.filter(isTold).map((m) => String(m.content ?? "")).join("\n\n"));
+  const first = [steady, manual].filter(Boolean).join("\n\n");
+  return [
+    ...(first ? [{ role: "system", content: first }] : []),
+    ...messages.filter((m) => !isTold(m)),
+    ...(changing ? [{ role: "developer", content: changing }] : []),
+  ];
 }
 
 /// The conversation with the app's manual after its first system message (or as one).

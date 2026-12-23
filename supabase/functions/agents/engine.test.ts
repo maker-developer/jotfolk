@@ -7,6 +7,8 @@ import { advance, OpenAIError, waitingStep, type Engine } from "./engine.ts";
 import { APP_MARK, splitRequest } from "./app.ts";
 import { drawMap } from "./map.ts";
 import { muse } from "./muse.ts";
+import { brought, gather, SEARCHES, withinSearches, withoutMarks } from "./searches.ts";
+import { appTools } from "./app.ts";
 import { onWeb, placeOf, written } from "./places.ts";
 import { declarations, runTool, type Store } from "./tools.ts";
 import { instructions, localNow, type Agent, type Run } from "./prompt.ts";
@@ -619,4 +621,66 @@ test("Muse goes without running code, and waits for an answer that isn't found y
   await assert.rejects(wrong("POST", "/responses", { previous_response_id: "x" }), /Invalid value/);
   const lost = muse(async () => { throw new OpenAIError("gone", 404); }, async () => {});
   await assert.rejects(lost("GET", "/responses/x"), /gone/);
+});
+
+test("the marks of sources never reach the person", () => {
+  assert.equal(withoutMarks("en **400 W 49th St**\u3010591\u2020L5-L6\u3011. Abre a las 6 \u3010921\u2020L9-L11\u3011 \u2014 ojo"), "en **400 W 49th St**. Abre a las 6 \u2014 ojo");
+  assert.equal(withoutMarks("Un título \u3010importante\u3011 se queda"), "Un título \u3010importante\u3011 se queda");
+});
+
+test("with Muse, what the searches found goes with the next request, once", async () => {
+  const search = { type: "web_search_call", id: "ws", status: "completed", results: [{ type: "text_result", title: "Faros de Galicia", url: "https://faros.example/galicia", snippet: "La Torre de Hércules\u30101\u2020L1\u3011 es romana." }] };
+  const w = world([
+    [search, call("c1", "remember", { note: "Le gustan los faros" })],
+    [call("c2", "search_pages", { query: "faros" })],
+    [call("c3", "finish", { summary: "Listo\u3010591\u2020L5-L6\u3011." })],
+  ]);
+  w.env.meta = w.env.openai;
+  w.env.modelFor = async () => ({ service: "meta", model: "muse-ember-1.1" });
+  const r = run({ request: "Búscame faros" });
+  await advance(r, w.env, 10_000_000);
+  assert.equal(w.posts.length, 3);
+  assert.deepEqual(w.posts[0].include, ["web_search_call.results"]);
+  const told = (post: any) => post.input.filter((i: any) => /What your web searches have brought/.test(i.content ?? ""));
+  assert.equal(told(w.posts[0]).length, 0);
+  assert.equal(told(w.posts[1]).length, 1);
+  assert.match(told(w.posts[1])[0].content, /Faros de Galicia.*La Torre de Hércules es romana/);
+  assert.equal(told(w.posts[2]).length, 0);
+  // The same words each time, so the service remembers them.
+  const same = (post: any) => post.instructions.split("WHAT YOU REMEMBER FROM EARLIER RUNS")[0];
+  assert.equal(same(w.posts[0]), same(w.posts[2]));
+  assert.ok(same(w.posts[0]).length > w.posts[0].instructions.length * 0.8);
+  assert.equal(w.saves.at(-1).summary, "Listo.");
+  assert.equal(r.state.found, undefined);
+});
+
+test("others keep the conversation themselves: nothing is told twice", async () => {
+  const w = world([
+    [{ type: "web_search_call", action: { query: "faros" }, results: [{ title: "Faros", url: "https://faros.example", snippet: "x" }] }, call("c1", "search_pages", { query: "faros" })],
+    [call("c2", "finish", { summary: "Listo." })],
+  ]);
+  await advance(run({ request: "Faros" }), w.env, 10_000_000);
+  assert.equal(w.posts[0].include, undefined);
+  assert.equal(w.posts[1].input.length, 1);
+});
+
+test("a run going in circles runs out of searches, not of tools", () => {
+  const state: any = {};
+  gather(state, Array.from({ length: SEARCHES }, () => ({ type: "web_search_call" })));
+  assert.deepEqual(withinSearches([{ type: "web_search" }, { type: "function", name: "finish" }], state).map((t: any) => t.name ?? t.type), ["finish"]);
+  assert.equal(withinSearches([{ type: "web_search" }], { searches: SEARCHES - 1 }).length, 1);
+  assert.equal(brought(state), null);
+});
+
+test("the pages it cites count as found when the results don't come", () => {
+  const state: any = {};
+  const text = "El faro abre a las diez.";
+  gather(state, [{ type: "message", content: [{ type: "output_text", text, annotations: [{ type: "url_citation", url: "https://faro.example", title: "El faro", start_index: 0, end_index: text.length }] }] }]);
+  assert.deepEqual(state.found, [{ url: "https://faro.example", title: "El faro", text }]);
+});
+
+test("the map is only offered by an app that has it", () => {
+  const names = (request: string) => appTools(agent(), run({ request })).map((t: any) => t.name);
+  assert.ok(names(`Hola${APP_MARK}{"device":"d","where":"x","map":true}`).includes("find_places"));
+  assert.ok(!names(`Hola${APP_MARK}{"device":"d","where":"x"}`).includes("find_places"));
 });

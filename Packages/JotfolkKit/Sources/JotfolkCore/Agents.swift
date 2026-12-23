@@ -176,7 +176,7 @@ public enum AgentApp {
 
     /// The person's words with where they are; without it when both don't fit.
     public static func request(_ words: String, device: String, place: String) -> String {
-        let said: JSONValue = ["device": .string(device), "where": .string(String(place.prefix(1200)))]
+        let said: JSONValue = ["device": .string(device), "where": .string(String(place.prefix(1200))), "map": true]
         guard let data = try? said.data() else { return words }
         let whole = words + "\n" + mark + String(decoding: data, as: UTF8.self)
         return whole.count <= limit ? whole : words
@@ -209,6 +209,8 @@ public struct AgentStep: Identifiable, Equatable, Sendable {
         /// It's on its way to a place, about to work there: for its cursor, not for the list of
         /// what it did.
         case going
+        /// Places the app found on the map for it, to show in the thread.
+        case found
     }
 
     public var id: Int
@@ -221,6 +223,8 @@ public struct AgentStep: Identifiable, Equatable, Sendable {
     public var place: AgentPlace?
     /// What a call to the app carries; `nil` on everything else.
     public var args: JSONValue?
+    /// The places the app found for it.
+    public var found: PlaceGroup?
     public var createdAt: Date?
 
     /// It's for the app to carry out.
@@ -229,7 +233,16 @@ public struct AgentStep: Identifiable, Equatable, Sendable {
     public init?(row: JSONValue) {
         guard let id = row["id"]?.intValue, let kind = row["kind"]?.stringValue.flatMap(Kind.init(rawValue:)) else { return nil }
         // What the app answered by itself isn't something the person said.
-        if kind == .answer, row["detail"]?.stringValue?.hasPrefix(AgentApp.mark) == true { return nil }
+        if kind == .answer, let detail = row["detail"]?.stringValue, detail.hasPrefix(AgentApp.mark) {
+            // Only what it found on the map is something to see.
+            guard detail.contains("\"places\""), let group = PlaceGroup(response: try? JSONValue(data: Data(detail.dropFirst(AgentApp.mark.count).utf8))) else { return nil }
+            self.id = id
+            self.kind = .found
+            self.failed = false
+            self.found = group
+            self.createdAt = row["created_at"]?.stringValue.flatMap(SyncDates.date)
+            return
+        }
         if kind == .question, let tool = row["tool"]?.stringValue, tool.hasPrefix("app.") {
             // Something for the app to do: one more thing it did, not a question.
             self.id = id

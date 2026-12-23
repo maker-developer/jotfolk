@@ -3,22 +3,19 @@
 // the app doesn't know which model answers.
 
 import { claudeExtras, counted, type ClaudeClient } from "../_shared/models.ts";
+import { parted } from "./compatible.ts";
 
 type Block = Record<string, any>;
 type Turn = { role: "user" | "assistant" | "system"; content: string | Block[] };
 
-/// Where the app's instructions end and what changes at every message begins (the hour, the
-/// open page): AssistantTools.context() starts with it.
-const CHANGING = "\n\nNow: ";
 
 /// The app's request as Claude takes it. What never changes goes first and is remembered
 /// between requests; what changes goes last, so it doesn't spoil what's remembered.
 export function claudeRequest(body: Record<string, unknown>, model: string, manual: string | null): Record<string, unknown> {
   const messages = Array.isArray(body.messages) ? body.messages as any[] : [];
   const told = messages.filter((m) => m?.role === "system" || m?.role === "developer").map((m) => String(m.content ?? "")).join("\n\n");
-  const at = told.indexOf(CHANGING);
-  const steady = [at < 0 ? told : told.slice(0, at), manual].filter(Boolean).join("\n\n");
-  const changing = at < 0 ? "" : told.slice(at).trim();
+  const { steady: fixed, changing } = parted(told);
+  const steady = [fixed, manual].filter(Boolean).join("\n\n");
 
   const turns = conversation(messages);
   const last = turns.at(-1);

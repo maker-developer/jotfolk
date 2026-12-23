@@ -214,12 +214,21 @@ Deno.serve(async (req) => {
     }
   } else {
     const base = picked.service === "meta" ? "meta" : "openai";
-    const upstream = await fetch(`${BASES[base]}/chat/completions`, {
+    const ask = (inOrder: boolean) => fetch(`${BASES[base]}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": `Bearer ${keys[base]}` },
-      body: JSON.stringify(prepare(body, picked, MANUAL)),
+      body: JSON.stringify(prepare(body, picked, MANUAL, inOrder)),
       signal: req.signal,
     });
+    let upstream = await ask(true);
+    if (upstream.status === 400 && base === "meta") {
+      // In case it's the order it won't take: once more, all of it at the start as before.
+      const again = await ask(false);
+      if (again.ok) {
+        console.error("meta order", (await upstream.text().catch(() => "")).slice(0, 500));
+        upstream = again;
+      } else await again.body?.cancel();
+    }
   
     if (!upstream.ok || !upstream.body) {
       const detail = await upstream.text().catch(() => "");

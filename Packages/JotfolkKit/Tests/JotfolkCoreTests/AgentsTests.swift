@@ -181,4 +181,22 @@ struct AgentsTests {
         #expect(cards[0].links[1].source == "Reuters")
         #expect(cards[0].links[1].image == nil)
     }
+
+    @Test func whatTheMapFoundIsSeenAndNothingElseTheAppAnswers() throws {
+        let place = FoundPlace(name: "Farmacia Sol", address: "Calle Mayor 3", meters: 240, phone: "+34 910 000 000", latitude: 40.41, longitude: -3.7)
+        let answer = AgentApp.answer(["places": [place.json(distance: "240 m")], "from": "where the person is"])
+        let step = try #require(AgentStep(row: ["id": 4, "kind": "answer", "detail": .string(answer)]))
+        #expect(step.kind == .found && !step.isForApp)
+        #expect(step.found?.places == [place])
+        #expect(AgentStep(row: ["id": 5, "kind": "answer", "detail": .string(AgentApp.answer(["ok": true]))]) == nil)
+        #expect(AgentStep(row: ["id": 6, "kind": "answer", "detail": .string(AgentApp.answer(["places": []]))]) == nil)
+        #expect(AgentStep(row: ["id": 7, "kind": "answer", "detail": "33012"])?.kind == .answer)
+    }
+
+    @Test func aPlaceThatIsntOnEarthIsLeftOut() {
+        #expect(FoundPlace(json: ["name": "X", "at": [200, 10]]) == nil)
+        #expect(FoundPlace(json: ["name": "", "at": [20, 10]]) == nil)
+        #expect(FoundPlace(json: ["name": "X"]) == nil)
+        #expect(PlaceGroup(response: ["places": []]) == nil)
+    }
 }

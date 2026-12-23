@@ -16,6 +16,8 @@ export type AppPresence = {
   device: string;
   /** Where the person is, in words, as the app says it. */
   where: string;
+  /** It can look on the map and knows how to ask where they are; older ones can't. */
+  map?: boolean;
 };
 
 /// The person's words, and where they were when they wrote them; null when the app didn't say.
@@ -27,7 +29,7 @@ export function splitRequest(request: unknown): { words: string; app: AppPresenc
   try {
     const said = JSON.parse(text.slice(at + APP_MARK.length));
     const device = String(said?.device ?? "").slice(0, 80);
-    return { words, app: device ? { device, where: String(said?.where ?? "").slice(0, 2000) } : null };
+    return { words, app: device ? { device, where: String(said?.where ?? "").slice(0, 2000), ...(said?.map === true ? { map: true } : {}) } : null };
   } catch {
     return { words, app: null };
   }
@@ -44,11 +46,15 @@ export function hasApp(run: Run): boolean {
 }
 
 /// The ones that only look: an agent that may not write has only these.
-const LOOKING = new Set(["open_place", "read_home", "read_comments", "list_library", "list_trash", "read_sheet", "look_at_screen"]);
+const LOOKING = new Set(["open_place", "read_home", "read_comments", "list_library", "list_trash", "read_sheet", "look_at_screen", "find_places", "where_they_are"]);
+/// Only for an app that has the map.
+const ON_THE_MAP = new Set(["find_places", "where_they_are"]);
 const NAMES = new Set(APP_TOOLS.map((tool) => tool.name));
 
-export function appTools(agent: Agent): unknown[] {
+export function appTools(agent: Agent, run?: Run): unknown[] {
+  const hasMap = run !== undefined && splitRequest(run.request).app?.map === true;
   return APP_TOOLS
+    .filter((tool) => hasMap || !ON_THE_MAP.has(tool.name))
     // Kept to one project, it doesn't arrange the rest of the app.
     .filter((tool) => LOOKING.has(tool.name) || (agent.can_write && !(agent.write_root && ["change_home", "make_smart_folder", "remove_smart_folder"].includes(tool.name))))
     .map((tool) => ({ type: "function", name: tool.name, description: `[In the app, in front of the person] ${tool.description}`, parameters: tool.parameters, strict: false }));

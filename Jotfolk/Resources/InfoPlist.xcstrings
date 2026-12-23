@@ -108,6 +108,24 @@
           }
         }
       }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "comment": "Location permission prompt",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Jotfolk uses where you are to find what's near you when you ask for it. It looks only then, and never in the background."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk usa dónde estás para encontrar lo que tienes cerca cuando lo pides. Solo lo mira en ese momento, nunca de fondo."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -788,6 +788,39 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
+  "description": "Finds real places on the device's map: a shop, a pharmacy, a clinic, a restaurant, an address, how far something is. Around the person, or near a spot you name. It shows them in the thread on a map, with how far each one is and the way there, so don't list them again: say which you'd pick and why. It's free, exact and instant: use it and never a web search for what's near or where something is. It doesn't know prices, stock or opening hours. The first time, iOS asks the person whether the app may know where they are.",
+  "name": "find_places",
+  "parameters": {
+   "properties": {
+    "most": {
+     "description": "How many, 1 to 6; 4 when omitted.",
+     "type": "integer"
+    },
+    "near": {
+     "description": "A city, postal code or address to look around. Omit it for where the person is.",
+     "type": "string"
+    },
+    "what": {
+     "description": "What to look for, as one would type it in a map: “Walmart”, “farmacia 24 horas”, “dentista”.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "what"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "The city, region, postal code and country the person is in now. Only when what they've asked for depends on it and they haven't said it (the weather, local news, rents, a delivery, taxes); for places near them, find_places is enough by itself. Don't keep it with remember unless they ask.",
+  "name": "where_they_are",
+  "parameters": {
+   "properties": {},
+   "required": [],
+   "type": "object"
+  }
+ },
+ {
   "description": "Home as the person has it on this device: its widgets in order, with their ids, kinds, sizes and what each shows.",
   "name": "read_home",
   "parameters": {

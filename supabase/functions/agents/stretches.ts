@@ -77,7 +77,7 @@ export function isFull(run: Run, state: RunState): boolean {
 /// The state a new stretch begins with: the note, what was done, and no conversation.
 export function nextStretch(run: Run, state: RunState, words: string): RunState {
   const made = state.made ?? 0;
-  const { response_id: _1, logged: _2, outputs: _3, nudges: _4, map: _5, turning: _6, ...kept } = state;
+  const { response_id: _1, logged: _2, outputs: _3, nudges: _4, map: _5, turning: _6, found: _7, ...kept } = state;
   return {
     ...kept,
     note: words.trim().slice(0, 12_000),

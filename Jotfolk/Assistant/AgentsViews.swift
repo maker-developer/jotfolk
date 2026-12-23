@@ -648,6 +648,7 @@ private struct AgentTurn: View {
         case .done:
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 WrittenText(text: run.summary ?? String(localized: "Done"), isFresh: isFresh)
+                places
                 pictures
                 made
             }
@@ -663,6 +664,12 @@ private struct AgentTurn: View {
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
         }
+    }
+
+    /// The places it found on the map.
+    @ViewBuilder
+    private var places: some View {
+        ForEach((steps ?? []).filter { $0.kind == .found }) { step in if let found = step.found { PlacesCard(group: found) } }
     }
 
     /// The pictures it made, as the chat shows them: to add to a page, make a cover or share.
@@ -815,6 +822,8 @@ private struct WrittenText: View {
     static func clean(_ text: String) -> String {
         var out = text.replacingOccurrences(of: "\u{E200}[^\u{E201}]*\u{E201}", with: "", options: .regularExpression)
         out = out.replacingOccurrences(of: "[\u{E200}-\u{E2FF}]", with: "", options: .regularExpression)
+        // And Meta's: 【591†L5-L6】.
+        out = out.replacingOccurrences(of: "[ \t]*\u{3010}[^\u{3010}\u{3011}\n]*\u{2020}[^\u{3010}\u{3011}\n]*\u{3011}", with: "", options: .regularExpression)
         return out.replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression)
     }
 

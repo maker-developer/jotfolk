@@ -9,12 +9,14 @@ import JotfolkDesign
 /// account and the settings, which stay the person's: there's no tool that reaches them.
 enum JotAppTools {
     static let open = "open_place"
+    static let findPlaces = "find_places"
+    static let whereTheyAre = "where_they_are"
     static let names: Set<String> = [
         open, "read_home", "change_home", "make_smart_folder", "remove_smart_folder", "publish_page", "read_comments", "add_comment",
-        "update_agent", "stop_agent", "delete_agent", "look_at_screen", "press_button",
+        "update_agent", "stop_agent", "delete_agent", "look_at_screen", "press_button", findPlaces, whereTheyAre,
     ]
     /// The ones that only look.
-    static let readers: Set<String> = [open, "read_home", "read_comments", "look_at_screen"]
+    static let readers: Set<String> = [open, "read_home", "read_comments", "look_at_screen", findPlaces, whereTheyAre]
 
     private static func tool(_ name: String, _ description: String, _ properties: [String: JSONValue], required: [String] = []) -> JSONValue {
         ["name": .string(name), "description": .string(description),
@@ -40,6 +42,12 @@ enum JotAppTools {
             "button": words("Its name."),
             "page": words("The page or project it's on (id), to open it first when it isn't on screen."),
         ], required: ["button"]),
+        tool(findPlaces, "Finds real places on the device's map: a shop, a pharmacy, a clinic, a restaurant, an address, how far something is. Around the person, or near a spot you name. It shows them in the thread on a map, with how far each one is and the way there, so don't list them again: say which you'd pick and why. It's free, exact and instant: use it and never a web search for what's near or where something is. It doesn't know prices, stock or opening hours. The first time, iOS asks the person whether the app may know where they are.", [
+            "what": words("What to look for, as one would type it in a map: “Walmart”, “farmacia 24 horas”, “dentista”."),
+            "near": words("A city, postal code or address to look around. Omit it for where the person is."),
+            "most": ["type": "integer", "description": "How many, 1 to 6; 4 when omitted."],
+        ], required: ["what"]),
+        tool(whereTheyAre, "The city, region, postal code and country the person is in now. Only when what they've asked for depends on it and they haven't said it (the weather, local news, rents, a delivery, taxes); for places near them, find_places is enough by itself. Don't keep it with remember unless they ask.", [:]),
         tool("read_home", "Home as the person has it on this device: its widgets in order, with their ids, kinds, sizes and what each shows.", [:]),
         tool("change_home", "Arranges Home: adds, changes, moves or removes a widget, or starts it over from a ready-made board. The person can undo it there. Read it first with read_home. Kinds: smart (what matters now), today (to-dos), calendar, agent (an agent's card), recent, page, folder, favorites, jot (a quick note), assistant (questions to ask you), data (a figure from a spreadsheet or database: give its source, and its column and measure; the answer says the number it shows_now), progress (days in a row), countdown (to a day), habit, focus (a timer).", [
             "action": one(of: ["add", "change", "move", "remove", "start_from"]),
@@ -153,12 +161,23 @@ enum JotAppTools {
                 guard case .object(var seen) = screen(app, repository) else { return ["ok": true] }
                 seen["ok"] = true
                 return .object(seen)
+            case findPlaces:
+                let what = (args["what"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !what.isEmpty else { throw Refusal("Say what to look for.") }
+                let near = (args["near"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let found = try await Whereabouts.shared.places(String(what.prefix(120)), near: String(near.prefix(200)), most: min(max(args["most"]?.intValue ?? 4, 1), 6))
+                guard !found.isEmpty else { return ["places": [], "note": "The map has none around there. Try another word, or another spot in `near`."] }
+                return ["places": .array(found.map { $0.json(distance: $0.meters.map(Whereabouts.distance)) }), "from": .string(near.isEmpty ? "where the person is" : near),
+                        "note": "The nearest first, in a straight line. The person sees them on a map in the thread."]
+            case whereTheyAre: return .object(try await Whereabouts.shared.area())
             case "publish_page": return try await publish(args, repository)
             case "read_comments", "add_comment": return try await comments(name, args, repository)
             default: return try await agents(name, args)
             }
         } catch let refusal as Refusal {
             return ["error": .string(refusal.words)]
+        } catch let trouble as Whereabouts.Trouble {
+            return ["error": .string(trouble.words)]
         } catch {
             return ["error": .string(AgentsStore.message(error))]
         }

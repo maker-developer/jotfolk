@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { breathing, prepare } from "./compatible.ts";
+import { breathing, ordered, prepare } from "./compatible.ts";
 import { draw, markOf, PictureError, shapeOf } from "../_shared/pictures.ts";
 import { MODELS, pick } from "../_shared/models.ts";
 
@@ -30,6 +30,20 @@ test("Muse always thinks, but only as much as it's worth", () => {
   assert.ok(!("tool_choice" in work));
   // "none" would be turned down.
   assert.equal((prepare({ messages: [], tools, jot_thoughts: false }, ember, "") as any).reasoning_effort, "minimal");
+});
+
+test("with Muse what never changes goes first and what changes last, so it's remembered", () => {
+  const talk = [{ role: "user", content: "Hola" }, { role: "assistant", content: "", tool_calls: [{ id: "a" }] }, { role: "tool", tool_call_id: "a", content: "{}" }];
+  const at = (hour: string) => (prepare({ messages: [{ role: "system", content: `You are Jot.\n\nNow: ${hour}\n\nPages: Notas` }, ...talk], tools, jot_manual: true }, ember, "MANUAL") as any).messages;
+  const one = at("01:00"), two = at("01:01");
+  assert.deepEqual(one[0], { role: "system", content: "You are Jot.\n\nMANUAL" });
+  assert.deepEqual(one.slice(1, 4), talk);
+  assert.deepEqual(one.at(-1), { role: "developer", content: "Now: 01:00\n\nPages: Notas" });
+  assert.deepEqual(one.slice(0, -1), two.slice(0, -1));
+  // Nothing that changes: nothing at the end.
+  assert.deepEqual(ordered([{ role: "system", content: "Resume." }, { role: "user", content: "x" }], ""), [{ role: "system", content: "Resume." }, { role: "user", content: "x" }]);
+  // As before, if it's asked so.
+  assert.match((prepare({ messages: [{ role: "system", content: "Jot\n\nNow: 1" }], jot_manual: true }, ember, "MANUAL", false) as any).messages[0].content, /Now: 1\n\nMANUAL/);
 });
 
 test("OpenAI's goes on as it was", () => {
