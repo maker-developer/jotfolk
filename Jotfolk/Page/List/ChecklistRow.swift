@@ -78,6 +78,7 @@ struct ChecklistRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 words
                 if block.dueDay != nil || block.priority != nil { DueChip(block: block, due: block.dueDay, editor: editor).disabled(!canEdit) }
+                if block.linkedPageID != nil { TaskPageLink(block: block) }
             }
             .padding(.vertical, Self.air)
             .frame(maxWidth: .infinity, alignment: .leading)

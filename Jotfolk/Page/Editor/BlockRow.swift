@@ -96,6 +96,7 @@ struct BlockRow: View {
                         if block.type == .todo, block.dueDay != nil || block.priority != nil {
                             DueChip(block: block, due: block.dueDay, editor: editor)
                         }
+                        if block.type == .todo, block.linkedPageID != nil { TaskPageLink(block: block) }
                     }
                 }
             case .heading1 where block.isToggleHeading, .heading2 where block.isToggleHeading, .heading3 where block.isToggleHeading:
@@ -205,6 +206,30 @@ private struct DrawnRule: View {
                 guard drawn < 1 else { return }
                 if reduceMotion { drawn = 1 } else { withAnimation(Theme.Motion.draw) { drawn = 1 } }
             }
+    }
+}
+
+/// The page a thing to do is about, small under it. Tapping opens it.
+struct TaskPageLink: View {
+    let block: Block
+    @Environment(AppModel.self) private var appModel
+
+    var body: some View {
+        if let page = block.linkedPage {
+            Button { if !appModel.handsFull { page.isFolder ? appModel.openFolder(page) : appModel.open(page) } } label: {
+                HStack(spacing: 5) {
+                    PageGlyph(page: page, size: 14)
+                    Text(verbatim: page.displayTitle).lineLimit(1)
+                    ChatSymbol("chevron.right", size: 10, weight: .semibold).opacity(0.6)
+                }
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Theme.graphite)
+                .padding(.vertical, 5)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityHint(Text("Open Page"))
+        }
     }
 }
 

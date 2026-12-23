@@ -181,13 +181,13 @@ private struct Untimed: View {
     @Environment(\.modelContext) private var modelContext
 
     var body: some View {
-        let isTarget = desk.drop?.day == day && desk.drop?.takesTimeOff == true, isCarrying = appModel.dayCarry.isOn
+        let isTarget = desk.drop?.day == day && desk.drop?.takesTimeOff == true, isCarrying = appModel.dayCarry.isOn || appModel.carry.isBrought
         VStack(alignment: .leading, spacing: isWide ? 3 : 6) {
             if isWide {
                 ForEach(events) { EventStrip(event: $0) }
                 ForEach(tasks.prefix(5)) { task in
                     TaskStrip(task: task, today: index.today).contentShape(.rect)
-                        .onTapGesture { if !appModel.handsFull { appModel.open(task.page) } }
+                        .onTapGesture { if !appModel.handsFull { appModel.open(task) } }
                         .onDays(task, in: desk, key: "untimed-")
                     .agentPlace(task.isEcho ? nil : .task(task.block.uuid, on: task.due))
                 }
@@ -212,7 +212,7 @@ private struct Untimed: View {
                     .frame(minHeight: 38)
                     .background(task.paint.paint.opacity(task.isDone || task.isEcho ? 0.06 : 0.13), in: .rect(cornerRadius: 13, style: .continuous))
                     .contentShape(.rect)
-                    .onTapGesture { if !appModel.handsFull { appModel.open(task.page) } }
+                    .onTapGesture { if !appModel.handsFull { appModel.open(task) } }
                     .onDays(task, in: desk, key: "untimed-")
                     .agentPlace(task.isEcho ? nil : .task(task.block.uuid, on: task.due))
                     .opacity(appModel.dayCarry.tasks.contains { $0.id == task.id } ? 0.3 : 1)
@@ -402,7 +402,7 @@ private struct HourBlock: View {
         }
         .overlay(alignment: .bottom) { if !task.isEcho, !task.isDone, height >= 40 || stretch != nil { handle } }
         .contentShape(.rect)
-        .onTapGesture { if !appModel.handsFull { appModel.open(task.page) } }
+        .onTapGesture { if !appModel.handsFull { appModel.open(task) } }
         .onDays(task, in: desk, key: "hours-")
         .agentPlace(task.isEcho ? nil : .task(task.block.uuid, on: task.due))
         .opacity(appModel.dayCarry.tasks.contains { $0.id == task.id } ? 0.35 : 1)

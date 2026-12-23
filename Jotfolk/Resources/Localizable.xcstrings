@@ -26598,6 +26598,56 @@
           }
         }
       }
+    },
+    "Leave it in %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejarlo en %@"
+          }
+        }
+      }
+    },
+    "Leave it here": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejarlo aquí"
+          }
+        }
+      }
+    },
+    "Link it here": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlazarlo aquí"
+          }
+        }
+      }
+    },
+    "Linked in %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enlazado en %@"
+          }
+        }
+      }
+    },
+    "Task · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarea · %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

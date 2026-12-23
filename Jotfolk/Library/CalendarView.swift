@@ -432,7 +432,7 @@ struct DayTaskRow: View {
         .padding(.vertical, 8)
         .contentShape(.rect)
         .modifier(PutsOff(isOn: !task.isDone && !task.isEcho && task.due <= index.today) { desk.move([task], to: index.today.adding(days: 1), modelContext, appModel) })
-        .onTapGesture { if !appModel.handsFull { appModel.open(task.page) } }
+        .onTapGesture { if !appModel.handsFull { appModel.open(task) } }
         .onDays(task, in: desk, key: key)
         .agentPlace(task.isEcho ? nil : .task(task.block.uuid, on: task.due))
         .opacity(isHeld ? 0.3 : task.isEcho ? 0.6 : 1)
@@ -444,7 +444,7 @@ struct DayTaskRow: View {
                 Button("Pick a Day…") { desk.picking = task }
                 Button("Remove Date") { desk.removeDate(task, modelContext, appModel) }
             }
-            Button("Open Page") { appModel.open(task.page) }
+            Button("Open Page") { appModel.open(task) }
         }
     }
 }

@@ -5,11 +5,10 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-23, evening
 
-- **Everything is in git and on the iPhone**, up to carrying things between menus.
+- **Everything is in git and on the iPhone**, up to the second part of carrying things.
 - **Live on the server**: migrations up to `20270108120000_documents_and_slides`; `jot` v23 (211fca1), `agents` v30, `calls` v5,
   `calls-b` v3 (b40c400). Not published: `web` (the MCP server, to read slides).
-- **Next, agreed**: second part of carrying (Calendar, inside pages, from outside the app); more templates and native functions
-  for presentations; before launch, the list below.
+- **Next, agreed**: more templates and native functions for presentations; before launch, the list below.
 - **To be confirmed with real use**: results told on a call past two minutes; several things asked in a row on a call; hanging up by
   voice and after 45 s; photos alone with the real model; Jot making documents and slides; files in the real Word and PowerPoint;
   the iPad for documents, slides and carrying.
@@ -255,12 +254,21 @@ the app open.
   Try: `-jotScript places [-near 25.8651,-80.2940]`.
 
 
-## Carrying things between menus — first part, 2026-12-23
+## Carrying things between places — 2026-12-23
 
-What's held in Projects (`Carry`) goes on in the hand when the finger rests on a button of the bar: `CarryTraveller` follows it
-from the window. Let go on Home it's a widget; on a thread, it goes to the field (`AppModel.handedPages`), nothing is sent; back
-in Projects, the shelf takes it. Second part, asked for and not done: Calendar, inside other pages, things from outside the app;
-starting from Home or a thread; iPad's sidebar.
+What's held in Projects (`Carry`) goes on in the hand: `Traveller` (`CarryTraveller.swift`) follows the finger from the window.
+Resting opens the way: a button of the bar (420 ms), a folder (900), a page or a favorite (1200), the back corner (600).
+
+- **Let go**: on Home, a widget; on a thread, its field (`handedPages`), nothing is sent; on a shelf, it moves there; on the
+  Calendar, a to-do that day and hour in “Tareas” that leads to the page (`linkedPageID`; tapped in the Calendar it opens it);
+  inside a page, a link between the two blocks where the line is. All with Undo.
+- **Where**: `AppModel.landing(at:)`. A page takes things if `Page.takesThings` (blocks one under another; not sheets, slides,
+  databases, code).
+- **From other apps** (`CarryGuests.swift`): photos, files, links and words, through one `UIDropInteraction` on the window. In a
+  page they're written there; on a shelf, Home or the Calendar they become a page first; on a thread they go to its tray.
+- The layer that draws what's carried has no transition: one cut short by a quick finger left it unseen.
+- Try: `-guest photo|pdf|link|words|text|docx` with `-tab …` or `-openPage <title>`, as if dropped from outside.
+- **Not done**: starting from Home or a thread; iPad's sidebar as a way. **Not tried**: a real drag from another app.
 
 ## Documents (.docx) and presentations (.pptx) — 2026-12-23
 

@@ -25,6 +25,8 @@ struct DaysScroll<Content: View>: View {
     /// An empty hour held: a task will start there.
     @State private var isAiming = false
     @State private var isCarrying = false
+    /// A page, or something from another app, is over the days: let go it's a task on one.
+    @State private var isReceiving = false
     @State private var point = CGPoint.zero
     @State private var hasPinched = false
     @GestureState private var isPinching = false
@@ -80,6 +82,12 @@ struct DaysScroll<Content: View>: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height - $0.safeAreaInsets.top - $0.safeAreaInsets.bottom } action: { tall = max(0, $0) }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { reach.seen = $0 }
+        .onChange(of: appModel.carry.isBrought ? appModel.carry.finger : .zero) { _, screen in brought(screen) }
+        // The finger was heard before the place under it was found: the words say the one that was.
+        .onChange(of: desk.drop) {
+            guard isReceiving, appModel.carry.isBrought, appModel.carry.here != nil, let drop = appModel.dayLanding else { return }
+            appModel.carry.here = drop.taskWords
+        }
         .overlay(alignment: .bottom) { UndoPill(offer: appModel.undo) }
         .jfFeedback(.jfSelect, trigger: desk.drop) { $1 != nil && $0 != $1 }
         .task(id: edge) {
@@ -109,6 +117,7 @@ struct DaysScroll<Content: View>: View {
             edge = 0
             side = 0
             isAiming = false
+            isReceiving = false
             desk.drop = nil
             appModel.carry.isPinched = false
             guard isCarrying else { return }
@@ -118,6 +127,18 @@ struct DaysScroll<Content: View>: View {
         }
         // Another way of seeing starts from its top.
         .onChange(of: desk.mode) { scroll.scrollTo(edge: .top) }
+    }
+
+    /// Something brought from another menu.
+    private func brought(_ screen: CGPoint) {
+        guard appModel.carry.isBrought, appModel.landing(at: screen) == .days, reach.seen.contains(screen) else {
+            if isReceiving { isReceiving = false; rest() }
+            return
+        }
+        isReceiving = true
+        point = CGPoint(x: screen.x - reach.seen.minX, y: screen.y - reach.seen.minY + reach.offset + reach.inset)
+        follow(screen, sides: true)
+        settle()
     }
 
     // MARK: Held
@@ -217,7 +238,7 @@ struct DaysScroll<Content: View>: View {
     }
 
     private func settle() {
-        guard isAiming || (carry.isOn && !carry.isLeaving) else { return }
+        guard isAiming || isReceiving || (carry.isOn && !carry.isLeaving) else { return }
         let drop = desk.map.drop(at: point)
         if desk.drop != drop { withAnimation(Theme.Motion.quick) { desk.drop = drop } }
     }

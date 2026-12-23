@@ -283,6 +283,20 @@ struct RootView: View {
             }
             appModel.open(list)
         }
+        #if os(iOS)
+        // `-guest photo|pdf|link|words|text|docx`: as if it had been dropped from another app on what's on screen.
+        if let index = arguments.firstIndex(of: "-guest"), index + 1 < arguments.count {
+            Task {
+                try? await Task.sleep(for: .seconds(2.5))
+                let middle = CGPoint(x: 200, y: 400)
+                guard let landing = appModel.landing(at: middle) else { return }
+                var place = Traveller.Place(landing: landing, drop: appModel.dayLanding ?? DayDrop(day: appModel.calendar.day))
+                if case .page(let id) = landing, let page = PageRepository(context: modelContext).page(with: id) { place.line = CarryLine(page: id, after: page.orderedBlocks.first?.uuid, frame: .zero) }
+                if case .shelf(let id) = landing { place.folder = id }
+                appModel.take(Guest.samples(arguments[index + 1]), at: place, modelContext)
+            }
+        }
+        #endif
         if arguments.contains("-oldThread") { appModel.assistant.debugOldThread() }
         // `-project web|swiftUIApp|python|empty`: a new project on screen.
         if let index = arguments.firstIndex(of: "-project"), index + 1 < arguments.count, let template = ProjectTemplate(rawValue: arguments[index + 1]) {
@@ -458,7 +472,7 @@ private struct HeldLayers: View {
         ZStack {
             CarryLayer(carry: appModel.carry)
             #if os(iOS)
-            CarryTraveller(appModel: appModel, context: modelContext).allowsHitTesting(false)
+            CarryWindow(appModel: appModel, context: modelContext).allowsHitTesting(false)
             #endif
             DayCarryLayer(carry: appModel.dayCarry)
             AgentStrip(stage: appModel.stage).frame(maxHeight: .infinity, alignment: .bottom)

@@ -380,6 +380,7 @@ final class AgentStage {
 
     // MARK: Called by the app
 
+    func editor(of page: UUID) -> PageEditor? { editors[page]?.value }
     func register(_ editor: PageEditor, for page: UUID) { editors[page] = WeakEditor(value: editor) }
     func unregister(_ editor: PageEditor, for page: UUID) { if editors[page]?.value === editor { editors[page] = nil } }
 

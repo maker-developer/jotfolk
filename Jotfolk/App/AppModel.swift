@@ -103,6 +103,10 @@ final class AppModel {
     let carry = Carry()
     /// Pages let go over a thread, for its field to take.
     var handedPages: [UUID] = []
+    #if os(iOS)
+    /// The same, from another app: photos, files, links and words.
+    var handedGuests: [Guest] = []
+    #endif
     let undo = UndoOffer()
     /// Where agents are seen working over this window.
     let stage = AgentStage()

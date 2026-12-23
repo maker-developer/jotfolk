@@ -114,7 +114,7 @@ struct TaskMenuPanel: View {
                     .padding(.bottom, 6)
                 }
             }
-            FloatingMenuRow(title: "Open Page", glyph: .fileText) { appModel.open(task.page) }
+            FloatingMenuRow(title: "Open Page", glyph: .fileText) { appModel.open(task) }
             if canEdit, !task.isEcho, !task.isDone {
                 FloatingMenuRow(title: "Pick a Day…", glyph: .calendarDays) { desk.picking = task }
                 FloatingMenuRow(title: "Remove Date", glyph: .calendarMinus) { desk.removeDate(task, modelContext, appModel) }

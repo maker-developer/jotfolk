@@ -12,27 +12,45 @@ import JotfolkDesign
 @MainActor
 @Observable
 final class Carry {
-    fileprivate(set) var pages: [Page] = []
-    fileprivate(set) var drop: ShelfDrop?
+    var pages: [Page] = []
+    var drop: ShelfDrop?
     /// Over the pill that takes things out of this folder.
-    fileprivate(set) var isOut = false
+    var isOut = false
     /// On the screen. Only the layer that draws what's carried reads it.
-    fileprivate(set) var finger = CGPoint.zero
+    var finger = CGPoint.zero
     /// It couldn't go there, or it's there already: it flies back as it fades.
-    fileprivate(set) var isLeaving = false
-    @ObservationIgnored fileprivate var outPlace = CGRect.zero
+    var isLeaving = false
+    @ObservationIgnored var outPlace = CGRect.zero
     /// It has been taken to another menu: the finger is followed from the window, wherever it goes.
-    fileprivate(set) var isTravelling = false
+    var isTravelling = false
     /// Let go over a shelf it was brought to, counted: the shelf in front takes it.
-    fileprivate(set) var arrivals = 0
+    var arrivals = 0
     /// What would happen here, said under what's carried.
-    fileprivate(set) var here: String?
+    var here: String?
 
     /// Two fingers are changing the size, or just did: neither of them is a tap.
     @ObservationIgnored var isPinched = false
 
+    /// Where a link would be left, inside the page in front.
+    var line: CarryLine?
+    /// Something from another app is over this one. The system draws it; the places make room for it.
+    var hasGuest = false
+    /// Where the thread beside the page is (iPad).
+    @ObservationIgnored var threadPlace = CGRect.zero
+
     var isOn: Bool { !pages.isEmpty }
+    /// It came from somewhere else, so the place in front follows the finger.
+    var isBrought: Bool { isTravelling && !isLeaving && (isOn || hasGuest) }
     func holds(_ page: Page) -> Bool { pages.contains { $0.uuid == page.uuid } }
+}
+
+/// Between which blocks of a page something would be left.
+struct CarryLine: Equatable {
+    var page: UUID
+    /// The block it goes under; at the top without one.
+    var after: UUID?
+    /// On the screen.
+    var frame: CGRect
 }
 
 /// Where the folders and pages of a shelf are, for a finger to find them. Never observed: it
@@ -77,23 +95,17 @@ struct CarryLayer: View {
                     }
                 }
                 .shadow(color: .black.opacity(0.2), radius: 22, y: 12)
-                .overlay(alignment: .top) {
-                    if let here = carry.here {
-                        Text(verbatim: here)
-                            .font(.footnote.weight(.semibold)).foregroundStyle(Theme.onAccent)
-                            .lineLimit(1).fixedSize()
-                            .padding(.horizontal, 12).frame(height: 28).background(Theme.accent, in: .capsule)
-                            .offset(y: -40)
-                            .transition(.scale(scale: 0.8).combined(with: .opacity))
-                    }
-                }
+                .overlay(alignment: .top) { if let here = carry.here { CarryWords(words: here).offset(y: -40) } }
                 .scaleEffect(carry.isLeaving ? 0.4 : isGoingIn ? 0.72 : 1)
                 .opacity(carry.isLeaving ? 0 : 1)
                 .animation(Theme.Motion.lively, value: isGoingIn)
+                .modifier(PickedUp())
                 .position(x: carry.finger.x, y: carry.finger.y - 26)
-                .transition(.scale(scale: 0.8).combined(with: .opacity))
+                // It moves from its first instant: a transition cut short by the finger left it unseen.
+                .transition(.identity)
             }
         }
+        .overlay { CarrySigns(carry: carry) }
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -102,152 +114,48 @@ struct CarryLayer: View {
     private var isGoingIn: Bool { if case .into = carry.drop { true } else { carry.isOut } }
 }
 
-// MARK: - To another menu
+/// It grows as it's picked up, seen from the start.
+private struct PickedUp: ViewModifier {
+    @State private var isUp = false
 
-#if os(iOS)
-/// Follows the finger over the whole window while something is in hand: resting on a button of the bar
-/// opens its menu without dropping it, and there it's let go where it's taken.
-struct CarryTraveller: UIViewRepresentable {
-    let appModel: AppModel
-    let context: ModelContext
-
-    final class Watcher: UIGestureRecognizer, UIGestureRecognizerDelegate {
-        var appModel: AppModel?
-        var context: ModelContext?
-        private var hovered: AppTab?
-        private var opening: Task<Void, Never>?
-        private var carry: Carry? { appModel?.carry }
-
-        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
-            guard let carry, carry.isOn, !carry.isLeaving, let touch = touches.first else { return }
-            let point = touch.location(in: nil)
-            if carry.isTravelling { carry.finger = point }
-            hover(tab(at: point))
-            if carry.isTravelling { say(hovered == nil) }
-        }
-        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { finish(true) }
-        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { finish(false) }
-        override func reset() { super.reset(); hover(nil) }
-        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
-
-        /// The menus that take something, by where their buttons are.
-        private func tab(at point: CGPoint) -> AppTab? {
-            guard let window = view as? UIWindow, let bar = Self.bar(in: window) else { return nil }
-            let frame = bar.convert(bar.bounds, to: nil)
-            guard frame.insetBy(dx: 0, dy: -8).contains(point) else { return nil }
-            var places: [CGRect] = []
-            func look(_ view: UIView) {
-                for one in view.subviews where !one.isHidden {
-                    if String(describing: type(of: one)).contains("TabButton") {
-                        let place = one.convert(one.bounds, to: nil)
-                        if place.width > 20, !places.contains(where: { abs($0.midX - place.midX) < 12 }) { places.append(place) }
-                    } else { look(one) }
-                }
-            }
-            look(bar)
-            let menus: [AppTab] = [.home, .projects, .calendar, .jot]
-            if places.count >= menus.count {
-                let sorted = places.sorted { $0.midX < $1.midX }
-                return zip(menus, sorted).first { $1.minX...$1.maxX ~= point.x }?.0
-            }
-            // The four share the wide part of the bar; the + stands apart at its end.
-            let wide = frame.width * 0.78, at = Int((point.x - frame.minX) / (wide / 4))
-            return menus.indices.contains(at) ? menus[at] : nil
-        }
-
-        private static func bar(in view: UIView) -> UITabBar? {
-            if let bar = view as? UITabBar, !bar.isHidden { return bar }
-            for one in view.subviews { if let bar = bar(in: one) { return bar } }
-            return nil
-        }
-
-        private func hover(_ tab: AppTab?) {
-            guard tab != hovered else { return }
-            hovered = tab
-            opening?.cancel()
-            guard let tab, tab != .calendar, tab != appModel?.tab else { return }
-            opening = Task { [weak self] in
-                try? await Task.sleep(for: .milliseconds(420))
-                guard !Task.isCancelled, let self, let carry, carry.isOn, !carry.isLeaving else { return }
-                carry.isTravelling = true
-                carry.drop = nil
-                carry.isOut = false
-                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                appModel?.tab = tab
-            }
-        }
-
-        /// What letting go would do here, off the bar.
-        private func say(_ isOff: Bool) {
-            guard let appModel, let carry else { return }
-            let words: String? = switch isOff ? appModel.tab : .create {
-            case .home: String(localized: "Add to Home")
-            case .jot: String(localized: "Give it to \(appModel.partner(appModel.openAgentID).name)")
-            default: nil
-            }
-            if carry.here != words { withAnimation(Theme.Motion.quick) { carry.here = words } }
-        }
-
-        private func finish(_ isLet: Bool) {
-            opening?.cancel()
-            let isOff = hovered == nil
-            hovered = nil
-            state = .failed
-            guard let appModel, let context, let carry, carry.isTravelling, carry.isOn else { return }
-            let pages = carry.pages
-            withAnimation(Theme.Motion.quick) { carry.here = nil }
-            if isLet, isOff, appModel.tab == .projects { carry.arrivals += 1 } else {
-                withAnimation(Theme.Motion.standard) { carry.isLeaving = true }
-                Task {
-                    try? await Task.sleep(for: .milliseconds(200))
-                    if carry.isLeaving { carry.pages = []; carry.isLeaving = false }
-                }
-                if isLet, isOff { give(pages, appModel, context) }
-            }
-            // The shelf reads it first.
-            Task { carry.isTravelling = false }
-        }
-
-        private func give(_ pages: [Page], _ appModel: AppModel, _ context: ModelContext) {
-            switch appModel.tab {
-            case .home:
-                let store = appModel.home
-                for page in pages.reversed() where !store.board.widgets.contains(where: { $0.target == page.uuid }) {
-                    withAnimation(Theme.Motion.lively) { store.add(HomeWidget(kind: page.isFolder ? .folder : .page, size: .small, target: page.uuid)) }
-                }
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-            case .jot:
-                appModel.handedPages = pages.map(\.uuid)
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-            default: break
-            }
-        }
-    }
-
-    final class Anchor: UIView {
-        let watcher = Watcher()
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            watcher.view?.removeGestureRecognizer(watcher)
-            window?.addGestureRecognizer(watcher)
-        }
-    }
-
-    func makeUIView(context: Context) -> Anchor {
-        let view = Anchor()
-        view.isUserInteractionEnabled = false
-        view.watcher.cancelsTouchesInView = false
-        view.watcher.delaysTouchesEnded = false
-        view.watcher.delegate = view.watcher
-        return view
-    }
-
-    func updateUIView(_ view: Anchor, context: Context) {
-        view.watcher.appModel = appModel
-        view.watcher.context = self.context
+    func body(content: Content) -> some View {
+        content.scaleEffect(isUp ? 1 : 0.8).onAppear { withAnimation(Theme.Motion.pop) { isUp = true } }
     }
 }
-#endif
+
+/// What it would do here, said over it.
+private struct CarryWords: View {
+    let words: String
+
+    var body: some View {
+        Text(verbatim: words)
+            .font(.footnote.weight(.semibold)).foregroundStyle(Theme.onAccent)
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, 12).frame(height: 28).background(Theme.accent, in: .capsule)
+            .transition(.scale(scale: 0.8).combined(with: .opacity))
+    }
+}
+
+/// The line between two blocks where it would be left, and the words over what comes from outside,
+/// which the system draws itself.
+private struct CarrySigns: View {
+    let carry: Carry
+
+    var body: some View {
+        GeometryReader { room in
+            ZStack(alignment: .topLeading) {
+                if let line = carry.line {
+                    Capsule().fill(Theme.accent).frame(width: line.frame.width, height: 3)
+                        .position(x: line.frame.midX, y: line.frame.midY)
+                        .transition(.opacity)
+                }
+                if carry.hasGuest, let here = carry.here {
+                    CarryWords(words: here).position(x: min(max(carry.finger.x, 110), max(room.size.width - 110, 110)), y: max(carry.finger.y - 96, 70))
+                }
+            }
+        }
+    }
+}
 
 // MARK: - The place all of it happens in
 
@@ -277,8 +185,12 @@ struct ShelfScroll<Content: View>: View {
     @State private var hasPinched = false
     @GestureState private var isPinching = false
     @State private var closed: Set<UUID> = []
+    /// What's in hand when `closed` was looked at.
+    @State private var closedFor: Set<UUID> = []
     @State private var tall: CGFloat = 0
     @State private var isCarrying = false
+    /// The folder or page what's in hand rests on: held there a moment, it opens.
+    @State private var resting: UUID?
 
     @MainActor
     private final class Reach { var offset: CGFloat = 0, length: CGFloat = 0, height: CGFloat = 0, inset: CGFloat = 0
@@ -336,8 +248,15 @@ struct ShelfScroll<Content: View>: View {
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { reach.seen = $0 }
         .background { StaysPut(isOn: desk.isChoosing) }
         .overlay(alignment: .top) { way }
-        .onChange(of: carry.isTravelling ? carry.finger : .zero) { _, screen in brought(screen) }
-        .onChange(of: carry.arrivals) { if appModel.tab == .projects { letGo() } }
+        .onChange(of: carry.isBrought ? carry.finger : .zero) { _, screen in brought(screen) }
+        .onChange(of: carry.arrivals) { if isInFront { letGo() } }
+        // On its way elsewhere: this shelf has nothing in hand any more.
+        .onChange(of: carry.isTravelling) { _, isGone in
+            edge = 0
+            resting = nil
+            if isGone { isCarrying = false }
+        }
+        .task(id: resting) { await openRested() }
         .overlay(alignment: .bottom) { UndoPill(offer: appModel.undo) }
         .jfFeedback(.jfSelect, trigger: carry.drop) { $1 != nil && $0 != $1 }
         .background { SweepFeel(desk: desk, isOn: sweep != nil) }
@@ -357,6 +276,7 @@ struct ShelfScroll<Content: View>: View {
         .onDisappear {
             pressed = nil
             edge = 0
+            resting = nil
             carry.isPinched = false
             guard isCarrying else { return }
             isCarrying = false
@@ -369,12 +289,45 @@ struct ShelfScroll<Content: View>: View {
         }
     }
 
-    /// Something brought from another menu, over this shelf.
+    /// The one place on screen, and somewhere things can be put.
+    private var isInFront: Bool { !isFixed && appModel.landing(at: carry.finger) == .shelf(place?.uuid) }
+
+    /// Something brought from another place, over this shelf.
     private func brought(_ screen: CGPoint) {
-        guard carry.isTravelling, carry.isOn, appModel.tab == .projects, reach.seen.contains(screen) else { return }
-        point = CGPoint(x: screen.x - reach.seen.minX, y: screen.y - reach.seen.minY + reach.offset)
+        guard carry.isBrought, isInFront, reach.seen.contains(screen) else {
+            if edge != 0 { edge = 0 }
+            if resting != nil { resting = nil }
+            return
+        }
+        // It wasn't picked up here: what it can't go into is looked at again.
+        if carry.isOn, closedFor != Set(carry.pages.map(\.uuid)) { close(to: carry.pages) }
+        point = CGPoint(x: screen.x - reach.seen.minX, y: screen.y - reach.seen.minY + reach.offset + reach.inset)
+        let isOut = carry.isOn && place != nil && carry.outPlace.contains(screen)
+        if carry.isOut != isOut { carry.isOut = isOut }
         follow(screen)
         settle()
+    }
+
+    /// Nothing goes into itself, into a code project or where this account only looks.
+    private func close(to pages: [Page]) {
+        closedFor = Set(pages.map(\.uuid))
+        closed = Set(pages.flatMap { Array($0.subtreeIDs) })
+        for page in items where index[page].isProject || !PageRights(page).canEdit || (!index[page].isFolder && !PageRights(page).canMove) { closed.insert(page.uuid) }
+    }
+
+    /// Rested on a folder or a page, it opens with the hand still full, to go on inside.
+    private func openRested() async {
+        guard let id = resting, let page = PageRepository(context: modelContext).page(with: id) else { return }
+        let isFolder = index[page].isFolder
+        guard isFolder || page.takesThings else { return }
+        // A page gives time to leave something on it, which makes a folder with both.
+        try? await Task.sleep(for: .milliseconds(isFolder ? 900 : 1200))
+        guard !Task.isCancelled, resting == id, carry.isOn || carry.hasGuest, !carry.isLeaving else { return }
+        carry.isTravelling = true
+        carry.drop = nil
+        carry.isOut = false
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        if isFolder { appModel.openFolder(page) } else { appModel.open(page) }
     }
 
     private func step(_ step: Int) {
@@ -473,9 +426,7 @@ struct ShelfScroll<Content: View>: View {
         carry.isLeaving = false
         carry.drop = nil
         carry.isOut = false
-        // Nothing goes into itself, into a code project or where this account only looks.
-        closed = Set(pages.flatMap { Array($0.subtreeIDs) })
-        for page in items where index[page].isProject || !PageRights(page).canEdit || (!index[page].isFolder && !PageRights(page).canMove) { closed.insert(page.uuid) }
+        close(to: pages)
         isCarrying = true
         withAnimation(Theme.Motion.pop) { carry.pages = pages }
     }
@@ -484,6 +435,7 @@ struct ShelfScroll<Content: View>: View {
         guard !carry.isLeaving else { return }
         guard !carry.isOut else {
             if carry.drop != nil { carry.drop = nil }
+            resting = nil
             return
         }
         let spots = desk.map.spots.values.filter(\.takes).map { spot in
@@ -492,15 +444,24 @@ struct ShelfScroll<Content: View>: View {
         }
         let isFile = carry.pages.contains { $0.fileType != nil }
         var drop = ShelfDrop.resolve(x: point.x, y: point.y, spots: spots, carried: Set(carry.pages.map(\.uuid)), closed: closed,
-                                     holdsFolders: carry.pages.contains { index[$0].isFolder }, canPlace: canPlace)
-        if case .join = drop, isFile || isFixed { drop = nil }
+                                     holdsFolders: carry.pages.contains { index[$0].isFolder }, canPlace: canPlace && !carry.hasGuest)
+        // A favorite takes nothing itself, but it's a way in like the others.
+        let under = edge == 0 && drop == nil ? desk.map.item(at: point)?.page.uuid : nil
+        let opens = under.flatMap { id in closed.contains(id) || carry.pages.contains { $0.uuid == id } ? nil : id }
+        let rest: UUID? = switch drop {
+        case .into(let id), .join(let id): edge == 0 ? id : nil
+        default: opens
+        }
+        if resting != rest { resting = rest }
+        if case .join = drop, isFile || isFixed || carry.hasGuest { drop = nil }
         if carry.drop != drop { withAnimation(Theme.Motion.quick) { carry.drop = drop } }
     }
 
     private func letGo() {
         edge = 0
+        resting = nil
         isCarrying = false
-        let pages = carry.pages, drop = carry.drop, isOut = carry.isOut
+        let pages = carry.pages, drop = carry.drop, isOut = carry.isOut, wasBrought = carry.isTravelling
         let repository = PageRepository(context: modelContext)
         withAnimation(Theme.Motion.standard) { carry.isLeaving = true }
         Task {
@@ -513,7 +474,11 @@ struct ShelfScroll<Content: View>: View {
             desk.move(pages, to: place.parent, repository, appModel)
             return
         }
-        guard let drop else { return }
+        guard let drop else {
+            // Brought here and left on nothing in particular: it stays in this place.
+            if wasBrought { desk.move(pages, to: place, repository, appModel) }
+            return
+        }
         switch drop {
         case .into(let id):
             guard let folder = repository.page(with: id) else { return }
@@ -621,7 +586,7 @@ struct BusyOnShelf: ViewModifier {
 
 extension AppModel {
     /// Something is held or carried: what's under the finger isn't being tapped.
-    var handsFull: Bool { floating.shown != nil || carry.isOn || carry.isPinched || dayCarry.isOn }
+    var handsFull: Bool { floating.shown != nil || carry.isOn || carry.hasGuest || carry.isPinched || dayCarry.isOn }
 }
 
 /// A press that opens a menu, or turns into carrying. The system's own recognizer, on the whole

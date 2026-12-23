@@ -113,6 +113,16 @@ struct AgentDetailView: View {
             appModel.handedPages = []
             pages.forEach(mention)
         }
+        #if os(iOS)
+        .onChange(of: appModel.handedGuests.count, initial: true) {
+            guard appModel.openAgentID == id, !appModel.handedGuests.isEmpty else { return }
+            let words = tray.take(appModel.handedGuests)
+            appModel.handedGuests = []
+            if !words.isEmpty { draft = draft.isEmpty ? words : draft + " " + words }
+            isFocused = true
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { appModel.carry.threadPlace = $0 }
+        #endif
         .sheet(isPresented: $isPickingPage) { JotPagePicker(current: nil) { id in mention(id) } }
         .modifier(AttachmentPickers(tray: tray, isShowingAdd: $isShowingAdd, isPickingPage: $isPickingPage, isPickingPhotos: $isPickingPhotos, isImporting: $isImporting,
                                     onAdd: { isFocused = true }))
