@@ -569,14 +569,16 @@ private struct PermissionPanel: View {
                         .keyboardShortcut(.cancelAction)
                     // What takes something away says so in its answer, in the carmine.
                     RequestButton(permission.answer, kind: permission.takesAway ? .destructive : .primary) {
-                        onReply(.allow(always: false))
+                        onReply(.allow(always: permission.canCoverAll && permission.isWide == true))
                     }
                     .keyboardShortcut(.defaultAction)
                 }
                 // This kind of change goes through from now on, for the rest of the conversation.
-                if permission.canAlwaysAllow {
-                    Button { onReply(.allow(always: true)) } label: {
-                        Text("Always Allow")
+                if permission.canAlwaysAllow || (permission.canCoverAll && permission.list == nil) {
+                    // For what's done many times over: all of them with one yes, or only this one.
+                    let isAll = permission.canCoverAll && permission.isWide != true
+                    Button { onReply(.allow(always: permission.canAlwaysAllow || isAll)) } label: {
+                        Text(permission.canAlwaysAllow ? "Always Allow" : isAll ? "Yes to All, This Time" : "Only This One")
                             .font(.jfSecondary.weight(.medium))
                             .foregroundStyle(Theme.graphite)
                             .frame(maxWidth: .infinity, minHeight: 40)
@@ -1479,7 +1481,7 @@ extension AssistantPermissionRequest {
         case .publishPage: "Publish"
         case .webSignIn: "Sign In"
         case .webHandOver: "Done"
-        case .webAct: "Yes, do it"
+        case .webAct: canCoverAll && isWide == true ? "Yes to All" : "Yes, do it"
         default: "Allow"
         }
     }
@@ -1508,7 +1510,9 @@ extension AssistantPermissionRequest {
         case .deleteAgent: return String(localized: "Delete the agent “\(target)”")
         case .trashRows: return String(localized: "Move \(count) rows of “\(target)” to the Trash")
         case .useSite: return String(localized: "Use \(target)")
-        case .webAct: return String(localized: "Press “\(target)”")
+        case .webAct:
+            if let list, list.count > 1 { return kind == "delete" ? String(localized: "Delete \(list.count) things") : String(localized: "Press \(list.count) buttons") }
+            return String(localized: "Press “\(target.count > 60 ? target.prefix(58) + "…" : target)”")
         case .webSignIn: return String(localized: "Sign in to \(place)")
         case .webHandOver: return target
         case .openAddress: return String(localized: "Open an address of \(target)")
@@ -1530,7 +1534,12 @@ extension AssistantPermissionRequest {
             let what = String(localized: "To read, press and write there for you. What counts, it will ask each time.")
             return changes["others"].map { [what, String(localized: "It has also been on \($0).")] } ?? [what]
         case .webAct:
-            return [String(localized: "On \(place)")] + changes.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
+            var lines = [String(localized: "On \(place)")] + changes.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
+            if let list, Set(list).count > 1 {
+                lines += list.prefix(4).map { "· " + ($0.count > 44 ? $0.prefix(42) + "…" : $0) }
+                if list.count > 4 { lines.append(String(localized: "and \(list.count - 4) more")) }
+            }
+            return lines
         case .webSignIn: return [String(localized: "As \(target). Your password goes straight to the page: Jot doesn't see it.")]
         case .webHandOver: return [String(localized: "It's your turn. Say when you're done and Jot goes on.")]
         case .openAddress: return [changes["address"] ?? "", String(localized: "It says something to the site, not only where to go.")]

@@ -23108,6 +23108,96 @@
           }
         }
       }
+    },
+    "Yes to All, This Time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sí a todos, por esta vez"
+          }
+        }
+      }
+    },
+    "Only This One": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo este"
+          }
+        }
+      }
+    },
+    "Yes to All": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sí a todos"
+          }
+        }
+      }
+    },
+    "Delete %lld things": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar %lld cosas"
+          }
+        }
+      }
+    },
+    "Press %lld buttons": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsar %lld botones"
+          }
+        }
+      }
+    },
+    "and %lld more": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "y %lld más"
+          }
+        }
+      }
+    },
+    "Doing %lld at once on %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haciendo %lld de una vez en %@"
+          }
+        }
+      }
+    },
+    "%lld times": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld veces"
+          }
+        }
+      }
+    },
+    "Opens the page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre la página"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -1324,6 +1324,17 @@ final class AssistantModel {
         func holdForPerson(_ turn: PendingTurn) {
             pending = turn
             let request = turn.request
+            #if DEBUG
+            // `-autoYes`: the person says yes to everything, to see a long job go by.
+            if JotScript.isOn, ProcessInfo.processInfo.arguments.contains("-autoYes") {
+                Task {
+                    try? await Task.sleep(for: .milliseconds(1200))
+                    if ProcessInfo.processInfo.arguments.contains("-smallBrowser") { JotBrowser.shared.show(.small); stage?.app?.openJot() }
+                    let isWide = if case .permission(let permission) = request { permission.canCoverAll && permission.isWide == true } else { false }
+                    respond(.allow(always: isWide), openPageID: openPageID, context: context)
+                }
+            }
+            #endif
             let text = spoken
             finish { message in
                 message.text = text
@@ -1343,6 +1354,7 @@ final class AssistantModel {
             var resumed = false
             switch start {
             case .question(let text):
+                JotBrowser.shared.newRequest()
                 history = JotRoom.settled(history)
                 if room == nil, ConversationBrief.size(of: history) > ConversationBrief.foldAt {
                     await fold(client: client)

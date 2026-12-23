@@ -163,7 +163,10 @@ public enum BrowserRules {
         case nothing
         /// Using a site: asked once for each.
         case site
-        /// Something that counts outside the app: buying, sending, publishing, deleting, agreeing.
+        /// Something that's done many times over and that one yes can settle for the whole request:
+        /// deleting, unfollowing… Its kind.
+        case once(String)
+        /// Something that binds the person or speaks for them: buying, sending, publishing, agreeing.
         /// Asked every time, with what it is.
         case each
         /// Only the person does it.
@@ -174,10 +177,27 @@ public enum BrowserRules {
     /// Jot would ask it for their notes, and that's how they'd go out.
     public static let longest = 160
 
-    /// Whether the page is where one pays or moves money: any button there may be the one.
+    /// Whether the page is where one pays, moves money or calls something off: any button there may
+    /// be the one.
     public static func isTill(_ url: URL?) -> Bool {
         guard let url else { return false }
-        return says(fold(url.path()), ["checkout", "payment", "payments", "pay", "pago", "pagos", "pagar", "billing", "order", "orders", "pedido", "comprar", "compra", "caja", "transfer", "transfers", "transferencia", "transferencias", "bizum", "send money", "wallet", "withdraw"])
+        let path = fold(url.path()).replacing(["order history", "order details", "order detail"])
+        return says(path, ["checkout", "payment", "payments", "pay", "buy", "spc", "pago", "pagos", "pagar", "billing", "order", "pedido", "comprar", "compra", "caja", "transfer", "transfers", "transferencia",
+                           "transferencias", "bizum", "send money", "wallet", "withdraw", "cancel", "cancelar", "cancellation", "cancelacion", "baja", "deactivate"])
+    }
+
+    /// Whether it's a shop's cart: taking things out of it undoes nothing that can't be put back.
+    /// Only by the end of its address, or by its host: "github.com/ana/cart/issues" isn't one.
+    public static func isCart(_ url: URL?) -> Bool {
+        guard let url, let host = url.host()?.lowercased() else { return false }
+        let carts: Set<String> = ["cart", "basket", "bag", "carrito", "cesta", "carro", "shoppingcart", "shopping-cart", "shopping_cart", "shopping-bag"]
+        if let first = host.split(separator: ".").first, carts.contains(String(first)) { return true }
+        // Amazon's, on a phone.
+        if host.split(separator: ".").contains("amazon"), url.path().hasPrefix("/gp/aw/c"), url.path().split(separator: "/").count == 3 { return true }
+        let pieces = url.path().lowercased().split(separator: "/").map { $0.split(separator: ".").first.map(String.init) ?? "" }
+        guard let last = pieces.last else { return false }
+        if carts.contains(last) { return pieces.count <= 3 }
+        return pieces.count >= 2 && pieces.count <= 4 && carts.contains(pieces[pieces.count - 2]) && ["view", "index", "items", "v2", "show", "home"].contains(last)
     }
 
     /// What an act on something needs before it's done.
@@ -185,21 +205,30 @@ public enum BrowserRules {
     ///   - page: where it is.
     ///   - length: how much is written, when it writes.
     public static func need(_ act: Act, on element: BrowserElement, page: URL? = nil, length: Int = 0) -> Need {
+        if let secret = element.secret { return .person(secret) }
+        let form = element.form, hasSecret = form?.hasPassword == true || form?.hasCard == true
         if case .write(let sends) = act {
-            if let secret = element.secret { return .person(secret) }
-            return length > longest || (sends && (sendsSomething(element) || (isTill(page) && element.form?.isSearch != true))) ? .each : .site
+            if length > longest { return .each }
+            guard sends, form?.isSearch != true, hasSecret || !(element.type == "search" || looksUp(element.name)) else { return .site }
+            return sendsSomething(element) || isTill(page) ? .each : .site
         }
-        if act == .press, element.role == .button, isTill(page), !refuses(element.name) { return .each }
-        if act == .choose {
-            if let secret = element.secret { return .person(secret) }
-            return element.role == .check && counts(element.name) ? .each : .site
+        if act == .choose || element.role == .check {
+            // The name of a box can be anything (a product, a message): only what agrees to something counts.
+            return element.role == .check && says(fold(element.name), agreeing) ? .each : .site
         }
-        if element.role == .field, let secret = element.secret { return .person(secret) }
-        let name = element.name
-        if counts(name), !refuses(name) { return .each }
-        if element.role == .link, !element.sends { return .nothing }
-        if element.sends, sendsSomething(element) { return .each }
-        return .site
+        let name = element.name, isLink = element.role == .link && !element.sends
+        // A headline that says "compra" or "order" is still only somewhere to go.
+        if isLink, !isCommand(name) { return .nothing }
+        if isCart(page), takesOut(name) { return .site }
+        switch weight(name) {
+        case .binds: return .each
+        case .repeats(let kind): return form?.isSearch == true ? .site : .once(kind)
+        case .light:
+            if isLink { return .nothing }
+            if refuses(name) || leadsOn(name) { return .site }
+            if isTill(page) { return .each }
+            return element.sends && sendsSomething(element) && !isCart(page) && (hasSecret || !looksUp(name)) ? .each : .site
+        }
     }
 
     /// Sending this form tells the site something, rather than looking for something in it.
@@ -209,28 +238,139 @@ public enum BrowserRules {
         return form.hasPassword || form.hasCard || form.fields > 1
     }
 
-    /// Words of what can't be taken back by going to the page before, or that says yes in the
-    /// person's name.
-    static let counting = [
-        "buy", "pay", "purchase", "order", "subscribe", "confirm", "send", "submit", "post", "publish", "tweet", "delete", "remove", "erase",
+    // MARK: What a button says
+
+    enum Weight: Equatable {
+        case light
+        /// Can be done and settled many at a time.
+        case repeats(String)
+        case binds
+    }
+
+    /// What a button's name means. In a long one only its first words are its own: the rest is what
+    /// it's about ("Eliminar Harry Potter y la Orden del Fénix").
+    static func weight(_ name: String) -> Weight {
+        let words = window(name)
+        if refuses(name) { return .light }
+        if says(words, binding) { return .binds }
+        guard let kind = repeated.first(where: { says(words, $0.words) })?.kind else { return .light }
+        return says(words, sweeping + standing) ? .binds : .repeats(kind)
+    }
+
+    /// The kind of what's done many times over that a button does, if it's one.
+    public static func kind(of name: String, page: URL? = nil) -> String? {
+        if isCart(page), takesOut(name) { return "delete" }
+        if case .repeats(let kind) = weight(name) { return kind }
+        return nil
+    }
+
+    private static func window(_ name: String) -> String {
+        let words = fold(name).split(separator: " ")
+        return words.prefix(words.count > 6 ? 4 : 6).joined(separator: " ")
+    }
+
+    /// A link that does something, and not a title with one of those words in it.
+    private static func isCommand(_ name: String) -> Bool {
+        let words = fold(name)
+        return words.split(separator: " ").count <= 4 && (binding + repeated.flatMap(\.words)).contains { words == $0 || words.hasPrefix($0 + " ") }
+    }
+
+    /// "Eliminar" and what follows, in a cart. Not the account, though it were said there.
+    private static func takesOut(_ name: String) -> Bool {
+        let words = fold(name).split(separator: " ").map(String.init)
+        guard let first = words.first, repeated[0].words.contains(first) else { return false }
+        return !says(words.prefix(4).joined(separator: " "), standing)
+    }
+
+    /// Words that bind the person, cost them money or are said to others in their name.
+    static let binding = [
+        "buy", "pay", "purchase", "order", "subscribe", "confirm", "send", "submit", "post", "publish", "tweet",
         "transfer", "withdraw", "deposit", "book", "reserve", "sign up", "register", "create account", "create an account", "accept", "agree", "i agree", "authorize", "authorise", "allow",
-        "approve", "grant", "donate", "bid", "sell", "apply", "unsubscribe", "log out", "sign out", "logout", "cancel", "deactivate", "sign", "invite", "share", "comment", "reply", "follow", "like",
-        "start trial", "free trial", "place order", "checkout and pay", "save changes", "update password", "change password", "install", "download",
-        "comprar", "compra", "pagar", "pedir", "realizar pedido", "confirmar", "confirmo", "enviar", "envia", "publicar", "eliminar", "borrar", "quitar", "transferir", "retirar", "ingresar dinero", "reservar", "suscribirse", "suscribirme", "suscribir",
-        "registrarse", "registrarme", "registrar", "crear cuenta", "crear una cuenta", "aceptar", "acepto", "aceptar todo", "de acuerdo", "autorizar", "permitir", "aprobar", "conceder", "donar", "pujar", "vender", "solicitar", "darse de baja", "darme de baja",
-        "cerrar sesion", "cancelar", "desactivar", "firmar", "contratar", "invitar", "compartir", "comentar", "responder", "seguir", "me gusta", "prueba gratis", "guardar cambios", "cambiar contrasena", "instalar", "descargar", "finalizar compra", "tramitar pedido",
-    ]
-    /// Said on what turns something down (cookies, above all) or only leads on: free to press.
-    static let refusing = [
-        "reject", "decline", "refuse", "deny", "only necessary", "necessary only", "essential only", "no thanks", "not now", "dismiss", "add to cart", "add to basket", "view order", "track order", "sort", "filter",
-        "rechazar", "rechazo", "denegar", "solo necesarias", "solo las necesarias", "solo esenciales", "no gracias", "ahora no", "cerrar", "anadir al carrito", "anadir a la cesta", "agregar al carrito", "ver pedido", "seguir comprando", "seguir navegando", "seguir leyendo", "ordenar", "filtrar",
+        "approve", "grant", "donate", "bid", "sell", "apply now", "deactivate", "sign", "invite", "comment", "reply",
+        "start trial", "free trial", "place order", "checkout and pay", "update password", "change password", "share now",
+        "cancel subscription", "cancel membership", "cancel plan", "cancel order", "cancel booking", "cancel reservation", "cancel account", "cancel my",
+        "comprar", "compra", "pagar", "pedir", "realizar pedido", "confirmar", "confirmo", "enviar", "envia", "publicar", "transferir", "retirar", "ingresar dinero", "reservar", "suscribirse", "suscribirme", "suscribir",
+        "registrarse", "registrarme", "registrar", "crear cuenta", "crear una cuenta", "aceptar", "acepto", "aceptar todo", "de acuerdo", "autorizar", "permitir", "aprobar", "conceder", "donar", "pujar", "vender", "solicitar",
+        "desactivar", "firmar", "contratar", "invitar", "comentar", "responder", "prueba gratis", "cambiar contrasena", "finalizar compra", "tramitar pedido", "compartir ahora",
+        "cancelar suscripcion", "cancelar la suscripcion", "cancelar membresia", "cancelar plan", "cancelar pedido", "cancelar el pedido", "cancelar reserva", "cancelar la reserva", "cancelar cita", "cancelar cuenta", "cancelar mi",
     ]
 
-    public static func counts(_ name: String) -> Bool { says(fold(name), counting) }
+    /// What's done to many things in a row, by kind: one yes is enough for a request. Deleting, first.
+    static let repeated: [(kind: String, words: [String])] = [
+        ("delete", ["delete", "remove", "erase", "discard", "clear", "empty", "trash", "move to trash", "eliminar", "elimina", "borrar", "borra", "quitar", "quita", "vaciar", "descartar", "suprimir", "mover a la papelera", "enviar a la papelera"]),
+        ("unsubscribe", ["unsubscribe", "darse de baja", "darme de baja", "cancelar boletin"]),
+        ("follow", ["follow", "unfollow", "like", "unlike", "seguir", "dejar de seguir", "me gusta"]),
+        ("leave", ["log out", "sign out", "logout", "cerrar sesion"]),
+        ("save", ["save changes", "guardar cambios"]),
+    ]
+
+    /// Everything at once, or for good: never settled by a yes to one of many.
+    static let sweeping = ["all", "every", "everything", "todo", "todos", "todas", "toda", "permanently", "permanent", "forever", "permanentemente", "definitivamente", "para siempre"]
+    /// What isn't one thing among many, but the place where they all are.
+    static let standing = ["account", "profile", "repository", "organization", "organisation", "workspace", "database", "domain", "website", "cuenta", "perfil", "repositorio", "organizacion", "espacio de trabajo", "base de datos", "dominio", "sitio web"]
+
+    /// Agreeing to something by ticking it.
+    static let agreeing = ["accept", "agree", "consent", "authorize", "subscribe", "sign me up", "acepto", "aceptar", "consiento", "autorizo", "autorizar", "suscribirme", "de acuerdo", "quiero recibir", "deseo recibir"]
+
+    /// Said on what turns something down (cookies, above all) or only leads on: free to press.
+    static let refusing = [
+        "reject", "decline", "refuse", "deny", "only necessary", "necessary only", "essential only", "no thanks", "not now", "dismiss", "add to cart", "add to basket", "add to bag", "view order", "track order", "order history", "sort", "filter",
+        "deliver to this address", "ship to this address", "sign in", "log in",
+        "rechazar", "rechazo", "denegar", "solo necesarias", "solo las necesarias", "solo esenciales", "no gracias", "ahora no", "cerrar", "anadir al carrito", "anadir a la cesta", "agregar al carrito", "ver pedido", "ordenar por", "seguir comprando", "seguir navegando", "seguir leyendo", "ordenar", "filtrar",
+        "enviar a esta direccion", "entregar en esta direccion", "comprar mas", "ver compra",
+    ]
+
+    /// How a button starts that only opens or goes back over something, in the middle of paying too.
+    static let leading = [
+        "change", "edit", "modify", "back", "go back", "view", "show", "see", "details", "select", "choose", "close", "more", "cancel", "add a", "add new", "use this address", "use this payment method", "track", "apply",
+        "cambiar", "editar", "modificar", "volver", "atras", "ver", "mostrar", "detalles", "seleccionar", "elegir", "mas", "cancelar", "anadir una", "anadir un", "agregar una", "agregar un", "usar esta direccion", "usar este metodo de pago", "rastrear", "aplicar",
+    ]
+
+    /// Said on what looks for something with what's been filled in.
+    static let lookingUp = ["search", "find", "filter", "show results", "see results", "check availability", "see prices", "calculate", "buscar", "busca", "encontrar", "filtrar", "ver resultados", "mostrar resultados", "ver disponibilidad", "consultar disponibilidad", "ver precios", "calcular"]
+
+    public static func counts(_ name: String) -> Bool { weight(name) != .light }
+
     static func refuses(_ name: String) -> Bool {
-        let name = fold(name)
+        let name = window(name), all = binding + repeated.flatMap(\.words)
         // "Cerrar sesión" isn't "cerrar", and "aceptar o rechazar" says both: what counts wins.
-        return says(name, refusing) && !says(name, counting.filter { $0.contains(" ") }) && !says(name.replacing(refusing), counting)
+        return says(name, refusing) && !says(name.replacing(refusing), all) && !says(name, all.filter { phrase in phrase.contains(" ") && !refusing.contains { $0.hasPrefix(phrase) } })
+    }
+
+    private static func leadsOn(_ name: String) -> Bool {
+        let name = fold(name)
+        return leading.contains { name == $0 || name.hasPrefix($0 + " ") }
+    }
+
+    private static func looksUp(_ name: String) -> Bool { says(window(name), lookingUp) }
+
+    // MARK: "Are you sure?"
+
+    /// Whether what a page asks after a button is only whether that button was meant: "¿Eliminar este
+    /// producto?" after "Eliminar". Anything more in it (everything, the account, money) is for the
+    /// person to answer.
+    public static func settles(_ question: String, _ kind: String) -> Bool {
+        let words = fold(question)
+        guard !words.isEmpty, words.count < 400, let stems = asking[kind], words.split(separator: " ").contains(where: { word in stems.contains { word.hasPrefix($0) } }) else { return false }
+        return !says(words, sweeping + standing) && !words.split(separator: " ").contains { word in costing.contains { word.hasPrefix($0) } }
+    }
+
+    /// Whether it's the button that says yes to that question.
+    public static func confirms(_ name: String) -> Bool {
+        ["confirm", "confirmar", "yes", "si", "ok", "okay", "accept", "aceptar", "continue", "continuar", "de acuerdo"].contains(fold(name))
+    }
+
+    private static let asking = [
+        "delete": ["delet", "remov", "eras", "discard", "clear", "empty", "elimin", "borrar", "quit", "vaci", "descart"],
+        "unsubscribe": ["unsubscri", "baja", "boletin"], "follow": ["follow", "unfollow", "segui"], "leave": ["log", "sign", "sesion"], "save": ["save", "guard", "cambios"],
+    ]
+    private static let costing = ["pay", "buy", "purchas", "charg", "order", "send", "publish", "transfer", "pag", "compr", "cobr", "pedido", "envi", "public", "cargo", "reembols", "refund", "subscri", "suscri"]
+
+    // MARK: What the person said
+
+    /// They asked for all of something: the yes they give is for all of it.
+    public static func wantsAll(_ words: String) -> Bool {
+        says(fold(words), ["all", "every", "everything", "empty", "clear", "todo", "todos", "toda", "todas", "entero", "entera", "enteros", "enteras", "vacia", "vaciar", "vaciame", "limpia", "limpiar", "limpiame"])
     }
 
     /// Whether the person named this site themselves: "entra en github" names github.com.
@@ -240,18 +380,57 @@ public enum BrowserRules {
         if said.contains(" " + fold(site) + " ") { return true }
         // By its name alone only the ones everybody means by it: anyone can own "notas.xyz", and
         // "notas" is a word of any request.
-        let pieces = site.split(separator: ".").map(String.init)
-        guard let name = pieces.first(where: { known[$0] != nil }), known[name]!.contains(site) else { return false }
-        return said.contains(" " + name + " ")
+        return known.contains { $0.value.contains(site) && said.contains(" " + $0.key + " ") }
     }
 
     /// Sites called by their name, and the addresses that are really theirs.
     static let known: [String: Set<String>] = [
         "github": ["github.com"], "wikipedia": ["wikipedia.org", "es.wikipedia.org", "en.wikipedia.org", "es.m.wikipedia.org", "en.m.wikipedia.org"],
-        "youtube": ["youtube.com", "m.youtube.com"], "amazon": ["amazon.com", "amazon.es", "amazon.com.mx"], "google": ["google.com"], "reddit": ["reddit.com"],
-        "linkedin": ["linkedin.com"], "instagram": ["instagram.com"], "facebook": ["facebook.com", "m.facebook.com"], "netflix": ["netflix.com"], "spotify": ["spotify.com", "open.spotify.com"],
-        "ebay": ["ebay.com", "ebay.es"], "airbnb": ["airbnb.com", "airbnb.es"], "duckduckgo": ["duckduckgo.com"], "notion": ["notion.so", "notion.com"],
+        "youtube": ["youtube.com", "m.youtube.com"], "google": ["google.com"], "gmail": ["mail.google.com"], "outlook": ["outlook.live.com", "outlook.office.com"], "reddit": ["reddit.com"],
+        "amazon": ["amazon.com", "amazon.es", "amazon.com.mx", "amazon.com.br", "amazon.co.uk", "amazon.de", "amazon.fr", "amazon.it", "amazon.ca", "amazon.co.jp", "amazon.in", "amazon.com.au"],
+        "linkedin": ["linkedin.com"], "instagram": ["instagram.com"], "facebook": ["facebook.com", "m.facebook.com"], "twitter": ["x.com", "twitter.com"], "tiktok": ["tiktok.com"], "whatsapp": ["web.whatsapp.com"],
+        "netflix": ["netflix.com"], "spotify": ["spotify.com", "open.spotify.com"], "ebay": ["ebay.com", "ebay.es", "cart.ebay.com", "cart.payments.ebay.com"], "walmart": ["walmart.com"], "costco": ["costco.com"],
+        "mercadolibre": mercado, "mercado libre": mercado, "aliexpress": ["aliexpress.com", "es.aliexpress.com", "m.aliexpress.com"], "temu": ["temu.com"], "shein": ["shein.com", "us.shein.com", "es.shein.com", "m.shein.com"],
+        "airbnb": ["airbnb.com", "airbnb.es"], "duckduckgo": ["duckduckgo.com"], "notion": ["notion.so", "notion.com"],
     ]
+    private static let mercado: Set<String> = ["mercadolibre.com", "mercadolibre.com.mx", "mercadolibre.com.ar", "mercadolibre.com.co", "mercadolibre.cl"]
+
+    /// A name as it's read: some shops write "loci&oacute;n" in the names they give their buttons.
+    public static func plain(_ text: String) -> String {
+        guard text.contains("&") else { return text }
+        var result = "", rest = Substring(text)
+        while let at = rest.firstIndex(of: "&") {
+            result += rest[..<at]
+            rest = rest[at...]
+            let body = rest.dropFirst().prefix { $0.isLetter || $0.isNumber || $0 == "#" }
+            let end = rest.index(after: rest.startIndex) ..< rest.endIndex
+            let after = rest[end].dropFirst(body.count)
+            if after.first == ";", let letter = entity(String(body)) {
+                result += letter
+                rest = after.dropFirst()
+            } else if after.first == "…", !body.isEmpty {
+                // Cut in the middle of one.
+                rest = after
+            } else {
+                result += "&"
+                rest = rest.dropFirst()
+            }
+        }
+        return result + rest
+    }
+
+    private static func entity(_ name: String) -> String? {
+        if name.hasPrefix("#") {
+            let digits = name.dropFirst()
+            let code = digits.lowercased().hasPrefix("x") ? UInt32(digits.dropFirst(), radix: 16) : UInt32(digits)
+            return code.flatMap(Unicode.Scalar.init).map { String(Character($0)) }
+        }
+        if let known = ["amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " ", "iexcl": "¡", "iquest": "¿", "ordf": "ª", "ordm": "º", "deg": "°", "euro": "€", "pound": "£", "copy": "©", "reg": "®", "trade": "™",
+                         "ndash": "–", "mdash": "—", "hellip": "…", "laquo": "«", "raquo": "»", "ldquo": "“", "rdquo": "”", "lsquo": "‘", "rsquo": "’", "times": "×", "middot": "·", "bull": "•", "szlig": "ß", "frac12": "½", "frac14": "¼"][name] { return known }
+        // "oacute", "Ntilde", "uuml": a letter and its mark.
+        guard let letter = name.first, letter.isASCII, letter.isLetter, let mark = ["acute": "\u{301}", "grave": "\u{300}", "circ": "\u{302}", "tilde": "\u{303}", "uml": "\u{308}", "cedil": "\u{327}", "ring": "\u{30A}"][String(name.dropFirst())] else { return nil }
+        return (String(letter) + mark).precomposedStringWithCanonicalMapping
+    }
 
     static func fold(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
@@ -300,6 +479,19 @@ public struct BrowserPage: Codable, Hashable, Sendable {
 
     public var elements: [BrowserElement] { items.compactMap { if case .element(let element) = $0 { element } else { nil } } }
     public func element(_ ref: Int) -> BrowserElement? { elements.first { $0.ref == ref } }
+
+    /// The line the page's script puts between what covers a page and the page.
+    static let behind = "(Behind that:)"
+    /// What the dialog over the page says, without its buttons.
+    public var cover: String {
+        guard isCovered else { return "" }
+        return items.prefix { $0 != .text(Self.behind) }.compactMap { item in
+            switch item {
+            case .heading(let text), .text(let text): text
+            case .element: nil
+            }
+        }.joined(separator: " ")
+    }
 
     /// How much of a page is told at once.
     public static let partLength = 5_000

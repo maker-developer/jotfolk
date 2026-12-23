@@ -63,6 +63,13 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
     /// For `updateTask`: what changes, by name (`done`, `text`, `due`, `reminder`, `minutes`,
     /// `repeat`, `alarm`), with the new value in its stored form; an empty value clears it.
     public var changes: [String: String]
+    /// For `webAct`: the kind of thing it is when it's one of many (`BrowserRules.repeated`), so one yes
+    /// can be for all of them in this request.
+    public var kind: String?
+    /// They asked for all of it, so the yes that's offered first is for all.
+    public var isWide: Bool?
+    /// For `webAct`: the names of the buttons, when they're several.
+    public var list: [String]?
 
     public init(tool: String, action: Action, target: String, place: String = "", count: Int = 0, changes: [String: String] = [:]) {
         self.tool = tool
@@ -76,6 +83,8 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
     /// True when the person may let this kind of action through for the rest of the
     /// conversation. Moving pages to the Trash always asks.
     public var canAlwaysAllow: Bool { ![.trashPage, .trashRows, .publishPage, .unpublishPage, .addComment, .deleteAgent, .webAct, .webSignIn, .webHandOver, .openAddress].contains(action) }
+    /// True when one yes can be for all of these in this request.
+    public var canCoverAll: Bool { action == .webAct && kind != nil }
 }
 
 /// When Jot must ask first. Reading, asking and creating new things don't ask (everything Jot

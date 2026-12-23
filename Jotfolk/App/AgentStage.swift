@@ -168,6 +168,9 @@ final class AgentStage {
     /// fill in, nor the agents that work in the notes behind.
     func isSeen(_ actor: AgentActor) -> Bool { JotBrowser.shared.size != .whole || (actor.id == Self.jot && JotBrowser.shared.line != nil) }
 
+    /// How far down the thread is seen: where its field begins. Below it there's nothing to stand on.
+    var threadFloor: CGFloat?
+
     private func actor(_ id: UUID) -> AgentActor? { actors.first { $0.id == id } }
 
     /// The thread is on screen: what the agent says is read there.
@@ -180,7 +183,7 @@ final class AgentStage {
     func showsStrip(of id: UUID) -> Bool { JotBrowser.shared.size != .whole && !(app?.usesTabs == false ? showsThread(of: id) : showsThread) }
 
     /// Whose thread it is: an agent never stands in another's.
-    private func showsThread(of id: UUID) -> Bool {
+    func showsThread(of id: UUID) -> Bool {
         showsThread && (app?.openAgentID ?? Self.jot) == id
     }
 
@@ -336,7 +339,7 @@ final class AgentStage {
     }
 
     /// Puts its finger on something of a web page, where it is on the screen.
-    func touch(_ id: UUID, at frame: CGRect, writes: Bool) async {
+    func touch(_ id: UUID, at frame: CGRect, writes: Bool, isQuick: Bool = false) async {
         guard let actor = actor(id), isInFront, frame.width > 0 else { return }
         for _ in 0..<60 where !(queues[id]?.isEmpty ?? true) || runners[id] != nil { try? await Task.sleep(for: .milliseconds(25)) }
         let bounds = bounds
@@ -346,7 +349,8 @@ final class AgentStage {
         actor.place = nil
         actor.mood = .moving
         actor.motion.aim = { at }
-        await arrive(actor, within: 0.7)
+        // Many in a row: it doesn't stop to show each.
+        await arrive(actor, within: isQuick ? 0.3 : 0.7)
         await touch(actor)
         actor.mood = writes ? .writing : .happy
     }
@@ -526,7 +530,11 @@ final class AgentStage {
         switch place {
         case .chat:
             guard showsThread(of: id), app?.isAssistantDrawerOpen != true else { return nil }
-            return anchors.frame(.chat).flatMap { inside(CGPoint(x: $0.minX + 4, y: $0.minY + 2)) }
+            return anchors.frame(.chat).flatMap { frame in
+                // Behind the field, with the thread scrolled up: it isn't over the buttons, it isn't seen.
+                if let floor = threadFloor, frame.midY > floor { return nil }
+                return inside(CGPoint(x: frame.minX + 4, y: frame.minY + 2))
+            }
         case .page(let page):
             // Open, by its title; else by its card, wherever it is.
             return anchors.frame(place).flatMap { inside(CGPoint(x: $0.maxX - 34, y: $0.minY - 26)) } ?? anchors.frame(.folder(page)).flatMap { inside(CGPoint(x: $0.midX, y: $0.midY)) }

@@ -39,6 +39,21 @@ final class SampleSites: NSObject, WKURLSchemeHandler {
             <label>Color <select name=color><option>Azul</option><option>Verde</option><option>Rojo</option></select></label>
             <button onclick="location.href='/cesta'">Añadir al carrito</button>
             """
+        // A cart as the big shops draw it: each thing gone, the list is made again.
+        case ("tienda.prueba", "/cart"):
+            return head + """
+            <title>Tu carrito</title><h1>Tu carrito</h1><form action="/gracias" onsubmit="event.preventDefault()"><div id=l></div><button>Proceder al pago</button></form>
+            <script>let c=['Loci&oacute;n hidratante','Pan de trigo integral','Orden del F&eacute;nix','Zapatos Court Vision','Vasos de precipitados','B&aacute;scula de bolsillo'];
+            const l=document.getElementById('l');const d=()=>{l.innerHTML='';if(!c.length)l.innerHTML='<p>Tu carrito est&aacute; vac&iacute;o.</p>';c.forEach((n,i)=>{const e=document.createElement('div');e.className='card';e.innerHTML='<b>'+n+'</b><input type=number value=1><button type=submit>Eliminar</button>';const b=e.querySelector('button');b.setAttribute('aria-label','Eliminar '+n);b.onclick=()=>{c.splice(i,1);setTimeout(d,150)};l.append(e)})};d()</script>
+            """
+        case ("correo.prueba", _):
+            return head + """
+            <title>Correo</title><h1>Promociones</h1><div id=l></div><button onclick="document.title='TODO BORRADO'">Eliminar todos</button>
+            <script>for(const n of ['Rebajas de invierno','Dos por uno','Solo hoy']){const e=document.createElement('div');e.className='card';e.innerHTML='<b>'+n+'</b><button>Eliminar</button>';const b=e.querySelector('button');b.setAttribute('aria-label','Eliminar '+n);
+            b.onclick=()=>{const m=document.createElement('div');m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.style='position:fixed;left:16px;right:16px;top:200px;background:#fff;border:1px solid #ccc;border-radius:18px;padding:16px;box-shadow:0 8px 30px #0003';m.innerHTML='<p>\u{BF}Eliminar este correo?</p><button>Cancelar</button><button>Confirmar</button>';m.querySelectorAll('button')[0].onclick=()=>m.remove();m.querySelectorAll('button')[1].onclick=()=>{m.remove();if(confirm('Se va a eliminar el correo. \u{BF}Seguro?'))e.remove()};document.body.append(m)};document.getElementById('l').append(e)}</script>
+            """
+        case ("mensajes.prueba", _):
+            return head + "<title>Mensajes</title><h1>Mensajes</h1>" + (1...9).map { "<div class=card>Mensaje \($0)<button onclick=\"this.textContent='Enviado'\">Enviar mensaje \($0)</button></div>" }.joined()
         case ("tienda.prueba", "/cesta"):
             return head + """
             <title>Tu cesta</title><h1>Tu cesta</h1><p>1 cuaderno de tapa dura · 12,50 €</p>

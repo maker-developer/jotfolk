@@ -69,6 +69,8 @@ struct AssistantPanel: View {
     /// The keyboard closed in this drag: the rest of it doesn't also pull the panel shut.
     @State private var didSwipeKeyboardAway = false
     @State private var isAtBottom = true
+    /// Within a couple of lines of the end.
+    @State private var isPersonNear = true
     @State private var sendCount = 0
     private var assistant: AssistantModel { appModel.assistant }
 
@@ -129,8 +131,12 @@ struct AssistantPanel: View {
                         }
                     }
                 } else {
-                    ForEach(assistant.messages) { message in
-                        turn(message)
+                    ForEach(ThreadRow.rows(assistant.messages)) { row in
+                        if row.messages.count > 1 {
+                            SettledRow(messages: row.messages).transition(.opacity)
+                        } else {
+                            turn(row.messages[0])
+                        }
                     }
                     if let queued = assistant.queued {
                         QueuedBubble(text: queued.text, isHeld: !assistant.isThinking && assistant.openRequest == nil, onEdit: editQueued,
@@ -221,6 +227,8 @@ struct AssistantPanel: View {
         .onScrollPhaseChange { oldPhase, newPhase in
             isPersonScrolling = Self.isPersonScrolling(newPhase)
             isScrollMoving = newPhase != .idle
+            // Let go a line or two from the end: it's the end they wanted.
+            if newPhase == .idle, isPersonNear, !isFollowing, assistant.isThinking { followLatest() }
             if !isPersonScrolling {
                 if keyboardSwipeStart != nil { keyboardSwipeStart = nil }
                 if didSwipeKeyboardAway { didSwipeKeyboardAway = false }
@@ -248,6 +256,9 @@ struct AssistantPanel: View {
                 didSwipeKeyboardAway = true
             }
         }
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            Self.distanceFromBottom(geometry) <= 130
+        } action: { _, isNear in isPersonNear = isNear }
         .onScrollGeometryChange(for: Bool.self) { geometry in
             Self.distanceFromBottom(geometry) <= 24
         } action: { _, atBottom in
@@ -578,6 +589,17 @@ struct AssistantPanel: View {
         .padding(.horizontal, style == .screen ? Self.screenInset : Theme.Space.m)
         .padding(.top, Theme.Space.s)
         .padding(.bottom, style == .screen ? Theme.Space.s : Theme.Space.m)
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { appModel.stage.threadFloor = $0 }
+        // The words end above the field: nothing half shows behind it, nor behind the tabs.
+        .background {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom).frame(height: 30)
+                Theme.page
+            }
+            .padding(.top, -16)
+            .ignoresSafeArea(edges: .bottom)
+            .allowsHitTesting(false)
+        }
     }
 
     private var glassBar: some View {
@@ -592,6 +614,13 @@ struct AssistantPanel: View {
                         .combined(with: .scale(scale: 0.94, anchor: .bottom))
                         .combined(with: .offset(y: 16)).jfMotion())
             }
+            #if os(iOS)
+            // The web page it's on, small, has its place here and not over the words.
+            if JotBrowser.shared.size == .small {
+                BrowserDock(browser: .shared)
+                    .transition(AnyTransition.opacity.combined(with: .offset(y: 16)).jfMotion())
+            }
+            #endif
             // Options bring their own line to write something else, like a good assistant's: the
             // field steps aside meanwhile.
             if !isAskingChoice {
@@ -600,6 +629,18 @@ struct AssistantPanel: View {
             }
         }
         .animation(Theme.Motion.standard, value: assistant.openRequest)
+        #if os(iOS)
+        .animation(Theme.Motion.standard, value: JotBrowser.shared.size)
+        #endif
+    }
+
+    /// The web page it's on has its place by the field, and says what's being done there.
+    private var hasDock: Bool {
+        #if os(iOS)
+        JotBrowser.shared.size == .small
+        #else
+        false
+        #endif
     }
 
     private var isAskingChoice: Bool {
@@ -959,11 +1000,17 @@ struct AssistantPanel: View {
 
     /// The system's glass button at its own size, like the bars' buttons: nothing drawn by hand.
     private var jumpToLatestButton: some View {
-        Button(action: followLatest) {
-            ChatSymbol("arrow.down", size: GlyphStroke.controlSize)
+        // Still working, it says what it's on: that line is down there, out of sight.
+        let doing = assistant.isThinking && !hasDock ? assistant.messages.last?.steps.last { !$0.isDone }?.title : nil
+        return Button(action: followLatest) {
+            HStack(spacing: Theme.Space.s) {
+                ChatSymbol("arrow.down", size: doing == nil ? GlyphStroke.controlSize : 15)
+                if let doing { Text(verbatim: doing).font(.jfSecondary.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(1).frame(maxWidth: 230).fixedSize().contentTransition(.opacity) }
+            }
         }
+        .animation(Theme.Motion.quick, value: doing)
         .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
+        .buttonBorderShape(doing == nil ? .circle : .capsule)
         .controlSize(.large)
         .tint(Theme.ink)
         .jfFeedback(.jfSelect, trigger: isFollowing) { _, following in following }
@@ -1194,6 +1241,60 @@ struct AssistantPanel: View {
 }
 
 // MARK: - Messages
+
+/// What takes one place in the thread: a message, or a run of permissions already given on the web,
+/// which said one under another filled it with the same line.
+private struct ThreadRow: Identifiable {
+    let id: UUID
+    var messages: [AssistantModel.Message]
+
+    static func rows(_ messages: [AssistantModel.Message]) -> [ThreadRow] {
+        var rows: [ThreadRow] = []
+        for message in messages {
+            if isSettled(message), let last = rows.last?.messages.last, isSettled(last) { rows[rows.count - 1].messages.append(message) } else { rows.append(ThreadRow(id: message.id, messages: [message])) }
+        }
+        return rows
+    }
+
+    private static func isSettled(_ message: AssistantModel.Message) -> Bool {
+        guard message.role == .jot, !message.isLive, message.outcome == .allowed, message.text.isEmpty, message.changes.isEmpty, message.images.isEmpty, message.projectReviews.isEmpty, message.plan == nil,
+              case .permission(let permission) = message.request else { return false }
+        return BrowserTools.names.contains(permission.tool)
+    }
+}
+
+/// Those permissions in one line; a tap says which.
+private struct SettledRow: View {
+    let messages: [AssistantModel.Message]
+    @State private var isOpen = false
+
+    private var titles: [String] { messages.compactMap { if case .permission(let permission) = $0.request { permission.title } else { nil } } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Button { withAnimation(Theme.Motion.standard) { isOpen.toggle() } } label: {
+                HStack(spacing: Theme.Space.s) {
+                    ChatSymbol("checkmark", size: 13, weight: .medium)
+                    Text("Allowed") + Text(verbatim: " · ") + Text("\(messages.count) times")
+                    ChatSymbol("chevron.down", size: 11, weight: .medium).rotationEffect(.degrees(isOpen ? 180 : 0))
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.pressable)
+            if isOpen {
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    ForEach(Array(titles.enumerated()), id: \.offset) { Text(verbatim: $1).lineLimit(1) }
+                }
+                .padding(.leading, 21)
+                .transition(.opacity)
+            }
+        }
+        .font(.jfSecondary)
+        .foregroundStyle(Theme.graphite)
+        .frame(maxWidth: ChatInk.readingWidth, alignment: .leading)
+        .frame(maxWidth: .infinity)
+    }
+}
 
 private struct MessageView: View, Equatable {
     /// The error was that the assistant couldn't be reached at all (offline, or its service down).

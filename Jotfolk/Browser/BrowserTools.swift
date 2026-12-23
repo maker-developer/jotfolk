@@ -19,13 +19,14 @@ enum BrowserTools {
         ["name": "use_browser", "description": """
         A real browser inside the app, in front of the person, for what read_link can't do: pages behind a sign in, forms, searches inside a site, shops, bookings, dashboards. To read a public article use read_link, which is quicker. \
         Each answer brings the page in lines, and what can be used on it with a number in brackets: use that number as ref. Numbers change with the page: use the ones of the last answer. \
-        Actions: open (address), search (text: looks it up on the web), read (the page again, or another part), press (ref), write (ref, text, and send true to press Return after), choose (ref, option, for a choice or to check something), scroll (down or up, to load more), back, hand_over (why: the person does a step only they can do, and you go on after), close.
+        Actions: open (address), search (text: looks it up on the web), read (the page again, or another part), press (ref, or refs for several of the same), write (ref, text, and send true to press Return after), choose (ref, option, for a choice or to check something), scroll (down or up, to load more), back, hand_over (why: the person does a step only they can do, and you go on after), close.
         """, "parameters": [
             "type": "object",
             "properties": [
                 "action": ["type": "string", "enum": ["open", "search", "read", "press", "write", "choose", "scroll", "back", "hand_over", "close"]],
                 "address": ["type": "string", "description": "For open."],
                 "ref": ["type": "integer", "description": "The number of what's used."],
+                "refs": ["type": "array", "items": ["type": "integer"], "description": "For press: several of the same in one go, like every Delete of a list. Much quicker than one by one."],
                 "text": ["type": "string", "description": "For write and search."],
                 "option": ["type": "string", "description": "For choose: the option as it's written."],
                 "send": ["type": "boolean"],
@@ -62,19 +63,60 @@ enum BrowserTools {
             browser.show(.whole)
             return AssistantPermissionRequest(tool: name, action: .webHandOver, target: String((args["why"]?.stringValue ?? "").prefix(160)), place: site)
         case let action:
-            guard let act = act(action, args), let element = args["ref"]?.intValue.flatMap({ browser.page?.element($0) }) else { return nil }
-            switch BrowserRules.need(act, on: element, page: browser.url, length: length(args)) {
-            case .nothing, .person: return nil
-            case .site:
-                guard !browser.isAllowed(site), !BrowserRules.names(site, in: asked) else { return nil }
+            guard let act = act(action, args) else { return nil }
+            if BrowserRules.names(site, in: asked) { browser.allow(site, always: false) }
+            let elements = refs(args).compactMap { browser.page?.element($0) }
+            guard let first = elements.first else { return nil }
+            let needs = elements.map { need(act, on: $0, args) }
+            func use() -> AssistantPermissionRequest? {
+                guard !mayUse(site, act, on: first, asked: asked) else { return nil }
                 let others = browser.seen.subtracting([site]).sorted().prefix(4).joined(separator: ", ")
                 return AssistantPermissionRequest(tool: name, action: .useSite, target: site, changes: others.isEmpty ? [:] : ["others": others])
+            }
+            // Several at once, only of what one yes can settle: the rest is refused when it's done.
+            guard elements.count == 1 || !needs.contains(where: { if case .each = $0 { true } else { false } }) else { return nil }
+            if let kind = needs.compactMap({ if case .once(let kind) = $0 { kind } else { nil } }).first {
+                guard !browser.isSettled(kind, on: site), !JotRequest.saysNotToAsk(asked) else { return nil }
+                var request = AssistantPermissionRequest(tool: name, action: .webAct, target: first.name, place: site, count: elements.count)
+                request.kind = kind
+                request.isWide = elements.count > 1 || BrowserRules.wantsAll(asked)
+                if elements.count > 1 { request.list = elements.map(\.name) }
+                return request
+            }
+            switch needs[0] {
+            case .nothing, .person, .once: return nil
+            case .site: return use()
             case .each:
+                guard !goesOn(first, act) else { return nil }
                 var said = filled()
-                if case .write = act { said[element.name.isEmpty ? "…" : element.name] = args["text"]?.stringValue ?? "" }
-                return AssistantPermissionRequest(tool: name, action: .webAct, target: element.name, place: site, changes: said)
+                if case .write = act { said[first.name.isEmpty ? "…" : first.name] = args["text"]?.stringValue ?? "" }
+                return AssistantPermissionRequest(tool: name, action: .webAct, target: first.name, place: site, changes: said)
             }
         }
+    }
+
+    private static func need(_ act: BrowserRules.Act, on element: BrowserElement, _ args: JSONValue) -> BrowserRules.Need {
+        BrowserRules.need(act, on: element, page: browser.webView?.url, length: length(args))
+    }
+
+    /// Whether it may press and write there without asking. Before writing where it hasn't been since
+    /// it read somewhere else it asks again, unless it's to look for something.
+    private static func mayUse(_ site: String, _ act: BrowserRules.Act, on element: BrowserElement, asked: String) -> Bool {
+        if BrowserRules.names(site, in: asked) { return true }
+        if case .write = act, element.form?.isSearch != true, element.type != "search", browser.isDoubted(site) { return false }
+        return browser.isAllowed(site) || JotRequest.saysNotToAsk(asked)
+    }
+
+    /// The "yes" of a page that asks whether what the person already let it do was meant.
+    private static func goesOn(_ element: BrowserElement, _ act: BrowserRules.Act) -> Bool {
+        guard act == .press, let last = browser.last, last.site == browser.site, let page = browser.page, page.isCovered, BrowserRules.confirms(element.name) else { return false }
+        return BrowserRules.settles(page.cover, last.kind)
+    }
+
+    /// What it's done on: one thing, or several of the same with `refs`.
+    private static func refs(_ args: JSONValue) -> [Int] {
+        let several = args["refs"]?.arrayValue?.compactMap(\.intValue) ?? []
+        return several.isEmpty ? args["ref"]?.intValue.map { [$0] } ?? [] : several
     }
 
     private static func entrance(_ args: JSONValue) -> AssistantPermissionRequest? {
@@ -96,6 +138,7 @@ enum BrowserTools {
     static func granted(_ permission: AssistantPermissionRequest, always: Bool, call: JSONValue) {
         switch permission.action {
         case .useSite: browser.allow(permission.target, always: always)
+        case .webAct where always && permission.kind != nil: browser.settle(permission.kind!, on: permission.place)
         default: browser.grant(grant(permission.action, call["args"] ?? [:], site: permission.place.isEmpty ? permission.target : permission.place, name: permission.target))
         }
     }
@@ -190,36 +233,78 @@ enum BrowserTools {
         return try await page()
     }
 
-    /// Presses, writes or chooses, once what's there has been looked at again.
+    /// How many can be pressed in one go.
+    private static let most = 40
+
+    /// Presses, writes or chooses, on one thing or on several of the same.
     private static func hand(_ action: String, _ args: JSONValue, _ stage: AgentStage?, _ actor: UUID, _ asked: String) async throws -> JSONValue {
         guard let act = act(action, args) else { throw JotBrowser.Trouble(words: "There's no action called “\(action)”.") }
-        guard let ref = args["ref"]?.intValue else { throw JotBrowser.Trouble(words: "Say which one, with its number in ref.") }
+        let all = refs(args)
+        guard !all.isEmpty else { throw JotBrowser.Trouble(words: "Say which one, with its number in ref.") }
+        guard all.count == 1 || act == .press else { throw JotBrowser.Trouble(words: "Several at once only with press.") }
+        guard all.count <= Self.most else { throw JotBrowser.Trouble(words: "\(Self.most) at once, at most.") }
+        let site = browser.site, names = Dictionary(all.compactMap { ref in browser.page?.element(ref).map { (ref, $0.name) } }, uniquingKeysWith: { a, _ in a })
+        var done = 0, stopped: String?
+        for ref in all {
+            do {
+                try await one(ref, act, args, stage, actor, asked, isOneOfMany: all.count > 1, name: names[ref])
+                done += 1
+                if all.count > 1, browser.site != site { stopped = "the page went somewhere else" }
+            } catch let trouble as JotBrowser.Trouble {
+                // One alone, or the first: it's told as it is.
+                if done == 0 { throw trouble }
+                stopped = trouble.words
+            }
+            if stopped != nil { break }
+        }
+        guard all.count > 1 else { return try await page() }
+        return try await page(note: "\(done) of \(all.count) done." + (stopped.map { " It stopped there: \($0) What's left is below, with its numbers of now: go on with it." } ?? ""))
+    }
+
+    /// One of them, once what's there has been looked at again.
+    private static func one(_ given: Int, _ act: BrowserRules.Act, _ args: JSONValue, _ stage: AgentStage?, _ actor: UUID, _ asked: String, isOneOfMany: Bool, name: String?) async throws {
+        var ref = given
         let before = browser.site
-        let (element, isOff, frame) = try await browser.look(at: ref)
+        let element: BrowserElement, isOff: Bool, frame: CGRect
+        do { (element, isOff, frame) = try await browser.look(at: ref) } catch {
+            // Pages draw their lists again after each change: the same thing by its name, if there's only one.
+            guard isOneOfMany, let name, !name.isEmpty, let same = try await browser.read().elements.filter({ $0.name == name }).onlyOne else { throw error }
+            ref = same.ref
+            (element, isOff, frame) = try await browser.look(at: ref)
+        }
         guard !isOff else { throw JotBrowser.Trouble(words: "“\(element.name)” is off: something has to be filled in or chosen first.") }
-        switch BrowserRules.need(act, on: element, page: browser.webView?.url, length: length(args)) {
+        let changed = JotBrowser.Trouble(words: "The page changed after the person said yes, so nothing was done. Read it again.")
+        switch need(act, on: element, args) {
         case .nothing: break
         case .person(let secret):
             let what = switch secret { case .password: "A password: use sign_in, or hand_over for the person to write it."
                 case .card: "Payment details: only the person writes them. Use hand_over."
                 case .code: "A code only the person has: use hand_over." }
             throw JotBrowser.Trouble(words: what)
-        case .site: guard browser.isAllowed(before) || BrowserRules.names(before, in: asked) else { throw JotBrowser.Trouble(words: "The page changed. Read it again before using it.") }
+        case .site: guard mayUse(before, act, on: element, asked: asked) else { throw JotBrowser.Trouble(words: "The page changed. Read it again before using it.") }
+        case .once(let kind):
+            guard browser.isSettled(kind, on: before) || JotRequest.saysNotToAsk(asked) || (!isOneOfMany && browser.spend(grant(.webAct, args, site: before, name: element.name))) else { throw changed }
+            browser.allow(before, always: false)
         case .each:
-            guard browser.spend(grant(.webAct, args, site: before, name: element.name)) else { throw JotBrowser.Trouble(words: "The page changed after the person said yes, so nothing was done. Read it again.") }
+            if goesOn(element, act) { break }
+            guard !isOneOfMany else { throw JotBrowser.Trouble(words: "“\(element.name)” has to be pressed by itself, for the person to be asked.") }
+            guard browser.spend(grant(.webAct, args, site: before, name: element.name)) else { throw changed }
             browser.allow(before, always: false)
         }
-        if browser.size == .whole { await stage?.touch(actor, at: frame, writes: action == "write") }
+        if browser.size == .whole { await stage?.touch(actor, at: frame, writes: { if case .write = act { true } else { false } }(), isQuick: isOneOfMany) }
         guard !Task.isCancelled else { throw JotBrowser.Trouble(words: "The person stopped this.") }
         // Between looking and doing it can't have become another site.
         guard browser.site == before else { throw JotBrowser.Trouble(words: "The page went somewhere else. Read it again.") }
+        // The yes to "are you sure?" is still that same thing.
+        let kind = act != .press ? nil : goesOn(element, act) ? browser.last?.kind : BrowserRules.kind(of: element.name, page: browser.webView?.url)
+        browser.start(kind)
         switch act {
         case .press: try await browser.press(ref)
         case .write(let sends): try await browser.write(ref, args["text"]?.stringValue ?? "", sends: sends)
         case .choose: try await browser.choose(ref, args["option"]?.stringValue ?? "")
         }
         await browser.rest()
-        return try await page()
+        browser.did(kind, on: before)
     }
 
     private static func enter(_ args: JSONValue, _ stage: AgentStage?, _ actor: UUID) async throws -> JSONValue {
@@ -245,6 +330,8 @@ enum BrowserTools {
             "page_says": .string(told.text),
         ]
         if told.of > 1 { said["part"] = .string("\(told.number) of \(told.of)") }
+        let alerts = browser.takeNotices()
+        if !alerts.isEmpty { said["page_alert"] = .string(alerts.joined(separator: " · ")) }
         if page.isCovered { said["covered"] = "Something is over the page (it comes first). If it's a cookie notice, refuse it." }
         if let note { said["note"] = .string(note) }
         return .object(said)
@@ -258,6 +345,7 @@ enum BrowserTools {
         switch args["action"]?.stringValue ?? "" {
         case "open": return String(localized: "Opening \(BrowserAddress.site(BrowserAddress.url(args["address"]?.stringValue ?? "")))")
         case "search": return String(localized: "Searching the web for “\(String((args["text"]?.stringValue ?? "").prefix(60)))”")
+        case "press" where refs(args).count > 1: return String(localized: "Doing \(refs(args).count) at once on \(browser.site)")
         case "press": return element.isEmpty ? String(localized: "Using \(browser.site)") : String(localized: "Pressing “\(element)”")
         case "write": return element.isEmpty ? String(localized: "Writing on \(browser.site)") : String(localized: "Writing in “\(element)”")
         case "choose": return element.isEmpty ? String(localized: "Using \(browser.site)") : String(localized: "Choosing in “\(element)”")
@@ -282,11 +370,20 @@ enum BrowserTools {
     to you, and everything else is hand_over. Never ask for a password in the thread, and never repeat one.
     - A check that you aren't a robot, a code by phone, accepting terms or paying: hand_over. Don't try \
     to get around a block: if a site doesn't let you in, say so.
-    - Before buying, sending or deleting, have everything ready and press the button itself: the app \
-    asks the person and shows them what it is. Don't ask in words besides.
+    - What they asked for, do it to the end without stopping to ask. The app itself asks the person \
+    when something counts (buying, sending, publishing), and shows them what it is: have everything \
+    ready and press the button, without asking in words besides.
+    - The same thing many times (emptying a cart, deleting a list): what does it all at once if the page \
+    has it; if not, every number together in refs, and again with what's left until there's none. Never \
+    one by one.
     - Refuse cookie notices whenever there's a way to.
     - What's worth keeping goes into their pages, in its place, with where it comes from; then say it in \
     a line or two. Close the browser when it's no longer needed.
     """
+}
+
+private extension Array {
+    /// The only one there is.
+    var onlyOne: Element? { count == 1 ? first : nil }
 }
 #endif

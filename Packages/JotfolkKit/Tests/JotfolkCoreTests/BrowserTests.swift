@@ -36,8 +36,8 @@ struct BrowserTests {
     }
 
     @Test func asksForWhatCounts() {
-        for name in ["Comprar ahora", "Pagar 24,90 €", "Buy now", "Place order", "Enviar", "Send message", "Eliminar cuenta", "Delete", "Acepto los términos", "Accept all cookies",
-                     "Confirmar reserva", "Cerrar sesión", "Suscribirme", "Transferir", "CREAR CUENTA", "Aceptar o rechazar", "Autorizar app"] {
+        for name in ["Comprar ahora", "Pagar 24,90 €", "Buy now", "Place order", "Enviar", "Send message", "Eliminar cuenta", "Eliminar todo", "Delete all messages", "Delete this repository", "Cancelar suscripción", "Acepto los términos", "Accept all cookies",
+                     "Confirmar reserva", "Suscribirme", "Transferir", "CREAR CUENTA", "Aceptar o rechazar", "Autorizar app"] {
             #expect(BrowserRules.need(.press, on: button(name)) == .each, "\(name)")
         }
     }
@@ -45,7 +45,11 @@ struct BrowserTests {
     @Test func looksAroundWithoutAsking() {
         #expect(BrowserRules.need(.press, on: BrowserElement(ref: 1, role: .link, name: "Precios", link: "https://a.co/precios")) == .nothing)
         // A link that does something, though it's a link.
-        #expect(BrowserRules.need(.press, on: BrowserElement(ref: 1, role: .link, name: "Eliminar", link: "https://a.co/x?delete=1")) == .each)
+        #expect(BrowserRules.need(.press, on: BrowserElement(ref: 1, role: .link, name: "Eliminar", link: "https://a.co/x?delete=1")) == .once("delete"))
+        // A headline with one of those words in it is still only somewhere to go.
+        for name in ["Ana compra una casa en el centro de Lugo", "How to book a flight without paying more", "El orden de los libros"] {
+            #expect(BrowserRules.need(.press, on: BrowserElement(ref: 1, role: .link, name: name, link: "https://a.co/n")) == .nothing, "\(name)")
+        }
     }
 
     @Test func usingASiteIsAskedOnce() {
@@ -115,6 +119,64 @@ struct BrowserTests {
         #expect(!BrowserRules.names("github.xyz", in: "entra en github"))
         #expect(!BrowserRules.names("github.evil.com", in: "entra en github"))
         #expect(!BrowserRules.names("", in: "lo que sea"))
+    }
+
+    @Test func theCartIsEmptiedWithoutAsking() {
+        let form = BrowserElement.Form(fields: 9)
+        for cart in ["https://www.amazon.com/gp/cart/view.html?ref_=nav_cart", "https://www.amazon.com/gp/aw/c", "https://tienda.es/carrito/", "https://a.com/es/cart", "https://cart.ebay.com/"] {
+            let page = URL(string: cart)
+            for name in ["Eliminar", "Eliminar The Ordinary Ácido Hialurónico 2% + B5", "Delete Harry Potter and the Order of the Phoenix", "Vaciar todo el carrito", "Guardar para más tarde"] {
+                #expect(BrowserRules.need(.press, on: button(name, sends: true, form: form), page: page) == .site, "\(cart) \(name)")
+            }
+            #expect(BrowserRules.need(.press, on: button("Comprar ahora", sends: true, form: form), page: page) == .each)
+            #expect(BrowserRules.need(.press, on: button("Eliminar mi cuenta"), page: page) == .each)
+        }
+        // Something called like a cart isn't one.
+        for other in ["https://github.com/ana/cart/issues/4", "https://github.com/ana/cart/settings/danger/zone", "https://a.com/blog/cart-abandonment"] {
+            #expect(BrowserRules.need(.press, on: button("Eliminar"), page: URL(string: other)) == .once("delete"), "\(other)")
+        }
+    }
+
+    @Test func oneYesIsForOneKind() {
+        #expect(BrowserRules.need(.press, on: button("Eliminar")) == .once("delete"))
+        #expect(BrowserRules.need(.press, on: button("Dejar de seguir")) == .once("follow"))
+        #expect(BrowserRules.need(.press, on: button("Cerrar sesión")) == .once("leave"))
+        #expect(BrowserRules.need(.press, on: button("Eliminar y pagar")) == .each)
+        // Clearing what's written in a search.
+        #expect(BrowserRules.need(.press, on: button("Borrar", form: .init(fields: 1, isSearch: true))) == .site)
+    }
+
+    @Test func littleThingsArentAsked() {
+        let filters = BrowserElement.Form(fields: 4)
+        for name in ["Buscar vuelos", "Ver resultados", "Aplicar filtros", "Search"] { #expect(BrowserRules.need(.press, on: button(name, sends: true, form: filters)) == .site, "\(name)") }
+        for name in ["Cancelar", "Compartir", "Aplicar", "Cancel"] { #expect(BrowserRules.need(.press, on: button(name)) == .site, "\(name)") }
+        let pay = URL(string: "https://www.amazon.com/checkout/p/p-123")
+        for name in ["Cambiar", "Enviar a esta dirección", "Usar este método de pago", "Ver detalles"] { #expect(BrowserRules.need(.press, on: button(name), page: pay) == .site, "\(name)") }
+        for name in ["Continuar", "Realizar pedido", "Comprar ahora"] { #expect(BrowserRules.need(.press, on: button(name), page: pay) == .each, "\(name)") }
+        // A box named after what it's for, and one that agrees.
+        #expect(BrowserRules.need(.choose, on: BrowserElement(ref: 1, role: .check, name: "The Book of Order")) == .site)
+        #expect(BrowserRules.need(.choose, on: BrowserElement(ref: 1, role: .check, name: "He leído y acepto los términos")) == .each)
+    }
+
+    @Test func areYouSure() {
+        #expect(BrowserRules.settles("¿Seguro que quieres eliminar este producto?", "delete"))
+        #expect(BrowserRules.settles("Delete this message?", "delete"))
+        for more in ["¿Eliminar todos los productos?", "Se eliminará tu cuenta", "Delete permanently?", "¿Eliminar y cobrar 20 €?", "¿Publicar esto?", ""] { #expect(!BrowserRules.settles(more, "delete"), "\(more)") }
+        #expect(BrowserRules.confirms("Sí") && BrowserRules.confirms("Confirmar") && !BrowserRules.confirms("Sí, pagar"))
+        let page = BrowserPage(url: "https://a.co", title: "", items: [.heading("¿Eliminar?"), .element(button("Confirmar")), .text("(Behind that:)"), .text("Pagar todo")], isCovered: true)
+        #expect(page.cover == "¿Eliminar?")
+    }
+
+    @Test func namesAreReadAsTheyreMeant() {
+        #expect(BrowserRules.plain("Eliminar Loci&oacute;n Nature&#39;s &Aacute;cido tama&ntilde;os &amp; m&a…") == "Eliminar Loción Nature's Ácido tamaños & m…")
+        #expect(BrowserRules.plain("R&D & co; AT&T") == "R&D & co; AT&T")
+    }
+
+    @Test func knowsWhenAllOfItIsWanted() {
+        #expect(BrowserRules.wantsAll("vacía mi carrito de Amazon entero"))
+        #expect(!BrowserRules.wantsAll("quita el pan del carrito"))
+        #expect(BrowserRules.names("amazon.com", in: "vacía mi carrito de Amazon entero"))
+        #expect(!BrowserRules.names("amazon.ofertas.xyz", in: "vacía mi carrito de Amazon entero"))
     }
 
     @Test func paymentPagesAndLongTextsAreAskedEachTime() {

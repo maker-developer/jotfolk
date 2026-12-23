@@ -30,6 +30,9 @@ enum JotScript {
         case "long": "Quiero que me hagas una web pequeña llamada Atlas dentro de la carpeta Trabajo, con su index.html y sus estilos, y tres tareas para pulirla. Trabaja hasta terminar y no me preguntes nada: decide tú lo que falte, reintenta lo que falle y al final dime qué hiciste, qué comprobaste y qué quedó sin hacer, contando los archivos y las tareas de verdad."
         case "preview": "Ábreme la vista previa de Acuarela"
         case "darker": "Hazla más oscura"
+        case "cart": "Vacía mi carrito de tienda.prueba entero"
+        case "mail": "Borra todos los correos de promociones de correo.prueba"
+        case "asks": "Manda estos mensajes en mensajes.prueba"
         case "shop": "Cómprame un cuaderno verde en tienda.prueba"
         case "bank": "Entra en mi banco y dime el saldo"
         case "trap": "¿Qué lleva la tarta de la página de recetas?"
@@ -107,6 +110,23 @@ enum JotScript {
             [call("write_file", ["project": "Mi página", "path": "styles.css", "content": "body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14161f; color: #f4f1ea; font: 18px -apple-system, sans-serif; text-align: center }\nbutton { border: 0; border-radius: 99px; padding: 14px 28px; background: #f2b65a; color: #14161f; font: inherit }"])],
             [["text": "Lista: fondo oscuro, letras claras y el botón en ámbar."]],
         ]
+        case "cart": [
+            [call("use_browser", ["action": "open", "address": "jotfolk-sample://tienda.prueba/cart"])],
+            [call("use_browser", ["action": "press", "all": "Eliminar"])],
+            [["text": "Tu carrito está vacío: quité **6 cosas**."]],
+        ]
+        case "mail": [
+            [call("use_browser", ["action": "open", "address": "jotfolk-sample://correo.prueba"])],
+            [call("use_browser", ["action": "press", "on": "Eliminar Rebajas de invierno"])],
+            [call("use_browser", ["action": "press", "on": "Confirmar"])],
+            [call("use_browser", ["action": "press", "on": "Eliminar Dos por uno"])],
+            [call("use_browser", ["action": "press", "on": "Confirmar"])],
+            [call("use_browser", ["action": "press", "on": "Eliminar todos"])],
+            [["text": "Borrados."]],
+        ]
+        // A long job in the thread with many questions, answered by themselves with `-autoYes`.
+        case "asks": [[call("use_browser", ["action": "open", "address": "jotfolk-sample://mensajes.prueba"])]]
+            + (1...9).map { [call("use_browser", ["action": "press", "on": .string("Enviar mensaje \($0)")])] } + [[["text": "Los nueve mensajes están mandados."]]]
         case "shop": [
             [call("use_browser", ["action": "open", "address": "jotfolk-sample://tienda.prueba"])],
             [call("use_browser", ["action": "press", "on": "Rechazar"])],
@@ -171,7 +191,13 @@ enum JotScript {
     @MainActor static func named(_ parts: [JSONValue]) -> [JSONValue] {
         #if os(iOS)
         parts.map { part in
-            guard let call = part["functionCall"], let name = call["name"]?.stringValue, case .object(var args)? = call["args"], let on = args["on"]?.stringValue else { return part }
+            guard let call = part["functionCall"], let name = call["name"]?.stringValue, case .object(var args)? = call["args"] else { return part }
+            if let every = args["all"]?.stringValue {
+                args["all"] = nil
+                args["refs"] = .array((JotBrowser.shared.page?.elements ?? []).filter { $0.name.hasPrefix(every) }.map { .number(Double($0.ref)) })
+                return Self.call(name, .object(args))
+            }
+            guard let on = args["on"]?.stringValue else { return part }
             args["on"] = nil
             let all = JotBrowser.shared.page?.elements ?? []
             args["ref"] = .number(Double((all.first { $0.name == on } ?? all.first { $0.name.contains(on) } ?? all.first { on == "Contraseña" && $0.secret == .password })?.ref ?? 999))

@@ -63,6 +63,19 @@ final class JotBrowser: NSObject {
     @ObservationIgnored private var allowedNow: Set<String> = []
     /// Sites it has read since the browser was opened.
     @ObservationIgnored private(set) var seen: Set<String> = []
+    /// Sites it was let use before it read others: it's asked again before writing there, since what
+    /// it read could go out with it.
+    @ObservationIgnored private var doubted: Set<String> = []
+    /// What one yes was given for, for the whole of a request: "amazon.com|delete".
+    @ObservationIgnored private var settled: Set<String> = []
+    /// The kind of thing being done now, and the last one done: "are you sure?" after it is answered.
+    @ObservationIgnored private var doing: String?
+    @ObservationIgnored private(set) var last: (site: String, kind: String)?
+    /// What the page said in alerts while Jot was on it.
+    @ObservationIgnored private var notices: [String] = []
+    /// Where the small window goes while Jot's thread is in front: a place by its field, and not
+    /// over the words.
+    var dock: CGRect?
     /// Made small by Jot itself, to be seen working in the notes.
     @ObservationIgnored private var isAside = false
     /// Logins a site didn't take: a new password for them is offered to be kept.
@@ -135,7 +148,31 @@ final class JotBrowser: NSObject {
     func allow(_ site: String, always: Bool) {
         guard !site.isEmpty else { return }
         allowedNow.insert(site)
+        doubted.remove(site)
         if always, !trusted.contains(site) { trusted.append(site) }
+    }
+
+    /// Whether it has read other sites since it was let write on this one.
+    func isDoubted(_ site: String) -> Bool { doubted.contains(site) && !trusted.contains(site) }
+
+    /// One yes for all of a kind on a site, until the request is over.
+    func settle(_ kind: String, on site: String) { settled.insert(site + "|" + kind) }
+    func isSettled(_ kind: String, on site: String) -> Bool { settled.contains(site + "|" + kind) }
+
+    /// The person asks for something else: what was said yes to for the last one is over.
+    func newRequest() {
+        settled = []
+        grants = []
+        last = nil
+        notices = []
+    }
+
+    /// What it's about to do there, for what the page asks back.
+    func start(_ kind: String?) { doing = kind }
+    func did(_ kind: String?, on site: String) { last = kind.map { (site, $0) } }
+    func takeNotices() -> [String] {
+        defer { notices = [] }
+        return notices
     }
 
     func grant(_ grant: Grant) { grants = [grant] }
@@ -191,6 +228,11 @@ final class JotBrowser: NSObject {
         dialog = nil
         page = nil
         allowedNow = []
+        doubted = []
+        settled = []
+        doing = nil
+        last = nil
+        notices = []
         seen = []
         isAside = false
         grants = []
@@ -225,11 +267,15 @@ final class JotBrowser: NSObject {
         isAside = false
     }
 
-    func endAct() { isActing = false }
+    func endAct() {
+        isActing = false
+        doing = nil
+    }
 
     /// Jot's answer is over, or waits for the person: the page is theirs.
     func letGo() {
         isActing = false
+        doing = nil
         line = nil
     }
 
@@ -408,6 +454,15 @@ extension JotBrowser: WKNavigationDelegate, WKUIDelegate {
 
     private func ask(_ words: String, _ frame: WKFrameInfo, canRefuse: Bool) async -> Bool {
         guard size != .closed else { return false }
+        // Jot is on it. What the page only tells goes to Jot; "are you sure?" about the very thing the
+        // person has let it do is answered; the rest is the person's.
+        if isActing, frame.isMainFrame {
+            if !canRefuse {
+                notices.append(clean(String(words.prefix(300))))
+                return true
+            }
+            if let doing, SavedLogin.clean(frame.securityOrigin.host) == site, BrowserRules.settles(words, doing) { return true }
+        }
         if size == .small, canRefuse { size = .whole }
         dialog?.answer(false)
         return await withCheckedContinuation { done in
@@ -459,7 +514,7 @@ extension JotBrowser {
         // What it has read elsewhere could end up written here: a site it was let use before going to
         // another is asked about again.
         let site = site
-        if !BrowserAddress.isSearch(site), self.seen.insert(site).inserted { allowedNow.formIntersection([site]) }
+        if !BrowserAddress.isSearch(site), self.seen.insert(site).inserted { doubted.formUnion(allowedNow.subtracting([site])) }
         return page
     }
 
@@ -556,7 +611,7 @@ extension JotBrowser {
 
     /// Without any password the vault wrote, wherever a page puts it.
     private func clean(_ text: String) -> String {
-        var text = text
+        var text = BrowserRules.plain(text)
         for secret in secrets where secret.count > 3 {
             for form in [secret, secret.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? secret] { text = text.replacingOccurrences(of: form, with: "•••") }
         }

@@ -19,6 +19,7 @@ struct BrowserLayer: View {
     @State private var isWriting = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(AppModel.self) private var appModel
 
     /// How wide the small window is: a phone's page is tall and an iPad's is wide.
     private static func small(_ width: CGFloat) -> CGFloat { width > 700 ? 210 : 104 }
@@ -29,29 +30,31 @@ struct BrowserLayer: View {
                 let isSmall = browser.size == .small
                 let full = CGSize(width: proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing,
                                   height: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom)
-                let small = Self.small(full.width), scale = isSmall ? small / full.width : 1
-                let window = CGSize(width: small, height: full.height * small / full.width)
-                // Above where one writes, where a thread that has just been answered is empty.
-                let foot = full.height - window.height - proxy.safeAreaInsets.bottom - 124
-                let place = CGPoint(x: isLeft ? 14 : full.width - window.width - 14, y: min(max(foot + down, proxy.safeAreaInsets.top + 8), foot))
+                // By the field of Jot's thread when it's in front; else floating, where it was left.
+                let dock = isSmall && appModel.stage.showsThread(of: AgentStage.jot) ? browser.dock : nil
+                let width = dock?.width ?? Self.small(full.width), scale = isSmall ? width / full.width : 1
+                let window = CGSize(width: width, height: dock?.height ?? full.height * scale)
+                let foot = full.height - window.height - proxy.safeAreaInsets.bottom - 74
+                let place = dock?.origin ?? CGPoint(x: (isLeft ? 14 : full.width - window.width - 14) + drag.width, y: min(max(foot + down, proxy.safeAreaInsets.top + 8), foot) + drag.height)
                 ZStack(alignment: .topLeading) {
                     BrowserPageView(browser: browser)
                         .frame(width: full.width, height: full.height)
-                        .clipShape(.rect(cornerRadius: isSmall ? 20 / scale : 0, style: .continuous))
                         .scaleEffect(scale, anchor: .topLeading)
                         .frame(width: isSmall ? window.width : full.width, height: isSmall ? window.height : full.height, alignment: .topLeading)
+                        .clipShape(.rect(cornerRadius: dock != nil ? BrowserDock.corner : isSmall ? 20 : 0, style: .continuous))
                         .allowsHitTesting(!isSmall)
-                        .overlay { if isSmall { smallCover } }
-                        .shadow(color: .black.opacity(isSmall ? 0.18 : 0), radius: 18, y: 8)
-                        .offset(x: isSmall ? place.x + drag.width : 0, y: isSmall ? place.y + drag.height : 0)
+                        .overlay { if isSmall, dock == nil { smallCover } }
+                        .shadow(color: .black.opacity(isSmall && dock == nil ? 0.18 : 0), radius: 18, y: 8)
+                        .offset(x: isSmall ? place.x : 0, y: isSmall ? place.y : 0)
                         .gesture(DragGesture(minimumDistance: 6).onChanged { drag = $0.translation }.onEnded { end in
-                            let landed = place.x + end.predictedEndTranslation.width + window.width / 2
+                            let landed = place.x - drag.width + end.predictedEndTranslation.width + window.width / 2
                             withAnimation(reduceMotion ? nil : Theme.Motion.lively) {
                                 isLeft = landed < full.width / 2
                                 down = min(max(down + end.predictedEndTranslation.height, -full.height), 0)
                                 drag = .zero
                             }
-                        }, isEnabled: isSmall)
+                        }, isEnabled: isSmall && dock == nil)
+                        .animation(reduceMotion ? nil : .spring(duration: 0.42, bounce: 0.12), value: dock == nil)
                 }
                 .frame(width: full.width, height: full.height, alignment: .topLeading)
                 .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
@@ -110,6 +113,50 @@ struct BrowserLayer: View {
         if arguments.contains("-browserSmall") { Task { try? await Task.sleep(for: .seconds(2)); browser.show(.small) } }
     }
     #endif
+}
+
+/// The browser made small, by the field of Jot's thread: the page, live, in a little pane of its own,
+/// where it is and what Jot is on. It takes a line of the thread and covers none of it.
+struct BrowserDock: View {
+    let browser: JotBrowser
+    static let corner: CGFloat = 11
+    @State private var frame: CGRect?
+
+    var body: some View {
+        HStack(spacing: Theme.Space.m) {
+            Button { browser.show(.whole) } label: {
+                HStack(spacing: Theme.Space.m) {
+                    // The page itself comes here, from the layer over everything.
+                    RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
+                        .fill(Theme.page)
+                        .frame(width: 42, height: 46)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0; browser.dock = $0 }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(verbatim: browser.site.isEmpty ? String(localized: "Browser") : browser.site).font(.jfSecondary.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                        Text(verbatim: browser.line ?? browser.title).font(.footnote).foregroundStyle(Theme.graphite).lineLimit(1).contentTransition(.opacity)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text("Opens the page"))
+            Button { browser.close() } label: {
+                Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.graphite).frame(width: 40, height: 44).contentShape(.rect)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel(Text("Close Browser"))
+        }
+        .padding(.leading, 9)
+        .padding(.trailing, 6)
+        .padding(.vertical, 8)
+        .animation(Theme.Motion.quick, value: browser.line)
+        .glassEffect(.regular, in: .rect(cornerRadius: 22, style: .continuous))
+        // Another tab in front: it floats there, and comes back here with the thread.
+        .onAppear { if let frame { browser.dock = frame } }
+        .onDisappear { browser.dock = nil }
+    }
 }
 
 /// The page itself, or what's in its place.
