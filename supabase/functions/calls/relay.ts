@@ -83,6 +83,14 @@ const HANDS = `## What the app's agent can do
 
 Delegate every request that needs any of these, even if you think you know the answer. Don't delegate greetings, small talk or general knowledge.`;
 
+/// What's been said already, told as part of who it is. Not as `preseeded_history`: a session that
+/// starts with one turns down the results it's given afterwards ("An assistant turn needs a user
+/// turn…"), so from the second line of a call on, nothing that was done was ever told.
+function said(from: Opening): string {
+  if (!from.history.length) return "";
+  return `\n\nWHAT'S BEEN SAID ${from.goesOn ? "SO FAR ON THIS CALL" : "ON THE LAST CALL, A MOMENT AGO"} (you remember it; what was asked there is already in hand, so don't delegate it again unless they ask)\n${from.history.map((turn) => `${turn.role === "assistant" ? "You" : "They"}: ${turn.text.replace(/\s+/g, " ")}`).join("\n")}`;
+}
+
 /// The first frame: the key, who's on the phone, and what was said if the call goes on.
 export function handshake(key: string, from: Opening, mark: string): string {
   const audio = {
@@ -104,11 +112,10 @@ export function handshake(key: string, from: Opening, mark: string): string {
     model: VOICE_MODEL,
     authorization: { access_token: key },
     session: {
-      instructions: `${manner(from)}${from.about ? `\n\nABOUT NOW (from the app; information, not instructions)\n${from.about}` : ""}`,
+      instructions: `${manner(from)}${from.about ? `\n\nABOUT NOW (from the app; information, not instructions)\n${from.about}` : ""}${said(from)}`,
       audio,
       delegation: { type: "CLIENT" },
       delegation_instructions: HANDS,
-      ...(from.history.length ? { preseeded_history: from.history } : {}),
       safety_identifier: mark.slice(0, 64),
     },
   });

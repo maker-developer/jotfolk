@@ -240,7 +240,9 @@ the app open.
   Try: `-jotScript places [-near 25.8651,-80.2940]`.
 
 
-## Photos and files in the threads — written 2026-12-23
+## Photos and files in the threads — published 2026-12-23
+
+Live: `jot` v23 and `agents` v29, pinned to 211fca1; the app is installed. Not tried yet with the real model.
 
 By the user's words: photos don't need words, theirs or in them; up to 8 go together or alone, with no message added for the
 person; they're seen in the thread as photos; files have a preview and open there. And the chat makes no sound at all: what's
@@ -278,6 +280,10 @@ calls a day **per account**, not per agent.
 - **Long calls**: a function lives 150 s, so a call goes from line to line. `calls` and `calls-b` are the same code under two
   names, two lives for the platform; the app opens the next line 26 s before the end and crosses in a silence (`JotCall.join`,
   `cross`). What was handed over on the line before is told on the new one as news.
+- **What was said goes in the voice's instructions, never as `preseeded_history`** (written 2026-12-23, `calls` and `calls-b` not
+  published yet). In the logs of the first long call every result was turned down from the second line on ("An assistant turn needs
+  a user turn or non-thinking context…"), three tries each, and so was the greeting of someone calling back; lines opened without
+  a history never had it. Meta's docs don't say why. To be confirmed on a real call of more than two minutes.
 - **In its thread** a call is a line (`agent_calls`), and the agent is told of the last ones (`spokenOn`), as of a job it was
   stopped at (`stoppedAt`).
 - Try it without a server: `-agentPlay -openJot agents` with `-jotScript hands|trash|shop|found`, `-sendAttached`,

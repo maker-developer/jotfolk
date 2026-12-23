@@ -28,6 +28,14 @@ test("the first frame carries the key and the app's agent as the one who works",
   assert.ok(!("preseeded_history" in frame.session));
 });
 
+test("what was said is told in its instructions, never as a history that would hush its results", () => {
+  const history: Opening["history"] = [{ role: "user", text: "Busca\nun hotel" }, { role: "assistant", text: "Voy a ello" }];
+  const next = JSON.parse(handshake("KEY", call({ history, goesOn: true }), "m")).session;
+  assert.ok(!("preseeded_history" in next));
+  assert.match(next.instructions, /SO FAR ON THIS CALL.*\nThey: Busca un hotel\nYou: Voy a ello$/);
+  assert.match(JSON.parse(handshake("KEY", call({ history }), "m")).session.instructions, /ON THE LAST CALL/);
+});
+
 test("an agent answers as itself, with its voice and what it does", () => {
   const from = opening(JSON.stringify({ type: "call.start", voice: "gravel", who: " Doctor\n", task: "Cuida mi salud", hops: true }))!;
   assert.deepEqual([from.voice, from.who, from.task, from.hops, from.sample], ["gravel", "Doctor", "Cuida mi salud", true, ""]);
