@@ -169,7 +169,7 @@ struct SlideTableSheet: View {
             ScrollView([.horizontal, .vertical]) {
                 Grid(horizontalSpacing: 6, verticalSpacing: 6) {
                     GridRow {
-                        Color.clear.frame(width: 28, height: 1)
+                        Color.clear.frame(width: 30, height: 1)
                         ForEach(0..<table.columnCount, id: \.self) { column in
                             handle(Text("Column \(column + 1)")) {
                                 Button { change { $0.insertColumn(at: column) } } label: { Label("Insert Column Left", glyph: .chevronLeft) }
@@ -221,6 +221,8 @@ struct SlideTableSheet: View {
             .foregroundStyle(Theme.ink)
             .focused($focused, equals: place)
             .submitLabel(.next)
+            .lineLimit(1...5)
+            .fixedSize(horizontal: false, vertical: true)
             .onSubmit { focused = column + 1 < table.columnCount ? place + 1 : row + 1 < table.rowCount ? (row + 1) * 100 : nil }
             .padding(.horizontal, 10).padding(.vertical, 9)
             .frame(minWidth: 116, maxWidth: 200, minHeight: 42, alignment: .leading)
@@ -231,7 +233,7 @@ struct SlideTableSheet: View {
     }
 
     private func handle<Items: View>(_ name: Text, @ViewBuilder items: () -> Items) -> some View {
-        Menu(content: items) { GlyphIcon(.moreHorizontal, size: 16, weight: GlyphStroke.control).foregroundStyle(Theme.graphite).frame(minWidth: 28, minHeight: 28).contentShape(.rect) }.accessibilityLabel(name)
+        Menu(content: items) { GlyphIcon(.moreHorizontal, size: 19, weight: 2.2).foregroundStyle(Theme.graphite).frame(minWidth: 30, minHeight: 30).contentShape(.rect) }.accessibilityLabel(name)
     }
 }
 

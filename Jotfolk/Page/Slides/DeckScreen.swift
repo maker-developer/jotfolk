@@ -95,6 +95,8 @@ struct DeckWorkspace: View {
             .animation(reduceMotion ? nil : Theme.Motion.standard, value: panel)
             .animation(reduceMotion ? nil : Theme.Motion.quick, value: isWriting)
             .animation(reduceMotion ? nil : Theme.Motion.quick, value: model.isDrawing)
+            // Lying down, the keyboard leaves room for the words and nothing else.
+            .toolbarVisibility(isWriting && height == .compact ? .hidden : .automatic, for: .navigationBar)
             .toolbar { if !isWriting { ToolbarItem(placement: .primaryAction) { present } } }
             .onChange(of: model.selection) { selectionChanged() }
             .onChange(of: model.current) { if panel == .newSlide || panel == .layout { panel = nil } }

@@ -393,7 +393,8 @@ extension DeckSetup {
 
     /// The style an item's words have in the end: its place's, with its own changes over it.
     public func style(of item: SlideItem, in layout: SlideLayout) -> SlideTextStyle {
-        var style = style(item.role, in: layout)
+        // A table or a chart of its own looks like the ones the layouts have a place for.
+        var style = style(item.role ?? (item.kind == .table ? .table : item.kind == .chart ? .chart : nil), in: layout)
         // In a shape, words go in the middle and in a color that's read on it.
         if item.kind == .shape {
             style.align = .center

@@ -118,7 +118,7 @@ struct ShowStage: View {
             let size = CGSize(width: shape.width * zoom, height: shape.height * zoom)
             ZStack {
                 if to >= 0 {
-                    if kind == .morph, let from, t < 1 {
+                    if kind == .morph, let from {
                         MorphView(from: show.shot(from), to: show.shot(to), zoom: zoom, scale: displayScale, t: t)
                     } else {
                         if let from { slide(from, step: isBack ? 0 : .max, zoom).modifier(Leaving(kind: kind, t: t, width: size.width)) }
@@ -139,21 +139,33 @@ struct ShowStage: View {
     private func slide(_ place: Int, step: Int, _ zoom: CGFloat) -> some View { ShowSlide(shot: show.shot(place), step: step, zoom: zoom, scale: displayScale).id(place) }
 
     private func start(_ turn: DeckShow.Turn) {
-        from = turn.from
-        to = turn.to
-        isBack = turn.isBack
         // With less movement everything's a plain dissolve.
-        kind = reduceMotion && turn.kind != .none ? .dissolve : turn.kind
-        guard kind != .none else { from = nil; t = 1; return }
-        t = 0
-        let serial = turn.serial
+        let kind = reduceMotion && turn.kind != .none ? .dissolve : turn.kind
+        still {
+            to = turn.to
+            isBack = turn.isBack
+            self.kind = kind
+            from = kind == .none ? nil : turn.from
+            t = kind == .none ? 1 : 0
+        }
+        guard kind != .none else { return }
         let animation: Animation = switch kind {
-        case .morph: .smooth(duration: 0.9)
+        case .morph: .smooth(duration: 0.95)
         case .push, .cover: .smooth(duration: 0.55)
         case .zoom: .smooth(duration: 0.6)
         default: .easeInOut(duration: turn.isBack ? 0.22 : 0.42)
         }
-        withAnimation(animation, completionCriteria: .logicallyComplete) { t = 1 } completion: { if show.turn.serial == serial { from = nil } }
+        // Once the start has been drawn: both at once would leave nothing to move.
+        DispatchQueue.main.async {
+            guard show.turn.serial == turn.serial else { return }
+            withAnimation(animation, completionCriteria: .logicallyComplete) { t = 1 } completion: { if show.turn.serial == turn.serial { still { from = nil } } }
+        }
+    }
+
+    private func still(_ change: () -> Void) {
+        var quiet = Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet, change)
     }
 
     /// What's drawn while showing, and the laser.
@@ -421,13 +433,15 @@ struct MorphView: View, Animatable {
             return (image, box, style.size * laid.scale, CGPoint(x: x, y: top), frame)
         }
         let first = sides[0], second = sides[1], size = mix(first.size, second.size), hold = CGPoint(x: mix(first.hold.x, second.hold.x), y: mix(first.hold.y, second.hold.y))
+        // The same words are held through the way; other ones leave before the new ones come.
+        let isSame = was.text == item.text, gone = isSame ? min(1, 2 - 2 * t) : max(0, 1 - 2.2 * t), come = isSame ? min(1, 2 * t) : max(0, 2.2 * t - 1.2)
         return ForEach(0..<2, id: \.self) { side in
             let one = sides[side], k = size / max(one.size, 1)
             Image(uiImage: one.image).resizable()
                 .frame(width: one.rect.width * k * zoom, height: one.rect.height * k * zoom)
                 .position(x: (hold.x + (one.rect.midX - one.hold.x) * k) * zoom, y: (hold.y + (one.rect.midY - one.hold.y) * k) * zoom)
                 .rotationEffect(.radians(turn), anchor: UnitPoint(x: rect.midX / from.setup.shape.width, y: rect.midY / from.setup.shape.height))
-                .opacity(side == 0 ? min(1, 2 - 2 * t) * was.opacity : min(1, 2 * t) * item.opacity)
+                .opacity(side == 0 ? gone * was.opacity : come * item.opacity)
         }
     }
 
@@ -559,17 +573,17 @@ struct DeckShowView: View {
 
     private var bar: some View {
         HStack(spacing: Theme.Space.s) {
-            ShowButton(.close, "End Show") { show.leave() }.glassEffect(.regular.interactive(), in: .circle)
+            ShowButton(.close, "End Show") { show.leave() }.glassEffect(.showBar.interactive(), in: .circle)
             Spacer(minLength: 0)
-            ShowClock(show: show).font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(.white).padding(.horizontal, Theme.Space.m).frame(height: 44).glassEffect(.regular, in: .capsule)
+            ShowClock(show: show).font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(.white).padding(.horizontal, Theme.Space.m).frame(height: 44).glassEffect(.showBar, in: .capsule)
             Spacer(minLength: 0)
             HStack(spacing: 0) {
                 ShowButton(.fileText, "Notes", isOn: showsNotes) { showsNotes.toggle(); flash() }
-                ShowButton(symbol: "rectangle.fill", "Black Screen", isOn: show.isBlack) { show.isBlack.toggle(); controls = false }
+                ShowButton(symbol: "eye.slash", "Black Screen", isOn: show.isBlack) { show.isBlack.toggle(); controls = false }
                 ShowButton(.grid, "All Slides") { showsAll = true }
                 ShowButton(.pencil, "Draw", isOn: show.isDrawing) { show.isDrawing.toggle(); controls = false }
             }
-            .glassEffect(.regular.interactive(), in: .capsule)
+            .glassEffect(.showBar.interactive(), in: .capsule)
         }
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.s)
@@ -583,8 +597,13 @@ struct DeckShowView: View {
             ShowButton(.trash, "Erase") { show.strokes[show.place] = nil }
             Button("Done") { show.isDrawing = false }.font(.system(size: 15, weight: .semibold)).foregroundStyle(.white).buttonStyle(.pressable).padding(.horizontal, Theme.Space.l).frame(height: 44)
         }
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .glassEffect(.showBar.interactive(), in: .capsule)
     }
+}
+
+extension Glass {
+    /// Dark whatever the slide is behind: its marks are white.
+    static var showBar: Glass { .regular.tint(.black.opacity(0.55)) }
 }
 
 struct ShowButton: View {
@@ -669,7 +688,7 @@ private struct ShowSlides: View {
                 }
                 .onAppear { reader.scrollTo(show.place, anchor: .center) }
             }
-            ShowButton(.close, "Close", action: onClose).glassEffect(.regular.interactive(), in: .circle).padding(Theme.Space.m)
+            ShowButton(.close, "Close", action: onClose).glassEffect(.showBar.interactive(), in: .circle).padding(Theme.Space.m)
         }
     }
 }

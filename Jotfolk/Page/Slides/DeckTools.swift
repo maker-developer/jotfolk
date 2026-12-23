@@ -248,7 +248,7 @@ struct DeckPanelView: View {
                 part("Line") { swatches(picked.first { $0.kind == .line }?.stroke, palette, nil) { item, paint in item.kind == .line ? { $0.stroke = paint } : nil } }
             }
             if picked.contains(where: { $0.kind == .shape }) {
-                part("Fill") { swatches(picked.first { $0.kind == .shape }?.fill, palette, "No Color") { item, paint in item.kind == .shape ? { $0.fill = paint } : nil } }
+                part("Fill Color") { swatches(picked.first { $0.kind == .shape }?.fill, palette, "No Color") { item, paint in item.kind == .shape ? { $0.fill = paint } : nil } }
             }
             if picked.contains(where: { $0.kind == .text || $0.kind == .shape && !$0.isEmpty && !$0.text.isEmpty || $0.kind == .table }) {
                 part("Words") { swatches(picked.first { $0.kind != .line }?.paint, palette, "Automatic") { item, paint in item.kind != .line && item.kind != .picture ? { $0.paint = paint } : nil } }
@@ -338,11 +338,11 @@ struct DeckPanelView: View {
 
     private var arrange: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            HStack(spacing: Theme.Space.s) {
-                button("square.3.layers.3d.top.filled", "To Front") { model.raise(toFront: true) }
-                button("square.2.layers.3d.top.filled", "Forward") { model.raise(by: 1) }
-                button("square.2.layers.3d.bottom.filled", "Backward") { model.raise(by: -1) }
-                button("square.3.layers.3d.bottom.filled", "To Back") { model.raise(toFront: false) }
+            HStack(alignment: .top, spacing: Theme.Space.s) {
+                button("square.3.layers.3d.top.filled", "To Front", saysName: true) { model.raise(toFront: true) }
+                button("square.2.layers.3d.top.filled", "Forward", saysName: true) { model.raise(by: 1) }
+                button("square.2.layers.3d.bottom.filled", "Backward", saysName: true) { model.raise(by: -1) }
+                button("square.3.layers.3d.bottom.filled", "To Back", saysName: true) { model.raise(toFront: false) }
             }
             HStack(spacing: Theme.Space.s) {
                 button("align.horizontal.left", "Left") { model.align(.left) }
@@ -358,9 +358,13 @@ struct DeckPanelView: View {
         }
     }
 
-    private func button(_ symbol: String, _ name: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    private func button(_ symbol: String, _ name: LocalizedStringKey, saysName: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.ink2).frame(maxWidth: .infinity, minHeight: 42).background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control)).contentShape(.rect)
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.ink2).frame(maxWidth: .infinity, minHeight: 42).background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
+                if saysName { Text(name).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.graphite).lineLimit(1).minimumScaleFactor(0.8) }
+            }
+            .contentShape(.rect)
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(Text(name))
@@ -472,7 +476,7 @@ struct SlideSwatches: View {
     @State private var ending: Task<Void, Never>?
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 4)], alignment: .leading, spacing: 4) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 38), spacing: 0)], alignment: .leading, spacing: 4) {
             if let none {
                 Button { pick(nil, false) } label: {
                     Circle().strokeBorder(Theme.ink.opacity(0.2), lineWidth: 1).overlay { Image(systemName: "line.diagonal").font(.system(size: 14)).foregroundStyle(Theme.graphite) }.frame(width: 30, height: 30).modifier(Ring(isOn: chosen == nil))
@@ -502,7 +506,7 @@ struct SlideSwatches: View {
 
     private struct Ring: ViewModifier {
         let isOn: Bool
-        func body(content: Content) -> some View { content.padding(4).overlay { if isOn { Circle().strokeBorder(Theme.accent, lineWidth: 2) } }.frame(width: 40, height: 40).contentShape(.rect) }
+        func body(content: Content) -> some View { content.padding(4).overlay { if isOn { Circle().strokeBorder(Theme.accent, lineWidth: 2) } }.frame(width: 38, height: 40).contentShape(.rect) }
     }
 }
 
@@ -597,7 +601,7 @@ extension SlideLayout {
 extension SlideChange {
     var name: LocalizedStringKey {
         switch self {
-        case .none: "None"
+        case .none: "At Once"
         case .dissolve: "Dissolve"
         case .push: "Push"
         case .cover: "Cover Over"

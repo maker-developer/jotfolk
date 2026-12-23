@@ -164,6 +164,43 @@ struct DeckChecks {
         for _ in 0..<5 { model.undo() }
         check("undone to the start", model.state == first && isKept && !model.canUndo)
 
+        // Touching
+        model.show(first.order[5])
+        await rest()
+        let heart = CGPoint(x: 400, y: 330)
+        check("nothing moves until it's touched", !canvas.moves(heart))
+        canvas.pretend(touch: heart)
+        check("a touch picks", model.selection == [round] && canvas.moves(heart))
+        canvas.pretend(touch: CGPoint(x: 100, y: 70), adds: true)
+        check("another one comes too", model.selection.count == 2)
+        canvas.pretend(CGPoint(x: 400, y: 330), CGPoint(x: 400, y: 347))
+        check("both move", model.slide.items[0].frame != nil && abs(frame(round).y - was.y) > 5)
+        model.backToPlace()
+        check("the title goes back to its place", model.slide.items[0].frame == nil)
+        canvas.pretend(touch: CGPoint(x: 900, y: 500))
+        check("a touch on nothing lets go", model.selection.isEmpty)
+        canvas.pretend(touch: heart)
+        canvas.pretend(touch: heart)
+        await rest()
+        check("a second touch writes", model.writing == round && canvas.field != nil)
+        model.stopWriting()
+        canvas.pretend(CGPoint(x: 700, y: 480), CGPoint(x: 340, y: 200))
+        check("a frame opened over things picks them", model.selection.contains(round) && model.selection.count == 2)
+        model.selection = [round]
+        if let turner = canvas.turner {
+            let middle = frame(round).center, reach = hypot(turner.x - middle.x, turner.y - middle.y)
+            canvas.pretend(turner, CGPoint(x: middle.x - reach * sin(0.8), y: middle.y + reach * cos(0.8)))
+            check("turning it stops at 45°", abs((model.slide[round]?.angle ?? 0) - .pi / 4) < 0.001)
+        } else { check("there's a handle to turn it", false) }
+        model.addLine(hasHead: true)
+        if let line = model.single, let ends = canvas.lineEnds {
+            canvas.pretend(ends.1, CGPoint(x: 200, y: 150))
+            let now = canvas.lineEnds!
+            check("the end of an arrow goes where it's taken, backwards too", hypot(now.1.x - 200, now.1.y - 150) < 8 && hypot(now.0.x - ends.0.x, now.0.y - ends.0.y) < 1 && model.slide[line.id] != nil)
+        }
+        while model.canUndo { model.undo() }
+        check("all of that undone", model.state == first && isKept)
+
         // Slides
         model.show(first.order[1])
         model.relayout(.twoColumns)

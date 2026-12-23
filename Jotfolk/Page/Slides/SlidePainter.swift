@@ -52,7 +52,8 @@ nonisolated struct SlidePainter: @unchecked Sendable {
     /// The background and what the theme paints on it.
     func paintBack(in context: CGContext) {
         context.setFillColor(color(palette.background))
-        context.fill(CGRect(origin: .zero, size: size))
+        // Past the edges: a slide rarely ends on a whole pixel, and what's left of the last one would be black.
+        context.fill(CGRect(origin: .zero, size: size).insetBy(dx: -4, dy: -4))
         for item in setup.theme.decor(layout, setup.shape) { paint(item, in: context) }
     }
 

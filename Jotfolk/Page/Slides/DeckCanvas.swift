@@ -225,7 +225,8 @@ final class DeckCanvas: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegat
 
     private func mark() {
         guard model.canEdit, model.writing == nil, !model.isDrawing else {
-            if let id = model.writing, let item = model.slide[id] { marks.show([outline(item)], grips: [], turner: nil) } else { marks.show([], grips: [], turner: nil) }
+            // While it's written, a faint frame a little off the words.
+            if let id = model.writing, let item = model.slide[id] { marks.show([outline(item, grown: 7)], grips: [], turner: nil, isFaint: true) } else { marks.show([], grips: [], turner: nil) }
             return
         }
         let picked = model.picked
@@ -241,8 +242,15 @@ final class DeckCanvas: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegat
 
     private func frame(_ item: SlideItem) -> CGRect { model.setup.frame(of: item, in: model.slide.layout).cgRect }
 
-    private func outline(_ item: SlideItem) -> CGPath {
+    private func outline(_ item: SlideItem) -> CGPath { outline(item, grown: 0) }
+
+    private func outline(_ item: SlideItem, grown: CGFloat) -> CGPath {
         let path = CGMutablePath()
+        if grown > 0 {
+            let r = frame(item), middle = CGPoint(x: r.midX, y: r.midY), big = r.insetBy(dx: -grown / zoom, dy: -grown / zoom)
+            var way = CGAffineTransform(translationX: -scroll.contentOffset.x, y: -scroll.contentOffset.y).scaledBy(x: zoom, y: zoom).translatedBy(x: middle.x, y: middle.y).rotated(by: item.angle).translatedBy(x: -middle.x, y: -middle.y)
+            return CGPath(roundedRect: big, cornerWidth: min(6 / zoom, big.width / 2), cornerHeight: min(6 / zoom, big.height / 2), transform: &way)
+        }
         if item.kind == .line {
             let ends = ends(of: item)
             path.addLines(between: [screen(ends.0), screen(ends.1)])
@@ -268,7 +276,8 @@ final class DeckCanvas: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegat
     }
 
     private func turner(_ item: SlideItem) -> CGPoint? {
-        guard item.kind != .table, item.kind != .chart else { return nil }
+        // What's in its place isn't there to be turned: one thing less over the slide.
+        guard item.kind != .table, item.kind != .chart, item.role == nil || item.frame != nil || item.angle != 0 else { return nil }
         let r = frame(item), middle = CGPoint(x: r.midX, y: r.midY)
         let low = screen(Self.turn(CGPoint(x: r.midX, y: r.maxY), item.angle, around: middle)), way = CGPoint(x: -sin(item.angle), y: cos(item.angle))
         let below = CGPoint(x: low.x + way.x * 28, y: low.y + way.y * 28)
@@ -443,6 +452,15 @@ final class DeckCanvas: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegat
     }
 
     #if DEBUG
+    fileprivate func pretendTouch(_ point: CGPoint, adds: Bool) { lastTap.time = 0; touched(at: screen(point), adds: adds) }
+    /// Whether a finger put there would move something, or be left for turning slides.
+    fileprivate func wouldMove(_ point: CGPoint) -> Bool { grip(at: screen(point)) != nil || model.picked.contains { hits($0, point) } }
+    /// Where the handles are, on the slide.
+    fileprivate func handles() -> (turner: CGPoint?, ends: (CGPoint, CGPoint)?) {
+        guard let item = model.single else { return (nil, nil) }
+        return (turner(item).map(slidePoint), item.kind == .line ? ends(of: item) : nil)
+    }
+
     fileprivate func pretendDrag(_ from: CGPoint, _ to: CGPoint) {
         begin(at: screen(from))
         for step in 1...8 {
@@ -576,8 +594,10 @@ final class DeckCanvas: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegat
 
     // MARK: - Touching
 
-    @objc private func tapped(_ gesture: UITapGestureRecognizer) {
-        let point = gesture.location(in: self), at = slidePoint(point), now = CACurrentMediaTime()
+    @objc private func tapped(_ gesture: UITapGestureRecognizer) { touched(at: gesture.location(in: self), adds: !gesture.modifierFlags.isDisjoint(with: [.command, .shift])) }
+
+    private func touched(at point: CGPoint, adds: Bool) {
+        let at = slidePoint(point), now = CACurrentMediaTime()
         let isSecond = now - lastTap.time < 0.32
         let hit = item(at: at)
         defer { lastTap = (now, hit == nil) }
@@ -589,7 +609,7 @@ final class DeckCanvas: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegat
             return
         }
         guard model.canEdit else { if isSecond { zoomAround(at) }; return }
-        if !gesture.modifierFlags.isDisjoint(with: [.command, .shift]) { toggle(hit.id); return }
+        if adds { toggle(hit.id); return }
         if hit.isEmpty, hit.kind != .text {
             model.selection = [hit.id]
             onAsk(hit)
@@ -685,6 +705,7 @@ final class DeckCanvas: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegat
         guard let field, let item = model.writing.flatMap({ model.slide[$0] }) else { return }
         let rect = frame(item), room = SlidePainter.room(item, in: rect), middle = CGPoint(x: rect.midX, y: rect.midY)
         field.zoom = zoom
+        field.fit(width: room.width * zoom)
         let height = max(field.tall / zoom, 8), top = SlideWords.top(painter.style(item).anchor, height, in: room)
         let center = screen(Self.turn(CGPoint(x: room.midX, y: top + height / 2), item.angle, around: middle))
         field.transform = .identity
@@ -726,9 +747,9 @@ final class DeckCanvas: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegat
             paper.drawing = model.state.ink[model.current].flatMap { try? PKDrawing(data: $0) } ?? PKDrawing()
             paperInk = model.state.ink[model.current]
             insertSubview(paper, belowSubview: marks)
-            paper.contentSize = CGSize(width: slideSize.width * zoom, height: slideSize.height * zoom)
+            // Its size first and then its zoom: the other way round it only paints a corner.
+            paper.contentSize = slideSize
             paper.zoomScale = zoom
-            paper.contentSize = CGSize(width: slideSize.width * zoom, height: slideSize.height * zoom)
             paper.contentInset = scroll.contentInset
             paper.contentOffset = scroll.contentOffset
             paper.delegate = self
@@ -748,7 +769,6 @@ final class DeckCanvas: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegat
         guard let paper, abs(paper.zoomScale - zoom) > 0.0005 || paper.contentOffset != scroll.contentOffset else { return }
         if abs(paper.zoomScale - zoom) > 0.0005 {
             scroll.zoomScale = paper.zoomScale
-            paper.contentSize = CGSize(width: slideSize.width * zoom, height: slideSize.height * zoom)
             paper.contentInset = scroll.contentInset
         }
         scroll.contentOffset = paper.contentOffset
@@ -838,6 +858,11 @@ extension DeckCanvas {
         layoutIfNeeded()
         pretendDrag(from, to)
     }
+
+    func pretend(touch point: CGPoint, adds: Bool = false) { layoutIfNeeded(); pretendTouch(point, adds: adds) }
+    func moves(_ point: CGPoint) -> Bool { wouldMove(point) }
+    var turner: CGPoint? { handles().turner }
+    var lineEnds: (CGPoint, CGPoint)? { handles().ends }
 }
 #endif
 
@@ -1035,8 +1060,9 @@ private final class SlideMarks: UIView {
         CATransaction.commit()
     }
 
-    func show(_ outlines: [CGPath], grips: [CGPoint], turner place: CGPoint?) {
+    func show(_ outlines: [CGPath], grips: [CGPoint], turner place: CGPoint?, isFaint: Bool = false) {
         still {
+            frames.opacity = isFaint ? 0.35 : 1
             let path = CGMutablePath()
             for outline in outlines { path.addPath(outline) }
             frames.path = path

@@ -162,7 +162,7 @@ struct PresenterView: View {
     private var keys: some View {
         HStack(spacing: Theme.Space.s) {
             ShowButton(.close, "End Show") { show.leave() }
-            ShowButton(symbol: "rectangle.fill", "Black Screen", isOn: show.isBlack) { show.isBlack.toggle() }
+            ShowButton(symbol: "eye.slash", "Black Screen", isOn: show.isBlack) { show.isBlack.toggle() }
             ShowButton(.grid, "All Slides", action: onAll)
             ShowButton(.pencil, "Draw", isOn: show.isDrawing) { show.isDrawing.toggle(); if !show.isDrawing { show.strokes[show.place] = nil } }
             Spacer(minLength: 0)

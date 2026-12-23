@@ -25,7 +25,7 @@ final class SlideField: UITextView, UITextViewDelegate {
         lines = SlideLines()
         words_ = NSTextStorage()
         let container = NSTextContainer(size: CGSize(width: 100, height: CGFloat.greatestFiniteMagnitude))
-        container.widthTracksTextView = true
+        container.widthTracksTextView = false
         container.lineFragmentPadding = 0
         lines.usesFontLeading = false
         lines.addTextContainer(container)
@@ -77,6 +77,12 @@ final class SlideField: UITextView, UITextViewDelegate {
 
     /// The words as the slide keeps them.
     var words: [SlideParagraph] { SlideText.paragraphs(from: words_, last: (pen.level, pen.marker)) }
+
+    /// How wide their box is on screen: what their lines are laid out for.
+    func fit(width: CGFloat) {
+        guard abs(textContainer.size.width - width) > 0.01 else { return }
+        textContainer.size = CGSize(width: width, height: CGFloat.greatestFiniteMagnitude)
+    }
 
     /// How tall they are, on screen.
     var tall: CGFloat {
