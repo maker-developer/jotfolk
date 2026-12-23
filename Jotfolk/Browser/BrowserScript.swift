@@ -152,7 +152,7 @@ enum BrowserScript {
           if (!visible(node)) return;
           const kind = role(node);
           // The number of a footnote says nothing here.
-          if (kind === 'link' && /^\[?[\d\w]{1,3}\]?$/.test(name(node)) && node.hash && node.pathname === location.pathname) return;
+          if (kind === 'link' && /^\[?[\d\w]{1,3}\]?$/.test(name(node)) && node.hash && node.pathname === location.pathname) { words += ' '; return; }
           if (kind === 'link' && isWithin(node) && name(node)) { words += ' ' + within(node) + ' '; return; }
           if (kind) { flush(); items.push({ element: describe(node) }); if (node.tagName === 'LABEL') node.querySelectorAll('a[href]').forEach((el) => { if (visible(el)) items.push({ element: describe(el) }); }); return; }
           // The words of a label are said as the name of what it's for.
@@ -244,7 +244,7 @@ enum BrowserScript {
         press(ref) { const el = find(ref); if (!el) return false; push(el); return true; },
         write(ref, text, sends) {
           const el = find(ref);
-          if (!el || isSecret(el)) return false;
+          if (!el || isSecret(el) || role(el) !== 'field') return false;
           setValue(el, text);
           mine.set(el, el.isContentEditable ? el.innerText : el.value);
           if (sends) enter(el);
