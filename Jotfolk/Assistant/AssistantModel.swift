@@ -1222,7 +1222,7 @@ final class AssistantModel {
                 } else if name == WebCardTools.show {
                     #if os(iOS)
                     let hand = JotBrowser.shared.jot
-                    let cards = WebCardTools.cards(args, pictures: hand.pictures, links: hand.links, found: foundCards)
+                    let cards = WebCardTools.cards(args, pictures: hand.pictures, links: hand.links, page: hand.place, found: foundCards)
                     #else
                     let cards = WebCardTools.cards(args, pictures: [:], links: [:])
                     #endif

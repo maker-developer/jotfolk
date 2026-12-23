@@ -188,10 +188,17 @@ enum JotHelpers {
                         case .failure(let failure): answer = ["error": .string(failure.message)]
                         }
                     case "found":
-                        let new = WebCardTools.cards(args, pictures: hand.pictures, links: hand.links)
-                        cards = Array((cards + new).prefix(6))
+                        let new = WebCardTools.cards(args, pictures: hand.pictures, links: hand.links, page: hand.place)
+                        // Kept again, now with its link or its price, it takes the place of the first.
+                        cards = Array((cards.filter { old in !new.contains { $0.title == old.title } } + new).prefix(6))
                         say(String(localized: "Found \(cards.count)"))
-                        answer = ["kept": .number(Double(cards.count))]
+                        var kept: [String: JSONValue] = ["kept": .number(Double(cards.count))]
+                        let loose = new.filter { $0.link == nil }
+                        if !loose.isEmpty {
+                            kept["without_link"] = .array(loose.map { .string($0.title) })
+                            kept["note"] = "The person can't open these. Keep them again, with the same title and the ref of their link on the page, or once you're on their own page."
+                        }
+                        answer = .object(kept)
                     default: answer = ["error": "Unknown tool."]
                     }
                     var result: [String: JSONValue] = ["name": .string(name), "response": answer]

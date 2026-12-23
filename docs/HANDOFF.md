@@ -218,3 +218,8 @@ the app open.
   what it did. When iOS puts the app to sleep it saves there and goes on by itself on coming back (`goOnIfCut`, three
   times at most). Every wait on a web page has a limit (`Patience`): one asleep never answered, and hung everything.
   Try: `-jotScript queue|stuck` with `-queue "a|b"`, `-queueNow`, `-cut 2.5`, `-stuckPage`, `-deafPage`, `-smallBrowser`.
+- **Totals that stop short** (`SheetGap`): a number right after what a SUM or AVERAGE adds up, before the total, and not
+  counted. Making, writing or reading a sheet tells the model (`check_totals`), which decides. Not what's before the
+  range: that's often the money there is.
+- **A card's link**: a helper on the thing's own page gives that page's address (`BrowserRules.isPage`, never a search or
+  a list); what's left without one is told to it, and keeping it again takes the first one's place.

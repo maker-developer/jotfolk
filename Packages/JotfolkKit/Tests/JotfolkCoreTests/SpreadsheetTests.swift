@@ -11,6 +11,28 @@ struct SpreadsheetTests {
         SheetCalculator(workbook).value(sheet: sheet, CellAddress(address)!)
     }
 
+    @Test func aTotalThatStopsShortIsSeen() {
+        let gaps = SheetGap.find(in: book(["A2": "Luz", "B2": "40", "A3": "Agua", "B3": "25", "A4": "Internet", "B4": "30", "B5": "=SUM($B$2:$B$3)"]))
+        #expect(gaps.count == 1)
+        #expect(gaps.first?.missed == CellAddress("B4") && gaps.first?.total == CellAddress("B5") && gaps.first?.label == "Internet")
+        // Along a row too.
+        #expect(SheetGap.find(in: book(["A1": "Enero", "B1": "Febrero", "C1": "Marzo", "A2": "1", "B2": "2", "C2": "3", "D2": "=SUM(A2:B2)"])).first?.label == "Marzo")
+    }
+
+    @Test func aTotalThatIsRightIsLeftAlone() {
+        func none(_ cells: [String: String]) -> Bool { SheetGap.find(in: book(cells)).isEmpty }
+        #expect(none(["B2": "40", "B3": "25", "B4": "=SUM(B2:B3)"]))
+        // What's before the range, like the money there is, isn't part of what's spent.
+        #expect(none(["B1": "6000", "B2": "40", "B3": "25", "B4": "=SUM(B2:B3)", "B5": "=B1-B4"]))
+        // Counted some other way, or a total itself.
+        #expect(none(["B2": "40", "B3": "25", "B4": "10", "B5": "=SUM(B2:B3)-B4"]))
+        #expect(none(["B2": "40", "B3": "25", "B4": "=SUM(B2:B3)", "B5": "=SUM(B2:B3)*2"]))
+        // Words, a gap, or a part added up elsewhere.
+        #expect(none(["B2": "40", "B3": "25", "B4": "nota", "B5": "=SUM(B2:B3)"]))
+        #expect(none(["B2": "40", "B3": "25", "B5": "8", "B6": "=SUM(B2:B3)"]))
+        #expect(none(["B2": "40", "B3": "25", "B4": "30", "D9": "=SUM(B2:B3)"]))
+    }
+
     @Test func addressesReadAndWrite() {
         #expect(CellAddress("A1") == CellAddress(column: 0, row: 0))
         #expect(CellAddress("$B$12") == CellAddress(column: 1, row: 11))

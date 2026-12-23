@@ -65,6 +65,8 @@ final class BrowserHand: Identifiable {
     }
 
     var url: URL? { tab?.view.url }
+    /// The page it's on, as it was last read.
+    var place: (url: URL, title: String)? { url.flatMap { url in page.map { (url, $0.title) } } }
     var site: String { BrowserAddress.site(tab?.view.url) }
 
     // MARK: What it may do

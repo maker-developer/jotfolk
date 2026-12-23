@@ -259,6 +259,8 @@ enum JotScript {
         case 3: [call("sign_in", [:]), call("use_browser", ["action": "open", "address": "jotfolk-sample://tienda.prueba/buscar"])]
         case 4: [call("found", ["items": [["title": "Cuaderno de tapa dura", "price": "12,50 €", "detail": "Llega el jueves", "photo": 0, "on": "Ver el cuaderno"]]])]
         case 5: [call("use_browser", ["action": "press", "on": "Ver el cuaderno"])]
+        // On its own page there's no link to it.
+        case 6: [call("found", ["items": [["title": "Cuaderno", "price": "12,50 €"], ["title": "Mochila de lona", "price": "30 €"]]])]
         default: [["text": "Miré tres tiendas. El mejor es el **de tapa dura**, a 12,50 €, que llega el jueves. En La Papelería no hay de papel de 120 g."]]
         }
     }

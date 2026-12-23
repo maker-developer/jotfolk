@@ -81,6 +81,15 @@ extension AssistantTools {
         }
     }
 
+    /// Totals that leave out the number just before them, said so the model looks again: it decides.
+    private func sheetGaps(_ book: Workbook) -> JSONValue? {
+        let gaps = SheetGap.find(in: book, today: now)
+        guard !gaps.isEmpty else { return nil }
+        return .array(gaps.prefix(6).map { gap in
+            .string("\(gap.sheet)!\(gap.total) is \(gap.formula) and doesn't count \(gap.missed)" + (gap.label.isEmpty ? "" : " “\(gap.label)”") + " (\(gap.shows)), right before it. If it belongs there, write the formula again with it, and correct every number already taken from that total, in other pages and in your answer.")
+        })
+    }
+
     /// As many lines as fit in `limit` characters, and how many rows don't.
     private func fitting(_ lines: [String], limit: Int) -> (text: String, left: Int) {
         var size = 0
@@ -118,6 +127,7 @@ extension AssistantTools {
             }
             let (text, left) = fitting(cellLines(spot.book, sheet: spot.index, in: range), limit: 12000)
             response["cells"] = .string(text.isEmpty && left == 0 ? "(empty)" : text)
+            if let gaps = sheetGaps(spot.book) { response["check_totals"] = gaps }
             if left > 0 {
                 response["left_out"] = .number(Double(left))
                 response["note"] = "More rows are left: ask for them with range."
@@ -157,6 +167,7 @@ extension AssistantTools {
                 response["cells"] = .string(text)
                 if left > 0 { response["not_shown_rows"] = .number(Double(left)) }
             }
+            if let gaps = sheetGaps(book) { response["check_totals"] = gaps }
             let errors = sheetErrors(book)
             if !errors.isEmpty { response["errors"] = .array(errors.prefix(10).map(JSONValue.string)) }
             return Outcome(response: .object(response), change: change)
@@ -253,6 +264,7 @@ extension AssistantTools {
         var response = response
         response["page_id"] = .string(spot.page.uuid.uuidString)
         response["sheet"] = .string(spot.sheet.name)
+        if let gaps = sheetGaps(spot.book) { response["check_totals"] = gaps }
         let errors = sheetErrors(spot.book)
         if !errors.isEmpty { response["errors"] = .array(errors.prefix(10).map(JSONValue.string)) }
         return Outcome(response: .object(response), change: AssistantChange(

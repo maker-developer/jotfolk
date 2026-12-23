@@ -74,7 +74,7 @@ enum WebCardTools {
     ]
 
     /// The things a call tells, with the page's own pictures and links in the place of their numbers.
-    static func cards(_ args: JSONValue, pictures: [Int: String], links: [Int: String], found: [String: WebCard] = [:]) -> [WebCard] {
+    static func cards(_ args: JSONValue, pictures: [Int: String], links: [Int: String], page: (url: URL, title: String)? = nil, found: [String: WebCard] = [:]) -> [WebCard] {
         (args["items"]?.arrayValue ?? []).prefix(most).compactMap { item in
             func text(_ key: String, _ length: Int) -> String { String((item[key]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(length)) }
             var card = item["card"]?.stringValue.flatMap { found[$0] } ?? WebCard(title: "")
@@ -89,6 +89,8 @@ enum WebCardTools {
                 return WebCard.Fact(name: String(name.prefix(40)), value: String(value.prefix(120)))
             }
             if let link = item["ref"]?.intValue.flatMap({ links[$0] }) ?? item["link"]?.stringValue, let url = BrowserAddress.url(link), isOpen(url) { card.link = url.absoluteString }
+            // A thing's own page has no link to itself: it's the page it's on.
+            if card.link == nil, let page, isOpen(page.url), BrowserRules.isPage(page.url, titled: page.title, of: card.title) { card.link = page.url.absoluteString }
             if let image = item["picture"]?.intValue.flatMap({ pictures[$0] }), let url = URL(string: image), isOpen(url) { card.image = image }
             return card.title.isEmpty ? nil : card
         }

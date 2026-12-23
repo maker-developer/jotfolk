@@ -249,6 +249,16 @@ struct AssistantToolsTests {
         #expect(tasks?.first?["id"]?.stringValue == task.uuid.uuidString)
     }
 
+    @Test func aShortTotalIsToldToTheModel() throws {
+        let made = tools().run("make_spreadsheet", ["title": "Gastos", "rows": [["Luz", "40"], ["Agua", "25"], ["Internet", "30"], ["Total", "=SUM(B1:B2)"]]])
+        let warning = try #require(made.response["check_totals"]?.arrayValue?.first?.stringValue)
+        #expect(warning.contains("B3") && warning.contains("Internet"))
+        let page = try #require(made.response["created_page_id"])
+        #expect(tools().run("read_sheet", ["page": page]).response["check_totals"] != nil)
+        let fixed = tools().run("write_cells", ["page": page, "cells": [["cell": "B4", "value": "=SUM(B1:B3)"]]])
+        #expect(fixed.change != nil && fixed.response["check_totals"] == nil)
+    }
+
     @Test func itsOwnToDosAndTheOnesNamedDontAsk() {
         let page = repository.createPage(title: "Pagos")
         let task = repository.appendBlock(to: page, type: .todo, text: "Cobrar a Luis")

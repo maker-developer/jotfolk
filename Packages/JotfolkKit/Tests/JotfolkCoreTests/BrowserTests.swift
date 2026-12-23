@@ -241,4 +241,13 @@ struct BrowserTests {
         let kept = "\(ConversationBrief.forgetViews([mail], of: ["use_browser"], keeping: 0))"
         #expect(!kept.contains("482913") && kept.contains("a.com") && kept.contains("ok"))
     }
+
+    @Test func aThingsOwnPageIsItsLink() {
+        func isPage(_ url: String, _ title: String, _ thing: String) -> Bool { BrowserRules.isPage(URL(string: url)!, titled: title, of: thing) }
+        #expect(isPage("https://www.tienda.es/p/8841?ref=x", "Lámpara de mesa Nora, latón | Tienda", "Lámpara de mesa Nora"))
+        #expect(!isPage("https://www.tienda.es/p/8841", "Lámpara de mesa Nora | Tienda", "Silla plegable de haya"))
+        // Found in a search or on the front page: that isn't its address.
+        #expect(!isPage("https://www.tienda.es/s?k=lampara+nora", "Lámpara de mesa Nora", "Lámpara de mesa Nora"))
+        #expect(!isPage("https://www.tienda.es/", "Lámpara de mesa Nora", "Lámpara de mesa Nora"))
+    }
 }

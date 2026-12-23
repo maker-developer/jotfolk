@@ -154,6 +154,19 @@ public struct BrowserElement: Codable, Hashable, Sendable {
 // MARK: - What may be done
 
 public enum BrowserRules {
+    /// Whether a page is the very page of a thing (a product, an article), and not a list or a search
+    /// where it turns up: then its address is the thing's.
+    public static func isPage(_ url: URL, titled title: String, of thing: String) -> Bool {
+        func words(_ text: String) -> Set<String> {
+            Set(text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { $0.count > 2 })
+        }
+        let asked = Set((URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []).map { $0.name.lowercased() })
+        let isList = !asked.isDisjoint(with: ["k", "q", "query", "search", "searchterm", "st"]) || ["s", "search", "buscar"].contains(url.lastPathComponent.lowercased())
+        let wanted = words(thing)
+        guard !isList, url.path().count > 1, !wanted.isEmpty else { return false }
+        return wanted.intersection(words(title)).count * 2 >= wanted.count
+    }
+
     public enum Act: Equatable, Sendable {
         /// Presses it.
         case press
