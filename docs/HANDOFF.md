@@ -284,6 +284,12 @@ calls a day **per account**, not per agent.
   published yet). In the logs of the first long call every result was turned down from the second line on ("An assistant turn needs
   a user turn or non-thinking context…"), three tries each, and so was the greeting of someone calling back; lines opened without
   a history never had it. Meta's docs don't say why. To be confirmed on a real call of more than two minutes.
+- **The voice knows the time and hangs up** (asked for on 2026-12-23): it has no clock and no tools, only delegation, so the app
+  tells it the time without a word when they begin to speak and every 15 s (`JotCall.tellTime`). It hangs up by ending its goodbye
+  with “Cuelgo”/“Hanging up” (`manner` in relay.ts and `SpokenAnswer.hangsUp` go together); “cuelga”, “ya puedes colgar” and the
+  like are also heard by the app itself (`asksToHangUp`). After 45 s without a word it says goodbye and hangs up (`beat`); what
+  Jot talks or works doesn't count, waiting for a yes does. If they go on talking during the goodbye, it stays.
+  Try it with a pretend server that answers `-callDemo -callHost`.
 - **In its thread** a call is a line (`agent_calls`), and the agent is told of the last ones (`spokenOn`), as of a job it was
   stopped at (`stoppedAt`).
 - Try it without a server: `-agentPlay -openJot agents` with `-jotScript hands|trash|shop|found`, `-sendAttached`,

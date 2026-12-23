@@ -94,6 +94,17 @@ final class JotCall {
     @ObservationIgnored private var consent: (permission: AssistantPermissionRequest, isAsked: Bool)?
     /// The words that were just taken as an answer to that.
     @ObservationIgnored private var takenAnswer: (at: Date, isYes: Bool)?
+    /// The voice is in the middle of an answer, and when it began its last one.
+    @ObservationIgnored private var isReplying = false
+    @ObservationIgnored private var replied = Date.distantPast
+    /// Its goodbye, after which it hangs up.
+    @ObservationIgnored private var leaving: Task<Void, Never>?
+    /// Since when nobody says nor does anything.
+    @ObservationIgnored private var quietSince = Date.now
+    @ObservationIgnored private var beating: Task<Void, Never>?
+    @ObservationIgnored private var clocked = Date.distantPast
+    /// When what it has said will have been heard, by how long it is.
+    @ObservationIgnored private var heardTill = Date.distantPast
 
     // MARK: Whether one can
 
@@ -138,6 +149,9 @@ final class JotCall {
         busyUntil = nil
         consent = nil
         takenAnswer = nil
+        isReplying = false
+        replied = .distantPast
+        clocked = .distantPast
         withAnimation(Theme.Motion.standard) { phase = .connecting }
         running = Task { await run() }
     }
@@ -246,7 +260,7 @@ final class JotCall {
 
     private func change() {
         // With the day's time about to end, this line is the last.
-        guard phase == .live, crossing == nil, remaining > 5 else { return }
+        guard phase == .live, crossing == nil, leaving == nil, remaining > 5 else { return }
         door = door.next
         crossing = Task {
             await join(goesOn: true)
@@ -270,8 +284,10 @@ final class JotCall {
         busyUntil = nil
         lastWord = nil
         isHushed = false
+        isReplying = false
         hearing = nil
         saying = nil
+        clocked = .distantPast
         old?.close()
         // What was said while it was coming in, which it doesn't know.
         let missed = lines.dropFirst(known).map { ($0.isPerson ? "They: " : "You: ") + $0.text }.joined(separator: "\n")
@@ -294,6 +310,7 @@ final class JotCall {
             return end(Self.words(why ?? .lost))
         }
         line = nil
+        if leaving != nil { return end(nil) }
         // It ended before the next was in, or was cut off: the call waits for it a moment.
         if phase == .live, why == .long || why == .lost, lineBegan.timeIntervalSinceNow < -8 {
             if crossing == nil { change() }
@@ -310,7 +327,7 @@ final class JotCall {
         let partner = partner
         if let app = window, let context {
             about.append("In the app they're " + AppSense.describe(app, PageRepository(context: context)))
-            about.append("They have \(max(remaining / 60, 0)) minutes of calls left today, counting this one.")
+            about.append(clock)
             if partner?.isWorking == true { about.append(goesOn ? "You're at work on something they've asked on this call: \(partner?.asked ?? "")" : "You're already at work on something they asked in writing.") }
             if let agent = partner?.agent {
                 if let run = AgentsStore.shared.latest[agent.id], let said = run.summary { about.append("The last thing you did: \(AgentText.clean(said).prefix(500))") }
@@ -340,6 +357,7 @@ final class JotCall {
             Task { @MainActor in self?.hangUp() }
         }
         #endif
+        beat()
         let isBack = lastEnds[who].map { $0.at.timeIntervalSinceNow > -1_800 } ?? false
         say(.init(text: isBack ? "They've just called you back. Greet them in three or four words and go on from where you were." : "They've just called you. Greet them in one short, warm sentence, by their name if you know it, in \(Self.isSpanish ? "Spanish" : "their language"), and listen."))
     }
@@ -350,6 +368,9 @@ final class JotCall {
         crossing?.cancel()
         changing?.cancel()
         posting?.cancel()
+        beating?.cancel()
+        leaving?.cancel()
+        leaving = nil
         crossing = nil
         lineEnds = nil
         line?.close()
@@ -395,6 +416,79 @@ final class JotCall {
         }
     }
 
+    // MARK: Time and hanging up
+
+    /// How long they've been talking, as the voice is told it.
+    private var clock: String {
+        let lasted = Duration.seconds(began.map { max(Int(Date.now.timeIntervalSince($0)), 0) } ?? 0).formatted(.time(pattern: .minuteSecond))
+        return "Clock, right now: it's \(Date.now.formatted(date: .omitted, time: .shortened)), this call has lasted \(lasted) (minutes:seconds) and there are \(max(remaining / 60, 0)) minutes of calls left today, counting this one."
+    }
+
+    /// The voice has no clock of its own: it's told the time without a word, when they begin to speak and
+    /// every few seconds, so what it answers is always of now.
+    private func tellTime(after seconds: Double) {
+        guard phase == .live, let line, clocked.timeIntervalSinceNow < -seconds else { return }
+        clocked = .now
+        line.send(["type": "tell", "text": .string("\(clock) Only for when they ask: don't mention it.")])
+    }
+
+    /// With nobody there it isn't left open, spending the minutes of the day.
+    private static let silence = 45.0
+
+    private func beat() {
+        beating?.cancel()
+        quietSince = .now
+        beating = Task {
+            while !Task.isCancelled, phase == .live {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, phase == .live else { return }
+                // While it talks or does what they've asked, they're only listening or waiting.
+                // The sound can change hands while it talks (headphones, the start of a call), and then nobody
+                // says that it's over.
+                if isJotTalking, heardTill.timeIntervalSinceNow < -1.5 { spoken(0, false) }
+                let isAnswering = isReplying && replied.timeIntervalSinceNow > -45
+                if isJotTalking || isAnswering || (isWorking && consent == nil) || !outbox.isEmpty || line == nil { quietSince = .now }
+                if !isPersonTalking, !isReplying { tellTime(after: 15) }
+                guard leaving == nil, quietSince.timeIntervalSinceNow <= -Self.silence else { continue }
+                #if DEBUG
+                print("CALL. nobody there")
+                #endif
+                say(Word(text: "Nobody has said a word for \(Int(Self.silence)) seconds: they aren't there any more. Say goodbye in one short, warm sentence, and that they can call you whenever they want. Ask nothing.", ends: true))
+                leave(saying: String(localized: "I hung up because I couldn't hear you."), afterNewReply: true)
+            }
+        }
+    }
+
+    /// Hangs up when its goodbye has been heard whole, or in a moment if it doesn't come.
+    private func leave(saying why: String? = nil, afterNewReply: Bool) {
+        guard phase == .live, leaving == nil else { return }
+        let asked = Date.now
+        leaving = Task {
+            var quiet = 0
+            while !Task.isCancelled, phase == .live {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled else { return }
+                // They're saying something: maybe they've changed their mind.
+                if isPersonTalking, hearing != nil, asked.timeIntervalSinceNow > -30 { quiet = 0; continue }
+                let hasSaid = !afterNewReply || replied > asked
+                quiet = hasSaid && !isReplying && !isJotTalking ? quiet + 1 : 0
+                if quiet >= 7 || asked.timeIntervalSinceNow < -12 { break }
+            }
+            guard !Task.isCancelled, phase == .live else { return }
+            #if DEBUG
+            print("CALL. hangs up")
+            #endif
+            end(why)
+        }
+    }
+
+    /// They've gone on talking: it stays.
+    private func stay() {
+        leaving?.cancel()
+        leaving = nil
+        outbox.removeAll(where: \.ends)
+    }
+
     // MARK: Sound
 
     private func heard(_ sound: String, _ level: Double) {
@@ -413,12 +507,18 @@ final class JotCall {
     private func take(_ said: JSONValue) {
         switch said["type"]?.stringValue {
         case "response.output_audio.delta":
-            if !isHushed, let sound = said["delta"]?.stringValue { audio?.speak(sound) }
+            if !isHushed, let sound = said["delta"]?.stringValue {
+                audio?.speak(sound)
+                // Base64 of two bytes a sample.
+                heardTill = max(heardTill, .now).addingTimeInterval(Double(sound.utf8.count) * 0.75 / 2 / CallAudio.rate)
+            }
         case "response.created":
             isHushed = false
             saying = nil
             lastWord = nil
             busyUntil = .now.addingTimeInterval(20)
+            isReplying = true
+            replied = .now
             // From here on, what they say can be the answer.
             if consent != nil, isAsking {
                 consent?.isAsked = true
@@ -426,17 +526,22 @@ final class JotCall {
             }
         case "response.done":
             busyUntil = nil
+            isReplying = false
             post(after: 0.15)
         case "error": refused(said["error"]?["message"]?.stringValue ?? "")
         case "response.output_audio_transcript.delta": write(said["delta"]?.stringValue ?? "", isPerson: false)
         case "response.output_audio_transcript.done":
             write(whole: said["transcript"]?.stringValue, isPerson: false)
             saying = nil
+            // Its way of hanging up, when it has understood that's what they want.
+            if SpokenAnswer.hangsUp(said["transcript"]?.stringValue ?? "") { leave(afterNewReply: false) }
         case "input_audio_buffer.speech_started":
             isHushed = true
             audio?.hush()
+            heardTill = .distantPast
             isPersonTalking = true
             hearing = nil
+            tellTime(after: 3)
         case "input_audio_buffer.speech_stopped":
             isPersonTalking = false
             // It answers them first.
@@ -455,6 +560,7 @@ final class JotCall {
 
     private func write(_ piece: String, isPerson: Bool) {
         guard !piece.isEmpty else { return }
+        if isPerson { quietSince = .now }
         if let id = isPerson ? hearing : saying, let index = lines.firstIndex(where: { $0.id == id }) {
             lines[index].text += piece
         } else {
@@ -466,6 +572,7 @@ final class JotCall {
 
     private func write(whole text: String?, isPerson: Bool) {
         guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
+        if isPerson { quietSince = .now }
         if let id = isPerson ? hearing : saying, let index = lines.firstIndex(where: { $0.id == id }) { lines[index].text = text } else { write(text, isPerson: isPerson) }
     }
 
@@ -477,6 +584,8 @@ final class JotCall {
         var text: String
         /// It's the question of a permission.
         var asks = false
+        /// It's the goodbye of a call with nobody there.
+        var ends = false
     }
 
     /// The word that's being said now asks for a yes.
@@ -558,6 +667,11 @@ final class JotCall {
 
     /// Their own words, whole: the answer to what was asked, when it is one.
     private func hear(_ words: String) {
+        if SpokenAnswer.asksToHangUp(words) {
+            // Its goodbye may have begun already.
+            return leave(afterNewReply: !isReplying && replied.timeIntervalSinceNow < -1.5)
+        }
+        if leaving != nil, !words.isEmpty, !SpokenAnswer.isGoodbye(words) { stay() }
         guard let app = window, let context, let consent, consent.isAsked, case .permission(let waiting) = app.partner(who).request, waiting == consent.permission else { return }
         let answer: SpokenAnswer? = switch waiting.spoken {
         case .hands: SpokenAnswer.read(words) == .no ? .no : nil
@@ -611,7 +725,7 @@ final class JotCall {
             }
             try? await Task.sleep(for: .milliseconds(250))
             words = lines.last(where: \.isPerson)?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? words
-            guard phase == .live else { return }
+            guard phase == .live, leaving == nil, !SpokenAnswer.asksToHangUp(words) else { return }
             if words.isEmpty { return say(Word(delegation: delegation, text: "Nothing was understood. Ask them to say it again.")) }
             // A bare “sí, dale” to someone already at work isn't something else to do: it goes on with it.
             if isWorking, partner.isWorking, words.split(separator: " ").count <= 3, SpokenAnswer.read(words) == .yes {

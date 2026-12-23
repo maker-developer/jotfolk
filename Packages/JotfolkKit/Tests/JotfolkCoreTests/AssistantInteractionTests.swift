@@ -240,4 +240,12 @@ struct TokenUsageTests {
         #expect(SpokenAnswer.read("No", isFirm: true) == .no)
         #expect(SpokenAnswer.saysDone("Listo, ya está") && !SpokenAnswer.saysDone("No está listo") && !SpokenAnswer.saysDone("¿Listo?"))
     }
+
+    @Test func theCallEndsOnlyWhenTheyClearlyAskForIt() {
+        for words in ["Cuelga", "Vale, ya puedes colgar", "Bueno, eso es todo, cuelga tú", "¿Puedes colgar?", "Quiero que cuelgues ya, gracias", "Okay, you can hang up now"] { #expect(SpokenAnswer.asksToHangUp(words), "\(words)") }
+        for words in ["", "Cuelga el cuadro en la lista", "No cuelgues todavía", "Apunta colgar las cortinas", "Vale, gracias", "What's up"] { #expect(!SpokenAnswer.asksToHangUp(words), "\(words)") }
+        for words in ["Hecho, que descanses. Cuelgo.", "¡Hasta luego! ¡Cuelgo!", "Talk soon. Hanging up."] { #expect(SpokenAnswer.hangsUp(words), "\(words)") }
+        for words in ["¿Cuelgo?", "Cuelgo el cuadro en tu lista.", "Voy con ello."] { #expect(!SpokenAnswer.hangsUp(words), "\(words)") }
+        #expect(SpokenAnswer.isGoodbye("Chao, gracias") && !SpokenAnswer.isGoodbye("Espera, apunta leche") && !SpokenAnswer.isGoodbye(""))
+    }
 }

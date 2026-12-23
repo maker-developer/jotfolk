@@ -25,6 +25,8 @@ test("the first frame carries the key and the app's agent as the one who works",
   assert.equal(frame.session.audio.output.voice, "dove");
   assert.deepEqual(frame.session.delegation, { type: "CLIENT" });
   assert.match(frame.session.instructions, /Es martes/);
+  // The app hangs up when it hears these: SpokenAnswer.hangsUp.
+  assert.match(frame.session.instructions, /“Cuelgo”.*“Hanging up”/);
   assert.ok(!("preseeded_history" in frame.session));
 });
 

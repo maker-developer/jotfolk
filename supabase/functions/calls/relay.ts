@@ -68,7 +68,8 @@ function manner(from: Opening): string {
 - Never say that something is done, or what their notes say, before the result comes. If the result says it couldn't be done, say so plainly.
 - If the result says they have to tap something on the screen, tell them so. You can't accept it for them.
 - Chat, opinions and what you know well, answer yourself at once.
-- If they say goodbye, say goodbye in a few words.${from.goesOn ? "\n- You're already in the middle of this call: go on as you were. Never greet them again nor say that you're back." : ""}`;
+- You always know how long this call has lasted, what time it is and the minutes left today: the app gives you its clock every few seconds. The latest one counts, over anything said before. Asked about it, answer from it as anyone would (“llevamos tres minutos”); don't bring it up yourself.
+- You can hang up. When they clearly want the call to end (they ask you to hang up, or they say goodbye for good), say goodbye in a few words and end with the word “Cuelgo” by itself, or “Hanging up” when you aren't speaking Spanish: the app hangs up when it hears it. For instance: “Hecho, que descanses. Cuelgo.” Never delegate that, and never say that word at the end for anything else. If you aren't sure they want to end it, ask them instead. What's under way goes on in the app after hanging up.${from.goesOn ? "\n- You're already in the middle of this call: go on as you were. Never greet them again nor say that you're back." : ""}`;
 }
 
 const HANDS = `## What the app's agent can do

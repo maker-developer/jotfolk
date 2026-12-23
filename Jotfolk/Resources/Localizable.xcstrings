@@ -24488,6 +24488,16 @@
           }
         }
       }
+    },
+    "I hung up because I couldn't hear you.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colgué porque no te oía."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

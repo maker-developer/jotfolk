@@ -38,6 +38,38 @@ public enum SpokenAnswer: Equatable, Sendable {
         return !text.contains("?") && !said.contains(" no ") && [" listo ", " lista ", " ya esta ", " hecho ", " ya lo hice ", " done ", " ready ", " finished "].contains { said.contains($0) }
     }
 
+    /// They ask, in so many words, to hang up: “vale, ya puedes colgar”. With anything else in it (“cuelga
+    /// el cuadro”, “no cuelgues todavía”) it isn't for the app to say; the voice, which understands, will.
+    public static func asksToHangUp(_ text: String) -> Bool {
+        let said = plain(text)
+        guard said.contains(where: hanging.contains) || zip(said, said.dropFirst()).contains(where: { $0 == "hang" && $1 == "up" }) else { return false }
+        return said.allSatisfy { hanging.contains($0) || passing.contains($0) }
+    }
+
+    /// A goodbye and nothing more, said over the other's.
+    public static func isGoodbye(_ text: String) -> Bool {
+        let said = plain(text)
+        return !said.isEmpty && said.allSatisfy { parting.contains($0) || passing.contains($0) }
+    }
+
+    /// The voice has said goodbye with its last word, “Cuelgo”, which is how it hangs up.
+    public static func hangsUp(_ text: String) -> Bool {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?") else { return false }
+        let said = plain(text)
+        return said.last == "cuelgo" || said.suffix(2) == ["hanging", "up"]
+    }
+
+    private static func plain(_ text: String) -> [String] {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).split { !$0.isLetter }.map(String.init)
+    }
+
+    private static let hanging: Set<String> = ["cuelga", "cuelgas", "cuelgame", "cuelgalo", "cuelgue", "cuelgues", "colgar", "colgarme", "colguemos"]
+    private static let parting: Set<String> = ["adios", "chao", "chau", "hasta", "luego", "manana", "pronto", "gracias", "cuidate", "besos", "nos", "vemos", "hablamos", "bye", "goodbye", "thanks", "thank", "later", "see"]
+    /// What goes around it without changing it.
+    private static let passing: Set<String> = ["vale", "ok", "okay", "okey", "bueno", "bien", "listo", "ya", "ahora", "mismo", "si", "claro", "dale", "pues", "entonces", "eso", "es", "esta", "todo", "tu", "te", "me", "la", "el", "llamada",
+                                               "puedes", "podemos", "quiero", "que", "por", "favor", "porfa", "gracias", "muchas", "jot", "adios", "chao", "hasta", "luego", "nada", "mas",
+                                               "hang", "up", "you", "can", "please", "now", "the", "call", "phone", "yes", "thanks", "thank", "bye", "goodbye", "so", "much", "that", "s", "all"]
+
     /// What one says back when it's about throwing something away.
     public static let throwing: Set<String> = ["papelera", "elimina", "eliminar", "elimines", "eliminen", "borra", "borrar", "borres", "bota", "botala", "botalo", "tira", "tirala", "tiralo", "trash", "delete", "remove"]
 
