@@ -82,9 +82,11 @@ public struct ZipReader: Sendable {
         // ZIP64: the real numbers live in another record, found through a locator just before.
         if count == 0xFFFF || size == 0xFFFF_FFFF || offset == 0xFFFF_FFFF,
            end >= 20, u32(data, end - 20) == 0x0706_4b50,
-           let record = u64(data, end - 12).map(Int.init),
+           // A damaged file can say any number here: none past the file's own end is one to go to.
+           let record = u64(data, end - 12).flatMap({ $0 < UInt64(data.count) ? Int($0) : nil }),
            u32(data, record) == 0x0606_4b50,
            let count64 = u64(data, record + 32), let size64 = u64(data, record + 40), let offset64 = u64(data, record + 48) {
+            guard max(count64, size64, offset64) <= UInt64(data.count) else { throw Failure.notAnArchive }
             count = Int(count64)
             size = Int(size64)
             offset = Int(offset64)
@@ -127,6 +129,8 @@ public struct ZipReader: Sendable {
                 extra += 4 + length
             }
 
+            // Nothing in the archive is bigger than it, nor starts after it; and what it expands to fits in a number.
+            guard compressed <= UInt64(data.count), local <= UInt64(data.count), expanded <= UInt64(Int32.max) * 1024 else { throw Failure.notAnArchive }
             entries.append(Entry(
                 path: path.replacingOccurrences(of: "\\", with: "/"),
                 method: method,

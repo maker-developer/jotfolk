@@ -54,6 +54,8 @@ final class XMLNodes: NSObject, XMLParserDelegate {
     private(set) var rootAttributes: [String: String] = [:]
 
     func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?, attributes: [String: String]) {
+        // No Office file goes so deep: one that does was made to run whoever walks it out of room.
+        guard open.count < 512 else { parser.abortParsing(); return }
         let node = Node(name.split(separator: ":").last.map(String.init) ?? name, attributes)
         open.last?.children.append(node)
         open.append(node)
