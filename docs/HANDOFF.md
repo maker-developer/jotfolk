@@ -240,7 +240,9 @@ the app open.
   Try: `-jotScript places [-near 25.8651,-80.2940]`.
 
 
-## Every agent is as able as Jot, and can be called — written 2026-12-23
+## Every agent is as able as Jot, and can be called — published 2026-12-23
+
+Live: migration `agent_voices`; `calls` v3, `calls-b` v1 and `agents` v28, pinned to ef360d0. No real voice of an agent's heard yet.
 
 By the user's words: “cada agente podrá hacer lo mismo que hace Jot”, with its own voice, the same + menu, and 60 minutes of
 calls a day **per account**, not per agent.
