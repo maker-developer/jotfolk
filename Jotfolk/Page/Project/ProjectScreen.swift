@@ -152,7 +152,7 @@ struct ProjectScreen: View {
         .overlay(alignment: .bottom) { UndoPill(offer: appModel.undo) }
         .scrollEdgeEffectStyle(.soft, for: .bottom)
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            ProjectBar(root: root, page: folder, canEdit: canEdit, kinds: NewFile.offered(for: kind), action: isRoot && (!isBeside || script != nil) ? action : nil) { start(new: $0, in: folder) }
+            ProjectBar(root: root, canEdit: canEdit, kinds: NewFile.offered(for: kind), action: isRoot && (!isBeside || script != nil) ? action : nil) { start(new: $0, in: folder) }
         }
         .animation(reduceMotion ? nil : Theme.Motion.standard, value: collapsed)
         .animation(reduceMotion ? nil : Theme.Motion.standard, value: showsMap)
@@ -537,8 +537,6 @@ private struct ProjectBar: View {
     }
 
     let root: Page
-    /// The page on screen: the project, or the folder of it.
-    let page: Page
     let canEdit: Bool
     let kinds: [NewFile]
     let action: Action?
@@ -553,7 +551,9 @@ private struct ProjectBar: View {
     #endif
 
     private var isEmpty: Bool { words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    private var isBusy: Bool { appModel.assistant.isThinking || appModel.assistant.pending?.request != nil }
+    /// What Jot is asking about this project: it's answered right here.
+    private var question: String? { appModel.assistant.question(in: root.uuid) }
+    private var isBusy: Bool { appModel.assistant.isThinking || (appModel.assistant.pending?.request != nil && question == nil) }
 
     var body: some View {
         // Each on its own glass: sharing one, the field takes the touches of the menu over it.
@@ -598,6 +598,12 @@ private struct ProjectBar: View {
             Self.hasAsked = true
             words = arguments[index + 1].replacingOccurrences(of: "_", with: " ")
             send()
+            // `-projectAnswer <text>`: and what's answered when Jot asks.
+            guard let index = arguments.firstIndex(of: "-projectAnswer"), index + 1 < arguments.count else { return }
+            while question == nil, !Task.isCancelled { try? await Task.sleep(for: .seconds(1)) }
+            try? await Task.sleep(for: .seconds(1.5))
+            words = arguments[index + 1].replacingOccurrences(of: "_", with: " ")
+            send()
         }
         #endif
     }
@@ -605,8 +611,8 @@ private struct ProjectBar: View {
     /// Jot does it without leaving here: its files change in front of the person.
     private var ask: some View {
         HStack(alignment: .bottom, spacing: 0) {
-            AgentFace(.jot, mood: isBusy ? .thinking : .calm, size: 27).frame(width: 44, height: 50)
-            TextField("Ask Jot for a change", text: $words, axis: .vertical)
+            AgentFace(.jot, mood: isBusy ? .thinking : question != nil ? .asking : .calm, size: 27).frame(width: 44, height: 50)
+            TextField(question == nil ? "Ask Jot for a change" : "Answer Jot", text: $words, axis: .vertical)
                 .font(.body).foregroundStyle(Theme.ink).lineLimit(1...5).focused($isWriting).submitLabel(.send)
                 .padding(.vertical, 14)
                 .disabled(isBusy)
@@ -633,8 +639,7 @@ private struct ProjectBar: View {
     private func send() {
         guard !isEmpty, !isBusy else { return }
         isWriting = false
-        appModel.stage.base = page.uuid
-        appModel.assistant.send(words, openPageID: root.uuid, context: modelContext)
+        appModel.assistant.send(words, from: JotRoom(id: root.uuid, title: root.displayTitle), openPageID: root.uuid, context: modelContext)
         words = ""
     }
 }

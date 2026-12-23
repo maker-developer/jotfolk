@@ -79,6 +79,8 @@ final class AssistantModel {
         var reviewAccepted: [Int]?
         /// PDFs and photos the person attached to this message.
         var attachments: [Attachment] = []
+        /// The project the person asked it from.
+        var room: JotRoom?
         /// Code projects this answer changed, each to look over against the point kept first.
         var projectReviews: [ProjectReview] = []
         /// Web pages the answer drew on, listed under it.
@@ -396,6 +398,15 @@ final class AssistantModel {
     private var editSession = EditSession()
     /// The plan of the job under way, and the answer that shows it.
     private var activePlan: (messageID: UUID, plan: JotPlan)?
+    /// The project the work under way, or the last there was, was asked from.
+    var room: JotRoom? { messages.last { $0.role == .person && !$0.isAnswer }?.room }
+
+    /// The question the person is being asked in that project, which they can answer there.
+    func question(in project: UUID) -> String? {
+        guard room?.id == project, case .question(let question) = pending?.request else { return nil }
+        return question.prompt
+    }
+
     /// The job under way, while it's worked on.
     var workPlan: JotPlan? { isThinking ? activePlan?.plan : nil }
     /// Pages read from links, by address, so reading on or saving one doesn't fetch it again.
@@ -419,7 +430,8 @@ final class AssistantModel {
 
     // MARK: - Conversation
 
-    func send(_ text: String, attaching attached: [JotDocument] = [], openPageID: UUID?, context: ModelContext) {
+    /// - Parameter room: the project it's asked from, when it's asked there.
+    func send(_ text: String, attaching attached: [JotDocument] = [], from room: JotRoom? = nil, openPageID: UUID?, context: ModelContext) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !isThinking else { return }
         // Writing to Jot ends a practice round where it is.
@@ -447,6 +459,7 @@ final class AssistantModel {
         questionNotes = note.map { [$0] } ?? []
         var question = Message(role: .person, text: text)
         question.attachments = shown
+        question.room = room
         messages.append(question)
         // Saved at once, so the question is kept even if the app closes mid-answer.
         hasUnsavedChanges = true
@@ -502,6 +515,7 @@ final class AssistantModel {
         messages.removeSubrange(index...)
         var revised = Message(role: .person, text: text)
         revised.attachments = question.attachments
+        revised.room = question.room
         messages.append(revised)
         let attached = documents.filter { document in question.attachments.contains { $0.id == document.id } }
         questionNotes = attached.isEmpty ? [] : [Self.attachmentNote(attached)]
@@ -739,6 +753,11 @@ final class AssistantModel {
         // Where the history goes back to if the answer fails or is stopped: always a point
         // where every call has its result.
         var historyBefore = history
+        // Asked from a project, it's about that project: its own conversation, its own work.
+        let room = room
+        let openPageID = room?.id ?? openPageID
+        var begins = history.count
+        defer { if let room { history = JotRoom.marked(history, from: begins, as: room.id) } }
         var client = client
         var reply = Message(role: .jot, text: "", isLive: true)
         reply.startedAt = .now
@@ -753,6 +772,8 @@ final class AssistantModel {
             // A request of its own is a new job, with its own plan and all its room; "ok" and
             // "go on" are the one under way.
             if case .question(let text) = start, JotRequest.isNewJob(text) { activePlan = nil }
+            // And what's asked from a project never goes on with a job from somewhere else.
+            if let room, activePlan?.plan.project != room.id { activePlan = nil }
             // A job whose budget ran out gets more room once when the person writes again;
             // after that it ends, so a loop can't keep going on their pushes.
             if var job = activePlan, job.plan.isSpent {
@@ -769,6 +790,7 @@ final class AssistantModel {
         let replyID = reply.id
         var spoken = ""
         let stage = stage
+        stage?.base = room?.id
         stage?.begin(AgentStage.jot, name: "Jot", look: .jot, line: String(localized: "Thinking"))
 
         // The person asked to be taken somewhere: that's where they stay.
@@ -791,6 +813,11 @@ final class AssistantModel {
             let words = pauses.contains(title) && activity != .writing || title == between ? activePlan?.plan.current?.text ?? stage?.strip?.line ?? title : title
             stage?.say(AgentStage.jot, words, activity == .thinking ? .thinking : activity == .reading ? .reading : .writing)
         }
+        /// What it needs, in its own words when it's a question.
+        func asked(_ request: AssistantRequest?) -> String {
+            if case .question(let question)? = request, !question.prompt.isEmpty { return String(question.prompt.prefix(140)) }
+            return String(localized: "I need you for a moment")
+        }
         func finish(_ change: (inout Message) -> Void = { _ in }) {
             update { message in
                 message.steps.removeAll { pauses.contains($0.title) && ($0.detail ?? "").isEmpty }
@@ -804,7 +831,7 @@ final class AssistantModel {
             guard let stage, let done = messages.first(where: { $0.id == replyID }), !done.wasStopped else { return }
             let words = BackgroundAnswer.plainText(of: done.text).split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
             let state: AgentStage.Strip.State = done.outcome == .waiting ? .asking : done.isError ? .failed : .done
-            stage.end(AgentStage.jot, state, state == .asking ? String(localized: "I need you for a moment") : String(words.prefix(140)),
+            stage.end(AgentStage.jot, state, state == .asking ? asked(done.request) : String(words.prefix(140)),
                       stays: state == .done && (hasTaken || !done.changes.isEmpty))
         }
         let edits = editSession
@@ -835,7 +862,8 @@ final class AssistantModel {
         func jobIsSpent() -> Bool { activePlan?.plan.isSpent ?? false }
         func makeTools() -> AssistantTools {
             var tools = AssistantTools(repository: PageRepository(context: context), openPageID: openPageID, edits: edits,
-                                       databaseNames: .localized, project: activePlan?.plan.project)
+                                       databaseNames: .localized, project: room?.id ?? activePlan?.plan.project)
+            tools.isInRoom = room != nil
             tools.ownPages = Set(messages.flatMap { $0.changes.filter { !undone.contains($0.id) }.flatMap(\.createdPageIDs) })
             tools.canEdit = { PageRights($0).canEdit }
             tools.canMove = { PageRights($0).canMove }
@@ -1125,6 +1153,7 @@ final class AssistantModel {
                     }
                     // The job carries on: its project, its spend and its finished pieces stay.
                     if let old = activePlan?.plan { plan.carryOver(from: old) }
+                    if let room { plan.project = room.id }
                     let holder = activePlan?.messageID ?? replyID
                     activePlan = (holder, plan)
                     if let at = messages.firstIndex(where: { $0.id == holder }) { messages[at].plan = plan }
@@ -1219,14 +1248,16 @@ final class AssistantModel {
             var resumed = false
             switch start {
             case .question(let text):
-                if ConversationBrief.size(of: history) > ConversationBrief.foldAt {
-                    begin(String(localized: "Remembering what we've done"))
+                history = JotRoom.settled(history)
+                if room == nil, ConversationBrief.size(of: history) > ConversationBrief.foldAt {
                     await fold(client: client)
                     try Task.checkCancellation()
                     // One that can't be folded loses the long results it no longer needs.
                     history = ConversationBrief.lighten(history)
-                    historyBefore = history
                 }
+                historyBefore = history
+                begins = history.count
+                if let room { questionNotes.append("(Asked from inside their project “\(room.title)”.)") }
                 appendUser([["text": .string(text)]] + questionNotes.map { ["text": .string($0)] })
                 questionNotes = []
             case .resume(let answer):
@@ -1301,7 +1332,9 @@ final class AssistantModel {
                 let tools = makeTools()
                 var system = Self.instructions + "\n\n" + tools.context()
                 if let app = stage?.app { system += "\n\nWHERE THE PERSON IS NOW\n" + AppSense.describe(app, tools.repository) }
-                if let brief {
+                if let room, let project = tools.repository.page(with: room.id) {
+                    system += "\n\n" + Self.roomInstructions(project, tools.repository)
+                } else if let brief {
                     system += "\n\nEarlier in this conversation (a brief; the older messages aren't shown):\n" + brief
                 }
                 if !documents.isEmpty {
@@ -1387,11 +1420,18 @@ final class AssistantModel {
                         update { message in message.text = live }
                     }
                 }
+                let heard = JotRoom.contents(history, from: begins, in: room?.id)
+                #if DEBUG
+                if JotScript.isOn {
+                    let old = system.contains("fotografía") || heard.contains { "\($0)".contains("fotografía") }
+                    print("JOTHEARS turns=\(heard.count) letters=\(ConversationBrief.size(of: heard)) system=\(system.count) thread=\(ConversationBrief.size(of: history)) old=\(old)")
+                }
+                #endif
                 // Long work outlives a bad moment of the network: the round is asked for again.
                 for attempt in 0... {
                     do {
                         do {
-                            for try await part in client.stream(system: system, contents: history, tools: offered) {
+                            for try await part in client.stream(system: system, contents: heard, tools: offered) {
                                 handle(part, showThoughts: true)
                                 // Leaving the loop cancels the request.
                                 if runaway != .fine { break }
@@ -1400,7 +1440,7 @@ final class AssistantModel {
                             // This model can't share its thinking: ask again without it.
                             noThoughts = true
                             client.includeThoughts = false
-                            for try await part in client.stream(system: system, contents: history, tools: offered) {
+                            for try await part in client.stream(system: system, contents: heard, tools: offered) {
                                 handle(part, showThoughts: false)
                                 if runaway != .fine { break }
                             }
@@ -1830,6 +1870,40 @@ final class AssistantModel {
     of the person's last message (usually Spanish). Never write Chinese, Japanese or Korean \
     unless the person writes in it. No emoji.
     """
+
+    #if DEBUG
+    /// A long thread about something else, for `-oldThread`.
+    func debugOldThread() {
+        for index in 1...14 {
+            history.append(["role": "user", "parts": [["text": .string("Escribe la lección \(index) del curso de fotografía")]]])
+            history.append(["role": "model", "parts": [["text": .string(String(repeating: "Lección \(index) del curso de fotografía. ", count: 120))]]])
+            messages.append(Message(role: .person, text: "Escribe la lección \(index) del curso de fotografía"))
+            messages.append(Message(role: .jot, text: "Lista la lección \(index)."))
+        }
+        brief = "Objetivo: el curso de fotografía."
+    }
+    #endif
+
+    /// What Jot is told when it's asked from inside a code project.
+    private static func roomInstructions(_ project: Page, _ repository: PageRepository) -> String {
+        let summary = repository.summary(of: project)
+        return """
+        THE PERSON IS ASKING FROM INSIDE THEIR PROJECT “\(project.title)” (\(project.uuid.uuidString)), \
+        with it on screen, running. This rules over anything above:
+        - Whatever they say is about this project, even when they don't name it: “que sea…”, \
+        “hazla…”, “ponle…”, “esto” are this project. What they asked for elsewhere isn't part of it.
+        - Work only in its files, with read_file and write_file: change the ones it has and add the \
+        ones it needs. Never make a page, a folder, a database or another project for it.
+        - What it was born with (a sample title, a button that counts) is only a start: replace it \
+        with what they ask for.
+        - If they don't say what it's about, go by its name and by what its files say. Only when \
+        neither tells, ask one short question with ask_choice before writing.
+        - If it has a web page, check it with check_web before you end and mend what fails.
+        - End in one or two short sentences: they're looking at the result.
+        ITS FILES NOW (\(summary.kind.title)):
+        \(summary.index.outline().prefix(8000))
+        """
+    }
 
     private static let instructions = """
     You are Jot, the agent that lives in Jotfolk, a notes, study and to-do app. The person sees \

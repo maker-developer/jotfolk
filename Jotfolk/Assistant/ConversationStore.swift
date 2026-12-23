@@ -162,6 +162,7 @@ struct SavedMessage: Codable {
     var plan: JotPlan?
     var reviewAccepted: [Int]?
     var attachments: [AssistantModel.Attachment]?
+    var room: JotRoom?
     var projectReviews: [ProjectReview]?
     var webSources: [WebSource]?
     var images: [GeneratedImage]?
@@ -233,6 +234,7 @@ extension SavedMessage {
         plan = message.plan
         reviewAccepted = message.reviewAccepted
         attachments = message.attachments.isEmpty ? nil : message.attachments
+        room = message.room
         projectReviews = message.projectReviews.isEmpty ? nil : message.projectReviews
         webSources = message.webSources.isEmpty ? nil : message.webSources
         images = message.images.isEmpty ? nil : message.images
@@ -260,6 +262,7 @@ extension SavedMessage {
         message.plan = plan
         message.reviewAccepted = reviewAccepted
         message.attachments = attachments ?? []
+        message.room = room
         message.projectReviews = projectReviews ?? []
         message.webSources = webSources ?? []
         message.images = images ?? []

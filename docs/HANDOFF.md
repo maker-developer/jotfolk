@@ -30,9 +30,12 @@ what has to stay true. History is in git, not here.
   (`Page/List`, rules in `JotfolkCore/Checklist.swift`) is a page of to-dos and headings and
   nothing else; one more kind of block and it's an ordinary page again. Holding a row only moves
   it: nothing else may answer to a long press there. A project (`Page/Project/ProjectScreen.swift`)
-  has what it does on top, alive, its files under it and a field to ask Jot. Asked from there
-  (`AgentStage.base`), Jot works without taking the person anywhere, and the project's files don't
-  ask for permission one by one.
+  has what it does on top, alive, its files under it and a field to ask Jot. What's asked there is
+  said in a **room** (`JotRoom`): Jot hears only that project's own conversation, never the thread's
+  (a short request used to be taken for the last thing talked about, and cost the whole thread), can
+  write nowhere else (`AssistantTools.isInRoom`), and takes the person nowhere (`AgentStage.base`).
+  To check it: `-oldThread -project web -jotScript astray -projectAsk <text> -projectAnswer <text>`,
+  which prints what Jot hears (`JOTHEARS`).
 - A `Menu` that opens over a text field sharing its `GlassEffectContainer` loses the touches on it:
   each on its own glass.
 - **A database's rows hang from the database record**, not from the page that shows it.

@@ -221,6 +221,11 @@ public struct AssistantTools {
     public var project: UUID?
     /// Pages the assistant itself created in this conversation: changing them doesn't ask.
     public var ownPages: Set<UUID> = []
+    /// The person asked from inside the project, a code one: the work is in its files, and nothing
+    /// else is made for it.
+    public var isInRoom = false
+    /// What would make something of its own beside the project's files.
+    static let makesApart: Set<String> = ["create_page", "make_folder", "make_smart_folder", "create_database", "make_spreadsheet", "duplicate_page", "save_link"]
     /// Whether a page may be written in: someone else's, shared only to look at, may not.
     public var canEdit: (Page) -> Bool = { _ in true }
     /// Whether a page may be moved or deleted: the top of what someone else shared may not.
@@ -294,6 +299,9 @@ public struct AssistantTools {
 
     public func run(_ name: String, _ args: JSONValue) -> Outcome {
         let args = settled(name, args)
+        if isInRoom, let projectPage, Self.makesApart.contains(name) {
+            return Outcome(response: ["error": .string("The person is inside “\(projectPage.title)” and wants it done there, not in something new. Write its files: write_file with a path (add content to the ones it has, or new ones).")])
+        }
         if let projectPage, let refusal = scopeRefusal(name, args, project: projectPage) {
             return Outcome(response: ["error": .string(refusal)])
         }
@@ -1054,7 +1062,7 @@ public struct AssistantTools {
     /// the app. Never the page that happens to be open. `nil` when the list has to be made.
     func taskPage(_ args: JSONValue) -> Page? {
         if let reference = args["page"]?.stringValue, !reference.isEmpty { return findPage(reference) }
-        if let projectPage, canEdit(projectPage) { return projectPage }
+        if let projectPage, !isInRoom, canEdit(projectPage) { return projectPage }
         return documentPages().first { $0.parent == nil && $0.title == Self.tasksPageTitle && canEdit($0) }
     }
 
@@ -1776,7 +1784,8 @@ public struct AssistantTools {
     /// Why a writing call is refused while the job has a project, or nil when it may go on.
     func scopeRefusal(_ name: String, _ args: JSONValue, project: Page) -> String? {
         guard Self.writingTools.contains(name) else { return nil }
-        let outside = "is outside this job's project “\(project.title)” (\(project.uuid.uuidString)). Work only inside it: read its pages with read_page and change those. If the person asked for something elsewhere, call update_plan with that page as the project first."
+        let outside = "is outside this job's project “\(project.title)” (\(project.uuid.uuidString)). Work only inside it: read its pages with read_page and change those."
+            + (isInRoom ? " The person asked from inside it: nothing else is touched." : " If the person asked for something elsewhere, call update_plan with that page as the project first.")
         if let page = target(of: name, args), !isInProject(page, project: project) {
             return "“\(page.title)” " + outside
         }

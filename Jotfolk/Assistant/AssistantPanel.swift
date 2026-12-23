@@ -1234,6 +1234,17 @@ private struct MessageView: View, Equatable {
                 SentAttachments(attachments: message.attachments)
             }
             PersonBubble(text: message.text, onEdit: { onEdit(message) })
+            // Said inside a project: where, and the way there.
+            if let room = message.room {
+                Button { onOpen(room.id) } label: {
+                    HStack(spacing: 5) {
+                        FormatFace(format: .project, size: 16)
+                        Text("in “\(room.title)”")
+                    }
+                    .font(.jfLabel).foregroundStyle(Theme.graphite).contentShape(.rect)
+                }
+                .buttonStyle(.pressable)
+            }
             LinkPreviews(text: message.text)
         }
     }

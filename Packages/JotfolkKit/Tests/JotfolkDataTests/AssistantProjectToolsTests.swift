@@ -20,6 +20,29 @@ struct AssistantProjectToolsTests {
         AssistantTools(repository: repository, openPageID: open?.uuid, project: project?.uuid)
     }
 
+    /// The person asked from inside a project: whatever the model understood, it lands there.
+    @Test func nothingIsMadeOutsideTheProjectItWasAskedFrom() throws {
+        let mine = repository.createProject(from: .web, named: "Mi web"), course = repository.createPage(title: "Curso de fotografía")
+        let other = repository.createProject(from: .web, named: "Otra")
+        var tools = tools(open: mine, project: mine)
+        tools.isInRoom = true
+        let pages = repository.livePages().count
+        for (name, args) in [("create_page", ["title": "Web del curso", "parent": .string(course.uuid.uuidString)]), ("make_folder", ["title": "Web"]), ("create_database", ["title": "Lecciones"]), ("make_spreadsheet", ["title": "Plan"])] as [(String, JSONValue)] {
+            #expect(tools.run(name, args).response["error"]?.stringValue?.contains("Mi web") == true, "\(name)")
+        }
+        #expect(tools.run("write_file", ["project": .string(other.uuid.uuidString), "path": "index.html", "content": "<p>x</p>"]).response["error"] != nil)
+        #expect(tools.run("write_page", ["page": .string(course.uuid.uuidString), "blocks": [["type": "paragraph", "text": "x"]]]).response["error"] != nil)
+        #expect(repository.livePages().count == pages)
+        // Without saying which project, and its own files, it's this one.
+        #expect(tools.run("write_file", ["path": "index.html", "content": "<h1>Nueva</h1>"]).response["error"] == nil)
+        #expect(tools.run("write_file", ["path": "js/app.js", "content": "let a = 1"]).response["created_page_id"] != nil)
+        let index = try #require(repository.page(atPath: "index.html", in: mine))
+        #expect(repository.text(ofFile: index).contains("Nueva"))
+        // A to-do asked for from there is still a to-do, not a line in the project.
+        #expect(tools.run("create_task", ["text": "Enseñarla a Lucía"]).response["error"] == nil)
+        #expect(mine.orderedBlocks.isEmpty)
+    }
+
     /// Asked from the project itself, its files don't ask one by one; from anywhere else they do.
     @Test func aProjectOnScreenIsOpenWithItsFiles() throws {
         let root = repository.createProject(from: .swiftUIApp, named: "Reloj"), other = repository.createPage(title: "Otra")

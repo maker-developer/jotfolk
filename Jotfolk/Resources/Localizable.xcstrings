@@ -769,16 +769,6 @@
         }
       }
     },
-    "Remembering what we've done": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recordando lo que hemos hecho"
-          }
-        }
-      }
-    },
     "Share What We've Said": {
       "localizations": {
         "es": {
@@ -22561,6 +22551,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "La app gratuita de Apple la abre y la ejecuta."
+          }
+        }
+      }
+    },
+    "Answer Jot": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Responde a Jot"
           }
         }
       }

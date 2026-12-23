@@ -258,6 +258,7 @@ struct RootView: View {
             }
             appModel.open(list)
         }
+        if arguments.contains("-oldThread") { appModel.assistant.debugOldThread() }
         // `-project web|swiftUIApp|python|empty`: a new project on screen.
         if let index = arguments.firstIndex(of: "-project"), index + 1 < arguments.count, let template = ProjectTemplate(rawValue: arguments[index + 1]) {
             let repository = PageRepository(context: modelContext), made = repository.createProject(from: template, named: "")

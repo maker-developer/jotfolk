@@ -148,8 +148,8 @@ final class AgentStage {
     @ObservationIgnored private(set) var unwritten: Set<UUID> = []
     /// The bars at the foot of what's on screen, for the drop to stand over them.
     var feet: [UUID: CGFloat] = [:]
-    /// The project it was asked from, on screen: its files change there, in front of the person, so
-    /// nobody is taken anywhere to see it.
+    /// The project it was asked from: it works there, and the person stays where they are. Its files
+    /// change in front of them; whatever else it does, nobody is taken anywhere.
     @ObservationIgnored var base: UUID?
     /// Pages the agent opened by itself: being on screen doesn't make them the person's.
     @ObservationIgnored private(set) var opened: Set<UUID> = []
@@ -237,7 +237,7 @@ final class AgentStage {
         let isOnDay = if case .task = places.first { true } else { false }
         if !isOnDay, !written.isEmpty, let page {
             // Only when it will be seen being written; else the words are simply there.
-            if isInFront, !isStill, isShown(page) || (isFollowing && !isAtBase(page)) {
+            if isInFront, !isStill, isShown(page) || (isFollowing && base == nil) {
                 hide(written, in: page)
                 add(id, .go([.page(page)], .writing, nil))
                 add(id, .write(written, in: page))
@@ -524,22 +524,13 @@ final class AgentStage {
 
     private func isShown(_ page: UUID) -> Bool { anchors.frame(.page(page)) != nil }
 
-    /// Whether it's a file of the project it was asked from, which is still on screen.
-    private func isAtBase(_ page: UUID) -> Bool {
-        guard let base, isShown(base) else { return false }
-        if page == base || anchors.frame(.folder(page)) != nil { return true }
-        guard let space = AccountSpaces.shared.current else { return false }
-        return PageRepository(context: space.container.mainContext).page(with: page)?.ancestors.contains { $0.uuid == base } == true
-    }
-
     /// Opens what has to be open for a place to be seen, as a person would: the tab first.
     private func show(_ place: AgentPlace, _ actor: AgentActor) async {
-        guard let app, isFollowing, isInFront else { return }
+        guard let app, isFollowing, isInFront, base == nil else { return }
         switch place {
         case .chat, .web: return
         case .page(let id), .block(_, let id), .end(let id), .row(_, let id):
             if !isShown(id) {
-                guard !isAtBase(id) else { return }
                 opened.insert(id)
                 guard await walk(to: id, .page(id), actor) else { return }
                 await wait { self.isShown(id) }
@@ -748,10 +739,10 @@ final class AgentStage {
         actor.mood = state == .failed ? .sorry : state == .asking ? .asking : .happy
         withAnimation(Theme.Motion.pop) { strip = Strip(agent: actor.id, state: state, line: line) }
         guard let app else { return }
-        let isHome = base.map(isShown) ?? false
+        let stays = stays || base != nil
         if state != .asking { base = nil }
         // A question is answered in the thread; so is what left nothing to look at.
-        if !showsThread(of: actor.id), isFollowing, state == .asking || !(stays || isHome) {
+        if !showsThread(of: actor.id), isFollowing, !stays {
             try? await Task.sleep(for: .milliseconds(state == .asking ? 250 : 500))
             guard !Task.isCancelled, isFollowing else { return }
             await press(.jot, actor)
@@ -768,6 +759,8 @@ final class AgentStage {
         }
         leave(actor, after: 1.6)
         stripFading?.cancel()
+        // A question waits as long as it takes.
+        if state == .asking { return }
         stripFading = Task {
             try? await Task.sleep(for: .seconds(9))
             guard !Task.isCancelled else { return }

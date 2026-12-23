@@ -93,6 +93,12 @@ enum JotScript {
             [call("press_button", ["button": "Vista previa", "page": "Acuarela"])],
             [["text": "Aquí la tienes, en marcha."]],
         ]
+        case "astray": [
+            [call("create_page", ["title": "Web del curso de fotografía", "parent": "Trabajo"])],
+            [call("ask_choice", ["question": "¿De qué trata la página?", "options": ["Mis fotos", "Un negocio"]])],
+            [call("write_file", ["path": "index.html", "content": "<!doctype html><meta name=viewport content='width=device-width'><link rel=stylesheet href=styles.css><h1>Mis fotos</h1><p>Retratos y paisajes, Madrid.</p>"])],
+            [["text": "Lista: portada con tus fotos."]],
+        ]
         case "darker": [
             [call("read_file", ["project": "Mi página", "path": "styles.css"])],
             [call("write_file", ["project": "Mi página", "path": "styles.css", "content": "body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14161f; color: #f4f1ea; font: 18px -apple-system, sans-serif; text-align: center }\nbutton { border: 0; border-radius: 99px; padding: 14px 28px; background: #f2b65a; color: #14161f; font: inherit }"])],
