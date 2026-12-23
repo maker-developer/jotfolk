@@ -132,7 +132,9 @@ struct AssistantPanel: View {
                     }
                 } else {
                     ForEach(ThreadRow.rows(assistant.messages)) { row in
-                        if row.messages.count > 1 {
+                        if let call = row.messages[0].call {
+                            CallRow(note: call).id(row.messages[0].id).transition(.opacity)
+                        } else if row.messages.count > 1 {
                             SettledRow(messages: row.messages).transition(.opacity)
                         } else {
                             turn(row.messages[0])
@@ -212,8 +214,12 @@ struct AssistantPanel: View {
                     .accessibilityHint(Text("Details"))
                 }
                 .sharedBackgroundVisibility(.hidden)
+                #if os(iOS)
+                ToolbarItem(placement: .topBarTrailing) { CallButton() }
+                #endif
             }
         }
+        .task { await JotCall.shared.look() }
         .safeAreaBar(edge: .bottom, spacing: 0) { inputBar }
         // Full screen the system's bar brings its own soft edge, like every other screen.
         .scrollEdgeEffectHidden(style == .panel, for: .top)
@@ -490,8 +496,13 @@ struct AssistantPanel: View {
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text("Details"))
             Spacer(minLength: 0)
-            Color.clear
-            .frame(width: Theme.Control.large, height: Theme.Control.large)
+            CallButton()
+                .labelStyle(.iconOnly)
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
+                .tint(Theme.ink)
+                .frame(minWidth: Theme.Control.large, minHeight: Theme.Control.large)
         }
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.m)

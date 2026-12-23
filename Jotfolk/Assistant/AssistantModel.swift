@@ -89,6 +89,8 @@ final class AssistantModel {
         var cards: [WebCardGroup] = []
         /// Places it found on the map.
         var places: [PlaceGroup] = []
+        /// It isn't an answer but a call they had, with what was said.
+        var call: CallNote?
         /// Who worked with Jot on it, and the agents it made.
         var helpers: [HelperNote] = []
         /// Pictures the assistant made in this answer.
@@ -486,7 +488,8 @@ final class AssistantModel {
             }
             return
         }
-        questionNotes = [note, aside].compactMap { $0 }
+        questionNotes = [note, saidOnCalls, aside].compactMap { $0 }.filter { !$0.isEmpty }
+        saidOnCalls = nil
         timesResumed = 0
         var question = Message(role: .person, text: text)
         question.attachments = shown
@@ -506,6 +509,41 @@ final class AssistantModel {
         var text: String
         var documents: [JotDocument] = []
         var openPageID: UUID?
+        /// Said on a call: the answer is read out.
+        var isSpoken = false
+    }
+
+    // MARK: On a call
+
+    /// Told with what's asked on a call.
+    private static let spoken = "(They said this to you on a call, and your answer will be read out to them: one to three short sentences, no lists, links or Markdown; what's long stays in the app. Do it at once, without asking them to confirm what they've just asked for.)"
+    /// What was said on their last calls, for the next thing they write.
+    @ObservationIgnored private var saidOnCalls: String?
+
+    /// Asks for something said on a call. At work already, it's read at the next pause.
+    func ask(_ text: String, onCall: Bool, openPageID: UUID?, context: ModelContext) {
+        guard isThinking else { return send(text, openPageID: openPageID, aside: onCall ? Self.spoken : nil, context: context) }
+        queue(text, openPageID: openPageID)
+        if let last = queued.indices.last {
+            queued[last].isSpoken = onCall
+            sendQueuedNow(queued[last].id, context: context)
+        }
+    }
+
+    /// It's making something, or it's on the web: worth looking at.
+    var isShowingWork: Bool { isThinking && (messages.last?.steps.last { !$0.isDone }?.activity == .creating || JotBrowser.shared.size == .whole) }
+
+    /// A call that has ended, in the thread, and told to Jot with the next thing they ask.
+    func keepCall(_ note: CallNote) {
+        var message = Message(role: .jot, text: "")
+        message.call = note
+        message.finishedAt = .now
+        // Under what it's answering, if it still is.
+        messages.insert(message, at: messages.last?.isLive == true ? messages.count - 1 : messages.count)
+        let said = note.lines.map { ($0.isPerson ? "They: " : "You: ") + $0.text }.joined(separator: "\n")
+        saidOnCalls = "(You've just been on a call with them. What was said:\n\(said.suffix(3_000)))"
+        hasUnsavedChanges = true
+        save()
     }
 
     private static let queueKey = "jot.queue"
@@ -559,7 +597,7 @@ final class AssistantModel {
         queued.removeFirst()
         isMakingWay = false
         keepQueue()
-        send(next.text, attaching: next.documents, openPageID: next.openPageID, aside: aside, context: context)
+        send(next.text, attaching: next.documents, openPageID: next.openPageID, aside: [aside, next.isSpoken ? Self.spoken : nil].compactMap { $0 }.joined(separator: "\n"), context: context)
     }
 
     /// What the model is told about files attached to a message.

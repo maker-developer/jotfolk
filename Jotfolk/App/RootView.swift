@@ -59,6 +59,7 @@ struct RootView: View {
         .overlay { HeldLayers(appModel: appModel) }
         #if os(iOS)
         .overlay { BrowserLayer() }
+        .overlay { CallLayer() }
         #endif
     }
 

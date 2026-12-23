@@ -239,3 +239,13 @@ the app open.
   never leaves the device nor is kept. Agents have both only with the app open, and only if it says it has the map.
   Try: `-jotScript places [-near 25.8651,-80.2940]`.
 
+
+## Calls with Jot (beta) — written, not published yet
+
+- `supabase/functions/calls` (relay + counting) and `supabase/migrations/20270106120000_jot_calls.sql`; app in `Jotfolk/Calls`.
+  Meta has no tokens for apps, so the call goes through our server, which holds the key. A call lasts about two minutes (the
+  platform closes a function at 150 s) and there are 600 s a day adding up everyone (`call_day_seconds`), by the user's choice.
+- The voice (Muse Realtime Voice, $0.02 a minute) hands work to the Jot of always (`JotCall.handOver` → `AssistantModel.ask`).
+- Left: apply the migration, deploy `calls` (verify_jwt false, pinned like the others) with the user's yes, install, and try
+  the sound on the iPhone: neither the audio nor the real service has been heard yet. The button shows only once the server says yes.
+  Look at it without a call: `-tab jot -callDemo [-callSmall] [-callEnds]`.

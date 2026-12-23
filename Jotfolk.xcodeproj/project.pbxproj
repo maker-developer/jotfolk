@@ -203,7 +203,7 @@
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Jotfolk asks for your face before it uses or shows a password you keep in it.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Jotfolk";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Jotfolk uses where you are to find what's near you when you ask for it. It looks only then, and never in the background.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate a message to the assistant.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate to Jot or call it.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Jotfolk shows your latest photos when you add one to a message for the assistant.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Jotfolk turns what you dictate to the assistant into text.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -286,7 +286,7 @@
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Jotfolk asks for your face before it uses or shows a password you keep in it.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Jotfolk";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Jotfolk uses where you are to find what's near you when you ask for it. It looks only then, and never in the background.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate a message to the assistant.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate to Jot or call it.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Jotfolk shows your latest photos when you add one to a message for the assistant.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Jotfolk turns what you dictate to the assistant into text.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;

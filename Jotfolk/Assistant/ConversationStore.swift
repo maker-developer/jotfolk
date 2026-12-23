@@ -168,6 +168,7 @@ struct SavedMessage: Codable {
     var images: [GeneratedImage]?
     var cards: [WebCardGroup]?
     var places: [PlaceGroup]?
+    var call: CallNote?
     var helpers: [HelperNote]?
 }
 
@@ -244,6 +245,7 @@ extension SavedMessage {
         images = message.images.isEmpty ? nil : message.images
         cards = message.cards.isEmpty ? nil : message.cards
         places = message.places.isEmpty ? nil : message.places
+        call = message.call
         helpers = message.helpers.isEmpty ? nil : message.helpers
     }
 
@@ -274,6 +276,7 @@ extension SavedMessage {
         message.webSources = webSources ?? []
         message.cards = cards ?? []
         message.places = places ?? []
+        message.call = call
         // One that was at it when the app closed isn't any more.
         message.helpers = (helpers ?? []).map { helper in
             var helper = helper

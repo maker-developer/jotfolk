@@ -23888,6 +23888,166 @@
           }
         }
       }
+    },
+    "Back to the Call": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver a la llamada"
+          }
+        }
+      }
+    },
+    "Mute": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silenciar"
+          }
+        }
+      }
+    },
+    "Unmute": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar micrófono"
+          }
+        }
+      }
+    },
+    "Hang Up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colgar"
+          }
+        }
+      }
+    },
+    "Make It Small": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacerla pequeña"
+          }
+        }
+      }
+    },
+    "Calling…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llamando…"
+          }
+        }
+      }
+    },
+    "%lld min left today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "quedan %lld min hoy"
+          }
+        }
+      }
+    },
+    "Speaker": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altavoz"
+          }
+        }
+      }
+    },
+    "Call Jot": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llamar a Jot"
+          }
+        }
+      }
+    },
+    "Jot": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot"
+          }
+        }
+      }
+    },
+    "That's all the calling time for today. Tomorrow there's more.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se acabó el tiempo de llamadas de hoy. Mañana hay más."
+          }
+        }
+      }
+    },
+    "Calls last about two minutes for now. Call again and we go on.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ahora las llamadas duran unos dos minutos. Vuelve a llamar y seguimos."
+          }
+        }
+      }
+    },
+    "Another call is still open, or today's time is over. Try in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hay otra llamada abierta o se acabó el tiempo de hoy. Prueba en un momento."
+          }
+        }
+      }
+    },
+    "Calls aren't available right now.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora mismo no se puede llamar."
+          }
+        }
+      }
+    },
+    "The call was lost. Call again and we go on.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se cortó la llamada. Vuelve a llamar y seguimos."
+          }
+        }
+      }
+    },
+    "A Call": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llamada"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

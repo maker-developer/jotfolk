@@ -62,13 +62,13 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Jotfolk uses the microphone when you dictate a message to the assistant."
+            "value": "Jotfolk uses the microphone when you dictate to Jot or call it."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jotfolk usa el micrófono cuando le dictas un mensaje al asistente."
+            "value": "Jotfolk usa el micrófono cuando le dictas a Jot o le llamas."
           }
         }
       }
