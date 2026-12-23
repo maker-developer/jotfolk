@@ -240,6 +240,27 @@ the app open.
   Try: `-jotScript places [-near 25.8651,-80.2940]`.
 
 
+## Documents (.docx) and presentations (.pptx) — 2026-12-23
+
+In the app and installed. **The server's part isn't published**: migration `20270108120000_documents_and_slides`, then `agents`
+(and `calls`, whose words name them), then `web` (the MCP server reads slides). Until then agents don't make them; Jot does.
+
+- **A document** is a page with a `.paper` block first (`PaperSetup`: paper, margins, look, header, numbers); its paragraphs are
+  the page's ordinary blocks, with what's theirs in `payload.para` (`ParagraphLook`). So everything that writes a page writes it.
+  Underline, scripts, size and face are bits 5–7 and 16–27 of `TextMarks`. Screen in `Page/Paper` (one TextKit 1 text mapped to
+  the blocks; “write” and “sheets”), the same layout makes the PDF.
+- **A presentation** is a page with a `.deck` block (`DeckSetup`) and a `.slide` block per slide; photos and ink in the block's
+  canvas. Points on 960×540. Themes, layouts and their places are data in `JotfolkCore/Slides.swift`. Screen, show and presenter's
+  view in `Page/Slides`; one renderer for all (`SlidePainter`).
+- **Files**: `Docx*.swift` and `Pptx*.swift` in Core, both ways. `App/OfficeFiles.swift` opens what other apps hand over and reads
+  it for Jot (attachments of kind `.file`).
+- **Jot's tools**: `make_document`, `set_paper`, `make_presentation`, `edit_slides` (`AssistantPaperTools.swift`; Markdown with
+  `[toc]`, `[page]`, `{center}`… in `PaperMarkdown.swift`). Agents get them with `hands: 3`; with the app closed,
+  `write_document` and `write_presentation` (`agents/office.ts`), without pictures.
+- Try it: `-paperDemo|-paperNew [-paperState writing|sheets|setup|checks|fuzz]`, `-deckDemo|-deckNew [-deckState show|theme|
+  layouts|presenter|contact|checks]`. `checks` prints PASS/FAIL: run it after touching how words are saved.
+- **Not tried**: files opened in the real Word, PowerPoint or Google; a real second screen; iPad by eye; Jot with the real model.
+
 ## Photos and files in the threads — published 2026-12-23
 
 Live: `jot` v23 and `agents` v29, pinned to 211fca1; the app is installed. Not tried yet with the real model.
