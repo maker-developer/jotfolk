@@ -25,11 +25,16 @@ what has to stay true. History is in git, not here.
 - **Sync:** each page, block, value… is a row of `sync_records`. A device pushes what SwiftData's
   history says changed and pulls what came after the last `seq`; conflicts merge field by field and
   text word by word. Files go to a private bucket by SHA-256.
-- **Whole-screen formats.** A page that's only a sheet, a drawing, a file of code, a database or a
-  list shows it on the whole screen (`PageView.isWhole`), named from the bar. A list
+- **Whole-screen formats.** A page that's only a sheet, a drawing, a file of code, a database, a
+  list or a code project shows it on the whole screen (`PageView.isWhole`), named from the bar. A list
   (`Page/List`, rules in `JotfolkCore/Checklist.swift`) is a page of to-dos and headings and
   nothing else; one more kind of block and it's an ordinary page again. Holding a row only moves
-  it: nothing else may answer to a long press there.
+  it: nothing else may answer to a long press there. A project (`Page/Project/ProjectScreen.swift`)
+  has what it does on top, alive, its files under it and a field to ask Jot. Asked from there
+  (`AgentStage.base`), Jot works without taking the person anywhere, and the project's files don't
+  ask for permission one by one.
+- A `Menu` that opens over a text field sharing its `GlassEffectContainer` loses the touches on it:
+  each on its own glass.
 - **A database's rows hang from the database record**, not from the page that shows it.
 
 ## Jot and the agents
@@ -68,7 +73,9 @@ what has to stay true. History is in git, not here.
   `-settings agents`, `-drawer`, `-newAgent`, `-quickOpen <text>`, `-dayDone`,
   `-openJot run -jotScript read|write|ask|home|clean|long` (Jot at work, without AI),
   `-openJot hands` (an agent using the app),
-  `-list plain|sections|new` with `-listDo tick|add|write|finish|again|sort|section`. `openForScreenshots` in each screen has the rest.
+  `-list plain|sections|new` with `-listDo tick|add|write|finish|again|sort|section`,
+  `-project web|swiftUIApp|python|empty` with `-projectAsk <text> -jotScript darker`, `-projectRun`,
+  `-projectNotes`, `-projectMixed`, `-projectFolder`. `openForScreenshots` in each screen has the rest.
 - The project also lists the Mac, but the app doesn't build for it since the agents came: what's
   under `#if os(macOS)` waits for that work.
 - Tests that need drawings are skipped by `swift test`: PencilKit closes processes that aren't an

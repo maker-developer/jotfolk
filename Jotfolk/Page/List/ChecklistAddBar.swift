@@ -84,6 +84,7 @@ struct ChecklistAddBar: View {
         .animation(Theme.Motion.pop, value: finalTime)
         .animation(Theme.Motion.pop, value: finalPriority)
         .animation(Theme.Motion.pop, value: section?.uuid)
+        .modifier(HoldsFoot(height: 60))
         .jfFeedback(.jfSelect, trigger: added)
         .onChange(of: text) { typed() }
         .sheet(isPresented: $isPickingDay) { DraftDayPicker(day: finalDay ?? .today()) { day = $0 } }

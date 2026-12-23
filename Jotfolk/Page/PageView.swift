@@ -37,9 +37,11 @@ struct PageView: View {
     @State private var codeRequest: CodeRequest?
     /// And of the list.
     @State private var listRequest: ChecklistRequest?
+    /// And of the project.
+    @State private var projectRequest: ProjectRequest?
     #endif
-    /// A list the person wants to write around, for now.
-    @State private var showsAsPage = false
+    /// What a list or a project shows as, once the person says: a page to write around it, or itself.
+    @State private var showsAsPage: Bool?
     /// Whether it was a list when it was opened: one that becomes one while it's written stays a page.
     @State private var openedAsList: Bool?
     @State private var isRenaming = false
@@ -115,12 +117,24 @@ struct PageView: View {
     }
 
     private var isList: Bool {
-        guard !showsAsPage, page.madeAs == .checklist || openedAsList != false else { return false }
+        guard showsAsPage != true, page.madeAs == .checklist || openedAsList != false || showsAsPage == false else { return false }
         return canBeList
     }
 
-    /// A spreadsheet, a database, a drawing, a file of code or a list: it takes the whole screen, and is named from the bar.
-    private var isWhole: Bool { page.kind == .database || spreadsheet != nil || wholeDrawing != nil || wholeCode != nil || isList }
+    /// The code project, or the folder of one, that's shown whole. A page with files under what's
+    /// written in it stays a page, with the way to them on top.
+    private var project: Page? {
+        #if os(iOS)
+        guard showsAsPage != true, page.coverAssetUUID == nil, case let place = projectPlace, place.isFolder, let root = place.root,
+              page.mark.isFolder || showsAsPage == false || repository.hasNoContent(page) else { return nil }
+        return root
+        #else
+        return nil
+        #endif
+    }
+
+    /// A spreadsheet, a database, a drawing, a file of code, a list or a project: it takes the whole screen, and is named from the bar.
+    private var isWhole: Bool { page.kind == .database || spreadsheet != nil || wholeDrawing != nil || wholeCode != nil || isList || project != nil }
 
     var body: some View {
         let spreadsheet = spreadsheet
@@ -145,6 +159,11 @@ struct PageView: View {
             } else if isList {
                 #if os(iOS)
                 ChecklistScreen(page: page, editor: editor, canEdit: canEdit, request: $listRequest)
+                    .id(page.uuid)
+                #endif
+            } else if let project {
+                #if os(iOS)
+                ProjectScreen(root: project, folder: page, canEdit: canEdit, request: $projectRequest) { share($0) } onNotes: { showsAsPage = true }
                     .id(page.uuid)
                 #endif
             } else {
@@ -363,10 +382,9 @@ struct PageView: View {
             metaLine
                 .jfArrival(2, rise: 6)
             let place = projectPlace
-            if place.isFolder, let root = place.root, page.kind == .document {
-                ProjectPanel(root: root, folder: page) { share($0) }
-                    .padding(.top, Theme.Space.xl)
-                    .disabled(!canEdit)
+            if place.isFolder, page.kind == .document {
+                ProjectLink(count: repository.projectFiles(page).count) { showsAsPage = false }
+                    .padding(.top, Theme.Space.l)
             }
             if let mode = place.fileMode {
                 ProjectFileHeader(page: page, mode: mode, isSplit: place.isSplit) {
@@ -551,6 +569,11 @@ struct PageView: View {
             AgentCommand("Comments") { editor.commentRequest = .init() },
         ]
         if isOwnPage { all.append(AgentCommand("Publish to Web…") { isPublishing = true }) }
+        #if os(iOS)
+        if project != nil {
+            all += [AgentCommand("History") { projectRequest = .history }, AgentCommand("Export") { projectRequest = .archive }, AgentCommand("Write the README") { projectRequest = .readme }]
+        }
+        #endif
         guard !isWhole else { return all }
         all += [
             AgentCommand("Find in Page") { withAnimation(Theme.Motion.quick) { editor.beginFinding() } },
@@ -843,6 +866,44 @@ struct PageView: View {
         }
     }
 
+    /// What a code project offers, besides what's on its screen.
+    @ViewBuilder
+    private func projectMenu(_ root: Page) -> some View {
+        #if os(iOS)
+        Section {
+            Button { projectRequest = .map } label: { Label("What's in Each File", glyph: .list) }
+            Button { projectRequest = .history } label: { Label("History", glyph: .clock) }
+            Menu {
+                Button { projectRequest = .archive } label: { Label("ZIP Archive", glyph: .archive) }
+                if repository.projectFiles(root).contains(where: { $0.fileType?.language == .swift }) {
+                    Button { projectRequest = .playground } label: { Label("Swift Playgrounds", glyph: .code) }
+                }
+            } label: { Label("Export", glyph: .upload) }
+            if canEdit { Button { projectRequest = .readme } label: { Label("Write the README", glyph: .book) } }
+        }
+        if canEdit {
+            Section {
+                Button { rename() } label: { Label("Rename", glyph: .type) }
+                Button { isPickingIcon = true } label: { Label("Change Icon", glyph: .image) }
+                Button { showsAsPage = true } label: { Label("Notes About It", glyph: .fileText) }
+            }
+        }
+        #endif
+        Section { sharingMenu }
+        if canEdit, !isSharedWithMeRoot {
+            Section {
+                Button { repository.setFavorite(page, !page.isFavorite) } label: { Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star) }
+                Button { duplicatePage() } label: { Label("Duplicate", glyph: .copy) }
+                Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
+                Button(role: .destructive) {
+                    appModel.leave(pageIDs: page.subtreeIDs)
+                    Sounds.delete()
+                    repository.trash(page)
+                } label: { Label("Move to Trash", glyph: .trash) }
+            }
+        }
+    }
+
     /// What a list offers.
     @ViewBuilder
     private var listMenu: some View {
@@ -1095,11 +1156,10 @@ struct PageView: View {
                     #if os(iOS)
                     codeMenu(wholeCode)
                     #endif
-                } else if page.kind == .database, let database = page.database { databaseMenu(database) } else if isList { listMenu } else {
+                } else if page.kind == .database, let database = page.database { databaseMenu(database) } else if isList { listMenu } else if let project { projectMenu(project) } else {
                 if canBeList {
                     Button {
                         editor.dismissKeyboard()
-                        openedAsList = true
                         showsAsPage = false
                     } label: { Label("Open as List", glyph: .listTodo) }
                 }

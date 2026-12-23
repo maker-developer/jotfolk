@@ -16515,16 +16515,6 @@
         }
       }
     },
-    "No files yet. Add one, or ask the assistant to write them.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aún no hay archivos. Añade uno o pide al asistente que los escriba."
-          }
-        }
-      }
-    },
     "New File": {
       "localizations": {
         "es": {
@@ -16595,52 +16585,12 @@
         }
       }
     },
-    "Folder in “%@” · %lld files": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Carpeta de «%1$@» · %2$lld archivos"
-          }
-        }
-      }
-    },
     "ZIP Archive": {
       "localizations": {
         "es": {
           "stringUnit": {
             "state": "translated",
             "value": "Archivo ZIP"
-          }
-        }
-      }
-    },
-    "Map": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mapa"
-          }
-        }
-      }
-    },
-    "Hide the map": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ocultar el mapa"
-          }
-        }
-      }
-    },
-    "Show what each file declares": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar lo que declara cada archivo"
           }
         }
       }
@@ -16948,46 +16898,6 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld archivos"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "%lld folders": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld folder"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld folders"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld carpeta"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld carpetas"
                 }
               }
             }
@@ -17769,46 +17679,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Arréglalos y vuelve a probar la página."
-          }
-        }
-      }
-    },
-    "%lld points": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld point"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld points"
-                }
-              }
-            }
-          }
-        },
-        "es": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld punto"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld puntos"
-                }
-              }
-            }
           }
         }
       }
@@ -22531,6 +22401,166 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Write the README": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribir el README"
+          }
+        }
+      }
+    },
+    "What's in Each File": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué hay en cada archivo"
+          }
+        }
+      }
+    },
+    "Notes About It": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas del proyecto"
+          }
+        }
+      }
+    },
+    "To put it in a folder, write it first, like Views/Detail.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para meterlo en una carpeta, escríbela delante: Vistas/Detalle."
+          }
+        }
+      }
+    },
+    "No files yet. Add one, or ask Jot to write them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay archivos. Añade uno o pídele a Jot que los escriba."
+          }
+        }
+      }
+    },
+    "Moved to the trash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En la papelera"
+          }
+        }
+      }
+    },
+    "Page (HTML)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Página (HTML)"
+          }
+        }
+      }
+    },
+    "Styles (CSS)": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estilos (CSS)"
+          }
+        }
+      }
+    },
+    "JavaScript": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JavaScript"
+          }
+        }
+      }
+    },
+    "Swift": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swift"
+          }
+        }
+      }
+    },
+    "Python": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Python"
+          }
+        }
+      }
+    },
+    "Another Kind": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otro tipo"
+          }
+        }
+      }
+    },
+    "Ask Jot for a change": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pídele un cambio a Jot"
+          }
+        }
+      }
+    },
+    "Run it and what it says will be here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecútalo y lo que diga saldrá aquí."
+          }
+        }
+      }
+    },
+    "Try it in Swift Playgrounds": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pruébala en Swift Playgrounds"
+          }
+        }
+      }
+    },
+    "Apple's free app opens it and runs it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La app gratuita de Apple la abre y la ejecuta."
           }
         }
       }

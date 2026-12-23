@@ -86,6 +86,8 @@ final class AppModel {
     init(assistant: AssistantModel) {
         self.assistant = assistant
         stage.app = self
+        // From the start: Jot can be asked from any screen, before its own is ever opened.
+        assistant.stage = stage
     }
 
     /// The menu floating over this window, by what was held.

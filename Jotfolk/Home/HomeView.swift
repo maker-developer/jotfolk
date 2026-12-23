@@ -221,7 +221,6 @@ struct HomeView: View {
                 if assistant.isThinking {
                     appModel.composerDraft = question
                 } else {
-                    assistant.stage = appModel.stage
                     assistant.send(question, openPageID: nil, context: modelContext)
                 }
                 appModel.openJot()

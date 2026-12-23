@@ -355,6 +355,15 @@ public struct AssistantTools {
         return .object(object)
     }
 
+    /// The page in front of the person, or a file of the project they have open: asked from there,
+    /// its files are what they mean.
+    private func isOpen(_ page: Page) -> Bool {
+        guard let open = openPage else { return false }
+        if page.uuid == open.uuid { return true }
+        guard page.fileType != nil, repository.projectRoot(of: page) != nil else { return false }
+        return page.ancestors.contains { $0.uuid == open.uuid }
+    }
+
     /// What the person is asked before a call runs, or `nil` when it can go ahead: reading,
     /// creating, arranging and adding to the open page don't ask; changing a to-do, adding to
     /// another page, moving a page to the Trash and any tool it doesn't know do. A call that
@@ -378,7 +387,7 @@ public struct AssistantTools {
         // Writing a new file creates; rewriting one the person has asks, like editing a page.
         if name == "write_file" {
             guard let page = existingFile(args), !ownPages.contains(page.uuid),
-                  AssistantPermission.needsPermission(tool: name, targetsOpenPage: page.uuid == openPage?.uuid, alwaysAllowed: alwaysAllowed)
+                  AssistantPermission.needsPermission(tool: name, targetsOpenPage: isOpen(page), alwaysAllowed: alwaysAllowed)
             else { return nil }
             return AssistantPermissionRequest(tool: name, action: .editPage, target: page.title)
         }
@@ -388,14 +397,14 @@ public struct AssistantTools {
         case .edit:
             guard let page = findPage(args["page"]?.stringValue) ?? openPage,
                   !ownPages.contains(page.uuid),
-                  AssistantPermission.needsPermission(tool: name, targetsOpenPage: page.uuid == openPage?.uuid, alwaysAllowed: alwaysAllowed)
+                  AssistantPermission.needsPermission(tool: name, targetsOpenPage: isOpen(page), alwaysAllowed: alwaysAllowed)
             else { return nil }
             return AssistantPermissionRequest(tool: name, action: .editPage, target: page.title)
         case .add:
             guard let page = findPage(args["page"]?.stringValue) ?? openPage, !ownPages.contains(page.uuid) else { return nil }
             let count = min(args["blocks"]?.arrayValue?.count ?? 0, 200)
             guard count > 0,
-                  AssistantPermission.needsPermission(tool: name, targetsOpenPage: page.uuid == openPage?.uuid, alwaysAllowed: alwaysAllowed)
+                  AssistantPermission.needsPermission(tool: name, targetsOpenPage: isOpen(page), alwaysAllowed: alwaysAllowed)
             else { return nil }
             return AssistantPermissionRequest(tool: name, action: .addToPage, target: page.title, count: count)
         case .change:

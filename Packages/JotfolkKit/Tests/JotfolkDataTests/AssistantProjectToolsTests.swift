@@ -20,6 +20,20 @@ struct AssistantProjectToolsTests {
         AssistantTools(repository: repository, openPageID: open?.uuid, project: project?.uuid)
     }
 
+    /// Asked from the project itself, its files don't ask one by one; from anywhere else they do.
+    @Test func aProjectOnScreenIsOpenWithItsFiles() throws {
+        let root = repository.createProject(from: .swiftUIApp, named: "Reloj"), other = repository.createPage(title: "Otra")
+        let file = try #require(repository.page(atPath: "Views/ContentView.swift", in: root)), sibling = try #require(repository.page(atPath: "README.md", in: root))
+        let args: JSONValue = ["project": .string(root.uuid.uuidString), "path": "Views/ContentView.swift", "content": "struct A {}"]
+        #expect(tools(open: root).permission(for: "write_file", args) == nil)
+        #expect(tools(open: file.parent).permission(for: "write_file", args) == nil)
+        #expect(tools(open: file).permission(for: "write_file", args) == nil)
+        #expect(tools(open: sibling).permission(for: "write_file", args) != nil)
+        #expect(tools(open: other).permission(for: "write_file", args) != nil)
+        #expect(tools().permission(for: "write_file", args) != nil)
+        #expect(tools(open: root).permission(for: "trash_page", ["page": .string(file.uuid.uuidString)]) != nil)
+    }
+
     @Test func writesANewProjectFileByFile() throws {
         let root = repository.createPage(title: "Calculadora v3")
         let tools = tools(project: root)

@@ -29,6 +29,7 @@ enum JotScript {
         case "clean": "Haz la base Contactos limpios, una tarea por cada deuda grande y pon el total en Inicio."
         case "long": "Quiero que me hagas una web pequeña llamada Atlas dentro de la carpeta Trabajo, con su index.html y sus estilos, y tres tareas para pulirla. Trabaja hasta terminar y no me preguntes nada: decide tú lo que falte, reintenta lo que falle y al final dime qué hiciste, qué comprobaste y qué quedó sin hacer, contando los archivos y las tareas de verdad."
         case "preview": "Ábreme la vista previa de Acuarela"
+        case "darker": "Hazla más oscura"
         case "home": "Ponme en Inicio una cuenta atrás para el examen"
         default: "Quiero lanzar una marca de ropa en marzo"
         }
@@ -91,6 +92,11 @@ enum JotScript {
         case "preview": [
             [call("press_button", ["button": "Vista previa", "page": "Acuarela"])],
             [["text": "Aquí la tienes, en marcha."]],
+        ]
+        case "darker": [
+            [call("read_file", ["project": "Mi página", "path": "styles.css"])],
+            [call("write_file", ["project": "Mi página", "path": "styles.css", "content": "body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14161f; color: #f4f1ea; font: 18px -apple-system, sans-serif; text-align: center }\nbutton { border: 0; border-radius: 99px; padding: 14px 28px; background: #f2b65a; color: #14161f; font: inherit }"])],
+            [["text": "Lista: fondo oscuro, letras claras y el botón en ámbar."]],
         ]
         case "home": [
             [call("read_home", [:])],

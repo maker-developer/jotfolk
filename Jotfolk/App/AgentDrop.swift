@@ -33,7 +33,7 @@ struct AgentStrip: View {
         .frame(maxWidth: 440)
         .padding(.horizontal, Theme.Space.l)
         // Over the tab bar where there is one.
-        .padding(.bottom, appModel.hasTabBar ? 62 : 10)
+        .padding(.bottom, appModel.hasTabBar ? 62 : 10 + (stage.feet.values.max() ?? 0))
         .onChange(of: wanted, initial: true) { old, new in follow(old, new) }
     }
 

@@ -178,7 +178,6 @@ struct RootView: View {
                     appModel.stage.forget(agent.id)
                 }
             case "run":
-                assistant.stage = appModel.stage
                 if let at = arguments.firstIndex(of: "-touchAfter"), at + 1 < arguments.count, let seconds = Double(arguments[at + 1]) {
                     Task {
                         try? await Task.sleep(for: .seconds(seconds))
@@ -258,6 +257,19 @@ struct RootView: View {
                 repository.setRepeat(made[5], .weekly(weekday: 2))
             }
             appModel.open(list)
+        }
+        // `-project web|swiftUIApp|python|empty`: a new project on screen.
+        if let index = arguments.firstIndex(of: "-project"), index + 1 < arguments.count, let template = ProjectTemplate(rawValue: arguments[index + 1]) {
+            let repository = PageRepository(context: modelContext), made = repository.createProject(from: template, named: "")
+            // `-projectNotes`: with something written about it; `-projectMixed`: a page of notes that has files too.
+            if arguments.contains("-projectNotes") || arguments.contains("-projectMixed") {
+                repository.appendBlock(to: made, type: .paragraph, text: "Para el cumpleaños de Lucía: que se vea bien en el móvil y se pueda compartir.")
+                repository.refreshPlainText(of: made)
+            }
+            if arguments.contains("-projectMixed") { made.icon = nil }
+            // `-projectFolder`: one of its folders.
+            let folder = arguments.contains("-projectFolder") ? repository.projectTree(made).first(where: \.isFolder)?.page : nil
+            appModel.open(folder ?? made)
         }
         // `-dayDone`: the last task of the day, just done.
         if arguments.contains("-dayDone") { Task { try? await Task.sleep(for: .seconds(2)); NotificationCenter.default.post(name: .jotDayDone, object: nil) } }

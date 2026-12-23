@@ -146,6 +146,11 @@ final class AgentStage {
     @ObservationIgnored weak var app: AppModel?
     /// Blocks whose words are still to be written by the cursor.
     @ObservationIgnored private(set) var unwritten: Set<UUID> = []
+    /// The bars at the foot of what's on screen, for the drop to stand over them.
+    var feet: [UUID: CGFloat] = [:]
+    /// The project it was asked from, on screen: its files change there, in front of the person, so
+    /// nobody is taken anywhere to see it.
+    @ObservationIgnored var base: UUID?
     /// Pages the agent opened by itself: being on screen doesn't make them the person's.
     @ObservationIgnored private(set) var opened: Set<UUID> = []
     @ObservationIgnored var stripFrame = CGRect.zero
@@ -232,7 +237,7 @@ final class AgentStage {
         let isOnDay = if case .task = places.first { true } else { false }
         if !isOnDay, !written.isEmpty, let page {
             // Only when it will be seen being written; else the words are simply there.
-            if isInFront, !isStill, isFollowing || isShown(page) {
+            if isInFront, !isStill, isShown(page) || (isFollowing && !isAtBase(page)) {
                 hide(written, in: page)
                 add(id, .go([.page(page)], .writing, nil))
                 add(id, .write(written, in: page))
@@ -257,6 +262,7 @@ final class AgentStage {
         runners[id]?.cancel()
         runners[id] = nil
         uncoverAll()
+        base = nil
         guard let actor = actor(id) else { return }
         actor.mood = .sorry
         withAnimation(Theme.Motion.standard) { strip = nil }
@@ -505,7 +511,7 @@ final class AgentStage {
         case .block, .row, .task:
             if let frame = anchors.frame(place) { return inside(CGPoint(x: frame.minX + min(frame.width * 0.32, 96), y: frame.minY + min(frame.height / 2, 16))) }
             if case .task(_, let day) = place { return point(of: .day(day), for: id) }
-            return place.page.flatMap { anchors.frame(.page($0)) }.flatMap { inside(CGPoint(x: $0.minX + 60, y: $0.midY)) }
+            return place.page.flatMap { anchors.frame(.page($0)) ?? anchors.frame(.folder($0)) }.flatMap { inside(CGPoint(x: $0.minX + 60, y: $0.midY)) }
         case .end(let page):
             return (anchors.frame(place) ?? anchors.frame(.page(page))).flatMap { inside(CGPoint(x: $0.minX + 14, y: $0.minY + 12)) }
         case .day:
@@ -518,6 +524,14 @@ final class AgentStage {
 
     private func isShown(_ page: UUID) -> Bool { anchors.frame(.page(page)) != nil }
 
+    /// Whether it's a file of the project it was asked from, which is still on screen.
+    private func isAtBase(_ page: UUID) -> Bool {
+        guard let base, isShown(base) else { return false }
+        if page == base || anchors.frame(.folder(page)) != nil { return true }
+        guard let space = AccountSpaces.shared.current else { return false }
+        return PageRepository(context: space.container.mainContext).page(with: page)?.ancestors.contains { $0.uuid == base } == true
+    }
+
     /// Opens what has to be open for a place to be seen, as a person would: the tab first.
     private func show(_ place: AgentPlace, _ actor: AgentActor) async {
         guard let app, isFollowing, isInFront else { return }
@@ -525,6 +539,7 @@ final class AgentStage {
         case .chat, .web: return
         case .page(let id), .block(_, let id), .end(let id), .row(_, let id):
             if !isShown(id) {
+                guard !isAtBase(id) else { return }
                 opened.insert(id)
                 guard await walk(to: id, .page(id), actor) else { return }
                 await wait { self.isShown(id) }
@@ -733,8 +748,10 @@ final class AgentStage {
         actor.mood = state == .failed ? .sorry : state == .asking ? .asking : .happy
         withAnimation(Theme.Motion.pop) { strip = Strip(agent: actor.id, state: state, line: line) }
         guard let app else { return }
+        let isHome = base.map(isShown) ?? false
+        if state != .asking { base = nil }
         // A question is answered in the thread; so is what left nothing to look at.
-        if !showsThread(of: actor.id), isFollowing, state == .asking || !stays {
+        if !showsThread(of: actor.id), isFollowing, state == .asking || !(stays || isHome) {
             try? await Task.sleep(for: .milliseconds(state == .asking ? 250 : 500))
             guard !Task.isCancelled, isFollowing else { return }
             await press(.jot, actor)

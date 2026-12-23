@@ -66,7 +66,7 @@ struct WebPreviewSheet: View {
                     Color.clear
                 }
             }
-            .background(Color.white)
+            .background(isBeside ? Theme.page : Color.white)
     }
 
     // MARK: - Bar

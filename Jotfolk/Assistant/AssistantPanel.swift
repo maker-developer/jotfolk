@@ -361,8 +361,6 @@ struct AssistantPanel: View {
             takeDraft()
         }
         .onDisappear { dictation.stop() }
-        // The window that asks is where Jot is seen working.
-        .onAppear { assistant.stage = appModel.stage }
     }
 
     /// Words left for the field from elsewhere (a widget's question).
