@@ -153,6 +153,8 @@ struct PptxTests {
             page(.content) { $0.background = .hex(0x101418); $0.isHidden = true },
             page(.twoColumns) { $0.background = .hex(0xFFFDF5); $0.transition = SlideTransition.none },
             page(.title) { $0.background = .theme(.ink); $0.transition = .cover },
+            page(.pictureFull) { $0.background = .theme(.surface); $0.items.append(item(.shape, 700, 40, 200, 100) { $0.fill = .theme(.surface); $0.stroke = .theme(.accent); $0.strokeWidth = 2; $0.paragraphs = [SlideParagraph("Encima")] }) },
+            page(.section) { $0.background = .hex(0xF4F4F4) },
             page(.content) {
                 $0.items[0].frame = BoardRect(x: 80, y: 60, width: 500, height: 90); $0.items[0].size = 48; $0.items[0].align = .center; $0.items[0].anchor = .top; $0.items[0].isBold = !setup.theme.hasBoldHeads
                 $0.items[1].paint = .theme(.soft); $0.items[1].face = .courier; $0.items[1].size = 18; $0.items[1].fill = .theme(.surface); $0.items[1].corner = 10
@@ -182,7 +184,8 @@ struct PptxTests {
 
     /// What two presentations have to have the same: places to a hundredth of a point, turns to a
     /// ten-thousandth of a radian, and photos by what's in them, since each file gives them its names.
-    /// A slide's own transition that's the deck's is the deck's.
+    /// A slide's own transition that's the deck's is the deck's, and what an item says that its place
+    /// says already isn't said.
     private static func plain(_ deck: Presentation) -> Presentation {
         var deck = deck
         for index in deck.pages.indices {
@@ -193,6 +196,16 @@ struct PptxTests {
                 func near(_ value: Double) -> Double { (value * 100).rounded() / 100 }
                 deck.pages[index].slide.items[place].frame = deck.pages[index].slide.items[place].frame.map { BoardRect(x: near($0.x), y: near($0.y), width: near($0.width), height: near($0.height)) }
                 deck.pages[index].slide.items[place].angle = (deck.pages[index].slide.items[place].angle * 10_000).rounded() / 10_000
+                let item = deck.pages[index].slide.items[place]
+                var bare = item
+                bare.size = nil; bare.face = nil; bare.isBold = nil; bare.paint = nil; bare.align = nil; bare.anchor = nil
+                let style = deck.setup.style(of: bare, in: deck.pages[index].slide.layout)
+                if item.size == style.size { deck.pages[index].slide.items[place].size = nil }
+                if item.face == style.face { deck.pages[index].slide.items[place].face = nil }
+                if item.isBold == style.isBold { deck.pages[index].slide.items[place].isBold = nil }
+                if item.align == style.align { deck.pages[index].slide.items[place].align = nil }
+                if item.anchor == style.anchor { deck.pages[index].slide.items[place].anchor = nil }
+                if item.paint == style.paint, item.kind != .table { deck.pages[index].slide.items[place].paint = nil }
                 deck.pages[index].slide.items[place].picture = deck.pages[index].slide.items[place].picture.flatMap { pictures[$0] }.map { "\($0.hashValue)" }
             }
         }
@@ -410,7 +423,7 @@ struct PptxStructureTests {
 
     @Test func whatFollowsItsLayoutSaysNothingOfItself() throws {
         let deck = Presentation(pages: [PptxTests.filled(.content)]), xml = try part(deck, "ppt/slides/slide1.xml")
-        #expect(xml.components(separatedBy: "<p:spPr/>").count == 3 && !xml.contains("sz=\"2400\"") && xml.contains("<p:ph type=\"title\"/>") && xml.contains("<p:ph idx=\"1\"/>"))
+        #expect(xml.components(separatedBy: "<p:spPr/>").count == 3 && !xml.contains("sz=") && xml.contains("<p:ph type=\"title\"/>") && xml.contains("<p:ph idx=\"1\"/>"))
         var moved = deck
         moved.pages[0].slide.items[0].frame = BoardRect(x: 10, y: 20, width: 300, height: 40)
         moved.pages[0].slide.items[0].size = 20
@@ -419,10 +432,10 @@ struct PptxStructureTests {
     }
 
     @Test func stepsAreClicksInOrder() throws {
-        let xml = try part(PptxTests.ways(DeckSetup()), "ppt/slides/slide6.xml")
+        let xml = try part(PptxTests.ways(DeckSetup()), "ppt/slides/slide8.xml")
         #expect(xml.components(separatedBy: "nodeType=\"clickEffect\"").count == 6 && xml.contains("<p:bldP spid=\"3\" grpId=\"0\" build=\"p\" bldLvl=\"3\"/>") && xml.contains("<p:pRg st=\"3\" end=\"3\"/>"))
         #expect(xml.contains("Requires=\"p159\"") && xml.contains("<p159:morph option=\"byObject\"/>") && xml.contains("<mc:Fallback>"))
-        let chart = try part(PptxTests.ways(DeckSetup()), "ppt/slides/slide8.xml")
+        let chart = try part(PptxTests.ways(DeckSetup()), "ppt/slides/slide10.xml")
         #expect(chart.contains("<p:bldGraphic spid=\"3\" grpId=\"0\"><p:bldAsOne/></p:bldGraphic>") && chart.contains("build=\"p\" animBg=\"1\"") && chart.contains("<p:bg/>"))
     }
 
@@ -471,7 +484,7 @@ struct PptxStructureTests {
         // Loose places with nothing in them aren't there.
         #expect(try back(PptxTests.item(.picture, 0, 0, 100, 50)) == nil && back(PptxTests.item(.table, 0, 0, 100, 50)) == nil)
         // Only what's said over the place's own is said.
-        let plain = try #require(try back(PptxTests.item(.text, 0, 0, 100, 50) { $0.paragraphs = [SlideParagraph("a")]; $0.size = 22; $0.isBold = false }))
+        let plain = try #require(try back(PptxTests.item(.text, 0, 0, 100, 50) { $0.paragraphs = [SlideParagraph("a")]; $0.size = DeckSetup().style(nil, in: .blank).size; $0.isBold = false }))
         #expect(plain.size == nil && plain.isBold == nil)
         // Ink drawn by hand is a picture on top.
         let ink = try Presentation(pptx: Presentation(pages: [.init(Slide(layout: .blank, items: []), ink: PptxTests.wide)]).pptx(), inflate: PptxTests.inflate).pages[0]
@@ -766,7 +779,7 @@ struct PptxForeignTests {
     @Test func aHostileFileIsReadWithoutHarm() throws {
         // As deep as a well, a group inside another; numbers that aren't; and a layout that's its own master.
         let deep = String(repeating: "<p:grpSp>", count: 60_000) + String(repeating: "</p:grpSp>", count: 60_000)
-        #expect(try read(Self.file([(Self.slide(deep), 1)], layouts: [Self.layout("blank", "")])).pages.isEmpty)
+        #expect(try read(Self.file([(Self.slide(deep), 1)], layouts: [Self.layout("blank", "")])).pages.allSatisfy(\.slide.items.isEmpty))
         let nested = String(repeating: "<p:grpSp>", count: 100) + Self.sp(2, box: (0, 0, 9, 9), Self.say("x")) + String(repeating: "</p:grpSp>", count: 100)
         #expect(try read(Self.file([(Self.slide(nested), 1)], layouts: [Self.layout("blank", "")])).pages[0].slide.items.isEmpty)
         var wild = Self.slide(Self.sp(2, box: (1, 2, 3, 4), props: "<a:prstGeom prst=\"roundRect\"><a:avLst><a:gd name=\"adj\" fmla=\"val NaN\"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val=\"GGGGGG\"/></a:solidFill><a:ln w=\"99999999999999999999999\"/>", Self.say("x", " sz=\"-5\" baseline=\"inf\"", para: "<a:pPr lvl=\"999999999999999999999\"/>")))

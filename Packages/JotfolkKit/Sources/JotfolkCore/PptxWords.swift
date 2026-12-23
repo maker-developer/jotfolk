@@ -10,17 +10,18 @@ struct PptxWords {
     let palette: DeckPalette
     /// How much of the item is seen.
     var alpha = 1.0
-    /// Those of the theme's that on this slide are others.
+    /// Those of the theme's that on this slide are others, and whether its map is turned round.
     private var turned: [SlidePaint.Slot] = []
+    private var isTurned = false
 
     static let footSize = 13.0
 
-    init(setup: DeckSetup, palette: DeckPalette) { self.setup = setup; self.palette = palette }
-
+    /// For a slide; with nothing on it, for its layout.
     init(setup: DeckSetup, slide: Slide) {
         self.setup = setup
         palette = Pptx.palette(setup, slide)
         turned = Pptx.turned(setup, slide)
+        isTurned = Pptx.isTurned(setup, slide)
     }
 
     // MARK: Colors
@@ -29,7 +30,7 @@ struct PptxWords {
         let (tag, value) = switch paint {
         case .theme(let slot) where turned.contains(slot): ("a:srgbClr", OfficeXML.hex(palette[slot]))
         // Turned round, `bg2` is where the soft ink is: the surface goes by its own name.
-        case .theme(.surface) where turned.contains(.ink): ("a:schemeClr", Pptx.key(.surface))
+        case .theme(.surface) where isTurned: ("a:schemeClr", Pptx.key(.surface))
         case .theme(let slot): ("a:schemeClr", Pptx.slots[slot]!)
         case .hex(let value): ("a:srgbClr", OfficeXML.hex(value))
         }
@@ -114,9 +115,9 @@ struct PptxWords {
         let edges = Self.edges(item, setup.frame(of: item, in: layout))
         // In a shape the color comes from what's under the words, and that's on this very slide.
         if item.kind == .shape, item.paint == nil, let fill = item.fill { style.paint = .hex(SlideInk.over(fill.value(palette))) }
-        // Its place gives it the theme's color, which on this slide can be another.
+        // Its place gives it its layout's color, which on this slide can be another.
         var item = item
-        if isPlaced, item.paint == nil, case .theme(let slot) = style.paint, turned.contains(slot) { item.paint = style.paint }
+        if isPlaced, item.paint == nil, case .theme(let slot) = style.paint, setup.palette(layout)[slot] != palette[slot] { item.paint = style.paint }
         var box = Self.box(style.anchor, edges: edges), levels = "<a:lstStyle/>"
         if isPlaced {
             box = "<a:bodyPr\(edges.map(Self.insets) ?? "")\(item.anchor.map { " anchor=\"\(Self.name($0))\"" } ?? "")><a:normAutofit/></a:bodyPr>"
@@ -125,7 +126,7 @@ struct PptxWords {
                 levels = "<a:lstStyle>" + (0..<(isList ? 5 : 1)).map { depth in
                     let place = item.size == nil || !isList ? "" : " marL=\"\(Pptx.emu(unit * Double(depth + 1)))\" indent=\"\(-Pptx.emu(unit))\""
                     let tint = item.paint == nil || !isList ? "" : style.paint == .theme(.ink) ? "<a:buClr>\(color(.theme(.accent)))</a:buClr>" : "<a:buClrTx/>"
-                    let size = item.size == nil ? "" : " sz=\"\(Pptx.hundredths(style.size * Pptx.shrink(depth)))\"", bold = item.isBold.map { " b=\"\($0 ? 1 : 0)\"" } ?? ""
+                    let size = item.size == nil ? "" : " sz=\"\(Pptx.hundredths(style.size * Pptx.shrink(depth)))\"\(style.tracking == 0 ? "" : " spc=\"\(Pptx.hundredths(style.tracking))\"")", bold = item.isBold.map { " b=\"\($0 ? 1 : 0)\"" } ?? ""
                     return "<a:lvl\(depth + 1)pPr\(place)\(item.align.map { " algn=\"\(Self.name($0))\"" } ?? "")>\(tint)<a:defRPr\(size)\(bold)>\(item.paint.map { fill($0, alpha: alpha) } ?? "")\(item.face.map(Self.latin) ?? "")</a:defRPr></a:lvl\(depth + 1)pPr>"
                 }.joined() + "</a:lstStyle>"
             }

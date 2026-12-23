@@ -199,7 +199,7 @@ final class PptxWriter {
     static func paint(_ background: String) -> String { "<p:bg><p:bgPr><a:solidFill>\(background)</a:solidFill><a:effectLst/></p:bgPr></p:bg>" }
 
     private func master(isCover: Bool, layouts: String) -> String {
-        let layout: SlideLayout = isCover ? .title : .content, palette = setup.palette(layout), words = PptxWords(setup: setup, palette: palette)
+        let layout: SlideLayout = isCover ? .title : .content, words = PptxWords(setup: setup, slide: Slide(layout: layout, items: []))
         let head = setup.style(.title, in: layout), body = setup.style(.body, in: .content), second: SlideRole = isCover ? .subtitle : .body
         func place(_ id: Int, _ name: String, _ place: String, _ rect: BoardRect, _ anchor: SlideAnchor, _ text: String) -> String {
             "<p:sp><p:nvSpPr><p:cNvPr id=\"\(id)\" name=\"\(name)\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph \(place)/></p:nvPr></p:nvSpPr><p:spPr>\(Self.frame(rect))<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr><p:txBody>\(PptxWords.box(anchor))<a:lstStyle/>\(text)</p:txBody></p:sp>"
@@ -233,14 +233,17 @@ final class PptxWriter {
         var look = "<p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>\(said)</p:txBody>"
         if inMaster {
             let rect = kind == .footer ? SlideLayout.footerFrame(setup.shape) : SlideLayout.numberFrame(setup.shape)
-            let style = SlideTextStyle(face: setup.theme.bodyFace, size: PptxWords.footSize, paint: .theme(.soft), align: kind == .footer ? .left : .right, anchor: .middle, line: 1)
+            var style = SlideTextStyle(face: setup.theme.bodyFace, size: PptxWords.footSize)
+            style.paint = .theme(.soft); style.align = kind == .footer ? .left : .right; style.anchor = .middle; style.line = 1
             look = "<p:spPr>\(Self.frame(rect))<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr><p:txBody>\(PptxWords.box(.middle, shrinks: false))<a:lstStyle>\(words.level(style, 0))</a:lstStyle>\(said)</p:txBody>"
         }
         return "<p:sp><p:nvSpPr><p:cNvPr id=\"\(id)\" name=\"\(name) \(id - 1)\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"\(place.type!)\" sz=\"\(place.size!)\" idx=\"\(place.index!)\"/></p:nvPr></p:nvSpPr>\(look)</p:sp>"
     }
 
     private func layout(_ layout: SlideLayout) -> String {
-        let palette = setup.palette(layout), words = PptxWords(setup: setup, palette: palette)
+        let bare = Slide(layout: layout, items: []), palette = setup.palette(layout), words = PptxWords(setup: setup, slide: bare)
+        // One that wears colors of its own says its background, and gives its words theirs.
+        let back = palette.background == Pptx.master(setup, layout).background ? "" : Self.paint("<a:srgbClr val=\"\(OfficeXML.hex(palette.background))\"/>")
         var id = 1, shapes = ""
         for item in setup.theme.decor(layout, setup.shape) {
             id += 1
@@ -258,10 +261,15 @@ final class PptxWriter {
             default: isList ? Self.bodyPrompt : "<a:p><a:pPr lvl=\"0\"/><a:r><a:rPr/><a:t>Click to edit Master text styles</a:t></a:r></a:p>"
             }
             let head = "<p:cNvPr id=\"\(id)\" name=\"\(Self.name(role)) \(id - 1)\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr>"
-            shapes += "<p:sp><p:nvSpPr>\(head)<p:nvPr>\(Self.mark(place))</p:nvPr></p:nvSpPr><p:spPr>\(Self.frame(rect))<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>\(role == .picture ? "<a:solidFill><a:schemeClr val=\"bg2\"/></a:solidFill>" : "")</p:spPr><p:txBody>\(PptxWords.box(style.anchor))<a:lstStyle>\(levels)</a:lstStyle>\(prompt)</p:txBody></p:sp>"
+            shapes += "<p:sp><p:nvSpPr>\(head)<p:nvPr>\(Self.mark(place))</p:nvPr></p:nvSpPr><p:spPr>\(Self.frame(rect))<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>\(role == .picture ? words.fill(.theme(.surface)) : "")</p:spPr><p:txBody>\(PptxWords.box(style.anchor))<a:lstStyle>\(levels)</a:lstStyle>\(prompt)</p:txBody></p:sp>"
         }
         shapes += foot(id + 1, .footer, words, saying: setup.footer) + foot(id + 2, .number, words)
-        return "<p:sldLayout \(Pptx.names)\(Pptx.type(layout).map { " type=\"\($0)\"" } ?? "") preserve=\"1\"\(Pptx.type(layout) == nil ? " userDrawn=\"1\"" : "")><p:cSld name=\"\(Pptx.name(layout))\"><p:spTree>\(Self.treeHead)\(shapes)</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>"
+        return "<p:sldLayout \(Pptx.names)\(Pptx.type(layout).map { " type=\"\($0)\"" } ?? "") preserve=\"1\"\(Pptx.type(layout) == nil ? " userDrawn=\"1\"" : "")><p:cSld name=\"\(Pptx.name(layout))\">\(back)<p:spTree>\(Self.treeHead)\(shapes)</p:spTree></p:cSld>\(Self.map(setup, bare))</p:sldLayout>"
+    }
+
+    /// The master's map of colors, or that one turned round.
+    static func map(_ setup: DeckSetup, _ slide: Slide) -> String {
+        "<p:clrMapOvr>\(Pptx.isTurned(setup, slide) ? Pptx.map("a:overrideClrMapping", isTurned: true) : "<a:masterClrMapping/>")</p:clrMapOvr>"
     }
 
     static func mark(_ place: Pptx.Place) -> String {

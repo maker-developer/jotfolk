@@ -102,7 +102,11 @@ extension PptxReader {
         var roles: [Int: SlideRole] = [:]
         if let own {
             roles = ours(found, own, layout, setup)
-            if let back = page.root.child("cSld", "bg", "bgPr"), let tone = Self.tone(page.part.colors.fill(in: back, [:])) { made.background = tone.slot.map { .theme($0) } ?? .hex(tone.value) }
+            if let back = page.root.child("cSld", "bg", "bgPr"), let tone = Self.tone(page.part.colors.fill(in: back, [:])) {
+                // One that its layout changes was said as it is.
+                let mine = setup.palette(own), theme = Pptx.master(setup, own)
+                made.background = tone.slot.map { .theme($0) } ?? SlidePaint.Slot.allCases.first { mine[$0] == tone.value && theme[$0] != tone.value }.map { .theme($0) } ?? .hex(tone.value)
+            }
         } else {
             (made.layout, roles) = arrange(found, layout?.type, setup)
             // A cover here is painted by its theme, unless its background is its own: and theirs is.

@@ -225,10 +225,10 @@ enum Pptx {
     static func palette(_ setup: DeckSetup, _ slide: Slide) -> DeckPalette {
         var palette = setup.palette(slide.layout)
         guard let background = slide.background else { return palette }
-        let isFlipped = isFlipped(setup, slide)
+        let wasDark = isDark(palette.background)
         palette.background = background.value(palette)
-        if isFlipped {
-            let isDark = isDark(palette.background)
+        let isDark = isDark(palette.background)
+        if isDark != wasDark {
             palette.ink = isDark ? 0xFFFFFF : 0x15161A
             palette.soft = isDark ? 0xD5D8DE : 0x565A62
         }
@@ -236,17 +236,19 @@ enum Pptx {
         return palette
     }
 
+    /// The colors its master's theme has in the file: there's one for the covers and one for the
+    /// rest, whatever each layout does with them.
+    static func master(_ setup: DeckSetup, _ layout: SlideLayout) -> DeckPalette { setup.palette(layout.isCover ? .title : .content) }
+
+    /// Whether a slide is dark where its master is light, or the other way: its map of colors is turned round.
+    static func isTurned(_ setup: DeckSetup, _ slide: Slide) -> Bool { isDark(palette(setup, slide).background) != isDark(master(setup, slide.layout).background) }
+
     /// The theme's colors that on this slide aren't the ones its theme has: there they go as they
     /// are, since the theme's name for them would give others.
     static func turned(_ setup: DeckSetup, _ slide: Slide) -> [SlidePaint.Slot] {
-        guard slide.background != nil else { return [] }
-        let theme = setup.palette(slide.layout), own = palette(setup, slide)
-        return [.ink, .soft, .accent, .background].filter { theme[$0] != own[$0] || $0 == .ink && isFlipped(setup, slide) || $0 == .soft && isFlipped(setup, slide) }
-    }
-
-    static func isFlipped(_ setup: DeckSetup, _ slide: Slide) -> Bool {
-        let palette = setup.palette(slide.layout)
-        return slide.background.map { isDark($0.value(palette)) != isDark(palette.background) } ?? false
+        let theme = master(setup, slide.layout), own = palette(setup, slide), isTurned = isTurned(setup, slide)
+        // The background last: when it's one of the others too, it's as that one that it's put in a shape.
+        return [.ink, .soft, .surface, .accent, .second, .third, .fourth, .background].filter { theme[$0] != own[$0] || isTurned && [.ink, .soft].contains($0) }
     }
 }
 

@@ -60,14 +60,14 @@ extension PptxWriter {
             if !setup.footer.isEmpty { id += 1; shapes += foot(id, .footer, words, saying: setup.footer) }
             if setup.showsNumbers { id += 1; shapes += foot(id, .number, words, saying: String(number)) }
         }
-        // By its own name: turned round, the map would give another.
         let back = slide.background.map { background -> String in
-            if case .theme(let slot) = background { return Self.paint("<a:schemeClr val=\"\(Pptx.key(slot))\"/>") }
-            return Self.paint(words.color(background))
+            // By its own name, for the map can be turned round; or as it is, where the theme has another.
+            if case .theme(let slot) = background, setup.palette(layout)[slot] == Pptx.master(setup, layout)[slot] { return Self.paint("<a:schemeClr val=\"\(Pptx.key(slot))\"/>") }
+            return Self.paint("<a:srgbClr val=\"\(OfficeXML.hex(background.value(setup.palette(layout))))\"/>")
         } ?? ""
         // On a background of its own, the shapes the theme paints on its covers would be out of place.
         let hides = slide.background != nil && layout.isCover ? " showMasterSp=\"0\"" : ""
-        return "<p:sld \(Pptx.names)\(hides)\(slide.isHidden ? " show=\"0\"" : "")><p:cSld>\(back)<p:spTree>\(Self.treeHead)\(shapes)</p:spTree></p:cSld><p:clrMapOvr>\(Pptx.isFlipped(setup, slide) ? Pptx.map("a:overrideClrMapping", isTurned: true) : "<a:masterClrMapping/>")</p:clrMapOvr>"
+        return "<p:sld \(Pptx.names)\(hides)\(slide.isHidden ? " show=\"0\"" : "")><p:cSld>\(back)<p:spTree>\(Self.treeHead)\(shapes)</p:spTree></p:cSld>\(Self.map(setup, slide))"
             + PptxMotion.transition(slide.transition ?? setup.transition) + PptxMotion.timing(moving) + "</p:sld>"
     }
 
