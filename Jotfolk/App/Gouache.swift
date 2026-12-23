@@ -114,6 +114,8 @@ extension Page {
         switch icon {
         case nil, "", Glyph.fileText.rawValue: return isCodeProject ? .project : fileType == nil ? .document : nil
         case Glyph.spreadsheet.rawValue: return .sheet
+        case Glyph.paperSheet.rawValue: return .paper
+        case Glyph.slides.rawValue: return .deck
         case Glyph.listTodo.rawValue: return .checklist
         case Glyph.penNib.rawValue: return .drawing
         case "folder": return isCodeProject ? .project : nil
@@ -128,6 +130,8 @@ extension Page {
         guard kind == .document, !mark.isFolder else { return format }
         switch mark.sign {
         case Glyph.spreadsheet.rawValue: return .sheet
+        case Glyph.paperSheet.rawValue: return .paper
+        case Glyph.slides.rawValue: return .deck
         case Glyph.listTodo.rawValue: return .checklist
         case Glyph.penNib.rawValue: return .drawing
         default: return format

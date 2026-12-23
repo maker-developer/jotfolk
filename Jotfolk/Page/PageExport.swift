@@ -1,4 +1,5 @@
 import SwiftUI
+import ImageIO
 import PencilKit
 import UniformTypeIdentifiers
 import WebKit
@@ -14,19 +15,42 @@ import AppKit
 /// Makes a PDF or a Markdown file of a page, in a temporary folder, ready to share or save.
 enum PageExport {
     enum Format {
-        case pdf, markdown
+        case pdf, markdown, docx, pptx
 
-        var fileExtension: String { self == .pdf ? "pdf" : "md" }
-        var contentType: UTType { self == .pdf ? .pdf : UTType(filenameExtension: "md") ?? .plainText }
+        var fileExtension: String {
+            switch self {
+            case .pdf: "pdf"
+            case .markdown: "md"
+            case .docx: "docx"
+            case .pptx: "pptx"
+            }
+        }
+        var contentType: UTType { UTType(filenameExtension: fileExtension) ?? .data }
     }
 
     /// Writes the file and returns where it is.
     @MainActor
     static func file(for page: Page, format: Format, repository: PageRepository) async throws -> URL {
         let exporter = exporter(for: page, repository: repository)
-        let data: Data = switch format {
-        case .pdf: await pdf(fromHTML: exporter.html)
-        case .markdown: Data(exporter.markdown.utf8)
+        let data: Data
+        switch format {
+        case .pdf:
+            #if os(iOS)
+            // A document and a presentation are the same on paper as on screen.
+            if page.paperBlock != nil { data = PaperPDF.data(paper(of: page, repository: repository)) } else if page.deckBlock != nil {
+                data = SlidePicture.pdf(repository.presentation(of: page, ink: SlidePicture.ink(of:)))
+            } else { data = await pdf(fromHTML: exporter.html) }
+            #else
+            data = await pdf(fromHTML: exporter.html)
+            #endif
+        case .markdown: data = Data(exporter.markdown.utf8)
+        case .docx: data = paper(of: page, repository: repository).docx()
+        case .pptx:
+            #if os(iOS)
+            data = repository.presentation(of: page, ink: SlidePicture.ink(of:)).pptx()
+            #else
+            data = repository.presentation(of: page, ink: { _ in nil }).pptx()
+            #endif
         }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Export-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -34,6 +58,25 @@ enum PageExport {
         let url = folder.appendingPathComponent(name).appendingPathExtension(format.fileExtension)
         try data.write(to: url, options: .atomic)
         return url
+    }
+
+    /// The page as a document on paper, its photos, drawings and formulas as pictures.
+    @MainActor
+    static func paper(of page: Page, repository: PageRepository) -> PaperDocument {
+        repository.paperDocument(of: page) { block in
+            guard let drawn = picture(for: block), let size = pixels(drawn.data) else { return nil }
+            // A formula is drawn three times its size; a drawing, twice.
+            let scale = block.type == .equation ? 3.0 : block.type == .canvas ? 2.0 : 1.0
+            return PaperPicture(data: drawn.data, mime: drawn.mime, width: size.width / scale, height: size.height / scale)
+        }
+    }
+
+    private static func pixels(_ data: Data) -> CGSize? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = facts[kCGImagePropertyPixelWidth] as? Double, let height = facts[kCGImagePropertyPixelHeight] as? Double, width > 0, height > 0 else { return nil }
+        // A photo taken upright is kept lying down, with a note to turn it.
+        let isTurned = ((facts[kCGImagePropertyOrientation] as? Int) ?? 1) > 4
+        return isTurned ? CGSize(width: height, height: width) : CGSize(width: width, height: height)
     }
 
     @MainActor

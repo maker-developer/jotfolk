@@ -16,6 +16,32 @@ public struct TextMarks: OptionSet, Codable, Hashable, Sendable {
     /// A date mentioned with @ ("@tomorrow"), shown in the accent colour.
     public static let date = TextMarks(rawValue: 1 << 4)
 
+    public static let underline = TextMarks(rawValue: 1 << 5)
+    public static let superscript = TextMarks(rawValue: 1 << 6)
+    public static let `subscript` = TextMarks(rawValue: 1 << 7)
+
+    // Documents and slides: bits 16–23 hold the size in half points (0 = the style's own) and
+    // 24–27 the face, as the number of a `PaperFace` (0 = the style's own).
+    static let sizeMask = 0xFF << 16
+    static let faceMask = 0xF << 24
+
+    /// The text's own size in points, over its style's.
+    public var size: Double? {
+        let half = (rawValue >> 16) & 0xFF
+        return half == 0 ? nil : Double(half) / 2
+    }
+
+    public var face: PaperFace? { PaperFace(rawValue: (rawValue >> 24) & 0xF) }
+
+    public func with(size: Double?) -> TextMarks {
+        let half = size.map { min(max(Int(($0 * 2).rounded()), 1), 255) } ?? 0
+        return TextMarks(rawValue: (rawValue & ~Self.sizeMask) | (half << 16))
+    }
+
+    public func with(face: PaperFace?) -> TextMarks {
+        TextMarks(rawValue: (rawValue & ~Self.faceMask) | ((face?.rawValue ?? 0) << 24))
+    }
+
     /// Bits 8–11 hold the text colour and 12–15 the background colour, each as the position
     /// of an `OptionColor` plus one (0 = none), so a run keeps a single Int.
     static let colorMask = 0xF << 8
@@ -31,7 +57,7 @@ public struct TextMarks: OptionSet, Codable, Hashable, Sendable {
         return TextMarks(rawValue: (rawValue & ~(0xF << shift)) | (index << shift))
     }
 
-    /// Bold, italic, highlight, strikethrough and date, without the colours.
+    /// Bold, italic, highlight, strikethrough, date, underline and scripts, without the colours, size or face.
     public var styles: TextMarks { TextMarks(rawValue: rawValue & 0xFF) }
 
     private static func color(at index: Int) -> OptionColor? {
@@ -44,8 +70,8 @@ public struct TextMarks: OptionSet, Codable, Hashable, Sendable {
 ///
 /// Stored as compact JSON in `Block.richText`. Plain text stays in `Block.plainText`, so a
 /// block without formatting has no runs at all.
-public struct RichText: Codable, Equatable, Sendable {
-    public struct Run: Codable, Equatable, Sendable {
+public struct RichText: Codable, Hashable, Sendable {
+    public struct Run: Codable, Hashable, Sendable {
         public var location: Int
         public var length: Int
         public var marks: TextMarks

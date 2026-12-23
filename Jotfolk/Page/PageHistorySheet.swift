@@ -217,7 +217,9 @@ private struct ItemView: View {
             placeholder(.layoutList, "Database")
         case .pageLink:
             placeholder(.link, "Link to Page")
-        case .columns, .columnBreak:
+        case .slide:
+            placeholder(.slides, "Slide")
+        case .columns, .columnBreak, .paper, .deck:
             EmptyView()
         default:
             Text(styled)

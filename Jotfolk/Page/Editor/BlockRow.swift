@@ -58,8 +58,10 @@ struct BlockRow: View {
                 EquationBlockView(block: block, editor: editor)
             case .bookmark:
                 BookmarkBlockView(block: block, editor: editor)
-            case .columnBreak:
+            case .columnBreak, .paper, .deck:
                 EmptyView()
+            case .slide:
+                Text(verbatim: block.slide.name).font(.jfSecondary).foregroundStyle(Theme.graphite)
             case .quote:
                 HStack(spacing: 14) {
                     Capsule()

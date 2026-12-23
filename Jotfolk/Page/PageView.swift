@@ -28,6 +28,10 @@ struct PageView: View {
     @State private var isPublishing = false
     /// What the menu asks of the spreadsheet on screen.
     @State private var sheetRequest: SheetRequest?
+    #if os(iOS)
+    @State private var paperRequest: PaperRequest?
+    @State private var deckRequest: DeckRequest?
+    #endif
     /// And of the database.
     @State private var databaseRequest: DatabaseRequest?
     #if os(iOS)
@@ -82,6 +86,26 @@ struct PageView: View {
         return first
     }
 
+    /// The paper of a document like Word's: it's laid on sheets, or written across the screen.
+    private var paper: Block? {
+        #if os(iOS)
+        guard page.kind == .document, showsAsPage != true else { return nil }
+        return editor.blocks.first { $0.type == .paper }
+        #else
+        return nil
+        #endif
+    }
+
+    /// The setup of a presentation: its slides take the whole screen.
+    private var deck: Block? {
+        #if os(iOS)
+        guard page.kind == .document else { return nil }
+        return editor.blocks.first { $0.type == .deck }
+        #else
+        return nil
+        #endif
+    }
+
     /// The drawing that is all this page holds, shown whole too. (The Mac shows drawings in
     /// their page: it doesn't draw.)
     private var wholeDrawing: Block? {
@@ -134,7 +158,7 @@ struct PageView: View {
     }
 
     /// A spreadsheet, a database, a drawing, a file of code, a list or a project: it takes the whole screen, and is named from the bar.
-    private var isWhole: Bool { page.kind == .database || spreadsheet != nil || wholeDrawing != nil || wholeCode != nil || isList || project != nil }
+    private var isWhole: Bool { page.kind == .database || spreadsheet != nil || wholeDrawing != nil || wholeCode != nil || isList || project != nil || paper != nil || deck != nil }
 
     var body: some View {
         let spreadsheet = spreadsheet
@@ -143,6 +167,16 @@ struct PageView: View {
             if let spreadsheet {
                 SheetScreen(block: spreadsheet, editor: editor, canEdit: canEdit, request: $sheetRequest)
                     .id(spreadsheet.uuid)
+            } else if let paper {
+                #if os(iOS)
+                PaperScreen(page: page, paper: paper, editor: editor, canEdit: canEdit, request: $paperRequest)
+                    .id(page.uuid)
+                #endif
+            } else if let deck {
+                #if os(iOS)
+                DeckScreen(page: page, deck: deck, editor: editor, canEdit: canEdit, request: $deckRequest)
+                    .id(page.uuid)
+                #endif
             } else if let wholeDrawing {
                 #if os(iOS)
                 BoardScreen(block: wholeDrawing, editor: editor, canEdit: canEdit, request: $boardRequest)
@@ -929,10 +963,17 @@ struct PageView: View {
             }
             Menu {
                 Button { export(.pdf) } label: { Label("PDF", glyph: .fileText) }
+                Button { export(.docx) } label: { Label("Word", glyph: .paperSheet) }
                 Button { export(.markdown) } label: { Label("Markdown", glyph: .code) }
             } label: { Label("Export", glyph: .upload) }
             if canEdit, page.kind == .document {
                 Button { duplicatePage() } label: { Label("Duplicate", glyph: .copy) }
+                #if os(iOS)
+                // Its blocks stay as they are, laid on sheets.
+                if !projectPlace.isFolder, projectPlace.fileMode == nil {
+                    Button { withAnimation(Theme.Motion.standard) { _ = repository.layOnPaper(page); showsAsPage = nil } } label: { Label("Turn into a Document", glyph: .paperSheet) }
+                }
+                #endif
             }
             // The top of a page shared with this account stays where its owner put it; leaving it is
             // in Share.
@@ -1083,6 +1124,56 @@ struct PageView: View {
     }
 
     #if os(iOS)
+    /// What a document on paper offers.
+    @ViewBuilder
+    private var paperMenu: some View {
+        Button { paperRequest = .find } label: { Label("Find in Document", glyph: .searchSoft) }
+        if canEdit {
+            Button { paperRequest = .setup } label: { Label("Paper and Margins…", glyph: .settings) }
+            Button { rename() } label: { Label("Rename", glyph: .type) }
+            Button { isPickingIcon = true } label: { Label("Change Icon", glyph: .image) }
+        }
+        Section {
+            if canEdit {
+                Button { paperRequest = .importFile } label: { Label("Import from Word…", glyph: .filePlus) }
+            }
+            Menu {
+                Button { export(.docx) } label: { Label("Word", glyph: .paperSheet) }
+                Button { export(.pdf) } label: { Label("PDF", glyph: .fileText) }
+                Button { export(.markdown) } label: { Label("Markdown", glyph: .code) }
+            } label: { Label("Export", glyph: .upload) }
+            Button { paperRequest = .print } label: { Label("Print…", glyph: .file) }
+            if canEdit {
+                Button { repository.takeOffPaper(page) } label: { Label("Turn into a Page", glyph: .fileText) }
+            }
+        }
+        Section { sharingMenu }
+        keepingMenu
+    }
+
+    /// What a presentation offers.
+    @ViewBuilder
+    private var deckMenu: some View {
+        Button { deckRequest = .present } label: { Label("Present", glyph: .play) }
+        if canEdit {
+            Button { deckRequest = .setup } label: { Label("Theme and Size…", glyph: .palette) }
+            Button { rename() } label: { Label("Rename", glyph: .type) }
+            Button { isPickingIcon = true } label: { Label("Change Icon", glyph: .image) }
+        }
+        Section {
+            if canEdit {
+                Button { deckRequest = .importFile } label: { Label("Import from PowerPoint…", glyph: .filePlus) }
+            }
+            Menu {
+                Button { export(.pptx) } label: { Label("PowerPoint", glyph: .slides) }
+                Button { export(.pdf) } label: { Label("PDF", glyph: .fileText) }
+                Button { export(.markdown) } label: { Label("Markdown", glyph: .code) }
+            } label: { Label("Export", glyph: .upload) }
+        }
+        Section { sharingMenu }
+        keepingMenu
+    }
+
     /// What a file of code offers.
     @ViewBuilder
     private func codeMenu(_ block: Block) -> some View {
@@ -1252,7 +1343,15 @@ struct PageView: View {
         #endif
         ToolbarItemGroup(placement: .primaryAction) {
             Menu {
-                if let spreadsheet { sheetMenu(spreadsheet) } else if let wholeDrawing {
+                if let spreadsheet { sheetMenu(spreadsheet) } else if paper != nil {
+                    #if os(iOS)
+                    paperMenu
+                    #endif
+                } else if deck != nil {
+                    #if os(iOS)
+                    deckMenu
+                    #endif
+                } else if let wholeDrawing {
                     #if os(iOS)
                     drawingMenu(wholeDrawing)
                     #endif

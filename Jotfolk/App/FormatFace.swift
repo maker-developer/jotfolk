@@ -9,7 +9,7 @@ import JotfolkDesign
 // edge, a dry brush over the top, and one sign in cream. Drawn on a 48-point grid.
 
 enum PageFormat: String, CaseIterable, Identifiable {
-    case document, checklist, drawing, sheet, database, project, todo, reminder
+    case document, checklist, drawing, paper, deck, sheet, database, project, todo, reminder
 
     var id: String { rawValue }
 
@@ -19,6 +19,8 @@ enum PageFormat: String, CaseIterable, Identifiable {
         case .document: .dynamic(light: 0x4A7BD4, dark: 0x5C8BE2)
         case .checklist: .dynamic(light: 0xCF8E22, dark: 0xD79A34)
         case .drawing: .dynamic(light: 0xDB6389, dark: 0xE0769A)
+        case .paper: .dynamic(light: 0x8C6244, dark: 0xA0744F)
+        case .deck: .dynamic(light: 0xBF3F58, dark: 0xCB5069)
         case .sheet: .dynamic(light: 0x3B9767, dark: 0x46A776)
         case .database: .dynamic(light: 0x7C64CC, dark: 0x8D77DB)
         case .project: .dynamic(light: 0x3F4A5E, dark: 0x66758F)
@@ -33,6 +35,8 @@ enum PageFormat: String, CaseIterable, Identifiable {
         case .document: .dynamic(light: 0x335CA8, dark: 0x3C64B0)
         case .checklist: .dynamic(light: 0xA26A10, dark: 0xA6731F)
         case .drawing: .dynamic(light: 0xB24468, dark: 0xB25272)
+        case .paper: .dynamic(light: 0x68452D, dark: 0x755239)
+        case .deck: .dynamic(light: 0x932B41, dark: 0x9A364C)
         case .sheet: .dynamic(light: 0x28744D, dark: 0x2E7C55)
         case .database: .dynamic(light: 0x5B46A5, dark: 0x6552B0)
         case .project: .dynamic(light: 0x283142, dark: 0x47546B)
@@ -46,6 +50,8 @@ enum PageFormat: String, CaseIterable, Identifiable {
         case .document: "Page"
         case .checklist: "Checklist"
         case .drawing: "Drawing"
+        case .paper: "Document"
+        case .deck: "Presentation"
         case .sheet: "Spreadsheet"
         case .database: "Database"
         case .project: "Code Project"
@@ -59,6 +65,8 @@ enum PageFormat: String, CaseIterable, Identifiable {
         case .document: "Blank, for anything"
         case .checklist: "Starts with boxes to tick"
         case .drawing: "A canvas to draw by hand"
+        case .paper: "On paper, like Word"
+        case .deck: "Slides, like PowerPoint"
         case .sheet: "Cells and formulas, like Excel"
         case .database: "A table with views and filters"
         case .project: "An app, a website or a script, with its files"
@@ -253,6 +261,26 @@ private struct FaceArt {
                 (dot(20.4, 12.8, 3.8), PageFormat.cream),
                 (dot(32.8, 16.6, 3.8), Color(red: 0.72, green: 0.86, blue: 1)),
             ]
+        case .paper:
+            // A printed sheet over another: its title, and its text lined up on both sides.
+            var body = HandCut.tile(p(12.4, 2.8), p(42.6, 3.4), p(42.2, 40), p(12, 40.4), radius: 5, bow: 0.4)
+            body.addPath(HandCut.tile(p(5.4, 7.6), p(36.6, 7.2), p(36.8, 45), p(5.8, 45.2), radius: 5, bow: 0.4))
+            art = FaceArt(body: body)
+            art.spots = [(HandCut.tile(p(11.2, 13.6), p(24.4, 13.4), p(24.4, 18.6), p(11.2, 18.8), radius: 1.6, bow: 0), PageFormat.cream)]
+            for y in [24.6, 30.8, 37] as [CGFloat] { line(&art.sign, p(12.6, y), p(y > 36 ? 23.4 : 30.2, y - 0.2)) }
+            art.weight = 2.9
+
+        case .deck:
+            // A screen on its stand, with a chart going up.
+            var body = HandCut.tile(p(2.8, 5), p(45, 4.2), p(45.2, 33.6), p(3.4, 34.2), radius: 7, bow: 0.5)
+            body.addPath(HandCut.tile(p(21.4, 30), p(26.8, 30), p(27, 42), p(21.2, 42), radius: 1.4, bow: 0))
+            body.addPath(HandCut.tile(p(13.6, 39.8), p(34.6, 39.4), p(34.8, 45), p(13.4, 45.4), radius: 2.6, bow: 0))
+            art = FaceArt(body: body)
+            line(&art.sign, p(13.4, 26.4), p(13.4, 21))
+            line(&art.sign, p(24, 26.4), p(24, 16.4))
+            line(&art.sign, p(34.6, 26.2), p(34.6, 11.4))
+            art.weight = 4.2
+
         case .sheet:
             // A block of cells: the headings pale, the cells bright.
             art = FaceArt(body: HandCut.tile(p(3.6, 5), p(44, 4), p(44.4, 43.4), p(4.2, 44.2), radius: 11))

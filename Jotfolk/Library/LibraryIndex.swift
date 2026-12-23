@@ -117,6 +117,8 @@ struct LibraryIndex {
             }
             switch page.madeAs {
             case .sheet: kinds.insert(.sheets)
+            case .paper: kinds.insert(.papers)
+            case .deck: kinds.insert(.decks)
             case .drawing: kinds.insert(.drawings)
             case .checklist: kinds.insert(.checklists)
             default: break
@@ -270,6 +272,8 @@ extension LibraryFilter {
         case .favorites: "Favorites"
         case .week: "This Week"
         case .checklists: "Checklists"
+        case .papers: "Documents"
+        case .decks: "Presentations"
         case .databases: "Databases"
         case .sheets: "Spreadsheets"
         case .drawings: "Drawings"
@@ -285,6 +289,8 @@ extension LibraryFilter {
         case .favorites: .star
         case .week: .calendar
         case .checklists: .checkSquare
+        case .papers: .paperSheet
+        case .decks: .slides
         case .databases: .layoutList
         case .sheets: .spreadsheet
         case .drawings: .penNib

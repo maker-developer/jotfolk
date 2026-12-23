@@ -141,7 +141,8 @@ public struct PageExporter {
             case .tableOfContents:
                 line = Self.headings(of: page).map { String(repeating: "  ", count: $0.level - 1) + "- " + $0.text }.joined(separator: "\n")
                 isList = true
-            case .columns, .columnBreak: continue
+            case .slide: line = block.slide.markdown
+            case .columns, .columnBreak, .paper, .deck: continue
             }
             // List items stay together; everything else gets a blank line around it.
             if !(isList && previousWasList), !lines.isEmpty, lines.last != "" { lines.append("") }
@@ -246,7 +247,8 @@ public struct PageExporter {
                 for heading in Self.headings(of: page) {
                     body += "<p class=\"toc\" style=\"margin-left:\((heading.level - 1) * 18)px\">\(Self.escape(heading.text))</p>\n"
                 }
-            case .columns, .columnBreak: break
+            case .slide: body += Self.slideHTML(block.slide)
+            case .columns, .columnBreak, .paper, .deck: break
             }
         }
         if page.kind == .database, let database = databaseTable(page.uuid) { body += Self.tableHTML(database.table) }
@@ -354,6 +356,20 @@ public struct PageExporter {
                 html += "<tr>" + row.map { "<td>\(escape($0))</td>" }.joined() + "</tr>\n"
             }
             html += "</table>\n"
+        }
+        return html
+    }
+
+    /// A slide's words, for whoever reads the presentation without its look.
+    static func slideHTML(_ slide: Slide) -> String {
+        var html = "<hr>\n"
+        for item in slide.items {
+            if let table = item.table { html += tableHTML(table); continue }
+            for paragraph in item.paragraphs where !paragraph.text.isEmpty {
+                let text = htmlInline(paragraph.text, rich: paragraph.rich)
+                html += item.role == .title ? "<h3>\(text)</h3>\n" : paragraph.marker == .none ? "<p>\(text)</p>\n"
+                    : "<p class=\"item\" style=\"margin-left:\(paragraph.level * 22)px\"><span class=\"marker\">•</span>\(text)</p>\n"
+            }
         }
         return html
     }

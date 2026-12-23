@@ -347,6 +347,14 @@ struct RootView: View {
             repository.insertSheet(in: page, after: nil, sheetName: String(localized: "Sheet 1"))
             appModel.open(page)
         }
+        // `-paperDemo`, `-deckDemo`: a document and a presentation with something in them;
+        // `-paperNew`, `-deckNew`: empty, as Create makes them. `-paperState …`, `-deckState …` go with them.
+        #if os(iOS)
+        if arguments.contains("-paperDemo") { appModel.open(PaperDemo.make(PageRepository(context: modelContext))) }
+        if arguments.contains("-paperNew") { appModel.open(PageRepository(context: modelContext).makePaper()) }
+        if arguments.contains("-deckDemo") { appModel.open(DeckDemo.make(PageRepository(context: modelContext))) }
+        if arguments.contains("-deckNew") { appModel.open(PageRepository(context: modelContext).makeDeck()) }
+        #endif
         // `-boardNew`: an empty drawing, as Create makes it. `-boardState …` goes with it.
         if arguments.contains("-boardNew") {
             let repository = PageRepository(context: modelContext)

@@ -367,6 +367,7 @@ private struct HomeMiniature: View {
         case .pdf: .fileText
         case .table, .databaseEmbed: .table
         case .sheet: .spreadsheet
+        case .slide: .slides
         case .pageLink: .fileText
         case .bookmark: .link
         case .file: .paperclip

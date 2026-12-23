@@ -170,6 +170,46 @@ extension Block {
         }
     }
 
+    /// How a document's paper is set up, in its `.paper` block.
+    public var paperSetup: PaperSetup {
+        get { payloadValue.paper ?? PaperSetup() }
+        set {
+            var value = payloadValue
+            value.paper = newValue
+            payloadValue = value
+        }
+    }
+
+    /// What a document's paragraph (or picture) has over its style.
+    public var paragraphLook: ParagraphLook {
+        get { payloadValue.para ?? ParagraphLook() }
+        set {
+            var value = payloadValue
+            value.para = newValue.isEmpty ? nil : newValue
+            payloadValue = value
+        }
+    }
+
+    /// How a presentation is set up, in its `.deck` block.
+    public var deckSetup: DeckSetup {
+        get { payloadValue.deck ?? DeckSetup() }
+        set {
+            var value = payloadValue
+            value.deck = newValue
+            payloadValue = value
+        }
+    }
+
+    /// What's on a `.slide` block.
+    public var slide: Slide {
+        get { payloadValue.slide ?? Slide(layout: .blank) }
+        set {
+            var value = payloadValue
+            value.slide = newValue
+            payloadValue = value
+        }
+    }
+
     /// What lies on a `.canvas` block besides its ink.
     public var board: Board {
         get { payloadValue.board ?? Board() }
@@ -248,6 +288,10 @@ extension Block {
         var table: TableContent?
         var sheet: Workbook?
         var board: Board?
+        var paper: PaperSetup?
+        var para: ParagraphLook?
+        var deck: DeckSetup?
+        var slide: Slide?
         var bookmark: Bookmark?
         var toggle: Bool?
         var view: String?
@@ -257,7 +301,7 @@ extension Block {
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             // Every field of the payload, by hand: one left out here is silently never saved.
-            case page, due, remind, minutes, priority, alarm, lang, table, sheet, board, bookmark, toggle, view, run, syncConflict
+            case page, due, remind, minutes, priority, alarm, lang, table, sheet, board, paper, para, deck, slide, bookmark, toggle, view, run, syncConflict
             case repeatRule = "repeat"
         }
     }

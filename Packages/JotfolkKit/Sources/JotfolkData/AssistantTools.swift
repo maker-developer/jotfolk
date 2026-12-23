@@ -1938,7 +1938,8 @@ public struct AssistantTools {
             case .file: return "\(indent)[file: \(block.asset?.filename ?? "")]"
             case .audio: return "\(indent)[voice recording: \(block.asset?.filename ?? "")]"
             case .tableOfContents: return "\(indent)[table of contents]"
-            case .columns, .columnBreak: return nil
+            case .slide: return "\(indent)[slide]\n" + block.slide.markdown
+            case .columns, .columnBreak, .paper, .deck: return nil
             case .pageLink:
                 let title = block.linkedPageID.flatMap { repository.page(with: $0) }?.title ?? "missing page"
                 return "\(indent)[link to page: \(title)]"

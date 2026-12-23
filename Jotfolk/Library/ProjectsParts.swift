@@ -86,6 +86,7 @@ extension Page {
         if fileType != nil { return 6 }
         switch madeAs {
         case .document: return 0
+        case .paper, .deck: return 0
         case .checklist: return 1
         case .sheet: return 2
         case .drawing: return 4
