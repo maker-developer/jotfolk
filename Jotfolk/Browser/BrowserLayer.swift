@@ -1,6 +1,6 @@
 #if os(iOS)
 import SwiftUI
-import SwiftData
+import QuickLook
 import WebKit
 import JotfolkCore
 import JotfolkDesign
@@ -21,11 +21,32 @@ struct BrowserLayer: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppModel.self) private var appModel
 
+    /// Something is being written in a card of the app's over the page.
+    private var asksHere: Bool {
+        guard case .permission(let permission) = appModel.assistant.openRequest else { return false }
+        return [.webLogin, .webCode].contains(permission.action) && !browser.signsOnPage
+    }
+
     /// How wide the small window is: a phone's page is tall and an iPad's is wide.
     private static func small(_ width: CGFloat) -> CGFloat { width > 700 ? 210 : 104 }
 
     var body: some View {
+        if browser.window == nil || browser.window === appModel { layer }
+    }
+
+    private var layer: some View {
         GeometryReader { proxy in
+            // Pages someone is working on that aren't in front: in the window, so they go on living, and
+            // out of sight.
+            ZStack {
+                ForEach(browser.tabs.filter { tab in browser.hand(on: tab) != nil && (browser.size == .closed || browser.front !== tab) }) { tab in
+                    ImmersiveWeb(webView: tab.view, immersion: tab.immersion).id(tab.id)
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .offset(x: proxy.size.width * 3)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
             if browser.size != .closed {
                 let isSmall = browser.size == .small
                 let full = CGSize(width: proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing,
@@ -37,7 +58,7 @@ struct BrowserLayer: View {
                 let foot = full.height - window.height - proxy.safeAreaInsets.bottom - 74
                 let place = dock?.origin ?? CGPoint(x: (isLeft ? 14 : full.width - window.width - 14) + drag.width, y: min(max(foot + down, proxy.safeAreaInsets.top + 8), foot) + drag.height)
                 ZStack(alignment: .topLeading) {
-                    BrowserPageView(browser: browser)
+                    BrowserPageView(browser: browser, isWriting: $isWriting)
                         .frame(width: full.width, height: full.height)
                         .scaleEffect(scale, anchor: .topLeading)
                         .frame(width: isSmall ? window.width : full.width, height: isSmall ? window.height : full.height, alignment: .topLeading)
@@ -63,16 +84,21 @@ struct BrowserLayer: View {
                 if !isSmall {
                     BrowserBar(browser: browser, isWriting: $isWriting)
                         // In the page's own light: the app's can be the other one.
-                        .environment(\.colorScheme, browser.url == nil ? colorScheme : browser.immersion.isDark ? .dark : .light)
+                        .environment(\.colorScheme, browser.front?.url == nil ? colorScheme : browser.front?.immersion.isDark == true ? .dark : .light)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                         // The keyboard is the page's unless it's for the address: nothing goes up with
                         // it to cover what's being filled in.
-                        .ignoresSafeArea(.keyboard, edges: isWriting ? [] : .bottom)
+                        .ignoresSafeArea(.keyboard, edges: isWriting || asksHere ? [] : .bottom)
                         .transition(.opacity)
+                    if browser.showsTabs {
+                        BrowserTabsView(browser: browser).transition(AnyTransition.opacity.combined(with: .scale(scale: 1.04)).jfMotion())
+                    }
                 }
             }
         }
         .animation(reduceMotion ? nil : .spring(duration: 0.48, bounce: 0.14), value: browser.size)
+        .animation(Theme.Motion.standard, value: browser.showsTabs)
+        .quickLookPreview(Binding(get: { browser.file }, set: { browser.file = $0 }))
         .alert(Text(verbatim: browser.dialog?.site ?? ""), isPresented: Binding(get: { browser.dialog != nil }, set: { if !$0 { browser.dialog?.answer(false) } }), presenting: browser.dialog) { dialog in
             Button("OK") { dialog.answer(true) }
             if dialog.canRefuse { Button("Cancel", role: .cancel) { dialog.answer(false) } }
@@ -109,7 +135,25 @@ struct BrowserLayer: View {
     private func openForScreenshots() {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-browser") else { return }
+        browser.window = appModel
         browser.open(index + 1 < arguments.count ? BrowserAddress.url(arguments[index + 1]) : nil)
+        // Made-up places and pages, to see the start and the tabs full.
+        if arguments.contains("-browserPlaces") {
+            for (address, title) in [("https://es.wikipedia.org", "Wikipedia"), ("https://github.com", "GitHub"), ("https://www.apple.com/es", "Apple"), ("https://www.rtve.es", "RTVE")] { if let url = URL(string: address) { BrowserLibrary.shared.addFavorite(url, title: title) } }
+            for (address, title) in [("https://www.amazon.es", "Amazon.es: compra online"), ("https://elpais.com", "EL PAÍS: el periódico global"), ("https://www.idealista.com", "idealista — Casas y pisos")] { BrowserLibrary.shared.visited(URL(string: address), title: title) }
+        }
+        if arguments.contains("-browserTabs") {
+            Task {
+                try? await Task.sleep(for: .seconds(4))
+                for address in ["jotfolk-sample://tienda.prueba", "jotfolk-sample://banco.prueba", "jotfolk-sample://correo.prueba"] {
+                    if let url = BrowserAddress.url(address) { browser.open(url, inNewTab: true) }
+                    try? await Task.sleep(for: .seconds(2))
+                }
+                await browser.front?.takePicture()
+                browser.showsTabs = true
+            }
+        }
+        if arguments.contains("-browserRead") { Task { try? await Task.sleep(for: .seconds(6)); browser.reading = await browser.article() } }
         if arguments.contains("-browserSmall") { Task { try? await Task.sleep(for: .seconds(2)); browser.show(.small) } }
     }
     #endif
@@ -162,285 +206,32 @@ struct BrowserDock: View {
 /// The page itself, or what's in its place.
 private struct BrowserPageView: View {
     let browser: JotBrowser
+    @Binding var isWriting: Bool
 
     var body: some View {
         ZStack {
             Theme.page
-            if let view = browser.webView, browser.url != nil || browser.isLoading {
-                ImmersiveWeb(webView: view, immersion: browser.immersion).id(ObjectIdentifier(view))
-            }
-            if let problem = browser.problem {
-                VStack(spacing: Theme.Space.m) {
-                    Text("It couldn't be opened").font(.jfHeading3).foregroundStyle(Theme.ink)
-                    Text(verbatim: problem).font(.jfSecondary).foregroundStyle(Theme.graphite).multilineTextAlignment(.center)
-                    Button("Try Again") { browser.reload() }.buttonStyle(.glass).tint(Theme.ink)
-                }
-                .padding(Theme.Space.xl)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.page)
-            }
-        }
-    }
-}
-
-// MARK: - The bar
-
-private struct BrowserBar: View {
-    let browser: JotBrowser
-    @Environment(AppModel.self) private var appModel
-    @Environment(\.modelContext) private var modelContext
-    @Environment(\.openURL) private var openURL
-    @Binding var isWriting: Bool
-    @State private var address = ""
-    @State private var failure: String?
-    @State private var showsPasswords = false
-    @FocusState private var isFocused: Bool
-    @Namespace private var glass
-
-    private var assistant: AssistantModel { appModel.assistant }
-
-    var body: some View {
-        VStack(spacing: Theme.Space.s) {
-            if case .permission(let permission) = assistant.openRequest, permission.action == .webHandOver {
-                turn(permission).transition(AnyTransition.opacity.combined(with: .offset(y: 16)).jfMotion())
-            } else if let request = assistant.openRequest {
-                RequestPanel(request: request, quizAnswers: assistant.quizAnswers, onQuizAnswer: assistant.recordQuizAnswer) { reply in
-                    assistant.respond(reply, openPageID: appModel.visiblePageID, context: modelContext)
-                }
-                .id(request)
-                .transition(AnyTransition.opacity.combined(with: .offset(y: 16)).jfMotion())
-            } else if let offer = browser.offer {
-                keep(offer).transition(AnyTransition.opacity.combined(with: .offset(y: 16)).jfMotion())
-            }
-            if let failure {
-                Text(verbatim: failure)
-                    .font(.jfSecondary).foregroundStyle(Theme.overdue).multilineTextAlignment(.center)
-                    .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s)
-                    .glassEffect(.regular, in: .capsule)
-                    .transition(.opacity)
-            }
-            HStack(spacing: Theme.Space.s) {
-                if !isWriting {
-                    round("chevron.down", "Make Small") { browser.show(.small) }
-                }
-                capsule
-                if isWriting {
-                    round("xmark", "Cancel") { stopWriting() }
-                } else if assistant.isThinking, browser.line != nil {
-                    round("stop.fill", "Stop") { assistant.stop() }
-                } else {
-                    menu
-                }
-            }
-        }
-        .frame(maxWidth: 600)
-        .padding(.horizontal, Theme.Space.l)
-        .padding(.bottom, Theme.Space.s)
-        .animation(Theme.Motion.standard, value: assistant.openRequest)
-        .animation(Theme.Motion.standard, value: browser.offer)
-        .animation(Theme.Motion.standard, value: isWriting)
-        .animation(Theme.Motion.quick, value: browser.line)
-        .animation(Theme.Motion.quick, value: failure)
-        .onAppear { if browser.url == nil, browser.line == nil { write() } }
-        .task(id: failure) {
-            guard failure != nil, (try? await Task.sleep(for: .seconds(5))) != nil else { return }
-            failure = nil
-        }
-        .sheet(isPresented: $showsPasswords) {
-            NavigationStack { PasswordSettings().sheetClose() }.presentationBackground(Theme.page)
-        }
-    }
-
-    private func round(_ symbol: String, _ name: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(Theme.ink)
-                .contentTransition(.symbolEffect(.replace))
-                .frame(width: 48, height: 48)
-                .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
-        .accessibilityLabel(Text(name))
-    }
-
-    /// Where one is, or what Jot is on; touched, it's for writing where to go.
-    private var capsule: some View {
-        HStack(spacing: Theme.Space.s) {
-            if isWriting {
-                TextField("Search or address", text: $address)
-                    .textFieldStyle(.plain)
-                    .font(.jfBody)
-                    .foregroundStyle(Theme.ink)
-                    .focused($isFocused)
-                    .keyboardType(.webSearch)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.go)
-                    .onSubmit(go)
-                    .padding(.horizontal, Theme.Space.l)
+            if let tab = browser.front {
+                ImmersiveWeb(webView: tab.view, immersion: tab.immersion).id(tab.id).transition(.opacity)
+                if let problem = tab.problem { trouble(problem, tab) }
             } else {
-                if browser.canGoBack, browser.line == nil {
-                    Button { browser.goBack() } label: {
-                        Image(systemName: "chevron.left").font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.ink).frame(width: 44, height: 48).contentShape(.rect)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel(Text("Back"))
-                }
-                Button(action: write) {
-                    HStack(spacing: Theme.Space.s) {
-                        if let line = browser.line {
-                            AgentCursor(.jot, mood: .reading, size: 22, hasShadow: false)
-                            Text(verbatim: line).lineLimit(1).truncationMode(.tail).contentTransition(.opacity)
-                        } else {
-                            if browser.isSecure { Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(Theme.graphite).accessibilityLabel(Text("Secure")) }
-                            Text(verbatim: browser.site.isEmpty ? String(localized: "Search or address") : browser.site).lineLimit(1).truncationMode(.head)
-                        }
-                    }
-                    .font(.jfSecondary.weight(.medium))
-                    .foregroundStyle(browser.site.isEmpty && browser.line == nil ? Theme.graphite : Theme.ink)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.pressable)
-                .disabled(browser.line != nil)
-                .padding(.trailing, browser.canGoBack && browser.line == nil ? 44 : 0)
+                BrowserStart(browser: browser, isWriting: $isWriting).transition(.opacity)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 48)
-        .overlay(alignment: .bottomLeading) {
-            // How far the page has come, along the foot of the line.
-            if browser.isLoading {
-                GeometryReader { proxy in
-                    Capsule().fill(Theme.accent).frame(width: proxy.size.width * browser.progress, height: 2).frame(maxHeight: .infinity, alignment: .bottom)
-                }
-                .padding(.horizontal, 20)
-                .animation(Theme.Motion.standard, value: browser.progress)
-                .transition(.opacity)
-                .accessibilityHidden(true)
-            }
+        .animation(Theme.Motion.quick, value: browser.front?.id)
+    }
+
+    private func trouble(_ problem: String, _ tab: BrowserTab) -> some View {
+        VStack(spacing: Theme.Space.m) {
+            InkSceneDrawIn(scene: .unplugged, width: 150, accent: .sparks)
+            Text("It couldn't be opened").font(.jfHeading3).foregroundStyle(Theme.ink)
+            Text(verbatim: problem).font(.jfSecondary).foregroundStyle(Theme.graphite).multilineTextAlignment(.center)
+            Button("Try Again") { tab.reload() }.buttonStyle(.glass).tint(Theme.ink).padding(.top, Theme.Space.s)
         }
-        .glassEffect(.regular.interactive(), in: .capsule)
+        .padding(Theme.Space.xl)
+        .frame(maxWidth: 420)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.page)
     }
-
-    private var menu: some View {
-        Menu {
-            let logins = Vault.shared.logins(for: browser.url)
-            if !logins.isEmpty {
-                Section {
-                    ForEach(logins) { login in
-                        Button { signIn(login) } label: { Label { Text("Sign in as \(login.username)") } icon: { Image(systemName: "key") } }
-                    }
-                }
-            }
-            Section {
-                Button(action: ask) { Label("Ask Jot About This", systemImage: "cursorarrow") }
-                Button { browser.reload() } label: { Label("Reload", systemImage: "arrow.clockwise") }
-                if let url = browser.url, browser.isSecure {
-                    ShareLink(item: url) { Label("Share…", systemImage: "square.and.arrow.up") }
-                    Button { openURL(url) } label: { Label("Open in Safari", systemImage: "safari") }
-                }
-            }
-            Section {
-                Button { showsPasswords = true } label: { Label("Passwords", systemImage: "key") }
-                Button(role: .destructive) { browser.close() } label: { Label("Close Browser", systemImage: "xmark") }
-            }
-        } label: {
-            Image(systemName: "ellipsis").font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.ink).frame(width: 48, height: 48).contentShape(.circle)
-        }
-        .menuIndicator(.hidden)
-        .glassEffect(.regular.interactive(), in: .circle)
-        .tint(Theme.ink)
-        .accessibilityLabel(Text("More"))
-    }
-
-    /// Signed in by hand: whether to keep it for the next time.
-    private func keep(_ offer: JotBrowser.Offer) -> some View {
-        RequestCard(title: Text("Keep this password?"), subtitle: Text(verbatim: offer.username.isEmpty ? offer.site : "\(offer.username) · \(offer.site)"), hasContent: false) {
-            EmptyView()
-        } actions: {
-            HStack(spacing: Theme.Space.m) {
-                RequestButton("Not Now", kind: .quiet) { answer(false) }
-                RequestButton("Save", kind: .primary) { answer(true) }
-            }
-        }
-    }
-
-    /// What the person has to do on the page, in one line that leaves the page to be used.
-    private func turn(_ permission: AssistantPermissionRequest) -> some View {
-        func reply(_ reply: AssistantModel.RequestReply) { assistant.respond(reply, openPageID: appModel.visiblePageID, context: modelContext) }
-        return HStack(spacing: Theme.Space.xs) {
-            Button { reply(.decline) } label: {
-                Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.graphite).frame(width: 40, height: 44).contentShape(.rect)
-            }
-            .buttonStyle(.pressable)
-            .accessibilityLabel(Text("Leave It"))
-            VStack(alignment: .leading, spacing: 0) {
-                Text("It's your turn").font(.footnote).foregroundStyle(Theme.graphite)
-                Text(verbatim: permission.target).font(.jfSecondary.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(2)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            Button { reply(.allow(always: false)) } label: {
-                Text("Done").font(.jfSecondary.weight(.semibold)).foregroundStyle(Theme.onAccent).padding(.horizontal, Theme.Space.l).frame(minHeight: 40).background(Theme.accent, in: .capsule).contentShape(.capsule)
-            }
-            .buttonStyle(.pressable)
-        }
-        .padding(.leading, Theme.Space.xs)
-        .padding(.trailing, 10)
-        .padding(.vertical, 8)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28, style: .continuous))
-    }
-
-    private func answer(_ keeps: Bool) {
-        do { try browser.answerOffer(keeps) } catch { failure = error.localizedDescription }
-    }
-
-    // MARK: Going
-
-    private func write() {
-        address = browser.url?.absoluteString ?? ""
-        isWriting = true
-        isFocused = true
-    }
-
-    private func stopWriting() {
-        isWriting = false
-        isFocused = false
-        if browser.url == nil { browser.close() }
-    }
-
-    private func go() {
-        let words = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !words.isEmpty else { return }
-        if let url = BrowserAddress.url(words) {
-            browser.goByHand(to: url)
-        } else {
-            var search = URLComponents(string: "https://duckduckgo.com/")!
-            search.queryItems = [URLQueryItem(name: "q", value: words)]
-            if let url = search.url { browser.goByHand(to: url) }
-        }
-        isWriting = false
-        isFocused = false
-    }
-
-    private func signIn(_ login: SavedLogin) {
-        Task {
-            do { try await browser.signInByHand(login) } catch { failure = (error as? JotBrowser.Trouble)?.said ?? error.localizedDescription }
-        }
-    }
-
-    private func ask() {
-        browser.show(.small)
-        appModel.composerDraft = String(localized: "About \(browser.site), which I have open: ")
-        appModel.openJot()
-        appModel.composerFocusRequest += 1
-    }
-}
-
-extension JotBrowser.Trouble {
-    /// For the person, in their language; the model's words are for the model.
-    var said: String { String(localized: "It couldn't sign in here. Do it by hand this time.") }
 }
 #endif

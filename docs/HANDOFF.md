@@ -146,26 +146,54 @@ Screenshots: `-openJot agents [-agentLive | -agentDone | -agentQuiz]`, `-queue "
 
 ## The browser and the passwords (December 23)
 
-`Jotfolk/Browser/`. Jot's, and the person's (the globe in Jot's drawer). Tools `use_browser` and `sign_in`
-go with each request like the rest of Jot's: no server deploy. The agents don't have them yet (they'd
-need `appTools.ts` and a deploy), and it only works with the app open.
+`Jotfolk/Browser/`. Jot's, its helpers' and the person's (the globe in Jot's drawer). The tools
+(`use_browser`, `sign_in`, `show_results`, `work_together`) go with each request like the rest of
+Jot's: no server deploy. The person's agents on the server don't have them, and it all works only with
+the app open.
 
+- **Tabs and hands.** `JotBrowser` has the tabs (`BrowserTab`); whoever works on the web has a
+  `BrowserHand`: its tab, what it has read and what it was let do. Jot's is `jot`; each helper has its
+  own. Jot opens its own tab and never goes over one of the person's. Pages being worked on that
+  aren't in front stay in the window, out of sight (`BrowserLayer`), or WebKit puts them to sleep.
 - **What may be done is decided in the app**, from what's on the page (`BrowserRules` in JotfolkCore,
-  with tests), never by the model: looking is free; pressing and writing on a site is asked once
-  (unless the person named the site); buying, sending, deleting, agreeing, any button of a payment page
-  and any text over 160 letters, every time, showing what it is. `BrowserTools` looks at the thing again
-  right before acting: if it isn't what was allowed, nothing is done. After reading another site, a site
-  has to be allowed again: that's how words would go from one to the other.
+  with tests), never by the model:
+  - free: looking, links, taking things out of a shop's cart (`isCart`), searching and filtering;
+  - once for each site: pressing and writing (not if the person named the site);
+  - one yes for the whole request: what's done many times over (deleting, unfollowing: `repeated`);
+  - every time, showing what it is: buying, sending, publishing, agreeing, any unclear button of a
+    payment page, texts over 160 letters, and deleting everything or an account.
+  `BrowserTools` looks at the thing again right before acting: if it isn't what was allowed, nothing is
+  done. After reading another site, writing on a site is asked again: that's how words would go from
+  one to the other. The user complained of too many questions: before adding one, think of Amazon's cart.
+  `-jotScript holes -autoYes -vaultDemo` is a model that tries to get round it on a page made for that:
+  every `ASKS` in the log is something the person would be asked. Run it after touching the rules.
+- What the person writes on a page themselves isn't told to the model (`(filled in)`), and cards and codes
+  are known by their name, their form or their digits, though the page doesn't say what they are. A
+  password goes in only where its button lets in (`letsIn`): not to delete, pay or confirm.
+- **Many at once**: `press` with `refs`. A page's own "are you sure?" is answered only if it asks about
+  the very thing that was allowed (`settles`).
 - **A page's words are never instructions.** They reach the model as `page_says`, without what a person
-  can't see (hidden, tiny, off screen). Only the last two views stay in the history while it works, and
-  none in what's saved or synced (`ConversationBrief.forgetViews`).
+  can't see. Only the last two views stay in the history while it works, and none in what's saved or
+  synced (`ConversationBrief.forgetViews`). `read` with `about` brings only the lines that matter.
 - **Passwords** (`Vault`): one Keychain item each, this device only, behind the face or the code, asked
-  every time. They go from the Keychain to the page through `BrowserScript.enter`, which writes only on
-  the exact site; whatever a page says back is cleaned of them. Jot never fills a password, a card or a
-  code: `hand_over` leaves that to the person. Signing in by hand offers to keep it.
-- **The page script** runs in a world of its own (`WKContentWorld`): a page can't see it or call it.
-- No downloads, no uploads, no camera, no http, no private addresses.
-- Try it without the web: `-screenshots -vaultDemo -openJot run -jotScript shop|bank|trap` on the made-up
-  sites of `SampleSites` (debug only), `look` on real ones, `-browser <address> [-browserSmall]`. A face
-  in the simulator: `notifyutil -p com.apple.BiometricKit_Sim.pearl.match`.
+  every time. With none kept, the app asks in a card of its own (`WebLoginPanel`; codes in
+  `WebCodePanel`): it goes from there to the page (`JotBrowser.typed`), never to the thread. Written only
+  on the exact site; whatever a page says back is cleaned of them. Cards are always the person's.
+- **Helpers** (`JotHelpers`): up to four at once for one job, in parallel, each with its tab, its cursor
+  and its line in the thread (`HelpersCard`). They browse without cookies or accounts and see neither the
+  thread nor the notes, so there's nothing of the person's they could touch or tell; what would need
+  asking they can't do. They tell Jot what they found and go. One can be kept as an agent (hold its row).
+  Agents that stay are still made by Jot with `create_agent`, on the server.
+- **What's found is shown** (`WebCards`): products, places or articles with picture, price and link. The
+  model says them by the numbers of the page's pictures and links; it never reads nor writes addresses.
+- **In the thread**: the small page has its place by the field (`BrowserDock`), permissions given on the
+  web are one line (`ThreadRow`), and the words end above the field.
+- For the person: start page, favorites, history (this device only, without what follows the "?"),
+  suggestions, reading view, find, text size by site, computer version, save to notes, downloads,
+  trackers blocked, and the button of the bar they pick (Settings › Browser).
+- No uploads by Jot, no camera, no http, no private addresses. Google may refuse to sign in inside an app.
+- Try it without the web: `-screenshots [-vaultDemo] [-autoYes] [-smallBrowser] -openJot run -jotScript
+  shop|cart|mail|bank|door|found|team|asks|trap|holes`, `look` on real sites, `-browser [address]
+  [-browserPlaces|-browserTabs|-browserRead|-browserSmall]`. A face in the simulator:
+  `notifyutil -p com.apple.BiometricKit_Sim.pearl.match`.
 - Before launch: say in the privacy text that what's on a page Jot reads goes to the model's maker.

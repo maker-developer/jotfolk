@@ -45,7 +45,7 @@ final class AccountSpace {
         ProfilePictureStore.shared.use(folder: place.folder, defaults: defaults)
         Bell.shared.use(folder: place.folder, defaults: defaults)
         #if os(iOS)
-        JotBrowser.shared.use(userID: id, defaults: defaults)
+        JotBrowser.shared.use(userID: id, defaults: defaults, folder: place.folder)
         #endif
         let context = container.mainContext
         let name = defaults.string(forKey: AccountSpace.nameKey) ?? ""
@@ -273,7 +273,7 @@ final class AccountSpaces {
             isScreenshotSpace = true
             current = space
             #if os(iOS)
-            JotBrowser.shared.use(userID: userID, defaults: space.defaults)
+            JotBrowser.shared.use(userID: userID, defaults: space.defaults, folder: space.historyFolder.deletingLastPathComponent())
             if ProcessInfo.processInfo.arguments.contains("-vaultDemo") {
                 // Made up, for the made-up bank.
                 for login in Vault.shared.logins { Vault.shared.remove(login) }
@@ -333,7 +333,7 @@ final class AccountSpaces {
         ProfilePictureStore.shared.use(folder: nil, defaults: nil)
         Bell.shared.use(folder: nil, defaults: nil)
         #if os(iOS)
-        JotBrowser.shared.use(userID: nil, defaults: nil)
+        JotBrowser.shared.use(userID: nil, defaults: nil, folder: nil)
         #endif
         PeopleDirectory.shared.forget()
         // The next account doesn't start with this one's agents, nor with its model.

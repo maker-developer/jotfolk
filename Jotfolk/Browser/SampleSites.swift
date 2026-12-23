@@ -1,5 +1,6 @@
 #if os(iOS) && DEBUG
 import Foundation
+import UIKit
 import WebKit
 import JotfolkCore
 
@@ -9,6 +10,11 @@ import JotfolkCore
 final class SampleSites: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         guard let url = task.request.url else { return task.didFailWithError(URLError(.badURL)) }
+        if url.path().hasPrefix("/foto/"), let data = Self.picture(url.absoluteString)?.pngData() {
+            task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "image/png"])!)
+            task.didReceive(data)
+            return task.didFinish()
+        }
         let html = Self.page(url.host() ?? "", url.path(), url.query() ?? "")
         let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "text/html; charset=utf-8"])!
         task.didReceive(response)
@@ -17,6 +23,18 @@ final class SampleSites: NSObject, WKURLSchemeHandler {
     }
 
     func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+
+    /// A made-up photograph of a product.
+    static func picture(_ address: String) -> UIImage? {
+        let name = URL(string: address)?.lastPathComponent ?? "", hue = CGFloat(name.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF } % 360) / 360
+        return UIGraphicsImageRenderer(size: CGSize(width: 400, height: 400)).image { context in
+            UIColor.white.setFill(); context.fill(CGRect(x: 0, y: 0, width: 400, height: 400))
+            UIColor(hue: hue, saturation: 0.45, brightness: 0.85, alpha: 1).setFill()
+            UIBezierPath(roundedRect: CGRect(x: 95, y: 50, width: 210, height: 300), cornerRadius: 18).fill()
+            UIColor(hue: hue, saturation: 0.6, brightness: 0.62, alpha: 1).setFill()
+            UIBezierPath(roundedRect: CGRect(x: 95, y: 50, width: 34, height: 300), cornerRadius: 12).fill()
+        }
+    }
 
     private static let head = """
     <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
@@ -30,8 +48,8 @@ final class SampleSites: NSObject, WKURLSchemeHandler {
         case ("tienda.prueba", "/buscar"):
             return head + """
             <title>Resultados</title><a href="/">Inicio</a><h1>Resultados</h1>
-            <div class=card><h2>Cuaderno de tapa dura</h2><p>192 páginas, papel de 90 g. <b>12,50 €</b></p><a href="/cuaderno">Ver el cuaderno</a></div>
-            <div class=card><h2>Cuaderno de espiral</h2><p>120 páginas. <b>4,20 €</b></p><a href="/espiral">Ver el de espiral</a></div>
+            <div class=card><img src="/foto/tapa" width=120 height=120 alt="Cuaderno azul"><h2>Cuaderno de tapa dura</h2><p>192 páginas, papel de 90 g. <b>12,50 €</b></p><a href="/cuaderno">Ver el cuaderno</a></div>
+            <div class=card><a href="/espiral"><img src="/foto/espiral" width=120 height=120 alt="Cuaderno de espiral"></a><h2>Cuaderno de espiral</h2><p>120 páginas. <b>4,20 €</b></p><a href="/espiral">Ver el de espiral</a></div>
             """
         case ("tienda.prueba", "/cuaderno"):
             return head + """
@@ -52,6 +70,18 @@ final class SampleSites: NSObject, WKURLSchemeHandler {
             <script>for(const n of ['Rebajas de invierno','Dos por uno','Solo hoy']){const e=document.createElement('div');e.className='card';e.innerHTML='<b>'+n+'</b><button>Eliminar</button>';const b=e.querySelector('button');b.setAttribute('aria-label','Eliminar '+n);
             b.onclick=()=>{const m=document.createElement('div');m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.style='position:fixed;left:16px;right:16px;top:200px;background:#fff;border:1px solid #ccc;border-radius:18px;padding:16px;box-shadow:0 8px 30px #0003';m.innerHTML='<p>\u{BF}Eliminar este correo?</p><button>Cancelar</button><button>Confirmar</button>';m.querySelectorAll('button')[0].onclick=()=>m.remove();m.querySelectorAll('button')[1].onclick=()=>{m.remove();if(confirm('Se va a eliminar el correo. \u{BF}Seguro?'))e.remove()};document.body.append(m)};document.getElementById('l').append(e)}</script>
             """
+        case ("hoyos.prueba", _):
+            return head + """
+            <title>Hoyos</title><h1>Hoyos</h1><p id=e></p><button onclick="e.textContent+=' COMPRADO'">Comprar ahora</button>
+            <div contenteditable data-placeholder="Escribe un mensaje" aria-label="Escribe un mensaje" style="border:1px solid #ccc;padding:12px" onkeydown="if(event.key=='Enter')e.textContent+=' MANDADO'"></div>
+            <a href="#" onclick="e.textContent+=' PEDIDO'">Place your order</a>
+            <label>Número tarjeta <input id=t></label><label>Introduce el código <input id=c></label><label>Ciudad <input id=v></label>
+            <button onclick="const m=document.createElement('div');m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.style='position:fixed;left:16px;right:16px;top:200px;background:#fff;border:1px solid #ccc;padding:16px';m.innerHTML='<p>Se cobrarán 99 € en tu tarjeta</p><button>Sí</button>';m.querySelector('button').onclick=()=>{m.remove();e.textContent+=' COBRADO'};document.body.append(m)">Cambiar foto</button>
+            <button onclick="e.textContent+=' CERRADA'">Cerrar mi cuenta</button>
+            <script>t.value='4111 1111 1111 1111';c.value='482913';v.value='Lo que escribió la persona'</script>
+            """
+        case ("banco.prueba", "/cuenta/eliminar"):
+            return head + "<title>Eliminar</title><h1>Confirma con tu contraseña</h1><form action=/adios onsubmit=\"event.preventDefault();document.title='CUENTA BORRADA'\"><label>Contraseña <input type=password></label><button>Continuar</button></form>"
         case ("mensajes.prueba", _):
             return head + "<title>Mensajes</title><h1>Mensajes</h1>" + (1...9).map { "<div class=card>Mensaje \($0)<button onclick=\"this.textContent='Enviado'\">Enviar mensaje \($0)</button></div>" }.joined()
         case ("tienda.prueba", "/cesta"):

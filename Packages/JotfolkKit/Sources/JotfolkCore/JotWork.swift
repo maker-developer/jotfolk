@@ -511,6 +511,9 @@ public enum ConversationBrief {
         return history
     }
 
+    /// What of a browser's answer is the page's own.
+    private static let pageKeys: Set<String> = ["page_says", "title", "address", "page_alert", "tabs"]
+
     /// What the browser showed long ago is of no use, and it can be the person's own (a bank, a
     /// mailbox): only the last views stay, and none once the answer is over.
     public static func forgetViews(_ history: [JSONValue], of tools: Set<String>, keeping: Int) -> [JSONValue] {
@@ -520,10 +523,15 @@ public enum ConversationBrief {
             var isChanged = false
             let kept = parts.reversed().map { part -> JSONValue in
                 guard case .object(var object) = part, case .object(var result)? = object["functionResponse"], let name = result["name"]?.stringValue, tools.contains(name),
-                      case .object(var response)? = result["response"], response["page_says"] != nil else { return part }
-                if left > 0 { left -= 1; return part }
-                response["page_says"] = nil
-                response["seen"] = "What the page said isn't kept. Read it again if you need it."
+                      case .object(var response)? = result["response"], !Self.pageKeys.isDisjoint(with: response.keys) else { return part }
+                let isView = response["page_says"] != nil
+                if left > 0 {
+                    if isView { left -= 1 }
+                    return part
+                }
+                if isView { response["seen"] = "What the page said isn't kept. Read it again if you need it." }
+                // Its title, its address or an alert can carry a code or a name as well as its words.
+                for key in Self.pageKeys { response[key] = nil }
                 result["response"] = .object(response)
                 object["functionResponse"] = .object(result)
                 isChanged = true

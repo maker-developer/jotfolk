@@ -23,7 +23,13 @@ struct RequestPanel: View {
                 case .form: FormPanel(question: question, onReply: onReply)
                 }
             case .permission(let permission):
-                PermissionPanel(permission: permission, onReply: onReply)
+                switch permission.action {
+                #if os(iOS)
+                case .webLogin where !JotBrowser.shared.signsOnPage: WebLoginPanel(permission: permission, onReply: onReply)
+                case .webCode where !JotBrowser.shared.signsOnPage: WebCodePanel(permission: permission, onReply: onReply)
+                #endif
+                default: PermissionPanel(permission: permission, onReply: onReply)
+                }
             case .quiz(let quiz):
                 QuizPanel(quiz: quiz, answers: quizAnswers, onAnswer: onQuizAnswer, onReply: onReply)
             case .review(let review):
@@ -1466,7 +1472,7 @@ extension AssistantPermissionRequest {
         case .changeAgent: .pencil
         case .deleteAgent, .trashRows: .trash
         case .useSite, .webAct, .openAddress, .webHandOver: .globe
-        case .webSignIn: .lock
+        case .webSignIn, .webLogin, .webCode: .lock
         }
     }
 
@@ -1480,7 +1486,7 @@ extension AssistantPermissionRequest {
         case .trashRows: "Move to Trash"
         case .publishPage: "Publish"
         case .webSignIn: "Sign In"
-        case .webHandOver: "Done"
+        case .webHandOver, .webLogin, .webCode: "Done"
         case .webAct: canCoverAll && isWide == true ? "Yes to All" : "Yes, do it"
         default: "Allow"
         }
@@ -1512,8 +1518,10 @@ extension AssistantPermissionRequest {
         case .useSite: return String(localized: "Use \(target)")
         case .webAct:
             if let list, list.count > 1 { return kind == "delete" ? String(localized: "Delete \(list.count) things") : String(localized: "Press \(list.count) buttons") }
+            if writes == true { return String(localized: "Write in “\(target.count > 60 ? target.prefix(58) + "…" : target)”") }
             return String(localized: "Press “\(target.count > 60 ? target.prefix(58) + "…" : target)”")
-        case .webSignIn: return String(localized: "Sign in to \(place)")
+        case .webSignIn, .webLogin: return String(localized: "Sign in to \(place)")
+        case .webCode: return String(localized: "The code from \(place)")
         case .webHandOver: return target
         case .openAddress: return String(localized: "Open an address of \(target)")
         }
@@ -1534,14 +1542,14 @@ extension AssistantPermissionRequest {
             let what = String(localized: "To read, press and write there for you. What counts, it will ask each time.")
             return changes["others"].map { [what, String(localized: "It has also been on \($0).")] } ?? [what]
         case .webAct:
-            var lines = [String(localized: "On \(place)")] + changes.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
+            var lines = [String(localized: "On \(place)")] + (question.map { ["«\($0)»"] } ?? []) + changes.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
             if let list, Set(list).count > 1 {
                 lines += list.prefix(4).map { "· " + ($0.count > 44 ? $0.prefix(42) + "…" : $0) }
                 if list.count > 4 { lines.append(String(localized: "and \(list.count - 4) more")) }
             }
             return lines
         case .webSignIn: return [String(localized: "As \(target). Your password goes straight to the page: Jot doesn't see it.")]
-        case .webHandOver: return [String(localized: "It's your turn. Say when you're done and Jot goes on.")]
+        case .webHandOver, .webLogin, .webCode: return [String(localized: "It's your turn. Say when you're done and Jot goes on.")]
         case .openAddress: return [changes["address"] ?? "", String(localized: "It says something to the site, not only where to go.")]
         case .updateTask:
             var lines: [String] = []

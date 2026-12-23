@@ -141,6 +141,7 @@ struct AssistantDrawer: View {
             #if os(iOS)
             Button {
                 appModel.isAssistantDrawerOpen = false
+                JotBrowser.shared.window = appModel
                 JotBrowser.shared.open()
             } label: {
                 Label("Browser", glyph: .globe).labelStyle(.iconOnly).foregroundStyle(Theme.ink)

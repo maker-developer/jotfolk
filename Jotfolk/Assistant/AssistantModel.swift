@@ -85,6 +85,10 @@ final class AssistantModel {
         var projectReviews: [ProjectReview] = []
         /// Web pages the answer drew on, listed under it.
         var webSources: [WebSource] = []
+        /// What was found on the web, shown as what it is.
+        var cards: [WebCardGroup] = []
+        /// Who worked with Jot on it, and the agents it made.
+        var helpers: [HelperNote] = []
         /// Pictures the assistant made in this answer.
         var images: [GeneratedImage] = []
         /// Pictures being made right now, each shown as a waiting card where it will appear.
@@ -579,6 +583,11 @@ final class AssistantModel {
         startAnswer(.question(text), openPageID: openPageID, context: context)
     }
 
+    /// What the helpers have found, by the ids Jot shows them with: it can be asked for later.
+    @ObservationIgnored private var foundCards: [String: WebCard] = [:]
+    /// How many times helpers have been called for the request under way.
+    @ObservationIgnored private var teams = 0
+
     /// Answers what Jot is waiting on, and lets it go on.
     func respond(_ reply: RequestReply, openPageID: UUID?, context: ModelContext) {
         // A practice round ends on the device: nothing goes to Jot.
@@ -587,6 +596,7 @@ final class AssistantModel {
             return
         }
         guard !isThinking, let request = pending?.request else { return }
+        JotBrowser.shared.signsOnPage = false
         let outcome: RequestOutcome
         var said: String?
         var studyResult: StudyResult?
@@ -897,7 +907,7 @@ final class AssistantModel {
         }
         func asked(_ request: AssistantRequest?) -> String { Self.asks(request) }
         func finish(_ change: (inout Message) -> Void = { _ in }) {
-            if usedBrowser { JotBrowser.shared.letGo() }
+            if usedBrowser { JotBrowser.shared.jot.letGo() }
             update { message in
                 message.steps.removeAll { pauses.contains($0.title) && ($0.detail ?? "").isEmpty }
                 for index in message.steps.indices { message.steps[index].isDone = true }
@@ -911,7 +921,8 @@ final class AssistantModel {
             let words = BackgroundAnswer.plainText(of: done.text).split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
             let state: AgentStage.Strip.State = done.outcome == .waiting ? .asking : done.isError ? .failed : .done
             // Done on the web, it stays at hand in its small window, and what it has to say is in the thread.
-            if usedBrowser, state != .asking, JotBrowser.shared.size == .whole, JotBrowser.shared.offer == nil { JotBrowser.shared.show(.small) }
+            let browser = JotBrowser.shared
+            if usedBrowser, state != .asking, browser.size == .whole, browser.offer == nil, !browser.showsTabs, let front = browser.front, front === browser.jot.tab, !front.isPersons { browser.show(.small) }
             stage.end(AgentStage.jot, state, state == .asking ? asked(done.request) : String(words.prefix(140)),
                       stays: state == .done && (hasTaken || !done.changes.isEmpty))
         }
@@ -1075,7 +1086,39 @@ final class AssistantModel {
                 let name = call["name"]?.stringValue ?? ""
                 let args = call["args"] ?? [:]
                 if AgentChatTools.names.contains(name) {
-                    outside[index] = await AgentChatTools.perform(name, args)
+                    let answer = await AgentChatTools.perform(name, args)
+                    outside[index] = answer
+                    // The one it has made, a tap away.
+                    if name == AgentChatTools.create, let id = answer["id"]?.stringValue.flatMap(UUID.init(uuidString:)), let agent = AgentsStore.shared.agents.first(where: { $0.id == id }) {
+                        update { $0.helpers.append(HelperNote(id: id, name: agent.name, mark: agent.look.mark, state: .done, line: agent.schedule == nil ? String(localized: "New agent") : AgentText.schedule(agent.schedule), isAgent: true)) }
+                    }
+                } else if name == WebCardTools.show {
+                    #if os(iOS)
+                    let hand = JotBrowser.shared.jot
+                    let cards = WebCardTools.cards(args, pictures: hand.pictures, links: hand.links, found: foundCards)
+                    #else
+                    let cards = WebCardTools.cards(args, pictures: [:], links: [:])
+                    #endif
+                    if cards.isEmpty { outside[index] = ["error": "None of them had a title."] } else {
+                        let group = WebCardGroup(title: String((args["title"]?.stringValue ?? "").prefix(80)), look: args["look"]?.stringValue.flatMap(WebCardGroup.Look.init) ?? (cards.count == 1 ? .one : .cards), cards: cards)
+                        update { $0.cards.append(group) }
+                        outside[index] = ["shown": .number(Double(cards.count)), "note": "The person sees them: don't list them again in words."]
+                    }
+                } else if name == JotHelpers.tool {
+                    #if os(iOS)
+                    teams += 1
+                    guard teams <= 2 else { outside[index] = ["error": "Helpers have already been called twice for this request: go on with what they brought."]; continue }
+                    let (answer, found) = await JotHelpers.perform(args, stage: stage, show: { note in
+                        update { message in
+                            if let at = message.helpers.firstIndex(where: { $0.id == note.id }) { message.helpers[at] = note } else { message.helpers.append(note) }
+                        }
+                    }, spent: { usage in
+                        update { $0.usage = ($0.usage ?? .zero) + usage }
+                        self.record(usage)
+                    })
+                    foundCards.merge(found) { _, new in new }
+                    outside[index] = answer
+                    #endif
                 } else if name == AssistantTools.searchWebTool {
                     let search = await AssistantWeb.search(args["query"]?.stringValue ?? "")
                     outside[index] = search.response
@@ -1213,7 +1256,7 @@ final class AssistantModel {
                     continue
                 }
                 if name == AssistantTools.searchWebTool || name == AssistantTools.createImageTool || name == AssistantTools.readLinkTool
-                    || AgentChatTools.names.contains(name) {
+                    || AgentChatTools.names.contains(name) || name == WebCardTools.show || name == JotHelpers.tool {
                     let response = outside.removeValue(forKey: index)
                         ?? ["error": "That didn't run this time: call it again."]
                     turn.results[index] = Self.result(of: call, response)
@@ -1325,6 +1368,7 @@ final class AssistantModel {
             pending = turn
             let request = turn.request
             #if DEBUG
+            if JotScript.isOn, case .permission(let asked) = request { print("ASKS \(asked.action.rawValue) | \(asked.title) | \(asked.details.joined(separator: " / "))") }
             // `-autoYes`: the person says yes to everything, to see a long job go by.
             if JotScript.isOn, ProcessInfo.processInfo.arguments.contains("-autoYes") {
                 Task {
@@ -1354,7 +1398,9 @@ final class AssistantModel {
             var resumed = false
             switch start {
             case .question(let text):
-                JotBrowser.shared.newRequest()
+                JotBrowser.shared.jot.newRequest(on: JotBrowser.shared.size == .closed ? nil : JotBrowser.shared.front)
+                JotBrowser.shared.signsOnPage = false
+                teams = 0
                 history = JotRoom.settled(history)
                 if room == nil, ConversationBrief.size(of: history) > ConversationBrief.foldAt {
                     await fold(client: client)
@@ -1438,8 +1484,8 @@ final class AssistantModel {
                 let isLastWord = budget.isSpent || jobIsSpent()
                 try Task.checkCancellation()
                 let tools = makeTools()
-                var system = Self.instructions + "\n\n" + BrowserTools.instructions + "\n\n" + tools.context()
-                if JotBrowser.shared.size != .closed, !JotBrowser.shared.site.isEmpty { system += "\n\nTHE BROWSER is open on \(JotBrowser.shared.site). If they mean that page, read it with use_browser." }
+                var system = Self.instructions + "\n\n" + BrowserTools.instructions + "\n\n" + JotHelpers.instructions + "\n\n" + tools.context()
+                if JotBrowser.shared.size != .closed, let tab = JotBrowser.shared.jot.tab, !tab.site.isEmpty { system += "\n\nTHE BROWSER is open on \(tab.site). If they mean that page, read it with use_browser." }
                 if let app = stage?.app { system += "\n\nWHERE THE PERSON IS NOW\n" + AppSense.describe(app, tools.repository) }
                 if let room, let project = tools.repository.page(with: room.id) {
                     system += "\n\n" + Self.roomInstructions(project, tools.repository)
@@ -1639,6 +1685,9 @@ final class AssistantModel {
                 try Task.checkCancellation()
                 var waiting = PendingTurn(calls: calls)
                 guard await resolve(&waiting, tools: tools, steps: callSteps) else {
+                    // What was already looked up behind the question isn't lost, nor paid for twice.
+                    for (index, response) in outside where waiting.results[index] == nil && calls[index]["name"]?.stringValue != AssistantTools.saveLinkTool { waiting.results[index] = Self.result(of: calls[index], response) }
+                    outside = [:]
                     holdForPerson(waiting)
                     return
                 }
@@ -1739,7 +1788,7 @@ final class AssistantModel {
     private func stepActivity(for call: JSONValue) -> Step.Activity {
         switch call["name"]?.stringValue ?? "" {
         case "search_notes", "read_page", "list_tasks", "list_library", "list_trash", "read_sheet", "project_tree", "read_file", "check_web", "search_web", "read_link", JotDocument.tool: .reading
-        case "create_image", "save_link", "create_agent", "run_agent": .creating
+        case "create_image", "save_link", "create_agent", "run_agent", "show_results": .creating
         case "list_agents": .reading
         case let name where BrowserTools.names.contains(name): ["open", "search", "read", "scroll", "back"].contains(call["args"]?["action"]?.stringValue ?? "") ? .reading : .creating
         case let name where JotAppTools.names.contains(name): JotAppTools.readers.contains(name) ? .reading : .creating
@@ -1784,6 +1833,10 @@ final class AssistantModel {
             return query.isEmpty ? String(localized: "Searching the web") : String(localized: "Searching the web for “\(query)”")
         case "create_image":
             return String(localized: "Making a picture")
+        case WebCardTools.show:
+            return String(localized: "Showing what it found")
+        case JotHelpers.tool:
+            return String(localized: "Working with \(args["helpers"]?.arrayValue?.count ?? 0) helpers")
         case "create_agent":
             return String(localized: "Making the agent “\(args["name"]?.stringValue ?? "")”")
         case "list_agents":
@@ -1970,7 +2023,7 @@ final class AssistantModel {
         guard case .array(let base) = AssistantTools.declarations else { return AssistantTools.declarations }
         // Links need only the network; the web search and pictures need the owner's key.
         return .array(base + AssistantTools.linkDeclarations + (AssistantWeb.isAvailable ? AssistantTools.webAndImageDeclarations : [])
-                      + AgentChatTools.declarations + JotAppTools.declarations + BrowserTools.declarations)
+                      + AgentChatTools.declarations + JotAppTools.declarations + BrowserTools.declarations + [WebCardTools.declaration, JotHelpers.declaration])
     }
 
     private static let lastWordDeclarations: JSONValue = .array(

@@ -44,6 +44,10 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
         case webAct
         /// Write a kept password on `place`, as the user `target`.
         case webSignIn
+        /// They write their user and password for `place` in the app's own card.
+        case webLogin
+        /// They write the code they've been sent for `place`.
+        case webCode
         /// The person does a step themselves (`target`), and says when it's done.
         case webHandOver
         /// Open an address that carries words out (`changes["address"]`).
@@ -70,6 +74,21 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
     public var isWide: Bool?
     /// For `webAct`: the names of the buttons, when they're several.
     public var list: [String]?
+    /// For `webAct`: what the page itself asks, when it's the answer to a dialog of its own.
+    public var question: String?
+    /// For `webAct`: it's written there and sent.
+    public var writes: Bool?
+
+    /// How it's kept once it's settled: what was allowed and where, without what a page said nor what
+    /// was written on it.
+    public var settled: Self {
+        guard [.webAct, .openAddress].contains(action) else { return self }
+        var kept = self
+        kept.changes = [:]
+        kept.question = nil
+        kept.list = list.map { Array(repeating: "", count: $0.count) }
+        return kept
+    }
 
     public init(tool: String, action: Action, target: String, place: String = "", count: Int = 0, changes: [String: String] = [:]) {
         self.tool = tool
@@ -82,7 +101,7 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
 
     /// True when the person may let this kind of action through for the rest of the
     /// conversation. Moving pages to the Trash always asks.
-    public var canAlwaysAllow: Bool { ![.trashPage, .trashRows, .publishPage, .unpublishPage, .addComment, .deleteAgent, .webAct, .webSignIn, .webHandOver, .openAddress].contains(action) }
+    public var canAlwaysAllow: Bool { ![.trashPage, .trashRows, .publishPage, .unpublishPage, .addComment, .deleteAgent, .webAct, .webSignIn, .webLogin, .webCode, .webHandOver, .openAddress].contains(action) }
     /// True when one yes can be for all of these in this request.
     public var canCoverAll: Bool { action == .webAct && kind != nil }
 }

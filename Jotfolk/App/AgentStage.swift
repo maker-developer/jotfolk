@@ -166,7 +166,29 @@ final class AgentStage {
 
     /// Over a web page there's only Jot, and only while it's on it: not over what the person has to
     /// fill in, nor the agents that work in the notes behind.
-    func isSeen(_ actor: AgentActor) -> Bool { JotBrowser.shared.size != .whole || (actor.id == Self.jot && JotBrowser.shared.line != nil) }
+    func isSeen(_ actor: AgentActor) -> Bool {
+        let browser = JotBrowser.shared
+        // A helper has no place in the app: it's seen on the page it's on.
+        if helpers.contains(actor.id) { return browser.size == .whole && !browser.showsTabs && browser.front?.worker == actor.id }
+        return browser.size != .whole || (actor.id == Self.jot && !browser.showsTabs && browser.line != nil && browser.front === browser.jot.tab)
+    }
+
+    /// Those Jot has called for a job: on their pages, and nowhere else.
+    private(set) var helpers: Set<UUID> = []
+
+    func join(_ id: UUID, name: String, look: CursorLook) {
+        guard actor(id) == nil else { return }
+        let new = AgentActor(id: id, name: name, look: look)
+        new.mood = .reading
+        new.isOut = true
+        helpers.insert(id)
+        actors.append(new)
+    }
+
+    func part(_ id: UUID) {
+        helpers.remove(id)
+        actors.removeAll { $0.id == id }
+    }
 
     /// How far down the thread is seen: where its field begins. Below it there's nothing to stand on.
     var threadFloor: CGFloat?
@@ -819,7 +841,7 @@ struct AgentStageLayer: View {
 
     var body: some View {
         ZStack {
-            ForEach(stage.actors) { actor in if actor.isOut, stage.isSeen(actor) { ActorView(actor: actor, stage: stage, others: stage.actors.count { $0.isOut } > 1).transition(.opacity) } }
+            ForEach(stage.actors) { actor in if actor.isOut, stage.isSeen(actor) { ActorView(actor: actor, stage: stage, others: stage.actors.count { $0.isOut && stage.isSeen($0) } > 1).transition(.opacity) } }
         }
         .animation(.easeOut(duration: 0.2), value: JotBrowser.shared.line == nil)
         .ignoresSafeArea()

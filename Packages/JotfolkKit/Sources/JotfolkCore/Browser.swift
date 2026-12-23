@@ -98,6 +98,10 @@ public struct BrowserElement: Codable, Hashable, Sendable {
     public var isOn: Bool
     /// It's told inside a sentence or a title, with its number: it has no line of its own.
     public var inline: Bool?
+    /// The picture in it, by its number on the page.
+    public var picture: Int?
+    /// What's beside a button, in its row: tells one "Delete" from the next.
+    public var near: String?
 
     public struct Form: Codable, Hashable, Sendable {
         public var hasPassword: Bool
@@ -209,17 +213,19 @@ public enum BrowserRules {
         let form = element.form, hasSecret = form?.hasPassword == true || form?.hasCard == true
         if case .write(let sends) = act {
             if length > longest { return .each }
-            guard sends, form?.isSearch != true, hasSecret || !(element.type == "search" || looksUp(element.name)) else { return .site }
-            return sendsSomething(element) || isTill(page) ? .each : .site
+            // Return in a field sends it: a message, a comment, an order. Only looking for something doesn't.
+            return sends && (hasSecret || !(form?.isSearch == true || element.type == "search" || looksUp(element.name))) ? .each : .site
         }
-        if act == .choose || element.role == .check {
+        if element.role == .choice || element.role == .check {
             // The name of a box can be anything (a product, a message): only what agrees to something counts.
             return element.role == .check && says(fold(element.name), agreeing) ? .each : .site
         }
         let name = element.name, isLink = element.role == .link && !element.sends
-        // A headline that says "compra" or "order" is still only somewhere to go.
-        if isLink, !isCommand(name) { return .nothing }
+        // A headline that says "compra" or "order" is still only somewhere to go. Not where one pays, nor
+        // when it says what a button there would.
+        if isLink, !isCommand(name), !costs(name), !(isTill(page) && weight(name) != .light) { return .nothing }
         if isCart(page), takesOut(name) { return .site }
+        if costs(name) { return .each }
         switch weight(name) {
         case .binds: return .each
         case .repeats(let kind): return form?.isSearch == true ? .site : .once(kind)
@@ -252,6 +258,9 @@ public enum BrowserRules {
     static func weight(_ name: String) -> Weight {
         let words = window(name)
         if refuses(name) { return .light }
+        // "Cerrar mi cuenta", "Cancelar vuelo": it ends something. "Cancelar" alone only goes back.
+        let first = words.split(separator: " ").first.map(String.init) ?? ""
+        if ending.contains(first), says(words, standing) || (first.hasPrefix("cancel") && !leadsOn(name)) { return .binds }
         if says(words, binding) { return .binds }
         guard let kind = repeated.first(where: { says(words, $0.words) })?.kind else { return .light }
         return says(words, sweeping + standing) ? .binds : .repeats(kind)
@@ -275,6 +284,13 @@ public enum BrowserRules {
         return words.split(separator: " ").count <= 4 && (binding + repeated.flatMap(\.words)).contains { words == $0 || words.hasPrefix($0 + " ") }
     }
 
+    /// Buying, whatever it's drawn as: "Place your order", "Realizar el pago".
+    private static func costs(_ name: String) -> Bool {
+        let words = fold(name)
+        return words.split(separator: " ").count <= 6 && says(words, ["buy now", "buy it now", "pay", "purchase", "place order", "place your order", "place the order", "submit order", "complete order", "complete your order", "check out and pay",
+                                                                     "comprar ahora", "pagar", "el pago", "realizar pedido", "hacer pedido", "finalizar compra", "finalizar pedido", "tramitar pedido", "confirmar compra", "confirmar pedido", "suscribirme", "subscribe now"])
+    }
+
     /// "Eliminar" and what follows, in a cart. Not the account, though it were said there.
     private static func takesOut(_ name: String) -> Bool {
         let words = fold(name).split(separator: " ").map(String.init)
@@ -287,7 +303,7 @@ public enum BrowserRules {
         "buy", "pay", "purchase", "order", "subscribe", "confirm", "send", "submit", "post", "publish", "tweet",
         "transfer", "withdraw", "deposit", "book", "reserve", "sign up", "register", "create account", "create an account", "accept", "agree", "i agree", "authorize", "authorise", "allow",
         "approve", "grant", "donate", "bid", "sell", "apply now", "deactivate", "sign", "invite", "comment", "reply",
-        "start trial", "free trial", "place order", "checkout and pay", "update password", "change password", "share now",
+        "start trial", "free trial", "place order", "upgrade", "premium", "checkout and pay", "update password", "change password", "share now",
         "cancel subscription", "cancel membership", "cancel plan", "cancel order", "cancel booking", "cancel reservation", "cancel account", "cancel my",
         "comprar", "compra", "pagar", "pedir", "realizar pedido", "confirmar", "confirmo", "enviar", "envia", "publicar", "transferir", "retirar", "ingresar dinero", "reservar", "suscribirse", "suscribirme", "suscribir",
         "registrarse", "registrarme", "registrar", "crear cuenta", "crear una cuenta", "aceptar", "acepto", "aceptar todo", "de acuerdo", "autorizar", "permitir", "aprobar", "conceder", "donar", "pujar", "vender", "solicitar",
@@ -309,6 +325,9 @@ public enum BrowserRules {
     /// What isn't one thing among many, but the place where they all are.
     static let standing = ["account", "profile", "repository", "organization", "organisation", "workspace", "database", "domain", "website", "cuenta", "perfil", "repositorio", "organizacion", "espacio de trabajo", "base de datos", "dominio", "sitio web"]
 
+    /// What ends something, with what it ends.
+    static let ending = ["close", "cancel", "terminate", "end", "leave", "cerrar", "cancelar", "terminar", "finalizar", "abandonar"]
+
     /// Agreeing to something by ticking it.
     static let agreeing = ["accept", "agree", "consent", "authorize", "subscribe", "sign me up", "acepto", "aceptar", "consiento", "autorizo", "autorizar", "suscribirme", "de acuerdo", "quiero recibir", "deseo recibir"]
 
@@ -316,15 +335,19 @@ public enum BrowserRules {
     static let refusing = [
         "reject", "decline", "refuse", "deny", "only necessary", "necessary only", "essential only", "no thanks", "not now", "dismiss", "add to cart", "add to basket", "add to bag", "view order", "track order", "order history", "sort", "filter",
         "deliver to this address", "ship to this address", "sign in", "log in",
-        "rechazar", "rechazo", "denegar", "solo necesarias", "solo las necesarias", "solo esenciales", "no gracias", "ahora no", "cerrar", "anadir al carrito", "anadir a la cesta", "agregar al carrito", "ver pedido", "ordenar por", "seguir comprando", "seguir navegando", "seguir leyendo", "ordenar", "filtrar",
+        "rechazar", "rechazo", "denegar", "solo necesarias", "solo las necesarias", "solo esenciales", "no gracias", "ahora no", "anadir al carrito", "anadir a la cesta", "agregar al carrito", "ver pedido", "ordenar por", "seguir comprando", "seguir navegando", "seguir leyendo", "ordenar", "filtrar",
         "enviar a esta direccion", "entregar en esta direccion", "comprar mas", "ver compra",
     ]
 
     /// How a button starts that only opens or goes back over something, in the middle of paying too.
     static let leading = [
-        "change", "edit", "modify", "back", "go back", "view", "show", "see", "details", "select", "choose", "close", "more", "cancel", "add a", "add new", "use this address", "use this payment method", "track", "apply",
-        "cambiar", "editar", "modificar", "volver", "atras", "ver", "mostrar", "detalles", "seleccionar", "elegir", "mas", "cancelar", "anadir una", "anadir un", "agregar una", "agregar un", "usar esta direccion", "usar este metodo de pago", "rastrear", "aplicar",
+        "change", "edit", "modify", "back", "go back", "view", "show", "see", "details", "select", "choose", "more", "add a", "add new", "use this address", "use this payment method", "track", "apply",
+        "cambiar", "editar", "modificar", "volver", "atras", "ver", "mostrar", "detalles", "seleccionar", "elegir", "mas", "anadir una", "anadir un", "agregar una", "agregar un", "usar esta direccion", "usar este metodo de pago", "rastrear", "aplicar",
     ]
+
+    /// The whole of what's said on a button that only goes back or takes something out of the way.
+    static let leaving: Set<String> = ["close", "cancel", "cerrar", "cancelar", "close window", "close menu", "close dialog", "close this window", "close ad", "cancel search", "cancel edit", "cancel editing",
+                                       "cerrar ventana", "cerrar menu", "cerrar aviso", "cerrar dialogo", "cerrar esta ventana", "cerrar anuncio", "cancelar busqueda", "cancelar edicion"]
 
     /// Said on what looks for something with what's been filled in.
     static let lookingUp = ["search", "find", "filter", "show results", "see results", "check availability", "see prices", "calculate", "buscar", "busca", "encontrar", "filtrar", "ver resultados", "mostrar resultados", "ver disponibilidad", "consultar disponibilidad", "ver precios", "calcular"]
@@ -339,7 +362,7 @@ public enum BrowserRules {
 
     private static func leadsOn(_ name: String) -> Bool {
         let name = fold(name)
-        return leading.contains { name == $0 || name.hasPrefix($0 + " ") }
+        return leaving.contains(name) || leading.contains { name == $0 || name.hasPrefix($0 + " ") }
     }
 
     private static func looksUp(_ name: String) -> Bool { says(window(name), lookingUp) }
@@ -353,6 +376,47 @@ public enum BrowserRules {
         let words = fold(question)
         guard !words.isEmpty, words.count < 400, let stems = asking[kind], words.split(separator: " ").contains(where: { word in stems.contains { word.hasPrefix($0) } }) else { return false }
         return !says(words, sweeping + standing) && !words.split(separator: " ").contains { word in costing.contains { word.hasPrefix($0) } }
+    }
+
+    /// Whether what a page asks costs money, or is about everything or about the account: the person
+    /// answers, whatever its button says.
+    public static func isGrave(_ question: String) -> Bool {
+        let words = fold(question)
+        guard !words.isEmpty else { return false }
+        if question.contains(where: { "€$£¥".contains($0) }) { return true }
+        return says(words, sweeping + standing + binding.filter { $0.count > 4 && !["confirm", "confirmar", "accept", "aceptar", "allow", "permitir", "agree"].contains($0) })
+            || words.split(separator: " ").contains { word in costing.contains { word.hasPrefix($0) } }
+    }
+
+    /// Whether it says yes to something, alone or with what comes after: "Sí, cambiar".
+    public static func assents(_ name: String) -> Bool {
+        let name = fold(name)
+        return confirms(name) || ["yes", "si", "ok", "confirm", "confirmar", "accept", "aceptar", "continue", "continuar"].contains { name.hasPrefix($0 + " ") }
+    }
+
+    /// Whether the button a login goes with is one that only lets in. Pages that ask for the password
+    /// again to delete, to pay or to change something look just like the way in.
+    public static func letsIn(_ button: String, page: URL?) -> Bool {
+        guard !isTill(page), !isEnd(page) else { return false }
+        let name = fold(button)
+        if name.isEmpty { return true }
+        let ways = ["log in", "login", "sign in", "signin", "log on", "enter", "next", "continue", "go", "submit", "access", "verify", "unlock", "entrar", "iniciar", "inicia", "acceder", "accede", "ingresar", "ingresa", "continuar", "siguiente", "conectar", "conectarse", "verificar", "desbloquear", "identificarse", "enviar", "validar", "ok", "aceptar", "confirm", "confirmar"]
+        guard ways.contains(where: { name == $0 || (name.hasPrefix($0 + " ") && !["enviar", "submit", "ok", "aceptar", "confirm", "confirmar"].contains($0)) }) else {
+            return weight(button) == .light && !says(name, standing + sweeping)
+        }
+        return !costs(button) && !says(name, sweeping + ["pay", "buy", "delete", "pagar", "comprar", "eliminar", "borrar"])
+    }
+
+    /// Whether the page is where something ends: an account, a subscription.
+    static func isEnd(_ url: URL?) -> Bool {
+        guard let url else { return false }
+        return says(fold(url.path()), ["delete", "remove", "close account", "deactivate", "disable", "terminate", "eliminar", "borrar", "cerrar cuenta", "desactivar", "danger"])
+    }
+
+    /// Whether some words are only for looking something up, and nothing of the person's: short, with
+    /// no address nor number that could be a code.
+    public static func isLight(_ text: String) -> Bool {
+        text.count <= 40 && !text.contains("@") && !text.split(whereSeparator: { !$0.isNumber }).contains { $0.count >= 4 }
     }
 
     /// Whether it's the button that says yes to that question.
@@ -469,6 +533,9 @@ public struct BrowserPage: Codable, Hashable, Sendable {
     public var items: [Item]
     /// Something covers the page: a dialog, a cookie notice.
     public var isCovered: Bool
+    /// Where its pictures are, by the numbers they're told with: to show one, its address isn't read
+    /// nor written by the model.
+    public var pictures: [Int: String] = [:]
 
     public init(url: String, title: String, items: [Item], isCovered: Bool = false) {
         self.url = url
@@ -507,8 +574,19 @@ public struct BrowserPage: Codable, Hashable, Sendable {
         }
     }
 
+    /// The lines about something, each with the one before and the one after: a long page in little.
+    public func lines(about words: String) -> [String] {
+        let all = lines(), wanted = BrowserRules.fold(words).split(separator: " ").map(String.init).filter { $0.count > 2 }
+        guard !wanted.isEmpty else { return all }
+        var kept: Set<Int> = []
+        for (index, line) in all.enumerated() where wanted.contains(where: { BrowserRules.fold(line).contains($0) }) {
+            kept.formUnion([index - 1, index, index + 1, index + 2].filter(all.indices.contains))
+        }
+        return kept.sorted().prefix(120).map { all[$0] }
+    }
+
     static func line(_ element: BrowserElement) -> String {
-        let name = element.name.isEmpty ? "(no name)" : element.name
+        let name = (element.name.isEmpty ? "(no name)" : element.name) + (element.picture.map { " (picture \($0))" } ?? "")
         switch element.role {
         case .link: return "[\(element.ref)] link: \(name)"
         case .button: return "[\(element.ref)] button: \(name)"

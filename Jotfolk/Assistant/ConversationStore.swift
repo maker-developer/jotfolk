@@ -166,6 +166,8 @@ struct SavedMessage: Codable {
     var projectReviews: [ProjectReview]?
     var webSources: [WebSource]?
     var images: [GeneratedImage]?
+    var cards: [WebCardGroup]?
+    var helpers: [HelperNote]?
 }
 
 struct SavedStep: Codable {
@@ -223,7 +225,8 @@ extension SavedMessage {
         // An answer cut off when the app closed comes back as stopped.
         wasStopped = message.wasStopped || message.isLive
         isError = message.isError
-        request = message.request
+        // Settled, it's what was allowed and where: not what the page said nor what was written.
+        if case .permission(let permission)? = message.request, message.outcome != .waiting { request = .permission(permission.settled) } else { request = message.request }
         outcome = message.outcome
         isAnswer = message.isAnswer ? true : nil
         usage = message.usage
@@ -238,6 +241,8 @@ extension SavedMessage {
         projectReviews = message.projectReviews.isEmpty ? nil : message.projectReviews
         webSources = message.webSources.isEmpty ? nil : message.webSources
         images = message.images.isEmpty ? nil : message.images
+        cards = message.cards.isEmpty ? nil : message.cards
+        helpers = message.helpers.isEmpty ? nil : message.helpers
     }
 
     var message: AssistantModel.Message {
@@ -265,6 +270,13 @@ extension SavedMessage {
         message.room = room
         message.projectReviews = projectReviews ?? []
         message.webSources = webSources ?? []
+        message.cards = cards ?? []
+        // One that was at it when the app closed isn't any more.
+        message.helpers = (helpers ?? []).map { helper in
+            var helper = helper
+            if helper.state == .working { helper.state = .stopped }
+            return helper
+        }
         message.images = images ?? []
         return message
     }

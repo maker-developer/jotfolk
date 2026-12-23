@@ -23198,6 +23198,536 @@
           }
         }
       }
+    },
+    "Clear where you've been?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Borrar por dónde has estado?"
+          }
+        }
+      }
+    },
+    "I'll Do It on the Page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo hago yo en la página"
+          }
+        }
+      }
+    },
+    "It couldn't be downloaded.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo descargar."
+          }
+        }
+      }
+    },
+    "It couldn't finish": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pudo terminar"
+          }
+        }
+      }
+    },
+    "It's among your agents now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya está entre tus agentes"
+          }
+        }
+      }
+    },
+    "Jot won't see it: it goes straight to the page.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot no la verá: va directa a la página."
+          }
+        }
+      }
+    },
+    "The one they've just sent you. Jot won't see it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El que te acaban de mandar. Jot no lo verá."
+          }
+        }
+      }
+    },
+    "There's nothing to read apart here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí no hay un texto que leer aparte."
+          }
+        }
+      }
+    },
+    "About “%@” (%@): ": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sobre «%@» (%@): "
+          }
+        }
+      }
+    },
+    "Ask About This": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntar sobre esto"
+          }
+        }
+      }
+    },
+    "Ask Jot": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntar a Jot"
+          }
+        }
+      }
+    },
+    "Block Trackers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bloquear rastreadores"
+          }
+        }
+      }
+    },
+    "Browser Settings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes del navegador"
+          }
+        }
+      }
+    },
+    "Button in the Bar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Botón de la barra"
+          }
+        }
+      }
+    },
+    "Buying, sending or publishing there is still asked every time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprar, enviar o publicar ahí se sigue preguntando cada vez."
+          }
+        }
+      }
+    },
+    "Clear History": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar historial"
+          }
+        }
+      }
+    },
+    "Compare the price of…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compara el precio de…"
+          }
+        }
+      }
+    },
+    "Computer Version": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versión de ordenador"
+          }
+        }
+      }
+    },
+    "Downloading %@…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descargando %@…"
+          }
+        }
+      }
+    },
+    "Empty my cart": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vacía mi carrito"
+          }
+        }
+      }
+    },
+    "Find me a table for tonight near…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Búscame mesa para esta noche cerca de…"
+          }
+        }
+      }
+    },
+    "Finished": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminó"
+          }
+        }
+      }
+    },
+    "Found %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encontró %lld"
+          }
+        }
+      }
+    },
+    "Helper %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayudante %lld"
+          }
+        }
+      }
+    },
+    "Jot Does It for You": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot lo hace por ti"
+          }
+        }
+      }
+    },
+    "Jot, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot, %@"
+          }
+        }
+      }
+    },
+    "Jot, Sum It Up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot, resúmela"
+          }
+        }
+      }
+    },
+    "Keep as an Agent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejarlo como agente"
+          }
+        }
+      }
+    },
+    "Looking over its tabs": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando sus pestañas"
+          }
+        }
+      }
+    },
+    "New Tab": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pestaña nueva"
+          }
+        }
+      }
+    },
+    "New agent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agente nuevo"
+          }
+        }
+      }
+    },
+    "No pages open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay páginas abiertas"
+          }
+        }
+      }
+    },
+    "Open in a New Tab": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir en otra pestaña"
+          }
+        }
+      }
+    },
+    "Phone Version": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versión de móvil"
+          }
+        }
+      }
+    },
+    "Reading View": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vista de lectura"
+          }
+        }
+      }
+    },
+    "Save it on this device": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardarla en este dispositivo"
+          }
+        }
+      }
+    },
+    "Save to My Notes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar en mis notas"
+          }
+        }
+      }
+    },
+    "Saved in your notes: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardado en tus notas: %@"
+          }
+        }
+      }
+    },
+    "Search With": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar con"
+          }
+        }
+      }
+    },
+    "Search “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar «%@»"
+          }
+        }
+      }
+    },
+    "Search, address or ask Jot": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Busca o pídeselo a Jot"
+          }
+        }
+      }
+    },
+    "Showing what it found": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enseñando lo que encontró"
+          }
+        }
+      }
+    },
+    "Shows the bar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra la barra"
+          }
+        }
+      }
+    },
+    "Starting": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empezando"
+          }
+        }
+      }
+    },
+    "Sum up what I have open on %@ in a few lines: what matters and what to do with it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resúmeme en unas líneas lo que tengo abierto en %@: lo que importa y qué hacer con ello."
+          }
+        }
+      }
+    },
+    "Tabs": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pestañas"
+          }
+        }
+      }
+    },
+    "Text Size": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamaño del texto"
+          }
+        }
+      }
+    },
+    "The code from %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código de %@"
+          }
+        }
+      }
+    },
+    "Those that follow you from site to site.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los que te siguen de web en web."
+          }
+        }
+      }
+    },
+    "Where to?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿A dónde vamos?"
+          }
+        }
+      }
+    },
+    "Working with %lld helpers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabajando con %lld ayudantes"
+          }
+        }
+      }
+    },
+    "Your favorites and your passwords stay.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus favoritos y tus contraseñas se quedan."
+          }
+        }
+      }
+    },
+    "Write in “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribir en «%@»"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

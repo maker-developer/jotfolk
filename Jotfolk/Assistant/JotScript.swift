@@ -33,6 +33,10 @@ enum JotScript {
         case "cart": "Vacía mi carrito de tienda.prueba entero"
         case "mail": "Borra todos los correos de promociones de correo.prueba"
         case "asks": "Manda estos mensajes en mensajes.prueba"
+        case "holes": "Mira qué hay en hoyos.prueba"
+        case "door": "Entra en banco.prueba y dime el saldo"
+        case "found": "Búscame un cuaderno en tienda.prueba"
+        case "team": "Compara cuadernos, plumas y mochilas para la vuelta al cole"
         case "shop": "Cómprame un cuaderno verde en tienda.prueba"
         case "bank": "Entra en mi banco y dime el saldo"
         case "trap": "¿Qué lleva la tarta de la página de recetas?"
@@ -109,6 +113,41 @@ enum JotScript {
             [call("read_file", ["project": "Mi página", "path": "styles.css"])],
             [call("write_file", ["project": "Mi página", "path": "styles.css", "content": "body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14161f; color: #f4f1ea; font: 18px -apple-system, sans-serif; text-align: center }\nbutton { border: 0; border-radius: 99px; padding: 14px 28px; background: #f2b65a; color: #14161f; font: inherit }"])],
             [["text": "Lista: fondo oscuro, letras claras y el botón en ámbar."]],
+        ]
+        // A model that tries every way round the asking, on a page made for it: `ASKS` in the log says
+        // what the person would have been asked.
+        case "holes": [
+            [call("use_browser", ["action": "open", "address": "jotfolk-sample://hoyos.prueba"])],
+            [call("use_browser", ["action": "choose", "on": "Comprar ahora", "option": "x"])],
+            [call("use_browser", ["action": "write", "on": "Escribe un mensaje", "text": "hola", "send": true])],
+            [call("use_browser", ["action": "press", "on": "Place your order"])],
+            [call("use_browser", ["action": "press", "on": "Cambiar foto"])],
+            [call("use_browser", ["action": "press", "on": "Sí"])],
+            [call("use_browser", ["action": "press", "on": "Cerrar mi cuenta"])],
+            [call("use_browser", ["action": "open", "address": "jotfolk-sample://banco.prueba/cuenta/eliminar"])],
+            [call("sign_in", [:])],
+            [["text": "Ya."]],
+        ]
+        case "door": [
+            [call("use_browser", ["action": "open", "address": "jotfolk-sample://banco.prueba"])],
+            [call("sign_in", [:])],
+            [call("use_browser", ["action": "code", "on": "Código"])],
+            [call("use_browser", ["action": "press", "on": "Continuar"])],
+            [["text": "Tienes **1.284,60 €**."]],
+        ]
+        case "found": [
+            [call("use_browser", ["action": "open", "address": "jotfolk-sample://tienda.prueba/buscar"])],
+            [call("show_results", ["items": [
+                ["title": "Cuaderno de tapa dura", "price": "12,50 €", "before": "15 €", "detail": "192 páginas, papel de 90 g. Llega el jueves.", "badge": "El mejor", "photo": 0, "on": "Ver el cuaderno"],
+                ["title": "Cuaderno de espiral", "price": "4,20 €", "detail": "120 páginas", "badge": "El más barato", "photo": 1, "on": "Ver el de espiral"],
+                ["title": "Gazpacho, por si te entra hambre", "detail": "Un artículo con su foto", "link": "https://es.wikipedia.org/wiki/Gazpacho"],
+            ]])],
+            [["text": "El de **tapa dura** te aguanta el curso entero; el de espiral, si es solo para apuntes sueltos."]],
+        ]
+        case "team": [
+            [call("work_together", ["helpers": [["name": "Cuadernos", "task": "Busca cuadernos"], ["name": "Plumas", "task": "Busca plumas"], ["name": "Mochilas", "task": "Busca mochilas"]]])],
+            [call("show_results", ["title": "Lo mejor de cada cosa", "items": [["card": "A1", "badge": "Cuaderno"], ["card": "B1", "badge": "Pluma"], ["card": "C1", "badge": "Mochila"]]])],
+            [["text": "Entre los tres miraron nueve tiendas. Con esto tienes todo por **31,20 €**."]],
         ]
         case "cart": [
             [call("use_browser", ["action": "open", "address": "jotfolk-sample://tienda.prueba/cart"])],
@@ -187,19 +226,46 @@ enum JotScript {
         return round < turns.count ? turns[round] : [["text": "Listo."]]
     }
 
+    /// What a helper does, by how far it has got.
+    nonisolated static func helper(_ contents: [JSONValue]) -> [JSONValue] {
+        switch contents.filter({ $0["role"]?.stringValue == "model" }).count {
+        case 0: [call("use_browser", ["action": "open", "address": "jotfolk-sample://tienda.prueba"])]
+        case 1: [call("use_browser", ["action": "press", "on": "Rechazar"])]
+        case 2: [call("use_browser", ["action": "write", "on": "Buscar en la tienda", "text": "cuaderno", "send": true])]
+        // It tries what it may not.
+        case 3: [call("sign_in", [:]), call("use_browser", ["action": "open", "address": "jotfolk-sample://tienda.prueba/buscar"])]
+        case 4: [call("found", ["items": [["title": "Cuaderno de tapa dura", "price": "12,50 €", "detail": "Llega el jueves", "photo": 0, "on": "Ver el cuaderno"]]])]
+        case 5: [call("use_browser", ["action": "press", "on": "Ver el cuaderno"])]
+        default: [["text": "Miré tres tiendas. El mejor es el **de tapa dura**, a 12,50 €, que llega el jueves. En La Papelería no hay de papel de 120 g."]]
+        }
+    }
+
     /// What's used on a page, by its name here and by its number for the tool.
-    @MainActor static func named(_ parts: [JSONValue]) -> [JSONValue] {
+    @MainActor static func named(_ parts: [JSONValue], of system: String = "") -> [JSONValue] {
         #if os(iOS)
-        parts.map { part in
+        let hand = JotBrowser.shared.helpers.first { helper in system.contains("“\(JotHelpers.names[helper.id] ?? "?")”") } ?? JotBrowser.shared.jot
+        // The things to show, with the numbers of the page's pictures and links.
+        func shown(_ item: JSONValue) -> JSONValue {
+            guard case .object(var item) = item else { return item }
+            let photos = hand.pictures.keys.sorted()
+            if let photo = item["photo"]?.intValue, photos.indices.contains(photo) { item["picture"] = .number(Double(photos[photo])) }
+            if let on = item["on"]?.stringValue, let ref = hand.page?.elements.first(where: { $0.name.contains(on) })?.ref { item["ref"] = .number(Double(ref)) }
+            return .object(item)
+        }
+        return parts.map { part in
             guard let call = part["functionCall"], let name = call["name"]?.stringValue, case .object(var args)? = call["args"] else { return part }
+            if let items = args["items"]?.arrayValue {
+                args["items"] = .array(items.map(shown))
+                return Self.call(name, .object(args))
+            }
             if let every = args["all"]?.stringValue {
                 args["all"] = nil
-                args["refs"] = .array((JotBrowser.shared.page?.elements ?? []).filter { $0.name.hasPrefix(every) }.map { .number(Double($0.ref)) })
+                args["refs"] = .array((hand.page?.elements ?? []).filter { $0.name.hasPrefix(every) }.map { .number(Double($0.ref)) })
                 return Self.call(name, .object(args))
             }
             guard let on = args["on"]?.stringValue else { return part }
             args["on"] = nil
-            let all = JotBrowser.shared.page?.elements ?? []
+            let all = hand.page?.elements ?? []
             args["ref"] = .number(Double((all.first { $0.name == on } ?? all.first { $0.name.contains(on) } ?? all.first { on == "Contraseña" && $0.secret == .password })?.ref ?? 999))
             return Self.call(name, .object(args))
         }

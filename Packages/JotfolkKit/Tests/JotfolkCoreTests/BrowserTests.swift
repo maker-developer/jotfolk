@@ -63,6 +63,9 @@ struct BrowserTests {
         let contact = BrowserElement.Form(fields: 3), search = BrowserElement.Form(fields: 1, isSearch: true)
         #expect(BrowserRules.need(.press, on: button("OK", sends: true, form: contact)) == .each)
         #expect(BrowserRules.need(.press, on: button("Ir", sends: true, form: search)) == .site)
+        // One box and Return is how a message or a comment goes.
+        #expect(BrowserRules.need(.write(sends: true), on: BrowserElement(ref: 2, role: .field, name: "Escribe un mensaje")) == .each)
+        #expect(BrowserRules.need(.write(sends: true), on: BrowserElement(ref: 2, role: .field, name: "Comentario", type: "text", form: .init(fields: 1))) == .each)
         let field = BrowserElement(ref: 2, role: .field, name: "Mensaje", type: "text", form: contact)
         #expect(BrowserRules.need(.write(sends: true), on: field) == .each)
         #expect(BrowserRules.need(.write(sends: true), on: BrowserElement(ref: 2, role: .field, name: "Buscar", type: "search", form: search)) == .site)
@@ -158,6 +161,36 @@ struct BrowserTests {
         #expect(BrowserRules.need(.choose, on: BrowserElement(ref: 1, role: .check, name: "He leído y acepto los términos")) == .each)
     }
 
+    @Test func nothingGoesRoundTheAsking() {
+        // Called "choose", a button is still a button.
+        #expect(BrowserRules.need(.choose, on: button("Comprar ahora")) == .each)
+        #expect(BrowserRules.need(.choose, on: button("Eliminar mi cuenta")) == .each)
+        // What ends something isn't "close" or "cancel" alone.
+        for name in ["Cerrar mi cuenta", "Close my account", "Cancelar vuelo", "Cancel flight", "Cancelar Premium", "Terminate account", "Cambiar a Premium"] { #expect(BrowserRules.need(.press, on: button(name)) == .each, "\(name)") }
+        for name in ["Cerrar", "Close", "Cancelar", "Cerrar ventana"] { #expect(BrowserRules.need(.press, on: button(name)) == .site, "\(name)") }
+        // A button drawn as a link.
+        let till = URL(string: "https://shop.example/checkout"), link = { BrowserElement(ref: 1, role: .link, name: $0, link: "https://shop.example/x") }
+        for name in ["Place your order", "Realizar el pago", "Confirm and pay $45.00", "Complete purchase"] {
+            #expect(BrowserRules.need(.press, on: link(name), page: till) == .each, "\(name)")
+            #expect(BrowserRules.need(.press, on: link(name)) == .each, "\(name)")
+        }
+        #expect(BrowserRules.need(.press, on: link("Ayuda"), page: till) == .nothing)
+    }
+
+    @Test func aPasswordOnlyLetsIn() {
+        let door = URL(string: "https://a.co/login")
+        for name in ["Entrar", "Iniciar sesión", "Sign in", "Continue", "Acceder a mi cuenta", "", "→"] { #expect(BrowserRules.letsIn(name, page: door), "\(name)") }
+        for name in ["Eliminar cuenta permanentemente", "Delete account", "Pagar 20 €", "Confirmar pago", "Transferir"] { #expect(!BrowserRules.letsIn(name, page: door), "\(name)") }
+        for page in ["https://a.co/settings/delete", "https://a.co/checkout", "https://a.co/cuenta/eliminar"] { #expect(!BrowserRules.letsIn("Continuar", page: URL(string: page)), "\(page)") }
+    }
+
+    @Test func graveQuestionsAreThePersons() {
+        for words in ["Se cobrarán 99 € en tu tarjeta 4242", "¿Eliminar todas las conversaciones para siempre?", "Vas a publicar esto", "Your account will be closed"] { #expect(BrowserRules.isGrave(words), "\(words)") }
+        for words in ["¿Eliminar este producto?", "¿Salir sin guardar?", ""] { #expect(!BrowserRules.isGrave(words), "\(words)") }
+        #expect(BrowserRules.assents("Sí, cambiar") && !BrowserRules.assents("Situación"))
+        #expect(BrowserRules.isLight("cuaderno tapa dura") && !BrowserRules.isLight("482913") && !BrowserRules.isLight("ana@correo.es"))
+    }
+
     @Test func areYouSure() {
         #expect(BrowserRules.settles("¿Seguro que quieres eliminar este producto?", "delete"))
         #expect(BrowserRules.settles("Delete this message?", "delete"))
@@ -165,6 +198,15 @@ struct BrowserTests {
         #expect(BrowserRules.confirms("Sí") && BrowserRules.confirms("Confirmar") && !BrowserRules.confirms("Sí, pagar"))
         let page = BrowserPage(url: "https://a.co", title: "", items: [.heading("¿Eliminar?"), .element(button("Confirmar")), .text("(Behind that:)"), .text("Pagar todo")], isCovered: true)
         #expect(page.cover == "¿Eliminar?")
+    }
+
+    @Test func aLongPageInLittle() {
+        let page = BrowserPage(url: "https://a.co", title: "", items: (0..<60).map { .text("Línea \($0)") } + [.text("Precio: 12 €"), .text("Llega el jueves")])
+        let found = page.lines(about: "¿cuánto es el PRECIO?")
+        #expect(found.contains("Precio: 12 €") && found.contains("Llega el jueves") && found.count < 6)
+        var link = BrowserElement(ref: 4, role: .link, name: "Cuaderno")
+        link.picture = 9
+        #expect(BrowserPage(url: "", title: "", items: [.element(link)]).lines() == ["[4] link: Cuaderno (picture 9)"])
     }
 
     @Test func namesAreReadAsTheyreMeant() {
@@ -194,5 +236,9 @@ struct BrowserTests {
         #expect(!"\(last)".contains("uno") && "\(last)".contains("dos") && "\(last)".contains("tres") && "\(last)".contains("mía"))
         let none = ConversationBrief.forgetViews(history, of: ["use_browser"], keeping: 0)
         #expect(!"\(none)".contains("tres") && "\(none)".contains("mía") && none.count == 4)
+        // Nor a code in a title, an alert or an address.
+        let mail: JSONValue = ["role": "user", "parts": [["functionResponse": ["name": "use_browser", "response": ["site": "a.com", "title": "482913 es tu código", "page_alert": "482913", "address": "https://a.com/r?t=482913", "tabs": ["1. a.com: 482913"], "note": "ok"]]]]]
+        let kept = "\(ConversationBrief.forgetViews([mail], of: ["use_browser"], keeping: 0))"
+        #expect(!kept.contains("482913") && kept.contains("a.com") && kept.contains("ok"))
     }
 }

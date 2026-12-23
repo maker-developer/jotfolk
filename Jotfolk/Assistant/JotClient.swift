@@ -41,7 +41,7 @@ nonisolated struct JotClient: Sendable {
                         if let last = contents.last, let data = try? last.data() { print("SCRIPT \(String(decoding: data, as: UTF8.self).prefix(900))") }
                         try await Task.sleep(for: .milliseconds(900))
                         // The brief of an old thread isn't one of the script's turns.
-                        for part in tools.arrayValue?.isEmpty == true ? [["text": "Hablaron de un curso de fotografía."]] : await JotScript.named(JotScript.next()) {
+                        for part in system.contains("a helper of Jot") ? await JotScript.named(JotScript.helper(contents), of: system) : tools.arrayValue?.isEmpty == true ? [["text": "Hablaron de un curso de fotografía."]] : await JotScript.named(JotScript.next()) {
                             // Words come a few at a time, as they do.
                             for piece in part["text"]?.stringValue?.split(separator: " ", omittingEmptySubsequences: false).map({ JSONValue.object(["text": .string($0 + " ")]) }) ?? [part] {
                                 continuation.yield(piece)

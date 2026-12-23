@@ -8,7 +8,10 @@ enum BrowserScript {
     (() => {
       if (globalThis.jot) return;
       const seen = new Map(), known = new WeakMap(), secrets = new WeakSet(), once = new WeakSet();
-      const clip = (text, length = 140) => { const one = (text || '').replace(/\s+/g, ' ').trim(); return one.length > length ? one.slice(0, length - 1) + '…' : one; };
+      // Cut between letters and never inside one: half an emoji would spoil the whole answer.
+      const whole = (text) => (text && text.toWellFormed ? text.toWellFormed() : text || '');
+      const cut = (text, length) => (text.length > length ? text.slice(0, length).replace(/[\uD800-\uDBFF]$/, '') : text);
+      const clip = (text, length = 140) => { const one = whole(text).replace(/\s+/g, ' ').trim(); return one.length > length ? cut(one, length - 1) + '…' : one; };
       const host = () => location.hostname.toLowerCase().replace(/^www\./, '');
       const box = (el) => el.getBoundingClientRect();
       // What isn't seen isn't told: a page can hide words for an AI that a person never reads.
@@ -51,7 +54,12 @@ enum BrowserScript {
         }
         if (el.isContentEditable && !el.parentElement?.isContentEditable) return 'field';
         if (['checkbox', 'radio', 'switch', 'menuitemcheckbox', 'menuitemradio'].includes(said)) return 'check';
-        if (tag === 'A' && el.hasAttribute('href')) return 'link';
+        // One that goes nowhere, or that says it's a button, does something.
+        if (tag === 'A' && el.hasAttribute('href')) {
+          const to = el.getAttribute('href').trim();
+          if (said === 'button' || el.hasAttribute('onclick') || to === '' || to === '#' || /^javascript:/i.test(to)) return 'button';
+          return 'link';
+        }
         if (tag === 'BUTTON' || tag === 'SUMMARY' || ['button', 'tab', 'menuitem', 'option', 'link'].includes(said)) return 'button';
         if (el.hasAttribute('onclick') && el.innerText && el.innerText.length < 120) return 'button';
         return null;
@@ -62,29 +70,69 @@ enum BrowserScript {
         if (!form) return null;
         const fields = [...form.querySelectorAll('input, textarea')].filter((f) => writes(f) && visible(f));
         const one = fields.length === 1 && fields[0].tagName === 'INPUT';
+        // Flights, rooms, filters: several fields to look for something, as its button says.
+        const goes = [...form.querySelectorAll('button, input[type=submit]')].filter((b) => b.type === 'submit' && visible(b)).map((b) => (b.innerText || b.value || b.getAttribute('aria-label') || '').trim());
+        const finds = goes.length === 1 && /^(buscar|search|find|filtrar|filter|ver resultados|mostrar|show|consultar)/i.test(goes[0]) && !form.querySelector('input[type=password], textarea');
         return {
           hasPassword: !!form.querySelector('input[type=password]'),
           hasCard: !!form.querySelector('[autocomplete*="cc-"], [name*="card" i][name*="num" i], iframe[src*="stripe"], iframe[name*="card" i]'),
           fields: fields.length,
-          isSearch: form.getAttribute('role') === 'search' || (one && (fields[0].type === 'search' || /^(q|s|query|search|buscar?|k|keyword)$/i.test(fields[0].name || '')))
+          isSearch: form.getAttribute('role') === 'search' || finds || (one && (fields[0].type === 'search' || /^(q|s|query|search|buscar?|k|keyword)$/i.test(fields[0].name || '')))
         };
       };
       // One that has ever been a password's stays so, though the page shows it now in letters.
       const isSecret = (el) => { if (el.type === 'password') once.add(el); return secrets.has(el) || once.has(el); };
+      // A card's or a code's, whatever it's called and though the page doesn't say so.
+      const luhn = (text) => { const d = text.replace(/[\s-]/g, ''); if (!/^\d{13,19}$/.test(d)) return false; let sum = 0; [...d].reverse().forEach((c, i) => { let n = +c; if (i % 2) { n *= 2; if (n > 9) n -= 9; } sum += n; }); return sum % 10 === 0; };
+      const purposeOf = (el) => {
+        const own = (el.getAttribute('autocomplete') || '').toLowerCase();
+        if (!['INPUT', 'SELECT'].includes(el.tagName) || own.includes('cc-') || own.includes('one-time') || own.includes('password')) return own;
+        const said = [el.name, el.id, el.placeholder, name(el)].join(' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (luhn(el.value || '') || /card.?(num|no\b|holder)|\b(cc|card|carte|cartao|tarjeta).{0,14}(num|cred|deb)|(num|nº|no\.?).{0,14}(card|carte|cartao|tarjeta)|credit.?card|tarjeta|\bcvv|\bcvc|\bcsc\b|\biban\b/.test(said)) return 'cc-number';
+        if (!/postal|zip|promo|descuento|discount|coupon|cupon|pais|country|area|referr|regalo|gift/.test(said) && /\botp\b|\b2fa\b|one.?time|verif|\bcodigo\b|\bcode\b|passcode|\btoken\b|\bpin\b/.test(said)) return 'one-time-code';
+        return own;
+      };
+      // What the person writes on the page is theirs: only what was there or was written for them is told.
+      const mine = new WeakMap();
+      const valueOf = (el) => {
+        const now = el.isContentEditable ? el.innerText : el.value;
+        if (!now || !now.trim()) return '';
+        return mine.get(el) === now || (!el.isContentEditable && now === el.defaultValue) ? clip(now, 200) : '(filled in)';
+      };
+      // The row a button is in, to tell one "Delete" from the next.
+      const near = (el) => {
+        const own = el.textContent.trim().length;
+        for (let up = el.parentElement, n = 0; up && up !== document.body && n < 6; up = up.parentElement, n++) { const text = up.textContent.replace(/\s+/g, ' ').trim(); if (text.length > own + 6) return text.length < 1200 ? clip(up.innerText, 90) : null; }
+        return null;
+      };
       const describe = (el) => {
         const kind = role(el), type = isSecret(el) ? 'password' : (el.type || '').toLowerCase();
         let ref = known.get(el);
         if (!ref) { ref = ++jot.next; known.set(el, ref); seen.set(ref, new WeakRef(el)); }
         const said = name(el), secret = isSecret(el);
         return {
-          ref, role: kind, name: said, type: kind === 'field' ? type : '', purpose: (el.getAttribute('autocomplete') || '').toLowerCase(),
+          ref, role: kind, name: said, type: kind === 'field' ? type : '', purpose: ['field', 'choice'].includes(kind) ? purposeOf(el) : '',
           link: kind === 'link' ? el.href : '',
           sends: (el.tagName === 'BUTTON' && el.type === 'submit' && !!el.form) || (el.tagName === 'INPUT' && ['submit', 'image'].includes(el.type)),
           form: ['button', 'field'].includes(kind) ? formOf(el) : null,
-          value: kind === 'choice' ? clip(el.selectedOptions?.[0]?.text) : kind === 'field' && !secret ? clip(el.isContentEditable ? el.innerText : el.value, 200) : '',
+          value: kind === 'choice' ? clip(el.selectedOptions?.[0]?.text) : kind === 'field' && !secret ? valueOf(el) : '',
+          near: kind === 'button' ? near(el) : null,
           options: kind === 'choice' ? [...el.options].slice(0, 60).map((o) => clip(o.text, 60)) : [],
+          picture: ['link', 'button'].includes(kind) ? picture(el) : null,
           isOn: (el.tagName === 'LABEL' ? el.control : el).checked === true || el.getAttribute('aria-checked') === 'true'
         };
+      };
+      // A picture worth showing, by a number: its address stays with the app.
+      const drawn = new WeakMap();
+      const picture = (el) => {
+        const img = el.tagName === 'IMG' ? el : el.querySelector('img');
+        if (!img || box(img).width < 60 || box(img).height < 40) return null;
+        const src = img.currentSrc || img.src || '';
+        if (!src.startsWith('https://') && !src.startsWith('jotfolk-sample://')) return null;
+        let n = drawn.get(img);
+        if (!n) { n = ++jot.nextPicture; drawn.set(img, n); }
+        jot.pictures[n] = src;
+        return n;
       };
       const find = (ref) => { const el = seen.get(ref)?.deref(); return el && el.isConnected ? el : null; };
       const skipped = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'META', 'LINK', 'CANVAS', 'VIDEO', 'AUDIO', 'OBJECT']);
@@ -112,7 +160,7 @@ enum BrowserScript {
           if (/^H[1-6]$/.test(node.tagName)) { flush(); const text = clip(node.innerText, 200), only = node.querySelectorAll('a[href]');
             if (text && only.length === 1 && visible(only[0]) && clip(only[0].innerText, 200) === text) { items.push({ heading: within(only[0]) }); flush(); return; }
             if (text) items.push({ heading: text }); node.querySelectorAll('a[href], button').forEach((el) => { if (visible(el) && role(el)) items.push({ element: describe(el) }); }); return; }
-          if (node.tagName === 'IMG') { if (node.alt && box(node).width > 60) words += ` (picture: ${clip(node.alt, 100)}) `; return; }
+          if (node.tagName === 'IMG') { const n = picture(node); if (n) words += ` (picture ${n}${node.alt ? ': ' + clip(node.alt, 80) : ''}) `; return; }
           if (node.tagName === 'BR') { flush(); return; }
           const isBlock = block.has(getComputedStyle(node).display);
           if (isBlock) flush();
@@ -168,11 +216,15 @@ enum BrowserScript {
 
       const jot = globalThis.jot = {
         next: 0,
-        read(start) {
+        nextPicture: 0,
+        pictures: {},
+        read(start, startPicture) {
           jot.next = Math.max(jot.next, start);
+          jot.nextPicture = Math.max(jot.nextPicture, startPicture || 0);
+          jot.pictures = {};
           const over = cover(), items = over ? [...read(over), { text: '(Behind that:)' }] : [];
           items.push(...read(document.body || document.documentElement, over));
-          return { url: location.href, title: clip(document.title, 200), items, isCovered: !!over, next: jot.next };
+          return { url: location.href, title: clip(document.title, 200), items, isCovered: !!over, next: jot.next, pictures: Object.entries(jot.pictures).map(([n, url]) => ({ n: Number(n), url })), nextPicture: jot.nextPicture };
         },
         look(ref) {
           const el = find(ref);
@@ -181,18 +233,65 @@ enum BrowserScript {
           const r = box(el);
           return { site: host(), element: describe(el), disabled: el.disabled === true || el.getAttribute('aria-disabled') === 'true', x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height };
         },
+        // What the dialog over the page says, now, without its buttons.
+        over() {
+          const el = cover();
+          if (!el) return '';
+          const copy = el.cloneNode(true);
+          copy.querySelectorAll('button, a, input, select, textarea, [role=button], script, style').forEach((b) => b.remove());
+          return clip(copy.textContent, 600);
+        },
         press(ref) { const el = find(ref); if (!el) return false; push(el); return true; },
         write(ref, text, sends) {
           const el = find(ref);
           if (!el || isSecret(el)) return false;
           setValue(el, text);
+          mine.set(el, el.isContentEditable ? el.innerText : el.value);
           if (sends) enter(el);
           return true;
+        },
+        // A code the person wrote in the app, for this field of this very site.
+        fill(site, ref, text) {
+          const el = find(ref);
+          if (!el || host() !== site || !staysHere(el)) return false;
+          secrets.add(el);
+          // Six boxes of one letter each: they go on by themselves.
+          const boxes = el.maxLength === 1 && el.form ? [...el.form.querySelectorAll('input')].filter((f) => f.maxLength === 1 && visible(f)) : [];
+          if (boxes.length > 1) [...text].slice(0, boxes.length).forEach((letter, i) => { secrets.add(boxes[i]); setValue(boxes[i], letter); }); else setValue(el, text);
+          return true;
+        },
+        // The best picture the site has of itself.
+        icon() {
+          const all = [...document.querySelectorAll('link[rel~="apple-touch-icon"], link[rel="apple-touch-icon-precomposed"], link[rel~="icon"]')]
+            .map((l) => ({ href: l.href, size: parseInt(l.sizes?.value) || (l.rel.includes('apple') ? 180 : 16) })).filter((l) => l.href.startsWith('https://') && !l.href.endsWith('.svg'));
+          all.sort((a, b) => b.size - a.size);
+          return all[0]?.href || (location.protocol === 'https:' ? location.origin + '/favicon.ico' : null);
+        },
+        // What there is to read, without the rest of the page.
+        article() {
+          const long = (el) => [...el.querySelectorAll('p')].filter(visible).reduce((sum, p) => sum + p.innerText.length, 0);
+          let root = [...document.querySelectorAll('article, main, [role=main]')].filter(visible).sort((a, b) => long(b) - long(a))[0];
+          if (!root || long(root) < 400) root = document.body;
+          const blocks = [], told = new Set();
+          for (const el of root.querySelectorAll('h1, h2, h3, h4, p, li, blockquote, pre, img, figcaption')) {
+            if (blocks.length > 400) break;
+            if (!visible(el) || el.closest('nav, footer, aside, header nav, [aria-hidden=true], form, button')) continue;
+            if (el.tagName === 'IMG') { const src = el.currentSrc || el.src; if (box(el).width > 200 && src.startsWith('https://') && !told.has(src)) { told.add(src); blocks.push({ kind: 'image', text: clip(el.alt, 160), link: src }); } continue; }
+            if (el.tagName !== 'LI' && el.closest('li, blockquote') && el.closest('li, blockquote') !== el) continue;
+            const text = el.tagName === 'PRE' ? cut(whole(el.innerText), 4000) : clip(el.innerText.replace(/\[(\d{1,3}|editar|edit)\]/g, ''), 4000);
+            if (text.length < 2 || told.has(text)) continue;
+            told.add(text);
+            blocks.push({ kind: { H1: 'heading1', H2: 'heading2', H3: 'heading3', H4: 'heading3', LI: 'bulleted', BLOCKQUOTE: 'quote', PRE: 'code' }[el.tagName] || 'paragraph', text, link: null });
+          }
+          const meta = (name) => document.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.content || '';
+          // Its own title, without the name of the site that the tab puts after.
+          const own = clip((root.querySelector('h1') || document.querySelector('h1'))?.innerText, 200), said = clip(meta('og:title') || document.title, 200);
+          return { title: own && said.includes(own) ? own : said, site: meta('og:site_name'), author: clip(meta('author'), 80), image: meta('og:image'), blocks };
         },
         choose(ref, option) {
           const el = find(ref);
           if (!el) return false;
-          if (el.tagName !== 'SELECT') { push(el); return true; }
+          if (el.tagName !== 'SELECT') { if (role(el) !== 'check') return false; push(el); return true; }
           const want = option.trim().toLowerCase();
           const found = [...el.options].find((o) => o.text.trim().toLowerCase() === want) || [...el.options].find((o) => o.text.toLowerCase().includes(want) || o.value.toLowerCase() === want);
           if (!found) return false;
@@ -203,8 +302,8 @@ enum BrowserScript {
         },
         scroll(far) { const before = scrollY; scrollBy({ top: innerHeight * 0.85 * far, behavior: 'instant' }); return scrollY !== before; },
         door() {
-          const password = passwordField(), user = userField(password[0]);
-          return { site: host(), password: password.length, user: !!user, isNew: password.length > 1 || password.some((f) => /new-password/i.test(f.autocomplete)), staysHere: staysHere(password[0] || user || {}) };
+          const password = passwordField(), user = userField(password[0]), last = password[0] || user, button = last ? sender(last) : null, said = button ? name(button) : '';
+          return { site: host(), button: said, password: password.length, user: !!user, isNew: password.length > 1 || password.some((f) => /new-password/i.test(f.autocomplete)), staysHere: staysHere(password[0] || user || {}) };
         },
         // What the vault gives goes in only if the page is still the site it was for.
         enter(site, user, secret) {

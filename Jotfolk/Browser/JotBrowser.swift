@@ -7,9 +7,9 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// The browser inside Jotfolk, for the person and for Jot: one page at a time, on the open web only,
-/// with the cookies of each Jotfolk account apart. It lives over the whole app, whole or as a small
-/// window, and goes on while the person does something else in the app.
+/// The browser inside Jotfolk, for the person, for Jot and for its helpers: pages side by side, on the
+/// open web only, with the cookies of each Jotfolk account apart. It lives over the whole app, whole or
+/// as a small window, and goes on while the person does something else in the app.
 @MainActor
 @Observable
 final class JotBrowser: NSObject {
@@ -18,25 +18,29 @@ final class JotBrowser: NSObject {
     enum Size { case closed, small, whole }
 
     private(set) var size = Size.closed
-    /// The page, and the windows it opened, the one in front last.
-    private(set) var windows: [WKWebView] = []
-    private(set) var url: URL?
-    private(set) var title = ""
-    private(set) var isLoading = false
-    private(set) var progress = 0.0
-    private(set) var canGoBack = false
-    /// What went wrong opening the last address, to say it on the page's place.
-    private(set) var problem: String?
-    /// What Jot is on there, for as long as its answer lasts.
-    private(set) var line: String?
-    /// Its hands are on the page right now: what happens on it is Jot's doing and not the person's.
-    @ObservationIgnored private(set) var isActing = false
-    /// The person came to this page themselves, so Jot looks at it only if it's asked to.
-    @ObservationIgnored private(set) var isPersons = false
+    private(set) var tabs: [BrowserTab] = []
+    /// The one in front; none, where one starts from.
+    private(set) var front: BrowserTab?
     /// The person signed in by hand: whether to keep it.
     private(set) var offer: Offer?
     /// The page's own question (alert, confirm), waiting.
     var dialog: Dialog?
+    /// Something that has been downloaded, to see it and take it where they want.
+    var file: URL?
+    /// Said for a moment over the page.
+    var toast: String?
+    /// What's being read without the rest of its page.
+    var reading: BrowserArticle?
+    /// All the tabs are being seen.
+    var showsTabs = false
+    /// The window of the app it's open in: on an iPad with several, a page can only be in one.
+    weak var window: AppModel?
+    /// Where the small window goes while Jot's thread is in front: a place by its field, and not
+    /// over the words.
+    var dock: CGRect?
+    /// Jot's hands on the web.
+    @ObservationIgnored private(set) lazy var jot = BrowserHand(id: AgentStage.jot, isApart: false, browser: self)
+    private(set) var helpers: [BrowserHand] = []
 
     struct Offer: Equatable {
         let site: String
@@ -53,69 +57,66 @@ final class JotBrowser: NSObject {
         let answer: (Bool) -> Void
     }
 
+    /// What the person has written in the app's own card for a page: it goes from here to it, once.
+    struct Typed {
+        let site: String
+        var user = ""
+        let secret: String
+        var keeps = false
+    }
+
+    @ObservationIgnored var typed: Typed?
+    /// They'd rather sign in on the page than in the app's card.
+    var signsOnPage = false
     @ObservationIgnored private var store: WKWebsiteDataStore?
     @ObservationIgnored private var defaults: UserDefaults?
-    @ObservationIgnored private var watching: [NSKeyValueObservation] = []
-    /// The page as Jot last read it.
-    @ObservationIgnored private(set) var page: BrowserPage?
-    @ObservationIgnored private var nextRef = 0
-    /// Sites where Jot may press and write, for as long as the browser is open.
-    @ObservationIgnored private var allowedNow: Set<String> = []
-    /// Sites it has read since the browser was opened.
-    @ObservationIgnored private(set) var seen: Set<String> = []
-    /// Sites it was let use before it read others: it's asked again before writing there, since what
-    /// it read could go out with it.
-    @ObservationIgnored private var doubted: Set<String> = []
-    /// What one yes was given for, for the whole of a request: "amazon.com|delete".
-    @ObservationIgnored private var settled: Set<String> = []
-    /// The kind of thing being done now, and the last one done: "are you sure?" after it is answered.
-    @ObservationIgnored private var doing: String?
-    @ObservationIgnored private(set) var last: (site: String, kind: String)?
-    /// What the page said in alerts while Jot was on it.
-    @ObservationIgnored private var notices: [String] = []
-    /// Where the small window goes while Jot's thread is in front: a place by its field, and not
-    /// over the words.
-    var dock: CGRect?
     /// Made small by Jot itself, to be seen working in the notes.
     @ObservationIgnored private var isAside = false
     /// Logins a site didn't take: a new password for them is offered to be kept.
     @ObservationIgnored private var doubtful: Set<UUID> = []
-    @ObservationIgnored private var grants: [Grant] = []
-    /// What the vault wrote while it's been open: taken out of whatever a page says back.
+    /// What's been written in password fields while it's been open: taken out of whatever a page says.
     @ObservationIgnored private var secrets: Set<String> = []
     /// Who the person said they were on the first step of a sign in, until its password comes.
     @ObservationIgnored private var half: (site: String, user: String)?
-    /// Immersion of the page in front.
-    let immersion: WebImmersion = {
-        let immersion = WebImmersion()
-        immersion.foot = 60
-        return immersion
-    }()
-
-    /// A yes of the person's, for one act on one thing of one site.
-    struct Grant: Equatable {
-        var act: String
-        var site: String
-        var name: String
-    }
+    @ObservationIgnored private var shield: WKContentRuleList?
+    @ObservationIgnored private var saving: [ObjectIdentifier: URL] = [:]
 
     static let world = WKContentWorld.world(name: "jot")
     private static let sitesKey = "account.browserSites"
+    static let mostTabs = 14
 
-    var webView: WKWebView? { windows.last }
-    var site: String { BrowserAddress.site(url) }
+    // The page in front.
+    var webView: WKWebView? { front?.view }
+    var url: URL? { front?.url }
+    var title: String { front?.title ?? "" }
+    var site: String { front?.site ?? "" }
+    var isLoading: Bool { front?.isLoading ?? false }
+    var progress: Double { front?.progress ?? 0 }
+    var canGoBack: Bool { front.map { $0.canGoBack || $0.opener != nil } ?? false }
     var isSecure: Bool { url?.scheme == "https" }
+    /// What's being done on the page in front, by Jot or by the helper whose it is.
+    var line: String? { front.flatMap { hand(on: $0)?.line } }
+
+    /// The person's own and Jot's; the helpers' go apart.
+    var ownTabs: [BrowserTab] { tabs.filter { $0.worker == nil } }
+
+    func hand(on tab: BrowserTab) -> BrowserHand? { ([jot] + helpers).first { $0.tab === tab } }
+    func hand(of id: UUID) -> BrowserHand { id == AgentStage.jot ? jot : helpers.first { $0.id == id } ?? jot }
+    private func isActed(_ tab: BrowserTab?) -> Bool { tab.flatMap(hand(on:))?.isActing ?? false }
 
     // MARK: Whose it is
 
-    func use(userID: String?, defaults: UserDefaults?) {
+    func use(userID: String?, defaults: UserDefaults?, folder: URL?) {
         close()
+        for helper in helpers { dismiss(helper.id) }
         self.defaults = defaults
         Vault.shared.use(userID: userID)
+        BrowserLibrary.shared.use(folder: folder, defaults: defaults)
         store = userID.flatMap(UUID.init(uuidString:)).map { WKWebsiteDataStore(forIdentifier: $0) }
         #if DEBUG
         if AccountSpaces.shared.isScreenshotSpace || ProcessInfo.processInfo.arguments.contains("-screenshots") { store = .nonPersistent() }
         #endif
+        if userID != nil { Task { shield = await BrowserShield.rules() } }
     }
 
     /// What the browser kept of an account that's deleted.
@@ -140,55 +141,13 @@ final class JotBrowser: NSObject {
         set { withMutation(keyPath: \.trusted) { defaults?.set(newValue.sorted(), forKey: Self.sitesKey) } }
     }
 
-    /// Whether Jot has to ask before it even looks at the page in front.
-    func isPrivate(asked: String) -> Bool { isPersons && !isAllowed(site) && !BrowserRules.names(site, in: asked) }
-
-    func isAllowed(_ site: String) -> Bool { !site.isEmpty && (allowedNow.contains(site) || trusted.contains(site)) }
-
-    func allow(_ site: String, always: Bool) {
-        guard !site.isEmpty else { return }
-        allowedNow.insert(site)
-        doubted.remove(site)
-        if always, !trusted.contains(site) { trusted.append(site) }
-    }
-
-    /// Whether it has read other sites since it was let write on this one.
-    func isDoubted(_ site: String) -> Bool { doubted.contains(site) && !trusted.contains(site) }
-
-    /// One yes for all of a kind on a site, until the request is over.
-    func settle(_ kind: String, on site: String) { settled.insert(site + "|" + kind) }
-    func isSettled(_ kind: String, on site: String) -> Bool { settled.contains(site + "|" + kind) }
-
-    /// The person asks for something else: what was said yes to for the last one is over.
-    func newRequest() {
-        settled = []
-        grants = []
-        last = nil
-        notices = []
-    }
-
-    /// What it's about to do there, for what the page asks back.
-    func start(_ kind: String?) { doing = kind }
-    func did(_ kind: String?, on site: String) { last = kind.map { (site, $0) } }
-    func takeNotices() -> [String] {
-        defer { notices = [] }
-        return notices
-    }
-
-    func grant(_ grant: Grant) { grants = [grant] }
-
-    /// Whether the person said yes to exactly this. It's good once.
-    func spend(_ grant: Grant) -> Bool {
-        defer { grants = [] }
-        return grants.contains(grant)
-    }
-
     // MARK: On screen
 
     func show(_ size: Size) {
         isAside = false
         guard self.size != size else { return }
         if size == .closed { close() } else { self.size = size }
+        if size == .small { Task { await front?.takePicture() } }
     }
 
     /// Leaves the notes to be seen while Jot works in them; it comes back when it goes on here.
@@ -198,89 +157,170 @@ final class JotBrowser: NSObject {
         isAside = true
     }
 
-    /// The person's own: opens it on an address, or where it was.
-    func open(_ address: URL? = nil) {
-        if windows.isEmpty { add(make()) }
-        size = .whole
-        isAside = false
-        isPersons = true
-        if let address { go(to: address) }
-    }
-
-    func close() {
-        for window in windows {
-            window.stopLoading()
-            window.configuration.userContentController.removeAllScriptMessageHandlers()
-        }
-        dialog?.answer(false)
-        watching = []
-        windows = []
-        size = .closed
-        url = nil
-        title = ""
-        isLoading = false
-        problem = nil
-        line = nil
-        isActing = false
-        isPersons = false
-        half = nil
-        offer = nil
-        dialog = nil
-        page = nil
-        allowedNow = []
-        doubted = []
-        settled = []
-        doing = nil
-        last = nil
-        notices = []
-        seen = []
-        isAside = false
-        grants = []
-        secrets = []
-    }
-
-    func go(to address: URL) {
-        problem = nil
-        webView?.load(URLRequest(url: address, timeoutInterval: 30))
-    }
-
-    func goBack() {
-        if webView?.canGoBack == true { webView?.goBack() } else if windows.count > 1 { drop() }
-    }
-
-    func reload() {
-        problem = nil
-        if webView?.url == nil, let url { go(to: url) } else { webView?.reload() }
-    }
-
-    /// The person writes where to go.
-    func goByHand(to address: URL) {
-        isPersons = true
-        go(to: address)
-    }
-
-    /// Jot starts on something; what it says stays until its answer is over.
-    func begin(_ line: String) {
-        isActing = true
-        self.line = line
+    /// Jot goes on with the page: it's in front again if it was Jot who took it away.
+    func comeBack() {
         if isAside, size == .small { size = .whole }
         isAside = false
     }
 
-    func endAct() {
-        isActing = false
-        doing = nil
+    /// The person's own: opens it on an address, or where it was.
+    func open(_ address: URL? = nil, inNewTab: Bool = false) {
+        size = .whole
+        isAside = false
+        showsTabs = false
+        guard let address else { return }
+        if inNewTab || front == nil || front?.worker != nil { newTab() }
+        goByHand(to: address)
     }
 
-    /// Jot's answer is over, or waits for the person: the page is theirs.
-    func letGo() {
-        isActing = false
-        doing = nil
-        line = nil
+    /// Closes it all but what the helpers are on.
+    func close() {
+        dialog?.answer(false)
+        for tab in ownTabs { tab.stop() }
+        tabs.removeAll { $0.worker == nil }
+        front = nil
+        size = .closed
+        offer = nil
+        dialog = nil
+        typed = nil
+        reading = nil
+        showsTabs = false
+        half = nil
+        isAside = false
+        secrets = []
+        jot.reset()
     }
 
-    /// The person did their part on this page for Jot to go on with it.
-    func handBack() { isPersons = false }
+    // MARK: Tabs
+
+    /// An empty place to go from.
+    func newTab() {
+        Task { [front] in await front?.takePicture() }
+        front = nil
+        showsTabs = false
+    }
+
+    func select(_ tab: BrowserTab) {
+        showsTabs = false
+        guard front !== tab else { return }
+        Task { [front] in await front?.takePicture() }
+        front = tab
+        tab.immersion.settle()
+    }
+
+    /// The one beside, with a swipe on the bar.
+    func step(_ by: Int) {
+        let all = front?.worker == nil ? ownTabs : tabs
+        guard let front, let at = all.firstIndex(where: { $0 === front }), all.indices.contains(at + by) else { return }
+        select(all[at + by])
+    }
+
+    func close(_ tab: BrowserTab) {
+        let at = ownTabs.firstIndex { $0 === tab } ?? 0
+        tab.stop()
+        tabs.removeAll { $0 === tab }
+        if jot.tab === tab { jot.take(nil) }
+        guard front === tab else { return }
+        let left = ownTabs
+        front = tab.opener.flatMap { opener in left.first { $0 === opener } } ?? (left.isEmpty ? nil : left[min(at, left.count - 1)])
+        front?.immersion.settle()
+    }
+
+    /// A new page for Jot or a helper to work in, behind whatever the person is on.
+    func makeTab(for worker: UUID?) -> BrowserTab? {
+        guard worker != nil || makeRoom() else { return nil }
+        let tab = BrowserTab(view: make(worker: worker), worker: worker)
+        tabs.append(tab)
+        return tab
+    }
+
+    /// With as many as there can be, the oldest that nobody is on goes. The person's helpers don't count.
+    private func makeRoom() -> Bool {
+        guard ownTabs.count >= Self.mostTabs else { return true }
+        guard let old = ownTabs.first(where: { $0 !== front && hand(on: $0) == nil && !$0.isPersons }) ?? ownTabs.first(where: { $0 !== front && hand(on: $0) == nil }) else { return false }
+        close(old)
+        return true
+    }
+
+    /// Jot's page comes to the front, unless the person is on one of theirs.
+    func bring(_ tab: BrowserTab) {
+        if size == .closed { size = .whole }
+        if size == .whole, front?.isPersons == true, front !== tab { return }
+        select(tab)
+    }
+
+    /// The page Jot is on, before the person.
+    func showHand() {
+        size = .whole
+        isAside = false
+        if let tab = jot.tab { select(tab) }
+    }
+
+    // MARK: Helpers
+
+    func join(_ id: UUID) -> BrowserHand {
+        let hand = BrowserHand(id: id, isApart: true, browser: self)
+        helpers.append(hand)
+        return hand
+    }
+
+    /// It has finished: its hands go, and its page with them.
+    func dismiss(_ id: UUID) {
+        let wasSeen = front?.worker == id
+        helpers.removeAll { $0.id == id }
+        for tab in tabs where tab.worker == id { close(tab) }
+        if wasSeen, front == nil { size = .closed }
+    }
+
+    // MARK: Going
+
+    func goBack() {
+        guard let front else { return }
+        if front.view.canGoBack { front.view.goBack() } else if front.opener != nil { close(front) }
+    }
+
+    func goForward() { front?.view.goForward() }
+    func reload() { front?.reload() }
+
+    /// The person writes where to go.
+    func goByHand(to address: URL) {
+        if front == nil || front?.worker != nil {
+            // Never over a helper's page.
+            guard let new = makeTab(for: nil) else { return }
+            front = new
+        }
+        front?.isPersons = true
+        front?.go(to: address)
+    }
+
+    /// The page as a computer would get it, or back.
+    func toggleDesktop() {
+        guard let front else { return }
+        front.isDesktop.toggle()
+        front.reload()
+    }
+
+    var textSize: Double {
+        get { BrowserLibrary.shared.textSize(for: site) }
+        set {
+            BrowserLibrary.shared.setTextSize(newValue, for: site)
+            front?.view.pageZoom = newValue
+        }
+    }
+
+    func find() {
+        guard let view = front?.view else { return }
+        view.isFindInteractionEnabled = true
+        view.findInteraction?.presentFindNavigator(showingReplace: false)
+    }
+
+    /// What there is to read on the page, without the rest.
+    func article() async -> BrowserArticle? {
+        guard let front, let said = try? await front.view.callAsyncJavaScript("return JSON.stringify(jot.article())", contentWorld: Self.world) as? String,
+              var article = try? JSONDecoder().decode(BrowserArticle.self, from: Data(said.utf8)) else { return nil }
+        article.address = front.url?.absoluteString ?? ""
+        return article.blocks.isEmpty ? nil : article
+    }
 
     // MARK: Keeping a password
 
@@ -292,15 +332,60 @@ final class JotBrowser: NSObject {
 
     /// Writes a saved login where the person is, at their own touch.
     func signInByHand(_ login: SavedLogin) async throws {
-        _ = try await enter(login)
+        let hand = BrowserHand(id: UUID(), isApart: false, browser: self)
+        hand.take(front)
+        _ = try await enter(login, with: hand)
+    }
+
+    /// Writes a login of the vault's once the person has shown it's them.
+    func enter(_ login: SavedLogin, with hand: BrowserHand) async throws -> BrowserHand.Entered {
+        guard login.opens(hand.url) else { throw BrowserHand.Trouble(words: "That login is for another site.") }
+        let password: String
+        do { password = try await Vault.shared.open(login, because: String(localized: "Sign in to \(hand.site)")) } catch { throw BrowserHand.Trouble(words: (error as? LocalizedError)?.errorDescription ?? "It wasn't opened.") }
+        let outcome = try await hand.enter(user: login.username, password: password, fits: login.opens)
+        if outcome == .stillOutside { doubtful.insert(login.id) } else { doubtful.remove(login.id) }
+        return outcome
+    }
+
+    /// Writes what the person has just put in the app's card, for this site and no other.
+    func enterTyped(with hand: BrowserHand) async throws -> BrowserHand.Entered {
+        defer { typed = nil }
+        guard let typed, !typed.secret.isEmpty, typed.site == hand.site else { throw BrowserHand.Trouble(words: "The page went to another site, so nothing was written there.") }
+        let outcome = try await hand.enter(user: typed.user, password: typed.secret, fits: { BrowserAddress.site($0) == typed.site })
+        // Kept only once it has worked.
+        if typed.keeps, outcome == .inside { do { try Vault.shared.keep(username: typed.user, password: typed.secret, site: typed.site) } catch { toast = error.localizedDescription } }
+        return outcome
+    }
+
+    func keepSecret(_ secret: String) { secrets.insert(secret) }
+
+    // MARK: What a page says back
+
+    /// Without any password written while it's been open, wherever a page puts it.
+    func clean(_ text: String) -> String {
+        var text = BrowserRules.plain(text)
+        for secret in secrets where secret.count > 3 {
+            for form in [secret, secret.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? secret] { text = text.replacingOccurrences(of: form, with: "•••") }
+        }
+        return text
+    }
+
+    func clean(_ element: BrowserElement) -> BrowserElement {
+        var element = element
+        element.name = clean(element.name)
+        element.link = clean(element.link)
+        element.value = element.isSecret ? "" : clean(element.value)
+        element.options = element.options.map(clean)
+        return element
     }
 
     // MARK: - Windows
 
-    private func make(_ given: WKWebViewConfiguration? = nil) -> WKWebView {
+    private func make(_ given: WKWebViewConfiguration? = nil, worker: UUID? = nil) -> WKWebView {
         let configuration = given ?? WKWebViewConfiguration()
         if given == nil {
-            configuration.websiteDataStore = store ?? .nonPersistent()
+            // A helper goes as nobody: no accounts, and nothing left behind.
+            configuration.websiteDataStore = worker == nil ? store ?? .nonPersistent() : .nonPersistent()
             configuration.applicationNameForUserAgent = "Version/26.0 Mobile/15E148 Safari/604.1 Jotfolk/0.9"
             configuration.allowsInlineMediaPlayback = true
             configuration.mediaTypesRequiringUserActionForPlayback = .all
@@ -315,48 +400,28 @@ final class JotBrowser: NSObject {
         let ears = WKUserContentController()
         ears.addUserScript(WKUserScript(source: BrowserScript.source, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: Self.world))
         ears.add(DoorListener { [weak self] in self?.heard($0, from: $1) }, contentWorld: Self.world, name: "jotDoor")
+        if let shield, BrowserLibrary.shared.blocksTrackers { ears.add(shield) }
         configuration.userContentController = ears
         let view = WKWebView(frame: UIScreen.main.bounds, configuration: configuration)
         view.navigationDelegate = self
         view.uiDelegate = self
         view.allowsBackForwardNavigationGestures = true
-        view.allowsLinkPreview = false
+        view.allowsLinkPreview = worker == nil
+        view.isFindInteractionEnabled = true
+        if worker == nil {
+            let pull = UIRefreshControl(frame: .zero, primaryAction: UIAction { [weak view] action in
+                view?.reload()
+                (action.sender as? UIRefreshControl)?.endRefreshing()
+            })
+            view.scrollView.refreshControl = pull
+        }
         return view
     }
 
-    private func add(_ view: WKWebView) {
-        windows.append(view)
-        watch(view)
-    }
-
-    private func drop() {
-        guard windows.count > 1 else { return }
-        let gone = windows.removeLast()
-        gone.stopLoading()
-        gone.configuration.userContentController.removeAllScriptMessageHandlers()
-        page = nil
-        if let view = webView { watch(view) }
-    }
-
-    private func watch(_ view: WKWebView) {
-        func sync() {
-            guard webView === view else { return }
-            if view.url != nil || url == nil { url = view.url ?? url }
-            title = view.title ?? ""
-            isLoading = view.isLoading
-            progress = view.estimatedProgress
-            canGoBack = view.canGoBack || windows.count > 1
-        }
-        let changed: @Sendable (WKWebView, Any) -> Void = { _, _ in MainActor.assumeIsolated { sync() } }
-        watching = [
-            view.observe(\.url) { changed($0, $1) }, view.observe(\.title) { changed($0, $1) }, view.observe(\.isLoading) { changed($0, $1) },
-            view.observe(\.estimatedProgress) { changed($0, $1) }, view.observe(\.canGoBack) { changed($0, $1) },
-        ]
-        sync()
-    }
+    private func tab(of view: WKWebView) -> BrowserTab? { tabs.first { $0.view === view } }
 
     private func heard(_ body: Any, from message: WKScriptMessage) {
-        guard message.frameInfo.isMainFrame, message.webView === webView, !isActing, let said = body as? [String: Any],
+        guard message.frameInfo.isMainFrame, let front, message.webView === front.view, front.worker == nil, !isActed(front), let said = body as? [String: Any],
               let secret = said["secret"] as? String, var user = said["user"] as? String,
               // The site is the one the engine says, not the one the message does.
               case let site = SavedLogin.clean(message.frameInfo.securityOrigin.host), !site.isEmpty, message.frameInfo.securityOrigin.protocol == "https" || message.frameInfo.securityOrigin.protocol == BrowserAddress.sampleScheme
@@ -385,46 +450,70 @@ private final class DoorListener: NSObject, WKScriptMessageHandler {
 // MARK: - Where it may go
 
 extension JotBrowser: WKNavigationDelegate, WKUIDelegate {
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-        guard let url = action.request.url else { return .cancel }
-        let isMain = action.targetFrame?.isMainFrame ?? true
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, preferences: WKWebpagePreferences) async -> (WKNavigationActionPolicy, WKWebpagePreferences) {
+        preferences.preferredContentMode = tab(of: webView)?.isDesktop == true ? .desktop : .recommended
+        return (await policy(webView, action), preferences)
+    }
+
+    private func policy(_ webView: WKWebView, _ action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        guard let url = action.request.url, let tab = tab(of: webView) else { return .cancel }
+        let isMain = action.targetFrame?.isMainFrame ?? true, isTheirs = !isActed(tab) && tab.worker == nil
         switch url.scheme?.lowercased() {
         case "https": break
         case BrowserAddress.sampleScheme:
             #if DEBUG
+            if isMain, isTheirs, [.linkActivated, .formSubmitted, .backForward].contains(action.navigationType) { tab.isPersons = true }
             return .allow
             #else
             return .cancel
             #endif
+        case "blob" where action.shouldPerformDownload && isTheirs, "data" where action.shouldPerformDownload && isTheirs: return .download
         case "about", "blob", "data": return isMain && url.absoluteString != "about:blank" ? .cancel : .allow
         case "http":
             // Never without its lock: the same place is tried with it.
-            if isMain, let safe = BrowserAddress.url(url.absoluteString) { go(to: safe) }
+            if isMain, let safe = BrowserAddress.url(url.absoluteString) { tab.go(to: safe) }
             return .cancel
         default:
             // An address of another app opens it only at the person's own touch.
-            if action.navigationType == .linkActivated, !isActing, ["tel", "mailto", "maps", "itms-apps", "facetime", "sms"].contains(url.scheme ?? "") { await UIApplication.shared.open(url) }
+            if action.navigationType == .linkActivated, isTheirs, ["tel", "mailto", "maps", "itms-apps", "facetime", "sms"].contains(url.scheme ?? "") { await UIApplication.shared.open(url) }
             return .cancel
         }
         guard BrowserAddress.isPublic(url) else {
-            if isMain { problem = String(localized: "Only pages of the open web can be opened here.") }
+            if isMain { tab.problem = String(localized: "Only pages of the open web can be opened here.") }
             return .cancel
         }
-        if isMain, !isActing, [.linkActivated, .formSubmitted, .backForward].contains(action.navigationType) { isPersons = true }
-        return action.shouldPerformDownload ? .cancel : .allow
-    }
-
-    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
-        guard response.canShowMIMEType, (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") != true else {
-            if response.isForMainFrame { problem = String(localized: "That's a file to download, and downloads aren't here yet.") }
-            return .cancel
-        }
+        if isMain, isTheirs, [.linkActivated, .formSubmitted, .backForward].contains(action.navigationType) { tab.isPersons = true }
+        if action.shouldPerformDownload { return isTheirs ? .download : .cancel }
         return .allow
     }
 
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { if webView === self.webView { problem = nil; page = nil } }
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        let isFile = !response.canShowMIMEType || (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") == true
+        guard isFile else { return .allow }
+        guard response.isForMainFrame, let tab = tab(of: webView) else { return .cancel }
+        if tab.worker == nil, !isActed(tab) { return .download }
+        hand(on: tab)?.hear("That's a file to download: only the person can.")
+        return .cancel
+    }
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { if webView === self.webView { immersion.settle() } }
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        guard let tab = tab(of: webView) else { return }
+        tab.problem = nil
+        hand(on: tab)?.forgetPage(of: tab)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let tab = tab(of: webView) else { return }
+        tab.immersion.settle()
+        guard tab.worker == nil else { return }
+        let library = BrowserLibrary.shared, size = library.textSize(for: tab.site)
+        if webView.pageZoom != size { webView.pageZoom = size }
+        library.visited(tab.url, title: tab.title)
+        Task { await library.findIcon(of: tab) }
+    }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(webView, error) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(webView, error) }
@@ -433,37 +522,44 @@ extension JotBrowser: WKNavigationDelegate, WKUIDelegate {
     private func failed(_ view: WKWebView, _ error: Error) {
         let code = (error as NSError).code
         // Left for another page, or handed to the policy above: not a failure.
-        guard view === webView, code != NSURLErrorCancelled, code != 102 else { return }
-        problem = error.localizedDescription
-        immersion.settle()
+        guard let tab = tab(of: view), code != NSURLErrorCancelled, code != 102 else { return }
+        tab.fail(error.localizedDescription, at: (error as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL)
     }
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        guard windows.count < 4 else { return nil }
-        let new = make(configuration)
-        add(new)
-        return new
+        guard let opener = tab(of: webView), opener.worker != nil ? tabs.filter({ $0.worker == opener.worker }).count < 4 : makeRoom() else { return nil }
+        let new = BrowserTab(view: make(configuration, worker: opener.worker), worker: opener.worker, opener: opener)
+        new.isPersons = opener.isPersons
+        tabs.insert(new, at: (tabs.firstIndex { $0 === opener } ?? tabs.count - 1) + 1)
+        hand(on: opener)?.take(new)
+        if front === opener { select(new) }
+        return new.view
     }
 
-    func webViewDidClose(_ webView: WKWebView) { if windows.count > 1, windows.last === webView { drop() } }
+    func webViewDidClose(_ webView: WKWebView) {
+        guard let tab = tab(of: webView), let opener = tab.opener else { return }
+        hand(on: tab)?.take(opener)
+        close(tab)
+    }
 
     // The page's own questions are said as the page's, with its name, and only the person answers them.
-    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async { _ = await ask(message, frame, canRefuse: false) }
-    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool { await ask(message, frame, canRefuse: true) }
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async { _ = await ask(message, webView, frame, canRefuse: false) }
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool { await ask(message, webView, frame, canRefuse: true) }
     func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo) async -> String? { nil }
 
-    private func ask(_ words: String, _ frame: WKFrameInfo, canRefuse: Bool) async -> Bool {
-        guard size != .closed else { return false }
-        // Jot is on it. What the page only tells goes to Jot; "are you sure?" about the very thing the
-        // person has let it do is answered; the rest is the person's.
-        if isActing, frame.isMainFrame {
+    private func ask(_ words: String, _ view: WKWebView, _ frame: WKFrameInfo, canRefuse: Bool) async -> Bool {
+        guard let tab = tab(of: view) else { return false }
+        // Someone is on it. What the page only tells goes to them; "are you sure?" about the very thing
+        // the person has let them do is answered; the rest is the person's.
+        if let hand = hand(on: tab), hand.isActing, frame.isMainFrame {
             if !canRefuse {
-                notices.append(clean(String(words.prefix(300))))
+                hand.hear(String(words.prefix(300)))
                 return true
             }
-            if let doing, SavedLogin.clean(frame.securityOrigin.host) == site, BrowserRules.settles(words, doing) { return true }
+            if let doing = hand.doing, SavedLogin.clean(frame.securityOrigin.host) == hand.site, BrowserRules.settles(words, doing) { return true }
         }
-        if size == .small, canRefuse { size = .whole }
+        guard size != .closed, tab.worker == nil else { return false }
+        if canRefuse { size = .whole; select(tab) } else if front !== tab { return true }
         dialog?.answer(false)
         return await withCheckedContinuation { done in
             var isDone = false
@@ -476,155 +572,47 @@ extension JotBrowser: WKNavigationDelegate, WKUIDelegate {
         }
     }
 
+    /// A link held: what can be done with it.
+    func webView(_ webView: WKWebView, contextMenuConfigurationForElement info: WKContextMenuElementInfo, completionHandler: @escaping (UIContextMenuConfiguration?) -> Void) {
+        guard let url = info.linkURL, url.scheme == "https", tab(of: webView)?.worker == nil else { return completionHandler(nil) }
+        completionHandler(UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+            UIMenu(title: BrowserAddress.site(url), children: [
+                UIAction(title: String(localized: "Open in a New Tab"), image: UIImage(systemName: "plus.square.on.square")) { _ in self?.open(url, inNewTab: true) },
+                UIAction(title: String(localized: "Copy Link"), image: UIImage(systemName: "link")) { _ in UIPasteboard.general.url = url },
+                UIAction(title: String(localized: "Add to Favorites"), image: UIImage(systemName: "star")) { _ in BrowserLibrary.shared.addFavorite(url, title: "") },
+            ])
+        })
+    }
+
     // No camera, microphone nor movement for a page.
     func webView(_ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin, initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision { .deny }
     func webView(_ webView: WKWebView, requestDeviceOrientationAndMotionPermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, decisionHandler: @escaping (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
 }
 
-// MARK: - Jot's hands on it
+// MARK: - Downloads
 
-extension JotBrowser {
-    struct Trouble: Error { let words: String }
-
-    private func call(_ script: String, _ arguments: [String: Any] = [:]) async throws -> Any? {
-        guard let webView else { throw Trouble(words: "The browser is closed. Open an address first.") }
-        do { return try await webView.callAsyncJavaScript(script, arguments: arguments, contentWorld: Self.world) } catch { throw Trouble(words: "The page didn't answer. Read it again.") }
+/// Only the person's: what they touch comes to a folder of the app's that's emptied by itself, and is
+/// shown for them to keep where they want.
+extension JotBrowser: WKDownloadDelegate {
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Downloads/" + UUID().uuidString, isDirectory: true)
+        guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil else { return nil }
+        // The site picks the name: only a name, never a way out of the folder.
+        let name = (suggestedFilename as NSString).lastPathComponent
+        let place = folder.appendingPathComponent(name.isEmpty || name.hasPrefix(".") ? "archivo" : name)
+        saving[ObjectIdentifier(download)] = place
+        toast = String(localized: "Downloading \(place.lastPathComponent)…")
+        return place
     }
 
-    /// Waits for the page to load and go quiet, for as long as is worth it.
-    func rest() async {
-        try? await Task.sleep(for: .milliseconds(250))
-        for _ in 0..<80 where isLoading && progress < 0.95 && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(200)) }
-        _ = try? await call("return await jot.rest(400, 2500)")
+    func downloadDidFinish(_ download: WKDownload) {
+        toast = nil
+        file = saving.removeValue(forKey: ObjectIdentifier(download))
     }
 
-    /// Reads what's on screen now.
-    func read() async throws -> BrowserPage {
-        if let problem { throw Trouble(words: "The page couldn't be opened: \(problem)") }
-        guard let said = try await call("return JSON.stringify(jot.read(start))", ["start": nextRef]) as? String,
-              let seen = try? JSONDecoder().decode(Seen.self, from: Data(said.utf8)) else { throw Trouble(words: "The page couldn't be read.") }
-        nextRef = seen.next
-        guard BrowserAddress.site(URL(string: seen.url)) == site else { throw Trouble(words: "The page didn't finish loading. Read it again in a moment.") }
-        let page = BrowserPage(url: clean(seen.url), title: clean(seen.title), items: seen.items.compactMap { item in
-            if let element = item.element { return .element(clean(element)) }
-            if let heading = item.heading { return .heading(clean(heading)) }
-            return item.text.map { .text(clean($0)) }
-        }, isCovered: seen.isCovered)
-        self.page = page
-        // What it has read elsewhere could end up written here: a site it was let use before going to
-        // another is asked about again.
-        let site = site
-        if !BrowserAddress.isSearch(site), self.seen.insert(site).inserted { doubted.formUnion(allowedNow.subtracting([site])) }
-        return page
-    }
-
-    private struct Seen: Decodable {
-        struct Item: Decodable { var text: String?; var heading: String?; var element: BrowserElement? }
-        var url: String
-        var title: String
-        var items: [Item]
-        var isCovered: Bool
-        var next: Int
-    }
-
-    /// Something on the page as it is this very moment, and where it is on the screen.
-    func look(at ref: Int) async throws -> (element: BrowserElement, isOff: Bool, frame: CGRect) {
-        struct Look: Decodable { var site: String; var element: BrowserElement; var disabled: Bool; var x, y, width, height: Double }
-        guard let said = try await call("const l = jot.look(ref); return l ? JSON.stringify(l) : null", ["ref": ref]) as? String,
-              let look = try? JSONDecoder().decode(Look.self, from: Data(said.utf8)) else { throw Trouble(words: "[\(ref)] isn't on the page any more. Read it again and use the numbers it gives.") }
-        // The engine already gives the address of a page that's on its way: what's in front must be
-        // the one that's asked about.
-        guard look.site == site else { throw Trouble(words: "The page is still changing. Read it again.") }
-        // Once it has scrolled to it.
-        try? await Task.sleep(for: .milliseconds(60))
-        var frame = CGRect.zero
-        if let scroll = webView?.scrollView {
-            let zoom = scroll.zoomScale
-            frame = scroll.convert(CGRect(x: look.x * zoom, y: look.y * zoom, width: look.width * zoom, height: look.height * zoom), to: nil)
-        }
-        return (clean(look.element), look.disabled, frame)
-    }
-
-    func press(_ ref: Int) async throws { guard try await call("return jot.press(ref)", ["ref": ref]) as? Bool == true else { throw Trouble(words: "[\(ref)] couldn't be pressed. Read the page again.") } }
-
-    func write(_ ref: Int, _ text: String, sends: Bool) async throws {
-        guard try await call("return jot.write(ref, text, sends)", ["ref": ref, "text": text, "sends": sends]) as? Bool == true else { throw Trouble(words: "[\(ref)] couldn't be written in.") }
-    }
-
-    func choose(_ ref: Int, _ option: String) async throws {
-        guard try await call("return jot.choose(ref, option)", ["ref": ref, "option": option]) as? Bool == true else { throw Trouble(words: "“\(option)” isn't one of its options.") }
-    }
-
-    func scroll(down: Bool) async throws -> Bool { try await call("return jot.scroll(far)", ["far": down ? 1 : -1]) as? Bool ?? false }
-
-    /// Opens an address for Jot and waits for it.
-    func arrive(at address: URL) async throws {
-        if windows.isEmpty { add(make()) }
-        if size == .closed { size = .whole }
-        isPersons = false
-        go(to: address)
-        await rest()
-    }
-
-    // MARK: Signing in
-
-    enum Entered { case inside, stillOutside }
-
-    /// Writes a login of the vault's on the page in front, in one or two steps, once the person has
-    /// shown it's them. What's written goes from the Keychain to the page: it isn't in what's
-    /// answered, nor in anything Jot reads.
-    func enter(_ login: SavedLogin) async throws -> Entered {
-        guard login.opens(webView?.url) else { throw Trouble(words: "That login is for another site.") }
-        let site = BrowserAddress.site(webView?.url)
-        let password: String
-        do { password = try await Vault.shared.open(login, because: String(localized: "Sign in to \(site)")) } catch { throw Trouble(words: (error as? LocalizedError)?.errorDescription ?? "It wasn't opened.") }
-        secrets.insert(password)
-        for _ in 0..<3 {
-            // Looked at again each time: the page can have gone elsewhere meanwhile.
-            guard login.opens(webView?.url), BrowserAddress.site(webView?.url) == site else { throw Trouble(words: "The page went to another site, so nothing was written there.") }
-            let answer = try await call("return jot.enter(site, user, secret)", ["site": site, "user": login.username, "secret": password]) as? String
-            switch answer {
-            case "entered":
-                await rest()
-                try? await Task.sleep(for: .milliseconds(900))
-                await rest()
-                let door = try? await call("return JSON.stringify(jot.door())") as? String
-                let isOutside = door?.contains(#""password":0"#) == false && BrowserAddress.site(webView?.url) == site
-                if isOutside { doubtful.insert(login.id) } else { doubtful.remove(login.id) }
-                return isOutside ? .stillOutside : .inside
-            case "user":
-                // Its password comes on the next step.
-                for _ in 0..<24 {
-                    try? await Task.sleep(for: .milliseconds(350))
-                    if let door = try? await call("return JSON.stringify(jot.door())") as? String, door.contains(#""password":1"#) { break }
-                }
-                await rest()
-            case "new": throw Trouble(words: "This form makes a new password: the person has to do it.")
-            case "elsewhere": throw Trouble(words: "This form sends what's written to another site, so nothing was written. The person has to sign in by hand.")
-            default: throw Trouble(words: "There's no sign-in form on this page. Go to the site's sign-in page first.")
-            }
-        }
-        return .stillOutside
-    }
-
-    // MARK: What a page says back
-
-    /// Without any password the vault wrote, wherever a page puts it.
-    private func clean(_ text: String) -> String {
-        var text = BrowserRules.plain(text)
-        for secret in secrets where secret.count > 3 {
-            for form in [secret, secret.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? secret] { text = text.replacingOccurrences(of: form, with: "•••") }
-        }
-        return text
-    }
-
-    private func clean(_ element: BrowserElement) -> BrowserElement {
-        var element = element
-        element.name = clean(element.name)
-        element.link = clean(element.link)
-        element.value = element.isSecret ? "" : clean(element.value)
-        element.options = element.options.map(clean)
-        return element
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        saving[ObjectIdentifier(download)] = nil
+        toast = String(localized: "It couldn't be downloaded.")
     }
 }
 #endif

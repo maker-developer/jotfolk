@@ -616,7 +616,7 @@ struct AssistantPanel: View {
             }
             #if os(iOS)
             // The web page it's on, small, has its place here and not over the words.
-            if JotBrowser.shared.size == .small {
+            if hasDock {
                 BrowserDock(browser: .shared)
                     .transition(AnyTransition.opacity.combined(with: .offset(y: 16)).jfMotion())
             }
@@ -637,7 +637,7 @@ struct AssistantPanel: View {
     /// The web page it's on has its place by the field, and says what's being done there.
     private var hasDock: Bool {
         #if os(iOS)
-        JotBrowser.shared.size == .small
+        JotBrowser.shared.size == .small && (JotBrowser.shared.window == nil || JotBrowser.shared.window === appModel)
         #else
         false
         #endif
@@ -1257,7 +1257,7 @@ private struct ThreadRow: Identifiable {
     }
 
     private static func isSettled(_ message: AssistantModel.Message) -> Bool {
-        guard message.role == .jot, !message.isLive, message.outcome == .allowed, message.text.isEmpty, message.changes.isEmpty, message.images.isEmpty, message.projectReviews.isEmpty, message.plan == nil,
+        guard message.role == .jot, !message.isLive, message.outcome == .allowed, message.text.isEmpty, message.changes.isEmpty, message.images.isEmpty, message.projectReviews.isEmpty, message.plan == nil, message.cards.isEmpty, message.helpers.isEmpty,
               case .permission(let permission) = message.request else { return false }
         return BrowserTools.names.contains(permission.tool)
     }
@@ -1327,6 +1327,28 @@ private struct MessageView: View, Equatable {
     /// Open from the start for screenshots (`-showSources`).
     @State private var showsSources = ProcessInfo.processInfo.arguments.contains("-showSources")
     @Environment(\.modelContext) private var modelContext
+    @Environment(AppModel.self) private var appModel
+    @Environment(\.openURL) private var openURL
+
+    /// In Jot's own browser, over the thread.
+    private func openWeb(_ url: URL) {
+        #if os(iOS)
+        JotBrowser.shared.window = appModel
+        JotBrowser.shared.open(url, inNewTab: true)
+        #else
+        openURL(url)
+        #endif
+    }
+
+    private func ask(_ card: WebCard) {
+        appModel.composerDraft = String(localized: "About “\(card.title)” (\(card.link ?? card.site)): ")
+        appModel.composerFocusRequest += 1
+    }
+
+    /// Kept as a page: what it is, its price and where it was.
+    private func keep(_ card: WebCard) {
+        if let page = BrowserPageMaker.page(of: card, in: modelContext) { appModel.open(page) }
+    }
 
     /// What it shows; the actions never change what is drawn.
     static func == (lhs: Self, rhs: Self) -> Bool {
@@ -1404,6 +1426,15 @@ private struct MessageView: View, Equatable {
                     }
                 }
             }
+            // Who's on it with Jot, and what's been found, before the words about it.
+            if !message.helpers.isEmpty {
+                HelpersCard(helpers: message.helpers, isLive: message.isLive, onOpenAgent: { appModel.openAgent($0) })
+                    .transition(AnyTransition.opacity.combined(with: .offset(y: 6)).jfMotion())
+            }
+            ForEach(message.cards) { group in
+                WebCardsView(group: group, onOpen: openWeb, onAsk: ask, onKeep: keep)
+                    .transition(AnyTransition.opacity.combined(with: .offset(y: 8)).jfMotion())
+            }
             if message.isError, Self.isNoConnection(message.text) {
                 // No way through to the assistant: the unplugged cable, sparking now and then.
                 InkSceneDrawIn(scene: .unplugged, width: 150, accent: .sparks)
@@ -1460,6 +1491,8 @@ private struct MessageView: View, Equatable {
         .animation(Theme.Motion.standard, value: message.changes.count)
         .animation(Theme.Motion.standard, value: message.images.count)
         .animation(Theme.Motion.standard, value: message.makingImages.count)
+        .animation(Theme.Motion.standard, value: message.cards.count)
+        .animation(Theme.Motion.standard, value: message.helpers.count)
         .animation(Theme.Motion.standard, value: message.isLive)
         // Its steps were open while it worked: done, they fold with everything else.
         .onChange(of: message.isLive) { _, isLive in if !isLive { showsSteps = false } }

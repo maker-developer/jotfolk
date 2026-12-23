@@ -170,6 +170,11 @@ struct ImmersiveWeb: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: Glass, context: Context) {}
+    func updateUIView(_ view: Glass, context: Context) {
+        // Another place had it for a moment: it's this one's again.
+        guard webView.superview !== view else { return }
+        webView.frame = view.bounds
+        view.addSubview(webView)
+    }
 }
 #endif

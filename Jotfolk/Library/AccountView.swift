@@ -53,6 +53,7 @@ struct AccountView: View {
                         row("Sounds and Vibration", .volume) { SoundSettings() }
                         row("Agents", .users, detail: model) { AgentSettings() }
                         #if os(iOS)
+                        row("Browser", .globe) { BrowserSettings() }
                         row("Passwords", .key) { PasswordSettings() }
                         #endif
                         row("Privacy and the Web", .lock, detail: open > 0 ? String(localized: "\(open) public") : nil) { PrivacySettings() }
@@ -165,7 +166,7 @@ struct AccountView: View {
 /// `-settings general|tasks|notifications|sounds|privacy|data|about`: opens that settings screen
 /// on top of Account, for screenshots (with `-homeSheet account`).
 enum DebugSettingsScreen: String, Hashable, Identifiable {
-    case agents, general, tasks, notifications, sounds, privacy, data, about, ai, passwords
+    case agents, general, tasks, notifications, sounds, privacy, data, about, ai, passwords, browser
     var id: String { rawValue }
 
     static var fromArguments: DebugSettingsScreen? {
@@ -186,6 +187,7 @@ enum DebugSettingsScreen: String, Hashable, Identifiable {
         case .agents: AgentSettings()
         case .ai: ConnectAIScreen()
         case .passwords: PasswordSettings()
+        case .browser: BrowserSettings()
         }
     }
 }

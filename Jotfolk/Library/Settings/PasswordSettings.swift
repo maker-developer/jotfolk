@@ -8,9 +8,7 @@ import UIKit
 /// the person's face or code; here they're seen, added and taken off.
 struct PasswordSettings: View {
     @State private var vault = Vault.shared
-    @State private var browser = JotBrowser.shared
     @State private var isAdding = false
-    @State private var forgets = false
 
     private var logins: [SavedLogin] { vault.logins.sorted { ($0.site, $0.username) < ($1.site, $1.username) } }
 
@@ -35,29 +33,10 @@ struct PasswordSettings: View {
             SettingsGroup {
                 SettingsAction(Text("Add a Password")) { isAdding = true }
             }
-            if !browser.trusted.isEmpty {
-                SettingsGroup("Jot Uses Without Asking", footer: Text("Buying, sending or deleting there is still asked every time.")) {
-                    ForEach(browser.trusted, id: \.self) { site in
-                        SettingsRow(Text(verbatim: site)) {
-                            Button { withAnimation(Theme.Motion.standard) { browser.trusted.removeAll { $0 == site } } } label: {
-                                GlyphIcon(.close, size: Theme.Icon.m).foregroundStyle(Theme.graphite).frame(width: Theme.Control.touch, height: Theme.Control.touch).contentShape(.rect)
-                            }
-                            .buttonStyle(.pressable)
-                            .accessibilityLabel(Text("Remove \(site)"))
-                        }
-                    }
-                }
-            }
-            SettingsGroup {
-                SettingsAction(Text("Sign Out of Every Site"), subtitle: Text("Clears what sites left in the browser. Your passwords stay."), isDestructive: true) { forgets = true }
-            }
         }
         .onAppear { vault.catchUp() }
         .animation(Theme.Motion.standard, value: logins)
         .sheet(isPresented: $isAdding) { NewPasswordSheet() }
-        .confirmationDialog("Sign out of every site?", isPresented: $forgets, titleVisibility: .visible) {
-            Button("Sign Out", role: .destructive) { Task { await browser.forgetSites() } }
-        }
     }
 }
 
