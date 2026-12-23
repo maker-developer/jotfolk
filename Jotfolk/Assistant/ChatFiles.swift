@@ -2,6 +2,7 @@ import CoreGraphics
 import CryptoKit
 import Foundation
 import ImageIO
+import QuickLookThumbnailing
 import SwiftUI
 import UniformTypeIdentifiers
 import JotfolkCore
@@ -38,21 +39,26 @@ final class ChatFiles {
     }
 
     /// Keeps a file on the device and starts taking it to the account. Answers what it's called there.
-    func keep(_ data: Data, id: UUID, kind: JotDocument.Kind) -> String {
+    func keep(_ data: Data, id: UUID, kind: JotDocument.Kind, name: String = "") -> String {
         let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         if kind == .photo { try? GeneratedImageStore.save(data, id: id) } else {
             try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-            try? data.write(to: Self.place(id, kind), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            try? data.write(to: Self.place(id, kind, name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
-        upload(data, hash, kind)
+        upload(data, hash, kind == .photo ? "image/jpeg" : UTType(filenameExtension: Self.ending(kind, name))?.preferredMIMEType ?? "application/octet-stream")
         return hash
     }
 
     private static var folder: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Chat Files", isDirectory: true) }
     /// Photos are with the pictures Jot makes, so either can be put in a page.
-    private static func place(_ id: UUID, _ kind: JotDocument.Kind) -> URL { kind == .photo ? GeneratedImageStore.fileURL(id) : folder.appendingPathComponent(id.uuidString + ".pdf") }
+    private static func place(_ id: UUID, _ kind: JotDocument.Kind, _ name: String) -> URL { kind == .photo ? GeneratedImageStore.fileURL(id) : folder.appendingPathComponent(id.uuidString + "." + ending(kind, name)) }
+    /// A PDF goes by its name alone; any other file brings its extension in it.
+    private static func ending(_ kind: JotDocument.Kind, _ name: String) -> String {
+        let own = (name as NSString).pathExtension.lowercased()
+        return kind == .photo ? "jpg" : kind == .file && !own.isEmpty ? own : "pdf"
+    }
 
-    private func upload(_ data: Data, _ hash: String, _ kind: JotDocument.Kind) {
+    private func upload(_ data: Data, _ hash: String, _ type: String) {
         #if DEBUG
         if AgentsStore.isSample || PretendAgents.isOn { return }
         #endif
@@ -61,7 +67,7 @@ final class ChatFiles {
             defer { uploads[hash] = nil }
             let account = CloudAccount.shared, token = try await account.accessToken()
             guard let user = account.session?.userID else { throw SyncFailure.offline }
-            let (answer, response) = try await URLSession.shared.data(for: SyncAPI.upload(account.config, accessToken: token, userID: user, hash: hash, data: data, type: kind == .photo ? "image/jpeg" : "application/pdf"))
+            let (answer, response) = try await URLSession.shared.data(for: SyncAPI.upload(account.config, accessToken: token, userID: user, hash: hash, data: data, type: type))
             guard SyncAPI.uploadSucceeded(status: (response as? HTTPURLResponse)?.statusCode ?? 0, data: answer) else { throw SyncFailure.offline }
             sent.insert(hash)
         }
@@ -73,7 +79,7 @@ final class ChatFiles {
             if let going = uploads[photo.hash], (try? await going.value) != nil { continue }
             // One from another device is there already; one from this one can be sent again.
             guard let data = GeneratedImageStore.data(photo.id) else { continue }
-            upload(data, photo.hash, .photo)
+            upload(data, photo.hash, "image/jpeg")
             try await uploads[photo.hash]?.value
         }
     }
@@ -82,7 +88,7 @@ final class ChatFiles {
 
     /// Where a file is on this device, brought from the account when it isn't.
     func file(_ file: AssistantModel.Attachment) async -> URL? {
-        let place = Self.place(file.id, file.kind)
+        let place = Self.place(file.id, file.kind, file.name)
         if FileManager.default.fileExists(atPath: place.path) { return place }
         guard let hash = file.file, let user = CloudAccount.shared.session?.userID,
               let data = try? await SharingClient.send({ SyncAPI.download($0, accessToken: $1, userID: user, hash: hash) }) else { return nil }
@@ -96,7 +102,7 @@ final class ChatFiles {
         guard let place = await self.file(file) else { return nil }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Seen/" + file.id.uuidString, isDirectory: true)
         let name = file.name.components(separatedBy: CharacterSet(charactersIn: "/:\\")).joined(separator: "-")
-        let copy = folder.appendingPathComponent(name.isEmpty ? "Jotfolk" : name).appendingPathExtension(file.kind == .photo ? "jpg" : "pdf")
+        let copy = folder.appendingPathComponent(name.isEmpty ? "Jotfolk" : file.kind == .file ? (name as NSString).deletingPathExtension : name).appendingPathExtension(Self.ending(file.kind, name))
         if FileManager.default.fileExists(atPath: copy.path) { return copy }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         do { try FileManager.default.copyItem(at: place, to: copy) } catch { return place }
@@ -114,7 +120,12 @@ final class ChatFiles {
     }
 
     nonisolated static func thumbnail(_ place: URL, _ side: Int) async -> CGImage? {
-        await Task.detached(priority: .userInitiated) {
+        if !["pdf", "jpg", "jpeg", "png"].contains(place.pathExtension.lowercased()) {
+            // Word, PowerPoint and the rest as the system draws them.
+            let request = QLThumbnailGenerator.Request(fileAt: place, size: CGSize(width: side / 2, height: side / 2), scale: 2, representationTypes: .thumbnail)
+            return try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).cgImage
+        }
+        return await Task.detached(priority: .userInitiated) {
             if place.pathExtension == "pdf" { return firstPage(place, side) }
             guard let source = CGImageSourceCreateWithURL(place as CFURL, nil) else { return nil }
             return CGImageSourceCreateThumbnailAtIndex(source, 0, [
@@ -235,7 +246,7 @@ private struct SentFile: View {
                         .overlay { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.ink.opacity(0.1), lineWidth: 0.75) }
                         .transition(.opacity)
                 } else {
-                    GlyphIcon(file.kind == .pdf ? .fileText : file.kind == .audio ? .mic : .image, size: 22).foregroundStyle(Theme.graphite).frame(width: 46, height: file.kind == .pdf ? 60 : 40)
+                    GlyphIcon([.pdf, .file].contains(file.kind) ? .fileText : file.kind == .audio ? .mic : .image, size: 22).foregroundStyle(Theme.graphite).frame(width: 46, height: [.pdf, .file].contains(file.kind) ? 60 : 40)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: file.name).font(.jfSecondary.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
@@ -253,7 +264,7 @@ private struct SentFile: View {
         .disabled(file.kind == .audio || (picture == nil && file.file == nil))
         .accessibilityElement(children: .combine)
         .task(id: file.id) {
-            guard file.kind == .pdf else { return }
+            guard [.pdf, .file].contains(file.kind) else { return }
             let made = await ChatFiles.shared.picture(file, side: 240)
             withAnimation(Theme.Motion.quick) { picture = made }
         }

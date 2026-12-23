@@ -191,13 +191,17 @@ public struct PageExporter {
         body += "<h1 class=\"title\">\(Self.escape(title))</h1>\n"
         for (index, block) in blocks.enumerated() {
             let text = Self.htmlInline(block.plainText, rich: block.rich)
-            let indent = block.indent > 0 ? " style=\"margin-left:\(block.indent * 22)px\"" : ""
+            // On paper, a paragraph can be centered or at the right, and be a title that isn't the page's.
+            let look = block.paragraphLook, placed = look.align.map { "text-align:\($0.rawValue);" } ?? ""
+            let indent = block.indent > 0 || !placed.isEmpty ? " style=\"\(block.indent > 0 ? "margin-left:\(block.indent * 22)px;" : "")\(placed)\"" : ""
             switch block.type {
+            case .paragraph where look.role == .title: body += "<h1\(indent)>\(text)</h1>\n"
+            case .paragraph where look.role == .subtitle || look.role == .caption: body += "<p class=\"note\"\(indent)>\(text)</p>\n"
             case .paragraph:
                 body += text.isEmpty ? "" : "<p\(indent)>\(text)</p>\n"
-            case .heading1: body += "<h2>\(text)</h2>\n"
-            case .heading2: body += "<h3>\(text)</h3>\n"
-            case .heading3: body += "<h4>\(text)</h4>\n"
+            case .heading1: body += "<h2\(indent)>\(text)</h2>\n"
+            case .heading2: body += "<h3\(indent)>\(text)</h3>\n"
+            case .heading3: body += "<h4\(indent)>\(text)</h4>\n"
             case .bulleted, .toggle:
                 body += "<p class=\"item\"\(indent)><span class=\"marker\">\(block.indent % 2 == 0 ? "•" : "◦")</span>\(text)</p>\n"
             case .numbered:
@@ -247,7 +251,12 @@ public struct PageExporter {
                 for heading in Self.headings(of: page) {
                     body += "<p class=\"toc\" style=\"margin-left:\((heading.level - 1) * 18)px\">\(Self.escape(heading.text))</p>\n"
                 }
-            case .slide: body += Self.slideHTML(block.slide)
+            case .slide:
+                // As it looks, with its words for whoever can't see it and for searching.
+                if block.slide.isHidden { continue }
+                if let picture = image(block) {
+                    body += "<p><img src=\"data:\(picture.mime);base64,\(picture.data.base64EncodedString())\" alt=\"\(Self.escape(block.slide.items.map(\.text).filter { !$0.isEmpty }.joined(separator: ". ")))\" style=\"width:100%\"></p>\n"
+                } else { body += Self.slideHTML(block.slide) }
             case .columns, .columnBreak, .paper, .deck: break
             }
         }
@@ -312,7 +321,12 @@ public struct PageExporter {
             if piece.marks.contains(.strikethrough) { out = "<s>\(out)</s>" }
             if piece.marks.contains(.italic) { out = "<em>\(out)</em>" }
             if piece.marks.contains(.bold) { out = "<strong>\(out)</strong>" }
+            if piece.marks.contains(.underline) { out = "<u>\(out)</u>" }
+            if piece.marks.contains(.superscript) { out = "<sup>\(out)</sup>" }
+            if piece.marks.contains(.subscript) { out = "<sub>\(out)</sub>" }
             var style: [String] = []
+            if let size = piece.marks.size { style.append("font-size: \(size)pt") }
+            if let face = piece.marks.face { style.append("font-family: '\(face.name)', \(face.isSerif ? "serif" : "sans-serif")") }
             if let color = piece.marks.color { style.append("color: #\(Self.inkHex[color] ?? "37352F")") }
             if let background = piece.marks.background { style.append("background: #\(Self.fillHex[background] ?? "ECEAE6")") }
             if !style.isEmpty { out = "<span style=\"\(style.joined(separator: "; "))\">\(out)</span>" }

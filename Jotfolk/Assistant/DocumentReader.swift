@@ -21,6 +21,7 @@ nonisolated enum DocumentReader {
             switch kind {
             case .pdf: await readPDF(data, id: id, name: name, progress: progress)
             case .photo: await readPhoto(data, id: id, name: name)
+            case .file: JotDocument(id: id, name: name, kind: .file, pages: OfficeFiles.parts(data, name: name).map(clean))
             // Audio is transcribed with AI (AITranscription), never read from bytes here.
             case .audio: JotDocument(id: id, name: name, kind: .audio, pages: [])
             }

@@ -12,6 +12,7 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
     @State private var celebration: UUID?
+    @State private var fileFailed = false
     @State private var joinFailure: String?
     // The account's week start (Account › Settings › General): calendars, timelines and date
     // pickers all read it from the environment.
@@ -90,8 +91,20 @@ struct RootView: View {
                 appModel.pendingPageID = id
                 return
             }
+            // A file of Word, PowerPoint or Excel, handed over from another app.
+            if url.isFileURL {
+                Task {
+                    do { appModel.open(try await OfficeFiles.open(url, in: modelContext)) } catch { fileFailed = true }
+                }
+                return
+            }
             guard let token = SharingAPI.token(in: url) else { return }
             Task { joinFailure = await SharingClient.join(token: token, appModel: appModel) }
+        }
+        .alert("That file couldn't be read", isPresented: $fileFailed) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Jotfolk opens files of Word (.docx), PowerPoint (.pptx) and Excel (.xlsx).")
         }
         .alert("Couldn't open the shared page", isPresented: Binding(get: { joinFailure != nil }, set: { if !$0 { joinFailure = nil } })) {
             Button("OK", role: .cancel) {}

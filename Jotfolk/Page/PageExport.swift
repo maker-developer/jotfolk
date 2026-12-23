@@ -135,6 +135,14 @@ enum PageExport {
                   let png = rep.representation(using: .png, properties: [:]) else { return nil }
             return (png, "image/png")
             #endif
+        case .slide:
+            #if os(iOS)
+            guard let page = block.page else { return nil }
+            let slide = Presentation.Page(block.slide, pictures: block.canvas?.pictures ?? [:], ink: SlidePicture.ink(of: block))
+            return SlidePicture.image(of: slide, setup: page.deckBlock?.deckSetup ?? DeckSetup(), width: 960, scale: 1.5).jpegData(compressionQuality: 0.85).map { ($0, "image/jpeg") }
+            #else
+            return nil
+            #endif
         case .equation:
             guard !block.plainText.isEmpty else { return nil }
             let renderer = ImageRenderer(content: MathView(block.plainText, size: 18, color: .black).padding(4).environment(\.colorScheme, .light))

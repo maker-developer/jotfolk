@@ -64,7 +64,7 @@ struct PendingAttachmentChip: View {
                 Image(decorative: picture, scale: 1).resizable().scaledToFill().frame(width: 34, height: 44)
                     .clipShape(.rect(cornerRadius: 5, style: .continuous))
                     .overlay { RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Theme.ink.opacity(0.1), lineWidth: 0.75) }
-            } else if attachment.kind == .pdf, !attachment.isReady, !attachment.failed {
+            } else if [.pdf, .file].contains(attachment.kind), !attachment.isReady, !attachment.failed {
                 // While Jot reads it, the page fills with its blue from the foot.
                 PageInk(progress: readShare, ink: .sky, size: Theme.Icon.m)
             } else if attachment.kind == .audio {
@@ -74,7 +74,7 @@ struct PendingAttachmentChip: View {
                     .symbolEffect(.variableColor.iterative, isActive: !attachment.isReady && !attachment.failed)
                     .frame(width: Theme.Icon.m, height: Theme.Icon.m)
             } else {
-                GlyphIcon(attachment.kind == .pdf ? .fileText : .image, size: Theme.Icon.s)
+                GlyphIcon(attachment.kind == .photo ? .image : .fileText, size: Theme.Icon.s)
                     .foregroundStyle(Theme.graphite)
             }
             VStack(alignment: .leading, spacing: 0) {
@@ -123,7 +123,7 @@ struct PendingAttachmentChip: View {
         }
         if attachment.failed { return String(localized: "No text found") }
         if let document = attachment.document {
-            return document.kind == .pdf ? String(localized: "\(document.pages.count) pages") : String(localized: "Photo")
+            return document.kind == .pdf ? String(localized: "\(document.pages.count) pages") : document.kind == .file ? AttachmentLabels.kind(document.name) : String(localized: "Photo")
         }
         if let progress = attachment.progress, progress.total > 1 {
             return String(localized: "Reading \(progress.done) of \(progress.total)")
@@ -138,7 +138,18 @@ enum AttachmentLabels {
         switch attachment.kind {
         case .pdf: String(localized: "PDF · \(attachment.pages) pages")
         case .photo: String(localized: "Photo")
+        case .file: kind(attachment.name)
         case .audio: transcript(seconds: attachment.seconds ?? 0)
+        }
+    }
+
+    /// What a file is, by its name.
+    static func kind(_ name: String) -> String {
+        switch (name as NSString).pathExtension.lowercased() {
+        case "docx", "docm", "dotx": "Word"
+        case "pptx", "pptm", "potx", "ppsx": "PowerPoint"
+        case "xlsx", "xlsm": "Excel"
+        case let other: other.isEmpty ? String(localized: "File") : other.uppercased()
         }
     }
 

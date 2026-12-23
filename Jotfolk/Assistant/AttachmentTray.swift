@@ -40,11 +40,12 @@ final class AttachmentTray {
         }
     }
 
-    func addPDF(at url: URL) {
+    /// A PDF, a file of Word, PowerPoint or Excel, or any with words.
+    func addFile(at url: URL) {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url), DocumentReader.isPDF(data) else { return }
-        read(data, name: url.deletingPathExtension().lastPathComponent)
+        guard let data = try? Data(contentsOf: url) else { return }
+        if DocumentReader.isPDF(data) { read(data, name: url.deletingPathExtension().lastPathComponent, kind: .pdf) } else { read(data, name: url.lastPathComponent, kind: .file) }
     }
 
     func addPhotos(_ items: [PhotosPickerItem]) {
@@ -68,15 +69,15 @@ final class AttachmentTray {
         }
     }
 
-    /// Adds a PDF and reads it on the device; sending waits until it's read.
-    private func read(_ data: Data, name: String) {
-        let pending = PendingAttachment(name: name, kind: .pdf), id = pending.id
+    /// Adds a file and reads it on the device; sending waits until it's read.
+    private func read(_ data: Data, name: String, kind: JotDocument.Kind = .pdf) {
+        let pending = PendingAttachment(name: name, kind: kind), id = pending.id
         withAnimation(Theme.Motion.standard) { items.append(pending) }
         Task {
-            let file = ChatFiles.shared.keep(data, id: id, kind: .pdf)
-            let small = await ChatFiles.shared.picture(AssistantModel.Attachment(id: id, name: name, kind: .pdf, pages: 1), side: 240)
+            let file = ChatFiles.shared.keep(data, id: id, kind: kind, name: name)
+            let small = await ChatFiles.shared.picture(AssistantModel.Attachment(id: id, name: name, kind: kind, pages: 1), side: 240)
             change(id) { $0.picture = small }
-            var document = await DocumentReader.read(data, id: id, name: name, kind: .pdf) { done, total in self.change(id) { $0.progress = (done, total) } }
+            var document = await DocumentReader.read(data, id: id, name: name, kind: kind) { done, total in self.change(id) { $0.progress = (done, total) } }
             document.file = file
             change(id) { if document.isEmpty { $0.failed = true } else { $0.document = document } }
         }
@@ -141,9 +142,9 @@ struct AttachmentPickers: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .fileImporter(isPresented: $isImporting, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { result in
+            .fileImporter(isPresented: $isImporting, allowedContentTypes: [.pdf] + OfficeFiles.readable, allowsMultipleSelection: true) { result in
                 guard case .success(let urls) = result else { return }
-                for url in urls.prefix(5) { tray.addPDF(at: url) }
+                for url in urls.prefix(5) { tray.addFile(at: url) }
                 onAdd()
             }
             .photosPicker(isPresented: $isPickingPhotos, selection: $photos, maxSelectionCount: max(tray.roomForPhotos, 1), matching: .images)

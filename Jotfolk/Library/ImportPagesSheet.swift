@@ -72,8 +72,9 @@ struct ImportPagesSheet: View {
             }
         }
         .interactiveDismissDisabled(isBusy)
-        .fileImporter(isPresented: $isPicking, allowedContentTypes: [.zip, .folder]) { result in
-            if case .success(let url) = result { start(url) }
+        .fileImporter(isPresented: $isPicking, allowedContentTypes: [.zip, .folder] + OfficeFiles.types) { result in
+            guard case .success(let url) = result else { return }
+            if OfficeFiles.types.contains(where: { UTType(filenameExtension: url.pathExtension)?.conforms(to: $0) ?? false }) { bring(url) } else { start(url) }
         }
         .jfFeedback(.jfSuccess, trigger: phase) { _, new in
             if case .done = new { return true }
@@ -94,16 +95,31 @@ struct ImportPagesSheet: View {
                 StepRow(number: 1, text: Text("Export your pages as **Markdown & CSV**, with subpages."))
                 StepRow(number: 2, text: Text("Save the .zip in Files."))
             }
+            Text("A file of Word, PowerPoint or Excel opens as it is.")
+                .font(.jfSecondary)
+                .foregroundStyle(Theme.graphite)
 
             Button {
                 isPicking = true
             } label: {
-                Text("Choose the .zip File")
+                Text("Choose the File")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
             .tint(Theme.accent)
             .controlSize(.large)
+        }
+    }
+
+    /// One file, which is one page.
+    private func bring(_ url: URL) {
+        phase = .reading
+        work = Task {
+            do {
+                let page = try await OfficeFiles.open(url, in: modelContext)
+                dismiss()
+                appModel.open(page)
+            } catch { phase = .failed(String(localized: "That file couldn't be read. Jotfolk opens .docx, .pptx and .xlsx.")) }
         }
     }
 

@@ -9,6 +9,8 @@ public struct JotDocument: Codable, Hashable, Sendable, Identifiable {
         case pdf, photo
         /// A recording or audio file, transcribed: its pages are parts of the transcript.
         case audio
+        /// Any other file with words, named with its extension: Word, PowerPoint (a page per slide), Excel (one per sheet), text.
+        case file
     }
 
     /// For a PDF or photo in a page, its asset's id; for one attached in the chat, its own.
@@ -83,11 +85,18 @@ public struct JotDocument: Codable, Hashable, Sendable, Identifiable {
 
     public var characterCount: Int { pages.reduce(0) { $0 + $1.count } }
 
+    /// What each of a file's pages is.
+    private var partName: String {
+        let name = name.lowercased()
+        return name.hasSuffix(".pptx") ? "slide" : name.hasSuffix(".xlsx") ? "sheet" : "part"
+    }
+
     /// One line about it, for the model's context.
     public var line: String {
         let what = switch kind {
         case .pdf: "PDF, \(pages.count) page\(pages.count == 1 ? "" : "s")"
         case .photo: "photo"
+        case .file: "file, \(pages.count) \(partName)\(pages.count == 1 ? "" : "s")"
         case .audio: "audio transcript, \(Int(((seconds ?? 0) / 60).rounded(.up))) min, \(pages.count) part\(pages.count == 1 ? "" : "s")"
         }
         return "«\(name)» (\(what), doc \(ref))"
@@ -108,7 +117,7 @@ public struct JotDocument: Codable, Hashable, Sendable, Identifiable {
         var next: Int?
         for number in first...last {
             let page = pages[number - 1].trimmingCharacters(in: .whitespacesAndNewlines)
-            let piece = (kind == .pdf ? "--- Page \(number) ---\n" : kind == .audio && pages.count > 1 ? "--- Part \(number) ---\n" : "") + (page.isEmpty ? "[no text on this page]" : page) + "\n\n"
+            let piece = (kind == .pdf ? "--- Page \(number) ---\n" : [.audio, .file].contains(kind) && pages.count > 1 ? "--- \(partName.capitalized) \(number) ---\n" : "") + (page.isEmpty ? "[no text on this page]" : page) + "\n\n"
             if !text.isEmpty, text.count + piece.count > limit {
                 next = number
                 break
@@ -170,7 +179,7 @@ public struct JotDocument: Codable, Hashable, Sendable, Identifiable {
 
     public static let declaration: JSONValue = [
         "name": .string(tool),
-        "description": "Reads the text of a PDF, a photo or an audio transcript: one attached in this chat, or one in a page (shown as [PDF: … doc id] or [image … doc id]). Long documents come in parts: read on with from. To find where a topic is in a long PDF, use find first, then read those pages whole. Read everything a task needs before writing from it.",
+        "description": "Reads the text of a PDF, a Word, PowerPoint or Excel file, a photo or an audio transcript: one attached in this chat, or one in a page (shown as [PDF: … doc id] or [image … doc id]). Long documents come in parts: read on with from. To find where a topic is in a long PDF, use find first, then read those pages whole. Read everything a task needs before writing from it.",
         "parameters": [
             "type": "object",
             "properties": [

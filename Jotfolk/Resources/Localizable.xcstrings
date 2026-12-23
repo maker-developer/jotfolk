@@ -9591,16 +9591,6 @@
         }
       }
     },
-    "Choose the .zip File": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elegir el archivo .zip"
-          }
-        }
-      }
-    },
     "Import undone": {
       "localizations": {
         "es": {
@@ -18793,16 +18783,6 @@
         }
       }
     },
-    "PDFs to read and summarize": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PDF para leer y resumir"
-          }
-        }
-      }
-    },
     "Previous Question": {
       "localizations": {
         "es": {
@@ -24495,6 +24475,336 @@
           "stringUnit": {
             "state": "translated",
             "value": "Colgué porque no te oía."
+          }
+        }
+      }
+    },
+    "Setting the paper of a document…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustando el papel de un documento…"
+          }
+        }
+      }
+    },
+    "Changing slides…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiando diapositivas…"
+          }
+        }
+      }
+    },
+    "Set the paper of a document": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustó el papel de un documento"
+          }
+        }
+      }
+    },
+    "Changed a presentation": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambió una presentación"
+          }
+        }
+      }
+    },
+    "Writing the document “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribiendo el documento “%@”"
+          }
+        }
+      }
+    },
+    "Setting the paper of “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustando el papel de “%@”"
+          }
+        }
+      }
+    },
+    "Making the presentation “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haciendo la presentación “%@”"
+          }
+        }
+      }
+    },
+    "Changing slides of “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiando diapositivas de “%@”"
+          }
+        }
+      }
+    },
+    "the document": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "el documento"
+          }
+        }
+      }
+    },
+    "the presentation": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "la presentación"
+          }
+        }
+      }
+    },
+    "Slide": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diapositiva"
+          }
+        }
+      }
+    },
+    "Document": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documento"
+          }
+        }
+      }
+    },
+    "Presentation": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Presentación"
+          }
+        }
+      }
+    },
+    "On paper, like Word": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En papel, como Word"
+          }
+        }
+      }
+    },
+    "Slides, like PowerPoint": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diapositivas, como PowerPoint"
+          }
+        }
+      }
+    },
+    "Documents": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documentos"
+          }
+        }
+      }
+    },
+    "Presentations": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Presentaciones"
+          }
+        }
+      }
+    },
+    "Word": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Word"
+          }
+        }
+      }
+    },
+    "PowerPoint": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PowerPoint"
+          }
+        }
+      }
+    },
+    "Turn into a Document": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convertir en documento"
+          }
+        }
+      }
+    },
+    "Find in Document": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar en el documento"
+          }
+        }
+      }
+    },
+    "Paper and Margins…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papel y márgenes…"
+          }
+        }
+      }
+    },
+    "Import from Word…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importar de Word…"
+          }
+        }
+      }
+    },
+    "Print…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imprimir…"
+          }
+        }
+      }
+    },
+    "Turn into a Page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convertir en página"
+          }
+        }
+      }
+    },
+    "Present": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Presentar"
+          }
+        }
+      }
+    },
+    "Theme and Size…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tema y tamaño…"
+          }
+        }
+      }
+    },
+    "Import from PowerPoint…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importar de PowerPoint…"
+          }
+        }
+      }
+    },
+    "PDF, Word, PowerPoint, Excel…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, Word, PowerPoint, Excel…"
+          }
+        }
+      }
+    },
+    "A file of Word, PowerPoint or Excel opens as it is.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un archivo de Word, PowerPoint o Excel se abre tal cual."
+          }
+        }
+      }
+    },
+    "Choose the File": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elegir el archivo"
+          }
+        }
+      }
+    },
+    "That file couldn't be read. Jotfolk opens .docx, .pptx and .xlsx.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer ese archivo. Jotfolk abre .docx, .pptx y .xlsx."
+          }
+        }
+      }
+    },
+    "Jotfolk opens files of Word (.docx), PowerPoint (.pptx) and Excel (.xlsx).": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk abre archivos de Word (.docx), PowerPoint (.pptx) y Excel (.xlsx)."
           }
         }
       }

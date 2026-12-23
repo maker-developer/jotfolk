@@ -88,3 +88,42 @@ extension PaperParagraph {
         return mark
     }
 }
+
+extension PaperDocument {
+    /// Its words as Markdown, for an AI to read and to take elsewhere.
+    public var markdown: String {
+        let paragraphs = parts.compactMap { if case .paragraph(let one) = $0 { one } else { nil } }
+        let numbers = BlockEditing.listNumbers(paragraphs.map { BlockEditing.Shape($0.type, indent: $0.indent) })
+        var lines: [String] = [], index = 0, wasList = false
+        for part in parts {
+            var line = "", isList = false
+            switch part {
+            case .paragraph(let paragraph):
+                defer { index += 1 }
+                let pad = String(repeating: "  ", count: paragraph.indent), text = paragraph.text
+                isList = [.bulleted, .numbered, .todo, .toggle].contains(paragraph.type)
+                line = switch paragraph.type {
+                case .heading1: "# " + text
+                case .heading2: "## " + text
+                case .heading3: "### " + text
+                case .bulleted, .toggle: pad + "- " + text
+                case .numbered: pad + "\(numbers[index] ?? 1). " + text
+                case .todo: pad + "- [\(paragraph.isChecked ? "x" : " ")] " + text
+                case .quote, .callout: "> " + text
+                case .code: "```\n\(text)\n```"
+                default: paragraph.look.role == .title ? "# " + text : text
+                }
+                if text.isEmpty { continue }
+            case .table(let table): line = table.markdown
+            case .picture(let picture): line = picture.words.isEmpty ? "[picture]" : "[picture: \(picture.words)]"
+            case .rule: line = "---"
+            case .contents: continue
+            case .equation(let formula, _): line = "$$\(formula)$$"
+            }
+            if !(isList && wasList), !lines.isEmpty { lines.append("") }
+            lines.append(line)
+            wasList = isList
+        }
+        return lines.joined(separator: "\n")
+    }
+}
