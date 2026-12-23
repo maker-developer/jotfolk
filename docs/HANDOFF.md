@@ -5,7 +5,7 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-23, evening
 
-- **Everything is in git.** The last change, carrying things between menus, is built but wasn't on the iPhone yet when this was written.
+- **Everything is in git and on the iPhone**, up to carrying things between menus.
 - **Live on the server**: migrations up to `20270108120000_documents_and_slides`; `jot` v23 (211fca1), `agents` v30, `calls` v5,
   `calls-b` v3 (b40c400). Not published: `web` (the MCP server, to read slides).
 - **Next, agreed**: second part of carrying (Calendar, inside pages, from outside the app); more templates and native functions
