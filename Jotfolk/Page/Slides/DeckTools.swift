@@ -413,7 +413,7 @@ struct DeckChip: View {
     var body: some View {
         Button(action: action) {
             name.font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(isOn ? Theme.accent : Theme.ink)
-                .padding(.horizontal, Theme.Space.m).frame(maxWidth: .infinity, minHeight: 40)
+                .padding(.horizontal, Theme.Space.rowCompact).frame(maxWidth: .infinity, minHeight: 40)
                 .background(isOn ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: Theme.Radius.control)).contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -476,7 +476,7 @@ struct SlideSwatches: View {
     @State private var ending: Task<Void, Never>?
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 38), spacing: 0)], alignment: .leading, spacing: 4) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 36), spacing: 0)], alignment: .leading, spacing: 4) {
             if let none {
                 Button { pick(nil, false) } label: {
                     Circle().strokeBorder(Theme.ink.opacity(0.2), lineWidth: 1).overlay { Image(systemName: "line.diagonal").font(.system(size: 14)).foregroundStyle(Theme.graphite) }.frame(width: 30, height: 30).modifier(Ring(isOn: chosen == nil))
@@ -506,7 +506,7 @@ struct SlideSwatches: View {
 
     private struct Ring: ViewModifier {
         let isOn: Bool
-        func body(content: Content) -> some View { content.padding(4).overlay { if isOn { Circle().strokeBorder(Theme.accent, lineWidth: 2) } }.frame(width: 38, height: 40).contentShape(.rect) }
+        func body(content: Content) -> some View { content.padding(3).overlay { if isOn { Circle().strokeBorder(Theme.accent, lineWidth: 2) } }.frame(width: 36, height: 40).contentShape(.rect) }
     }
 }
 

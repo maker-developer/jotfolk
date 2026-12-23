@@ -7,7 +7,7 @@ import UIKit
 
 /// What `-deckState` opens, several apart by commas and in order: a number for that slide,
 /// `writing`, `selected`, `picked`, `layouts`, `new`, `add`, `color`, `words`, `frame`, `arrange`, `entrance`, `background`,
-/// `transition`, `theme`, `notes`, `chart`, `table`, `draw`, `ink`, `empty`, a starter's name, a theme's, `classic`,
+/// `transition`, `theme`, `notes`, `chart`, `table`, `draw`, `ink`, `slide`, `accent`, `empty`, a starter's name, a theme's, `classic`,
 /// `show` (with `controls`, `shownotes`, `all`, `steps`, `over` before it), `showmorph`, `presenter`, `contact`, `lying`, `standing`, `checks`;
 /// `go-push` and the like for how slides change. `-deckWide` lays it out as on an iPad.
 enum DeckStates {
@@ -48,6 +48,8 @@ enum DeckStates {
                     if let id = model.state.order.first(where: { model.slide($0)[.chart] != nil }) { model.show(id); chart(model.slide[.chart]!.id) }
                 case "table":
                     if let id = model.state.order.first(where: { model.slide($0)[.table] != nil }) { model.show(id); table(model.slide[.table]!.id) }
+                case "slide": model.addSlide(.content)
+                case "accent": model.setSetup { $0.accent = 0x7A3FA8 }
                 case "draw": model.isDrawing = true
                 case "ink": model.setInk(scribble)
                 case "empty": model.bring(Presentation(pages: [.init(Slide(layout: .title))]))

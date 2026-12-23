@@ -172,7 +172,7 @@ struct DeckWorkspace: View {
     /// Under the slides, what's being chosen; else, what to say.
     @ViewBuilder
     private var under: some View {
-        if let panel, panel != .notes { panelView(panel) } else if model.canEdit, model.isEmpty { starters } else { DeckNotes(model: model) }
+        if let panel, panel != .notes { panelView(panel) } else if model.canEdit, model.isEmpty { ScrollView { starters }.scrollBounceBehavior(.basedOnSize) } else { DeckNotes(model: model) }
     }
 
     // MARK: - Lying down, and with room: the slides at the side

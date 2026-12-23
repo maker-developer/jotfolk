@@ -496,17 +496,6 @@ extension BoardRect {
     nonisolated init(slide rect: CGRect) { self.init(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height) }
 }
 
-extension SlideInk {
-    /// A color between two.
-    nonisolated static func mix(_ a: UInt32, _ b: UInt32, _ t: Double) -> UInt32 {
-        func part(_ shift: UInt32) -> UInt32 {
-            let x = Double((a >> shift) & 0xFF), y = Double((b >> shift) & 0xFF)
-            return UInt32((x + (y - x) * min(max(t, 0), 1)).rounded()) << shift
-        }
-        return part(16) | part(8) | part(0)
-    }
-}
-
 // MARK: - Photos
 
 /// The photos of the slides, decoded once at about the size they're seen.

@@ -59,8 +59,13 @@ public struct DeckSetup: Codable, Hashable, Sendable {
             palette.soft = 0xC3C7CE
         }
         guard let accent else { return palette }
-        // A cover painted in the accent is painted in the new one.
-        if palette.background == theme.palette.accent { palette.background = accent } else { palette.accent = accent }
+        guard palette.background == theme.palette.accent else { palette.accent = accent; return palette }
+        // A cover painted in the accent is painted in the new one, and what's on it goes with that.
+        palette.background = accent
+        palette.surface = SlideInk.mix(accent, 0x000000, 0.18)
+        palette.ink = SlideInk.over(accent)
+        palette.soft = SlideInk.mix(accent, palette.ink, 0.78)
+        if palette.accent == accent { palette.accent = palette.ink }
         return palette
     }
 }
@@ -426,6 +431,15 @@ public enum SlideInk {
         }
         let light = 0.2126 * part(16) + 0.7152 * part(8) + 0.0722 * part(0)
         return light > 0.36 ? 0x15161A : 0xFFFFFF
+    }
+
+    /// A color between two.
+    public static func mix(_ a: UInt32, _ b: UInt32, _ t: Double) -> UInt32 {
+        func part(_ shift: UInt32) -> UInt32 {
+            let x = Double((a >> shift) & 0xFF), y = Double((b >> shift) & 0xFF)
+            return UInt32((x + (y - x) * min(max(t, 0), 1)).rounded()) << shift
+        }
+        return part(16) | part(8) | part(0)
     }
 }
 

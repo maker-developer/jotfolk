@@ -129,11 +129,12 @@ struct DeckStartersCard: View {
             Text("Tap the slide and write, or start from here")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(Theme.graphite)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: Theme.Space.s)], spacing: Theme.Space.m) {
+                .fixedSize(horizontal: false, vertical: true)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: Theme.Space.xs)], spacing: Theme.Space.s) {
                 ForEach(Array(DeckStarter.allCases.enumerated()), id: \.element) { index, starter in
                     Button { onPick(starter) } label: {
                         VStack(spacing: 4) {
-                            GeometryReader { room in SlideThumb(shot: SlideShot(slide: starter.slides()[0], setup: starter.setup), width: room.size.width - 7).slideEdge(corner: 7) }.aspectRatio(16 / 9, contentMode: .fit)
+                            GeometryReader { room in SlideThumb(shot: SlideShot(slide: starter.slides()[0], setup: starter.setup), width: room.size.width - 7).slideEdge(corner: 6) }.aspectRatio(16 / 9, contentMode: .fit)
                             Text(starter.name).font(.caption.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.85)
                         }
                         .contentShape(.rect)
