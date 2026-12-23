@@ -57,6 +57,9 @@ struct RootView: View {
             }
         }
         .overlay { HeldLayers(appModel: appModel) }
+        #if os(iOS)
+        .overlay { BrowserLayer() }
+        #endif
     }
 
     var body: some View {

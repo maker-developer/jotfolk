@@ -14,20 +14,7 @@ nonisolated enum LinkReader {
     /// Whether an address may be opened: the open web only, never this device or its network,
     /// whatever a page or a message asks for.
     static func isAllowed(_ url: URL) -> Bool {
-        guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
-              let host = url.host()?.lowercased(), !host.isEmpty else { return false }
-        if host == "localhost" || host == "0.0.0.0" || host.contains(":") || host.hasPrefix("[") { return false }
-        for suffix in [".local", ".localhost", ".internal", ".lan", ".home", ".arpa"] where host.hasSuffix(suffix) { return false }
-        let pieces = host.split(separator: ".")
-        let numbers = pieces.compactMap { Int($0) }
-        if pieces.count == 4, numbers.count == 4 {
-            let (a, b) = (numbers[0], numbers[1])
-            if a == 0 || a == 10 || a == 127 || a >= 224 || (a == 169 && b == 254) || (a == 172 && (16...31).contains(b))
-                || (a == 192 && b == 168) || (a == 100 && (64...127).contains(b)) {
-                return false
-            }
-        }
-        return true
+        BrowserAddress.isPublic(url)
     }
 
     /// Like Safari on an iPhone, so sites send their ordinary page.

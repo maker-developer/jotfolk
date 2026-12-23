@@ -138,6 +138,15 @@ struct AssistantDrawer: View {
             }
             .buttonStyle(.glass).buttonBorderShape(.capsule).controlSize(.large)
             Spacer(minLength: 0)
+            #if os(iOS)
+            Button {
+                appModel.isAssistantDrawerOpen = false
+                JotBrowser.shared.open()
+            } label: {
+                Label("Browser", glyph: .globe).labelStyle(.iconOnly).foregroundStyle(Theme.ink)
+            }
+            .buttonStyle(.glass).buttonBorderShape(.circle).controlSize(.large)
+            #endif
         }
         .padding(.horizontal, Theme.Space.l)
         .padding(.vertical, Theme.Space.s)

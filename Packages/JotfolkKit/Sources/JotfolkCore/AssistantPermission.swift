@@ -37,6 +37,17 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
         case deleteAgent
         /// Move rows of a database to the Trash.
         case trashRows
+        /// In the browser: press and write on a site (`target`).
+        case useSite
+        /// Something that counts on a site (`place`): what's pressed is `target`, what's written on
+        /// the page `changes`.
+        case webAct
+        /// Write a kept password on `place`, as the user `target`.
+        case webSignIn
+        /// The person does a step themselves (`target`), and says when it's done.
+        case webHandOver
+        /// Open an address that carries words out (`changes["address"]`).
+        case openAddress
     }
 
     /// The tool that waits, so "always allow" covers the same kind of action.
@@ -64,7 +75,7 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
 
     /// True when the person may let this kind of action through for the rest of the
     /// conversation. Moving pages to the Trash always asks.
-    public var canAlwaysAllow: Bool { ![.trashPage, .trashRows, .publishPage, .unpublishPage, .addComment, .deleteAgent].contains(action) }
+    public var canAlwaysAllow: Bool { ![.trashPage, .trashRows, .publishPage, .unpublishPage, .addComment, .deleteAgent, .webAct, .webSignIn, .webHandOver, .openAddress].contains(action) }
 }
 
 /// When Jot must ask first. Reading, asking and creating new things don't ask (everything Jot

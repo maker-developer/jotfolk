@@ -16,6 +16,10 @@ final class WebImmersion {
     /// What's under the clock is dark, so the clock has to be light.
     private(set) var isDark = false
 
+    /// What the app has floating at the foot of the page, over the safe area: the end of a long page
+    /// can be scrolled clear of it.
+    @ObservationIgnored var foot: CGFloat = 0
+
     @ObservationIgnored private weak var webView: WKWebView?
     @ObservationIgnored private var safe = UIEdgeInsets.zero
     @ObservationIgnored private var scrolling: NSKeyValueObservation?
@@ -54,10 +58,10 @@ final class WebImmersion {
 
     private func place() async {
         guard let webView, webView.window != nil else { return }
-        let answer = try? await webView.callAsyncJavaScript(Self.script, arguments: ["top": Double(safe.top), "bottom": Double(safe.bottom), "side": Double(max(safe.left, safe.right))], contentWorld: .defaultClient)
+        let answer = try? await webView.callAsyncJavaScript(Self.script, arguments: ["top": Double(safe.top), "bottom": Double(safe.bottom + foot), "side": Double(max(safe.left, safe.right))], contentWorld: .defaultClient)
         guard !Task.isCancelled, let said = answer as? [String: Any] else { return }
         func needs(_ edge: String) -> Bool { said[edge] as? Bool == true }
-        let new = UIEdgeInsets(top: needs("top") ? safe.top : 0, left: needs("side") ? safe.left : 0, bottom: needs("bottom") ? safe.bottom : 0, right: needs("side") ? safe.right : 0)
+        let new = UIEdgeInsets(top: needs("top") ? safe.top : 0, left: needs("side") ? safe.left : 0, bottom: needs("bottom") ? safe.bottom + foot : 0, right: needs("side") ? safe.right : 0)
         let scroll = webView.scrollView, old = scroll.contentInset
         // What passes under the clock goes out softly; a page that's all there is left as it is.
         scroll.topEdgeEffect.isHidden = new.top == 0
@@ -68,7 +72,7 @@ final class WebImmersion {
         // Both: where it begins, and that its own bars, stuck to an edge, stay in sight.
         webView.obscuredContentInsets = new
         scroll.contentInset = new
-        scroll.verticalScrollIndicatorInsets = UIEdgeInsets(top: safe.top, left: 0, bottom: safe.bottom, right: 0)
+        scroll.verticalScrollIndicatorInsets = UIEdgeInsets(top: safe.top, left: 0, bottom: safe.bottom + foot, right: 0)
         if wasAtTop { scroll.contentOffset = CGPoint(x: -new.left, y: -new.top) }
     }
 

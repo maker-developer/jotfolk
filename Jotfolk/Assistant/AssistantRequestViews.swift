@@ -565,7 +565,7 @@ private struct PermissionPanel: View {
         } actions: {
             VStack(spacing: Theme.Space.xs) {
                 HStack(spacing: Theme.Space.m) {
-                    RequestButton("Don't Allow", kind: .quiet) { onReply(.decline) }
+                    RequestButton(permission.action == .webHandOver ? "Leave It" : "Don't Allow", kind: .quiet) { onReply(.decline) }
                         .keyboardShortcut(.cancelAction)
                     // What takes something away says so in its answer, in the carmine.
                     RequestButton(permission.answer, kind: permission.takesAway ? .destructive : .primary) {
@@ -770,7 +770,7 @@ struct RequestRecord: View {
             // Settled, it's one line of what was said.
             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                 ChatSymbol(outcome == .allowed ? "checkmark" : "xmark", size: 13, weight: .medium)
-                (Text(permissionStatus) + Text(verbatim: " · ") + Text(verbatim: permission.title))
+                (Text(permission.action == .webHandOver && outcome == .allowed ? "Done" : permissionStatus) + Text(verbatim: " · ") + Text(verbatim: permission.title))
                     .fixedSize(horizontal: false, vertical: true)
             }
             .font(.jfSecondary)
@@ -1463,6 +1463,8 @@ extension AssistantPermissionRequest {
         case .addComment: .message
         case .changeAgent: .pencil
         case .deleteAgent, .trashRows: .trash
+        case .useSite, .webAct, .openAddress, .webHandOver: .globe
+        case .webSignIn: .lock
         }
     }
 
@@ -1475,6 +1477,9 @@ extension AssistantPermissionRequest {
         case .deleteAgent: "Delete"
         case .trashRows: "Move to Trash"
         case .publishPage: "Publish"
+        case .webSignIn: "Sign In"
+        case .webHandOver: "Done"
+        case .webAct: "Yes, do it"
         default: "Allow"
         }
     }
@@ -1502,6 +1507,11 @@ extension AssistantPermissionRequest {
         case .changeAgent: return String(localized: "Change the agent “\(target)”")
         case .deleteAgent: return String(localized: "Delete the agent “\(target)”")
         case .trashRows: return String(localized: "Move \(count) rows of “\(target)” to the Trash")
+        case .useSite: return String(localized: "Use \(target)")
+        case .webAct: return String(localized: "Press “\(target)”")
+        case .webSignIn: return String(localized: "Sign in to \(place)")
+        case .webHandOver: return target
+        case .openAddress: return String(localized: "Open an address of \(target)")
         }
     }
 
@@ -1516,6 +1526,14 @@ extension AssistantPermissionRequest {
         case .changeAgent: return []
         case .deleteAgent: return [String(localized: "With its thread, for good. What it wrote stays in your pages.")]
         case .trashRows: return [String(localized: "You can restore them from the Trash for 30 days.")]
+        case .useSite:
+            let what = String(localized: "To read, press and write there for you. What counts, it will ask each time.")
+            return changes["others"].map { [what, String(localized: "It has also been on \($0).")] } ?? [what]
+        case .webAct:
+            return [String(localized: "On \(place)")] + changes.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
+        case .webSignIn: return [String(localized: "As \(target). Your password goes straight to the page: Jot doesn't see it.")]
+        case .webHandOver: return [String(localized: "It's your turn. Say when you're done and Jot goes on.")]
+        case .openAddress: return [changes["address"] ?? "", String(localized: "It says something to the site, not only where to go.")]
         case .updateTask:
             var lines: [String] = []
             if changes.count > 1, let done = changes["done"] {

@@ -676,6 +676,8 @@ final class AssistantModel {
             // Another conversation took over while this one was being stopped: leave it be.
             guard answerID == id else { return }
             isThinking = false
+            // What the pages said isn't kept with the thread, which goes up to the account.
+            if pending == nil { history = ConversationBrief.forgetViews(history, of: BrowserTools.names, keeping: 0) }
             hasUnsavedChanges = true
             save()
             if let reply = messages.last, reply.role == .jot {
@@ -752,9 +754,14 @@ final class AssistantModel {
             id: ConversationStore.thread,
             updatedAt: .now,
             messages: messages.map { SavedMessage($0) },
-            history: history,
+            // Without what web pages said, which can be the person's own: this copy goes up to the account.
+            history: ConversationBrief.forgetViews(history, of: BrowserTools.names, keeping: 0),
             undone: Array(undone),
-            pending: pending,
+            pending: pending.map { waiting in
+                var waiting = waiting
+                waiting.results = waiting.results.map { $0.map { ConversationBrief.forgetViews([["parts": [$0]]], of: BrowserTools.names, keeping: 0)[0]["parts"]?.arrayValue?.first ?? $0 } }
+                return waiting
+            },
             alwaysAllowed: alwaysAllowed.sorted(),
             usage: conversationUsage,
             brief: brief,
@@ -868,6 +875,8 @@ final class AssistantModel {
 
         // The person asked to be taken somewhere: that's where they stay.
         var hasTaken = false
+        /// It has been on the web in this answer.
+        var usedBrowser = false
 
         func update(_ change: (inout Message) -> Void) {
             guard let index = messages.firstIndex(where: { $0.id == replyID }) else { return }
@@ -888,6 +897,7 @@ final class AssistantModel {
         }
         func asked(_ request: AssistantRequest?) -> String { Self.asks(request) }
         func finish(_ change: (inout Message) -> Void = { _ in }) {
+            if usedBrowser { JotBrowser.shared.letGo() }
             update { message in
                 message.steps.removeAll { pauses.contains($0.title) && ($0.detail ?? "").isEmpty }
                 for index in message.steps.indices { message.steps[index].isDone = true }
@@ -900,6 +910,8 @@ final class AssistantModel {
             guard let stage, let done = messages.first(where: { $0.id == replyID }), !done.wasStopped else { return }
             let words = BackgroundAnswer.plainText(of: done.text).split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
             let state: AgentStage.Strip.State = done.outcome == .waiting ? .asking : done.isError ? .failed : .done
+            // Done on the web, it stays at hand in its small window, and what it has to say is in the thread.
+            if usedBrowser, state != .asking, JotBrowser.shared.size == .whole, JotBrowser.shared.offer == nil { JotBrowser.shared.show(.small) }
             stage.end(AgentStage.jot, state, state == .asking ? asked(done.request) : String(words.prefix(140)),
                       stays: state == .done && (hasTaken || !done.changes.isEmpty))
         }
@@ -1128,7 +1140,11 @@ final class AssistantModel {
         /// What Jot does with the app itself, in its turn and once it may.
         func performInApp(_ call: JSONValue, stepID: UUID?) async -> JSONValue {
             let name = call["name"]?.stringValue ?? ""
-            let response = await JotAppTools.perform(name, call["args"] ?? [:], stage: stage, repository: PageRepository(context: context))
+            let args = call["args"] ?? [:]
+            if BrowserTools.names.contains(name) { usedBrowser = true }
+            let response = BrowserTools.names.contains(name)
+                ? await BrowserTools.perform(name, args, stage: stage, by: AgentStage.jot, asked: request())
+                : await JotAppTools.perform(name, args, stage: stage, repository: PageRepository(context: context))
             // It leaves the person looking at what they asked to see.
             if response["error"] == nil, [JotAppTools.open, "change_home", "make_smart_folder", "press_button"].contains(name) { hasTaken = true }
             update { message in
@@ -1161,6 +1177,15 @@ final class AssistantModel {
                         return false
                     }
                     turn.results[index] = Self.result(of: call, ["error": "A question needs its words, and options or fields."])
+                    continue
+                }
+                if BrowserTools.names.contains(name) {
+                    if let permission = BrowserTools.permission(name, args, asked: request()) {
+                        turn.waiting = index
+                        turn.request = .permission(permission)
+                        return false
+                    }
+                    turn.results[index] = await performInApp(call, stepID: steps[index])
                     continue
                 }
                 if JotAppTools.names.contains(name) {
@@ -1349,10 +1374,11 @@ final class AssistantModel {
                     let result = StudyResult(answers: turn.studyAnswers ?? [], total: quiz.questions.count, reply: text)
                     turn.results[index] = Self.result(of: call, result.response(for: quiz))
                 case (.permission(let permission), .allow(let always)):
-                    if always, permission.canAlwaysAllow { alwaysAllowed.insert(permission.tool) }
+                    if BrowserTools.names.contains(permission.tool) { BrowserTools.granted(permission, always: always, call: call) }
+                    else if always, permission.canAlwaysAllow { alwaysAllowed.insert(permission.tool) }
                     begin(label(for: call, tools: tools), stepActivity(for: call))
                     let stepID = messages.first(where: { $0.id == replyID })?.steps.last?.id
-                    turn.results[index] = JotAppTools.names.contains(permission.tool)
+                    turn.results[index] = JotAppTools.names.contains(permission.tool) || BrowserTools.names.contains(permission.tool)
                         ? await performInApp(call, stepID: stepID) : perform(call, tools: tools, stepID: stepID)
                 case (.permission, .typed(let text)):
                     turn.results[index] = Self.result(of: call, AssistantPermission.declined(reply: text))
@@ -1400,7 +1426,8 @@ final class AssistantModel {
                 let isLastWord = budget.isSpent || jobIsSpent()
                 try Task.checkCancellation()
                 let tools = makeTools()
-                var system = Self.instructions + "\n\n" + tools.context()
+                var system = Self.instructions + "\n\n" + BrowserTools.instructions + "\n\n" + tools.context()
+                if JotBrowser.shared.size != .closed, !JotBrowser.shared.site.isEmpty { system += "\n\nTHE BROWSER is open on \(JotBrowser.shared.site). If they mean that page, read it with use_browser." }
                 if let app = stage?.app { system += "\n\nWHERE THE PERSON IS NOW\n" + AppSense.describe(app, tools.repository) }
                 if let room, let project = tools.repository.page(with: room.id) {
                     system += "\n\n" + Self.roomInstructions(project, tools.repository)
@@ -1490,6 +1517,7 @@ final class AssistantModel {
                         update { message in message.text = live }
                     }
                 }
+                history = ConversationBrief.forgetViews(history, of: BrowserTools.names, keeping: 2)
                 let heard = JotRoom.contents(history, from: begins, in: room?.id)
                 #if DEBUG
                 if JotScript.isOn {
@@ -1701,6 +1729,7 @@ final class AssistantModel {
         case "search_notes", "read_page", "list_tasks", "list_library", "list_trash", "read_sheet", "project_tree", "read_file", "check_web", "search_web", "read_link", JotDocument.tool: .reading
         case "create_image", "save_link", "create_agent", "run_agent": .creating
         case "list_agents": .reading
+        case let name where BrowserTools.names.contains(name): ["open", "search", "read", "scroll", "back"].contains(call["args"]?["action"]?.stringValue ?? "") ? .reading : .creating
         case let name where JotAppTools.names.contains(name): JotAppTools.readers.contains(name) ? .reading : .creating
         case let name where AssistantTools.writingTools.contains(name): .creating
         case "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
@@ -1824,6 +1853,8 @@ final class AssistantModel {
             return String(localized: "Working on “\(title(args["page"]) ?? String(localized: "a spreadsheet"))”")
         case "set_view":
             return String(localized: "Arranging “\(tools.findDatabase(args["database"]?.stringValue)?.title ?? String(localized: "the database"))”")
+        case let name where BrowserTools.names.contains(name):
+            return BrowserTools.label(name, args)
         case JotAppTools.open:
             return String(localized: "Taking you there")
         case "look_at_screen":
@@ -1927,7 +1958,7 @@ final class AssistantModel {
         guard case .array(let base) = AssistantTools.declarations else { return AssistantTools.declarations }
         // Links need only the network; the web search and pictures need the owner's key.
         return .array(base + AssistantTools.linkDeclarations + (AssistantWeb.isAvailable ? AssistantTools.webAndImageDeclarations : [])
-                      + AgentChatTools.declarations + JotAppTools.declarations)
+                      + AgentChatTools.declarations + JotAppTools.declarations + BrowserTools.declarations)
     }
 
     private static let lastWordDeclarations: JSONValue = .array(

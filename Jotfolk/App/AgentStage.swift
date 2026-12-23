@@ -164,6 +164,10 @@ final class AgentStage {
 
     private struct WeakEditor { weak var value: PageEditor? }
 
+    /// Over a web page there's only Jot, and only while it's on it: not over what the person has to
+    /// fill in, nor the agents that work in the notes behind.
+    func isSeen(_ actor: AgentActor) -> Bool { JotBrowser.shared.size != .whole || (actor.id == Self.jot && JotBrowser.shared.line != nil) }
+
     private func actor(_ id: UUID) -> AgentActor? { actors.first { $0.id == id } }
 
     /// The thread is on screen: what the agent says is read there.
@@ -173,7 +177,7 @@ final class AgentStage {
     }
 
     /// Whether the strip has a place: on the phone any thread has its field there.
-    func showsStrip(of id: UUID) -> Bool { !(app?.usesTabs == false ? showsThread(of: id) : showsThread) }
+    func showsStrip(of id: UUID) -> Bool { JotBrowser.shared.size != .whole && !(app?.usesTabs == false ? showsThread(of: id) : showsThread) }
 
     /// Whose thread it is: an agent never stands in another's.
     private func showsThread(of id: UUID) -> Bool {
@@ -220,6 +224,8 @@ final class AgentStage {
     /// with more to do behind, or nobody looking, the work doesn't wait.
     func will(_ id: UUID, _ places: [AgentPlace], _ mood: CursorMood, line: String?, waits: Bool, makes: Bool = false) async {
         guard actor(id) != nil, !places.isEmpty else { return }
+        // Back in the notes: the web page steps aside, for that to be seen.
+        if id == Self.jot { JotBrowser.shared.stepAside() }
         let isFree = queues[id]?.isEmpty ?? true
         add(id, .go(places, mood, line, makes: makes))
         guard waits, isFree, isInFront, !isStill else { return }
@@ -285,6 +291,7 @@ final class AgentStage {
     /// The person asked to be taken there: it opens even if it's in sight as a card.
     func take(_ id: UUID, to place: AgentPlace) async {
         guard let app, let actor = actor(id) else { return }
+        if id == Self.jot { JotBrowser.shared.stepAside() }
         isFollowing = true
         if case .folder(let folder) = place {
             await press(.projects, actor)
@@ -304,6 +311,7 @@ final class AgentStage {
             let all = buttons.inSight()
             return all.first { fold($0.name) == fold(name) } ?? all.first { fold($0.name).contains(fold(name)) || fold(name).contains(fold($0.name)) }
         }
+        if id == Self.jot { JotBrowser.shared.stepAside() }
         // It may be on a screen that's still arriving.
         for _ in 0..<40 where find() == nil && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
         guard let button = find(), !Task.isCancelled else { return false }
@@ -325,6 +333,22 @@ final class AgentStage {
             actor.motion.aim = { CGPoint(x: bounds.width - 58, y: bounds.height - 170) }
         }
         return true
+    }
+
+    /// Puts its finger on something of a web page, where it is on the screen.
+    func touch(_ id: UUID, at frame: CGRect, writes: Bool) async {
+        guard let actor = actor(id), isInFront, frame.width > 0 else { return }
+        for _ in 0..<60 where !(queues[id]?.isEmpty ?? true) || runners[id] != nil { try? await Task.sleep(for: .milliseconds(25)) }
+        let bounds = bounds
+        // On the start of a field, in the middle of a button.
+        let at = CGPoint(x: writes ? min(frame.minX + 24, frame.midX) : frame.midX, y: frame.midY)
+        guard bounds.contains(at) else { return }
+        actor.place = nil
+        actor.mood = .moving
+        actor.motion.aim = { at }
+        await arrive(actor, within: 0.7)
+        await touch(actor)
+        actor.mood = writes ? .writing : .happy
     }
 
     // MARK: Called by the app
@@ -739,7 +763,8 @@ final class AgentStage {
         actor.mood = state == .failed ? .sorry : state == .asking ? .asking : .happy
         withAnimation(Theme.Motion.pop) { strip = Strip(agent: actor.id, state: state, line: line) }
         guard let app else { return }
-        let stays = stays || base != nil
+        // On the web it asks there, over the page.
+        let stays = stays || base != nil || JotBrowser.shared.size == .whole
         if state != .asking { base = nil }
         // A question is answered in the thread; so is what left nothing to look at.
         if !showsThread(of: actor.id), isFollowing, !stays {
@@ -786,8 +811,9 @@ struct AgentStageLayer: View {
 
     var body: some View {
         ZStack {
-            ForEach(stage.actors) { actor in if actor.isOut { ActorView(actor: actor, stage: stage, others: stage.actors.count { $0.isOut } > 1) } }
+            ForEach(stage.actors) { actor in if actor.isOut, stage.isSeen(actor) { ActorView(actor: actor, stage: stage, others: stage.actors.count { $0.isOut } > 1).transition(.opacity) } }
         }
+        .animation(.easeOut(duration: 0.2), value: JotBrowser.shared.line == nil)
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)

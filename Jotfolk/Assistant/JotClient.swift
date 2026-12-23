@@ -38,9 +38,9 @@ nonisolated struct JotClient: Sendable {
                 do {
                     #if DEBUG
                     if JotScript.isOn {
-                        if let last = contents.last, let data = try? last.data() { print("SCRIPT \(String(decoding: data, as: UTF8.self).prefix(330))") }
+                        if let last = contents.last, let data = try? last.data() { print("SCRIPT \(String(decoding: data, as: UTF8.self).prefix(900))") }
                         try await Task.sleep(for: .milliseconds(900))
-                        for part in JotScript.next() {
+                        for part in await JotScript.named(JotScript.next()) {
                             // Words come a few at a time, as they do.
                             for piece in part["text"]?.stringValue?.split(separator: " ", omittingEmptySubsequences: false).map({ JSONValue.object(["text": .string($0 + " ")]) }) ?? [part] {
                                 continuation.yield(piece)

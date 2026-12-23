@@ -22458,6 +22458,656 @@
           }
         }
       }
+    },
+    "Passwords": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contraseñas"
+          }
+        }
+      }
+    },
+    "Use %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar %@"
+          }
+        }
+      }
+    },
+    "Press “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsar «%@»"
+          }
+        }
+      }
+    },
+    "Open an address of %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir una dirección de %@"
+          }
+        }
+      }
+    },
+    "To read, press and write there for you. What counts, it will ask each time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para leer, pulsar y escribir ahí por ti. Lo importante te lo preguntará cada vez."
+          }
+        }
+      }
+    },
+    "On %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En %@"
+          }
+        }
+      }
+    },
+    "As %@. Your password goes straight to the page: Jot doesn't see it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como %@. Tu contraseña va directa a la página: Jot no la ve."
+          }
+        }
+      }
+    },
+    "It's your turn. Say when you're done and Jot goes on.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te toca a ti. Di cuándo has terminado y Jot sigue."
+          }
+        }
+      }
+    },
+    "It says something to the site, not only where to go.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le cuenta algo a esa web, no es solo ir allí."
+          }
+        }
+      }
+    },
+    "Yes, do it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sí, hazlo"
+          }
+        }
+      }
+    },
+    "Leave It": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejarlo"
+          }
+        }
+      }
+    },
+    "Browser": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navegador"
+          }
+        }
+      }
+    },
+    "It couldn't be opened": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo abrir"
+          }
+        }
+      }
+    },
+    "Keep this password?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Guardo esta contraseña?"
+          }
+        }
+      }
+    },
+    "Make Small": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacer pequeño"
+          }
+        }
+      }
+    },
+    "Search or address": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Busca o escribe una dirección"
+          }
+        }
+      }
+    },
+    "Secure": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segura"
+          }
+        }
+      }
+    },
+    "Sign in as %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrar como %@"
+          }
+        }
+      }
+    },
+    "About %@, which I have open: ": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sobre %@, que tengo abierta: "
+          }
+        }
+      }
+    },
+    "Ask Jot About This": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntar a Jot sobre esto"
+          }
+        }
+      }
+    },
+    "Open in Safari": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir en Safari"
+          }
+        }
+      }
+    },
+    "Close Browser": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar navegador"
+          }
+        }
+      }
+    },
+    "It couldn't sign in here. Do it by hand this time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo entrar aquí. Esta vez hazlo a mano."
+          }
+        }
+      }
+    },
+    "Sign in to %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrar en %@"
+          }
+        }
+      }
+    },
+    "Signing in to %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrando en %@"
+          }
+        }
+      }
+    },
+    "Opening %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abriendo %@"
+          }
+        }
+      }
+    },
+    "Using %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usando %@"
+          }
+        }
+      }
+    },
+    "Writing on %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribiendo en %@"
+          }
+        }
+      }
+    },
+    "Writing in “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribiendo en «%@»"
+          }
+        }
+      }
+    },
+    "Choosing in “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eligiendo en «%@»"
+          }
+        }
+      }
+    },
+    "It's your turn": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te toca a ti"
+          }
+        }
+      }
+    },
+    "Closing the browser": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrando el navegador"
+          }
+        }
+      }
+    },
+    "Reading the page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo la página"
+          }
+        }
+      }
+    },
+    "Only pages of the open web can be opened here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí solo se abren páginas de la web."
+          }
+        }
+      }
+    },
+    "That's a file to download, and downloads aren't here yet.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eso es un archivo para descargar, y aquí todavía no se puede."
+          }
+        }
+      }
+    },
+    "Sign out of every site?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Cerrar la sesión en todas las webs?"
+          }
+        }
+      }
+    },
+    "Only on this device. Jot uses them without seeing them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo en este dispositivo. Jot las usa sin verlas."
+          }
+        }
+      }
+    },
+    "Buying, sending or deleting there is still asked every time.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprar, enviar o borrar ahí se sigue preguntando cada vez."
+          }
+        }
+      }
+    },
+    "Jot Uses Without Asking": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot las usa sin preguntar"
+          }
+        }
+      }
+    },
+    "Jot can sign in for you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot puede entrar por ti"
+          }
+        }
+      }
+    },
+    "Keep a password here and Jot writes it on its site, after your face. It never sees it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda aquí una contraseña y Jot la escribe en su web, después de tu cara. Nunca la ve."
+          }
+        }
+      }
+    },
+    "Add a Password": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir una contraseña"
+          }
+        }
+      }
+    },
+    "Sign Out of Every Site": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrar sesión en todas las webs"
+          }
+        }
+      }
+    },
+    "Clears what sites left in the browser. Your passwords stay.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borra lo que las webs dejaron en el navegador. Tus contraseñas se quedan."
+          }
+        }
+      }
+    },
+    "Delete this password?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Eliminar esta contraseña?"
+          }
+        }
+      }
+    },
+    "Only on these exact sites: never on one that looks like them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo en estas webs exactas: nunca en una que se les parezca."
+          }
+        }
+      }
+    },
+    "Where It's Used": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dónde se usa"
+          }
+        }
+      }
+    },
+    "User": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuario"
+          }
+        }
+      }
+    },
+    "Password": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contraseña"
+          }
+        }
+      }
+    },
+    "It leaves the clipboard in a minute.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se borra del portapapeles en un minuto."
+          }
+        }
+      }
+    },
+    "Copy Password": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar contraseña"
+          }
+        }
+      }
+    },
+    "Hide": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar"
+          }
+        }
+      }
+    },
+    "See your password for %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver tu contraseña de %@"
+          }
+        }
+      }
+    },
+    "Copy your password for %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar tu contraseña de %@"
+          }
+        }
+      }
+    },
+    "Delete Password": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar contraseña"
+          }
+        }
+      }
+    },
+    "It can't be undone. Your account on the site stays as it is.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede deshacer. Tu cuenta en la web sigue igual."
+          }
+        }
+      }
+    },
+    "New Password": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contraseña nueva"
+          }
+        }
+      }
+    },
+    "It's kept on this device, behind your face or your code. It isn't sent to Jotfolk nor to any AI.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se guarda en este dispositivo, detrás de tu cara o de tu código. No se manda ni a Jotfolk ni a ninguna IA."
+          }
+        }
+      }
+    },
+    "Site, like github.com": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web, como github.com"
+          }
+        }
+      }
+    },
+    "User or email": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usuario o correo"
+          }
+        }
+      }
+    },
+    "This device has no passcode. Set one in its Settings to keep passwords here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo no tiene código. Ponle uno en sus Ajustes para guardar contraseñas aquí."
+          }
+        }
+      }
+    },
+    "It wasn't opened.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se abrió."
+          }
+        }
+      }
+    },
+    "That password isn't here any more.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esa contraseña ya no está aquí."
+          }
+        }
+      }
+    },
+    "The Keychain couldn't do it (%lld).": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El llavero no pudo hacerlo (%lld)."
+          }
+        }
+      }
+    },
+    "It has also been on %@.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También ha estado en %@."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

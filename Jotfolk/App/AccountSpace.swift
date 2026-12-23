@@ -44,6 +44,9 @@ final class AccountSpace {
         Self.adoptName(given, in: defaults)
         ProfilePictureStore.shared.use(folder: place.folder, defaults: defaults)
         Bell.shared.use(folder: place.folder, defaults: defaults)
+        #if os(iOS)
+        JotBrowser.shared.use(userID: id, defaults: defaults)
+        #endif
         let context = container.mainContext
         let name = defaults.string(forKey: AccountSpace.nameKey) ?? ""
         #if DEBUG
@@ -185,6 +188,10 @@ struct AccountPlace {
         guard let id = UUID(uuidString: userID)?.uuidString.lowercased(),
               let support = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
         else { return }
+        #if os(iOS)
+        // Its passwords and what the sites it visited left here.
+        JotBrowser.erase(userID: id)
+        #endif
         let files = FileManager.default
         let device = UserDefaults.standard
         if device.string(forKey: firstOwnerKey) == id {
@@ -265,6 +272,17 @@ final class AccountSpaces {
             if ProcessInfo.processInfo.arguments.contains("-notices") { ReminderScheduler.shared.start(container: space.container, appModel: space.appModel) }
             isScreenshotSpace = true
             current = space
+            #if os(iOS)
+            JotBrowser.shared.use(userID: userID, defaults: space.defaults)
+            if ProcessInfo.processInfo.arguments.contains("-vaultDemo") {
+                // Made up, for the made-up bank.
+                for login in Vault.shared.logins { Vault.shared.remove(login) }
+                do {
+                    try Vault.shared.keep(username: "ana@correo.prueba", password: "Clave-De-Prueba-9", site: BrowserAddress.sampleScheme + "://banco.prueba")
+                    try Vault.shared.keep(username: "lucia", password: "Otra-De-Prueba-4", site: "https://www.github.com/login")
+                } catch { print("VAULT \(error.localizedDescription)") }
+            }
+            #endif
         } catch {
             failure = error.localizedDescription
         }
@@ -314,6 +332,9 @@ final class AccountSpaces {
         People.currentID = nil
         ProfilePictureStore.shared.use(folder: nil, defaults: nil)
         Bell.shared.use(folder: nil, defaults: nil)
+        #if os(iOS)
+        JotBrowser.shared.use(userID: nil, defaults: nil)
+        #endif
         PeopleDirectory.shared.forget()
         // The next account doesn't start with this one's agents, nor with its model.
         AgentsStore.shared.forget()

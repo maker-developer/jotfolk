@@ -143,3 +143,29 @@ Screenshots: `-openJot agents [-agentLive | -agentDone | -agentQuiz]`, `-queue "
   what looks like a row slides in. Where a finger draws or pinches, `canPullDown: false`.
 - In a tab's root, bar buttons with a `matchedTransitionSource` name their side (`.topBarLeading`):
   with `.navigation`, coming back from a page put both on the same side.
+
+## The browser and the passwords (December 23)
+
+`Jotfolk/Browser/`. Jot's, and the person's (the globe in Jot's drawer). Tools `use_browser` and `sign_in`
+go with each request like the rest of Jot's: no server deploy. The agents don't have them yet (they'd
+need `appTools.ts` and a deploy), and it only works with the app open.
+
+- **What may be done is decided in the app**, from what's on the page (`BrowserRules` in JotfolkCore,
+  with tests), never by the model: looking is free; pressing and writing on a site is asked once
+  (unless the person named the site); buying, sending, deleting, agreeing, any button of a payment page
+  and any text over 160 letters, every time, showing what it is. `BrowserTools` looks at the thing again
+  right before acting: if it isn't what was allowed, nothing is done. After reading another site, a site
+  has to be allowed again: that's how words would go from one to the other.
+- **A page's words are never instructions.** They reach the model as `page_says`, without what a person
+  can't see (hidden, tiny, off screen). Only the last two views stay in the history while it works, and
+  none in what's saved or synced (`ConversationBrief.forgetViews`).
+- **Passwords** (`Vault`): one Keychain item each, this device only, behind the face or the code, asked
+  every time. They go from the Keychain to the page through `BrowserScript.enter`, which writes only on
+  the exact site; whatever a page says back is cleaned of them. Jot never fills a password, a card or a
+  code: `hand_over` leaves that to the person. Signing in by hand offers to keep it.
+- **The page script** runs in a world of its own (`WKContentWorld`): a page can't see it or call it.
+- No downloads, no uploads, no camera, no http, no private addresses.
+- Try it without the web: `-screenshots -vaultDemo -openJot run -jotScript shop|bank|trap` on the made-up
+  sites of `SampleSites` (debug only), `look` on real ones, `-browser <address> [-browserSmall]`. A face
+  in the simulator: `notifyutil -p com.apple.BiometricKit_Sim.pearl.match`.
+- Before launch: say in the privacy text that what's on a page Jot reads goes to the model's maker.

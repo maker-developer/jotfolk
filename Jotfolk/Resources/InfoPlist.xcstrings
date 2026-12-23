@@ -90,6 +90,24 @@
           }
         }
       }
+    },
+    "NSFaceIDUsageDescription": {
+      "comment": "Face ID permission prompt",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Jotfolk asks for your face before it uses or shows a password you keep in it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk pide tu cara antes de usar o enseñar una contraseña que guardas en él."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

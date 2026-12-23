@@ -52,6 +52,9 @@ struct AccountView: View {
                         row("Notifications", .bellClassic, detail: notificationsAllowed == false ? String(localized: "Off") : nil) { NotificationSettings() }
                         row("Sounds and Vibration", .volume) { SoundSettings() }
                         row("Agents", .users, detail: model) { AgentSettings() }
+                        #if os(iOS)
+                        row("Passwords", .key) { PasswordSettings() }
+                        #endif
                         row("Privacy and the Web", .lock, detail: open > 0 ? String(localized: "\(open) public") : nil) { PrivacySettings() }
                         row("Your Data", .folder) { DataSettings() }
                         row("About Jotfolk", .info) { AboutJotfolk() }
@@ -162,7 +165,7 @@ struct AccountView: View {
 /// `-settings general|tasks|notifications|sounds|privacy|data|about`: opens that settings screen
 /// on top of Account, for screenshots (with `-homeSheet account`).
 enum DebugSettingsScreen: String, Hashable, Identifiable {
-    case agents, general, tasks, notifications, sounds, privacy, data, about, ai
+    case agents, general, tasks, notifications, sounds, privacy, data, about, ai, passwords
     var id: String { rawValue }
 
     static var fromArguments: DebugSettingsScreen? {
@@ -182,6 +185,7 @@ enum DebugSettingsScreen: String, Hashable, Identifiable {
         case .about: AboutJotfolk()
         case .agents: AgentSettings()
         case .ai: ConnectAIScreen()
+        case .passwords: PasswordSettings()
         }
     }
 }

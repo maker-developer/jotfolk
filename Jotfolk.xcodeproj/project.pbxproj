@@ -200,6 +200,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Jotfolk shows the events of your calendar next to your tasks. It only reads them, and they never leave your device.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Jotfolk uses the camera to add photos of the board, slides or documents to your pages.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Jotfolk asks for your face before it uses or shows a password you keep in it.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Jotfolk";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate a message to the assistant.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Jotfolk shows your latest photos when you add one to a message for the assistant.";
@@ -281,6 +282,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Jotfolk shows the events of your calendar next to your tasks. It only reads them, and they never leave your device.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Jotfolk uses the camera to add photos of the board, slides or documents to your pages.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Jotfolk asks for your face before it uses or shows a password you keep in it.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Jotfolk";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate a message to the assistant.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Jotfolk shows your latest photos when you add one to a message for the assistant.";

@@ -317,7 +317,7 @@ public struct JotBudget: Sendable {
         name == "project_tree" || ["read_", "list_", "search_", "find_", "look_"].contains { name.hasPrefix($0) }
     }
     /// What a hand does over again: go back to a place, press the same button twice.
-    static let handTools: Set<String> = ["open_place", "press_button"]
+    static let handTools: Set<String> = ["open_place", "press_button", "use_browser", "sign_in"]
 
     /// The work is about to be checked: everything can be looked at afresh.
     public mutating func lookAgain() { looks = [:] }
@@ -360,7 +360,7 @@ public struct JotBudget: Sendable {
     }
 
     /// The arguments with their keys in a fixed order, so the same call reads the same.
-    static func canonical(_ value: JSONValue) -> String {
+    public static func canonical(_ value: JSONValue) -> String {
         switch value {
         case .object(let object):
             return "{" + object.keys.sorted().map { "\($0):" + canonical(object[$0]!) }.joined(separator: ",") + "}"
@@ -507,6 +507,31 @@ public enum ConversationBrief {
             })
             history[index] = .object(turn)
             size += ((try? history[index].data().count) ?? 0) - before
+        }
+        return history
+    }
+
+    /// What the browser showed long ago is of no use, and it can be the person's own (a bank, a
+    /// mailbox): only the last views stay, and none once the answer is over.
+    public static func forgetViews(_ history: [JSONValue], of tools: Set<String>, keeping: Int) -> [JSONValue] {
+        var history = history, left = keeping
+        for index in history.indices.reversed() {
+            guard case .object(var turn) = history[index], let parts = turn["parts"]?.arrayValue else { continue }
+            var isChanged = false
+            let kept = parts.reversed().map { part -> JSONValue in
+                guard case .object(var object) = part, case .object(var result)? = object["functionResponse"], let name = result["name"]?.stringValue, tools.contains(name),
+                      case .object(var response)? = result["response"], response["page_says"] != nil else { return part }
+                if left > 0 { left -= 1; return part }
+                response["page_says"] = nil
+                response["seen"] = "What the page said isn't kept. Read it again if you need it."
+                result["response"] = .object(response)
+                object["functionResponse"] = .object(result)
+                isChanged = true
+                return .object(object)
+            }
+            guard isChanged else { continue }
+            turn["parts"] = .array(kept.reversed())
+            history[index] = .object(turn)
         }
         return history
     }
