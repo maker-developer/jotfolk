@@ -5,7 +5,7 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-23, evening
 
-- **Everything is in git.** On the iPhone, all but the second part of carrying things, built and waiting to be installed.
+- **Everything is in git and on the iPhone**, up to the second part of carrying things.
 - **Live on the server**: migrations up to `20270108120000_documents_and_slides`; `jot` v23 (211fca1), `agents` v30, `calls` v5,
   `calls-b` v3 (b40c400). Not published: `web` (the MCP server, to read slides).
 - **Next, agreed**: more templates and native functions for presentations; before launch, the list below.
