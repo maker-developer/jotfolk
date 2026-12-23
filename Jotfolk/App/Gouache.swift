@@ -220,8 +220,7 @@ struct FileFace: View {
         Canvas { context, size in
             let isSmall = size.width < 25
             context.scaleBy(x: size.width / 48, y: size.width / 48)
-            HandCut.coat(&context, body: FormatFace.sheet, paint: shade(0.8), under: shade(0.56), isSmall: isSmall)
-            context.fill(FormatFace.fold, with: .color(PageFormat.cream.opacity(0.62)))
+            FaceArt.lay(&context, body: FormatFace.sheet, paint: shade(0.86), under: shade(0.62), hasFold: true)
             if let glyph = Glyph(chatSymbol: type.symbol) {
                 SignPainter.draw(glyph.rawValue, in: &context, center: CGPoint(x: 24, y: 29), side: 23, weight: isSmall ? 3.3 : 2.7)
             } else {
