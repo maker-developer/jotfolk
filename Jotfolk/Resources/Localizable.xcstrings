@@ -22564,6 +22564,16 @@
           }
         }
       }
+    },
+    "Full Screen": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pantalla completa"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

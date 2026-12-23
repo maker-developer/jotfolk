@@ -5,10 +5,9 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// A code project's web page, running: the page fills the screen, the bar on top names it and
-/// reloads it, and a drop of glass at the bottom holds the console, red when the page has
-/// errors. "Ask to Fix" hands the errors to the assistant. Edits to the project reload the page
-/// by themselves.
+/// A code project's web page, running, from edge to edge: the way out and reloading it float on it
+/// in glass, with what its console says beside them, in red when the page has errors. "Ask to Fix"
+/// hands those to the assistant. Edits to the project reload the page by themselves.
 struct WebPreviewSheet: View {
     let root: Page
     /// The page to open first; index.html when nil.
@@ -25,19 +24,31 @@ struct WebPreviewSheet: View {
     @State private var pages: [String] = []
     @State private var isConsoleOpen = false
     @State private var signature = 0
+    #if os(iOS)
+    @State private var immersion = WebImmersion()
+    /// From beside the code to all of the screen.
+    @State private var isWhole = false
+    #endif
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
     var body: some View {
         Group {
-            if isBeside { stage } else {
+            if isBeside { beside } else {
+                #if os(iOS)
                 NavigationStack {
-                    stage
-                        #if os(iOS)
+                    whole
                         .navigationBarTitleDisplayMode(.inline)
-                        #endif
                         .toolbar { toolbar }
+                        // Nothing of the bar but its buttons.
+                        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+                        .toolbarColorScheme(immersion.isDark ? .dark : .light, for: .navigationBar)
                 }
+                // A finger that drags in the page is the page's.
+                .interactiveDismissDisabled()
+                #else
+                beside
+                #endif
             }
         }
         .task { start() }
@@ -47,71 +58,118 @@ struct WebPreviewSheet: View {
         #endif
     }
 
-    private var stage: some View {
-            ZStack(alignment: .bottom) {
-                if let runtime {
-                    WebViewHost(webView: runtime.webView)
-                        .ignoresSafeArea(edges: .bottom)
-                        .opacity(runtime.loads == 0 ? 0 : 1)
-                        .animation(reduceMotion ? nil : Theme.Motion.gentle, value: runtime.loads == 0)
-                    if runtime.loads == 0, runtime.isLoading {
-                        ProgressView()
-                            .controlSize(.regular)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }
-                    console(runtime)
-                        .padding(.horizontal, Theme.Space.m)
-                        .padding(.bottom, Theme.Space.s)
-                } else {
-                    Color.clear
-                }
+    #if os(iOS)
+    /// All of the screen is the page's.
+    private var whole: some View {
+        ZStack(alignment: .bottom) {
+            Color.clear
+            if let runtime, isConsoleOpen {
+                panel(runtime)
+                    // In the page's own light.
+                    .environment(\.colorScheme, immersion.isDark ? .dark : .light)
+                    .padding(.horizontal, Theme.Space.m)
+                    .padding(.bottom, Theme.Space.s)
             }
-            .background(isBeside ? Theme.page : Color.white)
+        }
+        .background {
+            if let runtime {
+                ImmersiveWeb(webView: runtime.webView, immersion: immersion)
+                    .opacity(immersion.isSettled ? 1 : 0)
+                    .ignoresSafeArea()
+                    .onChange(of: runtime.loads, initial: true) { if runtime.loads > 0 { immersion.settle() } }
+            }
+        }
+        .background { Theme.paper.ignoresSafeArea() }
+        .overlay { if !immersion.isSettled { ProgressView().controlSize(.regular) } }
+        .jfFeedback(.warning, trigger: runtime?.problems.count ?? 0) { old, new in new > old && old == 0 }
+    }
+    #endif
+
+    private var beside: some View {
+        ZStack(alignment: .bottom) {
+            if let runtime {
+                WebViewHost(webView: runtime.webView)
+                    .ignoresSafeArea(edges: .bottom)
+                    .opacity(runtime.loads == 0 ? 0 : 1)
+                    .animation(reduceMotion ? nil : Theme.Motion.gentle, value: runtime.loads == 0)
+                if runtime.loads == 0, runtime.isLoading {
+                    ProgressView()
+                        .controlSize(.regular)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                HStack(alignment: .bottom, spacing: Theme.Space.s) {
+                    console(runtime)
+                    #if os(iOS)
+                    if !isConsoleOpen {
+                        Button { isWhole = true } label: {
+                            GlyphIcon(.maximize, size: 19, weight: GlyphStroke.control).foregroundStyle(Theme.ink2).frame(width: 44, height: 44).contentShape(.circle)
+                        }
+                        .buttonStyle(.plain)
+                        .glassEffect(.regular.interactive(), in: .circle)
+                        .accessibilityLabel(Text("Full Screen"))
+                        .agentButton("Full Screen") { isWhole = true }
+                    }
+                    #endif
+                }
+                .padding(.horizontal, Theme.Space.m)
+                .padding(.bottom, Theme.Space.s)
+            } else {
+                Color.clear
+            }
+        }
+        .background(Theme.page)
+        #if os(iOS)
+        .fullScreenCover(isPresented: $isWhole) { WebPreviewSheet(root: root, path: entry) }
+        #endif
     }
 
     // MARK: - Bar
 
+    #if os(iOS)
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button(role: .close) { dismiss() }.agentButton("Close") { dismiss() }
         }
-        ToolbarItem(placement: .principal) {
-            Menu {
-                ForEach(pages, id: \.self) { page in
-                    Button { open(page) } label: {
-                        if page == entry {
-                            Label(verbatim: page, glyph: .check)
-                        } else {
-                            Text(verbatim: page)
+        // The page says its own name; only with more than one there's something to choose.
+        if pages.count > 1 {
+            ToolbarItem(placement: .principal) {
+                Menu {
+                    ForEach(pages, id: \.self) { page in
+                        Button { open(page) } label: {
+                            if page == entry { Label(verbatim: page, glyph: .check) } else { Text(verbatim: page) }
                         }
                     }
-                }
-            } label: {
-                VStack(spacing: 0) {
-                    Text(verbatim: title)
-                        .font(.headline)
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
-                    HStack(spacing: 3) {
-                        Text(verbatim: entry)
-                        if pages.count > 1 {
-                            ChatSymbol("chevron.down", size: 10, weight: .bold)
-                        }
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(verbatim: ((entry as NSString).lastPathComponent as NSString).deletingPathExtension).lineLimit(1)
+                        ChatSymbol("chevron.down", size: 11, weight: .bold)
                     }
-                    .font(.caption2)
-                    .foregroundStyle(Theme.graphite)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.ink)
+                    .modifier(CappedWidth(max: 170))
+                    .modifier(BarTitleCapsule())
                 }
-                .contentShape(.rect)
+                .menuIndicator(.hidden)
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Page: \(entry)"))
             }
-            .menuIndicator(.hidden)
-            .disabled(pages.count < 2)
-            .accessibilityLabel(Text("Page: \(entry)"))
+            .sharedBackgroundVisibility(.hidden)
         }
-        ToolbarItem(placement: .primaryAction) {
-            Button {
-                reload(withFiles: true)
-            } label: {
+        ToolbarItemGroup(placement: .primaryAction) {
+            let errors = runtime?.problems.count ?? 0
+            Button { toggleConsole() } label: {
+                HStack(spacing: 4) {
+                    ChatSymbol(errors > 0 ? "xmark.octagon" : "terminal", size: GlyphStroke.controlSize)
+                        .contentTransition(.symbolEffect(.replace))
+                    if errors > 0 { Text(verbatim: "\(errors)").font(.subheadline.weight(.semibold).monospacedDigit()) }
+                }
+                .foregroundStyle(errors > 0 ? DiffInk.removed : Theme.ink)
+            }
+            .accessibilityLabel(Text("Console"))
+            .accessibilityValue(errors > 0 ? Text("\(errors) errors") : Text("No errors"))
+            .agentButton("Console") { toggleConsole() }
+            Button { reload(withFiles: true) } label: {
                 ChatSymbol("arrow.clockwise", size: GlyphStroke.controlSize)
                     .rotationEffect(.degrees(Double(runtime?.loads ?? 0) * 360))
                     .animation(Theme.Motion.standard, value: runtime?.loads ?? 0)
@@ -121,11 +179,7 @@ struct WebPreviewSheet: View {
             .keyboardShortcut("r", modifiers: .command)
         }
     }
-
-    private var title: String {
-        let pageTitle = runtime?.title.trimmingCharacters(in: .whitespaces) ?? ""
-        return pageTitle.isEmpty ? root.displayTitle : pageTitle
-    }
+    #endif
 
     // MARK: - Console
 
@@ -134,17 +188,7 @@ struct WebPreviewSheet: View {
         let errors = runtime.entries.filter(\.isProblem).count
         let warnings = runtime.entries.filter { $0.level == .warn }.count
         GlassEffectContainer(spacing: Theme.Space.s) {
-            if isConsoleOpen {
-                ConsolePanel(
-                    runtime: runtime,
-                    errors: errors,
-                    onClose: { toggleConsole() },
-                    onAskToFix: errors > 0 ? { askToFix(runtime) } : nil
-                )
-                .glassEffect(.regular, in: .rect(cornerRadius: 26, style: .continuous))
-                .frame(maxWidth: 640)
-                .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
-            } else {
+            if isConsoleOpen { panel(runtime) } else {
                 Button(action: toggleConsole) {
                     HStack(spacing: Theme.Space.s) {
                         ChatSymbol(errors > 0 ? "xmark.octagon" : "terminal", size: 17.5, weight: .medium)
@@ -180,6 +224,14 @@ struct WebPreviewSheet: View {
         .jfFeedback(.warning, trigger: errors) { old, new in new > old && old == 0 }
     }
 
+    private func panel(_ runtime: WebRuntime) -> some View {
+        let errors = runtime.problems.count
+        return ConsolePanel(runtime: runtime, errors: errors, onClose: { toggleConsole() }, onAskToFix: errors > 0 ? { askToFix(runtime) } : nil)
+            .glassEffect(.regular, in: .rect(cornerRadius: 26, style: .continuous))
+            .frame(maxWidth: 640)
+            .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
+    }
+
     private func toggleConsole() {
         withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.86)) { isConsoleOpen.toggle() }
     }
@@ -195,6 +247,7 @@ struct WebPreviewSheet: View {
         // Screenshots: `-webConsole` opens the console; `-webBroken` runs the page with a mistake.
         let arguments = ProcessInfo.processInfo.arguments
         if arguments.contains("-webConsole") { isConsoleOpen = true }
+        if arguments.contains("-webWhole"), isBeside { isWhole = true }
         if arguments.contains("-webBroken"), let script = files.keys.first(where: { $0.hasSuffix(".js") }),
            let text = files[script].map({ String(decoding: $0, as: UTF8.self) }) {
             files[script] = Data(text.replacingOccurrences(of: "console.log(", with: "hint.textContnt.trim();\nconsole.log(").utf8)

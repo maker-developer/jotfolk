@@ -36,6 +36,11 @@ what has to stay true. History is in git, not here.
   write nowhere else (`AssistantTools.isInRoom`), and takes the person nowhere (`AgentStage.base`).
   To check it: `-oldThread -project web -jotScript astray -projectAsk <text> -projectAnswer <text>`,
   which prints what Jot hears (`JOTHEARS`).
+- **Web pages open from edge to edge** (`Page/Project/WebImmersion.swift`), with the app's buttons
+  floating on them. A page is as tall as the screen; one with something at the very top, the foot or
+  the sides is told what's covered (`obscuredContentInsets`) and begins under the buttons. The clock
+  goes light or dark by what's under it. To see each kind: `-project web -webKind
+  app|article|tabs|dark -webPreview [-webConsole]`, and `-webWhole` on iPad.
 - A `Menu` that opens over a text field sharing its `GlassEffectContainer` loses the touches on it:
   each on its own glass.
 - **A database's rows hang from the database record**, not from the page that shows it.

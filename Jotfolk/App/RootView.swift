@@ -269,6 +269,11 @@ struct RootView: View {
             }
             if arguments.contains("-projectMixed") { made.icon = nil }
             // `-projectFolder`: one of its folders.
+            // `-webKind app|article|tabs|dark`: the page as a full-screen app, a long read, or with bars of its own.
+            if let index = arguments.firstIndex(of: "-webKind"), index + 1 < arguments.count, let html = WebSamples.pages[arguments[index + 1]] {
+                _ = try? repository.writeFile(at: "index.html", text: html, in: made)
+                if arguments[index + 1] == "tabs" { _ = try? repository.writeFile(at: "ajustes.html", text: html, in: made) }
+            }
             let folder = arguments.contains("-projectFolder") ? repository.projectTree(made).first(where: \.isFolder)?.page : nil
             appModel.open(folder ?? made)
         }
