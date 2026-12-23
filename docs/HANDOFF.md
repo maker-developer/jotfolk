@@ -242,8 +242,8 @@ the app open.
 
 ## Documents (.docx) and presentations (.pptx) — 2026-12-23
 
-In the app and installed. **The server's part isn't published**: migration `20270108120000_documents_and_slides`, then `agents`
-(and `calls`, whose words name them), then `web` (the MCP server reads slides). Until then agents don't make them; Jot does.
+In the app and installed. Live on the server: migration `20270108120000_documents_and_slides`, `agents` v30, `calls` v5 and
+`calls-b` v3, pinned to b40c400. Not published: `web` (the MCP server doesn't read slides yet).
 
 - **A document** is a page with a `.paper` block first (`PaperSetup`: paper, margins, look, header, numbers); its paragraphs are
   the page's ordinary blocks, with what's theirs in `payload.para` (`ParagraphLook`). So everything that writes a page writes it.
