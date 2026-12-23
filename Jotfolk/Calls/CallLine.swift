@@ -5,16 +5,35 @@ import JotfolkCore
 nonisolated final class CallLine: NSObject, Sendable {
     struct Standing: Sendable { var isAvailable: Bool; var remaining: Int }
 
-    enum End: Error, Sendable { case limit, long, busy, unavailable, lost }
+    /// `again`: nobody took it, which is often only the server making room.
+    enum End: Error, Sendable { case limit, long, busy, unavailable, again, lost }
 
     private static func address(_ config: CloudConfig) -> URL { config.url.appendingPathComponent("functions/v1/calls") }
 
     /// Whether one can call now, and the seconds left of today.
     static func standing(_ token: String, _ config: CloudConfig = .jotfolk) async -> Standing? {
-        var request = URLRequest(url: address(config), timeoutInterval: 15)
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        guard let (data, response) = try? await URLSession.shared.data(for: request), (response as? HTTPURLResponse)?.statusCode == 200, let said = try? JSONValue(data: data) else { return nil }
-        return Standing(isAvailable: said["available"]?.boolValue == true, remaining: said["remaining"]?.intValue ?? 0)
+        // Read from the account and not asked of the server that carries calls: just asking would wake it,
+        // and a call lasts what's left of its two minutes and a half.
+        func rows(_ path: String) async -> [JSONValue]? {
+            guard let url = URL(string: config.url.appendingPathComponent("rest/v1").absoluteString + "/" + path) else { return nil }
+            var request = URLRequest(url: url, timeoutInterval: 15)
+            request.setValue(config.publishableKey, forHTTPHeaderField: "apikey")
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            guard let (data, response) = try? await URLSession.shared.data(for: request), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            return (try? JSONValue(data: data))?.arrayValue
+        }
+        guard let switches = await rows("server_switches?key=eq.jot_calls&select=enabled"), let spent = await rows("jot_calls?day=eq.\(today)&select=seconds") else { return nil }
+        // Others' calls count too, and only the server knows them: it has the last word.
+        return Standing(isAvailable: switches.first?["enabled"]?.boolValue == true, remaining: max(daily - spent.reduce(0) { $0 + ($1["seconds"]?.intValue ?? 0) }, 0))
+    }
+
+    /// The beta's seconds a day, and its day, as public.call_day_seconds() and call_today() have them.
+    private static let daily = 600
+    private static var today: String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York") ?? .current
+        let day = calendar.dateComponents([.year, .month, .day], from: .now)
+        return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
     }
 
     private let task: URLSessionWebSocketTask
@@ -52,7 +71,8 @@ nonisolated final class CallLine: NSObject, Sendable {
     private static func why(_ task: URLSessionWebSocketTask) -> End {
         switch (task.response as? HTTPURLResponse)?.statusCode {
         case 429: return .busy
-        case 401, 403, 500, 502, 503, 504, 404: return .unavailable
+        case 502, 503, 504: return .again
+        case 401, 403, 500, 404: return .unavailable
         default: break
         }
         switch task.closeCode.rawValue {

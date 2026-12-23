@@ -240,12 +240,13 @@ the app open.
   Try: `-jotScript places [-near 25.8651,-80.2940]`.
 
 
-## Calls with Jot (beta) — written, not published yet
+## Calls with Jot (beta) — published 2026-12-23
 
 - `supabase/functions/calls` (relay + counting) and `supabase/migrations/20270106120000_jot_calls.sql`; app in `Jotfolk/Calls`.
   Meta has no tokens for apps, so the call goes through our server, which holds the key. A call lasts about two minutes (the
   platform closes a function at 150 s) and there are 600 s a day adding up everyone (`call_day_seconds`), by the user's choice.
 - The voice (Muse Realtime Voice, $0.02 a minute) hands work to the Jot of always (`JotCall.handOver` → `AssistantModel.ask`).
-- Left: apply the migration, deploy `calls` (verify_jwt false, pinned like the others) with the user's yes, install, and try
-  the sound on the iPhone: neither the audio nor the real service has been heard yet. The button shows only once the server says yes.
+- Published: the migration, and `calls` v1 pinned to 4ee349a. The app reads the minutes from the account's tables and not from
+  `calls`: asking it would wake the function, whose life is what a call can last. Turned away with a 502 or 503, it tries again
+  for half a minute. The button shows only while `server_switches.jot_calls` is on.
   Look at it without a call: `-tab jot -callDemo [-callSmall] [-callEnds]`.

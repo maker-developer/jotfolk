@@ -122,26 +122,36 @@ final class JotCall {
         guard remaining > 0 else { return end(Self.words(.limit)) }
         guard let token = try? await CloudAccount.shared.accessToken() else { return end(Self.words(.unavailable)) }
         guard phase == .connecting else { return }
-        let line = CallLine(token: token)
-        self.line = line
         let audio = CallAudio(
             onHeard: { [weak self] sound, level in Task { @MainActor in self?.heard(sound, level) } },
             onSpoken: { [weak self] level, isMore in Task { @MainActor in self?.spoken(level, isMore) } }
         )
-        do {
-            for try await said in line.open(opening) {
-                guard phase == .connecting || phase == .live else { return }
-                if said["type"]?.stringValue == "session.created" {
-                    do { try audio.start() } catch { return end(String(localized: "The microphone is busy: \(error.localizedDescription)")) }
-                    self.audio = audio
-                    begin()
-                } else { take(said) }
+        // The server may need a moment to make room, right after another call above all.
+        for attempt in 0..<8 {
+            guard phase == .connecting else { return }
+            let line = CallLine(token: token)
+            self.line = line
+            do { try await talk(on: line, audio) } catch CallLine.End.again where phase == .connecting && attempt < 7 {
+                try? await Task.sleep(for: .seconds(3))
+                continue
+            } catch {
+                guard isOn else { return }
+                return end(Self.words(error as? CallLine.End ?? .lost))
             }
-            end(nil)
-        } catch {
-            guard isOn else { return }
-            end(Self.words(error as? CallLine.End ?? .lost))
+            return
         }
+    }
+
+    private func talk(on line: CallLine, _ audio: CallAudio) async throws {
+        for try await said in line.open(opening) {
+            guard phase == .connecting || phase == .live else { return }
+            if said["type"]?.stringValue == "session.created" {
+                do { try audio.start() } catch { return end(String(localized: "The microphone is busy: \(error.localizedDescription)")) }
+                self.audio = audio
+                begin()
+            } else { take(said) }
+        }
+        end(nil)
     }
 
     /// Who's calling and where from. The last call goes on if it was a moment ago.
@@ -215,7 +225,7 @@ final class JotCall {
         case .limit: String(localized: "That's all the calling time for today. Tomorrow there's more.")
         case .long: String(localized: "Calls last about two minutes for now. Call again and we go on.")
         case .busy: String(localized: "Another call is still open, or today's time is over. Try in a moment.")
-        case .unavailable: String(localized: "Calls aren't available right now.")
+        case .unavailable, .again: String(localized: "Calls aren't available right now.")
         case .lost: String(localized: "The call was lost. Call again and we go on.")
         }
     }
