@@ -54,6 +54,8 @@ final class DeckModel {
     @ObservationIgnored private var pictures: [UUID: [String: Data]] = [:]
     /// When each slide's photos were read, to read them again only if they've changed.
     @ObservationIgnored private var readAt: [UUID: Date] = [:]
+    /// Each slide as it was written the last time it was read: only what changed is decoded again.
+    @ObservationIgnored private var written: [UUID: (Data, Slide)] = [:]
     @ObservationIgnored private var steps: [Step] = []
     @ObservationIgnored private var undone: [Step] = []
     /// The slide on the canvas as it was when the gesture or the writing now under way began.
@@ -109,7 +111,12 @@ final class DeckModel {
             let id = known[block.uuid] ?? block.uuid
             kept[id] = block
             new.order.append(id)
-            new.slides[id] = block.slide
+            let payload = block.payload
+            if let known = written[id], known.0 == payload { new.slides[id] = known.1 } else {
+                let slide = block.slide
+                written[id] = (payload, slide)
+                new.slides[id] = slide
+            }
             if let canvas = block.canvas {
                 if !canvas.drawing.isEmpty { new.ink[id] = canvas.drawing }
                 if readAt[id] != canvas.updatedAt {

@@ -42,8 +42,9 @@ nonisolated struct SlidePainter: @unchecked Sendable {
     /// `ink` is what's drawn by hand, the size of the slide. `number` is its place in the deck.
     func paint(_ slide: Slide, ink: UIImage? = nil, number: Int? = nil, in context: CGContext) {
         paintBack(in: context)
-        for item in slide.items { paint(item, in: context, isTitled: Self.hasTitle(slide)) }
+        // Under everything: a photo that reaches the edge covers the number instead of carrying it.
         paintFoot(number, in: context)
+        for item in slide.items { paint(item, in: context, isTitled: Self.hasTitle(slide)) }
         if let ink { push(context) { ink.draw(in: CGRect(origin: .zero, size: size)) } }
     }
 

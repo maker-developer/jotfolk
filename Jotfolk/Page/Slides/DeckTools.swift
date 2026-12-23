@@ -140,7 +140,7 @@ struct DeckPanelView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(action: onClose) { GlyphIcon(.close, size: 18, weight: GlyphStroke.control).foregroundStyle(Theme.graphite).frame(width: 44, height: 40).contentShape(.rect) }
                     .buttonStyle(.pressable)
@@ -278,7 +278,7 @@ struct DeckPanelView: View {
                     Picker("Font", selection: Binding(get: { style.face }, set: { face in model.editPicked { $0.face = face } })) { ForEach(PaperFace.offered, id: \.self) { Text(verbatim: $0.name).tag($0) } }
                 } label: {
                     HStack { Text(verbatim: style.face.name).lineLimit(1); Spacer(minLength: 4); GlyphIcon(.chevronDown, size: 14, weight: GlyphStroke.control) }
-                        .font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink).padding(.horizontal, Theme.Space.m).frame(maxWidth: .infinity, minHeight: 40).background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control)).contentShape(.rect)
+                        .font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink).padding(.horizontal, Theme.Space.m).frame(maxWidth: .infinity, minHeight: 40).background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control)).contentShape(.rect)
                 }
                 .accessibilityLabel(Text("Font"))
                 DeckStepper(name: "Size", value: Int(style.size.rounded())) { step in model.editPicked { $0.size = min(max(8, style.size + Double(step) * (style.size >= 60 ? 6 : 2)), 300) } }
@@ -289,7 +289,7 @@ struct DeckPanelView: View {
                 DeckIconPicker(items: [(SlideAnchor.top, "arrow.up.to.line", "Top"), (.middle, "arrow.up.and.down", "Middle"), (.bottom, "arrow.down.to.line", "Bottom")], chosen: style.anchor) { one in model.editPicked { $0.anchor = one } }
             }
             if item.size != nil || item.face != nil || item.isBold != nil || item.align != nil || item.anchor != nil || item.paint != nil {
-                Button("As in the Theme") { model.editPicked { $0.size = nil; $0.face = nil; $0.isBold = nil; $0.align = nil; $0.anchor = nil; $0.paint = nil } }.buttonStyle(.pressable).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.accent)
+                Button("As in the Theme") { model.editPicked { $0.size = nil; $0.face = nil; $0.isBold = nil; $0.align = nil; $0.anchor = nil; $0.paint = nil } }.buttonStyle(.pressable).font(.subheadline.weight(.medium)).foregroundStyle(Theme.accent)
             }
         }
     }
@@ -331,7 +331,7 @@ struct DeckPanelView: View {
                 Spacer()
                 Text(verbatim: say(value)).monospacedDigit().foregroundStyle(Theme.ink)
             }
-            .font(.system(size: 14, weight: .medium))
+            .font(.subheadline.weight(.medium))
             Slider(value: Binding(get: { value }, set: change), in: range) { Text(name) } onEditingChanged: { if !$0 { model.settle() } }.tint(Theme.accent)
         }
     }
@@ -353,7 +353,7 @@ struct DeckPanelView: View {
                 button("align.vertical.bottom", "Bottom") { model.align(.bottom) }
             }
             if model.picked.contains(where: { $0.role != nil && ($0.frame != nil || $0.angle != 0) }) {
-                Button("Back to Its Place") { model.backToPlace() }.buttonStyle(.pressable).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.accent)
+                Button("Back to Its Place") { model.backToPlace() }.buttonStyle(.pressable).font(.subheadline.weight(.medium)).foregroundStyle(Theme.accent)
             }
         }
     }
@@ -362,7 +362,7 @@ struct DeckPanelView: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.ink2).frame(maxWidth: .infinity, minHeight: 42).background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
-                if saysName { Text(name).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.graphite).lineLimit(1).minimumScaleFactor(0.8) }
+                if saysName { Text(name).font(.caption2.weight(.medium)).foregroundStyle(Theme.graphite).lineLimit(1).minimumScaleFactor(0.8) }
             }
             .contentShape(.rect)
         }
@@ -380,7 +380,7 @@ struct DeckPanelView: View {
             }
             if let step = first.step {
                 HStack {
-                    Text("With touch number").font(.system(size: 15)).foregroundStyle(Theme.ink2)
+                    Text("With touch number").font(.subheadline).foregroundStyle(Theme.ink2)
                     Spacer()
                     DeckStepper(name: "Touch", value: step) { by in model.editPicked { $0.step = min(max((($0.step ?? step) + by), 1), 40) } }
                 }
@@ -412,7 +412,7 @@ struct DeckChip: View {
 
     var body: some View {
         Button(action: action) {
-            name.font(.system(size: 14, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(isOn ? Theme.accent : Theme.ink)
+            name.font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(isOn ? Theme.accent : Theme.ink)
                 .padding(.horizontal, Theme.Space.m).frame(maxWidth: .infinity, minHeight: 40)
                 .background(isOn ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: Theme.Radius.control)).contentShape(.rect)
         }
@@ -449,7 +449,7 @@ struct DeckStepper: View {
     var body: some View {
         HStack(spacing: 0) {
             side(.minus) { change(-1) }
-            Text(verbatim: "\(value)").font(.system(size: 15, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(Theme.ink).frame(minWidth: 30).contentTransition(.numericText())
+            Text(verbatim: "\(value)").font(.system(.subheadline, design: .rounded)).monospacedDigit().foregroundStyle(Theme.ink).frame(minWidth: 30).contentTransition(.numericText())
             side(.plus) { change(1) }
         }
         .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
@@ -565,7 +565,7 @@ struct SlideLayoutGrid: View {
                     VStack(spacing: 3) {
                         GeometryReader { room in SlideThumb(shot: SlideShot(slide: Slide(layout: layout), setup: model.setup), width: room.size.width - 7, isBare: true).slideEdge(isOn: layout == current, corner: 6) }
                             .aspectRatio(model.setup.shape.width / model.setup.shape.height, contentMode: .fit)
-                        Text(layout.name).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.ink2).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(layout.name).font(.caption.weight(.medium)).foregroundStyle(Theme.ink2).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .contentShape(.rect)
                 }
@@ -664,7 +664,7 @@ struct DeckInkRow: View {
                 .padding(.horizontal, Theme.Space.s)
             }
             .scrollIndicators(.hidden)
-            Button("Done") { model.isDrawing = false }.font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.accent).buttonStyle(.pressable).padding(.horizontal, Theme.Space.l).frame(minHeight: 48)
+            Button("Done") { model.isDrawing = false }.font(.callout.weight(.semibold)).foregroundStyle(Theme.accent).buttonStyle(.pressable).padding(.horizontal, Theme.Space.l).frame(minHeight: 48)
         }
         .frame(height: 50)
         .overlay(alignment: .top) { Theme.line.frame(height: 0.5) }

@@ -8,7 +8,8 @@ import UIKit
 /// What `-deckState` opens, several apart by commas and in order: a number for that slide,
 /// `writing`, `selected`, `picked`, `layouts`, `new`, `add`, `color`, `words`, `frame`, `arrange`, `entrance`, `background`,
 /// `transition`, `theme`, `notes`, `chart`, `table`, `draw`, `ink`, `empty`, a starter's name, a theme's, `classic`,
-/// `show` (with `controls`, `shownotes`, `all`, `steps`, `over` before it), `showmorph`, `presenter`, `contact`, `lying`, `standing`, `checks`.
+/// `show` (with `controls`, `shownotes`, `all`, `steps`, `over` before it), `showmorph`, `presenter`, `contact`, `lying`, `standing`, `checks`;
+/// `go-push` and the like for how slides change. `-deckWide` lays it out as on an iPad.
 enum DeckStates {
     static var showsControls = false, showsShowNotes = false, showsAllSlides = false
     private static var isOpen = false
@@ -69,6 +70,7 @@ enum DeckStates {
                 default:
                     if let number = Int(state), model.state.order.indices.contains(number - 1) { model.show(model.state.order[number - 1]) }
                     if let starter = DeckStarter(rawValue: state) { model.bring(Presentation(setup: starter.setup, pages: starter.slides().map { .init($0) })) }
+                    if state.hasPrefix("go-"), let one = SlideChange(rawValue: String(state.dropFirst(3))) { model.setSetup { $0.transition = one } }
                     if let theme = DeckTheme(rawValue: state) { model.setSetup { $0.theme = theme } }
                 }
                 try? await Task.sleep(for: .seconds(0.35))
@@ -240,6 +242,16 @@ struct DeckChecks {
             check("both changes are kept", page.slideBlocks[5].slide.items[0].text == "Cambiado desde otro lado" && page.slideBlocks[5].slide[round]?.opacity == 0.5)
             model.undo()
             check("undoing takes back only mine", model.slide.items[0].text == "Cambiado desde otro lado" && model.slide[round]?.opacity == 1 && isKept)
+            // Nobody says it's changed, as when Jot writes: the screen finds out.
+            var another = page.slideBlocks[2].slide
+            another.edit(.caption) { $0.paragraphs = [SlideParagraph("Lo escribió Jot")] }
+            repository.setSlide(page.slideBlocks[2], another)
+            await rest(0.6)
+            check("a change by Jot shows by itself", model.slide(model.state.order[2])[.caption]?.text == "Lo escribió Jot")
+            model.editor.agentScroll = page.slideBlocks[2].uuid
+            await rest(0.6)
+            check("and the canvas goes to that slide", model.index == 2)
+            model.show(model.state.order[5])
             repository.deleteBlock(page.slideBlocks[5])
             model.refresh()
             check("the slide it was on is deleted elsewhere", model.state.order.count == count - 1 && model.state.order.contains(model.current) && isKept)
@@ -259,6 +271,20 @@ struct DeckChecks {
         check("and undone", model.state.ink[model.current] == nil && page.slideBlocks[model.index].canvas?.drawing.isEmpty != false)
         let deck = DeckDemo.presentation, pdf = SlidePicture.pdf(deck), pages = CGPDFDocument(CGDataProvider(data: pdf as CFData)!)
         check("a page of the PDF for each slide", pages?.numberOfPages == deck.pages.count)
+
+        // Many
+        let base = deck.pages
+        model.bring(Presentation(setup: deck.setup, pages: (0..<60).map { base[$0 % base.count] }))
+        await rest(1.5)
+        let clock = ContinuousClock()
+        let turning = clock.measure { for step in 1...10 { model.turn(by: step < 6 ? 1 : -1) } } / 10
+        let changing = clock.measure { for step in 1...10 { model.edit { $0.notes = "\(step)" } } } / 10
+        let reading = clock.measure { for _ in 1...10 { model.refresh() } } / 10
+        model.selection = [model.slide.items[0].id]
+        let dragging = clock.measure { for step in 1...60 { model.live { $0.items[0].frame = BoardRect(x: Double(step), y: 40, width: 800, height: 90) } } } / 60
+        model.settle()
+        print("DECK TIME sixty slides: turning \(turning), a change \(changing), reading them again \(reading), a step of a drag \(dragging)")
+        check("sixty slides are quick", dragging < .milliseconds(6) && turning < .milliseconds(40) && changing < .milliseconds(60))
         print("DECK DONE")
     }
 }

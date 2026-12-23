@@ -22,12 +22,27 @@ struct DeckScreen: View {
     var body: some View {
         ZStack {
             Theme.page.ignoresSafeArea()
-            if let model { DeckWorkspace(model: model, request: $request) }
+            if let model {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("-deckWide") {
+                    DeckWorkspace(model: model, request: $request).environment(\.horizontalSizeClass, .regular).environment(\.verticalSizeClass, .regular)
+                } else { DeckWorkspace(model: model, request: $request) }
+                #else
+                DeckWorkspace(model: model, request: $request)
+                #endif
+            }
         }
-        .onAppear { if model == nil { model = DeckModel(page: page, editor: editor, canEdit: canEdit) } }
+        .onAppear { if model == nil { model = DeckModel(page: page, editor: editor, canEdit: mayEdit) } }
         // Another device, Jot or a version restored: any of its blocks.
         .onChange(of: stamp) { model?.refresh() }
         .onDisappear { model?.close() }
+    }
+
+    private var mayEdit: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-deckReadOnly") { return false }
+        #endif
+        return canEdit
     }
 
     /// Changes when anything of the presentation is written, here or elsewhere.

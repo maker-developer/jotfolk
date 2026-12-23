@@ -158,7 +158,7 @@ struct ShowStage: View {
         // Once the start has been drawn: both at once would leave nothing to move.
         DispatchQueue.main.async {
             guard show.turn.serial == turn.serial else { return }
-            withAnimation(animation, completionCriteria: .logicallyComplete) { t = 1 } completion: { if show.turn.serial == turn.serial { still { from = nil } } }
+            withAnimation(animation, completionCriteria: .removed) { t = 1 } completion: { if show.turn.serial == turn.serial { still { from = nil } } }
         }
     }
 
@@ -210,7 +210,7 @@ struct ShowStage: View {
             case .none, .morph, .dissolve: content
             case .push: content.offset(x: -width * t)
             case .cover: content.brightness(-0.25 * t)
-            case .zoom: content.scaleEffect(1 + 0.22 * t).opacity(1 - t)
+            case .zoom: content.scaleEffect(1 + 0.22 * t)
             }
         }
     }

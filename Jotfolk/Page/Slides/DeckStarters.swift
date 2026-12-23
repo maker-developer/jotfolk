@@ -127,14 +127,14 @@ struct DeckStartersCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text("Tap the slide and write, or start from here")
-                .font(.system(size: 14, weight: .medium))
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(Theme.graphite)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: Theme.Space.s)], spacing: Theme.Space.m) {
                 ForEach(Array(DeckStarter.allCases.enumerated()), id: \.element) { index, starter in
                     Button { onPick(starter) } label: {
                         VStack(spacing: 4) {
                             GeometryReader { room in SlideThumb(shot: SlideShot(slide: starter.slides()[0], setup: starter.setup), width: room.size.width - 7).slideEdge(corner: 7) }.aspectRatio(16 / 9, contentMode: .fit)
-                            Text(starter.name).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.85)
+                            Text(starter.name).font(.caption.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.85)
                         }
                         .contentShape(.rect)
                     }
@@ -142,7 +142,7 @@ struct DeckStartersCard: View {
                 }
             }
             .buttonStyle(.pressable)
-            Button(action: onImport) { Label("Open a PowerPoint File", glyph: .upload).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.accent).frame(minHeight: 36).contentShape(.rect) }
+            Button(action: onImport) { Label("Open a PowerPoint File", glyph: .upload).font(.subheadline.weight(.medium)).foregroundStyle(Theme.accent).frame(minHeight: 36).contentShape(.rect) }
                 .buttonStyle(.pressable)
         }
         .startersCard()

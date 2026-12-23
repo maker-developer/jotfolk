@@ -127,7 +127,7 @@ struct PresenterView: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(show.place < show.count - 1 ? Text("Next: \(show.shot(show.place + 1).slide.name)") : Text("The End"))
+        .accessibilityLabel(show.place < show.count - 1 ? Text("Next slide: \(show.shot(show.place + 1).slide.name)") : Text("The End"))
     }
 
     private var time: some View {

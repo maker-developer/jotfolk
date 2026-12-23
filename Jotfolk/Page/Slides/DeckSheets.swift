@@ -62,7 +62,7 @@ struct DeckSetupSheet: View {
 
     private func part<Content: View>(_ name: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text(name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text(name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
             content()
         }
     }
@@ -84,7 +84,7 @@ struct DeckSetupSheet: View {
                     HStack(spacing: 6) { ForEach(0..<2, id: \.self) { index in thumb(index, setup, width) } }.slideEdge(isOn: isOn, corner: 9)
                 }
                 .aspectRatio(2 * setup.shape.width / setup.shape.height, contentMode: .fit)
-                Text(theme.name).font(.system(size: 13.5, weight: isOn ? .semibold : .medium)).foregroundStyle(isOn ? Theme.accent : Theme.ink2).padding(.leading, 5)
+                Text(theme.name).font(.footnote.weight(isOn ? .semibold : .medium)).foregroundStyle(isOn ? Theme.accent : Theme.ink2).padding(.leading, 5)
             }
             .contentShape(.rect)
         }
@@ -216,8 +216,8 @@ struct SlideTableSheet: View {
 
     private func cell(_ row: Int, _ column: Int) -> some View {
         let isHeading = table.hasHeaderRow && row == 0 || table.hasHeaderColumn && column == 0, place = row * 100 + column
-        return TextField("", text: Binding(get: { table[row, column] }, set: { text in change { $0[row, column] = text } }), axis: .vertical)
-            .font(.system(size: 16, weight: isHeading ? .semibold : .regular))
+        return TextField(String(), text: Binding(get: { table[row, column] }, set: { text in change { $0[row, column] = text } }), axis: .vertical)
+            .font(.callout.weight(isHeading ? .semibold : .regular))
             .foregroundStyle(Theme.ink)
             .focused($focused, equals: place)
             .submitLabel(.next)
@@ -358,14 +358,14 @@ struct SlideChartSheet: View {
                     chart.labels.append("")
                     for index in chart.series.indices { chart.series[index].values.append(nil) }
                 }
-            } label: { Label("Add Row", glyph: .plus).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.accent).frame(minHeight: 40).contentShape(.rect) }
+            } label: { Label("Add Row", glyph: .plus).font(.subheadline.weight(.medium)).foregroundStyle(Theme.accent).frame(minHeight: 40).contentShape(.rect) }
                 .buttonStyle(.pressable)
         }
     }
 
     private func field(_ prompt: LocalizedStringKey, _ text: Binding<String>, isHeading: Bool) -> some View {
         TextField(prompt, text: text)
-            .font(.system(size: 16, weight: isHeading ? .medium : .regular)).foregroundStyle(Theme.ink)
+            .font(.callout.weight(isHeading ? .medium : .regular)).foregroundStyle(Theme.ink)
             .padding(.horizontal, 10).frame(width: 128).frame(minHeight: 40).background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
     }
 
@@ -399,8 +399,8 @@ private struct NumberCell: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        TextField("0", text: $text)
-            .font(.system(size: 16)).monospacedDigit().foregroundStyle(Theme.ink)
+        TextField(String("0"), text: $text)
+            .font(.callout).monospacedDigit().foregroundStyle(Theme.ink)
             .keyboardType(.numbersAndPunctuation)
             .multilineTextAlignment(.trailing)
             .focused($isFocused)
