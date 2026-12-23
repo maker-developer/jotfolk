@@ -3,6 +3,17 @@
 For anyone, person or agent, who picks this up. What the app is today, how it holds together and
 what has to stay true. History is in git, not here.
 
+## Where it is now — 2026-12-23, evening
+
+- **Everything is in git.** The last change, carrying things between menus, is built but wasn't on the iPhone yet when this was written.
+- **Live on the server**: migrations up to `20270108120000_documents_and_slides`; `jot` v23 (211fca1), `agents` v30, `calls` v5,
+  `calls-b` v3 (b40c400). Not published: `web` (the MCP server, to read slides).
+- **Next, agreed**: second part of carrying (Calendar, inside pages, from outside the app); more templates and native functions
+  for presentations; before launch, the list below.
+- **To be confirmed with real use**: results told on a call past two minutes; several things asked in a row on a call; hanging up by
+  voice and after 45 s; photos alone with the real model; Jot making documents and slides; files in the real Word and PowerPoint;
+  the iPad for documents, slides and carrying.
+
 ## The owner
 
 - Speak **Spanish** with them, briefly and plainly; code, comments and commits are in **English**.
