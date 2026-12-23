@@ -227,7 +227,7 @@ the app open.
 ## What it costs, and where things are
 
 - **Agents on Muse forget their searches**: `previous_response_id` carries what was said, not what the web brought nor
-  what was done, so an agent searched the same things after every tool (24 paid searches where 5 were enough).
+  what was done, so an agent searched the same things after every tool (23, 12 and 49 web calls in its first three runs, many of them the same).
   `agents/searches.ts` gives it back what it found, once; 30 searches a run at most; and the prompt tells it to look
   first, act after and not look again to check. `state.searches` and `state.cached` say how a run went.
 - **What never changes goes first**, for the service to remember it: the agents' prompt ends with the task, the pages and
