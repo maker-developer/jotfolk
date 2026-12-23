@@ -82,12 +82,12 @@ public struct ZipReader: Sendable {
         // ZIP64: the real numbers live in another record, found through a locator just before.
         if count == 0xFFFF || size == 0xFFFF_FFFF || offset == 0xFFFF_FFFF,
            end >= 20, u32(data, end - 20) == 0x0706_4b50,
-           let record = u64(data, end - 12).map(Int.init),
+           let record = u64(data, end - 12).map(sane),
            u32(data, record) == 0x0606_4b50,
            let count64 = u64(data, record + 32), let size64 = u64(data, record + 40), let offset64 = u64(data, record + 48) {
-            count = Int(count64)
-            size = Int(size64)
-            offset = Int(offset64)
+            count = sane(count64)
+            size = sane(size64)
+            offset = sane(offset64)
         }
         guard offset >= 0, size >= 0, offset + size <= data.count else { throw Failure.notAnArchive }
 
@@ -130,9 +130,9 @@ public struct ZipReader: Sendable {
             entries.append(Entry(
                 path: path.replacingOccurrences(of: "\\", with: "/"),
                 method: method,
-                compressedSize: Int(compressed),
-                size: Int(expanded),
-                localHeaderOffset: Int(local),
+                compressedSize: sane(compressed),
+                size: sane(expanded),
+                localHeaderOffset: sane(local),
                 isEncrypted: flags & 0x0001 != 0
             ))
             cursor += 46 + nameLength + extraLength + commentLength
@@ -152,6 +152,10 @@ public struct ZipReader: Sendable {
     }
 
     // MARK: - Little-endian numbers
+
+    /// A size or a place as said by a file that may be lying: past what any archive has, adding
+    /// to it would close the app.
+    private static func sane(_ value: UInt64) -> Int { Int(min(value, 1 << 48)) }
 
     static func u16(_ data: Data, _ offset: Int) -> UInt16? {
         guard offset >= 0, offset + 2 <= data.count else { return nil }
