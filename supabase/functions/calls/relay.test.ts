@@ -2,7 +2,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fromApp, handshake, kind, Meter, opening, passes } from "./relay.ts";
+import { type Opening, fromApp, handshake, kind, Meter, opening, passes, toSay } from "./relay.ts";
+
+const call = (more: Partial<Opening> = {}): Opening => ({ voice: "dove", about: "", history: [], goesOn: false, who: "Jot", task: "", hops: true, sample: "", ...more });
 
 test("a call starts only as a call, with a voice there is and what was said cut to fit", () => {
   assert.equal(opening("hola"), null);
@@ -18,12 +20,35 @@ test("a call starts only as a call, with a voice there is and what was said cut 
 });
 
 test("the first frame carries the key and the app's agent as the one who works", () => {
-  const frame = JSON.parse(handshake("KEY", { voice: "dove", about: "Es martes.", history: [], goesOn: false }, "m"));
+  const frame = JSON.parse(handshake("KEY", call({ about: "Es martes." }), "m"));
   assert.equal(frame.authorization.access_token, "KEY");
   assert.equal(frame.session.audio.output.voice, "dove");
   assert.deepEqual(frame.session.delegation, { type: "CLIENT" });
   assert.match(frame.session.instructions, /Es martes/);
   assert.ok(!("preseeded_history" in frame.session));
+});
+
+test("an agent answers as itself, with its voice and what it does", () => {
+  const from = opening(JSON.stringify({ type: "call.start", voice: "gravel", who: " Doctor\n", task: "Cuida mi salud", hops: true }))!;
+  assert.deepEqual([from.voice, from.who, from.task, from.hops, from.sample], ["gravel", "Doctor", "Cuida mi salud", true, ""]);
+  const said = JSON.parse(handshake("KEY", from, "m")).session.instructions;
+  assert.match(said, /You are “Doctor”/);
+  assert.match(said, /Cuida mi salud/);
+  assert.match(said, /not Jot/);
+  // Without a name it's Jot, as an app from before says it.
+  const jot = opening('{"type":"call.start"}')!;
+  assert.deepEqual([jot.who, jot.hops], ["Jot", false]);
+  assert.match(JSON.parse(handshake("KEY", jot, "m")).session.instructions, /You are Jot, the agent/);
+});
+
+test("a sample only says its sentence", () => {
+  const from = opening(JSON.stringify({ type: "call.start", voice: "sunshine", sample: 'Hola “tú”' }))!;
+  const session = JSON.parse(handshake("KEY", from, "m")).session;
+  assert.equal(session.audio.output.voice, "sunshine");
+  assert.ok(!("delegation" in session));
+  const [tell, speak] = toSay(from.sample).map((frame) => JSON.parse(frame).message);
+  assert.match(tell.item.content[0].text, /“Hola tú”$/);
+  assert.equal(speak.type, "response.create");
 });
 
 test("only sound and a few words go through, rebuilt", () => {

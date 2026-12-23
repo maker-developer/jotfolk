@@ -20,8 +20,8 @@ struct AgentStrip: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     private var wanted: AgentStage.Strip? {
-        // On a call, Jot's drop is the call's, and it says it there.
-        if stage.strip?.agent == AgentStage.jot, JotCall.shared.holdsBubble { return nil }
+        // On a call with it, its drop is the call's, and it says it there.
+        if JotCall.shared.holdsBubble, stage.strip?.agent == JotCall.shared.who { return nil }
         return stage.strip.flatMap { stage.showsStrip(of: $0.agent) ? $0 : nil }
     }
 

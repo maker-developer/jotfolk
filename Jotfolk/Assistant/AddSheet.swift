@@ -49,7 +49,7 @@ struct ComposerAddSheet: View {
                 if let currentPage {
                     row(Text(verbatim: currentPage), detail: "Use the page you have open", glyph: .fileText) { close(then: onCurrentPage) }
                 }
-                row(Text("Choose a Page"), detail: "Jot reads it before answering", glyph: currentPage == nil ? .fileText : .folder) { close(then: onChoosePage) }
+                row(Text("Choose a Page"), detail: "It's read before answering", glyph: currentPage == nil ? .fileText : .folder) { close(then: onChoosePage) }
                 row(Text("Files"), detail: "PDFs to read and summarize", glyph: .paperclip) { close(then: onFiles) }
             }
             .padding(.top, Theme.Space.s)

@@ -105,15 +105,62 @@ struct AgentsTests {
     /// Where the person is travels with their words and is never shown as theirs.
     @Test func whatTheAppSaysStaysApart() throws {
         let sent = AgentApp.request("Pon esto en Inicio", device: "phone-1", place: "On the page “Viaje” [\"x\"], at the top level.")
-        #expect(sent.count <= 4000)
         let row: JSONValue = ["id": .string(UUID().uuidString), "agent_id": .string(UUID().uuidString), "trigger": "chat", "status": "running", "request": .string(sent)]
         let run = try #require(AgentRun(row: row))
         #expect(run.request == "Pon esto en Inicio")
         #expect(run.device == "phone-1")
-        // Words that fill the message go alone, whole.
-        let long = String(repeating: "a", count: 3990)
-        #expect(AgentApp.request(long, device: "phone-1", place: "Home") == long)
+        // Too many words lose their end, never the place: without it the agent would have no hands.
+        let long = AgentApp.request(String(repeating: "a", count: 20_000), device: "phone-1", place: "Home")
+        #expect(long.unicodeScalars.count <= 12_000)
+        #expect(AgentApp.split(long).device == "phone-1" && AgentApp.split(long).words.count > 11_000)
         #expect(AgentApp.split("Hola").device == nil)
+    }
+
+    @Test func filesAndCallsTravelWithTheWords() throws {
+        let pdf = JotDocument(name: "Tema 3", kind: .pdf, pages: ["a", "b"]), note = JotDocument(name: "Clase", kind: .audio, pages: ["x"], seconds: 125)
+        let sent = AgentApp.request("Resúmelo", device: "d", place: "Home", files: [AgentFile(pdf), AgentFile(note)], before: [AgentFile(note)], call: "They: hola")
+        let back = AgentApp.split(sent)
+        #expect(back.words == "Resúmelo" && back.isSpoken)
+        #expect(back.files == [AgentFile(pdf), AgentFile(note)])
+        let said = try JSONValue(data: Data(sent.components(separatedBy: AgentApp.mark)[1].utf8))
+        // The same line Jot is told, with the id read_document takes.
+        #expect(said["files"]?.arrayValue?.first?.stringValue == pdf.line)
+        #expect(said["hands"]?.intValue == 2)
+        #expect(!AgentApp.split(AgentApp.request("Hola", device: "d", place: "x")).isSpoken)
+    }
+
+    @Test func aCallIsKeptAndReadBack() throws {
+        let call = AgentCall(agent: UUID(), seconds: 62, lines: [.init(isPerson: true, text: "Hola"), .init(isPerson: false, text: "Dime")])
+        let config = CloudConfig(url: URL(string: "https://x.supabase.co")!, publishableKey: "k")
+        let request = AgentsAPI.keep(config, accessToken: "t", call)
+        #expect(request.httpMethod == "POST")
+        var row = try #require(request.httpBody.flatMap { try? JSONValue(data: $0) }?.objectValue)
+        row["created_at"] = "2026-12-23T12:00:00Z"
+        let back = try #require(AgentsAPI.calls(from: JSONValue.array([.object(row)]).data()).first)
+        #expect(back.lines == call.lines && back.seconds == 62 && back.id == call.id && back.agent == call.agent)
+    }
+
+    @Test func everyAgentHasAVoiceOfItsOwn() {
+        #expect(CallVoice.allCases.count == 20)
+        #expect(Set(CallVoice.offered(inSpanish: true)) == Set(CallVoice.allCases))
+        #expect(CallVoice.offered(inSpanish: true).first == .skylark && CallVoice.offered(inSpanish: false).first?.accent == .english)
+        let ids = (0..<200).map { _ in UUID() }
+        for id in ids { #expect(CallVoice.of(id, inSpanish: true) == CallVoice.of(id, inSpanish: true)) }
+        let voices = Set(ids.map { CallVoice.of($0, inSpanish: true) })
+        #expect(voices.count == 11 && !voices.contains(.skylark) && voices.allSatisfy { $0.accent != .english })
+        #expect(Agent(row: ["id": .string(UUID().uuidString), "name": "Doctor", "instructions": "x", "voice": "gravel"])?.voice == .gravel)
+        // One from a newer app isn't an error.
+        #expect(Agent(row: ["id": .string(UUID().uuidString), "name": "Doctor", "instructions": "x", "voice": "nueva"])?.voice == nil)
+    }
+
+    @Test func whatItFoundOnTheWebIsSeen() {
+        let answer = AgentApp.answer(["shown": 1, "cards": ["cards": [["title": "Lámpara"]]]])
+        let step = AgentStep(row: ["id": 7, "kind": "answer", "detail": .string(answer)])
+        #expect(step?.kind == .found && step?.found == nil && step?.shown?["cards"]?.arrayValue?.count == 1)
+        #expect(AgentStep(row: ["id": 8, "kind": "answer", "detail": .string(AgentApp.answer(["cards": ["cards": []]]))]) == nil)
+        // A no, or what couldn't be done, isn't told as done.
+        #expect(AgentStep(row: ["id": 9, "kind": "answer", "detail": .string(AgentApp.answer(["declined": true]))])?.kind == .refused)
+        #expect(AgentStep(row: ["id": 10, "kind": "answer", "detail": .string(AgentApp.answer(["text": "no \"error\" at all"]))]) == nil)
     }
 
     @Test func aCallToTheAppIsWorkAndItsAnswerIsNotShown() throws {
@@ -129,11 +176,11 @@ struct AgentsTests {
         #expect(steps[1].kind == .question && !steps[1].isForApp)
     }
 
-    /// The server keeps 4000 characters of an answer: a longer one still has to be read.
+    /// The server keeps 40,000 characters of an answer: a longer one still has to be read.
     @Test func aLongAnswerIsCutWhereItCanStillBeRead() throws {
-        let long: JSONValue = ["rows": .array((0..<400).map { .string("Fila «\($0)» \"con comillas\"\n") })]
+        let long: JSONValue = ["rows": .array((0..<4000).map { .string("Fila «\($0)» \"con comillas\"\n") })]
         let answer = AgentApp.answer(long)
-        #expect(answer.count <= 4000)
+        #expect(answer.count <= 40_000)
         let read = try JSONValue(data: Data(answer.dropFirst(AgentApp.mark.count).utf8))
         #expect(read["result"]?.stringValue?.isEmpty == false)
         #expect(AgentApp.answer(["ok": true]) == AgentApp.mark + "{\"ok\":true}")

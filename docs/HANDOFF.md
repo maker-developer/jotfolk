@@ -240,11 +240,36 @@ the app open.
   Try: `-jotScript places [-near 25.8651,-80.2940]`.
 
 
+## Every agent is as able as Jot, and can be called — written 2026-12-23
+
+By the user's words: “cada agente podrá hacer lo mismo que hace Jot”, with its own voice, the same + menu, and 60 minutes of
+calls a day **per account**, not per agent.
+
+- **One way to deal with any of them**: `Assistant/Partner.swift` (what it's on, what it waits for, asking it, answering it).
+  Calls, the browser's bar and its cards use it; nothing there knows whether it's Jot.
+- **Hands**: with the app open an agent is offered all of Jot's tools (`AgentHands`; the app says `hands: 2` with each message,
+  and `agents/app.ts` keeps the `LATER` ones from older apps). Three go by another name because its own of that name work on the
+  server: `read_blocks`, `read_project`, `set_reminder`. On the web each agent has hands of its own (`JotBrowser.agents`) and asks
+  for its own yeses; what Jot or another agent asked of it (`trigger` other than `manual`) never counts as the person's words.
+- **Files**: `AttachmentTray` + `AttachmentPickers`, the same for Jot and the agents. What a file says stays on the device
+  (`DocumentShelf`); its name travels with the message and the agent reads it with `read_document`, which the app answers.
+- **Voices**: `JotfolkCore/CallVoice.swift` (Meta's ids, our names) and `VOICES` in `calls/relay.ts` go together. An agent without
+  one has `CallVoice.of(id)`. Jot's is `profiles.jot_voice`. A sample is a real, tiny call (`VoiceSamples`), kept on the device.
+- **Long calls**: a function lives 150 s, so a call goes from line to line. `calls` and `calls-b` are the same code under two
+  names, two lives for the platform; the app opens the next line 26 s before the end and crosses in a silence (`JotCall.join`,
+  `cross`). What was handed over on the line before is told on the new one as news.
+- **In its thread** a call is a line (`agent_calls`), and the agent is told of the last ones (`spokenOn`), as of a job it was
+  stopped at (`stoppedAt`).
+- Try it without a server: `-agentPlay -openJot agents` with `-jotScript hands|trash|shop|found`, `-sendAttached`,
+  `-callDemo -callSays "Sí|Confirmo"`. A pretend call server for the lines: `-callDemo -callHost 127.0.0.1:8899`.
+- **Order of publishing**: migration `20270107120000_agent_voices`, then `calls`, `calls-b` and `agents`, and only then the app: it
+  sends longer messages and answers than the server took before.
+
 ## Calls with Jot (beta) — published 2026-12-23
 
 - `supabase/functions/calls` (relay + counting) and `supabase/migrations/20270106120000_jot_calls.sql`; app in `Jotfolk/Calls`.
-  Meta has no tokens for apps, so the call goes through our server, which holds the key. A call lasts about two minutes (the
-  platform closes a function at 150 s) and there are 600 s a day adding up everyone (`call_day_seconds`), by the user's choice.
+  Meta has no tokens for apps, so the call goes through our server, which holds the key. A line lasts about two minutes (the
+  platform closes a function at 150 s; see above for how a call goes on) and the day's seconds are in `call_day_seconds`.
 - The voice (Muse Realtime Voice, $0.02 a minute) hands work to the Jot of always (`JotCall.handOver` → `AssistantModel.ask`).
 - Published: the migration, and `calls` v1 pinned to 4ee349a. The app reads the minutes from the account's tables and not from
   `calls`: asking it would wake the function, whose life is what a call can last. Turned away with a 502 or 503, it tries again

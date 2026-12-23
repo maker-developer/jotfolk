@@ -18803,16 +18803,6 @@
         }
       }
     },
-    "Jot reads it before answering": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Jot la lee antes de responder"
-          }
-        }
-      }
-    },
     "PDFs to read and summarize": {
       "localizations": {
         "es": {
@@ -23949,16 +23939,6 @@
         }
       }
     },
-    "Call Jot": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Llamar a Jot"
-          }
-        }
-      }
-    },
     "Jot": {
       "localizations": {
         "es": {
@@ -24029,16 +24009,6 @@
         }
       }
     },
-    "Calls are short for now. Call again and we go on.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Por ahora las llamadas son cortas. Llama otra vez y seguimos."
-          }
-        }
-      }
-    },
     "That's all for today. Tomorrow we talk more.": {
       "localizations": {
         "es": {
@@ -24055,6 +24025,466 @@
           "stringUnit": {
             "state": "translated",
             "value": "La última llamada aún se está cerrando. Prueba en un momento."
+          }
+        }
+      }
+    },
+    "Reading a page…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo una página…"
+          }
+        }
+      }
+    },
+    "Changing a page…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiando una página…"
+          }
+        }
+      }
+    },
+    "Reading a document…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo un documento…"
+          }
+        }
+      }
+    },
+    "Reading the project…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyendo el proyecto…"
+          }
+        }
+      }
+    },
+    "Trying the page…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probando la página…"
+          }
+        }
+      }
+    },
+    "Putting the picture in its place…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poniendo la imagen en su sitio…"
+          }
+        }
+      }
+    },
+    "Saving a web page…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardando una página web…"
+          }
+        }
+      }
+    },
+    "On the web…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En la web…"
+          }
+        }
+      }
+    },
+    "Putting together what it found…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reuniendo lo que encontró…"
+          }
+        }
+      }
+    },
+    "Sharing out the work…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repartiendo el trabajo…"
+          }
+        }
+      }
+    },
+    "Seeing to an agent…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocupándose de un agente…"
+          }
+        }
+      }
+    },
+    "Read a page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyó una página"
+          }
+        }
+      }
+    },
+    "Changed a page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambió una página"
+          }
+        }
+      }
+    },
+    "Changed a to-do": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambió una tarea"
+          }
+        }
+      }
+    },
+    "Read a document": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyó un documento"
+          }
+        }
+      }
+    },
+    "Read the project": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leyó el proyecto"
+          }
+        }
+      }
+    },
+    "Wrote “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribió “%@”"
+          }
+        }
+      }
+    },
+    "Tried the page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Probó la página"
+          }
+        }
+      }
+    },
+    "Put the picture in its place": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puso la imagen en su sitio"
+          }
+        }
+      }
+    },
+    "Saved a web page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardó una página web"
+          }
+        }
+      }
+    },
+    "Opened %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrió %@"
+          }
+        }
+      }
+    },
+    "Used the page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usó la página"
+          }
+        }
+      }
+    },
+    "Signed in": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entró con tu cuenta"
+          }
+        }
+      }
+    },
+    "Showed what it found": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostró lo que encontró"
+          }
+        }
+      }
+    },
+    "Shared out the work": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repartió el trabajo"
+          }
+        }
+      }
+    },
+    "Saw to an agent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se ocupó de un agente"
+          }
+        }
+      }
+    },
+    "Call %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Llamar a %@"
+          }
+        }
+      }
+    },
+    "Its Voice on Calls": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su voz en las llamadas"
+          }
+        }
+      }
+    },
+    "%@ · %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@"
+          }
+        }
+      }
+    },
+    "Bright": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clara"
+          }
+        }
+      }
+    },
+    "Soft": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suave"
+          }
+        }
+      }
+    },
+    "Serious": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seria"
+          }
+        }
+      }
+    },
+    "Deep": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grave"
+          }
+        }
+      }
+    },
+    "Calm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serena"
+          }
+        }
+      }
+    },
+    "Sunny": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risueña"
+          }
+        }
+      }
+    },
+    "Friendly": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cercana"
+          }
+        }
+      }
+    },
+    "Warm": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cálida"
+          }
+        }
+      }
+    },
+    "Easygoing": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relajada"
+          }
+        }
+      }
+    },
+    "Velvety": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aterciopelada"
+          }
+        }
+      }
+    },
+    "Cheerful": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alegre"
+          }
+        }
+      }
+    },
+    "Airy": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ligera"
+          }
+        }
+      }
+    },
+    "Full": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con cuerpo"
+          }
+        }
+      }
+    },
+    "Mexico": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "México"
+          }
+        }
+      }
+    },
+    "Spain": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "España"
+          }
+        }
+      }
+    },
+    "English": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inglés"
+          }
+        }
+      }
+    },
+    "It's read before answering": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La lee antes de responder"
           }
         }
       }

@@ -1097,5 +1097,763 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
    ],
    "type": "object"
   }
+ },
+ {
+  "description": "Changes one of the person's agents: its name, the look of its cursor, its task, its schedule or whether it may write. Give only what changes.",
+  "name": "update_agent",
+  "parameters": {
+   "properties": {
+    "agent": {
+     "description": "Its id or name.",
+     "type": "string"
+    },
+    "at": {
+     "description": "For day or week: HH:MM.",
+     "type": "string"
+    },
+    "can_write": {
+     "type": "boolean"
+    },
+    "color": {
+     "description": "",
+     "enum": [
+      "tangerine",
+      "violet",
+      "pink",
+      "green",
+      "lime",
+      "red",
+      "aqua",
+      "night",
+      "pearl"
+     ],
+     "type": "string"
+    },
+    "days": {
+     "description": "For week: 1 (Monday) to 7 (Sunday).",
+     "items": {
+      "type": "integer"
+     },
+     "type": "array"
+    },
+    "every": {
+     "description": "When it works by itself.",
+     "enum": [
+      "never",
+      "hour",
+      "day",
+      "week"
+     ],
+     "type": "string"
+    },
+    "instructions": {
+     "description": "Its whole new brief; it replaces the one it has.",
+     "type": "string"
+    },
+    "name": {
+     "description": "A new name.",
+     "type": "string"
+    },
+    "shape": {
+     "description": "",
+     "enum": [
+      "arrow",
+      "drop",
+      "bubble",
+      "gem",
+      "leaf",
+      "pencil",
+      "spark"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [
+    "agent"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Stops what one of the person's agents is doing now.",
+  "name": "stop_agent",
+  "parameters": {
+   "properties": {
+    "agent": {
+     "description": "Its id or name.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "agent"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Deletes one of the person's agents with its thread, for good. What it wrote stays. The app asks the person to confirm.",
+  "name": "delete_agent",
+  "parameters": {
+   "properties": {
+    "agent": {
+     "description": "Its id or name.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "agent"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Changes one existing block of a page: rewrites its words (a code block's code, whole), changes its type, or checks a to-do. Point at it with the id in brackets from the open page or read_page. Text with several lines becomes that block plus new blocks right after it. Defaults to the open page. The person can undo it from its card.",
+  "name": "edit_block",
+  "parameters": {
+   "properties": {
+    "block": {
+     "description": "The block's id in brackets, like a3f9c.",
+     "type": "string"
+    },
+    "checked": {
+     "description": "For a to-do: done or not.",
+     "type": "boolean"
+    },
+    "language": {
+     "description": "For a code block: its language.",
+     "type": "string"
+    },
+    "page": {
+     "description": "Page id; omit for the open page.",
+     "type": "string"
+    },
+    "text": {
+     "description": "The block's new words, whole (not only the changed part). **bold**, *italic* and ==highlight== become formatting. For a table block: the whole table in Markdown.",
+     "type": "string"
+    },
+    "type": {
+     "enum": [
+      "paragraph",
+      "heading1",
+      "heading2",
+      "heading3",
+      "bulleted",
+      "numbered",
+      "todo",
+      "toggle",
+      "quote",
+      "callout"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [
+    "block"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Inserts new blocks right after a given block, or at the top of the page. For the end of a page use add_blocks. Defaults to the open page.",
+  "name": "insert_blocks",
+  "parameters": {
+   "properties": {
+    "after": {
+     "description": "The id of the block they go after, or \"top\".",
+     "type": "string"
+    },
+    "blocks": {
+     "description": "Blocks in order.",
+     "items": {
+      "properties": {
+       "answer": {
+        "description": "For toggle: the text hidden inside (for example the answer to a study question).",
+        "type": "string"
+       },
+       "due": {
+        "description": "For todo: due day, yyyy-MM-dd.",
+        "type": "string"
+       },
+       "language": {
+        "description": "For code: swift, python, javascript, json, shell… The text is then the code itself, whole, without ``` fences.",
+        "type": "string"
+       },
+       "text": {
+        "description": "One block's words, without a leading \"- \" or \"## \" (the type says that). **bold**, *italic* and ==highlight== become formatting. For table: the whole table in Markdown, one `| a | b |` line per row, the first row the header, then a `|---|---|` line.",
+        "type": "string"
+       },
+       "type": {
+        "enum": [
+         "paragraph",
+         "heading2",
+         "heading3",
+         "bulleted",
+         "numbered",
+         "todo",
+         "toggle",
+         "quote",
+         "callout",
+         "table",
+         "code"
+        ],
+        "type": "string"
+       }
+      },
+      "required": [
+       "type",
+       "text"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "page": {
+     "description": "Page id; omit for the open page.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "after",
+    "blocks"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Removes blocks from a page: sentences, list items, headings, to-dos, photos. What is indented under a heading or toggle stays unless you list it too. Defaults to the open page. The person can undo it from its card.",
+  "name": "delete_blocks",
+  "parameters": {
+   "properties": {
+    "blocks": {
+     "description": "The ids of the blocks to remove.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "page": {
+     "description": "Page id; omit for the open page.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "blocks"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Moves blocks (keeping their order) to right after another block, or to the top. Use it to reorder or regroup a page. Defaults to the open page.",
+  "name": "move_blocks",
+  "parameters": {
+   "properties": {
+    "after": {
+     "description": "The id of the block they go after, or \"top\".",
+     "type": "string"
+    },
+    "blocks": {
+     "description": "The ids of the blocks to move.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "page": {
+     "description": "Page id; omit for the open page.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "blocks",
+    "after"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Replaces a word or phrase wherever it appears in a page (ignoring case and accents), keeping the rest of each block and its formatting. An empty replacement deletes the words. Good for fixing a name, a term or a repeated mistake. Defaults to the open page.",
+  "name": "replace_text",
+  "parameters": {
+   "properties": {
+    "all": {
+     "description": "Every time it appears (default) or only the first.",
+     "type": "boolean"
+    },
+    "find": {
+     "description": "The exact words to find.",
+     "type": "string"
+    },
+    "page": {
+     "description": "Page id; omit for the open page.",
+     "type": "string"
+    },
+    "replace": {
+     "description": "The words to put instead; empty to delete them.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "find",
+    "replace"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Reads one file of a code project by its path, whole, with its line count and what it declares. For a long file, read part of it with from_line and to_line.",
+  "name": "read_file",
+  "parameters": {
+   "properties": {
+    "from_line": {
+     "description": "First line to read (1-based).",
+     "type": "integer"
+    },
+    "path": {
+     "description": "The file's path in the project, like Views/ContentView.swift.",
+     "type": "string"
+    },
+    "project": {
+     "description": "Project page id; omit for this job's project or the open page's.",
+     "type": "string"
+    },
+    "to_line": {
+     "description": "Last line to read.",
+     "type": "integer"
+    }
+   },
+   "required": [
+    "path"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Writes a file of a code project, whole: creates it (with any folders its path needs) or rewrites it in place. Give the complete file, never a placeholder. A long one (over 150 lines) goes in pieces, in order: the first as usual, each next one with append true, and all but the last with more true. Returns the app's check of the code. The person can undo it from its card.",
+  "name": "write_file",
+  "parameters": {
+   "properties": {
+    "append": {
+     "description": "Adds content at the end of the file instead of replacing it.",
+     "type": "boolean"
+    },
+    "content": {
+     "description": "The whole file. Markdown files become formatted blocks; code stays as written.",
+     "type": "string"
+    },
+    "more": {
+     "description": "There are more pieces of this file to come.",
+     "type": "boolean"
+    },
+    "path": {
+     "description": "The file's path, like Sources/Model.swift or README.md.",
+     "type": "string"
+    },
+    "project": {
+     "description": "Project page id; omit for this job's project or the open page's. An empty page works: write_file makes it a project.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "path",
+    "content"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Opens a web page of a code project in a real browser engine on this device, runs its JavaScript for a moment and answers what happened: errors and console messages with their file and line, the page's title, how many elements it has and the start of its visible text. Call it after writing HTML, CSS or JavaScript, and fix what it reports before saying the page works. A .js file given as the path runs inside an empty page.",
+  "name": "check_web",
+  "parameters": {
+   "properties": {
+    "path": {
+     "description": "The page to open, like index.html or games/snake.html; omit for index.html.",
+     "type": "string"
+    },
+    "project": {
+     "description": "Project page id; omit for this job's project or the open page's.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
+ {
+  "description": "Reads the text of a PDF, a photo or an audio transcript: one attached in this chat, or one in a page (shown as [PDF: … doc id] or [image … doc id]). Long documents come in parts: read on with from. To find where a topic is in a long PDF, use find first, then read those pages whole. Read everything a task needs before writing from it.",
+  "name": "read_document",
+  "parameters": {
+   "properties": {
+    "document": {
+     "description": "The doc id, or the file's name. Omit when there is only one.",
+     "type": "string"
+    },
+    "find": {
+     "description": "Words to look for: returns the pages that mention them, with excerpts.",
+     "type": "string"
+    },
+    "from": {
+     "description": "First page to read (1-based). Default 1.",
+     "type": "integer"
+    },
+    "to": {
+     "description": "Last page to read. Default: as far as fits.",
+     "type": "integer"
+    }
+   },
+   "type": "object"
+  }
+ },
+ {
+  "description": "Reads a page as the app has it, with the id of every block in brackets, for the tools that change blocks (edit_block, insert_blocks, delete_blocks, move_blocks). Only to read, read_page is enough.",
+  "name": "read_blocks",
+  "parameters": {
+   "properties": {
+    "page": {
+     "description": "The page id (or exact title).",
+     "type": "string"
+    }
+   },
+   "required": [
+    "page"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Shows a code project: every file and folder by path, with its page id and size, and a map of what each file declares and which other files it uses. Read this map instead of opening every file. A project is a page whose subpages are named like files (index.html, README.md).",
+  "name": "read_project",
+  "parameters": {
+   "properties": {
+    "project": {
+     "description": "The project page's id; omit for this job's project or the project of the open page.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
+ {
+  "description": "Changes an existing to-do in what only the app keeps: the hour of its reminder, how long it takes, its repeat, its priority or its alarm. Its words and its day too, if they go together. The app asks the person first when they haven't named it.",
+  "name": "set_reminder",
+  "parameters": {
+   "properties": {
+    "alarm": {
+     "description": "Ring as an alarm instead of a notification. Needs a reminder time.",
+     "type": "boolean"
+    },
+    "done": {
+     "type": "boolean"
+    },
+    "due": {
+     "description": "New due day, yyyy-MM-dd; an empty string removes it.",
+     "type": "string"
+    },
+    "minutes": {
+     "description": "How long it takes, 15 to 1440; 0 removes it. Needs a reminder time.",
+     "type": "integer"
+    },
+    "page": {
+     "description": "Optional page id, to tell apart to-dos with the same text.",
+     "type": "string"
+    },
+    "past": {
+     "description": "Only when the person wants it moved to a day that has already passed.",
+     "type": "boolean"
+    },
+    "priority": {
+     "enum": [
+      "high",
+      "medium",
+      "low",
+      "none"
+     ],
+     "type": "string"
+    },
+    "reminder": {
+     "description": "New reminder time, HH:mm; an empty string removes it.",
+     "type": "string"
+    },
+    "repeat": {
+     "description": "daily, weekdays, weekly or monthly; an empty string stops it.",
+     "type": "string"
+    },
+    "task": {
+     "description": "The to-do's id from list_tasks, or its exact text.",
+     "type": "string"
+    },
+    "text": {
+     "description": "New text.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "task"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Puts a picture made with create_image in a page, or across its top as the cover. Use it whenever the person wants the picture in a page; never look for a button to do it. The person can undo it from its card.",
+  "name": "place_image",
+  "parameters": {
+   "properties": {
+    "after": {
+     "description": "The id of the block it goes after, or \"top\". Omit for the end of the page.",
+     "type": "string"
+    },
+    "as": {
+     "description": "block by default.",
+     "enum": [
+      "block",
+      "cover"
+     ],
+     "type": "string"
+    },
+    "image": {
+     "description": "The image_id create_image answered with.",
+     "type": "string"
+    },
+    "page": {
+     "description": "Page id; omit for the open page.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "image"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Saves a web page into the notes as a new page: the link's card on top, then the page's own text as headings, paragraphs, lists, quotes, code and tables, faithfully. Use it when the person wants to keep, clip or save a page or an article; never retype a page with create_page. Afterwards a short summary can go at the top with insert_blocks.",
+  "name": "save_link",
+  "parameters": {
+   "properties": {
+    "parent": {
+     "description": "Optional parent page id; omit for a top-level page.",
+     "type": "string"
+    },
+    "title": {
+     "description": "Optional title for the new page; the page's own title by default.",
+     "type": "string"
+    },
+    "url": {
+     "description": "The page's address.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "url"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "A real browser inside the app, in front of the person, for what read_link can't do: pages behind a sign in, forms, searches inside a site, shops, bookings, dashboards. To read a public article use read_link, which is quicker. Each answer brings the page in lines, and what can be used on it with a number in brackets: use that number as ref. Numbers change with the page: use the ones of the last answer. Actions: open (address; new_tab true keeps the page you're on), search (text: looks it up on the web), read (the page again, another part, or only what it says about something), press (ref, or refs for several of the same), write (ref, text, and send true to press Return after), choose (ref, option, for a choice or to check something), scroll (down or up, to load more), back, tabs (yours, with their numbers), go_tab and close_tab (tab), code (ref: the person writes in the app the code they've been sent, and it goes in that field), hand_over (why: the person does a step only they can do, and you go on after), close. Pictures come with a number too: to show the person products, places or any results, call show_results with those numbers.",
+  "name": "use_browser",
+  "parameters": {
+   "properties": {
+    "about": {
+     "description": "For read: a few words; brings only the lines about it. For long pages.",
+     "type": "string"
+    },
+    "action": {
+     "enum": [
+      "open",
+      "search",
+      "read",
+      "press",
+      "write",
+      "choose",
+      "scroll",
+      "back",
+      "tabs",
+      "go_tab",
+      "close_tab",
+      "code",
+      "hand_over",
+      "close"
+     ],
+     "type": "string"
+    },
+    "address": {
+     "description": "For open.",
+     "type": "string"
+    },
+    "new_tab": {
+     "description": "For open: in another tab, to compare.",
+     "type": "boolean"
+    },
+    "option": {
+     "description": "For choose: the option as it's written.",
+     "type": "string"
+    },
+    "part": {
+     "description": "For read: which part of a long page.",
+     "type": "integer"
+    },
+    "ref": {
+     "description": "The number of what's used.",
+     "type": "integer"
+    },
+    "refs": {
+     "description": "For press: several of the same in one go, like every Delete of a list. Much quicker than one by one.",
+     "items": {
+      "type": "integer"
+     },
+     "type": "array"
+    },
+    "send": {
+     "type": "boolean"
+    },
+    "tab": {
+     "description": "For go_tab and close_tab.",
+     "type": "integer"
+    },
+    "text": {
+     "description": "For write and search.",
+     "type": "string"
+    },
+    "up": {
+     "description": "For scroll.",
+     "type": "boolean"
+    },
+    "why": {
+     "description": "For hand_over: what the person has to do, in a few words in their language.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "action"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Signs in to the site on screen. You never see the password: the app writes the one the person keeps, after their face, or asks them for it in a card of its own. Go to the site's sign-in page first.",
+  "name": "sign_in",
+  "parameters": {
+   "properties": {
+    "user": {
+     "description": "Which one, when the person has several on that site.",
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
+ {
+  "description": "Shows the person what was found as cards in the thread, with their pictures, prices and links: products, places, homes, recipes, articles, videos… Use it instead of a list in words. Pictures and links go by the numbers use_browser gave in this request, or with the link.",
+  "name": "show_results",
+  "parameters": {
+   "properties": {
+    "items": {
+     "items": {
+      "properties": {
+       "badge": {
+        "description": "Two or three words to set one apart, like “La más barata”. On one or two at most.",
+        "type": "string"
+       },
+       "before": {
+        "description": "The price it had, if it's reduced.",
+        "type": "string"
+       },
+       "card": {
+        "description": "One a helper found, by its id: then nothing else is needed.",
+        "type": "string"
+       },
+       "detail": {
+        "description": "A short line: stars, when it arrives, where it is, why this one.",
+        "type": "string"
+       },
+       "facts": {
+        "description": "For look one: what's worth knowing of it.",
+        "items": {
+         "properties": {
+          "name": {
+           "type": "string"
+          },
+          "value": {
+           "type": "string"
+          }
+         },
+         "type": "object"
+        },
+        "type": "array"
+       },
+       "link": {
+        "description": "Its address, when there's no ref (from search_web or read_link). Its picture is found by itself.",
+        "type": "string"
+       },
+       "picture": {
+        "description": "The number of its picture on the page (picture 12).",
+        "type": "integer"
+       },
+       "price": {
+        "description": "As written, with its currency.",
+        "type": "string"
+       },
+       "ref": {
+        "description": "The number of its link on the page.",
+        "type": "integer"
+       },
+       "title": {
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "look": {
+     "description": "cards: side by side, for what's chosen by its picture. list: one under another, for articles or places. one: a single thing in full, with its facts.",
+     "enum": [
+      "cards",
+      "list",
+      "one"
+     ],
+     "type": "string"
+    },
+    "title": {
+     "description": "Optional: a few words over them.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "items"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Calls two to four helpers to work with you at the same time, each on a part of the job that needs looking on the web: compare the same thing in several shops, find flights while another finds hotels, read about several subjects. They're for this job only and aren't in the person's agents. Each browses in its own tab without the person's accounts, can't sign in, buy nor ask, and doesn't see this conversation nor the notes: give each everything it needs in its task, and nothing private. You get their reports and what they found, by card ids for show_results; you do the rest. Each costs as much as an answer: not for one thing, nor for what a single page says.",
+  "name": "work_together",
+  "parameters": {
+   "properties": {
+    "helpers": {
+     "items": {
+      "properties": {
+       "name": {
+        "description": "One or two words for what it does, in the person's language: “Vuelos”, “Hoteles”.",
+        "type": "string"
+       },
+       "task": {
+        "description": "The whole task, with every detail it needs and what to bring back, in the person's language.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "name",
+       "task"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "helpers"
+   ],
+   "type": "object"
+  }
  }
 ];

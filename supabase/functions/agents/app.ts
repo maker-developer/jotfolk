@@ -18,7 +18,16 @@ export type AppPresence = {
   where: string;
   /** It can look on the map and knows how to ask where they are; older ones can't. */
   map?: boolean;
+  /** 2: it carries out all that Jot does (blocks, files, the browser…); older ones, only the first tools. */
+  hands?: number;
+  /** The files sent with this message and the ones from before, a line each, to read with read_document. */
+  files?: string[];
+  before?: string[];
+  /** They're on a call: what was said last on it, and the answer will be read out to them. */
+  call?: string;
 };
+
+const lines = (value: unknown): string[] => (Array.isArray(value) ? value : []).map((line) => String(line ?? "").replace(/\s+/g, " ").trim().slice(0, 300)).filter(Boolean).slice(0, 12);
 
 /// The person's words, and where they were when they wrote them; null when the app didn't say.
 export function splitRequest(request: unknown): { words: string; app: AppPresence | null } {
@@ -29,7 +38,13 @@ export function splitRequest(request: unknown): { words: string; app: AppPresenc
   try {
     const said = JSON.parse(text.slice(at + APP_MARK.length));
     const device = String(said?.device ?? "").slice(0, 80);
-    return { words, app: device ? { device, where: String(said?.where ?? "").slice(0, 2000), ...(said?.map === true ? { map: true } : {}) } : null };
+    if (!device) return { words, app: null };
+    const files = lines(said?.files), before = lines(said?.before);
+    return { words, app: {
+      device, where: String(said?.where ?? "").slice(0, 2000), ...(said?.map === true ? { map: true } : {}),
+      ...(Number(said?.hands) >= 2 ? { hands: 2 } : {}), ...(files.length ? { files } : {}), ...(before.length ? { before } : {}),
+      ...(typeof said?.call === "string" ? { call: said.call.slice(-2000) } : {}),
+    } };
   } catch {
     return { words, app: null };
   }
@@ -46,17 +61,25 @@ export function hasApp(run: Run): boolean {
 }
 
 /// The ones that only look: an agent that may not write has only these.
-const LOOKING = new Set(["open_place", "read_home", "read_comments", "list_library", "list_trash", "read_sheet", "look_at_screen", "find_places", "where_they_are"]);
+const LOOKING = new Set(["open_place", "read_home", "read_comments", "list_library", "list_trash", "read_sheet", "look_at_screen", "find_places", "where_they_are",
+  "read_blocks", "read_project", "read_file", "check_web", "read_document", "show_results", "work_together"]);
+/// On websites, where the person is asked by the app: they change no page of theirs.
+const ON_THE_WEB = new Set(["use_browser", "sign_in", "work_together", "save_link"]);
+/// Only for an app that carries them out.
+const LATER = new Set(["read_blocks", "set_reminder", "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "read_project", "read_file", "write_file", "check_web",
+  "place_image", "save_link", "read_document", "use_browser", "sign_in", "show_results", "work_together", "update_agent", "stop_agent", "delete_agent"]);
 /// Only for an app that has the map.
 const ON_THE_MAP = new Set(["find_places", "where_they_are"]);
 const NAMES = new Set(APP_TOOLS.map((tool) => tool.name));
 
 export function appTools(agent: Agent, run?: Run): unknown[] {
-  const hasMap = run !== undefined && splitRequest(run.request).app?.map === true;
+  const app = run === undefined ? null : splitRequest(run.request).app, hasMap = app?.map === true, hasAll = (app?.hands ?? 1) >= 2;
   return APP_TOOLS
     .filter((tool) => hasMap || !ON_THE_MAP.has(tool.name))
+    .filter((tool) => hasAll || !LATER.has(tool.name))
+    .filter((tool) => agent.web || !ON_THE_WEB.has(tool.name))
     // Kept to one project, it doesn't arrange the rest of the app.
-    .filter((tool) => LOOKING.has(tool.name) || (agent.can_write && !(agent.write_root && ["change_home", "make_smart_folder", "remove_smart_folder"].includes(tool.name))))
+    .filter((tool) => LOOKING.has(tool.name) || tool.name === "use_browser" || tool.name === "sign_in" || (agent.can_write && !(agent.write_root && ["change_home", "make_smart_folder", "remove_smart_folder"].includes(tool.name))))
     .map((tool) => ({ type: "function", name: tool.name, description: `[In the app, in front of the person] ${tool.description}`, parameters: tool.parameters, strict: false }));
 }
 
@@ -71,6 +94,6 @@ export function isAppTool(name: string): boolean {
 
 /// The step a call to the app waits on, for the app to read.
 export function appStep(name: string, args: Record<string, unknown>): { kind: string; tool: string; subject: string | null; detail: string } {
-  const about = args.button ?? args.title ?? args.name ?? args.text ?? args.agent ?? null;
+  const about = args.button ?? args.title ?? args.path ?? args.name ?? args.address ?? args.url ?? args.text ?? args.agent ?? null;
   return { kind: "question", tool: `app.${name}`, subject: about == null ? null : String(about).slice(0, 300), detail: JSON.stringify(args) };
 }

@@ -126,6 +126,23 @@
           }
         }
       }
+    },
+    "NSPhotoLibraryUsageDescription": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk shows your latest photos when you add one to a message for Jot or an agent."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk te enseña tus últimas fotos cuando añades una a un mensaje para Jot o un agente."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

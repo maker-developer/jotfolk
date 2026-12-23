@@ -92,37 +92,112 @@ final class AgentHands {
         var changes: [AssistantChange] = []
         var edits = EditSession()
         var allowed: Set<String> = []
+        /// Pages it made on the server: its own, to go on with without asking.
+        var pages: Set<UUID> = []
+        /// Things its helpers found, by the ids it was given for them.
+        var found: [String: WebCard] = [:]
+        var teams = 0
+        var isOnWeb = false
     }
 
     private var works: [UUID: Work] = [:]
     private static let keptKey = "account.agentHands"
     private struct Kept: Codable { var run: UUID; var changes: [SavedChange] }
 
+    /// Jot's tools that an agent has by another name: its own of that name work on the server, which
+    /// knows neither the ids of the blocks nor the hours of the to-dos.
+    nonisolated static let aliases = ["read_blocks": "read_page", "read_project": "project_tree", "set_reminder": "update_task"]
+    nonisolated static let about = [
+        "read_blocks": "Reads a page as the app has it, with the id of every block in brackets, for the tools that change blocks (edit_block, insert_blocks, delete_blocks, move_blocks). Only to read, read_page is enough.",
+        "read_project": "Shows a code project: every file and folder by path, with its page id and size, and a map of what each file declares and which other files it uses. Read this map instead of opening every file. A project is a page whose subpages are named like files (index.html, README.md).",
+        "set_reminder": "Changes an existing to-do in what only the app keeps: the hour of its reminder, how long it takes, its repeat, its priority or its alarm. Its words and its day too, if they go together. The app asks the person first when they haven't named it.",
+    ]
+
     func allow(_ tool: String, in run: UUID) { works[run, default: Work()].allowed.insert(tool) }
+    func own(_ page: UUID, in run: UUID) { works[run, default: Work()].pages.insert(page) }
+
+    /// The person's own words of a run. What Jot or another agent asked of it isn't said by them, so it
+    /// can't stand for a yes of theirs.
+    private func asked(_ run: UUID, _ agent: UUID) -> String {
+        AgentsStore.shared.latest[agent].flatMap { $0.id == run && $0.trigger == "manual" ? $0.request : nil } ?? ""
+    }
+
+    /// The person said yes to something of the browser's, which keeps its own account of it.
+    func granted(_ request: AssistantPermissionRequest, always: Bool, _ step: AgentStep, of agent: Agent) {
+        #if os(iOS)
+        guard let name = step.tool, BrowserTools.names.contains(name) else { return }
+        BrowserTools.granted(request, always: always, call: ["name": .string(name), "args": step.args ?? [:]], by: agent.id)
+        #endif
+    }
+
+    /// It has ended, or waits for the person: the web page it was on is let go of.
+    func rest(_ agent: UUID, isOver: Bool) {
+        #if os(iOS)
+        let browser = JotBrowser.shared
+        if let hand = browser.agents.first(where: { $0.id == agent }), hand.line != nil { browser.leave(hand, isOver: isOver) }
+        #endif
+    }
 
     /// Carries out one call of an agent's. What the server has made comes down first and what's
     /// made here goes up after, so both see the same pages.
     func perform(_ step: AgentStep, of agent: Agent, run: UUID, granted: Bool, stage: AgentStage) async -> Result {
-        guard let app = stage.app, let space = AccountSpaces.shared.current, let name = step.tool else { return .answer(["error": "The app isn't in front now."]) }
-        let args = step.args ?? [:]
-        let context = space.container.mainContext, repository = PageRepository(context: context)
+        guard let app = stage.app, let space = AccountSpaces.shared.current, let tool = step.tool else { return .answer(["error": "The app isn't in front now."]) }
+        let name = Self.aliases[tool] ?? tool
+        var args = step.args ?? [:]
+        let context = space.container.mainContext, repository = PageRepository(context: context), asked = asked(run, agent.id)
+
+        #if os(iOS)
+        if BrowserTools.names.contains(name) {
+            let browser = JotBrowser.shared, hand = browser.hand(forAgent: agent.id)
+            if works[run]?.isOnWeb != true {
+                works[run, default: Work()].isOnWeb = true
+                hand.newRequest(on: browser.size == .closed ? nil : browser.front)
+                browser.signsOnPage = false
+            }
+            if !granted, let permission = BrowserTools.permission(name, args, asked: asked, by: agent.id) { return .asks(permission) }
+            stage.say(agent.id, BrowserTools.label(name, args, by: agent.id), .reading)
+            return .answer(await BrowserTools.perform(name, args, stage: stage, by: agent.id, asked: asked))
+        }
+        if name == JotHelpers.tool {
+            guard works[run]?.teams ?? 0 < 2 else { return .answer(["error": "Helpers have already been called twice for this request: go on with what they brought."]) }
+            works[run, default: Work()].teams += 1
+            let (answer, found) = await JotHelpers.perform(args, stage: stage, show: { stage.say(agent.id, "\($0.name): \($0.line)", .reading) }, spent: { app.assistant.record($0) })
+            works[run, default: Work()].found.merge(found) { _, new in new }
+            return .answer(answer)
+        }
+        #endif
+        if name == WebCardTools.show { return .answer(cards(args, agent.id, run)) }
         await space.sync.refresh()
-        var work = works[run] ?? Work()
 
         if JotAppTools.names.contains(name) {
-            if !granted, let permission = JotAppTools.permission(name, args, alwaysAllowed: work.allowed, repository: repository) { return .asks(permission) }
+            if !granted, let permission = JotAppTools.permission(name, args, alwaysAllowed: works[run]?.allowed ?? [], repository: repository) { return .asks(permission) }
             return .answer(await JotAppTools.perform(name, args, stage: stage, repository: repository, by: agent.id))
         }
 
+        var work = works[run] ?? Work()
         var tools = AssistantTools(repository: repository, openPageID: app.visiblePageID, edits: work.edits, databaseNames: .localized, project: agent.writeRoot)
-        tools.ownPages = Set(work.changes.flatMap(\.createdPageIDs))
+        tools.request = asked
+        tools.ownPages = Set(work.changes.flatMap(\.createdPageIDs)).union(work.pages)
         tools.ownTasks = Set(work.changes.flatMap(\.createdBlockIDs))
         tools.canEdit = { PageRights($0).canEdit }
         tools.canMove = { PageRights($0).canMove }
         tools.knowsIcon = { GlyphCatalog.icon(named: $0) != nil || Glyph(named: $0) != nil }
-        let isWriting = AssistantTools.writingTools.contains(name)
+        if name == JotDocument.tool { return .answer(await read(args, agent.id, tools)) }
+        if name == AssistantTools.checkWebTool {
+            guard let target = tools.webTarget(args) else { return .answer(["error": "No web page to open: the project needs an .html file (or give a .js file as the path). Pass the project id."]) }
+            return .answer(await WebCheck.run(root: target.root, path: target.path, repository: repository))
+        }
+        let isWriting = AssistantTools.writingTools.contains(name) || name == AssistantTools.saveLinkTool
         if isWriting, !agent.canWrite { return .answer(["error": "You may only read: you can't change pages."]) }
+        if name == AssistantTools.placeImageTool, let image = await picture(args["image"]?.stringValue ?? "") { args = args.with("image", .string(image.uuidString)) }
         if !granted, let permission = tools.permission(for: name, args, alwaysAllowed: work.allowed) { return .asks(permission) }
+        if name == AssistantTools.saveLinkTool {
+            // The page's own words, read here: the agent never copies them.
+            switch await LinkReader.read((args["url"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)) {
+            case .success(let article): args = args.with("clip", LinkReader.clip(article))
+            case .failure(let failure): return .answer(["error": .string(failure.message)])
+            }
+        }
 
         await stage.will(agent.id, tools.places(before: name, args), isWriting ? .moving : .reading, line: AgentText.line(step), waits: isWriting, makes: AgentText.makes(name))
         guard !Task.isCancelled else { return .answer(["error": "The person stopped this."]) }
@@ -142,6 +217,69 @@ final class AgentHands {
         }
         if outcome.change != nil { await space.sync.refresh() }
         return .answer(outcome.response)
+    }
+
+    // MARK: What isn't in the pages
+
+    /// A file sent in its thread, or one that's in a page.
+    private func read(_ args: JSONValue, _ agent: UUID, _ tools: AssistantTools) async -> JSONValue {
+        let reference = args["document"]?.stringValue ?? ""
+        let sent = files(of: agent), documents = sent.compactMap { DocumentShelf.shared.document($0.id) }
+        var document = JotDocument.match(reference, in: documents)
+        if document == nil, let source = tools.documentSource(reference) {
+            document = DocumentShelf.shared.document(source.id)
+            if document == nil {
+                let new = await DocumentReader.read(source.data, id: source.id, name: source.name, kind: source.kind) { _, _ in }
+                DocumentShelf.shared.keep(new)
+                document = new
+            }
+        }
+        if let document { return document.read(from: args["from"]?.intValue, to: args["to"]?.intValue, find: args["find"]?.stringValue) }
+        return ["error": .string(documents.count < sent.count ? "That file isn't on this device any more: ask the person to attach it again." : "No PDF or photo matches “\(reference)”. Use the doc id shown with the files or in the page.")]
+    }
+
+    /// The results it shows, with the page's own pictures and links. They come back whole, for the thread.
+    private func cards(_ args: JSONValue, _ agent: UUID, _ run: UUID) -> JSONValue {
+        #if os(iOS)
+        let hand = JotBrowser.shared.agents.first { $0.id == agent }
+        let cards = WebCardTools.cards(args, pictures: hand?.pictures ?? [:], links: hand?.links ?? [:], page: hand?.place, found: works[run]?.found ?? [:])
+        #else
+        let cards = WebCardTools.cards(args, pictures: [:], links: [:])
+        #endif
+        guard !cards.isEmpty else { return ["error": "None of them had a title."] }
+        let group = WebCardGroup(title: String((args["title"]?.stringValue ?? "").prefix(80)), look: args["look"]?.stringValue.flatMap(WebCardGroup.Look.init) ?? (cards.count == 1 ? .one : .cards), cards: cards)
+        guard let data = try? JSONEncoder().encode(group), let said = try? JSONValue(data: data) else { return ["error": "They couldn't be shown."] }
+        return ["shown": .number(Double(cards.count)), "note": "The person sees them: don't list them again in words.", "cards": said]
+    }
+
+    /// A picture it made, which the server keeps by its file: brought to the device, by the id it has here.
+    private func picture(_ file: String) async -> UUID? {
+        let parts = file.split(separator: "/").map(String.init)
+        guard parts.count == 2, let id = UUID(uuidString: AgentPicture.uuid(from: parts[1])) else { return nil }
+        if GeneratedImageStore.data(id) == nil {
+            guard let data = try? await SharingClient.send({ SyncAPI.download($0, accessToken: $1, userID: parts[0], hash: parts[1]) }) else { return nil }
+            try? GeneratedImageStore.save(data, id: id)
+        }
+        return id
+    }
+
+    // MARK: Files sent to it
+
+    private static let filesKey = "account.agentFiles"
+    private static let mostFiles = 12
+
+    /// The files sent in an agent's thread, the last ones first. What they say is kept on this device.
+    func files(of agent: UUID) -> [AgentFile] {
+        (defaults.data(forKey: Self.filesKey).flatMap { try? JSONDecoder().decode([String: [AgentFile]].self, from: $0) } ?? [:])[agent.uuidString] ?? []
+    }
+
+    func keep(_ documents: [JotDocument], for agent: UUID) {
+        guard !documents.isEmpty else { return }
+        for document in documents { DocumentShelf.shared.keep(document) }
+        var all = defaults.data(forKey: Self.filesKey).flatMap { try? JSONDecoder().decode([String: [AgentFile]].self, from: $0) } ?? [:]
+        let new = documents.map(AgentFile.init)
+        all[agent.uuidString] = Array((new + (all[agent.uuidString] ?? []).filter { old in !new.contains { $0.id == old.id } }).prefix(Self.mostFiles))
+        defaults.set(try? JSONEncoder().encode(all), forKey: Self.filesKey)
     }
 
     // MARK: Taking it back
@@ -166,5 +304,14 @@ final class AgentHands {
         for app in space.allAppModels { app.leave(pageIDs: gone) }
         works[run] = nil
         defaults.set(try? JSONEncoder().encode(kept.filter { $0.run != run }), forKey: Self.keptKey)
+    }
+}
+
+private extension JSONValue {
+    /// The same arguments with one more.
+    func with(_ key: String, _ value: JSONValue) -> JSONValue {
+        guard case .object(var object) = self else { return self }
+        object[key] = value
+        return .object(object)
     }
 }

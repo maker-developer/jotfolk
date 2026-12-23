@@ -12,6 +12,7 @@ struct WebLoginPanel: View {
     @State private var password = ""
     @State private var keeps = true
     @FocusState private var focus: Field?
+    @Environment(AppModel.self) private var appModel
 
     private enum Field { case user, password }
 
@@ -35,7 +36,7 @@ struct WebLoginPanel: View {
                 RequestButton("Sign In", isEnabled: !password.isEmpty) { go() }
                 Button {
                     JotBrowser.shared.signsOnPage = true
-                    JotBrowser.shared.showHand()
+                    JotBrowser.shared.showHand(of: appModel.webPartner.id)
                 } label: {
                     Text("I'll Do It on the Page").font(.jfSecondary.weight(.medium)).foregroundStyle(Theme.graphite).frame(maxWidth: .infinity, minHeight: 40).contentShape(.rect)
                 }

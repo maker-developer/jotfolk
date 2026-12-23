@@ -13,8 +13,21 @@ enum JotScript {
     static func dumpAppTools() {
         let wanted = ["create_task", "make_folder", "set_look", "set_favorite", "place_page", "duplicate_page", "list_library", "list_trash", "restore_page", "spread_late",
                       "read_sheet", "make_spreadsheet", "write_cells", "add_chart", "create_database", "add_rows", "update_rows", "add_property", "rename_property", "set_view", "delete_rows"]
-        let own = ["open_place", "read_home", "change_home", "make_smart_folder", "remove_smart_folder", "publish_page", "read_comments", "add_comment", "look_at_screen", "press_button", JotAppTools.findPlaces, JotAppTools.whereTheyAre]
-        let all = (AssistantTools.declarations.arrayValue ?? []).filter { wanted.contains($0["name"]?.stringValue ?? "") } + JotAppTools.declarations.filter { own.contains($0["name"]?.stringValue ?? "") }
+        // Those of Jot's that an agent has by another name, since its own of that name works on the server.
+        let renamed = AgentHands.aliases.map { alias, name in (alias, name, AgentHands.about[alias] ?? "") }.sorted { $0.0 < $1.0 }
+        let later = ["edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "read_file", "write_file", AssistantTools.checkWebTool, JotDocument.tool]
+        let base = AssistantTools.declarations.arrayValue ?? []
+        func named(_ name: String) -> JSONValue? { base.first { $0["name"]?.stringValue == name } }
+        let others = later.compactMap(named) + renamed.compactMap { alias, name, about in
+            guard case .object(var tool)? = named(name) else { return nil }
+            tool["name"] = .string(alias)
+            tool["description"] = .string(about)
+            return .object(tool)
+        } + AssistantTools.imageDeclarations.filter { $0["name"]?.stringValue == AssistantTools.placeImageTool }
+            + AssistantTools.linkDeclarations.filter { $0["name"]?.stringValue == AssistantTools.saveLinkTool }
+            + BrowserTools.declarations + [WebCardTools.declaration, JotHelpers.declaration]
+        let own = ["update_agent", "stop_agent", "delete_agent", "open_place", "read_home", "change_home", "make_smart_folder", "remove_smart_folder", "publish_page", "read_comments", "add_comment", "look_at_screen", "press_button", JotAppTools.findPlaces, JotAppTools.whereTheyAre]
+        let all = (AssistantTools.declarations.arrayValue ?? []).filter { wanted.contains($0["name"]?.stringValue ?? "") } + JotAppTools.declarations.filter { own.contains($0["name"]?.stringValue ?? "") } + others
         guard let data = try? JSONValue.array(all).data() else { return }
         try? data.write(to: URL.documentsDirectory.appendingPathComponent("appTools.json"))
     }
@@ -224,6 +237,14 @@ enum JotScript {
             [["text": "La mando a la Papelera."], call("trash_page", ["page": "Ideas"])],
             [["text": "Listo, Ideas está en la Papelera."]],
         ]
+        // What an agent does with Jot's tools by their other names: `-agentPlay -attached`.
+        case "hands": [
+            [call("read_document", ["document": "Tema 3"])],
+            [call("read_blocks", ["page": "Ideas"])],
+            [call("replace_text", ["page": "Ideas", "find": "a", "replace": "a"])],
+            [call("delete_agent", ["agent": "Notas"])],
+            [["text": "Leí **Tema 3** y dejé Ideas como querías."]],
+        ]
         // A picture already in the store goes in a page, and a to-do it wrote changes, with no questions.
         case "picture": [
             [call("create_task", ["text": "Comprar velas", "due": day(1)])],
@@ -278,9 +299,9 @@ enum JotScript {
     }
 
     /// What's used on a page, by its name here and by its number for the tool.
-    @MainActor static func named(_ parts: [JSONValue], of system: String = "") -> [JSONValue] {
+    @MainActor static func named(_ parts: [JSONValue], of system: String = "", hand given: BrowserHand? = nil) -> [JSONValue] {
         #if os(iOS)
-        let hand = JotBrowser.shared.helpers.first { helper in system.contains("“\(JotHelpers.names[helper.id] ?? "?")”") } ?? JotBrowser.shared.jot
+        let hand = given ?? JotBrowser.shared.helpers.first { helper in system.contains("“\(JotHelpers.names[helper.id] ?? "?")”") } ?? JotBrowser.shared.jot
         // The things to show, with the numbers of the page's pictures and links.
         func shown(_ item: JSONValue) -> JSONValue {
             guard case .object(var item) = item else { return item }

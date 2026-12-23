@@ -22,7 +22,9 @@ struct BrowserBar: View {
     @FocusState private var isFocused: Bool
 
     private var assistant: AssistantModel { appModel.assistant }
-    private var request: AssistantRequest? { assistant.openRequest }
+    /// Whoever is on this page or asks for something on it: Jot, or one of the agents.
+    private var partner: Partner { appModel.webPartner }
+    private var request: AssistantRequest? { partner.request }
     /// Reading down the page, with nothing to answer: only where one is.
     private var isFolded: Bool { !isWriting && request == nil && browser.offer == nil && browser.line == nil && browser.front?.isReading == true }
 
@@ -31,8 +33,8 @@ struct BrowserBar: View {
             if case .permission(let permission) = request, permission.action == .webHandOver || ([.webLogin, .webCode].contains(permission.action) && browser.signsOnPage) {
                 turn(permission).transition(rise)
             } else if let request {
-                RequestPanel(request: request, quizAnswers: assistant.quizAnswers, onQuizAnswer: assistant.recordQuizAnswer) { reply in
-                    assistant.respond(reply, openPageID: appModel.visiblePageID, context: modelContext)
+                RequestPanel(request: request, quizAnswers: partner.isJot ? assistant.quizAnswers : [], onQuizAnswer: assistant.recordQuizAnswer) { reply in
+                    partner.reply(reply, context: modelContext)
                 }
                 .id(request)
                 .transition(rise)
@@ -79,8 +81,8 @@ struct BrowserBar: View {
             capsule
             if isWriting {
                 round("xmark", "Cancel") { stopWriting() }
-            } else if browser.line != nil, assistant.isThinking {
-                round("stop.fill", "Stop") { assistant.stop() }
+            } else if browser.line != nil, partner.isWorking {
+                round("stop.fill", "Stop") { partner.stop() }
             } else {
                 menu
             }
@@ -186,7 +188,7 @@ struct BrowserBar: View {
         .accessibilityAction(named: Text("Tabs")) { openTabs() }
     }
 
-    private func look(of tab: BrowserTab) -> CursorLook { appModel.stage.actors.first { $0.id == tab.worker }?.look ?? .jot }
+    private func look(of tab: BrowserTab) -> CursorLook { appModel.stage.actors.first { $0.id == tab.worker ?? browser.hand(on: tab)?.id }?.look ?? .jot }
 
     private func small(_ symbol: String, _ name: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -343,7 +345,7 @@ struct BrowserBar: View {
 
     /// What the person has to do on the page, in one line that leaves the page to be used.
     private func turn(_ permission: AssistantPermissionRequest) -> some View {
-        func reply(_ reply: AssistantModel.RequestReply) { assistant.respond(reply, openPageID: appModel.visiblePageID, context: modelContext) }
+        func reply(_ reply: AssistantModel.RequestReply) { partner.reply(reply, context: modelContext) }
         return HStack(spacing: Theme.Space.xs) {
             Button { reply(.decline) } label: {
                 Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.graphite).frame(width: 40, height: 44).contentShape(.rect)

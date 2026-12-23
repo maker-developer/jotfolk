@@ -1,19 +1,25 @@
 import Foundation
 import JotfolkCore
 
-/// The line a call goes through: Jotfolk's own server, which holds the key and counts the time.
+/// The line a call goes through: Jotfolk's own server, which holds the key and counts the time. A line
+/// lasts about two minutes, so a long call goes from one to the next (`JotCall`).
 nonisolated final class CallLine: NSObject, Sendable {
     struct Standing: Sendable { var isAvailable: Bool; var remaining: Int }
 
     /// `again`: nobody took it, which is often only the server making room.
     enum End: Error, Sendable { case limit, long, busy, unavailable, again, lost }
 
-    private static func address(_ config: CloudConfig) -> URL { config.url.appendingPathComponent("functions/v1/calls") }
+    /// The two doors to the same server: each has a life of its own, so while a line ends in one the
+    /// next begins in the other.
+    enum Door: String, Sendable {
+        case one = "calls", other = "calls-b"
+        var next: Door { self == .one ? .other : .one }
+    }
 
     /// Whether one can call now, and the seconds left of today.
     static func standing(_ token: String, _ config: CloudConfig = .jotfolk) async -> Standing? {
         // Read from the account and not asked of the server that carries calls: just asking would wake it,
-        // and a call lasts what's left of its two minutes and a half.
+        // and a line lasts what's left of its two minutes and a half.
         func rows(_ path: String) async -> [JSONValue]? {
             guard let url = URL(string: config.url.appendingPathComponent("rest/v1").absoluteString + "/" + path) else { return nil }
             var request = URLRequest(url: url, timeoutInterval: 15)
@@ -23,12 +29,12 @@ nonisolated final class CallLine: NSObject, Sendable {
             return (try? JSONValue(data: data))?.arrayValue
         }
         guard let switches = await rows("server_switches?key=eq.jot_calls&select=enabled"), let spent = await rows("jot_calls?day=eq.\(today)&select=seconds") else { return nil }
-        // Others' calls count too, and only the server knows them: it has the last word.
         return Standing(isAvailable: switches.first?["enabled"]?.boolValue == true, remaining: max(daily - spent.reduce(0) { $0 + ($1["seconds"]?.intValue ?? 0) }, 0))
     }
 
-    /// The beta's seconds a day, and its day, as public.call_day_seconds() and call_today() have them.
-    private static let daily = 600
+    /// The seconds a day of an account, with Jot and all its agents, and its day, as
+    /// public.call_day_seconds() and call_today() have them.
+    static let daily = 3_600
     private static var today: String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/New_York") ?? .current
@@ -36,11 +42,26 @@ nonisolated final class CallLine: NSObject, Sendable {
         return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
     }
 
+    #if DEBUG
+    static var pretend: String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        return arguments.firstIndex(of: "-callHost").flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil }
+    }
+    #endif
+
     private let task: URLSessionWebSocketTask
 
-    init(token: String, config: CloudConfig = .jotfolk) {
-        var parts = URLComponents(url: Self.address(config), resolvingAgainstBaseURL: false)!
+    init(token: String, door: Door = .one, config: CloudConfig = .jotfolk) {
+        var parts = URLComponents(url: config.url.appendingPathComponent("functions/v1/" + door.rawValue), resolvingAgainstBaseURL: false)!
         parts.scheme = "wss"
+        #if DEBUG
+        // A pretend server on the Mac: `-callHost 127.0.0.1:8899`.
+        if let host = Self.pretend?.split(separator: ":"), host.count == 2 {
+            parts.scheme = "ws"
+            parts.host = String(host[0])
+            parts.port = Int(host[1])
+        }
+        #endif
         var request = URLRequest(url: parts.url!, timeoutInterval: 20)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         task = URLSession.shared.webSocketTask(with: request)

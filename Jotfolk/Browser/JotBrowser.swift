@@ -41,6 +41,9 @@ final class JotBrowser: NSObject {
     /// Jot's hands on the web.
     @ObservationIgnored private(set) lazy var jot = BrowserHand(id: AgentStage.jot, isApart: false, browser: self)
     private(set) var helpers: [BrowserHand] = []
+    /// The hands of the person's agents that have been on the web since it was opened. They go with
+    /// the person's accounts, as Jot does, and each asks for its own.
+    private(set) var agents: [BrowserHand] = []
 
     struct Offer: Equatable {
         let site: String
@@ -100,8 +103,19 @@ final class JotBrowser: NSObject {
     /// The person's own and Jot's; the helpers' go apart.
     var ownTabs: [BrowserTab] { tabs.filter { $0.worker == nil } }
 
-    func hand(on tab: BrowserTab) -> BrowserHand? { ([jot] + helpers).first { $0.tab === tab } }
-    func hand(of id: UUID) -> BrowserHand { id == AgentStage.jot ? jot : helpers.first { $0.id == id } ?? jot }
+    /// Whose hands are on a tab: whoever is on it now, before whoever was last.
+    func hand(on tab: BrowserTab) -> BrowserHand? {
+        let on = ([jot] + agents + helpers).filter { $0.tab === tab }
+        return on.first { $0.isActing } ?? on.first { $0.line != nil } ?? on.first
+    }
+    func hand(of id: UUID) -> BrowserHand { id == AgentStage.jot ? jot : (helpers + agents).first { $0.id == id } ?? jot }
+    /// An agent's, made the first time it needs them.
+    func hand(forAgent id: UUID) -> BrowserHand {
+        if let hand = agents.first(where: { $0.id == id }) { return hand }
+        let hand = BrowserHand(id: id, isApart: false, browser: self)
+        agents.append(hand)
+        return hand
+    }
     private func isActed(_ tab: BrowserTab?) -> Bool { tab.flatMap(hand(on:))?.isActing ?? false }
 
     // MARK: Whose it is
@@ -189,6 +203,7 @@ final class JotBrowser: NSObject {
         isAside = false
         secrets = []
         jot.reset()
+        for agent in agents { agent.reset() }
     }
 
     // MARK: Tabs
@@ -219,7 +234,7 @@ final class JotBrowser: NSObject {
         let at = ownTabs.firstIndex { $0 === tab } ?? 0
         tab.stop()
         tabs.removeAll { $0 === tab }
-        if jot.tab === tab { jot.take(nil) }
+        for hand in [jot] + agents where hand.tab === tab { hand.take(nil) }
         guard front === tab else { return }
         let left = ownTabs
         front = tab.opener.flatMap { opener in left.first { $0 === opener } } ?? (left.isEmpty ? nil : left[min(at, left.count - 1)])
@@ -249,11 +264,17 @@ final class JotBrowser: NSObject {
         select(tab)
     }
 
-    /// The page Jot is on, before the person.
-    func showHand() {
+    /// The page whoever asks is on, before the person.
+    func showHand(of id: UUID = AgentStage.jot) {
         size = .whole
         isAside = false
-        if let tab = jot.tab { select(tab) }
+        if let tab = hand(of: id).tab { select(tab) }
+    }
+
+    /// Someone has ended, or waits: its page doesn't stay over the thread, where it has said so.
+    func leave(_ hand: BrowserHand, isOver: Bool) {
+        hand.letGo()
+        if isOver, size == .whole, offer == nil, !showsTabs, let front, front === hand.tab, !front.isPersons { show(.small) }
     }
 
     // MARK: Helpers

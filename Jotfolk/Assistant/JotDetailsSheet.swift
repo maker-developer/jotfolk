@@ -24,10 +24,12 @@ struct JotDetailsSheet: View {
                         actions
                             .jfArrival(1)
                     }
-                    allowanceGroup
+                    voiceGroup
                         .jfArrival(2)
-                    usageGroup
+                    allowanceGroup
                         .jfArrival(3)
+                    usageGroup
+                        .jfArrival(4)
                 }
                 .padding(.horizontal, Theme.Space.l)
                 .padding(.top, Theme.Space.s)
@@ -118,6 +120,22 @@ struct JotDetailsSheet: View {
         .padding(.horizontal, Theme.Space.l)
         .frame(minHeight: 48)
         .contentShape(.rect)
+    }
+
+    // MARK: - Voice
+
+    /// How it sounds on a call.
+    private var voiceGroup: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            Text("Its Voice on Calls")
+                .font(.jfSecondary)
+                .foregroundStyle(Theme.graphite)
+                .padding(.leading, Theme.Space.xs)
+                .accessibilityAddTraits(.isHeader)
+            VoicePicker(voice: Binding(get: { appModel.jot.voice }, set: { new in Task { try? await AgentsStore.shared.setJotVoice(new) } }))
+                .padding(.horizontal, -Theme.Space.l)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Allowance

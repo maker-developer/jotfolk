@@ -164,13 +164,14 @@ final class AgentStage {
 
     private struct WeakEditor { weak var value: PageEditor? }
 
-    /// Over a web page there's only Jot, and only while it's on it: not over what the person has to
-    /// fill in, nor the agents that work in the notes behind.
+    /// Over a web page there's only whoever is on it, and only while it is: not over what the person
+    /// has to fill in, nor those that work in the notes behind.
     func isSeen(_ actor: AgentActor) -> Bool {
         let browser = JotBrowser.shared
         // A helper has no place in the app: it's seen on the page it's on.
         if helpers.contains(actor.id) { return browser.size == .whole && !browser.showsTabs && browser.front?.worker == actor.id }
-        return browser.size != .whole || (actor.id == Self.jot && !browser.showsTabs && browser.line != nil && browser.front === browser.jot.tab)
+        guard browser.size == .whole else { return true }
+        return !browser.showsTabs && browser.line != nil && browser.front.flatMap(browser.hand(on:))?.id == actor.id
     }
 
     /// Those Jot has called for a job: on their pages, and nowhere else.

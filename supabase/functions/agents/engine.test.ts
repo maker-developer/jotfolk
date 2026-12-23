@@ -11,7 +11,7 @@ import { brought, gather, SEARCHES, withinSearches, withoutMarks } from "./searc
 import { appTools } from "./app.ts";
 import { onWeb, placeOf, written } from "./places.ts";
 import { declarations, runTool, type Store } from "./tools.ts";
-import { instructions, localNow, type Agent, type Run } from "./prompt.ts";
+import { stoppedAt, instructions, localNow, type Agent, type Run, spokenOn } from "./prompt.ts";
 
 const OWNER = "11111111-1111-4111-8111-111111111111";
 const ROOT = "22222222-2222-4222-8222-222222222222";
@@ -683,4 +683,45 @@ test("the map is only offered by an app that has it", () => {
   const names = (request: string) => appTools(agent(), run({ request })).map((t: any) => t.name);
   assert.ok(names(`Hola${APP_MARK}{"device":"d","where":"x","map":true}`).includes("find_places"));
   assert.ok(!names(`Hola${APP_MARK}{"device":"d","where":"x"}`).includes("find_places"));
+});
+
+test("an app that does all that Jot does is offered all of it, and an older one what it knows", () => {
+  const names = (said: string, more = {}) => appTools(agent(more), run({ request: `Hola${APP_MARK}${said}` })).map((t: any) => t.name);
+  const all = names('{"device":"d","where":"x","map":true,"hands":2}');
+  for (const name of ["use_browser", "sign_in", "read_document", "replace_text", "place_image", "write_file", "show_results", "work_together", "delete_agent"]) assert.ok(all.includes(name), name);
+  const old = names('{"device":"d","where":"x","map":true}');
+  assert.ok(!old.includes("use_browser") && !old.includes("read_document") && old.includes("make_folder"));
+  // One that only reads can look and go on the web, never change a page; without the web, neither.
+  const reads = names('{"device":"d","hands":2}', { can_write: false });
+  assert.ok(reads.includes("read_document") && reads.includes("use_browser") && !reads.includes("replace_text") && !reads.includes("delete_agent"));
+  assert.ok(!names('{"device":"d","hands":2}', { web: false }).some((name) => ["use_browser", "sign_in", "work_together", "save_link"].includes(name)));
+  // Its own tools on the server never share a name with those of the app.
+  const own = new Set(declarations(agent()).map((t: any) => t.name));
+  assert.deepEqual(all.filter((name: string) => own.has(name)), []);
+});
+
+test("the files and the call are told, and without them nothing is", () => {
+  const said = (app: Record<string, unknown>) => instructions(agent(), run({ request: `Hola${APP_MARK}${JSON.stringify({ device: "d", where: "Home", hands: 2, ...app })}` }), null);
+  const full = said({ files: ["«Tema 3» (PDF, 2 pages, doc abc123)"], before: ["«Foto» (photo, doc 99ff00)"], call: "They: hola\nYou: dime" });
+  assert.match(full, /Sent with this message: «Tema 3» \(PDF, 2 pages, doc abc123\)/);
+  assert.match(full, /From before: «Foto»/);
+  assert.match(full, /ON A CALL WITH YOU/);
+  assert.match(full, /They: hola\nYou: dime/);
+  const plain = said({});
+  assert.ok(!plain.includes("FILES IN YOUR THREAD") && !plain.includes("ON A CALL"));
+  // A call that has just begun, with nothing said yet, is a call too.
+  assert.match(said({ call: "" }), /ON A CALL WITH YOU/);
+});
+
+test("what a stopped run had done isn't done again", () => {
+  assert.match(stoppedAt(["create_page “Viaje” (page x)"]), /already done:\n- create_page “Viaje”/);
+  assert.match(stoppedAt(null), /hadn't changed anything/);
+});
+
+test("what was said on a call is part of the conversation", () => {
+  assert.deepEqual(spokenOn([]), []);
+  const turns = spokenOn([{ me: true, text: "Llámame Rober" }, { me: false, text: "Hecho" }]);
+  assert.equal(turns.length, 2);
+  assert.match(turns[0].content, /They: Llámame Rober\nYou: Hecho/);
+  assert.equal(turns[1].role, "assistant");
 });

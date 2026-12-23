@@ -58,7 +58,11 @@ enum BrowserTools {
 
     /// What has to be asked before a call, by what's on the page as it was last read. `asked` is what
     /// the person wrote: an address or a site they named themselves needs no asking.
-    static func permission(_ name: String, _ args: JSONValue, asked: String) -> AssistantPermissionRequest? {
+    static func permission(_ name: String, _ args: JSONValue, asked: String, by actor: UUID = AgentStage.jot) -> AssistantPermissionRequest? {
+        $worker.withValue(actor) { need(name, args, asked: asked) }
+    }
+
+    private static func need(_ name: String, _ args: JSONValue, asked: String) -> AssistantPermissionRequest? {
         if name == signIn { return entrance(args) }
         guard name == use, !hand.isApart else { return nil }
         let site = hand.site
@@ -170,7 +174,11 @@ enum BrowserTools {
     }
 
     /// The person said yes: to this, and to nothing else.
-    static func granted(_ permission: AssistantPermissionRequest, always: Bool, call: JSONValue) {
+    static func granted(_ permission: AssistantPermissionRequest, always: Bool, call: JSONValue, by actor: UUID = AgentStage.jot) {
+        $worker.withValue(actor) { settle(permission, always: always, call: call) }
+    }
+
+    private static func settle(_ permission: AssistantPermissionRequest, always: Bool, call: JSONValue) {
         switch permission.action {
         case .useSite: hand.allow(permission.target, always: always)
         case .webAct where always && permission.kind != nil: hand.settle(permission.kind!, on: permission.place)

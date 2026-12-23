@@ -23,7 +23,7 @@ struct BrowserLayer: View {
 
     /// Something is being written in a card of the app's over the page.
     private var asksHere: Bool {
-        guard case .permission(let permission) = appModel.assistant.openRequest else { return false }
+        guard case .permission(let permission) = appModel.webPartner.request else { return false }
         return [.webLogin, .webCode].contains(permission.action) && !browser.signsOnPage
     }
 
@@ -51,8 +51,8 @@ struct BrowserLayer: View {
                 let isSmall = browser.size == .small
                 let full = CGSize(width: proxy.size.width + proxy.safeAreaInsets.leading + proxy.safeAreaInsets.trailing,
                                   height: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom)
-                // By the field of Jot's thread when it's in front; else floating, where it was left.
-                let dock = isSmall && appModel.stage.showsThread(of: AgentStage.jot) ? browser.dock : nil
+                // By the field of the thread in front, when there's one; else floating, where it was left.
+                let dock = isSmall && appModel.stage.showsThread ? browser.dock : nil
                 let width = dock?.width ?? Self.small(full.width), scale = isSmall ? width / full.width : 1
                 let window = CGSize(width: width, height: dock?.height ?? full.height * scale)
                 let foot = full.height - window.height - proxy.safeAreaInsets.bottom - 74

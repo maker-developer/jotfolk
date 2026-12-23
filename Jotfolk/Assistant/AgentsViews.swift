@@ -36,6 +36,12 @@ struct AgentDetailView: View {
     @State private var isBusy = false
     @State private var isLoaded = false
     @State private var isPickingPage = false
+    @State private var isPickingPhotos = false
+    @State private var isImporting = false
+    @State private var isShowingAdd = false
+    @State private var isShowingDetails = false
+    /// What goes with the next message.
+    @State private var tray = AttachmentTray()
     @State private var dictation = Dictation()
     /// The answers given so far in a quiz the agent set.
     @State private var quizAnswers: [StudyAnswer] = []
@@ -99,6 +105,25 @@ struct AgentDetailView: View {
             isWorking && new > old && old > 0
         }
         .task { await follow() }
+        .task { await JotCall.shared.look() }
+        .task(id: JotCall.shared.isOn(with: id)) { await store.readCalls(of: id) }
+        .sheet(isPresented: $isShowingDetails) { if let agent { AgentLookSheet(changing: agent) } }
+        .sheet(isPresented: $isPickingPage) { JotPagePicker(current: nil) { id in mention(id) } }
+        .modifier(AttachmentPickers(tray: tray, isShowingAdd: $isShowingAdd, isPickingPage: $isPickingPage, isPickingPhotos: $isPickingPhotos, isImporting: $isImporting,
+                                    onAdd: { isFocused = true }))
+        #if DEBUG
+        .task {
+            let arguments = ProcessInfo.processInfo.arguments
+            try? await Task.sleep(for: .milliseconds(900))
+            if arguments.contains("-details") { isShowingDetails = true }
+            if arguments.contains("-addSheet") { isShowingAdd = true }
+            if arguments.contains("-sendAttached"), let agent, store.latest[id] == nil {
+                tray.restore([JotDocument(name: "Tema 3", kind: .pdf, pages: ["La célula es la unidad de la vida.", "La mitosis tiene cuatro fases."])])
+                send(agent, text: "Léelo y arregla Ideas")
+            }
+            if arguments.contains("-attached") { tray.restore([JotDocument(name: "Tema 3", kind: .pdf, pages: ["a", "b", "c"]), JotDocument(name: "Foto", kind: .photo, pages: ["a"])]) }
+        }
+        #endif
         // What it says with its thread on screen isn't news for the bell.
         .onAppear {
             Bell.shared.sawAgent(id)
@@ -106,8 +131,17 @@ struct AgentDetailView: View {
         }
         .onDisappear { Bell.shared.sawAgent(id) }
         .onChange(of: latest?.status) { if isInSight { Bell.shared.sawAgent(id) } }
+        // Words left for its field from elsewhere.
+        .onChange(of: appModel.composerFocusRequest) {
+            guard let words = appModel.composerDraft else { return }
+            appModel.composerDraft = nil
+            draft = draft.isEmpty ? words : draft + "\n" + words
+            isFocused = true
+        }
         // What it does is seen as it does it, not at the next look.
         .onChange(of: latestBeat) { Task { await refresh() } }
+        // What it's asked from elsewhere, on a call or over a web page, is part of its thread at once.
+        .onChange(of: store.latest[id].map { [$0.id.uuidString, $0.status.rawValue] }) { Task { await refresh() } }
     }
 
     private var isInSight: Bool {
@@ -130,22 +164,33 @@ struct AgentDetailView: View {
             }
         }
         if let agent {
-            // Its icon and name on glass, like a chat's name, level with the buttons beside it.
-            // Its icon and name on glass, like a chat's name: nothing to set, only to talk.
-            ToolbarItem(placement: .principal) { nameCapsule(agent) }
-            .sharedBackgroundVisibility(.hidden)
+            // Its icon and name on glass, like a chat's name, level with the buttons beside it: touched,
+            // how it's called, how it looks and how it sounds.
+            ToolbarItem(placement: .principal) { nameButton(agent) }
+                .sharedBackgroundVisibility(.hidden)
+            #if os(iOS)
+            ToolbarItem(placement: .topBarTrailing) { CallButton(id: agent.id) }
+                .sharedBackgroundVisibility(.hidden)
+            #endif
         }
+    }
+
+    private func nameButton(_ agent: Agent) -> some View {
+        Button { isShowingDetails = true } label: { nameCapsule(agent).modifier(CallBubble(id: agent.id)) }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text("Details"))
     }
 
     private func nameCapsule(_ agent: Agent) -> some View {
         HStack(spacing: 7) {
             AgentCursor(agent.look, size: 24, hasShadow: false)
-            Text(verbatim: agent.name)
+            let name = Text(verbatim: agent.name)
                 .font(.jfSecondary.weight(.semibold))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
-                .frame(maxWidth: 200)
-                .fixedSize(horizontal: true, vertical: false)
+            // In the side panel it has only what the buttons leave.
+            if isPanel { name } else { name.frame(maxWidth: 200).fixedSize(horizontal: true, vertical: false) }
         }
         .modifier(BarTitleCapsule())
         .accessibilityElement(children: .combine)
@@ -155,7 +200,7 @@ struct AgentDetailView: View {
 
     /// The same as Jot's in the side panel.
     private var header: some View {
-        HStack(spacing: Theme.Space.m) {
+        HStack(spacing: Theme.Space.xs) {
             Button { appModel.isAssistantDrawerOpen.toggle() } label: { ChatSymbol("text.alignleft", size: GlyphStroke.controlSize) }
                 .buttonStyle(.glass)
                 .buttonBorderShape(.circle)
@@ -163,46 +208,71 @@ struct AgentDetailView: View {
                 .tint(Theme.ink)
                 .accessibilityLabel(Text("Agents"))
             Spacer(minLength: 0)
-            if let agent { nameCapsule(agent) }
+            if let agent { nameButton(agent) }
             Spacer(minLength: 0)
-            Color.clear.frame(width: Theme.Control.large, height: Theme.Control.large)
+            CallButton(id: id).frame(minWidth: Theme.Control.large, minHeight: Theme.Control.large)
         }
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.m)
         .padding(.bottom, Theme.Space.s)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { JotCall.shared.rooms[id] = $0 }
+        .onDisappear { JotCall.shared.rooms[id] = nil }
+    }
+
+    /// What there is in the thread, in its order: what was asked and done, and the calls.
+    private enum Entry: Identifiable {
+        case run(AgentRun), call(AgentCall)
+        var id: UUID { switch self { case .run(let run): run.id; case .call(let call): call.id } }
+        var date: Date { switch self { case .run(let run): run.createdAt ?? .now; case .call(let call): call.createdAt ?? .now } }
+    }
+    private var entries: [Entry] {
+        let calls = store.calls[id] ?? []
+        // With no more than these runs read, a call from before them would stand alone at the top.
+        let first = runs.first?.createdAt ?? .distantPast
+        return (runs.map(Entry.run) + calls.filter { runs.count < 30 || ($0.createdAt ?? .now) > first }.map(Entry.call)).sorted { $0.date < $1.date }
     }
 
     private func isOpen(_ run: AgentRun) -> Bool { open.contains(run.id) }
+
+    private func turn(_ agent: Agent, _ run: AgentRun) -> some View {
+        AgentTurn(
+            agent: agent,
+            run: run,
+            steps: steps[run.id],
+            freshAfter: baseline[run.id] ?? Int.max,
+            isOpen: isOpen(run),
+            isFresh: justFinished.contains(run.id),
+            isLast: run.id == runs.last?.id,
+            onToggle: { toggle(run) },
+            onUndo: { undoing = run }
+        )
+        .id(run.id)
+        .transition(AnyTransition.opacity.combined(with: .offset(y: 16)).combined(with: .scale(scale: 0.98, anchor: .bottom)).jfMotion())
+    }
 
     private func thread(_ agent: Agent) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.xl) {
                     // Before the first message, as a new chat greets: who it is and what to say.
-                    if runs.isEmpty && isLoaded {
+                    if runs.isEmpty && isLoaded && store.calls[agent.id]?.isEmpty != false {
                         AgentIntro(agent: agent, run: latest, finishes: finishes)
                             .padding(.top, Theme.Space.xxxl)
                             .transition(.opacity)
                     }
-                    ForEach(runs) { run in
-                        AgentTurn(
-                            agent: agent,
-                            run: run,
-                            steps: steps[run.id],
-                            freshAfter: baseline[run.id] ?? Int.max,
-                            isOpen: isOpen(run),
-                            isFresh: justFinished.contains(run.id),
-                            isLast: run.id == runs.last?.id,
-                            onToggle: { toggle(run) },
-                            onUndo: { undoing = run }
-                        )
-                        .id(run.id)
-                        .transition(AnyTransition.opacity.combined(with: .offset(y: 16)).combined(with: .scale(scale: 0.98, anchor: .bottom)).jfMotion())
+                    ForEach(entries) { entry in
+                        switch entry {
+                        case .run(let run): turn(agent, run)
+                        case .call(let call):
+                            CallRow(note: CallNote(seconds: call.seconds, lines: call.lines.map { CallNote.Line(isPerson: $0.isPerson, text: $0.text) }), name: agent.name, look: agent.look)
+                                .transition(.opacity)
+                        }
                     }
                     if let words = store.queued[agent.id] {
                         QueuedBubble(text: words, isHeld: !isWorking && !isWaiting, onEdit: {
-                            guard let words = store.unqueue(agent.id) else { return }
-                            draft = draft.isEmpty ? words : words + "\n" + draft
+                            guard let queued = store.unqueue(agent.id) else { return }
+                            draft = draft.isEmpty ? queued.words : queued.words + "\n" + draft
+                            tray.restore(queued.files)
                             isFocused = true
                         }, onRemove: { _ = store.unqueue(agent.id) }, onSend: { sendQueuedNow(agent) })
                             .transition(.asymmetric(insertion: AnyTransition.opacity.combined(with: .offset(y: 30)).combined(with: .scale(scale: 0.92, anchor: .bottomTrailing)).jfMotion(), removal: .identity))
@@ -213,7 +283,7 @@ struct AgentDetailView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, Theme.Space.l)
                 .padding(.vertical, Theme.Space.l)
-                .animation(Theme.Motion.standard, value: runs.map(\.id))
+                .animation(Theme.Motion.standard, value: entries.map(\.id))
                 .animation(Theme.Motion.standard, value: store.queued[agent.id])
             }
             .defaultScrollAnchor(.bottom)
@@ -270,61 +340,85 @@ struct AgentDetailView: View {
     /// Writing opens it into a card; the circle is the microphone at rest, the arrow once there
     /// are words, and stop while the agent works.
     private func composer(_ agent: Agent) -> some View {
-        HStack(alignment: .bottom, spacing: 0) {
-            addMenu
-                .padding(.leading, Self.inset)
-                .padding(.bottom, Self.inset)
-            TextField(dictation.state == .listening ? String(localized: "Listening…") : placeholder(agent), text: $draft, axis: .vertical)
-                .textFieldStyle(.plain)
-                .font(.jfBody)
-                .lineLimit(isComposing ? 1...6 : 1...1)
-                .focused($isFocused)
-                .onSubmit { send(agent, text: draft) }
-                .padding(.horizontal, Theme.Space.xs)
-                .padding(.vertical, isComposing ? 15 : 0)
-                .frame(minHeight: Self.restHeight)
-            primary(agent)
-                .padding(.trailing, Self.inset)
-                .padding(.bottom, Self.inset)
+        VStack(spacing: Theme.Space.s) {
+            #if os(iOS)
+            // The web page it's on, small, has its place here and not over the words.
+            if JotBrowser.shared.size == .small, JotBrowser.shared.window == nil || JotBrowser.shared.window === appModel {
+                BrowserDock(browser: .shared).transition(AnyTransition.opacity.combined(with: .offset(y: 16)).jfMotion())
+            }
+            #endif
+            field(agent)
         }
-        .glassEffect(.regular.tint(Theme.page.opacity(0.35)).interactive(),
-                     in: .rect(cornerRadius: Self.restHeight / 2, style: .continuous))
         .padding(.horizontal, 20)
         .padding(.top, Theme.Space.s)
         .padding(.bottom, Theme.Space.s)
         .frame(maxWidth: ChatInk.readingWidth + 40)
         .frame(maxWidth: .infinity)
         .animation(Theme.Motion.standard, value: isComposing)
-        .sheet(isPresented: $isPickingPage) {
-            JotPagePicker(current: nil) { id in mention(id) }
+        .animation(Theme.Motion.standard, value: tray.items)
+        #if os(iOS)
+        .animation(Theme.Motion.standard, value: JotBrowser.shared.size)
+        #endif
+    }
+
+    private func field(_ agent: Agent) -> some View {
+        VStack(spacing: 0) {
+            if !tray.items.isEmpty { AttachmentShelf(tray: tray).transition(.opacity) }
+            HStack(alignment: .bottom, spacing: 0) {
+                addMenu
+                    .padding(.leading, Self.inset)
+                    .padding(.bottom, Self.inset)
+                TextField(dictation.state == .listening ? String(localized: "Listening…") : placeholder(agent), text: $draft, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .font(.jfBody)
+                    .lineLimit(isComposing ? 1...6 : 1...1)
+                    .focused($isFocused)
+                    .onSubmit { send(agent, text: draft) }
+                    .padding(.horizontal, Theme.Space.xs)
+                    .padding(.vertical, isComposing ? 15 : 0)
+                    .frame(minHeight: Self.restHeight)
+                primary(agent)
+                    .padding(.trailing, Self.inset)
+                    .padding(.bottom, Self.inset)
+            }
         }
+        .glassEffect(.regular.tint(Theme.page.opacity(0.35)).interactive(),
+                     in: .rect(cornerRadius: Self.restHeight / 2, style: .continuous))
     }
 
     private static let inset: CGFloat = 6
     private static let restHeight: CGFloat = 40 + 6 * 2
 
     private var hasDraft: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    private var isComposing: Bool { isFocused || !draft.isEmpty }
+    private var isComposing: Bool { isFocused || !draft.isEmpty || !tray.items.isEmpty }
 
     private func placeholder(_ agent: Agent) -> String {
         if isWorking { return String(localized: "\(agent.name) is working…") }
         return isWaiting ? String(localized: "Answer \(agent.name)…") : String(localized: "Message \(agent.name)…")
     }
 
-    /// + : a page for the agent to look at, named in the message with its id.
+    /// + : the same as Jot's: photos, the camera, files, and a page to look at.
+    @ViewBuilder
     private var addMenu: some View {
+        let plus = ChatSymbol("plus", size: 22.5, weight: .regular)
+            .foregroundStyle(Theme.ink2)
+            .frame(width: 40, height: 40)
+            .contentShape(.circle)
+        #if os(iOS)
+        Button { isShowingAdd = true } label: { plus }
+            .buttonStyle(.pressable)
+            .accessibilityLabel(Text("Add"))
+        #else
         Menu {
             Button { isPickingPage = true } label: { Label("Choose a Page", glyph: .fileText) }
-        } label: {
-            ChatSymbol("plus", size: 22.5, weight: .regular)
-                .foregroundStyle(Theme.ink2)
-                .frame(width: 40, height: 40)
-                .contentShape(.circle)
-        }
+            Button { isImporting = true } label: { Label("Attach PDF", glyph: .paperclip) }
+            Button { isPickingPhotos = true } label: { Label("Attach Photos", glyph: .image) }
+        } label: { plus }
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .buttonStyle(.pressable)
         .accessibilityLabel(Text("Add"))
+        #endif
     }
 
     private func mention(_ id: UUID) {
@@ -388,67 +482,54 @@ struct AgentDetailView: View {
             .animation(Theme.Motion.pop, value: kind)
         }
         .buttonStyle(.pressable)
-        .disabled(isBusy && kind != .listening)
+        .disabled((isBusy && kind != .listening) || (kind == .send && tray.isReading))
         .sensoryFeedback(.jfSend, trigger: runs.count) { old, new in new > old && old > 0 }
         .accessibilityLabel(kind == .stop ? Text("Stop") : kind == .send ? Text("Send") : kind == .listening ? Text("Stop Dictation") : Text("Dictate"))
     }
 
     /// What the waiting run asks, when it's options to pick or a quiz to take.
     private var pendingRequest: AssistantRequest? {
-        if let latest, let asked = store.asked[latest.id] { return .permission(asked.request) }
-        guard isWaiting, let latest, let step = steps[latest.id]?.last(where: { $0.kind == .question }) else { return nil }
+        if let latest, !latest.status.isOver, let asked = store.asked[latest.id] { return .permission(asked.request) }
+        guard isWaiting, !store.telling.contains(id), let latest, let step = steps[latest.id]?.last(where: { $0.kind == .question }) else { return nil }
         return AgentAsk.request(step)
     }
 
     /// Sends the pick, the words written instead, or the quiz's results, as the answer.
     private func answer(_ request: AssistantRequest, with reply: AssistantModel.RequestReply) {
-        guard let latest else { return }
-        if case .permission = request, let agent {
-            perform {
-                switch reply {
-                case .allow(let always): try await store.reply(true, always: always, to: latest.id, of: agent, on: appModel.stage)
-                case .typed(let text): try await store.reply(false, words: text, to: latest.id, of: agent, on: appModel.stage)
-                default: try await store.reply(false, to: latest.id, of: agent, on: appModel.stage)
-                }
-                await refresh()
-            }
-            return
-        }
-        let words: String
-        switch (request, reply) {
-        case (_, .answer(.selected(let picked))): words = picked.joined(separator: "; ")
-        case (_, .answer(.typed(let text))), (_, .typed(let text)): words = text
-        case (_, .answer(.values(let values))): words = values.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: "; ")
-        case (.quiz(let quiz), .quizFinished(let result)): words = AgentAsk.results(result, of: quiz)
-        default: words = String(localized: "(Skipped)")
-        }
+        guard let agent else { return }
         quizAnswers = []
         perform {
-            try await store.answer(latest.id, words)
-            if let agent { store.lead(agent, run: latest.id, on: appModel.stage) }
+            try await store.respond(reply, by: agent, on: appModel.stage)
             await refresh()
         }
     }
 
     private func send(_ agent: Agent, text: String) {
-        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !tray.isReading else { return }
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines), files = tray.documents
+        // An answer to its question is only words: the files wait in the field for the next message.
+        let isAnswer = isWaiting && latest != nil && !isWorking
+        guard !words.isEmpty || (!isWorking && !isAnswer) else { return }
         draft = ""
         isFocused = false
         if isWorking {
-            guard !words.isEmpty else { return }
-            store.queue(words, for: agent.id)
+            store.queue(words, attaching: files, for: agent.id)
+            tray.clear()
             return
         }
-        if isWaiting, let latest {
-            guard !words.isEmpty else { return }
+        if isAnswer, let latest {
             perform {
-                try await store.answer(latest.id, words)
-                store.lead(agent, run: latest.id, on: appModel.stage)
+                // Words instead of a yes to what it wanted to do: it's told no, and why.
+                if store.asked[latest.id] != nil { try await store.reply(false, words: words, to: latest.id, of: agent, on: appModel.stage) } else {
+                    try await store.answer(latest.id, words)
+                    store.lead(agent, run: latest.id, on: appModel.stage)
+                }
                 await refresh()
             }
         } else {
+            tray.clear()
             perform {
-                let run = try await store.start(agent, request: words)
+                let run = try await store.start(agent, request: words, attaching: files)
                 store.lead(agent, run: run, on: appModel.stage)
                 await refresh()
             }
@@ -591,6 +672,18 @@ private struct AgentTurn: View {
     let onToggle: () -> Void
     let onUndo: () -> Void
     @Environment(AppModel.self) private var appModel
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.openURL) private var openURL
+
+    /// In the app's own browser, over the thread.
+    private func openWeb(_ url: URL) {
+        #if os(iOS)
+        JotBrowser.shared.window = appModel
+        JotBrowser.shared.open(url, inNewTab: true)
+        #else
+        openURL(url)
+        #endif
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
@@ -619,8 +712,11 @@ private struct AgentTurn: View {
 
     @ViewBuilder
     private var opening: some View {
-        if !run.request.isEmpty {
-            PersonBubble(text: run.request)
+        if !run.request.isEmpty || !run.files.isEmpty {
+            VStack(alignment: .trailing, spacing: Theme.Space.s) {
+                if !run.files.isEmpty { SentAttachments(attachments: run.files.map { AssistantModel.Attachment(id: $0.id, name: $0.name, kind: $0.kind, pages: $0.pages, seconds: $0.seconds) }) }
+                if !run.request.isEmpty { PersonBubble(text: run.request) }
+            }
         } else {
             Text(verbatim: run.trigger == "schedule"
                  ? String(localized: "Its scheduled time · \(when)")
@@ -649,6 +745,7 @@ private struct AgentTurn: View {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 WrittenText(text: run.summary ?? String(localized: "Done"), isFresh: isFresh)
                 places
+                results
                 pictures
                 made
             }
@@ -672,6 +769,17 @@ private struct AgentTurn: View {
         ForEach((steps ?? []).filter { $0.kind == .found }) { step in if let found = step.found { PlacesCard(group: found) } }
     }
 
+    /// What it found on the web, as the cards Jot shows.
+    @ViewBuilder
+    private var results: some View {
+        ForEach((steps ?? []).filter { $0.shown != nil }) { step in
+            if let data = try? step.shown?.data(), let group = try? JSONDecoder().decode(WebCardGroup.self, from: data) { WebCardsView(group: group, onOpen: openWeb, onAsk: { card in
+                appModel.composerDraft = String(localized: "About “\(card.title)” (\(card.link ?? card.site)): ")
+                appModel.composerFocusRequest += 1
+            }, onKeep: { card in if let page = BrowserPageMaker.page(of: card, in: modelContext) { appModel.open(page) } }) }
+        }
+    }
+
     /// The pictures it made, as the chat shows them: to add to a page, make a cover or share.
     @ViewBuilder
     private var pictures: some View {
@@ -682,7 +790,8 @@ private struct AgentTurn: View {
     /// The pages it made or changed, as small painted cards that bloom in one after another.
     @ViewBuilder
     private var made: some View {
-        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page", "create_agent", "message_agent", "create_task", "change_home", "make_folder", "make_smart_folder", "make_spreadsheet", "create_database"].contains($0.tool ?? "") }
+        let refused = Set(zip(steps ?? [], (steps ?? []).dropFirst()).compactMap { $1.kind == .refused ? $0.id : nil })
+        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && !refused.contains($0.id) && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page", "create_agent", "message_agent", "create_task", "change_home", "make_folder", "make_smart_folder", "make_spreadsheet", "create_database", "write_file", "save_link"].contains($0.tool ?? "") }
         let isUndone = (steps ?? []).contains { $0.kind == .undone }
         if !cards.isEmpty {
             MadeWell {
@@ -707,7 +816,7 @@ private struct AgentTurn: View {
     private var footer: some View {
         HStack(spacing: 0) {
             if let words = run.summary, !words.isEmpty {
-                CopyButton(text: WrittenText.clean(words)).chatArrival(1, isOn: isFresh)
+                CopyButton(text: AgentText.clean(words)).chatArrival(1, isOn: isFresh)
             }
             if canUndo {
                 Button(action: onUndo) { AnswerIconLabel(glyph: .undo) }
@@ -717,7 +826,7 @@ private struct AgentTurn: View {
             }
             AnswerMenu(date: run.finishedAt) {
                 if let words = run.summary, !words.isEmpty {
-                    ShareLink(item: BackgroundAnswer.plainText(of: WrittenText.clean(words))) { Label("Share", glyph: .upload) }
+                    ShareLink(item: BackgroundAnswer.plainText(of: AgentText.clean(words))) { Label("Share", glyph: .upload) }
                 }
                 stepsButton
             }
@@ -731,8 +840,8 @@ private struct AgentTurn: View {
     @ViewBuilder
     private var more: some View {
         if let words = run.summary, !words.isEmpty {
-            Button { Clipboard.copy(BackgroundAnswer.plainText(of: WrittenText.clean(words))) } label: { Label("Copy", glyph: .copy) }
-            ShareLink(item: BackgroundAnswer.plainText(of: WrittenText.clean(words))) { Label("Share", glyph: .upload) }
+            Button { Clipboard.copy(BackgroundAnswer.plainText(of: AgentText.clean(words))) } label: { Label("Copy", glyph: .copy) }
+            ShareLink(item: BackgroundAnswer.plainText(of: AgentText.clean(words))) { Label("Share", glyph: .upload) }
         }
         stepsButton
         if canUndo { Button(role: .destructive, action: onUndo) { Label("Undo", glyph: .undo) } }
@@ -817,23 +926,13 @@ private struct AgentMadeRow: View {
 /// Words that write themselves in when they just arrived, a few at a time like a pen keeping
 /// pace, in Jot's answer style; already there, they simply show.
 private struct WrittenText: View {
-    /// Without the citation marks web search leaves in replies (private-use characters around
-    /// "cite" and result ids), which would show as junk.
-    static func clean(_ text: String) -> String {
-        var out = text.replacingOccurrences(of: "\u{E200}[^\u{E201}]*\u{E201}", with: "", options: .regularExpression)
-        out = out.replacingOccurrences(of: "[\u{E200}-\u{E2FF}]", with: "", options: .regularExpression)
-        // And Meta's: 【591†L5-L6】.
-        out = out.replacingOccurrences(of: "[ \t]*\u{3010}[^\u{3010}\u{3011}\n]*\u{2020}[^\u{3010}\u{3011}\n]*\u{3011}", with: "", options: .regularExpression)
-        return out.replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression)
-    }
-
     let text: String
     let isFresh: Bool
     @State private var count: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(text: String, isFresh: Bool) {
-        self.text = Self.clean(text)
+        self.text = AgentText.clean(text)
         self.isFresh = isFresh
         _count = State(initialValue: isFresh ? 0 : Int.max)
     }
@@ -996,7 +1095,14 @@ private struct TrailRow: View {
         case "read_comments", "add_comment": return .message
         case "publish_page": return .globe
         case "read_page": return .fileText
-        case "open_tasks", "add_task", "complete_task": return .listTodo
+        case "open_tasks", "add_task", "complete_task", "set_reminder": return .listTodo
+        case "read_document": return .paperclip
+        case "use_browser", "sign_in", "show_results", "save_link": return .globe
+        case "work_together", "update_agent", "stop_agent", "delete_agent": return .users
+        case "read_project", "read_file", "write_file", "check_web": return .code
+        case "place_image": return .image
+        case "read_blocks": return .fileText
+        case "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text": return .pencil
         case "create_page": return .filePlus
         case "append_to_page", "replace_page_content", "rename_page": return .pencil
         case "remember", "forget": return .bookmark
@@ -1054,7 +1160,7 @@ enum AgentAsk {
 
 /// A picture an agent made: fetched once from the person's files into the pictures the chat
 /// keeps, then shown with the chat's own card.
-private struct AgentPicture: View {
+struct AgentPicture: View {
     let step: AgentStep
     @State private var image: GeneratedImage?
     @Environment(AppModel.self) private var appModel

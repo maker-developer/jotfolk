@@ -71,11 +71,14 @@ public struct Agent: Identifiable, Equatable, Sendable {
     public var memory: [String]
     public var lastRunAt: Date?
     public var createdAt: Date?
+    /// How it sounds on a call, when the person has picked it.
+    public var voice: CallVoice?
 
     public init(
         id: UUID = UUID(), name: String, icon: String? = nil, instructions: String, schedule: AgentSchedule? = nil,
         nextRunAt: Date? = nil, canWrite: Bool = true, writeRoot: UUID? = nil, web: Bool = true, enabled: Bool = true,
-        timeZone: String = TimeZone.current.identifier, memory: [String] = [], lastRunAt: Date? = nil, createdAt: Date? = nil
+        timeZone: String = TimeZone.current.identifier, memory: [String] = [], lastRunAt: Date? = nil, createdAt: Date? = nil,
+        voice: CallVoice? = nil
     ) {
         self.id = id
         self.name = name
@@ -91,6 +94,7 @@ public struct Agent: Identifiable, Equatable, Sendable {
         self.memory = memory
         self.lastRunAt = lastRunAt
         self.createdAt = createdAt
+        self.voice = voice
     }
 
     public init?(row: JSONValue) {
@@ -109,7 +113,8 @@ public struct Agent: Identifiable, Equatable, Sendable {
             timeZone: row["time_zone"]?.stringValue ?? "UTC",
             memory: row["memory"]?.arrayValue?.compactMap(\.stringValue) ?? [],
             lastRunAt: row["last_run_at"]?.stringValue.flatMap(SyncDates.date),
-            createdAt: row["created_at"]?.stringValue.flatMap(SyncDates.date)
+            createdAt: row["created_at"]?.stringValue.flatMap(SyncDates.date),
+            voice: row["voice"]?.stringValue.flatMap(CallVoice.init(rawValue:))
         )
     }
 }
@@ -139,6 +144,10 @@ public struct AgentRun: Identifiable, Equatable, Sendable {
     public var quiet = false
     /// The device the person wrote from with the app open, which carries out what's asked of the app.
     public var device: String?
+    /// The files that went with what they said.
+    public var files: [AgentFile] = []
+    /// It was said on a call.
+    public var isSpoken = false
     /// Set by the app while it carries out something for it: the server says it waits.
     public var isWithApp = false
 
@@ -153,7 +162,11 @@ public struct AgentRun: Identifiable, Equatable, Sendable {
         self.id = id
         self.agent = agent
         self.trigger = row["trigger"]?.stringValue ?? "manual"
-        (self.request, self.device) = AgentApp.split(row["request"]?.stringValue ?? "")
+        let sent = AgentApp.split(row["request"]?.stringValue ?? "")
+        self.request = sent.words
+        self.device = sent.device
+        self.files = sent.files
+        self.isSpoken = sent.isSpoken
         self.status = status
         self.steps = row["steps"]?.intValue ?? 0
         self.inputTokens = row["input_tokens"]?.intValue ?? 0
@@ -169,29 +182,47 @@ public struct AgentRun: Identifiable, Equatable, Sendable {
 /// What goes between an agent on the server and the app the person has open: where they are, sent
 /// with their words, and the calls the app carries out for it (supabase/functions/agents/app.ts).
 public enum AgentApp {
-    /// What's after it is the app's, not the person's: never shown.
-    public static let mark = "\u{27E6}app\u{27E7}"
-    /// What a request and an answer may measure on the server.
-    static let limit = 4000
-
-    /// The person's words with where they are; without it when both don't fit.
-    public static func request(_ words: String, device: String, place: String) -> String {
-        let said: JSONValue = ["device": .string(device), "where": .string(String(place.prefix(1200))), "map": true]
-        guard let data = try? said.data() else { return words }
-        let whole = words + "\n" + mark + String(decoding: data, as: UTF8.self)
-        return whole.count <= limit ? whole : words
+    /// What was sent: the person's words, and what the app put with them.
+    public struct Sent: Equatable, Sendable {
+        public var words: String
+        public var device: String?
+        public var files: [AgentFile] = []
+        public var isSpoken = false
     }
 
-    public static func split(_ request: String) -> (words: String, device: String?) {
-        guard let at = request.range(of: mark, options: .backwards) else { return (request, nil) }
-        let words = request[..<at.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
-        return (words, (try? JSONValue(data: Data(request[at.upperBound...].utf8)))?["device"]?.stringValue)
+    /// What this app carries out: all that Jot does (LATER in app.ts).
+    static let hands = 2
+    /// What's after it is the app's, not the person's: never shown.
+    public static let mark = "\u{27E6}app\u{27E7}"
+    /// What a request and the app's answer may measure on the server.
+    static let requestLimit = 12_000, limit = 40_000
+
+    /// The person's words with where they are, the files that go with them and those from before, and
+    /// what's been said when it's on a call. Words too long to fit with it all lose their end.
+    public static func request(_ words: String, device: String, place: String, files: [AgentFile] = [], before: [AgentFile] = [], call: String? = nil) -> String {
+        var said: [String: JSONValue] = ["device": .string(device), "where": .string(String(place.prefix(1200))), "map": true, "hands": .number(Double(hands))]
+        if !files.isEmpty {
+            said["files"] = .array(files.map { .string($0.line) })
+            said["attached"] = .array(files.map(\.json))
+        }
+        if !before.isEmpty { said["before"] = .array(before.map { .string($0.line) }) }
+        if let call { said["call"] = .string(String(call.suffix(1500))) }
+        guard let data = try? JSONValue.object(said).data() else { return words }
+        let tail = "\n" + mark + String(decoding: data, as: UTF8.self)
+        return String(words.prefix(max(requestLimit - tail.unicodeScalars.count - 8, 0))) + tail
+    }
+
+    public static func split(_ request: String) -> Sent {
+        guard let at = request.range(of: mark, options: .backwards) else { return Sent(words: request) }
+        let said = try? JSONValue(data: Data(request[at.upperBound...].utf8))
+        return Sent(words: request[..<at.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines), device: said?["device"]?.stringValue,
+                    files: (said?["attached"]?.arrayValue ?? []).compactMap(AgentFile.init(json:)), isSpoken: said?["call"] != nil)
     }
 
     /// What came of a call, as the server takes it.
     public static func answer(_ response: JSONValue) -> String {
         let text = (try? response.data()).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-        if text.count <= limit - 60 { return mark + text }
+        if text.unicodeScalars.count <= limit - 60 { return mark + text }
         // Cut inside a string of its own, so it stays something that can be read.
         var room = limit - 300
         while room > 200 {
@@ -203,6 +234,81 @@ public enum AgentApp {
     }
 }
 
+/// A file sent to an agent, without what it says: that's on the device, and the agent reads it from
+/// there with read_document.
+public struct AgentFile: Codable, Hashable, Identifiable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var kind: JotDocument.Kind
+    public var pages: Int
+    public var seconds: Double?
+
+    public init(_ document: JotDocument) {
+        id = document.id
+        name = String(document.name.prefix(120))
+        kind = document.kind
+        pages = document.pages.count
+        seconds = document.seconds
+    }
+
+    init?(json: JSONValue) {
+        guard let id = json["id"]?.stringValue.flatMap(UUID.init(uuidString:)), let name = json["name"]?.stringValue,
+              let kind = json["kind"]?.stringValue.flatMap(JotDocument.Kind.init(rawValue:)) else { return nil }
+        self.id = id
+        self.name = name
+        self.kind = kind
+        pages = json["pages"]?.intValue ?? 1
+        seconds = json["seconds"]?.numberValue
+    }
+
+    var json: JSONValue {
+        var row: [String: JSONValue] = ["id": .string(id.uuidString.lowercased()), "name": .string(name), "kind": .string(kind.rawValue), "pages": .number(Double(pages))]
+        if let seconds { row["seconds"] = .number(seconds.rounded()) }
+        return .object(row)
+    }
+
+    /// As the model is told of it.
+    var line: String { JotDocument(id: id, name: name, kind: kind, pages: Array(repeating: "", count: max(pages, 1)), seconds: seconds).line }
+}
+
+/// A call with an agent, as its thread keeps it on every device.
+public struct AgentCall: Identifiable, Equatable, Sendable {
+    public struct Line: Equatable, Sendable {
+        public var isPerson: Bool
+        public var text: String
+        public init(isPerson: Bool, text: String) {
+            self.isPerson = isPerson
+            self.text = text
+        }
+    }
+
+    public var id: UUID
+    public var agent: UUID
+    public var seconds: Int
+    public var lines: [Line]
+    public var createdAt: Date?
+
+    public init(id: UUID = UUID(), agent: UUID, seconds: Int, lines: [Line], createdAt: Date? = .now) {
+        self.id = id
+        self.agent = agent
+        self.seconds = seconds
+        self.lines = lines
+        self.createdAt = createdAt
+    }
+
+    public init?(row: JSONValue) {
+        guard let id = row["id"]?.stringValue.flatMap(UUID.init(uuidString:)), let agent = row["agent_id"]?.stringValue.flatMap(UUID.init(uuidString:)) else { return nil }
+        self.init(id: id, agent: agent, seconds: row["seconds"]?.intValue ?? 0,
+                  lines: (row["lines"]?.arrayValue ?? []).compactMap { line in line["text"]?.stringValue.map { Line(isPerson: line["me"]?.boolValue ?? false, text: $0) } },
+                  createdAt: row["created_at"]?.stringValue.flatMap(SyncDates.date))
+    }
+
+    var json: JSONValue {
+        ["id": .string(id.uuidString.lowercased()), "agent_id": .string(agent.uuidString.lowercased()), "seconds": .number(Double(min(max(seconds, 0), 7200))),
+         "lines": .array(lines.suffix(400).map { ["me": .bool($0.isPerson), "text": .string(String($0.text.prefix(2000)))] })]
+    }
+}
+
 public struct AgentStep: Identifiable, Equatable, Sendable {
     public enum Kind: String, Sendable {
         case thinking, tool, message, question, answer, error, done, undone
@@ -211,6 +317,8 @@ public struct AgentStep: Identifiable, Equatable, Sendable {
         case going
         /// Places the app found on the map for it, to show in the thread.
         case found
+        /// The last call to the app came to nothing: it failed, or the person said no.
+        case refused
     }
 
     public var id: Int
@@ -225,6 +333,8 @@ public struct AgentStep: Identifiable, Equatable, Sendable {
     public var args: JSONValue?
     /// The places the app found for it.
     public var found: PlaceGroup?
+    /// What it found on the web, as the cards the app shows (`show_results`).
+    public var shown: JSONValue?
     public var createdAt: Date?
 
     /// It's for the app to carry out.
@@ -234,12 +344,16 @@ public struct AgentStep: Identifiable, Equatable, Sendable {
         guard let id = row["id"]?.intValue, let kind = row["kind"]?.stringValue.flatMap(Kind.init(rawValue:)) else { return nil }
         // What the app answered by itself isn't something the person said.
         if kind == .answer, let detail = row["detail"]?.stringValue, detail.hasPrefix(AgentApp.mark) {
-            // Only what it found on the map is something to see.
-            guard detail.contains("\"places\""), let group = PlaceGroup(response: try? JSONValue(data: Data(detail.dropFirst(AgentApp.mark.count).utf8))) else { return nil }
+            // Only what it found, on the map or on the web, is something to see; and what came to nothing
+            // isn't told as done.
+            guard ["\"places\"", "\"cards\"", "\"error\"", "\"declined\""].contains(where: detail.contains), let said = try? JSONValue(data: Data(detail.dropFirst(AgentApp.mark.count).utf8)) else { return nil }
+            let group = PlaceGroup(response: said), cards = said["cards"], isRefused = said["error"] != nil || said["declined"]?.boolValue == true
+            guard group != nil || cards?["cards"]?.arrayValue?.isEmpty == false || isRefused else { return nil }
             self.id = id
-            self.kind = .found
+            self.kind = isRefused ? .refused : .found
             self.failed = false
             self.found = group
+            self.shown = cards
             self.createdAt = row["created_at"]?.stringValue.flatMap(SyncDates.date)
             return
         }
@@ -456,6 +570,39 @@ public enum AgentsAPI {
             "p_enabled": .bool(agent.enabled),
             "p_time_zone": .string(agent.timeZone),
         ])
+    }
+
+    public static func setVoice(_ config: CloudConfig, accessToken: String, agent: UUID, voice: CallVoice) -> URLRequest {
+        SharingAPI.rpc(config, accessToken: accessToken, "agent_set_voice", ["p_id": SyncFields.uuid(agent), "p_voice": .string(voice.rawValue)])
+    }
+
+    /// Jot's own voice, which the account keeps.
+    public static func jotVoice(_ config: CloudConfig, accessToken: String, userID: String) -> URLRequest {
+        select(config, accessToken: accessToken, "profiles", "select=jot_voice&id=eq.\(userID.lowercased())")
+    }
+
+    public static func setJotVoice(_ config: CloudConfig, accessToken: String, userID: String, voice: CallVoice) -> URLRequest {
+        var request = CloudProfile.setName("", config, accessToken: accessToken, userID: userID)
+        request.httpBody = try? (["jot_voice": .string(voice.rawValue)] as JSONValue).data()
+        return request
+    }
+
+    public static func jotVoice(from data: Data) throws -> CallVoice? { try rows(data).first?["jot_voice"]?.stringValue.flatMap(CallVoice.init(rawValue:)) }
+
+    /// The last calls with an agent, the newest first.
+    public static func calls(_ config: CloudConfig, accessToken: String, agent: UUID) -> URLRequest {
+        select(config, accessToken: accessToken, "agent_calls", "select=id,agent_id,seconds,lines,created_at&agent_id=eq.\(agent.uuidString.lowercased())&order=created_at.desc&limit=20")
+    }
+
+    public static func calls(from data: Data) throws -> [AgentCall] { try rows(data).compactMap(AgentCall.init(row:)) }
+
+    public static func keep(_ config: CloudConfig, accessToken: String, _ call: AgentCall) -> URLRequest {
+        var request = select(config, accessToken: accessToken, "agent_calls", "columns=id,agent_id,seconds,lines")
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("return=minimal", forHTTPHeaderField: "Prefer")
+        request.httpBody = try? call.json.data()
+        return request
     }
 
     public static func delete(_ config: CloudConfig, accessToken: String, agent: UUID) -> URLRequest {

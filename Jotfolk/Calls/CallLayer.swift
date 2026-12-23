@@ -3,8 +3,8 @@ import SwiftUI
 import JotfolkCore
 import JotfolkDesign
 
-/// A call, seen: the bubble with Jot's name at the top of its thread opens into the drop of ink and
-/// light that says over the app what it's doing, and Jot turns into a telephone in it. The light moves
+/// A call, seen: the bubble with the name of who's called, at the top of its thread, opens into the drop
+/// of ink and light that says over the app what it's doing, and Jot or the agent turns into a telephone in it. The light moves
 /// with whoever is talking. Elsewhere in the app the same drop goes down to the drop's own place, and
 /// touched it opens, with everything a call needs. There's only one, and it's never a screen.
 struct CallLayer: View {
@@ -21,8 +21,17 @@ struct CallLayer: View {
 
     private var isMine: Bool { call.window == nil || call.window === appModel }
     private var isWanted: Bool { isMine && call.phase != .none }
-    /// In Jot's thread it's its name's bubble; anywhere else, the drop over the bars.
-    private var bubble: CGRect? { appModel.stage.showsThread(of: AgentStage.jot) ? call.bubble : nil }
+    /// In its thread it's its name's bubble; anywhere else, the drop over the bars.
+    private var bubble: CGRect? { appModel.stage.showsThread(of: call.who) && !isCovered ? call.bubble : nil }
+    /// A web page is over it all, the way to hang up included.
+    private var isCovered: Bool {
+        #if os(iOS)
+        JotBrowser.shared.size == .whole
+        #else
+        false
+        #endif
+    }
+    private var partner: Partner { appModel.partner(call.who) }
     private var isBig: Bool { isOpen && call.isExpanded && call.isOn }
 
     var body: some View {
@@ -90,7 +99,7 @@ struct CallLayer: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            InkHorizon(level: isBig ? 0.27 : isOpen ? 0.2 : 0.62, spread: 0.34 + 0.66 * loud, color: CursorLook.jot.color, stirred: stirred,
+            InkHorizon(level: isBig ? 0.27 : isOpen ? 0.2 : 0.62, spread: 0.34 + 0.66 * loud, color: partner.look.color, stirred: stirred,
                        base: isOn ? 0.22 + 0.78 * loud : 0.1, runs: isOn, voice: loud)
                 .animation(.spring(duration: 0.26, bounce: 0.1), value: loud)
                 .clipShape(shape)
@@ -107,15 +116,15 @@ struct CallLayer: View {
 
     private var small: some View {
         HStack(spacing: isOpen ? 10 : 8) {
-            CallFace(call: call, isOut: isOpen, size: isOpen ? 42 : 26)
+            CallFace(call: call, look: partner.look, isOut: isOpen, size: isOpen ? 42 : 26)
             if !isOpen, bubble != nil {
-                Text(verbatim: "Jot").font(.jfSecondary.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1).fixedSize().transition(.opacity.animation(.easeOut(duration: 0.14)))
+                Text(verbatim: partner.name).font(.jfSecondary.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1).frame(maxWidth: 200).fixedSize(horizontal: true, vertical: false).transition(.opacity.animation(.easeOut(duration: 0.14)))
             }
             if isOpen {
                 VStack(alignment: .leading, spacing: 0) {
                     line
                     // Over, there's only why.
-                    if call.isOn { CallClock(call: call).font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.62)).lineLimit(1) }
+                    if call.isOn { CallClock(call: call, name: partner.name).font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.62)).lineLimit(1) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, 8)
@@ -138,7 +147,7 @@ struct CallLayer: View {
             case .connecting: Text("Calling…")
             case .ended(let why): Text(verbatim: why)
             default:
-                if case .permission = appModel.assistant.openRequest { Text("It needs your yes") } else if isWords, let last = call.lines.last { Text(verbatim: last.text) } else if call.isWorking, let doing { Text(verbatim: doing) } else { Text(call.isMuted ? "Muted" : "I'm listening") }
+                if case .permission = partner.request { Text("It needs your yes") } else if isWords, let last = call.lines.last { Text(verbatim: last.text) } else if call.isWorking, let doing { Text(verbatim: doing) } else { Text(call.isMuted ? "Muted" : "I'm listening") }
             }
         }
         .font(call.isOn ? .subheadline.weight(.semibold) : .footnote.weight(.semibold))
@@ -153,11 +162,11 @@ struct CallLayer: View {
         .animation(.default, value: isWords)
     }
 
-    private var doing: String? { appModel.assistant.isThinking ? appModel.assistant.messages.last?.steps.last { !$0.isDone }?.title : nil }
+    private var doing: String? { partner.doing }
 
     private var big: some View {
         VStack(spacing: 0) {
-            CallFace(call: call, isOut: true, size: 104).padding(.top, 24)
+            CallFace(call: call, look: partner.look, isOut: true, size: 104).padding(.top, 24)
             VStack(spacing: 6) {
                 ForEach(call.lines.suffix(2)) { line in
                     Text(verbatim: line.text)
@@ -178,7 +187,7 @@ struct CallLayer: View {
                 if bubble == nil { HangUp(size: 58) { call.hangUp() } }
                 round(call.isOnSpeaker ? "speaker.wave.2.fill" : "speaker.fill", isOn: call.isOnSpeaker, label: "Speaker") { call.toggleSpeaker() }
             }
-            CallClock(call: call).font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.55)).padding(.top, 9).padding(.bottom, 15)
+            CallClock(call: call, name: partner.name).font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.55)).padding(.top, 9).padding(.bottom, 15)
         }
     }
 
@@ -231,7 +240,7 @@ struct CallLayer: View {
 
     private func touch() {
         guard call.isOn else { return call.dismissEnd() }
-        if case .permission = appModel.assistant.openRequest { return appModel.openJot() }
+        if case .permission = partner.request { return partner.openThread() }
         call.isExpanded.toggle()
     }
 }
@@ -242,6 +251,7 @@ struct CallLayer: View {
 /// it's itself again; and left alone, it turns into one and the other now and then.
 private struct CallFace: View {
     let call: JotCall
+    let look: CursorLook
     /// Out of its bubble.
     let isOut: Bool
     let size: CGFloat
@@ -260,7 +270,7 @@ private struct CallFace: View {
     private var part: Part { !isOut || !call.isOn ? .bubble : call.phase == .connecting ? .ringing : call.isJotTalking ? .talking : call.isWorking && !call.isPersonTalking ? .working : .listening }
 
     var body: some View {
-        AgentFace(.jot, mood: mood, size: size, isPhone: isPhone)
+        AgentFace(look, mood: mood, size: size, isPhone: isPhone)
             // Its voice swells it, a little to each side.
             .scaleEffect(isStill || !call.isJotTalking ? 1 : 1 + call.voice * 0.1)
             .rotationEffect(.degrees(isStill || !call.isJotTalking ? 0 : (call.voice - 0.4) * 7))
@@ -329,10 +339,11 @@ private struct Ringing: ViewModifier {
 
 private struct CallClock: View {
     let call: JotCall
+    let name: String
 
     var body: some View {
         switch call.phase {
-        case .connecting, .ended, .none: Text(verbatim: "Jot").transition(.opacity.animation(.easeOut(duration: 0.07)))
+        case .connecting, .ended, .none: Text(verbatim: name).lineLimit(1).transition(.opacity.animation(.easeOut(duration: 0.07)))
         case .live:
             TimelineView(.periodic(from: call.began ?? .now, by: 1)) { moment in
                 let gone = max(Int(moment.date.timeIntervalSince(call.began ?? moment.date)), 0)
@@ -369,30 +380,33 @@ private struct CallShape: Shape {
 
 // MARK: - In the thread
 
-/// The bubble with Jot's name, which gives its place to the drop while there's a call.
+/// The bubble with the name of whose thread it is, which gives its place to the drop while there's a
+/// call with it.
 struct CallBubble: ViewModifier {
+    var id = AgentStage.jot
     @State private var call = JotCall.shared
 
     func body(content: Content) -> some View {
         content
-            .opacity(call.holdsBubble ? 0 : 1)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if $0.width > 40 { call.bubble = $0 } }
+            .opacity(call.holdsBubble && call.who == id ? 0 : 1)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if $0.width > 40 { call.bubbles[id] = $0 } }
     }
 }
 
-/// The way to a call and the way out of it, in the same place at the top of Jot's thread: the
-/// handset turns face down and red while there's a call to end.
+/// The way to a call and the way out of it, in the same place at the top of each thread: the handset
+/// turns face down and red while there's a call with it to end.
 struct CallButton: View {
+    var id = AgentStage.jot
     @State private var call = JotCall.shared
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var isStill
 
-    private var isOn: Bool { call.isOn }
+    private var isOn: Bool { call.isOn(with: id) }
 
     var body: some View {
         if call.isAvailable || isOn {
-            Button { isOn ? call.hangUp() : call.start(in: appModel, context: modelContext) } label: {
+            Button { isOn ? call.hangUp() : call.start(with: id, in: appModel, context: modelContext) } label: {
                 Image(systemName: isOn ? "phone.fill" : "phone")
                     .contentTransition(.symbolEffect(.replace.offUp))
                     .font(.system(size: 18, weight: .medium))
@@ -406,13 +420,13 @@ struct CallButton: View {
             .buttonStyle(.plain)
             .animation(isStill ? .easeInOut(duration: 0.2) : .spring(duration: 0.55, bounce: 0.36), value: isOn)
             .disabled(!isOn && call.remaining <= 0)
-            .accessibilityLabel(Text(isOn ? "Hang Up" : "Call Jot"))
+            .accessibilityLabel(isOn ? Text("Hang Up") : Text("Call \(appModel.partner(id).name)"))
             .transition(.opacity)
             #if DEBUG
             .task {
-                guard ProcessInfo.processInfo.arguments.contains("-callDemo"), call.phase == .none, call.lines.isEmpty else { return }
+                guard ProcessInfo.processInfo.arguments.contains("-callDemo"), call.phase == .none, call.lines.isEmpty, id != AgentStage.jot || !ProcessInfo.processInfo.arguments.contains("agents") else { return }
                 try? await Task.sleep(for: .seconds(1.5))
-                call.start(in: appModel, context: modelContext)
+                call.start(with: id, in: appModel, context: modelContext)
             }
             #endif
         }
@@ -422,6 +436,8 @@ struct CallButton: View {
 /// A call in the thread: how long it was, and what was said, a tap away.
 struct CallRow: View {
     let note: CallNote
+    var name = "Jot"
+    var look = CursorLook.jot
     @State private var isOpen = false
 
     var body: some View {
@@ -429,7 +445,7 @@ struct CallRow: View {
             Button { withAnimation(Theme.Motion.standard) { isOpen.toggle() } } label: {
                 HStack(spacing: Theme.Space.s) {
                     // Jot, as it was on it.
-                    AgentCursor(.jot, size: 20, hasShadow: false, phone: 1)
+                    AgentCursor(look, size: 20, hasShadow: false, phone: 1)
                     Text("A Call") + Text(verbatim: " · " + String(format: "%d:%02d", note.seconds / 60, note.seconds % 60))
                     ChatSymbol("chevron.down", size: 11, weight: .medium).rotationEffect(.degrees(isOpen ? 180 : 0))
                 }
@@ -439,7 +455,7 @@ struct CallRow: View {
             if isOpen {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
                     ForEach(note.lines) { line in
-                        (Text(line.isPerson ? "You" : "Jot").fontWeight(.semibold) + Text(verbatim: "  " + line.text)).foregroundStyle(line.isPerson ? Theme.graphite : Theme.ink2)
+                        ((line.isPerson ? Text("You") : Text(verbatim: name)).fontWeight(.semibold) + Text(verbatim: "  " + line.text)).foregroundStyle(line.isPerson ? Theme.graphite : Theme.ink2)
                     }
                 }
                 .padding(.leading, 28)

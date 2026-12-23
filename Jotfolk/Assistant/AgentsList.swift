@@ -66,7 +66,7 @@ struct AssistantDrawer: View {
         .task { await store.refresh() }
         .onChange(of: appModel.isAssistantDrawerOpen) { _, isOpen in if isOpen { Task { await store.refresh() } } }
         .sheet(isPresented: $isMaking) {
-            NewAgentSheet { open($0) }
+            AgentLookSheet { open($0) }
         }
         .alert("Delete this agent?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
             Button("Delete", role: .destructive) {
@@ -173,14 +173,17 @@ struct AssistantDrawer: View {
     }
 }
 
-// MARK: - A new one
+// MARK: - What it's like
 
-/// A name, a shape and a color. It's there from the first moment: it comes to the finger, looks
-/// at what's being chosen and changes under the hand.
-struct NewAgentSheet: View {
-    let made: (UUID) -> Void
+/// A name, a shape, a color and a voice: of a new one, or of one there is. It's there from the first
+/// moment: it comes to the finger, looks at what's being chosen and changes under the hand.
+struct AgentLookSheet: View {
+    private let agent: Agent?
+    private let made: (UUID) -> Void
     @State private var name = ""
     @State private var look: CursorLook
+    @State private var voice: CallVoice
+    @State private var samples = VoiceSamples.shared
     @State private var motion = CursorMotion()
     @State private var pad = CGSize.zero
     @State private var finger: CGPoint?
@@ -197,22 +200,37 @@ struct NewAgentSheet: View {
 
     init(made: @escaping (UUID) -> Void) {
         self.made = made
+        agent = nil
         // One nobody has yet, when there is.
         let taken = Set(AgentsStore.shared.agents.map(\.look.color)), free = CursorColor.forAgents.filter { !taken.contains($0) }
         _look = State(initialValue: CursorLook(.drop, free.first ?? .violet))
+        // A voice nobody has either.
+        let heard = Set(AgentsStore.shared.agents.map { $0.voice ?? .of($0.id, inSpanish: CallVoice.isSpanish) } + [.jot(inSpanish: CallVoice.isSpanish)])
+        let all = CallVoice.offered(inSpanish: CallVoice.isSpanish).filter { ($0.accent != .english) == CallVoice.isSpanish }
+        _voice = State(initialValue: all.first { !heard.contains($0) } ?? .of(UUID(), inSpanish: CallVoice.isSpanish))
     }
 
-    private var isReady: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isMaking }
+    /// To change one there is.
+    init(changing agent: Agent) {
+        self.agent = agent
+        made = { _ in }
+        _name = State(initialValue: agent.name)
+        _look = State(initialValue: agent.look)
+        _voice = State(initialValue: agent.voice ?? .of(agent.id, inSpanish: CallVoice.isSpanish))
+    }
+
+    private var cleanName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var isReady: Bool { !cleanName.isEmpty && !isMaking }
 
     var body: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: 20) {
             stage
             TextField("Name", text: $name)
                 .font(.system(.title2, weight: .semibold))
                 .multilineTextAlignment(.center)
                 .submitLabel(.done)
                 .focused($isNaming)
-                .onSubmit { if isReady { make() } }
+                .onSubmit { if isReady, agent == nil { make() } }
                 .onChange(of: name) { if name.count > 40 { name = String(name.prefix(40)) } }
                 .padding(.horizontal, Theme.Space.l)
             ScrollView(.horizontal) {
@@ -255,8 +273,9 @@ struct NewAgentSheet: View {
                 .padding(.horizontal, Theme.Space.l)
             }
             .scrollIndicators(.hidden)
+            VoicePicker(voice: $voice, color: look.color)
             Button(action: make) {
-                Text("Create").font(.body.weight(.semibold)).foregroundStyle(Theme.onAccent)
+                Text(agent == nil ? "Create" : "Save").font(.body.weight(.semibold)).foregroundStyle(Theme.onAccent)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .background(Theme.accent.opacity(isReady ? 1 : 0.35), in: .capsule)
                     .contentShape(.capsule)
@@ -269,10 +288,15 @@ struct NewAgentSheet: View {
         .padding(.bottom, Theme.Space.l)
         .animation(Theme.Motion.lively, value: look)
         .jfFeedback(.jfSelect, trigger: look)
-        .presentationDetents([.height(540)])
+        .presentationDetents([.height(612)])
         .presentationDragIndicator(.visible)
         .presentationBackground(Theme.page)
         .onChange(of: isNaming) { gaze = isNaming ? CGPoint(x: 0, y: 0.95) : .zero }
+        // It's the one talking, while a voice is heard.
+        .onChange(of: samples.playing) { _, playing in
+            gaze = playing == nil ? CGPoint(x: 0, y: 0.7) : .zero
+            mood = playing == nil ? .calm : .happy
+        }
         .alert("Agents", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(verbatim: failure ?? "") }
@@ -290,6 +314,8 @@ struct NewAgentSheet: View {
                     AgentFace(look, mood: mood, size: Self.size, gaze: pose.gaze ?? gaze)
                         .id(look.shape)
                         .transition(.scale(scale: 0.7).combined(with: .opacity))
+                        .scaleEffect(samples.playing == nil || reduceMotion ? 1 : 1 + samples.level * 0.09)
+                        .animation(.spring(duration: 0.2, bounce: 0.35), value: samples.level)
                         .posed(reduceMotion ? CursorMotion.Pose(point: home) : pose, size: Self.size, tip: tip)
                 }
             }
@@ -329,12 +355,27 @@ struct NewAgentSheet: View {
         isNaming = false
         Task {
             do {
-                let agent = try await AgentsStore.shared.make(name: name.trimmingCharacters(in: .whitespacesAndNewlines), look: look)
+                let store = AgentsStore.shared
+                if let agent {
+                    // As it is now: it may have changed its own task since this opened.
+                    var changed = store.agents.first { $0.id == agent.id } ?? agent
+                    changed.name = cleanName
+                    changed.icon = look.mark
+                    if changed.name != agent.name || look != agent.look {
+                        try await store.save(changed, isNew: false)
+                        // On stage it's seen as it is now.
+                        if !store.isBusy(agent.id) { store.stage?.forget(agent.id) }
+                    }
+                    if voice != agent.voice { try await store.setVoice(voice, of: agent.id) }
+                    dismiss()
+                    return
+                }
+                let new = try await store.make(name: cleanName, look: look, voice: voice)
                 Sounds.play(.create)
                 mood = .happy
                 try? await Task.sleep(for: .milliseconds(320))
                 dismiss()
-                made(agent.id)
+                made(new.id)
             } catch {
                 mood = .sorry
                 failure = AgentsStore.message(error)

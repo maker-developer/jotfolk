@@ -1,17 +1,19 @@
-// Calls with Jot (beta). The app opens a WebSocket here and this opens Meta's, with the platform's
+// Calls with Jot and the person's agents (beta). The app opens a WebSocket here and this opens Meta's, with the platform's
 // key, which stays on the server. See relay.ts.
 //
 // GET /functions/v1/calls   (Authorization: Bearer <the person's session token>)
 //   answers {"available", "remaining", "limit"}: whether one can call now, and the seconds left today.
 // The same with `Upgrade: websocket` starts a call. The app first says {"type":"call.start", "voice",
-// "about", "history", "goes_on"}; then sound as "a<base64 PCM16 24 kHz>" and {"type":"cancel"|"speak"|
+// "about", "history", "goes_on", "who", "task", "hops", "sample"}; then sound as "a<base64 PCM16 24 kHz>" and {"type":"cancel"|"speak"|
 // "tell"|"result", ...}. It hears Meta's own events, and from here {"type":"relay.time", "remaining"},
-// {"type":"relay.life", "seconds"}: how long this call can last. The platform closes a function after a
-// while, so in the beta a call lasts about two minutes; the next one goes on with what was said.
+// {"type":"relay.life", "seconds"}: how long this line can last. The platform closes a function after a
+// while, about two minutes and a half, so a long call is made of several lines: before one ends the app
+// opens the next, with what's been said, on the same function under its other name (calls-b), which is
+// another one for the platform and always has its whole life ahead.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { markOf } from "../_shared/pictures.ts";
-import { ENDED, envelope, fromApp, GOODBYE, handshake, kind, Meter, opening, passes, SHORT, VOICE_URL } from "./relay.ts";
+import { ENDED, envelope, fromApp, GOODBYE, handshake, kind, Meter, opening, passes, SHORT, toSay, VOICE_URL } from "./relay.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const secretKey = readKey("SUPABASE_SECRET_KEYS") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -45,7 +47,7 @@ Deno.serve(async (req) => {
   if (claimsError || !claims?.sub || claims.role !== "authenticated" || claims.is_anonymous === true) return failure(401, "UNAUTHENTICATED", "Sign in again.");
   const user = String(claims.sub);
 
-  const { data, error } = await admin.rpc("call_allowance");
+  const { data, error } = await admin.rpc("call_allowance", { p_user: user });
   const allowance = (data as { enabled: boolean; day_limit: number; remaining: number }[] | null)?.[0];
   if (error || !allowance) {
     console.error("call allowance", error?.message);
@@ -85,6 +87,7 @@ function carry(app: WebSocket, user: string, remaining: number, mark: string): P
       clearTimeout(silence);
       clearTimeout(life);
       clearTimeout(almost);
+      clearTimeout(sampling);
       try { voice?.close(1000); } catch { /* already closed */ }
       try { app.close(code, reason); } catch { /* already closed */ }
       const others = (open.get(user) ?? 1) - 1;
@@ -103,7 +106,10 @@ function carry(app: WebSocket, user: string, remaining: number, mark: string): P
       voice.send(envelope({ type: "conversation.item.create", item: { type: "instruction", role: "developer", content: [{ type: "input_text", text }] } }));
       voice.send(envelope({ type: "response.create" }));
     };
-    const almost = setTimeout(() => { if ((meter?.remaining ?? 0) > 40) ask(SHORT); }, Math.max(left - 16_000, 0));
+    let hops = false;
+    const almost = setTimeout(() => { if (!hops && (meter?.remaining ?? 0) > 40) ask(SHORT); }, Math.max(left - 16_000, 0));
+    // A sample says its sentence and it's over.
+    let sampling: ReturnType<typeof setTimeout> | undefined;
 
     app.onmessage = (event) => {
       if (typeof event.data !== "string") return;
@@ -111,6 +117,8 @@ function carry(app: WebSocket, user: string, remaining: number, mark: string): P
         const from = opening(event.data);
         if (!from) return void end(ENDED.refused, "it didn't start as a call");
         clearTimeout(silence);
+        hops = from.hops || from.sample !== "";
+        if (from.sample) sampling = setTimeout(() => end(1000, "the sample is over"), 15_000);
         voice = new WebSocket(VOICE_URL);
         voice.onopen = () => {
           voice!.send(handshake(key, from, mark));
@@ -121,7 +129,7 @@ function carry(app: WebSocket, user: string, remaining: number, mark: string): P
               if (error) throw new Error(error.message);
               return Number(data);
             });
-            if (!from.goesOn) admin.rpc("call_add", { p_user: user, p_seconds: 0, p_new: true }).then(() => {}, () => {});
+            if (!from.goesOn && !from.sample) admin.rpc("call_add", { p_user: user, p_seconds: 0, p_new: true }).then(() => {}, () => {});
             say({ type: "relay.life", seconds: Math.floor((LIFE_MS - (Date.now() - born)) / 1000) });
             say({ type: "relay.time", remaining });
             clock = setInterval(async () => {
@@ -143,6 +151,8 @@ function carry(app: WebSocket, user: string, remaining: number, mark: string): P
           }
           if (what === "error") console.error("voice", heard.data.slice(0, 500));
           if (app.readyState === WebSocket.OPEN && passes(heard.data)) app.send(heard.data);
+          if (from.sample && what === "session.created") for (const words of toSay(from.sample)) voice!.send(words);
+          if (from.sample && (what === "response.done" || what === "error")) end(1000, "the sample is over");
         };
         voice.onerror = () => console.error("voice socket failed");
         voice.onclose = (closed) => {

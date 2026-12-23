@@ -42,15 +42,11 @@ struct AssistantPanel: View {
     /// The question being changed in the field, which sending replaces.
     @State private var editingID: UUID?
     /// PDFs and photos added in the field, read on the device before they are sent.
-    @State private var attachments: [PendingAttachment] = []
+    @State private var tray = AttachmentTray()
     @State private var isImportingPDF = false
-    /// The file picker is for audio or video to transcribe, rather than PDFs.
-    @State private var importsAudio = false
     @State private var isPickingPhotos = false
-    /// The sheet + opens on the phone, and the camera it can open.
+    /// The sheet + opens on the phone.
     @State private var isShowingAdd = false
-    @State private var isTakingPhoto = false
-    @State private var photoItems: [PhotosPickerItem] = []
     @State private var isPickingPage = false
     @FocusState private var isFieldFocused: Bool
     /// The field's parts glide between its resting capsule and its open card, and the jump
@@ -348,44 +344,12 @@ struct AssistantPanel: View {
                 usesPage = true
             }
         }
-        .fileImporter(isPresented: $isImportingPDF, allowedContentTypes: importsAudio ? [.audio, .movie] : [.pdf], allowsMultipleSelection: true) { result in
-            guard case .success(let urls) = result else { return }
-            if importsAudio {
-                for url in urls.prefix(3) { transcribeFile(at: url) }
-            } else {
-                for url in urls.prefix(5) { attachPDF(at: url) }
-            }
-        }
-        .photosPicker(isPresented: $isPickingPhotos, selection: $photoItems, maxSelectionCount: 10, matching: .images)
-        #if os(iOS)
-        .sheet(isPresented: $isShowingAdd) {
-            ComposerAddSheet(
-                currentPage: contextPage.flatMap { usesPage ? nil : $0.displayTitle },
-                onCurrentPage: { usesPage = true },
-                onChoosePage: { isPickingPage = true },
-                onFiles: { importsAudio = false; isImportingPDF = true },
-                onPhotos: { isPickingPhotos = true },
-                onCamera: { isTakingPhoto = true },
-                onPhoto: { data in read(data, name: String(localized: "Photo"), kind: .photo) }
-            )
-        }
-        .fullScreenCover(isPresented: $isTakingPhoto) {
-            CameraPicker { image in
-                guard let data = image.jpegData(compressionQuality: 0.85) else { return }
-                read(data, name: String(localized: "Photo"), kind: .photo)
-            }
-            .ignoresSafeArea()
-        }
-        #endif
+        .modifier(AttachmentPickers(tray: tray, isShowingAdd: $isShowingAdd, isPickingPage: $isPickingPage, isPickingPhotos: $isPickingPhotos, isImporting: $isImportingPDF,
+                                    currentPage: contextPage.flatMap { usesPage ? nil : $0.displayTitle }, onCurrentPage: { usesPage = true }, onAdd: { isFieldFocused = true }))
     }
 
     var body: some View {
         presenting
-        .onChange(of: photoItems) { _, items in
-            guard !items.isEmpty else { return }
-            photoItems = []
-            attachPhotos(items)
-        }
         .alert("Dictation", isPresented: Binding(get: { dictation.problem != nil }, set: { if !$0 { dictation.problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -504,8 +468,8 @@ struct AssistantPanel: View {
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.m)
         .padding(.bottom, Theme.Space.s)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { JotCall.shared.room = $0 }
-        .onDisappear { JotCall.shared.room = nil }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { JotCall.shared.rooms[AgentStage.jot] = $0 }
+        .onDisappear { JotCall.shared.rooms[AgentStage.jot] = nil }
         .animation(Theme.Motion.standard, value: assistant.messages.isEmpty)
     }
 
@@ -585,13 +549,10 @@ struct AssistantPanel: View {
     // MARK: - Input
 
     private var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isReadingAttachments
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !tray.isReading
     }
 
-    /// Something added is still being read: sending waits for it.
-    private var isReadingAttachments: Bool {
-        attachments.contains { !$0.isReady && !$0.failed }
-    }
+    private var attachments: [PendingAttachment] { tray.items }
 
     /// The field, in Liquid Glass, floating over the conversation: the words scroll under it
     /// and soften. At rest it is one capsule (+, the words, the ink circle) lined up with the tab
@@ -727,20 +688,7 @@ struct AssistantPanel: View {
                 editingLine
                     .transition(AnyTransition.opacity.combined(with: .move(edge: .bottom)).jfMotion())
             }
-            if !attachments.isEmpty {
-                ScrollView(.horizontal) {
-                    HStack(spacing: Theme.Space.s) {
-                        ForEach(attachments) { attachment in
-                            PendingAttachmentChip(attachment: attachment) { removeAttachment(attachment.id) }
-                                .transition(AnyTransition.scale(scale: 0.9).combined(with: .opacity).jfMotion())
-                        }
-                    }
-                    .padding(.horizontal, Theme.Space.m)
-                }
-                .scrollIndicators(.hidden)
-                .padding(.top, Theme.Space.m)
-                .animation(Theme.Motion.standard, value: attachments)
-            }
+            if !attachments.isEmpty { AttachmentShelf(tray: tray) }
             HStack(alignment: .center, spacing: 0) {
                 if dictation.isRecordingKind {
                     discardButton
@@ -845,7 +793,7 @@ struct AssistantPanel: View {
                 Button { usesPage = true } label: { Label { Text(verbatim: page.displayTitle) } icon: { ChatSymbol("doc.text") } }
             }
             Button { isPickingPage = true } label: { Label("Choose a Page", glyph: .fileText) }
-            Button { importsAudio = false; isImportingPDF = true } label: { Label("Attach PDF", glyph: .paperclip) }
+            Button { isImportingPDF = true } label: { Label("Attach PDF", glyph: .paperclip) }
             Button { isPickingPhotos = true } label: { Label("Attach Photos", glyph: .image) }
 
         } label: {
@@ -1055,9 +1003,9 @@ struct AssistantPanel: View {
     // MARK: - Actions
 
     private func send(_ text: String) {
-        guard !isReadingAttachments, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard !tray.isReading, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         dictation.stop()
-        let attached = attachments.compactMap(\.document)
+        let attached = tray.documents
         if assistant.isThinking {
             assistant.queue(text, attaching: attached, openPageID: contextPageID)
         } else if let id = editingID, id == assistant.revisableQuestionID, attached.isEmpty {
@@ -1065,7 +1013,7 @@ struct AssistantPanel: View {
         } else {
             assistant.send(text, attaching: attached, openPageID: contextPageID, context: modelContext)
         }
-        withAnimation(Theme.Motion.quick) { attachments = [] }
+        tray.clear()
         editingID = nil
         draft = ""
         sendCount += 1
@@ -1073,102 +1021,9 @@ struct AssistantPanel: View {
         followLatest()
     }
 
-    // MARK: Attachments
-
-    private func attachPDF(at url: URL) {
-        let access = url.startAccessingSecurityScopedResource()
-        defer { if access { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url), DocumentReader.isPDF(data) else { return }
-        read(data, name: url.deletingPathExtension().lastPathComponent, kind: .pdf)
-    }
-
-    private func attachPhotos(_ items: [PhotosPickerItem]) {
-        let base = String(localized: "Photo")
-        Task {
-            for (index, item) in items.enumerated() {
-                guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
-                read(data, name: items.count > 1 ? "\(base) \(index + 1)" : base, kind: .photo)
-            }
-        }
-    }
-
-    /// Adds a file to the field and reads it on the device; send waits until it is read.
-    private func read(_ data: Data, name: String, kind: JotDocument.Kind) {
-        let pending = PendingAttachment(name: name, kind: kind)
-        let id = pending.id
-        withAnimation(Theme.Motion.standard) { attachments.append(pending) }
-        isFieldFocused = true
-        Task {
-            let document = await DocumentReader.read(data, name: name, kind: kind) { done, total in
-                if let index = attachments.firstIndex(where: { $0.id == id }) { attachments[index].progress = (done, total) }
-            }
-            guard let index = attachments.firstIndex(where: { $0.id == id }) else { return }
-            if document.isEmpty {
-                attachments[index].failed = true
-            } else {
-                attachments[index].document = document
-            }
-        }
-    }
-
-    /// Longer than this, a transcript comes as an attachment rather than words in the field.
-    private static let fieldTranscriptLimit = 4_000
-
-    /// A voice note: once its words are back from the AI, it goes to the assistant as the message,
-    /// after anything already written in the field. A very long one, like a class, travels as a
-    /// transcript the assistant reads in parts.
-    private func received(_ transcript: AITranscription.Transcript) {
-        let text = transcript.text
-        let base = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.count <= Self.fieldTranscriptLimit {
-            send(base.isEmpty ? text : base + "\n\n" + text)
-        } else {
-            let name = String(localized: "Voice note · \(Date.now.formatted(date: .omitted, time: .shortened))")
-            var pending = PendingAttachment(name: name, kind: .audio)
-            pending.document = JotDocument.transcript(text, name: name, seconds: transcript.seconds, id: pending.id)
-            attachments.append(pending)
-            send(base.isEmpty ? String(localized: "Here is my voice note.") : base)
-        }
-    }
-
-    /// An audio or video file from Files: copied while it can be read, then transcribed into
-    /// an attachment.
-    private func transcribeFile(at url: URL) {
-        let access = url.startAccessingSecurityScopedResource()
-        let copy = FileManager.default.temporaryDirectory
-            .appendingPathComponent("import-\(UUID().uuidString)")
-            .appendingPathExtension(url.pathExtension)
-        let copied = (try? FileManager.default.copyItem(at: url, to: copy)) != nil
-        if access { url.stopAccessingSecurityScopedResource() }
-        guard copied else { return }
-        let pending = PendingAttachment(name: url.deletingPathExtension().lastPathComponent, kind: .audio)
-        let id = pending.id
-        let name = pending.name
-        withAnimation(Theme.Motion.standard) { attachments.append(pending) }
-        Task {
-            do {
-                let transcript = try await AITranscription.transcribe(copy) { share in
-                    Task { @MainActor in
-                        if let index = attachments.firstIndex(where: { $0.id == id }) {
-                            attachments[index].progress = (Int(share * 100), 100)
-                        }
-                    }
-                }
-                try? FileManager.default.removeItem(at: copy)
-                guard let index = attachments.firstIndex(where: { $0.id == id }) else { return }
-                attachments[index].document = JotDocument.transcript(transcript.text, name: name, seconds: transcript.seconds, id: id)
-            } catch {
-                try? FileManager.default.removeItem(at: copy)
-                guard let index = attachments.firstIndex(where: { $0.id == id }) else { return }
-                attachments[index].problem = (error as? LocalizedError)?.errorDescription
-                attachments[index].failed = true
-            }
-        }
-    }
-
-    private func removeAttachment(_ id: UUID) {
-        withAnimation(Theme.Motion.quick) { attachments.removeAll { $0.id == id } }
-    }
+    /// A voice note: once its words are back from the AI, it goes to the assistant as the message, after
+    /// anything already written in the field.
+    private func received(_ transcript: AITranscription.Transcript) { send(tray.words(of: transcript, after: draft)) }
 
     /// Puts a question back in the field. The last one is changed in place: sending it replaces
     /// it and Jot's answer. An older one is just copied, to send again as a new question.
@@ -1184,11 +1039,7 @@ struct AssistantPanel: View {
     private func editQueued(_ id: UUID) {
         guard let queued = assistant.unqueue(id) else { return }
         draft = draft.isEmpty ? queued.text : queued.text + "\n" + draft
-        attachments += queued.documents.map { document in
-            var pending = PendingAttachment(name: document.name, kind: document.kind)
-            pending.document = document
-            return pending
-        }
+        tray.restore(queued.documents)
         isFieldFocused = true
     }
 

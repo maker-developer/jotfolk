@@ -14,7 +14,7 @@ import { draw, markOf, shapeOf } from "../_shared/pictures.ts";
 import { advance, OpenAIError, type Engine } from "./engine.ts";
 import { splitRequest } from "./app.ts";
 import { muse } from "./muse.ts";
-import type { Agent, Run } from "./prompt.ts";
+import { spokenOn, stoppedAt, type Agent, type Run } from "./prompt.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const secretKey = readKey("SUPABASE_SECRET_KEYS") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -155,14 +155,18 @@ const env: Engine = {
   },
   async history(run) {
     const rows = await must(
-      admin.from("agent_runs").select("trigger,request,summary,error,status")
-        .eq("agent_id", run.agent_id).neq("id", run.id).in("status", ["done", "failed"])
+      admin.from("agent_runs").select("trigger,request,summary,error,status,created_at,did:state->did")
+        .eq("agent_id", run.agent_id).neq("id", run.id).in("status", ["done", "failed", "stopped"])
         .order("created_at", { ascending: false }).limit(8),
     );
-    return (rows as any[]).reverse().flatMap((past) => {
+    // What was said on calls is part of the same conversation, in its place. Without the table yet, there were none.
+    const { data: calls } = await admin.from("agent_calls").select("lines,created_at").eq("agent_id", run.agent_id).order("created_at", { ascending: false }).limit(3);
+    const all = [...(rows as any[]), ...((calls as any[] | null) ?? [])].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    return all.flatMap((past) => {
+      if (past.lines) return spokenOn(past.lines);
       const asked = splitRequest(past.request).words
         || (past.trigger === "schedule" ? "(Scheduled run) Do your task now." : "Do your task now.");
-      const replied = String(past.summary ?? (past.error ? `(I couldn't finish: ${past.error})` : "")).trim().slice(0, 3000);
+      const replied = (past.status === "stopped" ? stoppedAt(past.did) : String(past.summary ?? (past.error ? `(I couldn't finish: ${past.error})` : ""))).trim().slice(0, 3000);
       return replied ? [{ role: "user", content: asked }, { role: "assistant", content: replied }] : [];
     });
   },

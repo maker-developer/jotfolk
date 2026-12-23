@@ -56,7 +56,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
   if (!agent) return;
   const rootTitle = agent.write_root ? await env.pageTitle(agent.write_root) : null;
   let state: RunState = { ...(run.state ?? {}) };
-  const words = splitRequest(run.request).words;
+  const { words, app } = splitRequest(run.request);
   const inApp = hasApp(run);
   // One model for the whole run, even if the person picks another meanwhile. One begun before
   // there was a choice goes on with OpenAI's.
@@ -99,6 +99,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
     const turn = state.response_id ? state.turning ?? turning(run, state) : undefined;
     // Meta forgets what its searches found: it's told again, once.
     const known = isMeta && state.response_id ? brought(state) : null;
+    // On a call there's someone waiting on the phone: it thinks less and answers sooner.
     // The hour is the run's own, not the minute's: with the same words, what was read before is
     // remembered by the service and costs next to nothing.
     if (!state.clock || env.now() - state.clock > 3_600_000) state.clock = env.now();
@@ -111,7 +112,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
       background: true,
       store: true,
       max_output_tokens: LIMITS.outputTokens,
-      ...(state.plain ? {} : { reasoning: { effort: "medium", summary: "auto" } }),
+      ...(state.plain ? {} : { reasoning: { effort: app?.call !== undefined ? "low" : "medium", summary: "auto" } }),
       ...(state.response_id ? { previous_response_id: state.response_id } : {}),
     };
     let made;

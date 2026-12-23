@@ -465,7 +465,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       const made = await store.makeImage(owner, prompt, shape);
       step.subject = made.prompt.slice(0, 300);
       step.detail = JSON.stringify({ file: made.file, shape });
-      return { ok: true, note: "The picture is in your thread now. Say a word about it; the person can add it to a page from there." };
+      return { ok: true, image: made.file, note: "The picture is in your thread now. If they want it in a page or as its cover, put it there with place_image and this image, when you have that tool; if not, the person can from the thread. Say a word about it." };
     }
     case "set_home_card": {
       if (!store.saveCard) throw new Error("Home cards aren't available here.");
