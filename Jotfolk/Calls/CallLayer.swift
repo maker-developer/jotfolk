@@ -58,10 +58,11 @@ struct CallLayer: View {
 
     private func size(in screen: CGSize) -> CGSize {
         guard isOpen else { return bubble?.size ?? CGSize(width: 64, height: 56) }
-        if isBig { return CGSize(width: min(screen.width - 24, 384), height: bubble == nil ? 306 : 288) }
+        let room = bubble == nil ? screen.width : call.room.map { $0 - 12 } ?? screen.width
+        if isBig { return CGSize(width: min(room - 24, 384), height: bubble == nil ? 306 : 288) }
         // At the top it goes between the bar's buttons.
         let tall: CGFloat = call.isOn ? 0 : 12
-        return bubble == nil ? CGSize(width: min(screen.width - 32, 340), height: 64 + tall) : CGSize(width: min(screen.width - 144, 300), height: 60 + tall)
+        return bubble == nil ? CGSize(width: min(screen.width - 32, 340), height: 64 + tall) : CGSize(width: min(room - 144, 300), height: 60 + tall)
     }
 
     private func place(of size: CGSize, in screen: CGSize, _ edges: EdgeInsets) -> CGPoint {

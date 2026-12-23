@@ -504,6 +504,8 @@ struct AssistantPanel: View {
         .padding(.horizontal, Theme.Space.l)
         .padding(.top, Theme.Space.m)
         .padding(.bottom, Theme.Space.s)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { JotCall.shared.room = $0 }
+        .onDisappear { JotCall.shared.room = nil }
         .animation(Theme.Motion.standard, value: assistant.messages.isEmpty)
     }
 

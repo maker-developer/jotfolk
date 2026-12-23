@@ -35,6 +35,8 @@ final class JotCall {
     var isExpanded = false
     /// Where the bubble with Jot's name is, in the window: the drop comes out of it.
     var bubble: CGRect?
+    /// How wide the bar it's in is, when that isn't the whole screen (the side panel).
+    var room: CGFloat?
     /// The drop stands where the bubble was.
     var holdsBubble = false
     private(set) var isMuted = false
