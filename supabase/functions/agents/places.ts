@@ -65,7 +65,7 @@ export function placeOf(name: string, args: Record<string, unknown>, agent: Agen
       return page ? onPage(page) : null;
     case "append_to_page":
       return page ? { ...onPage(page), end: true } : null;
-    case "create_page": {
+    case "create_page": case "write_document": case "write_presentation": {
       const parent = id(args.parent) ?? agent.write_root;
       return parent ? onPage(parent) : PROJECTS;
     }

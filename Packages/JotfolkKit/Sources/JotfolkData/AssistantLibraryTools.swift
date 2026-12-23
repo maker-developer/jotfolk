@@ -324,11 +324,13 @@ extension AssistantTools {
         if isFolder(page) { return "folder" }
         if repository.fileType(of: page) != nil { return "file" }
         let blocks = page.blocks ?? []
+        if page.deckBlock != nil { return "presentation" }
+        if page.paperBlock != nil { return "document" }
         let holdsSheet = blocks.contains { $0.type == .sheet }
         return holdsSheet && (blocks.count == 1 || PageMark(page.icon).sign == Self.sheetIcon) ? "spreadsheet" : "page"
     }
 
-    nonisolated static let libraryKinds = ["folder", "page", "database", "spreadsheet", "project", "file"]
+    nonisolated static let libraryKinds = ["folder", "page", "document", "presentation", "database", "spreadsheet", "project", "file"]
     static let maxLibraryLines = 120
 
     func listLibrary(_ args: JSONValue) -> Outcome {

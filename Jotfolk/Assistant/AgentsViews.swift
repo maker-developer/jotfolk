@@ -790,7 +790,7 @@ private struct AgentTurn: View {
     @ViewBuilder
     private var made: some View {
         let refused = Set(zip(steps ?? [], (steps ?? []).dropFirst()).compactMap { $1.kind == .refused ? $0.id : nil })
-        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && !refused.contains($0.id) && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page", "create_agent", "message_agent", "create_task", "change_home", "make_folder", "make_smart_folder", "make_spreadsheet", "create_database", "write_file", "save_link"].contains($0.tool ?? "") }
+        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && !refused.contains($0.id) && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page", "create_agent", "message_agent", "create_task", "change_home", "make_folder", "make_smart_folder", "make_spreadsheet", "create_database", "make_document", "make_presentation", "write_document", "write_presentation", "edit_slides", "write_file", "save_link"].contains($0.tool ?? "") }
         let isUndone = (steps ?? []).contains { $0.kind == .undone }
         if !cards.isEmpty {
             MadeWell {
@@ -913,6 +913,8 @@ private struct AgentMadeRow: View {
         case "create_page": .filePlus
         case "move_page", "make_folder", "make_smart_folder": .folder
         case "change_home": .home
+        case "make_document", "write_document": .paperSheet
+        case "make_presentation", "write_presentation", "edit_slides": .slides
         case "make_spreadsheet", "create_database": .filePlus
         case "trash_page": .trash
         case "create_agent": .users

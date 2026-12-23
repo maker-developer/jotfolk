@@ -68,7 +68,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
   const isMeta = thinker.service === "meta" && env.meta !== undefined;
   const service = isClaude ? "Claude" : isMeta ? "Meta" : "OpenAI";
   const ask = isClaude ? claude(env.claude!, () => state, { now: () => env.now(), deadline }) : isMeta ? env.meta! : env.openai;
-  const tools = inApp ? [...withoutTwins(declarations(agent)), ...appTools(agent, run)] : declarations(agent);
+  const tools = inApp ? withoutTwins(declarations(agent), appTools(agent, run)) : declarations(agent);
 
   const save = async (patch: Partial<Run> & Record<string, unknown> = {}) => {
     run.state = state;
@@ -349,9 +349,11 @@ export function waitingStep(name: string, args: Record<string, unknown>): { kind
   return { kind: "question", tool: "start_quiz", subject: title, detail: JSON.stringify({ title, questions }) };
 }
 
-/// In the app, to-dos are made there: it knows hours, lengths and repeats, and they're seen.
-function withoutTwins(tools: unknown[]): unknown[] {
-  return tools.filter((tool: any) => tool.name !== "add_task");
+/// In the app, to-dos are made there: it knows hours, lengths and repeats, and they're seen. And so
+/// are documents and presentations, when it has them: with their pictures, and slide by slide.
+function withoutTwins(own: unknown[], app: unknown[]): unknown[] {
+  const twins = new Map([["write_document", "make_document"], ["write_presentation", "make_presentation"]]), has = new Set(app.map((tool: any) => tool.name));
+  return [...own.filter((tool: any) => tool.name !== "add_task" && !has.has(twins.get(tool.name) ?? "")), ...app];
 }
 
 function output(callID: string, value: unknown) {

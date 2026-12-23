@@ -125,7 +125,7 @@ struct AgentsTests {
         let said = try JSONValue(data: Data(sent.components(separatedBy: AgentApp.mark)[1].utf8))
         // The same line Jot is told, with the id read_document takes.
         #expect(said["files"]?.arrayValue?.first?.stringValue == pdf.line)
-        #expect(said["hands"]?.intValue == 2)
+        #expect(said["hands"]?.intValue == 3)
         #expect(!AgentApp.split(AgentApp.request("Hola", device: "d", place: "x")).isSpoken)
     }
 

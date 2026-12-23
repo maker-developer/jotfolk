@@ -12,7 +12,7 @@ enum JotScript {
     /// appTools.ts), so they're described in one place: `-dumpAppTools`, then copy the file.
     static func dumpAppTools() {
         let wanted = ["create_task", "make_folder", "set_look", "set_favorite", "place_page", "duplicate_page", "list_library", "list_trash", "restore_page", "spread_late",
-                      "read_sheet", "make_spreadsheet", "write_cells", "add_chart", "create_database", "add_rows", "update_rows", "add_property", "rename_property", "set_view", "delete_rows"]
+                      "read_sheet", "make_spreadsheet", "write_cells", "add_chart", AssistantTools.documentTool, AssistantTools.paperTool, AssistantTools.deckTool, AssistantTools.slidesTool, "create_database", "add_rows", "update_rows", "add_property", "rename_property", "set_view", "delete_rows"]
         // Those of Jot's that an agent has by another name, since its own of that name works on the server.
         let renamed = AgentHands.aliases.map { alias, name in (alias, name, AgentHands.about[alias] ?? "") }.sorted { $0.0 < $1.0 }
         let later = ["edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "read_file", "write_file", AssistantTools.checkWebTool, JotDocument.tool]

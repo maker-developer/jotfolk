@@ -128,12 +128,12 @@ public enum AssistantPermission {
         switch name {
         case "search_notes", "read_page", "list_tasks", "project_tree", "read_file", "check_web", "search_web", "read_link", "list_library", "list_trash", "read_sheet", JotDocument.tool: .read
         case AssistantQuestion.choiceTool, AssistantQuestion.formTool, StudyQuiz.tool, EditReview.tool, JotPlan.tool: .ask
-        case "create_page", "create_task", "create_database", "create_image", "save_link", "make_spreadsheet": .create
+        case "create_page", "create_task", "create_database", "create_image", "save_link", "make_spreadsheet", "make_document", "make_presentation": .create
         // Not `move_page` nor `place_page`: another folder can be one that others see.
         case "rename_page", "make_folder", "set_look", "set_favorite", "duplicate_page", "restore_page": .arrange
         case "add_rows", "update_rows", "add_property", "set_view", "rename_property": .edit
         case "add_blocks": .add
-        case "place_image", "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file", "write_cells", "add_chart": .edit
+        case "place_image", "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file", "write_cells", "add_chart", "set_paper", "edit_slides": .edit
         case "trash_page", "delete_rows": .remove
         // `update_task`, `spread_late` and whatever this version doesn't know.
         default: .change

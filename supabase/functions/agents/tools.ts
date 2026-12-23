@@ -5,6 +5,7 @@
 import { markdownBlocks, taskBlock } from "./markdownBlocks.js";
 import { pageMarkdown } from "./pageMarkdown.js";
 import { onDay, placeOf, PROJECTS, written, type Place } from "./places.ts";
+import { documentBlocks, officeTools, presentationBlocks } from "./office.ts";
 import type { Agent, Run } from "./prompt.ts";
 
 /// What the tools need from the database, kept apart so tests can stand in for it.
@@ -69,7 +70,7 @@ const MAX_CONTENT = 120_000;
 const MAX_NOTES = 20;
 
 const WRITING = new Set(["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "complete_task",
-  "trash_page", "move_page", "update_task"]);
+  "trash_page", "move_page", "update_task", "write_document", "write_presentation"]);
 /// How much of a web page read_link answers.
 const LINK_TEXT = 30_000;
 
@@ -200,6 +201,7 @@ export function declarations(agent: Agent): unknown[] {
         parent: { type: "string", description: "The id of the page or folder it goes under, from THEIR PAGES; \u201ctop\u201d only for something that starts a subject of its own." },
         why_here: { type: "string", description: "In a few words, why the person would look for it there." },
       }, ["title", "parent", "why_here"]),
+      ...officeTools().map((tool) => ({ type: "function", ...tool, strict: false })),
       fn("append_to_page", "Adds content at the end of a page. For long work, call it once per part.", { page, content }, ["page", "content"]),
       fn("replace_page_content", "Writes a page's text anew: its text blocks are replaced by the content (pictures, files and drawings stay). Use it to rewrite or fix a page you read; it can be undone.", { page, content }, ["page", "content"]),
       fn("rename_page", "Gives a page another title.", { page, title: { type: "string" } }, ["page", "title"]),
@@ -332,6 +334,26 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       step.detail = String(blocks.length);
       step.place = written(made.id, made.blocks);
       return { ok: true, id: made.id, title: made.title, blocks: blocks.length };
+    }
+    case "write_document": case "write_presentation": {
+      const pageTitle = text(args.title, 200);
+      if (!pageTitle) throw new Error("Give it a title.");
+      let parent = args.parent == null || args.parent === "" || /^top/i.test(String(args.parent)) ? null : pageID(args.parent);
+      if (agent.write_root) {
+        parent = parent ?? agent.write_root;
+        await mayWrite(parent, agent, store);
+      }
+      const twin = await sameTitle(pageTitle, parent, agent, store);
+      if (twin) throw new Error(`There's already a page called \u201c${pageTitle}\u201d there (id ${twin}): give this one a title that tells them apart.`);
+      const deck = name === "write_presentation" ? presentationBlocks(args) : null, blocks = deck?.blocks ?? documentBlocks({ ...args, content: content(args.content) });
+      if (blocks.length > 300) throw new Error("That's too long for one call: write the first part, and add the rest with append_to_page.");
+      const made = await store.rpc("page_create_as", { p_owner: owner, p_title: pageTitle, p_blocks: blocks, p_parent: parent });
+      const user = (await store.recordUser("page", made.id)) ?? owner;
+      await store.addChange(run, { kind: "created_page", record_user: user, page: made.id, data: {} });
+      step.subject = pageTitle;
+      step.detail = String(blocks.length - 1);
+      step.place = written(made.id, made.blocks);
+      return { ok: true, id: made.id, title: made.title, ...(deck ? { slides: blocks.length - 1 } : { blocks: blocks.length - 1 }), ...(deck?.mend.length ? { to_mend: deck.mend } : {}) };
     }
     case "append_to_page": {
       const id = pageID(args.page);

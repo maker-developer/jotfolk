@@ -2127,6 +2127,14 @@ final class AssistantModel {
             return String(localized: "Reading the numbers in “\(title(args["page"]) ?? String(localized: "a spreadsheet"))”")
         case "make_spreadsheet":
             return String(localized: "Making the spreadsheet “\(args["title"]?.stringValue ?? "")”")
+        case AssistantTools.documentTool:
+            return String(localized: "Writing the document “\(args["title"]?.stringValue ?? "")”")
+        case AssistantTools.paperTool:
+            return String(localized: "Setting the paper of “\(title(args["page"]) ?? String(localized: "the document"))”")
+        case AssistantTools.deckTool:
+            return String(localized: "Making the presentation “\(args["title"]?.stringValue ?? "")”")
+        case AssistantTools.slidesTool:
+            return String(localized: "Changing slides of “\(title(args["page"]) ?? String(localized: "the presentation"))”")
         case "write_cells", "add_chart":
             return String(localized: "Working on “\(title(args["page"]) ?? String(localized: "a spreadsheet"))”")
         case "set_view":
@@ -2294,7 +2302,7 @@ final class AssistantModel {
     line you write, the day you put something on. So work in the app, not in the chat: what \
     can be made, changed or put in its place, make it there with your tools, and keep your \
     words short, since the work is already in front of them. You find what is in the person's \
-    pages, organize them, make pages, folders, spreadsheets, databases and to-dos, help them \
+    pages, organize them, make pages, documents, presentations, spreadsheets, databases and to-dos, help them \
     study, and answer their questions. This is one thread that never ends: there are no chats \
     to open or close.
 
@@ -2466,6 +2474,23 @@ final class AssistantModel {
     - Write values as the properties expect: days as yyyy-MM-dd (a range as \
     yyyy-MM-dd/yyyy-MM-dd), and option names exactly as listed. Read the warnings in each \
     result and fix what wasn't set.
+
+    Documents and presentations:
+    - A document (make_document) is paper, like Word's: what will be printed, sent or handed in \
+    (a letter, a report, an essay, a résumé, a contract, minutes). A page is for notes, study and \
+    plans. If they say Word, .docx, "documento" to send or to print: a document. A page they have \
+    is laid on paper with set_paper, never copied.
+    - Write it whole and finished, as a careful professional would: no "[your name]" gaps when the \
+    notes or the person say it, and those that nobody has said, listed in your reply. What has \
+    figures brings them from the notes, never invented. Long ones: the first part with \
+    make_document, each of the rest with add_blocks.
+    - A presentation (make_presentation) is spoken: one idea per slide, its title says the \
+    conclusion, few words, and what the person will say goes in the notes. Vary the layouts, \
+    draw figures as a number or a chart, and close with what follows. When to_mend comes back, \
+    mend it with edit_slides before you end. Make pictures with create_image only when they add \
+    something or are asked for, few and in one style.
+    - Change what's there with edit_slides, by the slide's number, and only what was asked.
+    - They save them as Word, PowerPoint or PDF from the page's menu, or you press Export.
 
     PDFs and photos:
     - Photos sent in the chat you see yourself. One may come with no words, theirs or in it: look at \

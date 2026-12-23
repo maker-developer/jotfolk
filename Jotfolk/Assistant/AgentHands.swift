@@ -190,6 +190,13 @@ final class AgentHands {
         let isWriting = AssistantTools.writingTools.contains(name) || name == AssistantTools.saveLinkTool
         if isWriting, !agent.canWrite { return .answer(["error": "You may only read: you can't change pages."]) }
         if name == AssistantTools.placeImageTool, let image = await picture(args["image"]?.stringValue ?? "") { args = args.with("image", .string(image.uuidString)) }
+        if [AssistantTools.deckTool, AssistantTools.slidesTool].contains(name), case .array(var slides)? = args["slides"] {
+            // Its pictures were made on the server: they come here first.
+            for index in slides.indices {
+                if let id = slides[index]["image"]?.stringValue, !id.isEmpty, let image = await picture(id) { slides[index] = slides[index].with("image", .string(image.uuidString)) }
+            }
+            args = args.with("slides", .array(slides))
+        }
         if !granted, let permission = tools.permission(for: name, args, alwaysAllowed: work.allowed) { return .asks(permission) }
         if name == AssistantTools.saveLinkTool {
             // The page's own words, read here: the agent never copies them.

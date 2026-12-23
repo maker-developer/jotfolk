@@ -18,7 +18,7 @@ export type AppPresence = {
   where: string;
   /** It can look on the map and knows how to ask where they are; older ones can't. */
   map?: boolean;
-  /** 2: it carries out all that Jot does (blocks, files, the browser…); older ones, only the first tools. */
+  /** 2: it carries out all that Jot does (blocks, files, the browser…); 3: documents and presentations too. Older ones, only the first tools. */
   hands?: number;
   /** The files sent with this message and the ones from before, a line each, to read with read_document. */
   files?: string[];
@@ -45,7 +45,7 @@ export function splitRequest(request: unknown): { words: string; app: AppPresenc
     const photos = (Array.isArray(said?.photos) ? said.photos : []).filter((hash: unknown) => typeof hash === "string" && /^[0-9a-f]{64}$/.test(hash)).slice(0, 8);
     return { words, app: {
       device, where: String(said?.where ?? "").slice(0, 2000), ...(said?.map === true ? { map: true } : {}),
-      ...(Number(said?.hands) >= 2 ? { hands: 2 } : {}), ...(files.length ? { files } : {}), ...(before.length ? { before } : {}), ...(photos.length ? { photos } : {}),
+      ...(Number(said?.hands) >= 2 ? { hands: Math.min(Number(said.hands), 3) } : {}), ...(files.length ? { files } : {}), ...(before.length ? { before } : {}), ...(photos.length ? { photos } : {}),
       ...(typeof said?.call === "string" ? { call: said.call.slice(-2000) } : {}),
     } };
   } catch {
@@ -71,15 +71,18 @@ const ON_THE_WEB = new Set(["use_browser", "sign_in", "work_together", "save_lin
 /// Only for an app that carries them out.
 const LATER = new Set(["read_blocks", "set_reminder", "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "read_project", "read_file", "write_file", "check_web",
   "place_image", "save_link", "read_document", "use_browser", "sign_in", "show_results", "work_together", "update_agent", "stop_agent", "delete_agent"]);
+/// Only for an app that has documents and presentations.
+const NEWEST = new Set(["make_document", "set_paper", "make_presentation", "edit_slides"]);
 /// Only for an app that has the map.
 const ON_THE_MAP = new Set(["find_places", "where_they_are"]);
 const NAMES = new Set(APP_TOOLS.map((tool) => tool.name));
 
 export function appTools(agent: Agent, run?: Run): unknown[] {
-  const app = run === undefined ? null : splitRequest(run.request).app, hasMap = app?.map === true, hasAll = (app?.hands ?? 1) >= 2;
+  const app = run === undefined ? null : splitRequest(run.request).app, hasMap = app?.map === true, hands = app?.hands ?? 1, hasAll = hands >= 2;
   return APP_TOOLS
     .filter((tool) => hasMap || !ON_THE_MAP.has(tool.name))
     .filter((tool) => hasAll || !LATER.has(tool.name))
+    .filter((tool) => hands >= 3 || !NEWEST.has(tool.name))
     .filter((tool) => agent.web || !ON_THE_WEB.has(tool.name))
     // Kept to one project, it doesn't arrange the rest of the app.
     .filter((tool) => LOOKING.has(tool.name) || tool.name === "use_browser" || tool.name === "sign_in" || (agent.can_write && !(agent.write_root && ["change_home", "make_smart_folder", "remove_smart_folder"].includes(tool.name))))

@@ -191,7 +191,7 @@ public enum AgentApp {
     }
 
     /// What this app carries out: all that Jot does (LATER in app.ts).
-    static let hands = 2
+    static let hands = 3
     /// What's after it is the app's, not the person's: never shown.
     public static let mark = "\u{27E6}app\u{27E7}"
     /// What a request and the app's answer may measure on the server.

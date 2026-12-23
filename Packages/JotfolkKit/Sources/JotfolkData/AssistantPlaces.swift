@@ -22,7 +22,7 @@ extension AssistantTools {
         case "place_page":
             let beside = findPage(args["before"]?.stringValue) ?? findPage(args["after"]?.stringValue)
             return [page, beside].compactMap { $0 }.map(place(of:))
-        case "create_page", "make_folder", "make_spreadsheet":
+        case "create_page", "make_folder", "make_spreadsheet", Self.documentTool, Self.deckTool:
             return parentPlaces(args)
         case "save_link":
             return webPlaces(args) + parentPlaces(args)
@@ -51,8 +51,13 @@ extension AssistantTools {
         switch name {
         case "add_blocks", Self.placeImageTool:
             return page.map { [.end(of: $0.uuid)] } ?? []
-        case "write_page":
+        case "write_page", Self.paperTool:
             return page.map { [place(of: $0)] } ?? []
+        case Self.slidesTool:
+            guard let page else { return [] }
+            let slides = page.slideBlocks
+            let named = ((args["slides"]?.arrayValue ?? []).compactMap { $0["slide"]?.intValue ?? $0["after"]?.intValue } + (args["remove"]?.arrayValue ?? []).compactMap(\.intValue)).filter { slides.indices.contains($0 - 1) }
+            return named.isEmpty ? [place(of: page)] : at(named.prefix(6).map { slides[$0 - 1] })
         case "edit_block":
             return at(page.flatMap { try? [resolve(args["block"]?.stringValue, in: $0)] } ?? [])
         case "insert_blocks":

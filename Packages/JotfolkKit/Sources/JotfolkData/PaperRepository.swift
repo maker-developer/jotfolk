@@ -73,35 +73,54 @@ extension PageRepository {
             return block
         }
         add(.paper).paperSetup = document.setup
-        for part in document.parts {
-            switch part {
-            case .paragraph(let paragraph):
-                let block = add(paragraph.type.hasText ? paragraph.type : .paragraph)
-                block.plainText = paragraph.text
-                block.rich = paragraph.rich.normalized(textLength: paragraph.text.utf16.count)
-                block.indent = max(0, min(paragraph.indent, BlockEditing.maxIndent))
-                block.isChecked = paragraph.isChecked
-                if !paragraph.look.isEmpty { block.paragraphLook = paragraph.look }
-            case .table(let table):
-                let block = add(.table)
-                block.table = table
-                block.plainText = table.plainText
-            case .picture(let picture):
-                let asset = Asset(kind: .image, filename: "picture.\(picture.mime == "image/png" ? "png" : "jpg")")
-                asset.data = picture.data
-                context.insert(asset)
-                let block = add(.image)
-                block.asset = asset
-                block.plainText = picture.words
-                let look = ParagraphLook(align: picture.align == .center ? nil : picture.align, width: picture.share)
-                if !look.isEmpty { block.paragraphLook = look }
-            case .rule: _ = add(.divider)
-            case .contents: _ = add(.tableOfContents)
-            case .equation(let formula, _): add(.equation).plainText = formula
-            }
-        }
+        for part in document.parts { fill(add(Self.type(of: part)), with: part) }
         if document.parts.isEmpty { _ = add(.paragraph) }
         refreshPlainText(of: page)
+    }
+
+    /// Adds a part of a document after a block.
+    @discardableResult
+    public func insertPart(_ part: PaperPart, in page: Page, after previous: Block?) -> Block {
+        let block = insertBlock(in: page, after: previous, type: Self.type(of: part))
+        fill(block, with: part)
+        block.updatedAt = .now
+        refreshPlainText(of: page)
+        return block
+    }
+
+    private static func type(of part: PaperPart) -> BlockType {
+        switch part {
+        case .paragraph(let paragraph): paragraph.type.hasText ? paragraph.type : .paragraph
+        case .table: .table
+        case .picture: .image
+        case .rule: .divider
+        case .contents: .tableOfContents
+        case .equation: .equation
+        }
+    }
+
+    private func fill(_ block: Block, with part: PaperPart) {
+        switch part {
+        case .paragraph(let paragraph):
+            block.plainText = paragraph.text
+            block.rich = paragraph.rich.normalized(textLength: paragraph.text.utf16.count)
+            block.indent = max(0, min(paragraph.indent, BlockEditing.maxIndent))
+            block.isChecked = paragraph.isChecked
+            if !paragraph.look.isEmpty { block.paragraphLook = paragraph.look }
+        case .table(let table):
+            block.table = table
+            block.plainText = table.plainText
+        case .picture(let picture):
+            let asset = Asset(kind: .image, filename: "picture.\(picture.mime == "image/png" ? "png" : "jpg")")
+            asset.data = picture.data
+            context.insert(asset)
+            block.asset = asset
+            block.plainText = picture.words
+            let look = ParagraphLook(align: picture.align == .center ? nil : picture.align, width: picture.share)
+            if !look.isEmpty { block.paragraphLook = look }
+        case .rule, .contents: break
+        case .equation(let formula, _): block.plainText = formula
+        }
     }
 
     /// The page as a document on its own, to write a .docx or to lay it out. `picture` draws what

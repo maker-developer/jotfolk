@@ -908,13 +908,13 @@ enum AgentText {
 
     /// Whether a tool changes something.
     static func writes(_ tool: String?) -> Bool {
-        ["append_to_page", "replace_page_content", "add_task", "complete_task", "set_home_card", "change_home", "make_smart_folder", "set_reminder", "save_link"].contains(tool ?? "")
+        ["append_to_page", "replace_page_content", "write_document", "write_presentation", "add_task", "complete_task", "set_home_card", "change_home", "make_smart_folder", "set_reminder", "save_link"].contains(tool ?? "")
             || AssistantTools.writingTools.contains(tool ?? "")
     }
 
     /// Whether a tool makes something new, as the + does.
     static func makes(_ tool: String?) -> Bool {
-        ["create_page", "add_task", "create_task", "make_folder", "make_spreadsheet", "create_database", "make_smart_folder", "save_link"].contains(tool ?? "")
+        ["create_page", "add_task", "create_task", "make_folder", "make_spreadsheet", "create_database", "make_smart_folder", "save_link", "make_document", "make_presentation", "write_document", "write_presentation"].contains(tool ?? "")
     }
 
     /// What it's doing, short, for its cursor.
@@ -955,7 +955,10 @@ enum AgentText {
         case "set_my_schedule": return String(localized: "Setting when it works…")
         case "create_task": return String(localized: "Adding a to-do…")
         case "read_home", "change_home": return String(localized: "Arranging your Home…")
-        case "make_folder", "make_smart_folder", "make_spreadsheet", "create_database": return String(localized: "Making “\(subject)”…")
+        case "make_folder", "make_smart_folder", "make_spreadsheet", "create_database", "make_presentation", "write_presentation": return String(localized: "Making “\(subject)”…")
+        case "make_document", "write_document": return String(localized: "Writing “\(subject)”…")
+        case "set_paper": return String(localized: "Setting the paper of a document…")
+        case "edit_slides": return String(localized: "Changing slides…")
         case "set_look", "set_favorite", "place_page", "duplicate_page", "restore_page", "remove_smart_folder", "list_library", "list_trash": return String(localized: "Putting your pages in order…")
         case "read_sheet", "write_cells", "add_chart", "add_rows", "update_rows", "add_property", "rename_property", "set_view", "delete_rows": return String(localized: "Working on a table…")
         case "spread_late": return String(localized: "Finding room for what's overdue…")
@@ -1030,7 +1033,9 @@ enum AgentText {
         case "create_task": return String(localized: "Added the to-do “\(subject)”")
         case "read_home": return String(localized: "Looked at your Home")
         case "change_home": return String(localized: "Arranged your Home")
-        case "make_folder", "make_smart_folder", "make_spreadsheet", "create_database": return String(localized: "Created “\(subject)”")
+        case "make_folder", "make_smart_folder", "make_spreadsheet", "create_database", "make_document", "make_presentation", "write_document", "write_presentation": return String(localized: "Created “\(subject)”")
+        case "set_paper": return String(localized: "Set the paper of a document")
+        case "edit_slides": return String(localized: "Changed a presentation")
         case "list_library", "list_trash": return String(localized: "Looked over your pages")
         case "set_look": return String(localized: "Gave a page a new look")
         case "set_favorite", "place_page", "duplicate_page", "restore_page", "remove_smart_folder": return String(localized: "Put your pages in order")

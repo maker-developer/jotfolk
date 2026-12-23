@@ -715,6 +715,564 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
+  "description": "Makes a document on paper, like Word's (it's saved as .docx or PDF from its menu): letters, reports, essays, résumés, contracts, minutes. For notes and study pages use create_page.",
+  "name": "make_document",
+  "parameters": {
+   "properties": {
+    "accent": {
+     "description": "The headings' color, like #2F5FB3.",
+     "type": "string"
+    },
+    "content": {
+     "description": "The whole text in Markdown: #, ## and ### headings, lists, - [ ] boxes, > quotes, tables, **bold**. A line that is only [toc] lists the headings, [page] starts a new page, --- draws a rule. {center}, {right} or {caption} at the start of a line place it.",
+     "type": "string"
+    },
+    "cover": {
+     "description": "The first page goes without header, footer and number.",
+     "type": "boolean"
+    },
+    "font": {
+     "description": "Only when they ask for one, like Arial or Georgia.",
+     "type": "string"
+    },
+    "font_size": {
+     "type": "number"
+    },
+    "footer": {
+     "type": "string"
+    },
+    "header": {
+     "type": "string"
+    },
+    "heading": {
+     "description": "The big title on the first page; omit in a letter.",
+     "type": "string"
+    },
+    "landscape": {
+     "type": "boolean"
+    },
+    "line_spacing": {
+     "description": "1, 1.15, 1.5 or 2.",
+     "type": "number"
+    },
+    "look": {
+     "description": "modern (work, default), classic (serif, formal letters), editorial (magazine), academic (Times 12, double spaced, APA), plain.",
+     "enum": [
+      "modern",
+      "classic",
+      "editorial",
+      "academic",
+      "plain"
+     ],
+     "type": "string"
+    },
+    "margins": {
+     "enum": [
+      "normal",
+      "narrow",
+      "wide"
+     ],
+     "type": "string"
+    },
+    "page_numbers": {
+     "type": "boolean"
+    },
+    "parent": {
+     "description": "Page id; omit for the top level.",
+     "type": "string"
+    },
+    "size": {
+     "description": "Omit for the usual one here.",
+     "enum": [
+      "a4",
+      "letter",
+      "legal",
+      "a5"
+     ],
+     "type": "string"
+    },
+    "subtitle": {
+     "type": "string"
+    },
+    "title": {
+     "description": "The file's name.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "title",
+    "content"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Changes how a document's paper is set up (only what you give), or lays an ordinary page on paper, as a document. Its words are changed with edit_block, insert_blocks and the rest, as any page's.",
+  "name": "set_paper",
+  "parameters": {
+   "properties": {
+    "accent": {
+     "description": "The headings' color, like #2F5FB3.",
+     "type": "string"
+    },
+    "cover": {
+     "description": "The first page goes without header, footer and number.",
+     "type": "boolean"
+    },
+    "font": {
+     "description": "Only when they ask for one, like Arial or Georgia.",
+     "type": "string"
+    },
+    "font_size": {
+     "type": "number"
+    },
+    "footer": {
+     "type": "string"
+    },
+    "header": {
+     "type": "string"
+    },
+    "landscape": {
+     "type": "boolean"
+    },
+    "line_spacing": {
+     "description": "1, 1.15, 1.5 or 2.",
+     "type": "number"
+    },
+    "look": {
+     "description": "modern (work, default), classic (serif, formal letters), editorial (magazine), academic (Times 12, double spaced, APA), plain.",
+     "enum": [
+      "modern",
+      "classic",
+      "editorial",
+      "academic",
+      "plain"
+     ],
+     "type": "string"
+    },
+    "margins": {
+     "enum": [
+      "normal",
+      "narrow",
+      "wide"
+     ],
+     "type": "string"
+    },
+    "page": {
+     "description": "Page id; omit for the open page.",
+     "type": "string"
+    },
+    "page_numbers": {
+     "type": "boolean"
+    },
+    "size": {
+     "description": "Omit for the usual one here.",
+     "enum": [
+      "a4",
+      "letter",
+      "legal",
+      "a5"
+     ],
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
+ {
+  "description": "Makes a presentation, like PowerPoint's (it's saved as .pptx or PDF from its menu, and shown with Present). Vary the layouts: a title slide, then one idea per slide, few words, the detail in the notes.",
+  "name": "make_presentation",
+  "parameters": {
+   "properties": {
+    "accent": {
+     "description": "A color of theirs over the theme's, like #2F5FB3.",
+     "type": "string"
+    },
+    "footer": {
+     "type": "string"
+    },
+    "parent": {
+     "description": "Page id; omit for the top level.",
+     "type": "string"
+    },
+    "slide_numbers": {
+     "type": "boolean"
+    },
+    "slides": {
+     "items": {
+      "properties": {
+       "author": {
+        "type": "string"
+       },
+       "caption": {
+        "type": "string"
+       },
+       "chart": {
+        "properties": {
+         "kind": {
+          "enum": [
+           "columns",
+           "bars",
+           "line",
+           "area",
+           "pie",
+           "donut"
+          ],
+          "type": "string"
+         },
+         "labels": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "series": {
+          "items": {
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "values": {
+             "items": {
+              "type": "number"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "name",
+            "values"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         }
+        },
+        "required": [
+         "kind",
+         "labels",
+         "series"
+        ],
+        "type": "object"
+       },
+       "hidden": {
+        "type": "boolean"
+       },
+       "image": {
+        "description": "The image_id create_image answered with.",
+        "type": "string"
+       },
+       "layout": {
+        "description": "title, section and closing: title, subtitle. content: title, text. twoColumns: title, left, right. comparison: title, left_title, left, right_title, right. pictureRight, pictureLeft: title, text, image. pictureFull: title, image. number: number, caption (title, small above). quote: quote, author. table: title, table. chart: title, chart. titleOnly: title.",
+        "enum": [
+         "title",
+         "section",
+         "content",
+         "twoColumns",
+         "comparison",
+         "pictureRight",
+         "pictureLeft",
+         "pictureFull",
+         "number",
+         "quote",
+         "table",
+         "chart",
+         "titleOnly",
+         "closing",
+         "blank"
+        ],
+        "type": "string"
+       },
+       "left": {
+        "type": "string"
+       },
+       "left_title": {
+        "type": "string"
+       },
+       "notes": {
+        "description": "What to say with it, for whoever presents.",
+        "type": "string"
+       },
+       "number": {
+        "description": "One big figure, like 82 %.",
+        "type": "string"
+       },
+       "one_by_one": {
+        "description": "Its lines come in one at a time.",
+        "type": "boolean"
+       },
+       "quote": {
+        "type": "string"
+       },
+       "right": {
+        "type": "string"
+       },
+       "right_title": {
+        "type": "string"
+       },
+       "subtitle": {
+        "type": "string"
+       },
+       "table": {
+        "description": "A Markdown table, small: up to 6 rows and 5 columns.",
+        "type": "string"
+       },
+       "text": {
+        "description": "Markdown: 3 to 6 short lines with \"- \", two spaces to go a level in, **bold**.",
+        "type": "string"
+       },
+       "title": {
+        "description": "What the slide says, in a few words: a conclusion rather than a topic.",
+        "type": "string"
+       }
+      },
+      "required": [
+       "layout"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "theme": {
+     "description": "paper (warm, everyday), swiss (white and red, bold), night (dark), ocean (blue, business), chalk (green board, classes), clay (earthy, culture), mint (fresh, health), berry (elegant).",
+     "enum": [
+      "paper",
+      "swiss",
+      "night",
+      "ocean",
+      "chalk",
+      "clay",
+      "mint",
+      "berry"
+     ],
+     "type": "string"
+    },
+    "title": {
+     "description": "The file's name.",
+     "type": "string"
+    },
+    "transition": {
+     "enum": [
+      "none",
+      "dissolve",
+      "push",
+      "cover",
+      "zoom",
+      "morph"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [
+    "title",
+    "slides"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Changes a presentation: its slides (only the fields you give change), new ones, the order, the theme. read_page numbers its slides. The person can undo it from its card.",
+  "name": "edit_slides",
+  "parameters": {
+   "properties": {
+    "accent": {
+     "description": "A color of theirs over the theme's, like #2F5FB3.",
+     "type": "string"
+    },
+    "footer": {
+     "type": "string"
+    },
+    "order": {
+     "description": "The slides in their new order, by the number they have now.",
+     "items": {
+      "type": "integer"
+     },
+     "type": "array"
+    },
+    "page": {
+     "description": "Page id; omit for the open page.",
+     "type": "string"
+    },
+    "remove": {
+     "description": "Slides to take away, by the number they have now.",
+     "items": {
+      "type": "integer"
+     },
+     "type": "array"
+    },
+    "slide_numbers": {
+     "type": "boolean"
+    },
+    "slides": {
+     "items": {
+      "properties": {
+       "after": {
+        "description": "For a new one: the slide it goes after, 0 for the start; omit for the end.",
+        "type": "integer"
+       },
+       "author": {
+        "type": "string"
+       },
+       "caption": {
+        "type": "string"
+       },
+       "chart": {
+        "properties": {
+         "kind": {
+          "enum": [
+           "columns",
+           "bars",
+           "line",
+           "area",
+           "pie",
+           "donut"
+          ],
+          "type": "string"
+         },
+         "labels": {
+          "items": {
+           "type": "string"
+          },
+          "type": "array"
+         },
+         "series": {
+          "items": {
+           "properties": {
+            "name": {
+             "type": "string"
+            },
+            "values": {
+             "items": {
+              "type": "number"
+             },
+             "type": "array"
+            }
+           },
+           "required": [
+            "name",
+            "values"
+           ],
+           "type": "object"
+          },
+          "type": "array"
+         }
+        },
+        "required": [
+         "kind",
+         "labels",
+         "series"
+        ],
+        "type": "object"
+       },
+       "hidden": {
+        "type": "boolean"
+       },
+       "image": {
+        "description": "The image_id create_image answered with.",
+        "type": "string"
+       },
+       "layout": {
+        "description": "title, section and closing: title, subtitle. content: title, text. twoColumns: title, left, right. comparison: title, left_title, left, right_title, right. pictureRight, pictureLeft: title, text, image. pictureFull: title, image. number: number, caption (title, small above). quote: quote, author. table: title, table. chart: title, chart. titleOnly: title.",
+        "enum": [
+         "title",
+         "section",
+         "content",
+         "twoColumns",
+         "comparison",
+         "pictureRight",
+         "pictureLeft",
+         "pictureFull",
+         "number",
+         "quote",
+         "table",
+         "chart",
+         "titleOnly",
+         "closing",
+         "blank"
+        ],
+        "type": "string"
+       },
+       "left": {
+        "type": "string"
+       },
+       "left_title": {
+        "type": "string"
+       },
+       "notes": {
+        "description": "What to say with it, for whoever presents.",
+        "type": "string"
+       },
+       "number": {
+        "description": "One big figure, like 82 %.",
+        "type": "string"
+       },
+       "one_by_one": {
+        "description": "Its lines come in one at a time.",
+        "type": "boolean"
+       },
+       "quote": {
+        "type": "string"
+       },
+       "right": {
+        "type": "string"
+       },
+       "right_title": {
+        "type": "string"
+       },
+       "slide": {
+        "description": "The number of the slide to change. Omit it for a new one.",
+        "type": "integer"
+       },
+       "subtitle": {
+        "type": "string"
+       },
+       "table": {
+        "description": "A Markdown table, small: up to 6 rows and 5 columns.",
+        "type": "string"
+       },
+       "text": {
+        "description": "Markdown: 3 to 6 short lines with \"- \", two spaces to go a level in, **bold**.",
+        "type": "string"
+       },
+       "title": {
+        "description": "What the slide says, in a few words: a conclusion rather than a topic.",
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "theme": {
+     "description": "paper (warm, everyday), swiss (white and red, bold), night (dark), ocean (blue, business), chalk (green board, classes), clay (earthy, culture), mint (fresh, health), berry (elegant).",
+     "enum": [
+      "paper",
+      "swiss",
+      "night",
+      "ocean",
+      "chalk",
+      "clay",
+      "mint",
+      "berry"
+     ],
+     "type": "string"
+    },
+    "transition": {
+     "enum": [
+      "none",
+      "dissolve",
+      "push",
+      "cover",
+      "zoom",
+      "morph"
+     ],
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
+ {
   "description": "Takes the person to a place of the app and leaves them there: a page or folder, Home, Projects, the calendar (in the view and day you say), the Trash, a folder that fills itself, or an agent's thread. Use it when they ask to open, show or go to something, or when what you made is best seen in its place. You don't need it to work: your cursor goes to what you read and write by itself.",
   "name": "open_place",
   "parameters": {

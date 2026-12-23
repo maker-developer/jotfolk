@@ -231,7 +231,7 @@ public struct AssistantTools {
     /// else is made for it.
     public var isInRoom = false
     /// What would make something of its own beside the project's files.
-    static let makesApart: Set<String> = ["create_page", "make_folder", "make_smart_folder", "create_database", "make_spreadsheet", "duplicate_page", "save_link"]
+    static let makesApart: Set<String> = ["create_page", "make_folder", "make_smart_folder", "create_database", "make_spreadsheet", documentTool, deckTool, "duplicate_page", "save_link"]
     /// Whether a page may be written in: someone else's, shared only to look at, may not.
     public var canEdit: (Page) -> Bool = { _ in true }
     /// Whether a page may be moved or deleted: the top of what someone else shared may not.
@@ -353,6 +353,10 @@ public struct AssistantTools {
         case "make_spreadsheet": makeSpreadsheet(args)
         case "write_cells": writeCells(args)
         case "add_chart": addChart(args)
+        case Self.documentTool: makeDocument(args)
+        case Self.paperTool: setPaper(args)
+        case Self.deckTool: makePresentation(args)
+        case Self.slidesTool: editSlides(args)
         case "set_view": setView(args)
         case "delete_rows": deleteRows(args)
         case "rename_property": renamePropertyTool(args)
@@ -363,7 +367,7 @@ public struct AssistantTools {
     /// The call with its place filled in: in a job's project, new pages go into the project
     /// unless the call names a place.
     func settled(_ name: String, _ args: JSONValue) -> JSONValue {
-        let makesPages: Set<String> = ["create_page", "make_folder", "make_spreadsheet", "create_database"]
+        let makesPages: Set<String> = ["create_page", "make_folder", "make_spreadsheet", "create_database", Self.documentTool, Self.deckTool]
         guard let projectPage, makesPages.contains(name), case .object(var object) = args,
               (args["parent"]?.stringValue ?? "").isEmpty, (args["in_page"]?.stringValue ?? "").isEmpty else { return args }
         object["parent"] = .string(projectPage.uuid.uuidString)
@@ -569,7 +573,7 @@ public struct AssistantTools {
     /// The function declarations sent to the model, in the Gemini `functionDeclarations` form:
     /// the note tools, then Jot's questions.
     nonisolated public static let declarations: JSONValue = .array(
-        (noteDeclarations.arrayValue ?? []) + projectDeclarations + [checkWebDeclaration] + databaseDeclarations + libraryDeclarations + sheetDeclarations + [JotDocument.declaration, EditReview.declaration, JotPlan.declaration] + AssistantQuestion.declarations
+        (noteDeclarations.arrayValue ?? []) + projectDeclarations + [checkWebDeclaration] + databaseDeclarations + libraryDeclarations + sheetDeclarations + paperDeclarations + [JotDocument.declaration, EditReview.declaration, JotPlan.declaration] + AssistantQuestion.declarations
     )
 
     nonisolated private static let noteDeclarations: JSONValue = [
@@ -962,10 +966,14 @@ public struct AssistantTools {
         blocks.filter { !$0.plainText.isEmpty }.map(\.uuid)
     }
 
+    /// What's written among a presentation's slides would never be seen.
+    static let notWords: JSONValue = ["error": "That's a presentation: change its slides with edit_slides (a picture too: give the slide its image_id)."]
+
     func addBlocks(_ args: JSONValue) -> Outcome {
         guard let page = findPage(args["page"]?.stringValue) ?? openPage else {
             return Outcome(response: ["error": "No page is open; pass a page id."])
         }
+        guard page.deckBlock == nil else { return Outcome(response: Self.notWords) }
         let specs = args["blocks"]?.arrayValue ?? []
         guard !specs.isEmpty else { return Outcome(response: ["error": "No blocks to add."]) }
         let blocks = write(specs, to: page)
@@ -1072,8 +1080,9 @@ public struct AssistantTools {
     /// The page a new to-do goes to: the one named, else the list of loose to-dos, as everywhere in
     /// the app. Never the page that happens to be open. `nil` when the list has to be made.
     func taskPage(_ args: JSONValue) -> Page? {
-        if let reference = args["page"]?.stringValue, !reference.isEmpty { return findPage(reference) }
-        if let projectPage, !isInRoom, canEdit(projectPage) { return projectPage }
+        // Among a presentation's slides a to-do would never be seen: it goes with the loose ones.
+        if let reference = args["page"]?.stringValue, !reference.isEmpty, let found = findPage(reference), found.deckBlock == nil { return found }
+        if let projectPage, !isInRoom, projectPage.deckBlock == nil, canEdit(projectPage) { return projectPage }
         return documentPages().first { $0.parent == nil && $0.title == Self.tasksPageTitle && canEdit($0) }
     }
 
@@ -1330,7 +1339,8 @@ public struct AssistantTools {
         editing(args) { page in
             let specs = args["blocks"]?.arrayValue ?? []
             guard !specs.isEmpty else { throw ToolFailure("Give the page's new blocks, whole.") }
-            for block in page.orderedBlocks { repository.deleteBlock(block) }
+            // How its paper is set up stays: only the words are new.
+            for block in page.orderedBlocks where block.type != .paper { repository.deleteBlock(block) }
             let blocks = write(specs, to: page)
             return ["written": .string(written(blocks, in: page)), "blocks": .number(Double(blocks.count))]
         }
@@ -1362,7 +1372,7 @@ public struct AssistantTools {
     /// Runs an edit of a page and makes its card: the page's blocks before this answer's first
     /// edit of it against how they are now. What this call changed goes back to the model, with
     /// the blocks' ids, so it can check its work.
-    func editing(_ args: JSONValue, _ work: (Page) throws -> [String: JSONValue]) -> Outcome {
+    func editing(_ args: JSONValue, slides: Bool = false, _ work: (Page) throws -> [String: JSONValue]) -> Outcome {
         let reference = args["page"]?.stringValue ?? ""
         guard let page = reference.isEmpty ? openPage : findPage(reference) else {
             return Outcome(response: ["error": .string(reference.isEmpty ? "No page is open; pass a page id." : "No page matches that id or title.")])
@@ -1370,6 +1380,7 @@ public struct AssistantTools {
         guard page.kind != .database else {
             return Outcome(response: ["error": "That's a database: its rows are pages of their own."])
         }
+        guard slides || page.deckBlock == nil else { return Outcome(response: Self.notWords) }
         let before = repository.snapshot(of: page).items
         let baseline = edits.baselines[page.uuid] ?? before
         var response: [String: JSONValue]
@@ -1751,7 +1762,7 @@ public struct AssistantTools {
         "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
         "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file",
         "make_folder", "set_look", "set_favorite", "place_page", "duplicate_page", "restore_page", "spread_late",
-        "make_spreadsheet", "write_cells", "add_chart", placeImageTool,
+        "make_spreadsheet", "write_cells", "add_chart", placeImageTool, documentTool, paperTool, deckTool, slidesTool,
     ]).union(databaseTools)
 
     var projectPage: Page? {
@@ -1768,7 +1779,7 @@ public struct AssistantTools {
     /// parent; for a to-do change, the to-do's page.
     public func target(of name: String, _ args: JSONValue) -> Page? {
         switch name {
-        case "create_page", "make_folder", "make_spreadsheet":
+        case "create_page", "make_folder", "make_spreadsheet", Self.documentTool, Self.deckTool:
             return findPage(args["parent"]?.stringValue)
         case "create_database":
             if let host = args["in_page"]?.stringValue, !host.isEmpty { return databaseHost(host) }
@@ -1904,6 +1915,8 @@ public struct AssistantTools {
             let indent = String(repeating: "  ", count: block.indent)
             let text = block.plainText
             switch block.type {
+            case .paragraph where !block.paragraphLook.isEmpty && !text.isEmpty:
+                return "\(indent)\(block.paragraphLook.breaksPage == true ? "[page]\n" : "")\(PaperParagraph(.paragraph, "", look: block.paragraphLook).mark)\(text)"
             case .heading1: return "\(indent)# \(text)"
             case .heading2: return "\(indent)## \(text)"
             case .heading3: return "\(indent)### \(text)"
@@ -1938,8 +1951,12 @@ public struct AssistantTools {
             case .file: return "\(indent)[file: \(block.asset?.filename ?? "")]"
             case .audio: return "\(indent)[voice recording: \(block.asset?.filename ?? "")]"
             case .tableOfContents: return "\(indent)[table of contents]"
-            case .slide: return "\(indent)[slide]\n" + block.slide.markdown
-            case .columns, .columnBreak, .paper, .deck: return nil
+            case .slide:
+                let number = (page.slideBlocks.firstIndex { $0.uuid == block.uuid } ?? 0) + 1, slide = block.slide
+                return "[slide \(number) · \(slide.layout.rawValue)\(slide.isHidden ? " · hidden" : "")]\n" + slide.markdown
+            case .paper: return "[a document on paper · \(Self.describe(block.paperSetup))]"
+            case .deck: return "[a presentation · theme \(block.deckSetup.theme.rawValue) · change it with edit_slides]"
+            case .columns, .columnBreak: return nil
             case .pageLink:
                 let title = block.linkedPageID.flatMap { repository.page(with: $0) }?.title ?? "missing page"
                 return "\(indent)[link to page: \(title)]"
@@ -1995,9 +2012,19 @@ public struct AssistantTools {
             return block
         }
         let allowed: Set<BlockType> = [.paragraph, .heading2, .heading3, .bulleted, .numbered, .todo, .toggle, .quote, .callout, .code]
+        let isOnPaper = page.paperBlock != nil
         for spec in specs.prefix(200) {
             let text = spec["text"]?.stringValue ?? ""
             let typeName = spec["type"]?.stringValue ?? "paragraph"
+            // On paper, Markdown says more: headings of every size, sheets, what's centered.
+            if isOnPaper, !["table", "code", "todo", "toggle"].contains(typeName) {
+                let type = BlockType(rawValue: typeName).flatMap { $0.hasText ? $0 : nil } ?? .paragraph
+                for part in PaperMarkdown.parts(text, as: type).prefix(400) {
+                    cursor = repository.insertPart(part, in: page, after: cursor)
+                    created.append(cursor!)
+                }
+                continue
+            }
             // A table, asked for by name or written as Markdown in any block.
             if typeName == "table" || text.hasPrefix("|"), let table = TableContent(markdown: text) {
                 created.append(addTable(table))
