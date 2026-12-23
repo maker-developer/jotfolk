@@ -7,30 +7,31 @@
 // and the model, and streams the service's answer back unchanged as server-sent events.
 //
 // The person picks the model in the app, the same for Jot and for their agents (see
-// _shared/models.ts): OpenAI's or Claude, with the platform's keys (OPENAI_API_KEY,
-// ANTHROPIC_API_KEY), never the person's. Claude's answers go out in the same format.
+// _shared/models.ts): Meta's, OpenAI's or Claude, with the platform's keys (META_API_KEY,
+// OPENAI_API_KEY, ANTHROPIC_API_KEY), never the person's. Claude's answers go out in the same format.
 //
-// GET answers the models there are, which can be used, and the one picked.
+// GET answers the models there are, which can be used, the one picked, and whether it can draw.
+//
+// POST /functions/v1/jot/images   {"prompt", "shape": "square"|"portrait"|"landscape"}
+// draws a picture (see _shared/pictures.ts) and answers {"image": <base64>, "type", "model"}.
 //
 // Errors use the shape {"error": {"code", "message", "status"}}, with these statuses:
 // UNAUTHENTICATED (no or expired session), JOT_DAILY_LIMIT (allowance used up),
 // JOT_NOT_CONFIGURED (no service set up), JOT_UNAVAILABLE (the service refused the server's
-// key, ran out or is down), INVALID_ARGUMENT (a request the server won't send on).
+// key, ran out or is down), INVALID_ARGUMENT (a request the server won't send on), PICTURE_REFUSED
+// (the service won't draw that).
 
 import Anthropic from "npm:@anthropic-ai/sdk@1.24.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { counted, MODELS, pick, type Model, type Service } from "../_shared/models.ts";
+import { BASES, counted, MODELS, pick, type Model, type Service } from "../_shared/models.ts";
+import { canDraw, draw, markOf, PICTURE_TOKENS, PictureError, shapeOf } from "../_shared/pictures.ts";
 import { answer, claudeRequest } from "./claude.ts";
+import { breathing, prepare } from "./compatible.ts";
 import { MANUAL } from "../_shared/manual.ts";
 
 const MAX_BODY_BYTES = 2_000_000;
-/// Room for a file or a long page in one go; the app asks for less when it needs less.
-const MAX_OUTPUT_TOKENS = 16_000;
-const ALLOWED_FIELDS = new Set(["messages", "tools", "tool_choice", "max_tokens"]);
-// Also read, never sent on: jot_thoughts, jot_manual.
 
-const CHAT_COMPLETIONS = "https://api.openai.com/v1/chat/completions";
-const keys: Record<Service, string> = { openai: Deno.env.get("OPENAI_API_KEY") ?? "", claude: Deno.env.get("ANTHROPIC_API_KEY") ?? "" };
+const keys: Record<Service, string> = { meta: Deno.env.get("META_API_KEY") ?? "", openai: Deno.env.get("OPENAI_API_KEY") ?? "", claude: Deno.env.get("ANTHROPIC_API_KEY") ?? "" };
 const has = (service: Service) => keys[service] !== "";
 const claude = has("claude") ? new Anthropic({ apiKey: keys.claude }) : null;
 
@@ -71,41 +72,6 @@ function allowanceHeaders(allowance: Allowance): Record<string, string> {
     "X-Jot-Remaining": String(allowance.remaining),
     "X-Jot-Resets": resets.toISOString(),
   };
-}
-
-/// The request as the service gets it: the app's conversation, the server's model, a capped
-/// length, and the settings that keep each service's models on track.
-function prepare(body: Record<string, unknown>, model: string): Record<string, unknown> {
-  const clean: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(body)) {
-    if (ALLOWED_FIELDS.has(key)) clean[key] = value;
-  }
-  const asked = Number(clean.max_tokens ?? 4096);
-  delete clean.max_tokens;
-  // OpenAI's reasoning models take max_completion_tokens, not max_tokens.
-  clean.max_completion_tokens = Math.min(Number.isFinite(asked) && asked > 0 ? asked : 4096, MAX_OUTPUT_TOKENS);
-  clean.model = model;
-  // The app's chat asks for the manual of the app the agents read too, so both know it alike.
-  if (body.jot_manual === true && Array.isArray(clean.messages)) clean.messages = withManual(clean.messages);
-  clean.stream = true;
-  clean.stream_options = { include_usage: true };
-  // With tools, OpenAI's chat completions only take reasoning off for this model; without
-  // them, short reasoning keeps answers quick and cheap.
-  const hasTools = Array.isArray(clean.tools) && clean.tools.length > 0;
-  clean.reasoning_effort = hasTools || body.jot_thoughts === false ? "none" : "low";
-  return clean;
-}
-
-/// The conversation with the app's manual after its first system message (or as one).
-export function withManual(messages: unknown[]): unknown[] {
-  const copy = [...messages];
-  const first = copy.findIndex((m: any) => m?.role === "system" || m?.role === "developer");
-  if (first >= 0 && typeof (copy[first] as any).content === "string") {
-    copy[first] = { ...(copy[first] as any), content: `${(copy[first] as any).content}\n\n${MANUAL}` };
-  } else {
-    copy.unshift({ role: "system", content: MANUAL });
-  }
-  return copy;
 }
 
 /// Reads token counts out of the streamed chunks as they pass, without changing them. When the
@@ -183,9 +149,10 @@ Deno.serve(async (req) => {
 
   const picked: Model | null = pick(await chosen(userId), has);
   if (req.method === "GET") {
-    return Response.json({ models: MODELS.map((model) => ({ id: model.id, name: model.name, available: has(model.service) })), picked: picked?.id ?? null });
+    return Response.json({ models: MODELS.map((model) => ({ id: model.id, name: model.name, available: has(model.service) })), picked: picked?.id ?? null, pictures: canDraw(keys) });
   }
-  if (!picked) return failure(503, "JOT_NOT_CONFIGURED", "Jot isn't set up on the server yet.");
+  const draws = new URL(req.url).pathname.replace(/\/+$/, "").endsWith("/images");
+  if (!picked && !draws) return failure(503, "JOT_NOT_CONFIGURED", "Jot isn't set up on the server yet.");
 
   // What is left of today's allowance.
   const { data: rows, error: allowanceError } = await admin.rpc("jot_allowance", { p_user: userId, p_is_guest: false });
@@ -210,6 +177,27 @@ Deno.serve(async (req) => {
   } catch {
     return failure(400, "INVALID_ARGUMENT", "The request isn't valid JSON.");
   }
+  const count = (input: number, output: number) => {
+    const record = Promise.resolve(admin.rpc("record_jot_usage", { p_user: userId, p_input: input, p_output: output }))
+      .then(({ error }) => { if (error) console.error("usage", error); });
+    // Keeps the instance alive until the usage is saved, after the answer has gone out.
+    (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(record);
+  };
+  if (draws) {
+    try {
+      const picture = await draw(String(body?.prompt ?? ""), shapeOf(body?.shape), keys, await markOf(userId));
+      count(0, PICTURE_TOKENS);
+      return Response.json({ image: picture.base64, type: picture.type, model: picture.model }, { headers: allowanceHeaders(allowance) });
+    } catch (error) {
+      const status = error instanceof PictureError ? error.status : 0;
+      console.error("picture", status, error instanceof Error ? error.message.slice(0, 500) : error);
+      if (error instanceof PictureError && error.refused) return failure(422, "PICTURE_REFUSED", "The service won't draw that. Ask for it another way.");
+      if (status === 400) return failure(400, "INVALID_ARGUMENT", "That picture can't be asked for like that.");
+      if (status === 429) return failure(429, "RESOURCE_EXHAUSTED", "Jot is busy. Try again in a minute.");
+      return failure(502, "JOT_UNAVAILABLE", "The picture couldn't be made right now. Try again in a minute.");
+    }
+  }
+  if (!picked) return failure(503, "JOT_NOT_CONFIGURED", "Jot isn't set up on the server yet.");
   if (!body || typeof body !== "object" || !Array.isArray(body.messages)) {
     return failure(400, "INVALID_ARGUMENT", "The request has no messages.");
   }
@@ -225,16 +213,17 @@ Deno.serve(async (req) => {
       return failure(502, "JOT_UNAVAILABLE", "Jot isn't available right now. Try again in a minute.");
     }
   } else {
-    const upstream = await fetch(CHAT_COMPLETIONS, {
+    const base = picked.service === "meta" ? "meta" : "openai";
+    const upstream = await fetch(`${BASES[base]}/chat/completions`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${keys.openai}` },
-      body: JSON.stringify(prepare(body, picked.model)),
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${keys[base]}` },
+      body: JSON.stringify(prepare(body, picked, MANUAL)),
       signal: req.signal,
     });
   
     if (!upstream.ok || !upstream.body) {
       const detail = await upstream.text().catch(() => "");
-      console.error("openai", upstream.status, detail.slice(0, 2000));
+      console.error(base, upstream.status, detail.slice(0, 2000));
       // A request the model can't take (a setting it refuses, a malformed turn) goes back as
       // is, so the app can ask again without it. The server's own key, credit or quota failing
       // is not the person's problem to fix.
@@ -245,15 +234,10 @@ Deno.serve(async (req) => {
       if (upstream.status === 429 && !isAboutKeyOrQuota) return failure(429, "RESOURCE_EXHAUSTED", "Jot is busy. Try again in a minute.");
       return failure(502, "JOT_UNAVAILABLE", "Jot isn't available right now. Try again in a minute.");
     }
-    stream = upstream.body;
+    stream = base === "meta" ? breathing(upstream.body) : upstream.body;
   }
 
-  const tap = usageTap(raw.byteLength, (input, output) => {
-    const record = Promise.resolve(admin.rpc("record_jot_usage", { p_user: userId, p_input: input, p_output: output }))
-      .then(({ error }) => { if (error) console.error("usage", error); });
-    // Keeps the instance alive until the usage is saved, after the answer has gone out.
-    (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(record);
-  });
+  const tap = usageTap(raw.byteLength, count);
 
   return new Response(stream.pipeThrough(tap), {
     status: 200,

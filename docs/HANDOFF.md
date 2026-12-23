@@ -51,7 +51,9 @@ what has to stay true. History is in git, not here.
   the `jot` function, `AssistantTools` (JotfolkData) and `JotAppTools` do things. One thread, no
   list of chats. **Agents** are made by the person, work on the server (`agents` function) and use
   the app through `AgentHands` when it's open.
-- The model is picked in Settings › Agents, one for all: `supabase/functions/_shared/models.ts`.
+- The model is picked in Settings › Agents, one for all: `supabase/functions/_shared/models.ts`. The first
+  whose key is on the server is the one there is without a choice: Meta's Muse Ember 1.1 (decided by the
+  user on December 23), then GPT-6 Luna and Claude.
   The platform's keys live only in the server's secrets.
 - They're seen as **cursors** (`AgentStage`) that go where they work, and as a **drop of ink and
   glass** at the bottom (`AgentDrop`) that says it. Touching it opens the thread and leaves the
@@ -94,6 +96,13 @@ what has to stay true. History is in git, not here.
 
 - Migrations in `supabase/migrations`, in order; a new table starts with no permissions for the
   app, and its migration grants them. Row level security on every table.
+- The functions' secrets, put in by the user in Supabase and never read: `META_API_KEY`,
+  `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`. Meta's API speaks OpenAI's (https://dev.meta.ai/docs): chat
+  completions for Jot (`jot/compatible.ts`), and Responses in the background for the agents. It always
+  thinks, as hard as it can unless it's told how much: `reasoning_effort` is medium with tools and low
+  without. Pictures (`_shared/pictures.ts`, POST `/jot/images`) are Muse Image 2.0, a cent each.
+- Not used yet, by the user's choice: `muse-realtime-voice-1.0` for talking with Jot live ($0.02 a minute;
+  a WebSocket that takes the key itself, so it needs a relay of ours) and `muse-video-2.0` ($0.08 a second).
 - Functions are deployed as one line that imports the file from GitHub at a fixed commit, so **the
   commits in use must stay reachable**.
 
@@ -104,7 +113,7 @@ what has to stay true. History is in git, not here.
 - Move the web search, pictures and transcription of Jot to the server.
 - Anonymous sign-ins off and leaked-password protection on, in Supabase Auth; own SMTP for the
   sign-in emails.
-- The privacy text, with what goes to OpenAI and Anthropic.
+- The privacy text, with what goes to Meta, OpenAI and Anthropic.
 - App Review's rule on signing in: with Google and GitHub offered, look again at whether the email
   code is enough or Sign in with Apple has to be there too (it needs the paid program).
 

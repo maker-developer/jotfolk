@@ -1,15 +1,20 @@
 // The models Jot and the agents can think with. The person picks one in the app's settings
 // (profiles.ai_model) and it's the same for all of them; the keys are the platform's, kept as
-// this server's secrets (OPENAI_API_KEY, ANTHROPIC_API_KEY). A model whose key isn't there is
-// shown as not available, and whoever had picked it goes on with the first one.
+// this server's secrets (META_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY). A model whose key isn't
+// there is shown as not available, and whoever had picked it, or none, goes on with the first there is.
 
-export type Service = "openai" | "claude";
+export type Service = "meta" | "openai" | "claude";
 export type Model = { id: string; service: Service; model: string; name: string };
 
-/// In the order the app shows them, the lightest first. The ids are what's kept and what the app
+/// Where the services that speak OpenAI's way are.
+export const BASES = { meta: "https://api.meta.ai/v1", openai: "https://api.openai.com/v1" };
+
+/// In the order the app shows them: the everyday one first, which is the one there is without a
+/// choice, and then from the lightest. The ids are what's kept and what the app
 /// knows (JotfolkCore/AgentModel.swift); the models behind them, and the names the app shows,
 /// change here alone.
 export const MODELS: Model[] = [
+  { id: "ember", service: "meta", model: "muse-ember-1.1", name: "Muse Ember 1.1" },
   { id: "luna", service: "openai", model: "gpt-6-luna", name: "GPT-6 Luna" },
   { id: "haiku", service: "claude", model: "claude-haiku-5-5", name: "Claude Haiku 5.5" },
   { id: "sonnet", service: "claude", model: "claude-sonnet-5-6", name: "Claude Sonnet 5.6" },

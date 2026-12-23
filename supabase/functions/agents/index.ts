@@ -4,12 +4,13 @@
 // runs no other wake holds, and carries each forward for about a minute and a half, in the
 // background, so the caller isn't kept waiting. See supabase/migrations/20261227120000_agents.sql.
 //
-// Secrets: OPENAI_API_KEY and ANTHROPIC_API_KEY (the accounts that pay for the agents' work).
+// Secrets: META_API_KEY, OPENAI_API_KEY and ANTHROPIC_API_KEY (the accounts that pay for the agents' work).
 // The person picks the model for all their agents in the app (see _shared/models.ts).
 
 import Anthropic from "npm:@anthropic-ai/sdk@1.24.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { pick, type ClaudeClient } from "../_shared/models.ts";
+import { BASES, pick, type ClaudeClient, type Service } from "../_shared/models.ts";
+import { draw, markOf, shapeOf } from "../_shared/pictures.ts";
 import { advance, OpenAIError, type Engine } from "./engine.ts";
 import { splitRequest } from "./app.ts";
 import type { Agent, Run } from "./prompt.ts";
@@ -17,12 +18,10 @@ import type { Agent, Run } from "./prompt.ts";
 const url = Deno.env.get("SUPABASE_URL")!;
 const secretKey = readKey("SUPABASE_SECRET_KEYS") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const admin = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } });
-const openAIKey = Deno.env.get("OPENAI_API_KEY") ?? "";
-const claudeKey = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
-/// Without a choice, or when the picked one has no key.
+const keys: Record<Service, string> = { meta: Deno.env.get("META_API_KEY") ?? "", openai: Deno.env.get("OPENAI_API_KEY") ?? "", claude: Deno.env.get("ANTHROPIC_API_KEY") ?? "" };
+const has = (service: Service) => keys[service] !== "";
+/// For runs begun before there was a choice, and if no model has its key.
 const model = "gpt-6-luna";
-/// The pictures agents make, with the same model the app's chat uses.
-const IMAGE_MODEL = "gpt-image-1";
 
 /// How long one wake works: the platform ends a function after 150 s.
 const WAKE_MS = 115_000;
@@ -53,10 +52,11 @@ function same(a: string, b: string): boolean {
   return diff === 0;
 }
 
-async function openai(method: "GET" | "POST", path: string, body?: unknown): Promise<any> {
-  const response = await fetch(`https://api.openai.com/v1${path}`, {
+/// OpenAI's Responses, and Meta's, which speak the same.
+const responses = (service: "openai" | "meta") => async (method: "GET" | "POST", path: string, body?: unknown): Promise<any> => {
+  const response = await fetch(`${BASES[service]}${path}`, {
     method,
-    headers: { "Authorization": `Bearer ${openAIKey}`, "Content-Type": "application/json" },
+    headers: { "Authorization": `Bearer ${keys[service]}`, "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
     signal: AbortSignal.timeout(40_000),
   });
@@ -71,7 +71,7 @@ async function openai(method: "GET" | "POST", path: string, body?: unknown): Pro
     throw new OpenAIError(json?.error?.message ?? `HTTP ${response.status}`, response.status);
   }
   return json;
-}
+};
 
 async function must<T>(query: PromiseLike<{ data: T; error: any }>): Promise<T> {
   const { data, error } = await query;
@@ -81,7 +81,7 @@ async function must<T>(query: PromiseLike<{ data: T; error: any }>): Promise<T> 
 
 /// Anthropic's errors as the engine reads them: with their status, to know which to try again.
 function anthropic(): ClaudeClient {
-  const client = new Anthropic({ apiKey: claudeKey });
+  const client = new Anthropic({ apiKey: keys.claude });
   return {
     beta: { messages: { stream(body, options) {
       const stream = client.beta.messages.stream(body, options);
@@ -102,13 +102,14 @@ function anthropic(): ClaudeClient {
 
 const env: Engine = {
   model,
-  ...(claudeKey ? { claude: anthropic() } : {}),
+  ...(has("claude") ? { claude: anthropic() } : {}),
+  ...(has("meta") ? { meta: responses("meta") } : {}),
   async modelFor(owner) {
     const { data } = await admin.from("profiles").select("ai_model").eq("id", owner).limit(1);
-    const picked = pick((data as any[] | null)?.[0]?.ai_model, (service) => service === "claude" ? claudeKey !== "" : openAIKey !== "");
+    const picked = pick((data as any[] | null)?.[0]?.ai_model, has);
     return picked ? { service: picked.service, model: picked.model } : { service: "openai", model };
   },
-  openai,
+  openai: responses("openai"),
   now: () => Date.now(),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   rpc: (name, args) => must(admin.rpc(name, args)),
@@ -165,24 +166,14 @@ const env: Engine = {
     });
   },
   async makeImage(owner, prompt, shape) {
-    const size = shape === "portrait" ? "1024x1536" : shape === "landscape" ? "1536x1024" : "1024x1024";
-    const made = await fetch("https://api.openai.com/v1/images/generations", {
-      method: "POST",
-      headers: { "Authorization": `Bearer ${openAIKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: IMAGE_MODEL, prompt, size, n: 1, quality: "medium", output_format: "jpeg" }),
-      signal: AbortSignal.timeout(120_000),
-    });
-    const json: any = await made.json().catch(() => null);
-    if (!made.ok) throw new Error(`The picture couldn't be made: ${json?.error?.message ?? made.status}`);
-    const base64 = json?.data?.[0]?.b64_json;
-    if (typeof base64 !== "string") throw new Error("The picture couldn't be made this time.");
+    const { base64, prompt: drawn } = await draw(prompt, shapeOf(shape), keys, await markOf(owner));
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     const hash = [...digest].map((b) => b.toString(16).padStart(2, "0")).join("");
     const file = `${owner.toLowerCase()}/${hash}`;
     const { error } = await admin.storage.from("user-files").upload(file, bytes, { contentType: "application/octet-stream", upsert: true });
     if (error) throw new Error(`The picture couldn't be kept: ${error.message}`);
-    return { file, prompt: json?.data?.[0]?.revised_prompt ?? prompt };
+    return { file, prompt: drawn };
   },
   agents: {
     async list(owner) {
@@ -242,7 +233,7 @@ const env: Engine = {
 async function work(): Promise<void> {
   const deadline = Date.now() + WAKE_MS;
   await admin.rpc("agents_enqueue_due");
-  if (!openAIKey && !claudeKey) {
+  if (!has("meta") && !has("openai") && !has("claude")) {
     // Nothing can think without the key: the runs say so instead of waiting for ever.
     const runs = await must(admin.rpc("agents_lease", { p_limit: 10, p_seconds: 60 }));
     for (const run of runs as Run[]) {

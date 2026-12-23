@@ -23728,6 +23728,16 @@
           }
         }
       }
+    },
+    "The everyday one: talks, organizes and gets things done.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El de cada día: conversa, organiza y hace las cosas."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

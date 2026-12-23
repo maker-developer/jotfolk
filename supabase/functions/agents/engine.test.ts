@@ -581,3 +581,19 @@ test("nothing is made twice in the same place", async () => {
   const task = await runTool("add_task", { text: "comprar pan", page: ROOT }, agent(), run(), store);
   assert.match(String((task.result as any).error), /already on .Tareas/);
 });
+
+test("with Muse it works the same, through Meta, from beginning to end", async () => {
+  const w = world([
+    [{ type: "function_call", call_id: "c1", name: "finish", arguments: JSON.stringify({ summary: "Hecho." }) }],
+  ]);
+  const meta = w.env.openai;
+  w.env.meta = meta;
+  w.env.openai = async () => { throw new Error("not OpenAI's turn"); };
+  w.env.modelFor = async () => ({ service: "meta", model: "muse-ember-1.1" });
+  const r = run({ request: "Di hecho" });
+  await advance(r, w.env, 1_000_000 + 115_000);
+  assert.equal(w.posts[0].model, "muse-ember-1.1");
+  assert.equal(w.posts[0].background, true);
+  assert.deepEqual((r.state as any).model, { service: "meta", model: "muse-ember-1.1" });
+  assert.equal(w.saves.at(-1).status, "done");
+});

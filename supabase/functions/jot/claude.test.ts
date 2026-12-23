@@ -91,6 +91,6 @@ test("the model picked is used when its key is there; else, the first that can",
   assert.equal(pick("sonnet", () => true)?.model, "claude-sonnet-5-6");
   assert.equal(pick("opus", (s) => s === "openai")?.id, "luna");
   assert.equal(pick(null, (s) => s === "claude")?.id, "haiku");
-  assert.equal(pick("nada", () => true)?.id, "luna");
+  assert.equal(pick("nada", () => true)?.id, "ember");
   assert.equal(pick("luna", () => false), null);
 });

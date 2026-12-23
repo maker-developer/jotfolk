@@ -307,6 +307,8 @@ final class AccountSpaces {
             current = space
             space.sync.start()
             Task { await space.refreshProfile(account) }
+            // What the server can do now: its models, and whether it draws.
+            Task { await AgentModelStore.shared.load() }
         } catch {
             failure = error.localizedDescription
         }

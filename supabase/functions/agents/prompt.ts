@@ -52,7 +52,7 @@ export type RunState = {
   /** The person's pages as they were when the run began, for the agent to know its way. */
   map?: string;
   /** The model this run thinks with, from beginning to end. */
-  model?: { service: "openai" | "claude"; model: string };
+  model?: { service: "meta" | "openai" | "claude"; model: string };
   /** The conversation, when it's kept here (Claude). */
   talk?: Talk;
   /** What the run did and what failed, a line each, and how many things it did in all. */

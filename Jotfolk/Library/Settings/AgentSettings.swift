@@ -15,7 +15,7 @@ final class AgentModelStore {
 
     func load() async {
         if AgentsStore.isSample {
-            models = AgentModels(offered: AgentModel.allCases.map { AgentModels.Offer($0) }, picked: models?.picked ?? .opus)
+            models = AgentModels(offered: AgentModel.allCases.map { AgentModels.Offer($0) }, picked: models?.picked ?? .ember)
             return
         }
         let before = models?.picked
@@ -25,6 +25,7 @@ final class AgentModelStore {
             return
         }
         isUnavailable = false
+        AssistantWeb.draws = read.draws
         // One picked while the server answered stands.
         guard models?.picked == before else { return }
         models = read
@@ -145,6 +146,7 @@ extension AgentModel {
     /// What it's good for, in a line.
     var about: LocalizedStringKey {
         switch self {
+        case .ember: "The everyday one: talks, organizes and gets things done."
         case .luna: "Light and quick, for everyday things."
         case .haiku: "The quickest Claude, for short tasks."
         case .sonnet: "Thinks well and doesn't take long."

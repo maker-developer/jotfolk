@@ -4,18 +4,22 @@ import UniformTypeIdentifiers
 import JotfolkCore
 import JotfolkData
 
-/// The assistant's reach past the notes: searching the web and making pictures. Both go to
-/// OpenAI with the owner's own key, which stays in this device's Keychain, whichever model is
-/// answering the chat. Without a key the tools aren't offered at all. (Once Jotfolk has plans,
-/// these two are Pro.)
+/// The assistant's reach past the notes: searching the web and making pictures. Pictures are drawn
+/// by Jotfolk's server, with the platform's key (supabase/functions/_shared/pictures.ts). The search
+/// still goes to OpenAI with the owner's own key, in this device's Keychain: without it, it isn't
+/// offered. (Once Jotfolk has plans, these two are Pro.)
 nonisolated enum AssistantWeb {
     static var isAvailable: Bool { KeychainStore.openAIKey() != nil }
 
+    /// Whether the server draws, as it last said (`AgentModelStore.load`).
+    static var draws: Bool {
+        get { UserDefaults.standard.bool(forKey: "jotfolk.assistant.draws") }
+        set { UserDefaults.standard.set(newValue, forKey: "jotfolk.assistant.draws") }
+    }
+
     static let responsesURL = URL(string: "https://api.openai.com/v1/responses")!
-    static let imagesURL = URL(string: "https://api.openai.com/v1/images/generations")!
-    /// The models that last worked, so the next call goes straight to them.
+    /// The model that last worked, so the next call goes straight to it.
     static let searchModelKey = "jotfolk.assistant.searchModel.v1"
-    static let imageModelKey = "jotfolk.assistant.imageModel.v1"
 
     // MARK: - Searching
 
@@ -124,15 +128,6 @@ nonisolated enum AssistantWeb {
     enum Shape: String {
         case square, portrait, landscape
 
-        func size(for model: String) -> String {
-            let isDallE = model.lowercased().hasPrefix("dall-e")
-            switch self {
-            case .square: return "1024x1024"
-            case .portrait: return isDallE ? "1024x1792" : "1024x1536"
-            case .landscape: return isDallE ? "1792x1024" : "1536x1024"
-            }
-        }
-
         /// Width over height, for the card that waits in the picture's place.
         var aspect: Double {
             switch self {
@@ -143,84 +138,36 @@ nonisolated enum AssistantWeb {
         }
     }
 
-    /// Makes a picture with the best image model the key has, keeps it on the device and says
-    /// how to refer to it. `id` is the picture's id, given ahead so its waiting card can show.
+    /// Has the server make a picture, keeps it on the device and says how to refer to it. `id` is the
+    /// picture's id, given ahead so its waiting card can show.
     static func createImage(prompt: String, shape: Shape, id: UUID = UUID()) async -> Picture {
         let prompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty else { return Picture(response: ["error": "The picture needs a description."]) }
-        guard let key = KeychainStore.openAIKey() else {
-            return Picture(response: ["error": "Pictures need the owner's OpenAI key: tell the person to add it in the model menu."])
+        let json: JSONValue?, status: Int
+        do {
+            let request = AgentModels.draw(prompt, shape: shape.rawValue, .jotfolk, accessToken: try await CloudAccount.shared.accessToken())
+            let (data, response) = try await URLSession.shared.data(for: request)
+            json = try? JSONValue(data: data)
+            status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        } catch is CancellationError {
+            return Picture(response: ["error": "The person stopped this."])
+        } catch {
+            return Picture(response: ["error": "There's no connection to make the picture. Say so in a line."])
         }
-        var lastError = "No image model of this OpenAI key could make the picture."
-        for model in await imageCandidates(key: key).prefix(3) {
-            var body: [String: JSONValue] = [
-                "model": .string(model),
-                "prompt": .string(prompt),
-                "size": .string(shape.size(for: model)),
-                "n": 1,
-            ]
-            if model.lowercased().hasPrefix("dall-e") {
-                body["response_format"] = "b64_json"
-            } else {
-                body["quality"] = "medium"
-            }
-            switch await post(.object(body), to: imagesURL, key: key, timeout: 240) {
-            case .success(let json):
-                guard let first = json["data"]?.arrayValue?.first,
-                      let raw = await pictureData(first) else {
-                    lastError = "OpenAI answered without a picture."
-                    continue
-                }
-                let image = GeneratedImage(id: id, prompt: prompt, model: model)
-                do {
-                    try GeneratedImageStore.save(jpeg(raw) ?? raw, id: image.id)
-                } catch {
-                    return Picture(response: ["error": "The picture was made but couldn't be kept on the device."])
-                }
-                UserDefaults.standard.set(model, forKey: imageModelKey)
-                return Picture(response: [
-                    "image_id": .string(image.id.uuidString),
-                    "shown": "The picture shows in the chat under your answer, with buttons to add it to a page, use it as a cover or share it. Describe it in a line; don't repeat the prompt.",
-                    "model": .string(model),
-                ], image: image)
-            case .failure(let failure):
-                lastError = failure.message
-                if failure.isAuthOrQuota { return Picture(response: ["error": .string("OpenAI: " + failure.message)]) }
-                // A refused prompt is the prompt, not the model: say so instead of trying the next.
-                if failure.message.lowercased().contains("safety") || failure.message.lowercased().contains("policy") {
-                    return Picture(response: ["error": .string("OpenAI refused this picture: " + failure.message)])
-                }
-            }
+        guard status == 200, let raw = json?["image"]?.stringValue.flatMap({ Data(base64Encoded: $0) }), let made = jpeg(raw) else {
+            return Picture(response: ["error": .string(json?["error"]?["status"]?.stringValue == "PICTURE_REFUSED"
+                ? "The service won't draw that: say so in a line, and offer another way of asking for it." : "The picture couldn't be made this time. Say so in a line; don't try more than once more.")])
         }
-        return Picture(response: ["error": .string("OpenAI: " + lastError)])
-    }
-
-    /// The image models to try: the one that worked last, then the key's newest "gpt-image"
-    /// models (the full ones before the minis), then DALL·E 3.
-    static func imageCandidates(key: String) async -> [String] {
-        var list: [String] = []
-        if let saved = UserDefaults.standard.string(forKey: imageModelKey) { list.append(saved) }
-        var request = URLRequest(url: OpenAICatalog.listAddress, timeoutInterval: 20)
-        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-        if let fetched = try? await URLSession.shared.data(for: request), let json = try? JSONValue(data: fetched.0) {
-            let ids = (json["data"]?.arrayValue ?? []).compactMap { $0["id"]?.stringValue }
-            let images = ids.filter { $0.lowercased().hasPrefix("gpt-image") }
-                .sorted { $0.localizedStandardCompare($1) == .orderedDescending }
-            list += images.filter { !$0.lowercased().contains("mini") }
-            list += images.filter { $0.lowercased().contains("mini") }
-            if ids.contains("dall-e-3") { list.append("dall-e-3") }
+        let image = GeneratedImage(id: id, prompt: prompt, model: json?["model"]?.stringValue ?? "")
+        do {
+            try GeneratedImageStore.save(made, id: image.id)
+        } catch {
+            return Picture(response: ["error": "The picture was made but couldn't be kept on the device."])
         }
-        if list.isEmpty { list = ["gpt-image-1"] }
-        var seen = Set<String>()
-        return list.filter { seen.insert($0).inserted }
-    }
-
-    private static func pictureData(_ item: JSONValue) async -> Data? {
-        if let base64 = item["b64_json"]?.stringValue { return Data(base64Encoded: base64) }
-        if let link = item["url"]?.stringValue, let url = URL(string: link) {
-            return try? await URLSession.shared.data(from: url).0
-        }
-        return nil
+        return Picture(response: [
+            "image_id": .string(image.id.uuidString),
+            "shown": "The picture shows in the chat under your answer, with buttons to add it to a page, use it as a cover or share it. Describe it in a line; don't repeat the prompt.",
+        ], image: image)
     }
 
     /// The picture as a JPEG at high quality: a third of the PNG's size, for the device and for

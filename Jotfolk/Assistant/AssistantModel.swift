@@ -2021,8 +2021,8 @@ final class AssistantModel {
     /// Every tool, with web search and pictures only when this device can answer them.
     private static var offeredDeclarations: JSONValue {
         guard case .array(let base) = AssistantTools.declarations else { return AssistantTools.declarations }
-        // Links need only the network; the web search and pictures need the owner's key.
-        return .array(base + AssistantTools.linkDeclarations + (AssistantWeb.isAvailable ? AssistantTools.webAndImageDeclarations : [])
+        // Links need only the network; the search needs the owner's key, and pictures the server's.
+        return .array(base + AssistantTools.linkDeclarations + (AssistantWeb.isAvailable ? AssistantTools.searchDeclarations : []) + (AssistantWeb.draws ? AssistantTools.imageDeclarations : [])
                       + AgentChatTools.declarations + JotAppTools.declarations + BrowserTools.declarations + [WebCardTools.declaration, JotHelpers.declaration])
     }
 

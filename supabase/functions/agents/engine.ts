@@ -31,9 +31,11 @@ export interface Engine extends Store {
   sleep(ms: number): Promise<void>;
   model: string;
   /** The model the person picked for their agents; without it, `model`. */
-  modelFor?(owner: string): Promise<{ service: "openai" | "claude"; model: string }>;
+  modelFor?(owner: string): Promise<{ service: "meta" | "openai" | "claude"; model: string }>;
   /** Anthropic's client, when the server has its key. */
   claude?: ClaudeClient;
+  /** Meta's, with OpenAI's same Responses. */
+  meta?(method: "GET" | "POST", path: string, body?: unknown): Promise<any>;
 }
 
 class Stop extends Error {}
@@ -60,8 +62,9 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
   state.model ??= state.response_id || !env.modelFor ? { service: "openai", model: env.model } : await env.modelFor(agent.owner_id);
   const thinker = state.model;
   const isClaude = thinker.service === "claude" && env.claude !== undefined;
-  const service = isClaude ? "Claude" : "OpenAI";
-  const ask = isClaude ? claude(env.claude!, () => state, { now: () => env.now(), deadline }) : env.openai;
+  const isMeta = thinker.service === "meta" && env.meta !== undefined;
+  const service = isClaude ? "Claude" : isMeta ? "Meta" : "OpenAI";
+  const ask = isClaude ? claude(env.claude!, () => state, { now: () => env.now(), deadline }) : isMeta ? env.meta! : env.openai;
   const tools = inApp ? [...withoutTwins(declarations(agent)), ...appTools(agent)] : declarations(agent);
 
   const save = async (patch: Partial<Run> & Record<string, unknown> = {}) => {

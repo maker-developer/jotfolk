@@ -63,8 +63,8 @@ extension AssistantTools {
     /// Makes a picture. The app answers it, not `run`.
     public static let createImageTool = "create_image"
 
-    /// The two tools that reach past the notes, offered only when the device can answer them.
-    nonisolated public static let webAndImageDeclarations: [JSONValue] = [
+    /// Offered only when the device can search.
+    nonisolated public static let searchDeclarations: [JSONValue] = [
         [
             "name": "search_web",
             "description": "Searches the web now and answers with what current pages say, with their links. Use it for anything recent, changing or outside the person's notes: news, prices, schedules, versions, facts to check, sources to cite. Ask one precise question per call, in the person's language; make a second call only for a different question. Cite the sites you use by name in your answer; the links show under it.",
@@ -76,6 +76,10 @@ extension AssistantTools {
                 "required": ["query"],
             ],
         ],
+    ]
+
+    /// Offered when the server can draw.
+    nonisolated public static let imageDeclarations: [JSONValue] = [
         [
             "name": "create_image",
             "description": "Makes a picture from a description and shows it in the chat, where the person can add it to a page, use it as a page's cover or share it. Use it when the person asks for an image, an illustration, a cover, an icon idea or a diagram-like drawing. Describe it fully in English: subject, style, colors, composition, and any text it must show, word for word. One picture per call; it takes up to a minute.",
