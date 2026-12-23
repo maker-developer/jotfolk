@@ -149,7 +149,7 @@ final class DocxReader {
                 if Docx.gallery(node) == "table of contents" { contents(content, depth) } else { walk(content, depth + 1) }
             case "ins", "moveTo", "smartTag", "customXml", "sdtContent": walk(node.children, depth + 1)
             case "AlternateContent": walk(chosen(node), depth + 1)
-            case "oMathPara", "oMath": formulas(node).forEach { items.append(.equation($0, nil)) }
+            case "oMathPara", "oMath": formulas(node).forEach { put(.equation($0, nil)) }
             case "sectPr": endSection(node)
             default: break
             }
@@ -177,7 +177,7 @@ final class DocxReader {
     private func contents(_ nodes: [Node], _ depth: Int) {
         let titles = nodes.prefix { $0.name == "p" && styles.name($0.child("pPr", "pStyle")?.w()) == "tocheading" }
         walk(Array(titles), depth + 1)
-        items.append(.contents)
+        put(.contents)
     }
 
     // MARK: - Paragraphs
@@ -285,7 +285,7 @@ final class DocxReader {
                 if isBlank, !text.allSatisfy(\.isWhitespace) { isBlank = false }
                 isEnded = text.hasSuffix("\n")
             case .check(let isOn):
-                words.append((isOn ? "\u{E001}" : "\u{E000}", DocxRun()))
+                words.append((isOn ? "\u{10F0F1}" : "\u{10F0F0}", DocxRun()))
                 isBlank = false; isEnded = false
             case .pageBreak:
                 flush()
@@ -357,13 +357,13 @@ final class DocxReader {
 
     private func fill(_ draft: inout Draft, _ words: [(String, DocxRun)], isStart: Bool) {
         var words = words
-        // While it's not known if a box is the paragraph's own, it's a sign of ours.
-        func isMark(_ character: Character) -> Bool? { character == "\u{E001}" || character == "\u{E002}" ? true : character == "\u{E000}" ? false : nil }
+        // While it's not known if a box is the paragraph's own, it's a sign no text has.
+        func isMark(_ character: Character) -> Bool? { character == "\u{10F0F1}" || character == "\u{10F0F2}" ? true : character == "\u{10F0F0}" ? false : nil }
         var whole = words.map(\.0).joined()
         if !isOurs {
             // Boxes drawn as letters count too.
             for (index, word) in words.enumerated() where word.0.contains(where: { "☐☑☒".contains($0) }) {
-                words[index].0 = word.0.replacingOccurrences(of: "☐", with: "\u{E000}").replacingOccurrences(of: "☑", with: "\u{E001}").replacingOccurrences(of: "☒", with: "\u{E002}")
+                words[index].0 = word.0.replacingOccurrences(of: "☐", with: "\u{10F0F0}").replacingOccurrences(of: "☑", with: "\u{10F0F1}").replacingOccurrences(of: "☒", with: "\u{10F0F2}")
             }
             whole = words.map(\.0).joined()
         }
@@ -398,7 +398,7 @@ final class DocxReader {
                 words[index].0 = String(rest)
             }
         } else if boxes > 0 {
-            for index in words.indices { words[index].0 = words[index].0.replacingOccurrences(of: "\u{E000}", with: "☐").replacingOccurrences(of: "\u{E001}", with: "☑").replacingOccurrences(of: "\u{E002}", with: "☒") }
+            for index in words.indices { words[index].0 = words[index].0.replacingOccurrences(of: "\u{10F0F0}", with: "☐").replacingOccurrences(of: "\u{10F0F1}", with: "☑").replacingOccurrences(of: "\u{10F0F2}", with: "☒") }
         }
         draft.text = words.map(\.0).joined()
         draft.runs = words.compactMap { $0.0.isEmpty ? nil : ($0.0.utf16.count, $0.1) }
@@ -544,7 +544,7 @@ final class DocxReader {
             // One inside another field's hidden part isn't shown.
             if hiding == 1 { hiding = 0; pieces.append(.contents); hiding = 1 }
         } else if isInEdge, ["PAGE", "NUMPAGES", "SECTIONPAGES"].contains(kind) {
-            if hiding == 1 { hiding = 0; say(kind == "PAGE" ? "\u{E010}" : "\u{E011}", DocxRun()); hiding = 1 }
+            if hiding == 1 { hiding = 0; say(kind == "PAGE" ? "\u{10F0F3}" : "\u{10F0F4}", DocxRun()); hiding = 1 }
         } else {
             fields[last].isHiding = false
             hiding -= 1
@@ -564,7 +564,7 @@ final class DocxReader {
             let face = field.code.split(separator: "\"").dropFirst().first.map(String.init)
             if let code = words[1].lowercased().hasPrefix("0x") ? UInt32(words[1].dropFirst(2), radix: 16) : UInt32(words[1]) { say(face.flatMap { Docx.isForSymbols($0) ? Docx.symbol(code, face: $0) : nil } ?? UnicodeScalar(code).map { String($0) } ?? "", look) }
         case "TOC" where !field.isResult && hiding == 0: pieces.append(.contents)
-        case "PAGE" where !field.isResult && isInEdge: say("\u{E010}", DocxRun())
+        case "PAGE" where !field.isResult && isInEdge: say("\u{10F0F3}", DocxRun())
         default: break
         }
     }
@@ -885,7 +885,7 @@ final class DocxReader {
         var lines: [String] = [], number: PaperAlign?
         func read(_ text: String, _ align: PaperAlign?) {
             var text = text
-            if let place = text.firstIndex(of: "\u{E010}") {
+            if let place = text.firstIndex(of: "\u{10F0F3}") {
                 // Word's headers have a stop in the middle and another on the right.
                 let tabs = text[..<place].count { $0 == "\t" }
                 number = number ?? (tabs > 1 || align == .right ? .right : tabs == 1 || align == .center ? .center : .left)
@@ -893,8 +893,8 @@ final class DocxReader {
             }
             if !isOurs {
                 // "Page 3 of 10" is the number too.
-                let pattern = #"(?i)(\b(page|p[aá]gina|p[aá]g\.?|p\.|seite|sayfa|strana|стр\.?|страница)\s*)?\x{E010}(\s*(of|de|von|di|sur|из|/|\|)\s*\x{E011})?"#
-                text = text.replacingOccurrences(of: pattern, with: "", options: .regularExpression).filter { $0 != "\u{E010}" && $0 != "\u{E011}" }
+                let pattern = #"(?i)(\b(page|p[aá]gina|p[aá]g\.?|p\.|seite|sayfa|strana|стр\.?|страница)\s*)?\x{10F0F3}(\s*(of|de|von|di|sur|из|/|\|)\s*\x{10F0F4})?"#
+                text = text.replacingOccurrences(of: pattern, with: "", options: .regularExpression).filter { $0 != "\u{10F0F3}" && $0 != "\u{10F0F4}" }
                 let edges = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "|·-–—"))
                 text = text.split(separator: "\t").map { $0.trimmingCharacters(in: edges) }.filter { !$0.isEmpty }.joined(separator: " · ")
             }
@@ -987,7 +987,7 @@ final class DocxReader {
         var best: (Double, PaperSetup)?
         for look in PaperLook.allCases {
             let own = look.style(.body)
-            for face in Set([nil, body.face]) {
+            for face in [nil, body.face] as [PaperFace?] {
                 var made = setup
                 made.look = look
                 made.face = face
