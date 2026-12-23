@@ -121,7 +121,7 @@ struct PptxTests {
             },
             item(.text, 60, 320, 400, 80) { $0.paragraphs = [SlideParagraph("Girado y medio transparente")]; $0.angle = -0.14; $0.opacity = 0.6; $0.align = .justify; $0.size = 40 },
         ]
-        pages.append(Presentation.Page(Slide(layout: .blank, items: words, notes: "Decir esto\n\ny esto <otro> & más")))
+        pages.append(Presentation.Page(Slide(layout: .blank, items: words, notes: "Decir esto\n\ny esto <otro> & más\n")))
 
         let photos = [
             item(.picture, 40, 40, 200, 200) { $0.picture = "a" },
@@ -134,6 +134,7 @@ struct PptxTests {
         let more = [
             item(.table, 40, 40, 420, 200) { $0.table = TableContent(rows: [["a", "b"], ["1\n2", "x"]], hasHeaderRow: false, hasHeaderColumn: true); $0.size = 20; $0.paint = .theme(.second); $0.fill = .theme(.surface); $0.align = .center },
             item(.chart, 500, 40, 420, 220) { $0.chart = chart(.donut); $0.size = 12 },
+            item(.chart, 500, 40, 420, 220) { $0.chart = chart(.pie, series: 2); $0.paint = .theme(.ink) },
             item(.table, 40, 300, 420, 60) { $0.table = table; $0.face = .georgia },
             item(.chart, 500, 280, 420, 220) { $0.chart = chart(.area, series: 2) },
         ]
@@ -408,10 +409,10 @@ struct PptxStructureTests {
         let deck = PptxTests.things(DeckSetup()), zip = try ZipReader(data: deck.pptx())
         let books = zip.files.filter { $0.path.hasSuffix(".xlsx") }
         #expect(books.count == deck.pages.flatMap(\.slide.items).filter { $0.chart != nil }.count)
-        let bars = try #require(books.first { $0.path.hasSuffix("Sheet4.xlsx") })
+        let bars = try #require(books.first { $0.path.hasSuffix("Sheet5.xlsx") })
         let book = try Workbook(xlsx: zip.contents(of: bars, inflate: PptxTests.inflate), inflate: PptxTests.inflate), sheet = book.sheets[0]
         #expect(sheet.name == "Sheet1" && sheet.cells["B1"]?.input == "Este año" && sheet.cells["A3"]?.input == "2024" && sheet.cells["B3"]?.input == "18.5" && sheet.cells["B4"] == nil && sheet.cells["D5"]?.input == "25")
-        let chart = try String(decoding: zip.contents(of: #require(zip.files.first { $0.path == "ppt/charts/chart4.xml" }), inflate: PptxTests.inflate), as: UTF8.self)
+        let chart = try String(decoding: zip.contents(of: #require(zip.files.first { $0.path == "ppt/charts/chart5.xml" }), inflate: PptxTests.inflate), as: UTF8.self)
         #expect(chart.contains("<c:f>Sheet1!$A$2:$A$5</c:f>") && chart.contains("<c:f>Sheet1!$D$1</c:f>") && chart.contains("<c:f>Sheet1!$C$2:$C$5</c:f>") && chart.contains("2025 &lt;T1&gt;"))
     }
 
@@ -429,6 +430,20 @@ struct PptxStructureTests {
         moved.pages[0].slide.items[0].size = 20
         let other = try part(moved, "ppt/slides/slide1.xml")
         #expect(other.contains("<a:off x=\"127000\" y=\"254000\"/><a:ext cx=\"3810000\" cy=\"508000\"/>") && other.contains("sz=\"2000\"") && other.components(separatedBy: "<p:spPr/>").count == 2)
+    }
+
+    /// Numbers as wild as a model could hold: what's written is still what PowerPoint takes.
+    @Test func numbersStayWithinWhatTheFileCanSay() throws {
+        let wild = [
+            PptxTests.item(.text, 1e9, -1e9, -5, 1e12) { $0.size = 0; $0.paragraphs = [SlideParagraph("a", level: 9, marker: .bullet)]; $0.angle = 1e6; $0.opacity = 7 },
+            PptxTests.item(.shape, .nan, 0, .infinity, 10) { $0.size = 1e6; $0.corner = 1e9; $0.stroke = .theme(.ink); $0.strokeWidth = 1e7; $0.paragraphs = [SlideParagraph("b", marker: .number)]; $0.opacity = -1; $0.fill = .theme(.accent) },
+            PptxTests.item(.line, 0, 0, 0, 0) { $0.strokeWidth = -3; $0.angle = .nan }, PptxTests.item(.table, 0, 0, -10, 0) { $0.table = TableContent(rows: [["a", "b"]]) }, PptxTests.item(.chart, 0, 0, 0, 0) { $0.chart = SlideChart(kind: .bars, labels: ["a"], series: [.init(name: "", values: [.infinity, 1, 2])]) },
+        ]
+        let deck = Presentation(pages: [.init(Slide(layout: .blank, items: wild))]), xml = try part(deck, "ppt/slides/slide1.xml")
+        func all(_ name: String) -> [Int] { xml.components(separatedBy: " \(name)=\"").dropFirst().compactMap { Int($0.prefix { $0 != "\"" }) } }
+        #expect(all("sz").allSatisfy { (100...400_000).contains($0) } && all("cx").allSatisfy { $0 >= 0 && $0 < Int32.max } && all("x").allSatisfy { abs($0) < Int32.max } && all("rot").allSatisfy { (0..<21_600_000).contains($0) } && all("marL").allSatisfy { (0...51_206_400).contains($0) } && all("val").allSatisfy { (0...400_000).contains($0) })
+        #expect(!xml.contains("nan") && !xml.contains("inf"))
+        #expect(try Presentation(pptx: deck.pptx(), inflate: PptxTests.inflate).pages[0].slide.items.count == 5)
     }
 
     @Test func whatDoesNotFitGoesSmallerFromTheStart() throws {

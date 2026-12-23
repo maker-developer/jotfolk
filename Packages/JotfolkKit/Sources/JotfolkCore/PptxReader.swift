@@ -252,16 +252,19 @@ final class PptxReader {
     }
 
     /// A shape's words, bare: a line per paragraph.
-    func words(_ node: XMLNodes.Node) -> String {
+    private func lines(_ node: XMLNodes.Node) -> String {
         (node.child("txBody")?.children ?? []).filter { $0.name == "p" }.map { line in
             line.children.map { $0.name == "br" ? "\n" : $0.child("t")?.text ?? "" }.joined()
-        }.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        }.joined(separator: "\n")
     }
+
+    private func words(_ node: XMLNodes.Node) -> String { lines(node).trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// What to say about a slide, from its page of notes.
     func notes(_ page: Page) -> String {
         guard let path = page.part.relations.values.first(where: { $0.type == "notesSlide" })?.target, let root = parts.xml(path)?.root else { return "" }
-        return (root.child("cSld", "spTree")?.all("sp") ?? []).filter { $0.place?.type == "body" }.map(words).filter { !$0.isEmpty }.joined(separator: "\n")
+        // Ours are as they were written, with their empty lines.
+        return (root.child("cSld", "spTree")?.all("sp") ?? []).filter { $0.place?.type == "body" }.map(page.layout?.own == nil ? words : lines).filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     /// A photo's bytes and the name it has here; `nil` when it's drawn in a way that can't be shown (EMF, WMF).

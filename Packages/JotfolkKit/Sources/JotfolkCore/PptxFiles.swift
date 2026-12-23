@@ -37,6 +37,13 @@ enum Pptx {
     /// Hundredths of a point, for sizes and spaces.
     static func hundredths(_ points: Double) -> Int { points.isFinite ? Int((min(max(points, -4000), 4000) * 100).rounded()) : 0 }
 
+    /// A size of type: PowerPoint takes from 1 point to 4,000.
+    static func size(_ points: Double) -> Int { min(max(hundredths(points), 100), 400_000) }
+
+    /// How far in a paragraph goes, and how thick a line is: no more than the file can say.
+    static func inset(_ points: Double) -> Int { min(max(emu(points), -51_206_400), 51_206_400) }
+    static func thickness(_ points: Double) -> Int { min(max(emu(points), 0), 20_116_800) }
+
     /// Text in an attribute: a new line has to be spelled out, or it reads as a space.
     static func attribute(_ text: String) -> String { OfficeXML.escaped(text).replacingOccurrences(of: "\n", with: "&#10;").replacingOccurrences(of: "\t", with: "&#9;") }
 

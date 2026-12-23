@@ -102,7 +102,9 @@ extension PptxWriter {
 
     /// An item as PowerPoint has it, and whether there's something to see; `nil` when there's nothing to write.
     private func write(_ item: SlideItem, id: Int, name: String, place: Pptx.Place?, _ page: Presentation.Page, _ words: PptxWords, _ relations: inout Relations) -> (xml: String, isSeen: Bool)? {
-        let layout = page.slide.layout, rect = setup.frame(of: item, in: layout)
+        let layout = page.slide.layout
+        var rect = setup.frame(of: item, in: layout)
+        rect.width = max(0, rect.width); rect.height = max(0, rect.height)
         let mark = "<p:nvPr>\(place.map(Self.mark) ?? "")</p:nvPr>".replacingOccurrences(of: "<p:nvPr></p:nvPr>", with: "<p:nvPr/>")
         // In its place, a shape says nothing of where it is; and so it follows its layout.
         let spot = place != nil && item.frame == nil && item.angle == 0 ? "" : Self.frame(rect, angle: item.angle)
@@ -124,7 +126,7 @@ extension PptxWriter {
             return ("<p:sp><p:nvSpPr>\(head())\(props)\(mark)</p:nvSpPr>\(self.props(spot + paint))\(words.body(item, in: layout, isPlaced: place != nil))</p:sp>", !isText || !item.isEmpty || !paint.isEmpty && item.fill != nil)
         case .line:
             let width = item.strokeWidth == 0 ? 3 : max(0.5, item.strokeWidth)
-            let line = "<a:ln w=\"\(Pptx.emu(width))\" cap=\"\(item.isDashed || item.hasHead ? "flat" : "rnd")\">\(words.fill(item.stroke ?? .theme(.ink), alpha: item.opacity))<a:prstDash val=\"\(item.isDashed ? "dash" : "solid")\"/><a:round/>\(item.hasHead ? "<a:tailEnd type=\"triangle\"/>" : "")</a:ln>"
+            let line = "<a:ln w=\"\(Pptx.thickness(width))\" cap=\"\(item.isDashed || item.hasHead ? "flat" : "rnd")\">\(words.fill(item.stroke ?? .theme(.ink), alpha: item.opacity))<a:prstDash val=\"\(item.isDashed ? "dash" : "solid")\"/><a:round/>\(item.hasHead ? "<a:tailEnd type=\"triangle\"/>" : "")</a:ln>"
             return ("<p:cxnSp><p:nvCxnSpPr>\(head())<p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr>\(Self.frame(rect, angle: item.angle, flipV: item.isRising))<a:prstGeom prst=\"\(item.hasHead ? "straightConnector1" : "line")\"><a:avLst/></a:prstGeom>\(line)</p:spPr></p:cxnSp>", true)
         case .picture:
             guard let key = item.picture, let data = page.pictures[key], !data.isEmpty else { return empty() }
@@ -166,7 +168,7 @@ extension PptxWriter {
 
     private func stroke(_ item: SlideItem, _ words: PptxWords) -> String {
         guard let stroke = item.stroke, item.strokeWidth > 0 else { return "<a:ln><a:noFill/></a:ln>" }
-        return "<a:ln w=\"\(Pptx.emu(item.strokeWidth))\">\(words.fill(stroke, alpha: item.opacity))<a:prstDash val=\"\(item.isDashed ? "dash" : "solid")\"/><a:round/></a:ln>"
+        return "<a:ln w=\"\(Pptx.thickness(item.strokeWidth))\">\(words.fill(stroke, alpha: item.opacity))<a:prstDash val=\"\(item.isDashed ? "dash" : "solid")\"/><a:round/></a:ln>"
     }
 
     private func geometry(_ item: SlideItem, _ rect: BoardRect) -> String {

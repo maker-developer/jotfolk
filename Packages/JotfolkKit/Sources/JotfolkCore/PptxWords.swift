@@ -90,14 +90,14 @@ struct PptxWords {
     /// All that a level of a list says of its words.
     func level(_ style: SlideTextStyle, _ depth: Int, marker: SlideParagraph.Marker = .none, isHead: Bool = false, number: Int? = nil) -> String {
         let tag = "a:lvl\(number ?? depth + 1)pPr", unit = style.size * Pptx.step
-        let left = Pptx.emu(unit * Double(depth + (marker == .none ? 0 : 1)))
+        let left = Pptx.inset(unit * Double(depth + (marker == .none ? 0 : 1)))
         var spaces = "<a:lnSpc><a:spcPct val=\"\(Int((style.line * 100_000).rounded()))\"/></a:lnSpc><a:spcBef><a:spcPts val=\"0\"/></a:spcBef>"
         spaces += "<a:spcAft><a:spcPts val=\"\(Pptx.hundredths(style.after * (depth == 0 ? 1 : 0.7)))\"/></a:spcAft>"
         let theme = isHead ? (style.face == setup.theme.headFace ? "mj" : nil) : (style.face == setup.theme.bodyFace ? "mn" : nil)
         let latin = theme.map { "<a:latin typeface=\"+\($0)-lt\"/><a:ea typeface=\"+\($0)-ea\"/><a:cs typeface=\"+\($0)-cs\"/>" } ?? "<a:latin typeface=\"\(style.face.name)\"/>"
-        return "<\(tag) marL=\"\(left)\" indent=\"\(marker == .none ? 0 : -Pptx.emu(unit))\" algn=\"\(Self.name(style.align))\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\">"
+        return "<\(tag) marL=\"\(left)\" indent=\"\(marker == .none ? 0 : -Pptx.inset(unit))\" algn=\"\(Self.name(style.align))\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\">"
             + spaces + bullet(marker, depth, style)
-            + "<a:defRPr sz=\"\(Pptx.hundredths(style.size * Pptx.shrink(depth)))\" b=\"\(style.isBold ? 1 : 0)\" i=\"\(style.isItalic ? 1 : 0)\" kern=\"1200\"\(style.tracking == 0 ? "" : " spc=\"\(Pptx.hundredths(style.tracking))\"")>\(fill(style.paint, alpha: alpha))\(latin)</a:defRPr></\(tag)>"
+            + "<a:defRPr sz=\"\(Pptx.size(style.size * Pptx.shrink(depth)))\" b=\"\(style.isBold ? 1 : 0)\" i=\"\(style.isItalic ? 1 : 0)\" kern=\"1200\"\(style.tracking == 0 ? "" : " spc=\"\(Pptx.hundredths(style.tracking))\"")>\(fill(style.paint, alpha: alpha))\(latin)</a:defRPr></\(tag)>"
     }
 
     /// A paragraph's mark. They're in the accent, except beside words that have a color of their own.
@@ -128,9 +128,9 @@ struct PptxWords {
             if item.size != nil || item.face != nil || item.isBold != nil || item.paint != nil || item.align != nil {
                 let isList = SlideItem.marker(item.role) == .bullet, unit = style.size * Pptx.step
                 levels = "<a:lstStyle>" + (0..<(isList ? 5 : 1)).map { depth in
-                    let place = item.size == nil || !isList ? "" : " marL=\"\(Pptx.emu(unit * Double(depth + 1)))\" indent=\"\(-Pptx.emu(unit))\""
+                    let place = item.size == nil || !isList ? "" : " marL=\"\(Pptx.inset(unit * Double(depth + 1)))\" indent=\"\(-Pptx.inset(unit))\""
                     let tint = item.paint == nil || !isList ? "" : style.paint == .theme(.ink) ? "<a:buClr>\(color(.theme(.accent)))</a:buClr>" : "<a:buClrTx/>"
-                    let size = item.size == nil ? "" : " sz=\"\(Pptx.hundredths(style.size * Pptx.shrink(depth)))\"\(style.tracking == 0 ? "" : " spc=\"\(Pptx.hundredths(style.tracking))\"")", bold = item.isBold.map { " b=\"\($0 ? 1 : 0)\"" } ?? ""
+                    let size = item.size == nil ? "" : " sz=\"\(Pptx.size(style.size * Pptx.shrink(depth)))\"\(style.tracking == 0 ? "" : " spc=\"\(Pptx.hundredths(style.tracking))\"")", bold = item.isBold.map { " b=\"\($0 ? 1 : 0)\"" } ?? ""
                     return "<a:lvl\(depth + 1)pPr\(place)\(item.align.map { " algn=\"\(Self.name($0))\"" } ?? "")>\(tint)<a:defRPr\(size)\(bold)>\(item.paint.map { fill($0, alpha: alpha) } ?? "")\(item.face.map(Self.latin) ?? "")</a:defRPr></a:lvl\(depth + 1)pPr>"
                 }.joined() + "</a:lstStyle>"
             }
@@ -150,7 +150,7 @@ struct PptxWords {
         let level = min(max(paragraph.level, 0), 4), unit = style.size * Pptx.step
         var marks = level == 0 ? "" : " lvl=\"\(level)\"", mark = ""
         if paragraph.marker != usual {
-            marks = " marL=\"\(Pptx.emu(unit * Double(level + (paragraph.marker == .none ? 0 : 1))))\"" + marks + " indent=\"\(paragraph.marker == .none ? 0 : -Pptx.emu(unit))\""
+            marks = " marL=\"\(Pptx.inset(unit * Double(level + (paragraph.marker == .none ? 0 : 1))))\"" + marks + " indent=\"\(paragraph.marker == .none ? 0 : -Pptx.inset(unit))\""
             mark = bullet(paragraph.marker, level, style)
         }
         if let align = isPlaced ? item.align : style.align == .left ? nil : style.align { marks += " algn=\"\(Self.name(align))\"" }
@@ -171,7 +171,7 @@ struct PptxWords {
     /// What a run says over its paragraph.
     private func run(_ marks: TextMarks, _ item: SlideItem, _ style: SlideTextStyle, _ level: Int, isPlaced: Bool) -> String {
         var look = "", inside = ""
-        if let size = marks.size { look += " sz=\"\(Pptx.hundredths(size))\"" } else if item.size != nil || !isPlaced { look += " sz=\"\(Pptx.hundredths(style.size * Pptx.shrink(level)))\"" }
+        if let size = marks.size { look += " sz=\"\(Pptx.size(size))\"" } else if item.size != nil || !isPlaced { look += " sz=\"\(Pptx.size(style.size * Pptx.shrink(level)))\"" }
         if marks.contains(.bold), !style.isBold { look += " b=\"1\"" } else if item.isBold != nil || !isPlaced { look += " b=\"\(style.isBold ? 1 : 0)\"" }
         // In words that are already slanted, what stands out is upright.
         if marks.contains(.italic) { look += " i=\"\(style.isItalic ? 0 : 1)\"" }
@@ -192,7 +192,7 @@ struct PptxWords {
 
     /// The words of a table's cell, a paragraph per line.
     func cell(_ text: String, _ style: SlideTextStyle) -> String {
-        let look = " sz=\"\(Pptx.hundredths(style.size))\" b=\"\(style.isBold ? 1 : 0)\""
+        let look = " sz=\"\(Pptx.size(style.size))\" b=\"\(style.isBold ? 1 : 0)\""
         let inside = fill(style.paint, alpha: alpha) + (style.face == setup.theme.bodyFace ? "<a:latin typeface=\"+mn-lt\"/>" : Self.latin(style.face))
         return text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
             "<a:p><a:pPr algn=\"\(Self.name(style.align))\"/>" + (line.isEmpty ? "<a:endParaRPr\(look)>\(inside)</a:endParaRPr></a:p>" : "<a:r><a:rPr\(look)>\(inside)</a:rPr><a:t>\(OfficeXML.escaped(String(line)))</a:t></a:r></a:p>")

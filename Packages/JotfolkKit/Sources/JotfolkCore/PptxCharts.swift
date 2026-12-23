@@ -33,14 +33,14 @@ enum PptxCharts {
 
     static func xml(_ chart: SlideChart, _ look: Look, workbook: String) -> String {
         let isRound = chart.kind == .pie || chart.kind == .donut, words = look.words, size = look.style.size
-        let series = isRound ? Array(chart.series.prefix(1)) : chart.series, many = series.count, count = chart.labels.count
+        let series = chart.kind == .donut ? Array(chart.series.prefix(1)) : chart.series, many = isRound ? 1 : series.count, count = chart.labels.count
         func paint(_ index: Int, alpha: Double = 1) -> String {
             // Past the theme's own, the same again, paler.
             words.fill(.theme(Pptx.series[index % Pptx.series.count]), alpha: alpha * words.alpha * (index < Pptx.series.count ? 1 : 0.6))
         }
         func text(_ size: Double, _ paint: SlidePaint, bold: Bool = false) -> String {
             let face = look.style.face == words.setup.theme.bodyFace ? "+mn-lt" : look.style.face.name
-            return "<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz=\"\(Pptx.hundredths(size))\" b=\"\(bold ? 1 : 0)\">\(words.fill(paint, alpha: words.alpha))<a:latin typeface=\"\(face)\"/></a:defRPr></a:pPr><a:endParaRPr/></a:p></c:txPr>"
+            return "<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz=\"\(Pptx.size(size))\" b=\"\(bold ? 1 : 0)\">\(words.fill(paint, alpha: words.alpha))<a:latin typeface=\"\(face)\"/></a:defRPr></a:pPr><a:endParaRPr/></a:p></c:txPr>"
         }
         let none = "<c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>", round = "<a:prstDash val=\"solid\"/><a:round/>"
 
@@ -90,7 +90,8 @@ enum PptxCharts {
         case .pie, .donut:
             // A color for each slice, parted by the slide itself.
             let slices = (0..<count).map { "<c:dPt><c:idx val=\"\($0)\"/><c:bubble3D val=\"0\"/><c:spPr>\(paint($0))<a:ln w=\"25400\"><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill></a:ln></c:spPr></c:dPt>" }.joined()
-            let inside = series.isEmpty ? "" : body(0, "", slices + figures(chart.kind == .pie ? "inEnd" : nil, isShare: true))
+            // A pie shows its first series and keeps the rest; a donut would show them all, one inside another.
+            let inside = series.indices.map { body($0, "", slices + figures(chart.kind == .pie ? "inEnd" : nil, isShare: true)) }.joined()
             plot = chart.kind == .pie ? "<c:pieChart><c:varyColors val=\"1\"/>\(inside)<c:firstSliceAng val=\"0\"/></c:pieChart>" : "<c:doughnutChart><c:varyColors val=\"1\"/>\(inside)<c:firstSliceAng val=\"0\"/><c:holeSize val=\"62\"/></c:doughnutChart>"
         }
         let legend = isRound || many > 1 ? "<c:legend><c:legendPos val=\"\(isRound && !look.isTall ? "r" : isRound ? "b" : "t")\"/><c:overlay val=\"0\"/>\(text(isRound ? size * 1.15 : size, .theme(.ink)))</c:legend>" : ""
@@ -150,7 +151,7 @@ enum PptxCharts {
         return points(node).map { text in
             guard let text else { return "" }
             if isDay, let day = Double(text), abs(day) < 3_000_000 { return SheetDate.iso(Int(day)) }
-            return text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return text
         }
     }
 }
