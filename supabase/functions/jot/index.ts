@@ -27,6 +27,7 @@ import { BASES, counted, MODELS, pick, type Model, type Service } from "../_shar
 import { canDraw, draw, markOf, PICTURE_TOKENS, PictureError, shapeOf } from "../_shared/pictures.ts";
 import { answer, claudeRequest } from "./claude.ts";
 import { breathing, prepare } from "./compatible.ts";
+import { dataURL, placeOf, withPhotos } from "../_shared/photos.ts";
 import { MANUAL } from "../_shared/manual.ts";
 
 const MAX_BODY_BYTES = 2_000_000;
@@ -55,6 +56,27 @@ function readKey(name: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/// Photos looked at a moment ago: a job asks with the same ones at every step.
+const photos = new Map<string, string>();
+
+/// A photo of the person's own files, as the services take it.
+async function photo(user: string, hash: string): Promise<string | null> {
+  const place = placeOf(user, hash);
+  if (!place) return null;
+  const known = photos.get(place);
+  if (known) return known;
+  const { data, error } = await admin.storage.from("user-files").download(place);
+  if (error || !data) {
+    console.error("photo", error?.message);
+    return null;
+  }
+  const url = dataURL(new Uint8Array(await data.arrayBuffer()));
+  if (!url) return null;
+  photos.set(place, url);
+  if (photos.size > 16) photos.delete(photos.keys().next().value!);
+  return url;
 }
 
 function failure(code: number, status: string, message: string): Response {
@@ -201,6 +223,7 @@ Deno.serve(async (req) => {
   if (!body || typeof body !== "object" || !Array.isArray(body.messages)) {
     return failure(400, "INVALID_ARGUMENT", "The request has no messages.");
   }
+  body.messages = await withPhotos(body.messages, (hash) => photo(userId, hash));
 
   let stream: ReadableStream<Uint8Array>;
   if (picked.service === "claude" && claude) {
@@ -222,7 +245,8 @@ Deno.serve(async (req) => {
     });
     let upstream = await ask(true);
     if (upstream.status === 400 && base === "meta") {
-      // In case it's the order it won't take: once more, all of it at the start as before.
+      // In case it's the order it won't take, or a photo without words: once more, all of it at the
+      // start as before and words with every photo.
       const again = await ask(false);
       if (again.ok) {
         console.error("meta order", (await upstream.text().catch(() => "")).slice(0, 500));

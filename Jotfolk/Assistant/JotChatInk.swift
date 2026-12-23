@@ -170,45 +170,6 @@ struct AnswerIconLabel: View {
     }
 }
 
-// MARK: - Sent files
-
-/// The files sent with a message, over its words: each on a small card, a patch of sky for a
-/// PDF and of honey for a photo.
-struct SentAttachments: View {
-    let attachments: [AssistantModel.Attachment]
-
-    var body: some View {
-        VStack(alignment: .trailing, spacing: Theme.Space.xs) {
-            ForEach(Array(attachments.enumerated()), id: \.element.id) { index, attachment in
-                HStack(spacing: Theme.Space.s + 2) {
-                    InkBadge(
-                        paint: attachment.kind == .pdf ? .sky : attachment.kind == .audio ? .sage : .honey,
-                        glyph: attachment.kind == .pdf ? .fileText : attachment.kind == .audio ? .mic : .image,
-                        size: 32,
-                        variant: index + 2
-                    )
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(attachment.name)
-                            .font(.jfSecondary.weight(.semibold))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                        Text(AttachmentLabels.sent(attachment))
-                            .font(.jfLabel)
-                            .foregroundStyle(Theme.graphite)
-                    }
-                }
-                .padding(.leading, Theme.Space.s)
-                .padding(.trailing, Theme.Space.m + 2)
-                .padding(.vertical, Theme.Space.s)
-                .frame(maxWidth: 260, alignment: .leading)
-                .jfCard(radius: Theme.Radius.card)
-                .accessibilityElement(children: .combine)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .trailing)
-    }
-}
-
 // MARK: - Lists
 
 /// A list's mark in Jot's answers: a round dot of ink, hollow for a nested item.

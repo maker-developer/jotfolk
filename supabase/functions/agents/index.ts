@@ -10,6 +10,7 @@
 import Anthropic from "npm:@anthropic-ai/sdk@1.24.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { BASES, pick, type ClaudeClient, type Service } from "../_shared/models.ts";
+import { placeOf } from "../_shared/photos.ts";
 import { draw, markOf, shapeOf } from "../_shared/pictures.ts";
 import { advance, OpenAIError, type Engine } from "./engine.ts";
 import { splitRequest } from "./app.ts";
@@ -153,6 +154,12 @@ const env: Engine = {
   async addStep(run, step) {
     await must(admin.from("agent_steps").insert({ run_id: run.id, owner_id: run.owner_id, ...step }));
   },
+  async photos(owner, hashes) {
+    const places = hashes.map((hash) => placeOf(owner, hash)).filter((place) => place !== null);
+    const { data, error } = await admin.storage.from("user-files").createSignedUrls(places, 86_400);
+    if (error) console.error("photos", error.message);
+    return (data ?? []).flatMap((one) => one.signedUrl && !one.error ? [one.signedUrl] : []);
+  },
   async history(run) {
     const rows = await must(
       admin.from("agent_runs").select("trigger,request,summary,error,status,created_at,did:state->did")
@@ -164,7 +171,8 @@ const env: Engine = {
     const all = [...(rows as any[]), ...((calls as any[] | null) ?? [])].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
     return all.flatMap((past) => {
       if (past.lines) return spokenOn(past.lines);
-      const asked = splitRequest(past.request).words
+      const { words, app } = splitRequest(past.request);
+      const asked = words || (app?.photos ? `(They sent ${app.photos.length} photo${app.photos.length === 1 ? "" : "s"}, without words.)` : null)
         || (past.trigger === "schedule" ? "(Scheduled run) Do your task now." : "Do your task now.");
       const replied = (past.status === "stopped" ? stoppedAt(past.did) : String(past.summary ?? (past.error ? `(I couldn't finish: ${past.error})` : ""))).trim().slice(0, 3000);
       return replied ? [{ role: "user", content: asked }, { role: "assistant", content: replied }] : [];

@@ -4,6 +4,7 @@
 // engine comes back for it. Seen from the engine, both work alike.
 
 import { claudeExtras, type ClaudeClient } from "../_shared/models.ts";
+import { claudeImage } from "../_shared/photos.ts";
 import type { RunState } from "./prompt.ts";
 
 type Block = Record<string, any>;
@@ -62,7 +63,11 @@ export function take(talk: Talk, input: any[]): void {
   };
   for (const item of input) {
     if (item?.type === "function_call_output") add("user", [{ type: "tool_result", tool_use_id: item.call_id, content: String(item.output ?? "{}") }]);
-    else if (item?.role === "user" || item?.role === "assistant") {
+    else if (item?.role === "user" && Array.isArray(item.content)) {
+      const blocks = item.content.flatMap((part: any) => part?.type === "input_image" ? [claudeImage(String(part.image_url ?? ""))]
+        : part?.type === "input_text" && String(part.text ?? "").trim() ? [{ type: "text", text: String(part.text).trim() }] : []).filter(Boolean);
+      if (blocks.length) add("user", blocks);
+    } else if (item?.role === "user" || item?.role === "assistant") {
       const text = String(item.content ?? "").trim();
       if (text) add(item.role, [{ type: "text", text }]);
     }

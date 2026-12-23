@@ -62,7 +62,6 @@ struct SoundSettings: View {
     private static let samples: [Sample] = [
         Sample(effect: .done, name: "A Task Done"),
         Sample(effect: .dayDone, name: "The Whole Day Done"),
-        Sample(effect: .reply, name: "An Answer Arrives"),
         Sample(effect: .newPage, name: "A New Page"),
     ]
 }

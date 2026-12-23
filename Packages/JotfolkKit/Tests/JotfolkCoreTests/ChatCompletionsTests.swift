@@ -96,5 +96,22 @@ struct ChatCompletionsTests {
         #expect(messages[1]["reasoning_details"]?.arrayValue?.first?["signature"] == "sig")
         #expect(messages[1]["tool_calls"]?.arrayValue?.count == 1)
     }
-}
 
+    /// Photos go as photos, by themselves if they came so, and only the last ones.
+    @Test func photosGoAsTheyAre() throws {
+        func photo(_ number: Int) throws -> JSONValue { try #require(ChatCompletions.photo(JotDocument(name: "Foto", kind: .photo, pages: [""], file: "hash\(number)", aspect: 1.5))) }
+        let alone = ChatCompletions.messages(system: "s", contents: [["role": "user", "parts": .array([try photo(1), try photo(2)])]])
+        #expect(alone[1]["content"]?.arrayValue?.map { $0["image_url"]?["url"]?.stringValue } == ["jotfolk-file:hash1", "jotfolk-file:hash2"])
+        let both = ChatCompletions.messages(system: "s", contents: [["role": "user", "parts": .array([["text": "Mira"], try photo(1)])]])
+        #expect(both[1]["content"]?.arrayValue?.map { $0["type"]?.stringValue } == ["text", "image_url"])
+        // Words alone stay as they've always been.
+        #expect(ChatCompletions.messages(system: "s", contents: [["role": "user", "parts": [["text": "Hola"]]]])[1]["content"]?.stringValue == "Hola")
+        let many = try (0..<20).map { JSONValue.object(["role": "user", "parts": .array([try photo($0)])]) }
+        let told = ChatCompletions.messages(system: "s", contents: many)
+        #expect(told.count { $0["content"]?.arrayValue != nil } == ChatCompletions.photosSeen)
+        #expect(told[1]["content"]?.stringValue?.contains("isn't shown any more") == true)
+        #expect(ChatCompletions.photos(in: many).last?.hash == "hash19")
+        // A PDF is read, not looked at.
+        #expect(ChatCompletions.photo(JotDocument(name: "Tema", kind: .pdf, pages: ["a"], file: "x")) == nil)
+    }
+}

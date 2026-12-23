@@ -240,6 +240,24 @@ the app open.
   Try: `-jotScript places [-near 25.8651,-80.2940]`.
 
 
+## Photos and files in the threads — written 2026-12-23
+
+By the user's words: photos don't need words, theirs or in them; up to 8 go together or alone, with no message added for the
+person; they're seen in the thread as photos; files have a preview and open there. And the chat makes no sound at all: what's
+sent (`jfSend`) and what arrives (`jfReceive`) is only felt. `send` and `reply` are gone from the app, not hidden.
+
+- **A photo is looked at, not read**: `ChatFiles` keeps it as a JPEG of 1,600 px (with the pictures Jot makes, so `place_image` can
+  put it in a page), and in the person's private files (`user-files/<user>/<sha256>`). A message carries only its SHA-256
+  (`jotfolk-file:<sha256>`); the server puts the photo in its place (`_shared/photos.ts`), only ever from the person's own folder.
+  Jot's goes inline and is remembered by the function; an agent's goes as a signed address for a day, since Meta's background
+  requests take 1 MiB at most. If the service can't take them the agent goes on without them (`state.blind`).
+- The model sees the last 12 photos of a thread (`ChatCompletions.photosSeen`). A photo of 1,300 px is about 1,500 tokens.
+- PDFs are still read on the device and only their words go to the model; the file is kept to preview it and open it, here and on the
+  person's other devices. Everything opens with Quick Look (`SentAttachments`).
+- Not done: starting afresh forgets the thread, but the files stay in the person's private storage until the account is deleted.
+- Try it: `-tab jot -jotScript photo -attached 3 [-noPDF] [-sendAttached] [-noWords]`, and the same with `-agentPlay -openJot agents`.
+- **Order of publishing**: `jot` and `agents` first, then the app. No migration.
+
 ## Every agent is as able as Jot, and can be called — published 2026-12-23
 
 Live: migration `agent_voices`; `calls` v3, `calls-b` v1 and `agents` v28, pinned to ef360d0. No real voice of an agent's heard yet.

@@ -138,7 +138,7 @@ struct AssistantPanel: View {
                     }
                     ForEach(assistant.queued) { queued in
                         let isNext = queued.id == assistant.queued.first?.id
-                        QueuedBubble(text: queued.text, isHeld: !assistant.isThinking && assistant.openRequest == nil,
+                        QueuedBubble(text: queued.text, files: queued.documents.map { AssistantModel.Attachment($0) }, isHeld: !assistant.isThinking && assistant.openRequest == nil,
                                      isGoing: isNext && assistant.isMakingWay, isNext: isNext, onEdit: { editQueued(queued.id) },
                                      onRemove: { withAnimation(Theme.Motion.standard) { _ = assistant.unqueue(queued.id) } },
                                      onSend: { withAnimation(Theme.Motion.standard) { assistant.sendQueuedNow(queued.id, context: modelContext) }; followLatest() })
@@ -291,13 +291,17 @@ struct AssistantPanel: View {
         // itself. Full screen, and whenever the keyboard is up, the conversation always takes
         // the swipe, however short, so the keyboard can be swiped away.
         .scrollBounceBehavior(style == .screen || isFieldFocused ? .always : .basedOnSize, axes: .vertical)
-        .jfFeedback(.jfSuccess, trigger: assistant.changeCount) { old, new in new > old }
         .sheet(isPresented: $isShowingDetails) {
             JotDetailsSheet()
         }
         // Screenshots of the details: -details. Of the jump button: -scrolledUp.
         .task {
             #if DEBUG
+            if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-attached"), index + 1 < ProcessInfo.processInfo.arguments.count, let photos = Int(ProcessInfo.processInfo.arguments[index + 1]) {
+                tray.sample(photos: photos, pdf: !ProcessInfo.processInfo.arguments.contains("-noPDF"))
+                while tray.isReading { try? await Task.sleep(for: .milliseconds(100)) }
+                if ProcessInfo.processInfo.arguments.contains("-sendAttached") { send(ProcessInfo.processInfo.arguments.contains("-noWords") ? "" : "Mira esto") }
+            }
             if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-recording") {
                 let arguments = ProcessInfo.processInfo.arguments
                 try? await Task.sleep(for: .milliseconds(700))
@@ -355,15 +359,8 @@ struct AssistantPanel: View {
         } message: {
             Text(dictation.problem ?? "")
         }
-        .onChange(of: assistant.isThinking) { wasThinking, isThinking in
-            guard wasThinking, !isThinking, let last = assistant.messages.last, last.role == .jot else { return }
-            if !last.isError, !last.wasStopped, last.changes.isEmpty { Sounds.play(.reply) }
-        }
-        .onChange(of: assistant.changeCount) { old, new in
-            if new > old { Sounds.play(.create) }
-        }
-        // A light tap in the hand when an answer is done.
-        .jfFeedback(.jfSelect, trigger: assistant.isThinking) { wasThinking, isThinking in wasThinking && !isThinking }
+        // A light tap in the hand when an answer arrives, and nothing else: no sound.
+        .jfFeedback(.jfReceive, trigger: assistant.isThinking) { wasThinking, isThinking in wasThinking && !isThinking && assistant.messages.last?.wasStopped != true }
         // A page Jot moved to the Trash can't stay open.
         .onChange(of: assistant.trashedPages) { _, ids in
             if !ids.isEmpty { appModel.leave(pageIDs: ids) }
@@ -508,7 +505,7 @@ struct AssistantPanel: View {
     private var suggestions: some View {
         let rows: [SuggestionRows.Row]
         let heading: String?
-        if attachments.contains(where: \.isReady) {
+        if attachments.contains(where: { $0.isReady && $0.kind != .photo }) {
             heading = String(localized: "Attached Document")
             rows = Self.documentActions.map {
                 .init(title: String(localized: $0.label), symbol: $0.symbol, prompt: String(localized: $0.prompt))
@@ -548,8 +545,10 @@ struct AssistantPanel: View {
 
     // MARK: - Input
 
+    /// Photos and files go without words, except in answer to something it has asked.
+    private var canGoAlone: Bool { tray.hasSomething && assistant.openRequest == nil }
     private var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !tray.isReading
+        (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || canGoAlone) && !tray.isReading
     }
 
     private var attachments: [PendingAttachment] { tray.items }
@@ -861,8 +860,9 @@ struct AssistantPanel: View {
         if dictation.state == .recording { return .finish }
         if dictation.state == .listening { return .listening }
         // At work it can be stopped, or told something else for when it finishes.
-        if assistant.isThinking, draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .stop }
-        if !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .send }
+        let hasWords = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if hasWords || !tray.items.isEmpty && assistant.openRequest == nil { return .send }
+        if assistant.isThinking { return .stop }
         return .dictate
     }
 
@@ -1003,7 +1003,7 @@ struct AssistantPanel: View {
     // MARK: - Actions
 
     private func send(_ text: String) {
-        guard !tray.isReading, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard !tray.isReading, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || canGoAlone else { return }
         dictation.stop()
         let attached = tray.documents
         if assistant.isThinking {
@@ -1017,7 +1017,6 @@ struct AssistantPanel: View {
         editingID = nil
         draft = ""
         sendCount += 1
-        Sounds.play(.send)
         followLatest()
     }
 
@@ -1065,7 +1064,6 @@ struct AssistantPanel: View {
     private func reply(_ reply: AssistantModel.RequestReply) {
         assistant.respond(reply, openPageID: contextPageID, context: modelContext)
         sendCount += 1
-        Sounds.play(.send)
         followLatest()
     }
 
@@ -1245,7 +1243,7 @@ private struct MessageView: View, Equatable {
             if !message.attachments.isEmpty {
                 SentAttachments(attachments: message.attachments)
             }
-            PersonBubble(text: message.text, onEdit: { onEdit(message) })
+            if !message.text.isEmpty { PersonBubble(text: message.text, onEdit: { onEdit(message) }) }
             // Said inside a project: where, and the way there.
             if let room = message.room {
                 Button { onOpen(room.id) } label: {

@@ -131,6 +131,9 @@ final class AssistantModel {
         var pages: Int
         /// For audio, how long it lasts.
         var seconds: Double? = nil
+        /// The file itself in the account's files, by its SHA-256, and a photo's shape (`ChatFiles`).
+        var file: String? = nil
+        var aspect: Double? = nil
     }
 
     enum RequestOutcome: String, Codable {
@@ -165,6 +168,8 @@ final class AssistantModel {
         var request: AssistantRequest?
         /// Things to tell the model with the results, like a card undone meanwhile.
         var notes: [String] = []
+        /// Photos sent with the answer, for it to see.
+        var photos: [JSONValue]?
         /// While a quiz runs: the questions answered so far, saved as they come, so closing Jot
         /// or the app doesn't lose them.
         var studyAnswers: [StudyAnswer]?
@@ -197,7 +202,6 @@ final class AssistantModel {
     @ObservationIgnored weak var stage: AgentStage?
 
     /// How many cards Jot has made in this conversation, for the haptic when one appears.
-    var changeCount: Int { messages.reduce(0) { $0 + $1.changes.count } }
     /// The turn waiting for the person, if any.
     private(set) var pending: PendingTurn?
     /// Tools the person let through for the rest of this conversation.
@@ -411,6 +415,8 @@ final class AssistantModel {
     private(set) var documents: [JotDocument] = []
     /// Lines that go with the next question to the model, about what was attached with it.
     private var questionNotes: [String] = []
+    /// The photos that go with it.
+    private var questionPhotos: [JSONValue] = []
     /// The pages the current answer is editing, as they were: one card (and one Undo) per page.
     /// A new question starts a new one; an answer that waits for the person keeps it.
     private var editSession = EditSession()
@@ -465,23 +471,23 @@ final class AssistantModel {
     /// - Parameter room: the project it's asked from, when it's asked there.
     func send(_ text: String, attaching attached: [JotDocument] = [], from room: JotRoom? = nil, openPageID: UUID?, aside: String? = nil, context: ModelContext) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !isThinking else { return }
+        guard !text.isEmpty || !attached.isEmpty, !isThinking else { return }
         // Writing to Jot ends a practice round where it is.
         if let index = practiceIndex, case .quiz(let quiz) = messages[index].request {
             endPractice(at: index, with: StudyResult(answers: messages[index].practiceAnswers ?? [], total: quiz.questions.count))
         }
-        let shown = attached.map { Attachment(id: $0.id, name: $0.name, kind: $0.kind, pages: $0.pages.count, seconds: $0.seconds) }
-        var note: String?
-        if !attached.isEmpty {
-            for document in attached {
-                documents.removeAll { $0.id == document.id }
-                documents.append(document)
-            }
-            note = Self.attachmentNote(attached)
+        let shown = attached.map { Attachment($0) }
+        // A photo is looked at; of the rest it reads the words, when it needs them.
+        let read = attached.filter { !$0.isSeen }, photos = attached.compactMap(ChatCompletions.photo)
+        for document in read {
+            documents.removeAll { $0.id == document.id }
+            documents.append(document)
         }
+        let note = read.isEmpty ? nil : Self.attachmentNote(read)
         // Jot is waiting on a question or a permission: the words are the reply to it.
         if pending?.request != nil {
             if let note { pending?.notes.append(note) }
+            if !photos.isEmpty { pending?.photos = photos }
             respond(.typed(text), openPageID: openPageID, context: context)
             if !shown.isEmpty, let index = messages.lastIndex(where: { $0.role == .person }) {
                 messages[index].attachments = shown
@@ -490,6 +496,7 @@ final class AssistantModel {
         }
         questionNotes = [note, saidOnCalls, aside].compactMap { $0 }.filter { !$0.isEmpty }
         saidOnCalls = nil
+        questionPhotos = photos
         timesResumed = 0
         var question = Message(role: .person, text: text)
         question.attachments = shown
@@ -551,7 +558,7 @@ final class AssistantModel {
     /// Keeps a message for when it finishes.
     func queue(_ text: String, attaching documents: [JotDocument] = [], openPageID: UUID?) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty || !documents.isEmpty else { return }
         queued.append(Queued(text: text, documents: documents, openPageID: openPageID))
         holdsQueue = false
         keepQueue()
@@ -567,7 +574,8 @@ final class AssistantModel {
 
     /// The words are kept on the device too: closing the app doesn't lose them.
     private func keepQueue() {
-        if queued.isEmpty { defaults.removeObject(forKey: Self.queueKey) } else { defaults.set(queued.map(\.text), forKey: Self.queueKey) }
+        let words = queued.map(\.text).filter { !$0.isEmpty }
+        if words.isEmpty { defaults.removeObject(forKey: Self.queueKey) } else { defaults.set(words, forKey: Self.queueKey) }
     }
 
     /// Without waiting: it reads this one at its next pause, between one thing and the next, so
@@ -613,17 +621,19 @@ final class AssistantModel {
     var revisableQuestionID: UUID? {
         guard !isThinking, practiceIndex == nil,
               let index = messages.lastIndex(where: { $0.role == .person && !$0.isAnswer }),
-              questionPosition(of: messages[index].text) != nil else { return nil }
+              questionPosition(of: messages[index]) != nil else { return nil }
         let after = messages[(index + 1)...]
         let kept = after.flatMap(\.changes).filter { !undone.contains($0.id) }
         return kept.isEmpty ? messages[index].id : nil
     }
 
     /// Where a question sits in the history: its turn, and its part in that turn.
-    private func questionPosition(of text: String) -> (turn: Int, part: Int)? {
+    private func questionPosition(of question: Message) -> (turn: Int, part: Int)? {
+        // One of photos alone begins with the first of them.
+        let photo = question.text.isEmpty ? question.attachments.first { $0.kind == .photo && $0.file != nil }?.id.uuidString : nil
         for turn in history.indices.reversed() where history[turn]["role"]?.stringValue == "user" {
             let parts = history[turn]["parts"]?.arrayValue ?? []
-            if let part = parts.lastIndex(where: { $0["text"]?.stringValue == text }) {
+            if let part = parts.lastIndex(where: { photo == nil ? $0["text"]?.stringValue == question.text && !question.text.isEmpty : $0["photo"]?["id"]?.stringValue == photo }) {
                 return (turn, part)
             }
         }
@@ -636,7 +646,7 @@ final class AssistantModel {
         guard revisableQuestionID == id, let index = messages.firstIndex(where: { $0.id == id }) else { return }
         let question = messages[index]
         let text = (newText ?? question.text).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, let position = questionPosition(of: question.text) else { return }
+        guard !text.isEmpty || !question.attachments.isEmpty, let position = questionPosition(of: question) else { return }
         var kept = Array(history.prefix(position.turn))
         if position.part > 0, case .object(var turn) = history[position.turn] {
             turn["parts"] = .array(Array((history[position.turn]["parts"]?.arrayValue ?? []).prefix(position.part)))
@@ -652,6 +662,7 @@ final class AssistantModel {
         messages.append(revised)
         let attached = documents.filter { document in question.attachments.contains { $0.id == document.id } }
         questionNotes = attached.isEmpty ? [] : [Self.attachmentNote(attached)]
+        questionPhotos = question.attachments.compactMap { ChatCompletions.photo(JotDocument(id: $0.id, name: $0.name, kind: $0.kind, pages: [], file: $0.file)) }
         hasUnsavedChanges = true
         save()
         startAnswer(.question(text), openPageID: openPageID, context: context)
@@ -900,6 +911,7 @@ final class AssistantModel {
         brief = nil
         documents = []
         questionNotes = []
+        questionPhotos = []
         undone = []
         pending = nil
         alwaysAllowed = []
@@ -1562,7 +1574,7 @@ final class AssistantModel {
 
         /// Sends the results back with the next request, in one turn.
         func returnResults(_ turn: PendingTurn) {
-            let parts = turn.results.compactMap { $0 } + turn.notes.map { JSONValue.object(["text": .string($0)]) }
+            let parts = turn.results.compactMap { $0 } + (turn.photos ?? []) + turn.notes.map { JSONValue.object(["text": .string($0)]) }
             appendUser(parts)
             pending = nil
         }
@@ -1584,8 +1596,9 @@ final class AssistantModel {
                 sound = history
                 begins = history.count
                 if let room { questionNotes.append("(Asked from inside their project “\(room.title)”.)") }
-                appendUser([["text": .string(text)]] + questionNotes.map { ["text": .string($0)] })
+                appendUser((text.isEmpty ? [] : [["text": .string(text)]]) + questionPhotos + questionNotes.map { ["text": .string($0)] })
                 questionNotes = []
+                questionPhotos = []
                 askedHistory = history
             case .resume(let answer):
                 guard var turn = pending, let index = turn.waiting, let request = turn.request else {
@@ -1671,6 +1684,11 @@ final class AssistantModel {
                 if !documents.isEmpty {
                     system += "\n\nPDFs and photos attached in this chat (read them with read_document):\n"
                         + documents.map { "- " + $0.line }.joined(separator: "\n")
+                }
+                let photos = ChatCompletions.photos(in: history)
+                if !photos.isEmpty {
+                    system += "\n\nPhotos they've sent in this chat, which you see in it, in their order. Only if they want one in a page, place_image takes its image id:\n"
+                        + photos.map { "- «\($0.name)» \($0.id.uuidString)" }.joined(separator: "\n")
                 }
                 if let plan = activePlan?.plan, !plan.isFinished {
                     system += "\n\nYour plan for this job (call update_plan as steps get done):\n" + plan.outline
@@ -2450,6 +2468,9 @@ final class AssistantModel {
     result and fix what wasn't set.
 
     PDFs and photos:
+    - Photos sent in the chat you see yourself. One may come with no words, theirs or in it: look at \
+    what it is and answer what would help most, in a line or two (what it shows, what it says, what \
+    you could do with it), without asking first what they want. Several go together.
     - Documents attached in the chat are listed below; those in pages show as [PDF: … doc id] \
     or [image · doc id]. Read them with read_document before you answer about them, and build \
     everything on what they say: never invent content, and mention pages ("p. 12") when it helps \

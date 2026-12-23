@@ -7,9 +7,29 @@ import Foundation
 /// history is translated on the way out, and the streamed answer is turned back into Gemini
 /// parts (text, thoughts, function calls), so the rest of Jot works the same with either.
 public enum ChatCompletions {
+    /// A photo goes by what it's called in the person's files, and the server puts it in its place.
+    public static let photoScheme = "jotfolk-file:"
+    /// The photos of a thread the model goes on seeing: the last ones.
+    public static let photosSeen = 12
+
+    /// A photo as a part of a turn.
+    public static func photo(_ document: JotDocument) -> JSONValue? {
+        guard document.isSeen, let file = document.file else { return nil }
+        return ["photo": ["file": .string(file), "id": .string(document.id.uuidString), "name": .string(document.name)]]
+    }
+
+    /// The last photos of a conversation, oldest first.
+    public static func photos(in contents: [JSONValue]) -> [(id: UUID, hash: String, name: String)] {
+        contents.flatMap { $0["parts"]?.arrayValue ?? [] }.compactMap { part in
+            guard let photo = part["photo"], let hash = photo["file"]?.stringValue, let id = photo["id"]?.stringValue.flatMap(UUID.init(uuidString:)) else { return nil }
+            return (id, hash, photo["name"]?.stringValue ?? "")
+        }.suffix(photosSeen)
+    }
+
     /// The `messages` array: the system prompt, then each turn.
     public static func messages(system: String, contents: [JSONValue]) -> [JSONValue] {
         var messages: [JSONValue] = [["role": "system", "content": .string(system)]]
+        let seen = Set(photos(in: contents).map(\.hash))
         for turn in contents {
             let parts = turn["parts"]?.arrayValue ?? []
             if turn["role"]?.stringValue == "model" {
@@ -35,9 +55,13 @@ public enum ChatCompletions {
                 if !details.isEmpty { message["reasoning_details"] = .array(details) }
                 if message.count > 1 { messages.append(.object(message)) }
             } else {
-                var text = ""
+                var text = "", photos: [JSONValue] = []
                 for part in parts {
-                    if let response = part["functionResponse"] {
+                    if let photo = part["photo"] {
+                        if let hash = photo["file"]?.stringValue, seen.contains(hash) {
+                            photos.append(["type": "image_url", "image_url": ["url": .string(photoScheme + hash)]])
+                        } else { text += (text.isEmpty ? "" : "\n") + "(A photo from before, which isn't shown any more.)" }
+                    } else if let response = part["functionResponse"] {
                         let content = (try? (response["response"] ?? [:]).data()).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
                         messages.append([
                             "role": "tool",
@@ -48,7 +72,9 @@ public enum ChatCompletions {
                         text += piece
                     }
                 }
-                if !text.isEmpty { messages.append(["role": "user", "content": .string(text)]) }
+                // A photo can go by itself: nothing is said for the person.
+                if !photos.isEmpty { messages.append(["role": "user", "content": .array((text.isEmpty ? [] : [["type": "text", "text": .string(text)]]) + photos)]) }
+                else if !text.isEmpty { messages.append(["role": "user", "content": .string(text)]) }
             }
         }
         return messages

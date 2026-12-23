@@ -32,7 +32,8 @@ final class AgentsStore {
     /// What was said to an agent while it worked, waiting for it to finish, by the agent.
     private(set) var queued: [UUID: String] = [:]
     /// What goes with those words: the files, and what had been said if it was on a call.
-    @ObservationIgnored private var queuedFiles: [UUID: [JotDocument]] = [:]
+    private var queuedFiles: [UUID: [JotDocument]] = [:]
+    func filesQueued(for agent: UUID) -> [JotDocument] { queuedFiles[agent] ?? [] }
     @ObservationIgnored private var queuedCall: [UUID: String] = [:]
     /// The question a run is waiting on, as its step says it.
     private(set) var questions: [UUID: AgentStep] = [:]
@@ -259,7 +260,7 @@ final class AgentsStore {
 
     /// Keeps words for when it finishes; more of them join the ones already waiting.
     func queue(_ words: String, attaching files: [JotDocument] = [], call: String? = nil, for agent: UUID) {
-        queued[agent] = queued[agent].map { $0 + "\n" + words } ?? words
+        queued[agent] = queued[agent].map { $0.isEmpty ? words : words.isEmpty ? $0 : $0 + "\n" + words } ?? words
         queuedFiles[agent, default: []] += files
         if let call { queuedCall[agent] = call }
     }
@@ -520,6 +521,8 @@ final class AgentsStore {
     /// Starts a run; answers its id.
     @discardableResult
     func start(_ agent: Agent, request: String = "", attaching files: [JotDocument] = [], call: String? = nil, fromChat: Bool = false) async throws -> UUID {
+        // The photos it has to look at are given it from the account: they have to be there.
+        try await ChatFiles.shared.ready(files.filter(\.isSeen).compactMap { file in file.file.map { (file.id, $0) } })
         let located = located(request, agent.id, files, call)
         let id = try AgentsAPI.startedRun(from: await send { AgentsAPI.start($0, accessToken: $1, agent: agent.id, request: located, fromChat: fromChat) })
         await refreshRun(id)

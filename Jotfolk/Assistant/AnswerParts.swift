@@ -389,6 +389,8 @@ struct AnswerMenu<Items: View>: View {
 /// has them read at its next pause.
 struct QueuedBubble: View {
     let text: String
+    /// What goes with them, or by itself.
+    var files: [AssistantModel.Attachment] = []
     /// They won't go by themselves: something went wrong before their turn.
     var isHeld = false
     /// Sent now: it's about to read them.
@@ -399,9 +401,19 @@ struct QueuedBubble: View {
     let onRemove: () -> Void
     let onSend: () -> Void
 
+    @ViewBuilder
+    private var menu: some View {
+        if !isGoing { Button(action: onSend) { Label("Send Now", glyph: .arrowUp) } }
+        Button(action: onEdit) { Label("Edit", glyph: .pencil) }
+        Button(role: .destructive, action: onRemove) { Label("Delete", glyph: .trash) }
+    }
+
     var body: some View {
         VStack(alignment: .trailing, spacing: 2) {
-            HStack {
+            if !files.isEmpty {
+                SentAttachments(attachments: files).opacity(0.6).contextMenu { menu }
+            }
+            if !text.isEmpty { HStack {
                 Spacer(minLength: Theme.Space.xxl)
                 Text(text)
                     .font(.jfBody)
@@ -415,13 +427,9 @@ struct QueuedBubble: View {
                     .contentShape(.contextMenuPreview, ChatBubbleShape())
                     #endif
                     .onTapGesture(perform: onEdit)
-                    .contextMenu {
-                        if !isGoing { Button(action: onSend) { Label("Send Now", glyph: .arrowUp) } }
-                        Button(action: onEdit) { Label("Edit", glyph: .pencil) }
-                        Button(role: .destructive, action: onRemove) { Label("Delete", glyph: .trash) }
-                    }
+                    .contextMenu { menu }
                     .accessibilityAddTraits(.isButton)
-            }
+            } }
             if isNext {
                 HStack(spacing: Theme.Space.s) {
                     Text(isGoing ? "Reading it in a moment" : isHeld ? "Not sent" : "When it finishes")

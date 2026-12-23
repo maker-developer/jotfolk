@@ -3,6 +3,7 @@
 // https://dev.meta.ai/docs/protocols/chat-completions
 
 import type { Model } from "../_shared/models.ts";
+import { withWords } from "../_shared/photos.ts";
 
 /// Room for a file or a long page in one go; the app asks for less when it needs less.
 const MAX_OUTPUT_TOKENS = 16_000;
@@ -28,6 +29,7 @@ export function prepare(body: Record<string, unknown>, picked: Model, manual: st
   // The app's chat asks for the manual of the app the agents read too, so both know it alike.
   if (body.jot_manual === true && Array.isArray(clean.messages)) clean.messages = withManual(clean.messages, manual);
   if (isMeta && inOrder && Array.isArray(body.messages)) clean.messages = ordered(body.messages, body.jot_manual === true ? manual : "");
+  if (isMeta && !inOrder && Array.isArray(clean.messages)) clean.messages = withWords(clean.messages);
   clean.stream = true;
   clean.stream_options = { include_usage: true };
   const hasTools = Array.isArray(clean.tools) && clean.tools.length > 0;

@@ -563,6 +563,8 @@ public enum ConversationBrief {
             for part in turn["parts"]?.arrayValue ?? [] {
                 if let text = part["text"]?.stringValue, !text.isEmpty, part["thought"]?.boolValue != true {
                     lines.append("\(who): \(text)")
+                } else if part["photo"] != nil {
+                    lines.append("\(who): (a photo)")
                 } else if let call = part["functionCall"] {
                     let args = (try? (call["args"] ?? [:]).data()).flatMap { String(data: $0, encoding: .utf8) } ?? ""
                     lines.append("Jot used \(call["name"]?.stringValue ?? "a tool") \(args.prefix(400))")

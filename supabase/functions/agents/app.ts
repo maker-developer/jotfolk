@@ -23,6 +23,8 @@ export type AppPresence = {
   /** The files sent with this message and the ones from before, a line each, to read with read_document. */
   files?: string[];
   before?: string[];
+  /** The photos sent with this message, by their SHA-256 in the person's files: it's given them to look at. */
+  photos?: string[];
   /** They're on a call: what was said last on it, and the answer will be read out to them. */
   call?: string;
 };
@@ -40,9 +42,10 @@ export function splitRequest(request: unknown): { words: string; app: AppPresenc
     const device = String(said?.device ?? "").slice(0, 80);
     if (!device) return { words, app: null };
     const files = lines(said?.files), before = lines(said?.before);
+    const photos = (Array.isArray(said?.photos) ? said.photos : []).filter((hash: unknown) => typeof hash === "string" && /^[0-9a-f]{64}$/.test(hash)).slice(0, 8);
     return { words, app: {
       device, where: String(said?.where ?? "").slice(0, 2000), ...(said?.map === true ? { map: true } : {}),
-      ...(Number(said?.hands) >= 2 ? { hands: 2 } : {}), ...(files.length ? { files } : {}), ...(before.length ? { before } : {}),
+      ...(Number(said?.hands) >= 2 ? { hands: 2 } : {}), ...(files.length ? { files } : {}), ...(before.length ? { before } : {}), ...(photos.length ? { photos } : {}),
       ...(typeof said?.call === "string" ? { call: said.call.slice(-2000) } : {}),
     } };
   } catch {

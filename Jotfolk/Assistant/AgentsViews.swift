@@ -30,6 +30,7 @@ struct AgentDetailView: View {
     /// Runs that finished while watched: their reply writes itself in.
     @State private var justFinished: Set<UUID> = []
     @State private var finishes = 0
+    @State private var sendCount = 0
     @State private var draft = ""
     @State private var undoing: AgentRun?
     @State private var failure: String?
@@ -54,7 +55,6 @@ struct AgentDetailView: View {
     private var latest: AgentRun? { runs.last }
     private var isWorking: Bool { latest?.status.isActive == true }
     private var isWaiting: Bool { latest?.status == .waiting }
-    private var latestStepCount: Int { latest.map { steps[$0.id]?.count ?? 0 } ?? 0 }
     private var latestBeat: Int? { latest.flatMap { store.beats[$0.id] } }
     private var isUndoing: Binding<Bool> { Binding(get: { undoing != nil }, set: { if !$0 { undoing = nil } }) }
     private var hasFailed: Binding<Bool> { Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }) }
@@ -100,10 +100,9 @@ struct AgentDetailView: View {
         } message: {
             Text(verbatim: failure ?? "")
         }
-        .sensoryFeedback(.jfSuccess, trigger: finishes)
-        .sensoryFeedback(.jfSelect, trigger: latestStepCount) { old, new in
-            isWorking && new > old && old > 0
-        }
+        // Felt as it's sent and as the answer arrives, and nothing else.
+        .jfFeedback(.jfReceive, trigger: finishes)
+        .jfFeedback(.jfSend, trigger: sendCount)
         .task { await follow() }
         .task { await JotCall.shared.look() }
         .task(id: JotCall.shared.isOn(with: id)) { await store.readCalls(of: id) }
@@ -117,11 +116,11 @@ struct AgentDetailView: View {
             try? await Task.sleep(for: .milliseconds(900))
             if arguments.contains("-details") { isShowingDetails = true }
             if arguments.contains("-addSheet") { isShowingAdd = true }
-            if arguments.contains("-sendAttached"), let agent, store.latest[id] == nil {
-                tray.restore([JotDocument(name: "Tema 3", kind: .pdf, pages: ["La célula es la unidad de la vida.", "La mitosis tiene cuatro fases."])])
-                send(agent, text: "Léelo y arregla Ideas")
+            if let at = arguments.firstIndex(of: "-attached"), at + 1 < arguments.count, let photos = Int(arguments[at + 1]), store.latest[id] == nil || !arguments.contains("-sendAttached") {
+                tray.sample(photos: photos, pdf: !arguments.contains("-noPDF"))
+                while tray.isReading { try? await Task.sleep(for: .milliseconds(100)) }
+                if arguments.contains("-sendAttached"), let agent { send(agent, text: arguments.contains("-noWords") ? "" : "Léelo y arregla Ideas") }
             }
-            if arguments.contains("-attached") { tray.restore([JotDocument(name: "Tema 3", kind: .pdf, pages: ["a", "b", "c"]), JotDocument(name: "Foto", kind: .photo, pages: ["a"])]) }
         }
         #endif
         // What it says with its thread on screen isn't news for the bell.
@@ -269,7 +268,7 @@ struct AgentDetailView: View {
                         }
                     }
                     if let words = store.queued[agent.id] {
-                        QueuedBubble(text: words, isHeld: !isWorking && !isWaiting, onEdit: {
+                        QueuedBubble(text: words, files: store.filesQueued(for: agent.id).map { AssistantModel.Attachment($0) }, isHeld: !isWorking && !isWaiting, onEdit: {
                             guard let queued = store.unqueue(agent.id) else { return }
                             draft = draft.isEmpty ? queued.words : queued.words + "\n" + draft
                             tray.restore(queued.files)
@@ -433,8 +432,8 @@ struct AgentDetailView: View {
     private var primaryKind: Primary {
         if dictation.state == .listening || dictation.state == .starting { return .listening }
         // At work it can be stopped, or told something else for when it finishes.
-        if isWorking, !hasDraft { return .stop }
-        return hasDraft ? .send : .dictate
+        if hasDraft || !tray.items.isEmpty && !isWaiting { return .send }
+        return isWorking ? .stop : .dictate
     }
 
     /// The chat's ink circle: the microphone on paper at rest, the arrow once there are words,
@@ -483,7 +482,6 @@ struct AgentDetailView: View {
         }
         .buttonStyle(.pressable)
         .disabled((isBusy && kind != .listening) || (kind == .send && tray.isReading))
-        .sensoryFeedback(.jfSend, trigger: runs.count) { old, new in new > old && old > 0 }
         .accessibilityLabel(kind == .stop ? Text("Stop") : kind == .send ? Text("Send") : kind == .listening ? Text("Stop Dictation") : Text("Dictate"))
     }
 
@@ -509,7 +507,8 @@ struct AgentDetailView: View {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines), files = tray.documents
         // An answer to its question is only words: the files wait in the field for the next message.
         let isAnswer = isWaiting && latest != nil && !isWorking
-        guard !words.isEmpty || (!isWorking && !isAnswer) else { return }
+        guard !words.isEmpty || (!files.isEmpty && !isAnswer) else { return }
+        sendCount += 1
         draft = ""
         isFocused = false
         if isWorking {
@@ -714,7 +713,7 @@ private struct AgentTurn: View {
     private var opening: some View {
         if !run.request.isEmpty || !run.files.isEmpty {
             VStack(alignment: .trailing, spacing: Theme.Space.s) {
-                if !run.files.isEmpty { SentAttachments(attachments: run.files.map { AssistantModel.Attachment(id: $0.id, name: $0.name, kind: $0.kind, pages: $0.pages, seconds: $0.seconds) }) }
+                if !run.files.isEmpty { SentAttachments(attachments: run.files.map { AssistantModel.Attachment($0) }) }
                 if !run.request.isEmpty { PersonBubble(text: run.request) }
             }
         } else {

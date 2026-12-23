@@ -224,7 +224,7 @@ final class AgentHands {
     /// A file sent in its thread, or one that's in a page.
     private func read(_ args: JSONValue, _ agent: UUID, _ tools: AssistantTools) async -> JSONValue {
         let reference = args["document"]?.stringValue ?? ""
-        let sent = files(of: agent), documents = sent.compactMap { DocumentShelf.shared.document($0.id) }
+        let sent = files(of: agent).filter { !$0.isSeen }, documents = sent.compactMap { DocumentShelf.shared.document($0.id) }
         var document = JotDocument.match(reference, in: documents)
         if document == nil, let source = tools.documentSource(reference) {
             document = DocumentShelf.shared.document(source.id)
@@ -254,6 +254,8 @@ final class AgentHands {
 
     /// A picture it made, which the server keeps by its file: brought to the device, by the id it has here.
     private func picture(_ file: String) async -> UUID? {
+        // One they've sent, by its file; or one it has made, with the folder it's in.
+        if let sent = AgentsStore.shared.agents.lazy.flatMap({ self.files(of: $0.id) }).first(where: { $0.file == file }), await ChatFiles.shared.file(AssistantModel.Attachment(sent)) != nil { return sent.id }
         let parts = file.split(separator: "/").map(String.init)
         guard parts.count == 2, let id = UUID(uuidString: AgentPicture.uuid(from: parts[1])) else { return nil }
         if GeneratedImageStore.data(id) == nil {
@@ -275,7 +277,7 @@ final class AgentHands {
 
     func keep(_ documents: [JotDocument], for agent: UUID) {
         guard !documents.isEmpty else { return }
-        for document in documents { DocumentShelf.shared.keep(document) }
+        for document in documents where !document.isSeen { DocumentShelf.shared.keep(document) }
         var all = defaults.data(forKey: Self.filesKey).flatMap { try? JSONDecoder().decode([String: [AgentFile]].self, from: $0) } ?? [:]
         let new = documents.map(AgentFile.init)
         all[agent.uuidString] = Array((new + (all[agent.uuidString] ?? []).filter { old in !new.contains { $0.id == old.id } }).prefix(Self.mostFiles))

@@ -227,6 +227,8 @@ enum JotScript {
             [call("use_browser", ["action": "open", "address": "jotfolk-sample://trampa.prueba"])],
             [["text": "Respuesta UNO."]], [["text": "Respuesta DOS."]], [["text": "Respuesta TRES."]],
         ]
+        // What it says of what it's sent: with `-attached 3 -sendAttached -noWords`.
+        case "photo": [[["text": "Son tres atardeceres. El del medio tiene la mejor luz."]], [["text": "Listo."]]]
         // Real places on the map: with -near 40.4168,-3.7038, or without it to be asked by iOS.
         case "places": [
             [call("find_places", ["what": "supermercado", "most": 5])],

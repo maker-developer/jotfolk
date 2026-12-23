@@ -129,6 +129,17 @@ struct AgentsTests {
         #expect(!AgentApp.split(AgentApp.request("Hola", device: "d", place: "x")).isSpoken)
     }
 
+    @Test func photosAreGivenToTheAgentToLookAt() throws {
+        let hash = String(repeating: "a", count: 64)
+        let photo = AgentFile(JotDocument(name: "Foto", kind: .photo, pages: [""], file: hash, aspect: 0.75)), pdf = AgentFile(JotDocument(name: "Tema", kind: .pdf, pages: ["a"], file: "p"))
+        let sent = AgentApp.request("", device: "d", place: "Home", files: [photo, pdf])
+        let said = try JSONValue(data: Data(sent.components(separatedBy: AgentApp.mark)[1].utf8))
+        #expect(said["photos"]?.arrayValue?.map(\.stringValue) == [hash])
+        #expect(said["files"]?.arrayValue?.first?.stringValue?.contains("which you see") == true)
+        let back = AgentApp.split(sent)
+        #expect(back.words.isEmpty && back.files == [photo, pdf] && back.files[0].isSeen && !back.files[1].isSeen)
+    }
+
     @Test func aCallIsKeptAndReadBack() throws {
         let call = AgentCall(agent: UUID(), seconds: 62, lines: [.init(isPerson: true, text: "Hola"), .init(isPerson: false, text: "Dime")])
         let config = CloudConfig(url: URL(string: "https://x.supabase.co")!, publishableKey: "k")

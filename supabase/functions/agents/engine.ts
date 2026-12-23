@@ -26,6 +26,8 @@ export interface Engine extends Store {
   saveRun(run: Run, patch: Partial<Run> & { status?: string; summary?: string | null; error?: string | null; finished?: boolean }): Promise<boolean>;
   addStep(run: Run, step: { kind: string; tool?: string | null; subject?: string | null; detail?: string | null; failed?: boolean; place?: Place | null }): Promise<void>;
   finishedAgent(agent: Agent): Promise<void>;
+  /** Addresses where the service can fetch these photos of the person's, for a while. */
+  photos?(owner: string, hashes: string[]): Promise<string[]>;
   /** The agent's earlier runs, oldest first, as the conversation they make with the person. */
   history?(run: Run): Promise<unknown[]>;
   now(): number;
@@ -91,7 +93,8 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
   };
 
   // What the run is about, in the person's words: their message, or the agent's task.
-  const asked = words || `Your task: ${agent.instructions}`;
+  const photos = app?.photos ?? [];
+  const asked = words || (photos.length ? "(They sent photos, without words.)" : `Your task: ${agent.instructions}`);
 
   /// Asks OpenAI for the next response. What it means for the run (`then`) is kept only once the
   /// service has the request: one that didn't arrive is made again, the same.
@@ -162,11 +165,22 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
           state.map = await mapOf(agent, env);
           run.state = state;
         }
-        const opening = words
-          || (run.trigger === "schedule" ? "It's your scheduled time. Do your task now." : "Do your task now.");
+        const opening = words || (photos.length ? "" : run.trigger === "schedule" ? "It's your scheduled time. Do your task now." : "Do your task now.");
         const before = env.history ? await env.history(run) : [];
-        const parts = [opening, ...(state.stretch ? [goingOn(state)] : []), ...(state.checking ? [check(state, asked)] : [])];
-        await submit([...before, { role: "user", content: parts.join("\n\n") }], { checking: undefined });
+        const parts = [...(opening ? [opening] : []), ...(state.stretch ? [goingOn(state)] : []), ...(state.checking ? [check(state, asked)] : [])];
+        const seen = photos.length && !state.blind && env.photos ? await env.photos(run.owner_id, photos) : [];
+        const said = parts.join("\n\n") || (seen.length ? "" : "(They sent photos, but they can't be seen now: say so.)");
+        // Photos go by themselves when they came so.
+        const content = seen.length ? [...(said ? [{ type: "input_text", text: said }] : []), ...seen.map((image_url) => ({ type: "input_image", image_url }))] : said;
+        try {
+          await submit([...before, { role: "user", content }], { checking: undefined });
+        } catch (error) {
+          if (!seen.length || !(error instanceof OpenAIError) || error.status !== 400) throw error;
+          // It won't take them: better its work without them than none.
+          console.error("photos", error.message.slice(0, 300));
+          state.blind = true;
+          await save();
+        }
         continue;
       }
 
@@ -177,6 +191,13 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
       if (response.status === "queued" || response.status === "in_progress") {
         if (env.now() > deadline - 15_000) break;
         await env.sleep(1_200);
+        continue;
+      }
+      if (response.status === "failed" && photos.length && !state.blind && !(state.did?.length) && /image|photo|picture|url|fetch|download/i.test(String(response.error?.message ?? ""))) {
+        // It took the request and couldn't get the photos: from the start, without them.
+        console.error("photos", String(response.error?.message).slice(0, 300));
+        state = { ...state, blind: true, response_id: undefined };
+        await save();
         continue;
       }
       if (response.status === "failed" || response.status === "cancelled") {
@@ -220,7 +241,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
           continue;
         }
         // When the person wrote something, words without tools are the reply: no need to push for finish.
-        if ((state.nudges ?? 0) >= 2 || (reply && words)) {
+        if ((state.nudges ?? 0) >= 2 || (reply && (words || photos.length))) {
           if (needsCheck(state, agent, words)) {
             if (isFull(run, state)) await goOn(reply, { checked: true, checking: true });
             else await submit([{ role: "user", content: check(state, asked) }], { checked: true });

@@ -52,6 +52,8 @@ nonisolated struct JotClient: Sendable {
                         return
                     }
                     #endif
+                    // The photos it has to look at are given it from the account: they have to be there.
+                    try await ChatFiles.shared.ready(ChatCompletions.photos(in: contents).map { ($0.id, $0.hash) })
                     var request = try await makeRequest(system: system, contents: contents, tools: tools, maxTokens: maxTokens, renewToken: false)
                     var (bytes, response) = try await URLSession.shared.bytes(for: request)
                     var status = (response as? HTTPURLResponse)?.statusCode ?? 0
@@ -97,6 +99,8 @@ nonisolated struct JotClient: Sendable {
                     if let usage = reader.usage { continuation.yield(usage.part) }
                     continuation.finish()
                 } catch let error as URLError where Self.offlineCodes.contains(error.code) {
+                    continuation.finish(throwing: AssistantFailure.offline)
+                } catch SyncFailure.offline {
                     continuation.finish(throwing: AssistantFailure.offline)
                 } catch let error as URLError where error.code == .cancelled {
                     continuation.finish(throwing: CancellationError())

@@ -725,3 +725,32 @@ test("what was said on a call is part of the conversation", () => {
   assert.match(turns[0].content, /They: Llámame Rober\nYou: Hecho/);
   assert.equal(turns[1].role, "assistant");
 });
+
+test("photos go to the model by themselves when they came so, and the work goes on without them if they can't", async () => {
+  const hash = "a".repeat(64), sent = (words: string) => `${words}${APP_MARK}${JSON.stringify({ device: "d", hands: 2, photos: [hash, "nope"], files: ["«Foto» (a photo)"] })}`;
+  const reply = [{ type: "message", content: [{ type: "output_text", text: "Es un atardecer." }] }];
+  const one = world([reply]);
+  one.env.photos = async (_owner, hashes) => hashes.map((h) => `https://files.example/${h}`);
+  await advance(run({ request: sent("") }), one.env, 10_000_000);
+  assert.deepEqual(one.posts[0].input[0].content, [{ type: "input_image", image_url: `https://files.example/${hash}` }]);
+  assert.match(one.posts[0].instructions, /BRINGS A PHOTO/);
+  assert.ok(!JSON.stringify(one.posts[0].input).includes("Do your task"));
+  // What it says is the answer, though nothing was written.
+  assert.equal(one.saves.at(-1).summary, "Es un atardecer.");
+
+  const two = world([reply]);
+  two.env.photos = one.env.photos;
+  await advance(run({ request: sent("¿Qué es?") }), two.env, 10_000_000);
+  assert.deepEqual(two.posts[0].input[0].content.map((part: any) => part.type), ["input_text", "input_image"]);
+
+  const three = world([reply]), ask = three.env.openai;
+  three.env.photos = one.env.photos;
+  three.env.openai = async (method, path, body: any) => {
+    if (method === "POST" && JSON.stringify(body.input).includes("input_image")) throw new OpenAIError("Couldn't fetch the image", 400);
+    return ask(method, path, body);
+  };
+  await advance(run({ request: sent("¿Qué es?") }), three.env, 10_000_000);
+  assert.equal(three.posts[0].input[0].content, "¿Qué es?");
+  assert.match(three.posts[0].instructions, /can't be seen now/);
+  assert.equal(three.saves.at(-1).status, "done");
+});

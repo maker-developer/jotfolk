@@ -2,7 +2,8 @@ import AVFoundation
 
 /// Short interface sounds, all made for Jotfolk (see `scripts/generate_sounds.py`). Quiet,
 /// ambient (silent with the ring/silent switch on iPhone, and never stops other apps' music),
-/// and one per action even when several things go at once. They can be turned off in Account.
+/// and one per action even when several things go at once. They can be turned off in Account. Talking
+/// with Jot or an agent makes none: what's sent and what arrives is only felt.
 @MainActor
 enum Sounds {
     enum Effect: String, CaseIterable {
@@ -14,11 +15,7 @@ enum Sounds {
         case done
         /// The last task of the day is done: a rising arpeggio.
         case dayDone
-        /// Sending a message to Jot: a little whoosh.
-        case send
-        /// Jot finished answering: two warm notes.
-        case reply
-        /// Jot made something (a page, a to-do, a table): a round pop.
+        /// Something new (a page, a to-do, a table): a round pop.
         case create
         /// A new page, or a template filling one: paper sliding into place.
         case newPage
@@ -32,8 +29,6 @@ enum Sounds {
             case .delete, .undo: 0.35
             case .done: 0.4
             case .dayDone, .acquire: 0.38
-            case .send: 0.22
-            case .reply: 0.25
             case .create, .drop: 0.3
             case .newPage: 0.3
             }

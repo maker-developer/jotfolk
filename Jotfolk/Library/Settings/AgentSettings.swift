@@ -62,7 +62,7 @@ struct AgentSettings: View {
         SettingsPage("Agents") {
             faces
 
-            SettingsGroup(footer: Text("Your pages reach the maker of the model only when Jot or an agent works with them.")) {
+            SettingsGroup(footer: Text("Your pages and the photos you send reach the maker of the model only when Jot or an agent works with them.")) {
                 if let models = store.models {
                     ForEach(models.offered) { offer in
                         row(offer, isPicked: models.picked == offer.model)

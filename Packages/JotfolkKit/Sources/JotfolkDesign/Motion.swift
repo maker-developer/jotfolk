@@ -159,6 +159,8 @@ extension SensoryFeedback {
     public static var jfSuccess: SensoryFeedback { .success }
     /// A message leaving: a light tap, like a key.
     public static var jfSend: SensoryFeedback { .impact(weight: .light) }
+    /// An answer arriving: softer, like something set down beside you.
+    public static var jfReceive: SensoryFeedback { .impact(flexibility: .soft, intensity: 0.7) }
     /// Something the person has to fix before going on.
     public static var jfError: SensoryFeedback { .error }
 }

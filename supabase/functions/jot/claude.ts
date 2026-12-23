@@ -3,6 +3,7 @@
 // the app doesn't know which model answers.
 
 import { claudeExtras, counted, type ClaudeClient } from "../_shared/models.ts";
+import { claudeImage } from "../_shared/photos.ts";
 import { parted } from "./compatible.ts";
 
 type Block = Record<string, any>;
@@ -73,6 +74,13 @@ export function conversation(messages: any[]): Turn[] {
     if (message?.role !== "user" && message?.role !== "assistant") continue;
     flush();
     close();
+    if (message.role === "user" && Array.isArray(message.content)) {
+      // Its photos before its words, as Claude reads them best.
+      const images = message.content.flatMap((part: any) => part?.type === "image_url" ? [claudeImage(String(part.image_url?.url ?? ""))] : []).filter(Boolean) as Block[];
+      const said = message.content.filter((part: any) => part?.type === "text" && String(part.text ?? "").trim()).map((part: any) => ({ type: "text", text: String(part.text).trim() }));
+      if (images.length || said.length) turns.push({ role: "user", content: [...images, ...said] });
+      continue;
+    }
     const text = String(message.content ?? "").trim();
     if (message.role === "user") {
       if (text) turns.push({ role: "user", content: [{ type: "text", text }] });

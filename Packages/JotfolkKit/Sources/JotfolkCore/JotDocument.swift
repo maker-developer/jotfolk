@@ -2,7 +2,8 @@ import Foundation
 
 /// The text of a PDF or a photo, as Jot reads it: page by page, so a long document is read in
 /// parts without losing any. The text is taken on the device (the PDF's own text, or text
-/// recognition for scans, photos and handwriting); the file itself never leaves it.
+/// recognition for scans, photos and handwriting). A photo sent in a thread has no text here: the
+/// AI looks at the photo itself, which is in the account's private files (`file`).
 public struct JotDocument: Codable, Hashable, Sendable, Identifiable {
     public enum Kind: String, Codable, Sendable {
         case pdf, photo
@@ -20,15 +21,24 @@ public struct JotDocument: Codable, Hashable, Sendable, Identifiable {
     public var recognizedPages: Int
     /// For audio, how long it lasts.
     public var seconds: Double?
+    /// The file itself in the account's files: its SHA-256.
+    public var file: String?
+    /// A photo's width over its height.
+    public var aspect: Double?
 
-    public init(id: UUID = UUID(), name: String, kind: Kind, pages: [String], recognizedPages: Int = 0, seconds: Double? = nil) {
+    public init(id: UUID = UUID(), name: String, kind: Kind, pages: [String], recognizedPages: Int = 0, seconds: Double? = nil, file: String? = nil, aspect: Double? = nil) {
         self.id = id
         self.name = name
         self.kind = kind
         self.pages = pages
         self.recognizedPages = recognizedPages
         self.seconds = seconds
+        self.file = file
+        self.aspect = aspect
     }
+
+    /// A photo sent in a thread, which the AI sees as it is.
+    public var isSeen: Bool { kind == .photo && file != nil }
 
     /// A transcript as a document, in parts the size of a dense page, cut between sentences.
     public static func transcript(_ text: String, name: String, seconds: Double, id: UUID = UUID()) -> JotDocument {

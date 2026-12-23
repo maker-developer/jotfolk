@@ -204,6 +204,9 @@ public enum AgentApp {
         if !files.isEmpty {
             said["files"] = .array(files.map { .string($0.line) })
             said["attached"] = .array(files.map(\.json))
+            // Those it's given to look at.
+            let photos = files.filter(\.isSeen).compactMap(\.file)
+            if !photos.isEmpty { said["photos"] = .array(photos.map { .string($0) }) }
         }
         if !before.isEmpty { said["before"] = .array(before.map { .string($0.line) }) }
         if let call { said["call"] = .string(String(call.suffix(1500))) }
@@ -242,6 +245,9 @@ public struct AgentFile: Codable, Hashable, Identifiable, Sendable {
     public var kind: JotDocument.Kind
     public var pages: Int
     public var seconds: Double?
+    /// The file itself in the account's files, by its SHA-256, and a photo's shape.
+    public var file: String?
+    public var aspect: Double?
 
     public init(_ document: JotDocument) {
         id = document.id
@@ -249,7 +255,12 @@ public struct AgentFile: Codable, Hashable, Identifiable, Sendable {
         kind = document.kind
         pages = document.pages.count
         seconds = document.seconds
+        file = document.file
+        aspect = document.aspect.map { ($0 * 100).rounded() / 100 }
     }
+
+    /// A photo it sees with the message.
+    public var isSeen: Bool { kind == .photo && file != nil }
 
     init?(json: JSONValue) {
         guard let id = json["id"]?.stringValue.flatMap(UUID.init(uuidString:)), let name = json["name"]?.stringValue,
@@ -259,16 +270,23 @@ public struct AgentFile: Codable, Hashable, Identifiable, Sendable {
         self.kind = kind
         pages = json["pages"]?.intValue ?? 1
         seconds = json["seconds"]?.numberValue
+        file = json["file"]?.stringValue
+        aspect = json["aspect"]?.numberValue
     }
 
     var json: JSONValue {
         var row: [String: JSONValue] = ["id": .string(id.uuidString.lowercased()), "name": .string(name), "kind": .string(kind.rawValue), "pages": .number(Double(pages))]
         if let seconds { row["seconds"] = .number(seconds.rounded()) }
+        if let file { row["file"] = .string(file) }
+        if let aspect { row["aspect"] = .number(aspect) }
         return .object(row)
     }
 
     /// As the model is told of it.
-    var line: String { JotDocument(id: id, name: name, kind: kind, pages: Array(repeating: "", count: max(pages, 1)), seconds: seconds).line }
+    var line: String {
+        if isSeen, let file { return "«\(name)» (a photo, which you see; its image for place_image: \(file))" }
+        return JotDocument(id: id, name: name, kind: kind, pages: Array(repeating: "", count: max(pages, 1)), seconds: seconds).line
+    }
 }
 
 /// A call with an agent, as its thread keeps it on every device.

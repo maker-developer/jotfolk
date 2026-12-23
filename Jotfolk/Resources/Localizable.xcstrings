@@ -14873,16 +14873,6 @@
         }
       }
     },
-    "An Answer Arrives": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Llega una respuesta"
-          }
-        }
-      }
-    },
     "Start a project": {
       "localizations": {
         "es": {
@@ -21699,16 +21689,6 @@
         }
       }
     },
-    "Your pages reach the maker of the model only when Jot or an agent works with them.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tus páginas solo llegan a la empresa del modelo cuando Jot o un agente trabaja con ellas."
-          }
-        }
-      }
-    },
     "Used": {
       "localizations": {
         "es": {
@@ -24485,6 +24465,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "La lee antes de responder"
+          }
+        }
+      }
+    },
+    "Opens it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La abre"
+          }
+        }
+      }
+    },
+    "Your pages and the photos you send reach the maker of the model only when Jot or an agent works with them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus páginas y las fotos que envías solo llegan a la empresa del modelo cuando Jot o un agente trabaja con ellas."
           }
         }
       }

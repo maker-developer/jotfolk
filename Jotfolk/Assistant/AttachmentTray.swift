@@ -1,16 +1,23 @@
+import CoreText
+import ImageIO
 import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
 import JotfolkCore
 import JotfolkDesign
 
-/// What's added in a field before it's sent, the same in Jot's thread and in each agent's: PDFs, photos
-/// and long voice notes, read on the device as they come.
+/// What's added in a field before it's sent, the same in Jot's thread and in each agent's: photos, which
+/// go as they are, and PDFs and long voice notes, read on the device as they come.
 @MainActor
 @Observable
 final class AttachmentTray {
     var items: [PendingAttachment] = []
 
+    /// The photos one message takes.
+    static let mostPhotos = 8
+    var roomForPhotos: Int { max(Self.mostPhotos - items.count { $0.kind == .photo }, 0) }
+    /// There's something to send, with words or without.
+    var hasSomething: Bool { !documents.isEmpty }
     /// Something added is still being read: sending waits for it.
     var isReading: Bool { items.contains { !$0.isReady && !$0.failed } }
     var documents: [JotDocument] { items.compactMap(\.document) }
@@ -21,9 +28,15 @@ final class AttachmentTray {
     /// Back in the field, already read.
     func restore(_ documents: [JotDocument]) {
         items += documents.map { document in
-            var pending = PendingAttachment(name: document.name, kind: document.kind)
+            var pending = PendingAttachment(id: document.id, name: document.name, kind: document.kind)
             pending.document = document
             return pending
+        }
+        for document in documents where document.file != nil {
+            Task {
+                let small = await ChatFiles.shared.picture(AssistantModel.Attachment(document), side: 240)
+                change(document.id) { $0.picture = small }
+            }
         }
     }
 
@@ -31,25 +44,40 @@ final class AttachmentTray {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         guard let data = try? Data(contentsOf: url), DocumentReader.isPDF(data) else { return }
-        read(data, name: url.deletingPathExtension().lastPathComponent, kind: .pdf)
+        read(data, name: url.deletingPathExtension().lastPathComponent)
     }
 
     func addPhotos(_ items: [PhotosPickerItem]) {
-        let base = String(localized: "Photo")
+        Task { for item in items { if let data = try? await item.loadTransferable(type: Data.self) { addPhoto(data) } } }
+    }
+
+    /// A photo goes as it is, whatever it shows: it doesn't need to have words in it.
+    func addPhoto(_ data: Data) {
+        guard roomForPhotos > 0 else { return }
+        let pending = PendingAttachment(name: String(localized: "Photo"), kind: .photo), id = pending.id
+        withAnimation(Theme.Motion.standard) { items.append(pending) }
         Task {
-            for (index, item) in items.enumerated() {
-                guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
-                read(data, name: items.count > 1 ? "\(base) \(index + 1)" : base, kind: .photo)
+            guard let photo = await ChatFiles.photo(data) else { return change(id) { $0.failed = true } }
+            let file = ChatFiles.shared.keep(photo.data, id: id, kind: .photo)
+            let document = JotDocument(id: id, name: pending.name, kind: .photo, pages: [""], file: file, aspect: photo.aspect)
+            let small = await ChatFiles.shared.picture(AssistantModel.Attachment(document), side: 240)
+            change(id) {
+                $0.picture = small
+                $0.document = document
             }
         }
     }
 
-    /// Adds a file and reads it on the device; sending waits until it's read.
-    func read(_ data: Data, name: String, kind: JotDocument.Kind) {
-        let pending = PendingAttachment(name: name, kind: kind), id = pending.id
+    /// Adds a PDF and reads it on the device; sending waits until it's read.
+    private func read(_ data: Data, name: String) {
+        let pending = PendingAttachment(name: name, kind: .pdf), id = pending.id
         withAnimation(Theme.Motion.standard) { items.append(pending) }
         Task {
-            let document = await DocumentReader.read(data, name: name, kind: kind) { done, total in self.change(id) { $0.progress = (done, total) } }
+            let file = ChatFiles.shared.keep(data, id: id, kind: .pdf)
+            let small = await ChatFiles.shared.picture(AssistantModel.Attachment(id: id, name: name, kind: .pdf, pages: 1), side: 240)
+            change(id) { $0.picture = small }
+            var document = await DocumentReader.read(data, id: id, name: name, kind: .pdf) { done, total in self.change(id) { $0.progress = (done, total) } }
+            document.file = file
             change(id) { if document.isEmpty { $0.failed = true } else { $0.document = document } }
         }
     }
@@ -118,7 +146,7 @@ struct AttachmentPickers: ViewModifier {
                 for url in urls.prefix(5) { tray.addPDF(at: url) }
                 onAdd()
             }
-            .photosPicker(isPresented: $isPickingPhotos, selection: $photos, maxSelectionCount: 10, matching: .images)
+            .photosPicker(isPresented: $isPickingPhotos, selection: $photos, maxSelectionCount: max(tray.roomForPhotos, 1), matching: .images)
             .onChange(of: photos) { _, items in
                 guard !items.isEmpty else { return }
                 photos = []
@@ -144,7 +172,43 @@ struct AttachmentPickers: ViewModifier {
     }
 
     private func add(_ data: Data) {
-        tray.read(data, name: String(localized: "Photo"), kind: .photo)
+        tray.addPhoto(data)
         onAdd()
     }
 }
+
+#if DEBUG
+extension AttachmentTray {
+    /// Made-up photos and a PDF, for screenshots: `-attached 3`.
+    func sample(photos: Int, pdf: Bool) {
+        let space = CGColorSpaceCreateDeviceRGB()
+        for index in 0..<photos {
+            let size = index % 2 == 0 ? CGSize(width: 900, height: 1200) : CGSize(width: 1200, height: 800)
+            guard let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { continue }
+            let hue = CGFloat(index) * 0.13
+            let colors = [CGColor(red: 0.95 - hue * 0.5, green: 0.55 + hue * 0.3, blue: 0.35 + hue * 0.6, alpha: 1), CGColor(red: 0.25 + hue * 0.4, green: 0.3, blue: 0.6 - hue * 0.3, alpha: 1)] as CFArray
+            context.drawLinearGradient(CGGradient(colorsSpace: space, colors: colors, locations: nil)!, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+            context.setFillColor(CGColor(red: 1, green: 0.95, blue: 0.8, alpha: 1))
+            context.fillEllipse(in: CGRect(x: size.width * 0.55, y: size.height * 0.6, width: 220, height: 220))
+            let out = NSMutableData()
+            if let image = context.makeImage(), let writer = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) {
+                CGImageDestinationAddImage(writer, image, nil)
+                CGImageDestinationFinalize(writer)
+                addPhoto(out as Data)
+            }
+        }
+        guard pdf else { return }
+        let out = NSMutableData()
+        var page = CGRect(x: 0, y: 0, width: 595, height: 842)
+        guard let consumer = CGDataConsumer(data: out), let context = CGContext(consumer: consumer, mediaBox: &page, nil) else { return }
+        for number in 1...3 {
+            context.beginPDFPage(nil)
+            let words = NSAttributedString(string: "Tema \(number): La célula\n\nLa célula es la unidad de la vida. La mitosis tiene cuatro fases, y en cada una los cromosomas ocupan un lugar distinto.", attributes: [.font: CTFontCreateWithName("Helvetica" as CFString, 26, nil)])
+            CTFrameDraw(CTFramesetterCreateFrame(CTFramesetterCreateWithAttributedString(words), CFRange(), CGPath(rect: page.insetBy(dx: 60, dy: 70), transform: nil), nil), context)
+            context.endPDFPage()
+        }
+        context.closePDF()
+        read(out as Data, name: "Biología, tema 3")
+    }
+}
+#endif
