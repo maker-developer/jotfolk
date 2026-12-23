@@ -51,6 +51,13 @@ public struct DeckSetup: Codable, Hashable, Sendable {
     /// The theme's colors with the deck's own accent.
     public func palette(_ layout: SlideLayout) -> DeckPalette {
         var palette = layout.isCover ? theme.cover : theme.palette
+        if layout == .pictureFull {
+            // Its words are white over a photo, so while the photo is still to come it's dark too.
+            palette.background = theme.isDark ? theme.cover.background : 0x1B1D22
+            palette.surface = theme.isDark ? theme.palette.surface : 0x2B2E35
+            palette.ink = 0xFFFFFF
+            palette.soft = 0xC3C7CE
+        }
         guard let accent else { return palette }
         // A cover painted in the accent is painted in the new one.
         if palette.background == theme.palette.accent { palette.background = accent } else { palette.accent = accent }
@@ -153,9 +160,9 @@ public enum DeckTheme: String, Codable, CaseIterable, Sendable {
     public var cover: DeckPalette {
         var p = palette
         switch self {
-        case .paper: p.surface = 0xEBE3D4
+        case .paper: break
         case .swiss: p.background = 0xE1251B; p.ink = 0xFFFFFF; p.soft = 0xFFD9D6; p.surface = 0xC41C13; p.accent = 0x0E0E10
-        case .night: p.background = 0x0B0D12; p.surface = 0x171B24
+        case .night: p.background = 0x0B0D12; p.surface = 0x22335C
         case .ocean: p.background = 0x0F4C81; p.ink = 0xFFFFFF; p.soft = 0xC4D9EC; p.surface = 0x0B3D69; p.accent = 0xF2A541
         case .chalk: p.background = 0x1A2E26
         case .clay: p.background = 0xB0502C; p.ink = 0xFFF6EE; p.soft = 0xF5D3C2; p.surface = 0x98431F; p.accent = 0xF3C98B
@@ -184,6 +191,21 @@ public enum DeckTheme: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// For a figure as big as the slide: Georgia's hang below the line and look like letters.
+    public var figureFace: PaperFace { headFace == .georgia ? .baskerville : headFace }
+
+    /// Its slides are dark, not only its covers.
+    public var isDark: Bool { [.night, .chalk].contains(self) }
+
+    /// Faces are drawn at different sizes in the same number of points: this evens them out.
+    var headScale: Double {
+        switch headFace {
+        case .baskerville: 1.12
+        case .palatino: 1.06
+        default: 1
+        }
+    }
+
     public var hasBoldHeads: Bool { [.swiss, .night, .ocean, .mint, .chalk].contains(self) }
 
     /// What's painted behind everything on a layout's slides, back to front. It isn't on the slide:
@@ -200,26 +222,39 @@ public enum DeckTheme: String, Codable, CaseIterable, Sendable {
         }
         guard layout.isCover else { return [] }
         let isOpening = layout != .section
+        // Smaller on the narrow slide, where the words come closer to them.
+        let k = w / 960
         switch self {
         case .paper:
             // Three cut papers resting on the corner.
             return isOpening
-                ? [paint(.ellipse, w - 330, h - 250, 420, 420, .theme(.accent)), paint(.ellipse, w - 150, h - 380, 230, 230, .theme(.third)), paint(.rectangle, w - 420, h - 96, 190, 150, .theme(.second), angle: -0.14)]
-                : [paint(.ellipse, w - 210, h - 190, 300, 300, .theme(.surface))]
+                ? [paint(.ellipse, w - 330 * k, h - 250 * k, 420 * k, 420 * k, .theme(.accent)), paint(.ellipse, w - 150 * k, h - 380 * k, 230 * k, 230 * k, .theme(.third)), paint(.rectangle, w - 420 * k, h - 96 * k, 190 * k, 150 * k, .theme(.second), angle: -0.14)]
+                : [paint(.ellipse, w - 210 * k, h - 190 * k, 300 * k, 300 * k, .theme(.accent))]
         case .swiss:
-            return isOpening ? [paint(.rectangle, w - 116, 0, 116, 116, .theme(.accent))] : [paint(.rectangle, w - 58, 0, 58, 58, .theme(.accent))]
+            return [paint(.rectangle, w - (isOpening ? 150 : 75) * k, 0, (isOpening ? 150 : 75) * k, (isOpening ? 150 : 75) * k, .theme(.accent))]
         case .night:
-            return [paint(.ellipse, w - 300, -170, 470, 470, .theme(.accent), opacity: 0.20), paint(.ellipse, w - 190, 60, 260, 260, .theme(.second), opacity: isOpening ? 0.22 : 0.12)]
+            // A planet coming up, and its moon.
+            return isOpening
+                ? [paint(.ellipse, w - 400 * k, h - 250 * k, 620 * k, 620 * k, .theme(.surface)), paint(.ellipse, w - 196 * k, 92 * k, 88 * k, 88 * k, .theme(.third))]
+                : [paint(.ellipse, w - 170 * k, h - 170 * k, 88 * k, 88 * k, .theme(.third))]
         case .ocean:
-            return [paint(.ellipse, -180, h - 120, w + 360, 460, .theme(.surface)), paint(.ellipse, w * 0.42, h - 74, w, 420, .theme(.second), opacity: isOpening ? 0.75 : 0.4)]
+            return [paint(.ellipse, -180 * k, h - 112 * k, w + 360 * k, 460 * k, .theme(.surface))] + (isOpening ? [paint(.ellipse, w * 0.42, h - 70 * k, w, 420 * k, .theme(.second))] : [])
         case .chalk:
-            return isOpening ? [paint(.ellipse, w - 210, h - 210, 130, 130, .theme(.accent)), paint(.triangle, w - 300, h - 160, 110, 100, .theme(.second)), paint(.rectangle, w - 130, h - 300, 84, 84, .theme(.third), angle: 0.2)] : []
+            return isOpening
+                ? [paint(.ellipse, w - 210 * k, h - 190 * k, 130 * k, 130 * k, .theme(.accent)), paint(.triangle, w - 344 * k, h - 160 * k, 118 * k, 100 * k, .theme(.second)), paint(.rectangle, w - 142 * k, h - 296 * k, 84 * k, 84 * k, .theme(.third), angle: 0.2)]
+                : [paint(.ellipse, w - 170 * k, h - 170 * k, 110 * k, 110 * k, .theme(.accent))]
         case .clay:
-            return [paint(.ellipse, w - 260, -120, 380, 380, .theme(.surface)), paint(.ellipse, w - 150, h - 140, 250, 250, .theme(.accent), opacity: isOpening ? 1 : 0.35)]
+            return isOpening
+                ? [paint(.ellipse, w - 260 * k, -120 * k, 380 * k, 380 * k, .theme(.surface)), paint(.ellipse, w - 150 * k, h - 140 * k, 250 * k, 250 * k, .theme(.accent))]
+                : [paint(.ellipse, w - 260 * k, h - 220 * k, 380 * k, 380 * k, .theme(.surface))]
         case .mint:
-            return [paint(.pill, w - 230, -90, 130, 420, .theme(.accent), angle: 0.5, opacity: isOpening ? 0.9 : 0.35), paint(.pill, w - 90, 30, 110, 420, .theme(.second), angle: 0.5, opacity: isOpening ? 0.9 : 0.25)]
+            return isOpening
+                ? [paint(.pill, w - 230 * k, -90 * k, 130 * k, 420 * k, .theme(.accent), angle: 0.5), paint(.pill, w - 90 * k, 30 * k, 110 * k, 420 * k, .theme(.second), angle: 0.5)]
+                : [paint(.pill, w - 110 * k, -110 * k, 130 * k, 420 * k, .theme(.surface), angle: 0.5)]
         case .berry:
-            return [paint(.ellipse, w - 280, h - 300, 440, 440, .theme(.surface)), paint(.ellipse, w - 170, h - 190, 230, 230, .theme(.accent), opacity: isOpening ? 0.9 : 0.35)]
+            return isOpening
+                ? [paint(.ellipse, w - 280 * k, h - 300 * k, 440 * k, 440 * k, .theme(.surface)), paint(.ellipse, w - 170 * k, h - 190 * k, 230 * k, 230 * k, .theme(.accent))]
+                : [paint(.ellipse, w - 230 * k, h - 240 * k, 360 * k, 360 * k, .theme(.surface))]
         }
     }
 }
@@ -256,37 +291,38 @@ public enum SlideLayout: String, Codable, CaseIterable, Sendable {
     /// Where each of its places is.
     public func frame(_ role: SlideRole, _ shape: DeckShape) -> BoardRect? {
         guard roles.contains(role) else { return nil }
-        let w = shape.width, side = shape == .wide ? 60.0 : 44.0, gap = 28.0
+        let w = shape.width, side = shape == .wide ? 60.0 : 44.0, gap = 40.0
         let text = w - side * 2, half = (text - gap) / 2
         func rect(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> BoardRect { BoardRect(x: x, y: y, width: width, height: height) }
         // The picture layouts give it the whole edge of the slide.
         let picture = (w * 0.44).rounded()
         switch (self, role) {
-        case (.title, .title), (.closing, .title): return rect(side, 132, w * 0.70 - side, 190)
-        case (.title, .subtitle), (.closing, .subtitle): return rect(side, 334, w * 0.60 - side, 72)
-        case (.section, .title): return rect(side, 172, w * 0.72 - side, 130)
-        case (.section, .subtitle): return rect(side, 312, w * 0.62 - side, 64)
+        case (.title, .title), (.closing, .title): return rect(side, 104, w * 0.72 - side, 216)
+        case (.title, .subtitle), (.closing, .subtitle): return rect(side, 338, w * 0.58 - side, 84)
+        case (.section, .title): return rect(side, 150, w * 0.74 - side, 156)
+        case (.section, .subtitle): return rect(side, 322, w * 0.62 - side, 76)
         case (.pictureFull, .picture): return rect(0, 0, w, 540)
-        case (.pictureFull, .title): return rect(side, 392, text, 92)
+        case (.pictureFull, .title): return rect(side, 372, text, 120)
         case (.pictureRight, .picture): return rect(w - picture, 0, picture, 540)
         case (.pictureLeft, .picture): return rect(0, 0, picture, 540)
-        case (.pictureRight, .title): return rect(side, 44, w - picture - side - 36, 96)
-        case (.pictureRight, .body): return rect(side, 156, w - picture - side - 36, 330)
-        case (.pictureLeft, .title): return rect(picture + 36, 44, w - picture - side - 36, 96)
-        case (.pictureLeft, .body): return rect(picture + 36, 156, w - picture - side - 36, 330)
-        case (.number, .title): return rect(side, 44, text, 44)
-        case (.number, .number): return rect(side, 136, text, 196)
-        case (.number, .caption): return rect(side, 346, min(text, 640), 110)
-        case (.quote, .quote): return rect(side + 24, 116, text - 48, 240)
-        case (.quote, .author): return rect(side + 24, 376, text - 48, 44)
-        case (_, .title): return rect(side, 38, text, 78)
-        case (_, .body), (_, .table), (_, .chart): return rect(side, 134, text, 350)
-        case (.comparison, .leftTitle): return rect(side, 130, half, 38)
-        case (.comparison, .rightTitle): return rect(side + half + gap, 130, half, 38)
-        case (.comparison, .left): return rect(side, 174, half, 310)
-        case (.comparison, .right): return rect(side + half + gap, 174, half, 310)
-        case (_, .left): return rect(side, 134, half, 350)
-        case (_, .right): return rect(side + half + gap, 134, half, 350)
+        // Beside a photo the title and what's under it hold together, in the middle of its height.
+        case (.pictureRight, .title): return rect(side, 48, w - picture - side - 36, 140)
+        case (.pictureRight, .body): return rect(side, 206, w - picture - side - 36, 278)
+        case (.pictureLeft, .title): return rect(picture + 44, 48, w - picture - side - 44, 140)
+        case (.pictureLeft, .body): return rect(picture + 44, 206, w - picture - side - 44, 278)
+        case (.number, .title): return rect(side, 48, text, 40)
+        case (.number, .number): return rect(side, 112, text, 220)
+        case (.number, .caption): return rect(side, 348, min(text, 700), 128)
+        case (.quote, .quote): return rect(side, 76, min(text, 780), 268)
+        case (.quote, .author): return rect(side, 366, min(text, 780), 40)
+        case (_, .title): return rect(side, 44, text, 96)
+        case (_, .body), (_, .table), (_, .chart): return rect(side, 152, text, 334)
+        case (.comparison, .leftTitle): return rect(side, 146, half, 40)
+        case (.comparison, .rightTitle): return rect(side + half + gap, 146, half, 40)
+        case (.comparison, .left): return rect(side, 200, half, 286)
+        case (.comparison, .right): return rect(side + half + gap, 200, half, 286)
+        case (_, .left): return rect(side, 152, half, 334)
+        case (_, .right): return rect(side + half + gap, 152, half, 334)
         default: return nil
         }
     }
@@ -315,6 +351,12 @@ public struct SlideTextStyle: Hashable, Sendable {
     /// Space after each paragraph, in points.
     public var after: Double = 0
     public var tracking: Double = 0
+
+    public init(face: PaperFace, size: Double, isBold: Bool = false, isItalic: Bool = false, paint: SlidePaint = .theme(.ink), align: PaperAlign = .left,
+                anchor: SlideAnchor = .top, line: Double = 1.1, after: Double = 0, tracking: Double = 0) {
+        self.face = face; self.size = size; self.isBold = isBold; self.isItalic = isItalic; self.paint = paint; self.align = align
+        self.anchor = anchor; self.line = line; self.after = after; self.tracking = tracking
+    }
 }
 
 /// Where words sit in their box.
@@ -323,26 +365,29 @@ public enum SlideAnchor: String, Codable, CaseIterable, Sendable { case top, mid
 extension DeckSetup {
     /// The style of a place in a layout; `nil` is a text box of its own.
     public func style(_ role: SlideRole?, in layout: SlideLayout) -> SlideTextStyle {
-        let head = theme.headFace, body = theme.bodyFace, bold = theme.hasBoldHeads
+        let head = theme.headFace, body = theme.bodyFace, bold = theme.hasBoldHeads, k = theme.headScale
+        // Avenir comes with more air between its lines than the others.
+        let line = body == .avenir ? 1.02 : 1.16, tight = head == .avenir ? 0.92 : 1.0
         switch (role, layout) {
         case (.title, .title), (.title, .closing):
-            return SlideTextStyle(face: head, size: 54, isBold: bold, anchor: .bottom, line: 1.0, tracking: -0.8)
-        case (.title, .section): return SlideTextStyle(face: head, size: 44, isBold: bold, anchor: .bottom, line: 1.0, tracking: -0.6)
-        case (.title, .pictureFull): return SlideTextStyle(face: head, size: 38, isBold: bold, paint: .hex(0xFFFFFF), anchor: .bottom, line: 1.0, tracking: -0.4)
-        case (.title, .number): return SlideTextStyle(face: body, size: 20, isBold: true, paint: .theme(.soft))
-        case (.title, _): return SlideTextStyle(face: head, size: 34, isBold: bold, anchor: .bottom, line: 1.0, tracking: -0.4)
-        case (.subtitle, _): return SlideTextStyle(face: body, size: 22, paint: .theme(.soft), line: 1.2)
-        case (.leftTitle, _), (.rightTitle, _): return SlideTextStyle(face: body, size: 21, isBold: true, paint: .theme(.accent), anchor: .bottom)
-        case (.number, _): return SlideTextStyle(face: head, size: 150, isBold: bold, paint: .theme(.accent), anchor: .bottom, line: 0.95, tracking: -4)
-        case (.caption, _): return SlideTextStyle(face: body, size: 26, line: 1.2)
-        case (.quote, _): return SlideTextStyle(face: head, size: 38, isItalic: head.isSerif, anchor: .bottom, line: 1.15, tracking: -0.2)
-        case (.author, _): return SlideTextStyle(face: body, size: 20, paint: .theme(.soft))
-        case (.left, _), (.right, _): return SlideTextStyle(face: body, size: 21, line: 1.2, after: 9)
-        case (.body, .pictureLeft), (.body, .pictureRight): return SlideTextStyle(face: body, size: 21, line: 1.2, after: 9)
-        case (.body, _): return SlideTextStyle(face: body, size: 24, line: 1.2, after: 11)
-        case (.table, _): return SlideTextStyle(face: body, size: 17, anchor: .middle, line: 1.15)
-        case (.chart, _): return SlideTextStyle(face: body, size: 14, paint: .theme(.soft))
-        case (.picture, _), (nil, _): return SlideTextStyle(face: body, size: 22, line: 1.15)
+            return SlideTextStyle(face: head, size: 62 * k, isBold: bold, anchor: .bottom, line: tight, tracking: -1.2)
+        case (.title, .section): return SlideTextStyle(face: head, size: 54 * k, isBold: bold, anchor: .bottom, line: tight, tracking: -1)
+        case (.title, .pictureFull): return SlideTextStyle(face: head, size: 46 * k, isBold: bold, anchor: .bottom, line: tight, tracking: -0.7)
+        case (.title, .pictureLeft), (.title, .pictureRight): return SlideTextStyle(face: head, size: 38 * k, isBold: bold, anchor: .bottom, line: tight, tracking: -0.5)
+        case (.title, .number): return SlideTextStyle(face: body, size: 24, isBold: true, paint: .theme(.soft), line: 1)
+        case (.title, _): return SlideTextStyle(face: head, size: 40 * k, isBold: bold, line: tight, tracking: -0.5)
+        case (.subtitle, _): return SlideTextStyle(face: body, size: 26, paint: .theme(.soft), line: line)
+        case (.leftTitle, _), (.rightTitle, _): return SlideTextStyle(face: body, size: 25, isBold: true, paint: .theme(.accent), anchor: .bottom, line: 1)
+        case (.number, _): return SlideTextStyle(face: theme.figureFace, size: 180, isBold: bold, paint: .theme(.accent), anchor: .bottom, line: tight * 0.95, tracking: -5)
+        case (.caption, _): return SlideTextStyle(face: body, size: 30, line: line)
+        case (.quote, _): return SlideTextStyle(face: head, size: 46 * k, isItalic: head.isSerif, anchor: .bottom, line: tight * 1.08, tracking: -0.4)
+        case (.author, _): return SlideTextStyle(face: body, size: 24, paint: .theme(.soft), line: 1)
+        case (.left, _), (.right, _): return SlideTextStyle(face: body, size: 25, line: line, after: 12)
+        case (.body, .pictureLeft), (.body, .pictureRight): return SlideTextStyle(face: body, size: 25, line: line, after: 12)
+        case (.body, _): return SlideTextStyle(face: body, size: 29, line: line, after: 15)
+        case (.table, _): return SlideTextStyle(face: body, size: 20, anchor: .middle, line: 1.05)
+        case (.chart, _): return SlideTextStyle(face: body, size: 16, paint: .theme(.soft), line: 1)
+        case (.picture, _), (nil, _): return SlideTextStyle(face: body, size: 24, line: line)
         }
     }
 
@@ -355,7 +400,8 @@ extension DeckSetup {
             style.anchor = .middle
             style.paint = item.fill.map { .hex(SlideInk.over($0.value(palette(layout)))) } ?? .theme(.ink)
         }
-        if let size = item.size { style.size = size }
+        // Letters are set as close as their size asks for.
+        if let size = item.size { style.tracking *= size / style.size; style.size = size }
         if let face = item.face { style.face = face }
         if let bold = item.isBold { style.isBold = bold }
         if let paint = item.paint { style.paint = paint }
