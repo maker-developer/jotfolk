@@ -208,6 +208,7 @@ struct AssistantPanel: View {
                     Button { isShowingDetails = true } label: {
                         nameContent
                             .modifier(BarTitleCapsule())
+                            .modifier(CallBubble())
                     }
                     .buttonStyle(.plain)
                     .accessibilityElement(children: .combine)
@@ -216,6 +217,7 @@ struct AssistantPanel: View {
                 .sharedBackgroundVisibility(.hidden)
                 #if os(iOS)
                 ToolbarItem(placement: .topBarTrailing) { CallButton() }
+                    .sharedBackgroundVisibility(.hidden)
                 #endif
             }
         }
@@ -490,18 +492,13 @@ struct AssistantPanel: View {
             .accessibilityLabel(Text("Agents"))
             Spacer(minLength: 0)
             Button { isShowingDetails = true } label: {
-                nameCapsule
+                nameCapsule.modifier(CallBubble())
             }
             .buttonStyle(.pressable)
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text("Details"))
             Spacer(minLength: 0)
             CallButton()
-                .labelStyle(.iconOnly)
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
-                .tint(Theme.ink)
                 .frame(minWidth: Theme.Control.large, minHeight: Theme.Control.large)
         }
         .padding(.horizontal, Theme.Space.l)

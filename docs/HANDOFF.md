@@ -250,3 +250,10 @@ the app open.
   `calls`: asking it would wake the function, whose life is what a call can last. Turned away with a 502 or 503, it tries again
   for half a minute. The button shows only while `server_switches.jot_calls` is on.
   Look at it without a call: `-tab jot -callDemo [-callSmall] [-callEnds]`.
+- **How a call looks** (`Calls/CallLayer.swift`), by the user's design: there's no call screen. The bubble with Jot's name opens
+  into the drop of ink and light (`InkHorizon`, whose edge moves with the voices) with the state and the time in it; on other
+  screens the same drop stands where `AgentStrip` does. The way out is the call button itself, red and face down. Touched, the
+  drop opens under the bar with mute and speaker. Jot turns into a telephone and back: `CursorPhone` walks both outlines in the
+  same steps, so any `CursorShape` can (`AgentFace(isPhone:)`). It's one ringing and listening, and itself talking and working.
+  Film it: `-tab jot -callDemo [-callBig|-callAway|-callEnds]`.
+

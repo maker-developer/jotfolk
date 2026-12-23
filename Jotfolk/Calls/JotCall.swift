@@ -31,8 +31,12 @@ final class JotCall {
     /// Whether the server lets one call now, and the seconds left of today.
     private(set) var isAvailable = false
     private(set) var remaining = 0
-    /// Out of the way, as a small face at the edge, so the app can be used and seen.
-    var isSmall = false
+    /// The drop is open, with everything a call needs.
+    var isExpanded = false
+    /// Where the bubble with Jot's name is, in the window: the drop comes out of it.
+    var bubble: CGRect?
+    /// The drop stands where the bubble was.
+    var holdsBubble = false
     private(set) var isMuted = false
     private(set) var isOnSpeaker = true
     /// How loud each is, from 0 to 1.
@@ -46,12 +50,6 @@ final class JotCall {
     private(set) var began: Date?
     /// When this call reaches what one may last.
     private(set) var limit: Date?
-
-    /// How much of this call, or of today, is left, from 1 to 0.
-    func left(at moment: Date) -> Double {
-        guard let began, let limit, limit > began else { return 1 }
-        return min(max(limit.timeIntervalSince(moment) / limit.timeIntervalSince(began), 0), 1)
-    }
 
     var isOn: Bool { phase == .connecting || phase == .live }
     @ObservationIgnored weak var window: AppModel?
@@ -89,7 +87,7 @@ final class JotCall {
         lines = []
         voice = 0
         person = 0
-        isSmall = false
+        isExpanded = false
         isMuted = false
         isOnSpeaker = true
         isWorking = false
@@ -208,8 +206,8 @@ final class JotCall {
         isJotTalking = false
         isPersonTalking = false
         withAnimation(Theme.Motion.standard) { phase = why.map { .ended($0) } ?? .none }
+        isExpanded = false
         if why != nil {
-            isSmall = false
             Task {
                 try? await Task.sleep(for: .seconds(4))
                 if case .ended = phase { withAnimation(Theme.Motion.standard) { phase = .none } }
@@ -222,9 +220,9 @@ final class JotCall {
 
     private static func words(_ end: CallLine.End) -> String {
         switch end {
-        case .limit: String(localized: "That's all the calling time for today. Tomorrow there's more.")
-        case .long: String(localized: "Calls last about two minutes for now. Call again and we go on.")
-        case .busy: String(localized: "Another call is still open, or today's time is over. Try in a moment.")
+        case .limit: String(localized: "That's all for today. Tomorrow we talk more.")
+        case .long: String(localized: "Calls are short for now. Call again and we go on.")
+        case .busy: String(localized: "The last call is still closing. Try in a moment.")
         case .unavailable, .again: String(localized: "Calls aren't available right now.")
         case .lost: String(localized: "The call was lost. Call again and we go on.")
         }
@@ -322,6 +320,7 @@ final class JotCall {
                     isTold = true
                     if case .permission(let permission) = request {
                         show(app)
+                        app.openJot()
                         report(delegation, "Before going on, the app needs their yes, which only they can give by tapping the card on the screen: “\(permission.title)”. Tell them that in a sentence.", isFirst: true)
                     } else {
                         let question = if case .question(let asked) = request { asked.outLoud } else { String(localized: "I need you for a moment") }
@@ -358,16 +357,13 @@ final class JotCall {
         line?.send(["type": "speak"])
     }
 
-    /// The call steps aside to let them see the app.
-    private func show(_ app: AppModel) {
-        guard !isSmall else { return }
-        withAnimation(Theme.Motion.lively) { isSmall = true }
-    }
+    /// The drop gets small to let them see the app.
+    private func show(_ app: AppModel) { if isExpanded { isExpanded = false } }
 
     #if DEBUG
     /// The screen without a call: `-callDemo`.
     private func demo() async {
-        try? await Task.sleep(for: .seconds(1.2))
+        try? await Task.sleep(for: .seconds(3))
         began = .now
         limit = .now.addingTimeInterval(140)
         withAnimation(Theme.Motion.standard) { phase = .live }
@@ -388,7 +384,8 @@ final class JotCall {
             isPersonTalking = false
             isJotTalking = false
             isWorking = text == "Voy con ello."
-            if isWorking, ProcessInfo.processInfo.arguments.contains("-callSmall") { withAnimation(Theme.Motion.lively) { isSmall = true } }
+            if isWorking, ProcessInfo.processInfo.arguments.contains("-callAway") { window?.tab = .projects }
+            if ProcessInfo.processInfo.arguments.contains("-callBig") { isExpanded = true }
             try? await Task.sleep(for: .seconds(isWorking ? 4 : 1.5))
         }
         if ProcessInfo.processInfo.arguments.contains("-callEnds") { end(Self.words(.long)) }

@@ -19,7 +19,11 @@ struct AgentStrip: View {
     @State private var moving: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var isStill
 
-    private var wanted: AgentStage.Strip? { stage.strip.flatMap { stage.showsStrip(of: $0.agent) ? $0 : nil } }
+    private var wanted: AgentStage.Strip? {
+        // On a call, Jot's drop is the call's, and it says it there.
+        if stage.strip?.agent == AgentStage.jot, JotCall.shared.holdsBubble { return nil }
+        return stage.strip.flatMap { stage.showsStrip(of: $0.agent) ? $0 : nil }
+    }
 
     var body: some View {
         ZStack {
@@ -185,22 +189,25 @@ struct InkHorizon: View, Animatable {
     let stirred: Date
     var base: CGFloat
     let runs: Bool
+    /// How loud someone is talking, 0 to 1: the edge moves with it. `nil` when nobody talks here.
+    var voice: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var isStill
     @State private var isSettled = false
     /// Just stirred, it's drawn at full speed; calm, half of it is plenty.
     @State private var isQuick = true
 
-    nonisolated var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
-        get { AnimatablePair(level, AnimatablePair(spread ?? 0.5, base)) }
+    nonisolated var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(AnimatablePair(level, voice ?? 0), AnimatablePair(spread ?? 0.5, base)) }
         set {
-            level = newValue.first
+            level = newValue.first.first
+            if voice != nil { voice = newValue.first.second }
             if spread != nil { spread = newValue.second.first }
             base = newValue.second.second
         }
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: isQuick ? 1 / 60 : 1 / 24, paused: isStill || isSettled)) { context in
+        TimelineView(.animation(minimumInterval: isQuick || voice != nil && runs ? 1 / 60 : 1 / 24, paused: isStill || isSettled)) { context in
             Canvas(opaque: false, rendersAsynchronously: false) { canvas, size in
                 draw(&canvas, size, context.date)
             }
@@ -225,15 +232,22 @@ struct InkHorizon: View, Animatable {
         let kick = isStill || since < 0 ? 0 : exp(-since * 2.1), energy = min(1, base + kick)
         let w = size.width, h = size.height
         // Open, it stays over the words however big they are.
-        let level = self.level < 0.4 ? min(self.level, 25 / max(h, 1)) : self.level
+        let level = self.level < 0.4 && h < 120 ? min(self.level, 25 / max(h, 1)) : self.level
         let middle = w / 2, reach = w * (0.24 + 0.4 * (spread ?? 0.42 + 0.12 * sin(time * 1.4)) + 0.12 * kick)
+
+        /// Two waves that cross from the middle out, dying at the sides: a voice, not a tremor.
+        func talk(_ side: CGFloat) -> CGFloat {
+            guard let voice, voice > 0.01, !isStill else { return 0 }
+            let calm = max(0, 1 - side * side)
+            return (sin(abs(side) * 9 - time * 7.5) * 0.6 + sin(side * 5 + time * 4.3) * 0.4) * calm * voice * min((h > 120 ? 13 : 5.5) / max(h, 1), 0.09)
+        }
 
         /// The edge: a low arch that breathes from the middle, the same to each side.
         func edge(_ shift: CGFloat) -> Path {
             var path = Path()
             for index in -4...44 {
                 let u = CGFloat(index) / 40, side = 2 * u - 1
-                let wave = cos(side * 5.5) * sin(time * 2.1) * 0.012 + cos(side * 8) * sin(since * 11) * 0.055 * kick
+                let wave = cos(side * 5.5) * sin(time * 2.1) * 0.012 + cos(side * 8) * sin(since * 11) * 0.055 * kick + talk(side)
                 let point = CGPoint(x: u * w, y: h * (level + side * side * 0.09 + wave) + shift)
                 index == -4 ? path.move(to: point) : path.addLine(to: point)
             }

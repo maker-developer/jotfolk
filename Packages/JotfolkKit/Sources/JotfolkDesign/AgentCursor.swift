@@ -127,10 +127,19 @@ public enum CursorShape: String, CaseIterable, Codable, Sendable, Identifiable {
 /// An agent's outline in any box.
 public struct CursorOutline: Shape {
     let shape: CursorShape
-    public init(_ shape: CursorShape) { self.shape = shape }
+    /// How much of a telephone it is, from 0 to 1 (see CursorPhone).
+    var phone: CGFloat
+    public init(_ shape: CursorShape, phone: CGFloat = 0) {
+        self.shape = shape
+        self.phone = phone
+    }
+    public var animatableData: CGFloat {
+        get { phone }
+        set { phone = newValue }
+    }
     public func path(in rect: CGRect) -> Path {
         let side = min(rect.width, rect.height) / 100
-        return shape.outline.applying(CGAffineTransform(translationX: rect.midX - 50 * side, y: rect.midY - 50 * side).scaledBy(x: side, y: side))
+        return CursorPhone.outline(of: shape, phone: phone).applying(CGAffineTransform(translationX: rect.midX - 50 * side, y: rect.midY - 50 * side).scaledBy(x: side, y: side))
     }
 }
 
@@ -311,19 +320,22 @@ public struct AgentCursor: View {
     /// Its lids, from 1 (open) to 0.
     let lids: CGFloat
     let hasShadow: Bool
+    /// How much of a telephone it is, from 0 to 1: on a call.
+    let phone: CGFloat
 
-    public init(_ look: CursorLook, mood: CursorMood = .calm, size: CGFloat = 48, gaze: CGPoint? = nil, lids: CGFloat = 1, hasShadow: Bool = true) {
+    public init(_ look: CursorLook, mood: CursorMood = .calm, size: CGFloat = 48, gaze: CGPoint? = nil, lids: CGFloat = 1, hasShadow: Bool = true, phone: CGFloat = 0) {
         self.look = look
         self.mood = mood
         self.size = size
         self.gaze = gaze
         self.lids = lids
         self.hasShadow = hasShadow
+        self.phone = phone
     }
 
     public var body: some View {
-        let shape = CursorOutline(look.shape), color = look.color, unit = size / 100
-        let face = look.shape.face, middle = UnitPoint(x: (face.x + 2) / 100, y: (face.y - 4) / 100)
+        let shape = CursorOutline(look.shape, phone: phone), color = look.color, unit = size / 100
+        let own = look.shape.face, face = CGPoint(x: own.x + (CursorPhone.face.x - own.x) * phone, y: own.y + (CursorPhone.face.y - own.y) * phone), middle = UnitPoint(x: (face.x + 2) / 100, y: (face.y - 4) / 100)
         let eyes = mood.eyes, at = gaze ?? mood.gaze
         ZStack {
             shape.fill(RadialGradient(stops: [.init(color: color.light, location: 0), .init(color: color.body, location: 0.6), .init(color: color.body.mix(with: color.deep, by: 0.7), location: 1)],
@@ -334,7 +346,7 @@ public struct AgentCursor: View {
                     .blur(radius: 3.2 * unit)
                     .clipShape(shape)
             }
-            CursorEyes(left: eyes.left, right: eyes.right, gaze: at, lids: lids, center: face, spread: look.shape.faceScale)
+            CursorEyes(left: eyes.left, right: eyes.right, gaze: at, lids: lids, center: face, spread: look.shape.faceScale + (CursorPhone.faceScale - look.shape.faceScale) * phone, lean: CursorPhone.lean * phone)
                 .fill(color.eyes)
                 .shadow(color: color.deep.opacity(size >= 22 ? 0.35 : 0), radius: 1.4 * unit, y: 0.9 * unit)
         }
@@ -354,16 +366,22 @@ private struct CursorEyes: Shape {
     var right: CursorEye
     var gaze: CGPoint
     var lids: CGFloat
-    let center: CGPoint
-    let spread: CGFloat
+    var center: CGPoint
+    var spread: CGFloat
+    /// How much the head leans, in radians.
+    var lean: CGFloat
 
-    var animatableData: AnimatablePair<AnimatablePair<CursorEye, CursorEye>, AnimatablePair<CGPoint.AnimatableData, CGFloat>> {
-        get { AnimatablePair(AnimatablePair(left, right), AnimatablePair(gaze.animatableData, lids)) }
+    typealias Look = AnimatablePair<CGPoint.AnimatableData, CGFloat>
+    var animatableData: AnimatablePair<AnimatablePair<CursorEye, CursorEye>, AnimatablePair<Look, AnimatablePair<Look, CGFloat>>> {
+        get { AnimatablePair(AnimatablePair(left, right), AnimatablePair(AnimatablePair(gaze.animatableData, lids), AnimatablePair(AnimatablePair(center.animatableData, spread), lean))) }
         set {
             left = newValue.first.first
             right = newValue.first.second
-            gaze.animatableData = newValue.second.first
-            lids = newValue.second.second
+            gaze.animatableData = newValue.second.first.first
+            lids = newValue.second.first.second
+            center.animatableData = newValue.second.second.first.first
+            spread = newValue.second.second.first.second
+            lean = newValue.second.second.second
         }
     }
 
@@ -374,7 +392,10 @@ private struct CursorEyes: Shape {
             // Turned to a side, the far eye comes nearer to the other, as on something round.
             let turn = 1 - 0.16 * gaze.x * side
             let x = center.x + side * 12 * spread * turn + gaze.x * 6.2, y = center.y + gaze.y * 5.6
-            func place(_ point: CGPoint) -> CGPoint { CGPoint(x: (x + point.x * spread) * unit, y: (y + point.y * spread * lids) * unit) }
+            func place(_ point: CGPoint) -> CGPoint {
+                let dx = x + point.x * spread - center.x, dy = y + point.y * spread * lids - center.y
+                return CGPoint(x: (center.x + dx * cos(lean) - dy * sin(lean)) * unit, y: (center.y + dx * sin(lean) + dy * cos(lean)) * unit)
+            }
             line.move(to: place(eye.a))
             line.addQuadCurve(to: place(eye.b), control: place(eye.bend))
         }
@@ -389,18 +410,22 @@ public struct AgentFace: View {
     let mood: CursorMood
     let size: CGFloat
     let gaze: CGPoint?
+    /// It's a telephone: on a call.
+    let isPhone: Bool
     @State private var lids: CGFloat = 1
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(_ look: CursorLook, mood: CursorMood = .calm, size: CGFloat = 40, gaze: CGPoint? = nil) {
+    public init(_ look: CursorLook, mood: CursorMood = .calm, size: CGFloat = 40, gaze: CGPoint? = nil, isPhone: Bool = false) {
         self.look = look
         self.mood = mood
         self.size = size
         self.gaze = gaze
+        self.isPhone = isPhone
     }
 
     public var body: some View {
-        AgentCursor(look, mood: mood, size: size, gaze: gaze, lids: lids, hasShadow: size >= 30)
+        AgentCursor(look, mood: mood, size: size, gaze: gaze, lids: lids, hasShadow: size >= 30, phone: isPhone ? 1 : 0)
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.62, bounce: 0.34), value: isPhone)
             .animation(reduceMotion ? nil : .spring(duration: 0.42, bounce: 0.28), value: mood)
             .animation(reduceMotion ? nil : .spring(duration: 0.38, bounce: 0.15), value: gaze)
             .task(id: mood) {

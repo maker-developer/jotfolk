@@ -23889,16 +23889,6 @@
         }
       }
     },
-    "Back to the Call": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Volver a la llamada"
-          }
-        }
-      }
-    },
     "Mute": {
       "localizations": {
         "es": {
@@ -23925,16 +23915,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Colgar"
-          }
-        }
-      }
-    },
-    "Make It Small": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hacerla pequeña"
           }
         }
       }
@@ -23989,36 +23969,6 @@
         }
       }
     },
-    "That's all the calling time for today. Tomorrow there's more.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se acabó el tiempo de llamadas de hoy. Mañana hay más."
-          }
-        }
-      }
-    },
-    "Calls last about two minutes for now. Call again and we go on.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Por ahora las llamadas duran unos dos minutos. Vuelve a llamar y seguimos."
-          }
-        }
-      }
-    },
-    "Another call is still open, or today's time is over. Try in a moment.": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hay otra llamada abierta o se acabó el tiempo de hoy. Prueba en un momento."
-          }
-        }
-      }
-    },
     "Calls aren't available right now.": {
       "localizations": {
         "es": {
@@ -24045,6 +23995,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Llamada"
+          }
+        }
+      }
+    },
+    "I'm listening": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te escucho"
+          }
+        }
+      }
+    },
+    "Muted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En silencio"
+          }
+        }
+      }
+    },
+    "It needs your yes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Necesita tu permiso"
+          }
+        }
+      }
+    },
+    "Calls are short for now. Call again and we go on.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por ahora las llamadas son cortas. Llama otra vez y seguimos."
+          }
+        }
+      }
+    },
+    "That's all for today. Tomorrow we talk more.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eso es todo por hoy. Mañana hablamos más."
+          }
+        }
+      }
+    },
+    "The last call is still closing. Try in a moment.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La última llamada aún se está cerrando. Prueba en un momento."
           }
         }
       }
