@@ -670,6 +670,8 @@ struct PptxForeignTests {
 
     @Test func shapesAreTheNearestOfOurs() throws {
         func form(_ id: Int, _ name: String, _ words: String = "<a:p><a:endParaRPr/></a:p>") -> String { Self.sp(id, box: (0, 0, 1_270_000, 635_000), props: "<a:prstGeom prst=\"\(name)\"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val=\"445566\"/></a:solidFill>", words) }
+        let down = form(41, "triangle").replacingOccurrences(of: "<a:xfrm>", with: "<a:xfrm flipV=\"1\">")
+        #expect(try read(Self.file([(Self.slide(down + form(42, "flowChartMerge")), 1)], layouts: [Self.layout("blank", "")])).pages[0].slide.items.allSatisfy { $0.shape == .triangle && abs(abs($0.angle) - .pi) < 1e-4 })
         let names = ["rect", "roundRect", "flowChartTerminator", "flowChartDecision", "star8", "rtTriangle", "hexagon", "rightArrow", "leftBrace", "donut", "cloud"]
         let items = try read(Self.file([(Self.slide(names.enumerated().map { form($0 + 2, $1) }.joined() + form(40, "leftBrace", Self.say("Con palabras"))), 1)], layouts: [Self.layout("blank", "")])).pages[0].slide.items
         #expect(items.map(\.kind) == [.shape, .shape, .shape, .shape, .shape, .shape, .shape, .line, .shape, .shape, .shape])
@@ -751,6 +753,11 @@ struct PptxForeignTests {
         let circle = to(21_600, 10_800, "moveTo") + curve(10_800, 21_600) + curve(0, 10_800) + curve(10_800, 0) + curve(21_600, 10_800) + "<a:close/>"
         let round = to(2160, 0, "moveTo") + to(19_440, 0) + curve(21_600, 2160) + to(21_600, 19_440) + curve(19_440, 21_600) + to(2160, 21_600) + curve(0, 19_440) + to(0, 2160) + curve(2160, 0) + "<a:close/>"
         let triangle = to(0, 21_600, "moveTo") + to(10_800, 0) + to(21_600, 21_600) + "<a:close/>", drawing = to(0, 0, "moveTo") + (1...30).map { curve($0 * 700, ($0 * 5000) % 21_600) }.joined()
+        // One from the foot to the top, and a wave with a flat foot, which is none of ours.
+        let rising = custom(6, to(0, 21_600, "moveTo") + to(21_600, 0)).replacingOccurrences(of: "</p:spPr>", with: "<a:ln w=\"25400\"><a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill></a:ln></p:spPr>")
+        let wave = to(0, 3000, "moveTo") + curve(5000, 6000) + curve(10_000, 3000) + curve(15_000, 6000) + curve(21_600, 3000) + to(21_600, 21_600) + to(0, 21_600) + "<a:close/>"
+        let others = try read(Self.file([(Self.slide(rising + custom(7, wave)), 1)], layouts: [Self.layout(nil, "")])).pages[0].slide.items
+        #expect(others.count == 1 && others[0].kind == .line && others[0].isRising && others[0].strokeWidth == 2)
         let items = try read(Self.file([(Self.slide(custom(2, circle) + custom(3, round) + custom(4, triangle) + custom(5, drawing)), 1)], layouts: [Self.layout(nil, "")], size: (24_384_000, 13_716_000))).pages[0].slide.items
         #expect(items.map(\.shape) == [.ellipse, .rectangle, .triangle] && abs(items[1].corner - 10) < 0.2 && items[0].frame == BoardRect(x: 0, y: 0, width: 100, height: 100))
     }
