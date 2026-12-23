@@ -256,4 +256,10 @@ the app open.
   drop opens under the bar with mute and speaker. Jot turns into a telephone and back: `CursorPhone` walks both outlines in the
   same steps, so any `CursorShape` can (`AgentFace(isPhone:)`). It's one ringing and listening, and itself talking and working.
   Film it: `-tab jot -callDemo [-callBig|-callAway|-callEnds]`.
+- **A yes out loud**: a permission shows its card and is asked by voice too; whichever comes first counts. The app reads it from
+  the person's own transcript (`SpokenAnswer`), only after they've heard it asked, and never from a model. What can't be undone,
+  others will see or counts on a site takes “confirmo”; passwords and codes are only by hand; “listo” ends a step of theirs.
+- **What Jot has to say on a call waits for its turn** (`JotCall.say`): told while the voice was still saying “I'm on it”, Meta
+  refused it and the result was never heard. Refused all the same, it's said again.
+  Try both: `-tab jot -jotScript trash -callDemo -callSays "Sí|No"` prints what would be sent.
 

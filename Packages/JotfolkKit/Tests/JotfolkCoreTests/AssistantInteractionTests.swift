@@ -211,4 +211,33 @@ struct TokenUsageTests {
         ledger.add(TokenUsage(input: 1, output: 0), service: "gemini", on: later, calendar: calendar)
         #expect(ledger.days.keys.sorted() == [later.string])
     }
+
+    @Test func aYesSaidOutLoudIsAYes() {
+        for text in ["Sí.", "Sí, dale", "Vale, hazlo", "Te o sea te apruebo.", "Claro que sí", "Ok", "No hay problema, hazlo", "Yes, go ahead", "¡Adelante!"] { #expect(SpokenAnswer.read(text) == .yes, "\(text)") }
+        for text in ["No.", "Mejor no", "Espera", "Cancélalo", "Todavía no", "Don\u{2019}t"] { #expect(SpokenAnswer.read(text) == .no, "\(text)") }
+        #expect(SpokenAnswer.read("Sí, elimínalos todos") == .all)
+    }
+
+    @Test func whatIsntClearIsNeither() {
+        for text in ["", "¿Sí?", "No, bueno, sí", "¿Y eso qué borra?", "Hola", "Mm", "Oye y mañana qué tengo", "Que lo pases a la papelera",
+                     "Pues mira si te soy sincero yo lo que quería era que me contaras un poco más de todo eso antes"] { #expect(SpokenAnswer.read(text) == nil, "\(text)") }
+    }
+
+    @Test func sayingBackWhatWasAskedIsAYes() {
+        #expect(SpokenAnswer.read("Que lo pases a la papelera.", echo: SpokenAnswer.throwing) == .yes)
+        #expect(SpokenAnswer.read("Que no la borres", echo: SpokenAnswer.throwing) == nil)
+        #expect(SpokenAnswer.read("¿A la papelera?", echo: SpokenAnswer.throwing) == nil)
+        // Where it takes a firm yes, that isn't one.
+        #expect(SpokenAnswer.read("Bórralo", isFirm: true, echo: SpokenAnswer.throwing) == nil)
+    }
+
+    @Test func whatCantBeUndoneTakesAFirmYes() {
+        #expect(SpokenAnswer.read("Ok", isFirm: true) == nil)
+        #expect(SpokenAnswer.read("Sí", isFirm: true) == nil)
+        #expect(SpokenAnswer.read("Sí, confirmo", isFirm: true) == .yes)
+        #expect(SpokenAnswer.read("Te apruebo", isFirm: true) == .yes)
+        #expect(SpokenAnswer.read("No confirmo", isFirm: true) == nil)
+        #expect(SpokenAnswer.read("No", isFirm: true) == .no)
+        #expect(SpokenAnswer.saysDone("Listo, ya está") && !SpokenAnswer.saysDone("No está listo") && !SpokenAnswer.saysDone("¿Listo?"))
+    }
 }

@@ -44,6 +44,7 @@ enum JotScript {
         case "queue": "Mira qué tengo en Mi semana y en Ideas y dime por dónde empiezo"
         case "stuck": "¿Qué lleva la tarta de la página de recetas?"
         case "places": "Busca un supermercado que me quede cerca"
+        case "trash": "Tira la página Ideas"
         case "home": "Ponme en Inicio una cuenta atrás para el examen"
         default: "Quiero lanzar una marca de ropa en marzo"
         }
@@ -217,6 +218,11 @@ enum JotScript {
         case "places": [
             [call("find_places", ["what": "supermercado", "most": 5])],
             [["text": "El primero es el que te queda más a mano."]],
+        ]
+        // Something that needs a yes, on a call: with -callDemo -callSays "Sí".
+        case "trash": [
+            [["text": "La mando a la Papelera."], call("trash_page", ["page": "Ideas"])],
+            [["text": "Listo, Ideas está en la Papelera."]],
         ]
         // A picture already in the store goes in a page, and a to-do it wrote changes, with no questions.
         case "picture": [
