@@ -7,7 +7,7 @@ import JotfolkDesign
 
 /// Every dated to-do of every page, on its day.
 ///
-/// On top, a card in the month's paint with a tear-off calendar. Under it, one of four ways of
+/// On top, a field of the month's paint, up to the edge of the screen, with a tear-off calendar. Under it, one of four ways of
 /// seeing the same days, from the closest to the furthest: what's coming one day after another
 /// (`CalendarAgenda`), the hours of a week (`CalendarWeek`), the month (`CalendarMonth`) and the
 /// year in drops of paint. Two fingers go from one to the next. Everything is held and carried
@@ -25,6 +25,10 @@ struct CalendarView: View {
     @AppStorage("calendar.hasSaidGestures") private var hasSaidGestures = false
     @State private var assigned: [AssignedRow] = []
     @State private var width: CGFloat = 0
+    /// How tall the painted top is, and whether it has gone under the bar.
+    @State private var top: CGFloat = 0
+    @State private var isPassed = false
+    @State private var side: CGFloat = 0
 
     init() {
         let todo = BlockType.todo.rawValue
@@ -37,12 +41,18 @@ struct CalendarView: View {
         @Bindable var desk = desk
         let index = desk.reader.read(todos: shownTodos, only: desk.only, showsDone: showsDone, today: today)
         let margin: CGFloat = width > 640 ? 32 : Theme.Space.l, room = min(width, 1240) - 2 * margin
-        DaysScroll(desk: desk, index: index) {
+        DaysScroll(desk: desk, index: index, scrolled: { y in
+            let passed = top > 0 && y > top - 30
+            if passed != isPassed { isPassed = passed }
+        }) {
+            VStack(spacing: Theme.Space.l) {
+            if width > 0 {
+                banner(index, isWide: room > 640, margin: margin)
+                    .busyOnDays("banner", in: desk)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { top = $0 }
+            }
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 if width > 0 {
-                    banner(index, isWide: room > 640)
-                        .busyOnDays("banner", in: desk)
-                        .jfArrival(0, blur: false)
                     ModeChips(desk: desk, current: desk.mode)
                         .frame(maxWidth: .infinity)
                         .busyOnDays("modes", in: desk)
@@ -65,17 +75,23 @@ struct CalendarView: View {
                 }
             }
             .padding(.horizontal, margin)
-            .padding(.top, Theme.Space.s)
             .padding(.bottom, Theme.Space.xxxl)
             .frame(maxWidth: 1240)
+            }
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .agentPlace(.calendar)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { side = $0 }
         .background(Theme.page)
-        .pullToSync()
+        .pullToSync(overPaint: true)
         .navigationTitle("Calendar")
         .navigationBarTitleDisplayMode(.inline)
+        // Nothing is veiled while the paint is behind the bar.
+        .scrollEdgeEffectHidden(!isPassed, for: .top)
+        // Light over the paint, like the clock.
+        .toolbarColorScheme(isPassed ? nil : .dark, for: .navigationBar)
+        .animation(Theme.Motion.quick, value: isPassed)
         .navigationSubtitle(Text("\(index.days.values.joined().count { !$0.isDone }) to do"))
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -135,7 +151,7 @@ struct CalendarView: View {
 
     // MARK: The top
 
-    private func banner(_ index: CalendarIndex, isWide: Bool) -> some View {
+    private func banner(_ index: CalendarIndex, isWide: Bool, margin: CGFloat) -> some View {
         let day = desk.mode == .agenda ? today : desk.day
         let days: [DueDay] = switch desk.mode {
         case .agenda: [today]
@@ -152,7 +168,7 @@ struct CalendarView: View {
         let progress = index.progress(days), mine = index.progress([day])
         let line = desk.mode == .agenda ? Text(verbatim: day.date().formatted(.dateTime.weekday(.wide).day().month(.wide)).localizedCapitalizedFirst)
             : progress.total == 0 ? Text("Nothing planned") : Text("\(progress.done) of \(progress.total) done")
-        return CalendarBanner(title: title, line: line, day: day, today: today, isForward: desk.isForward, isDone: mine.total > 0 && mine.done == mine.total, isWide: isWide) {
+        return CalendarBanner(title: title, line: line, day: day, today: today, isForward: desk.isForward, isDone: mine.total > 0 && mine.done == mine.total, isWide: isWide, margin: margin, side: side) {
             if !appModel.handsFull { desk.go(to: today) }
         } foot: {
             if desk.mode == .agenda {
@@ -244,6 +260,8 @@ struct CalendarView: View {
         let arguments = ProcessInfo.processInfo.arguments
         func value(_ name: String) -> String? { arguments.firstIndex(of: name).flatMap { $0 + 1 < arguments.count ? arguments[$0 + 1] : nil } }
         if let mode = value("-calendarMode").flatMap(CalendarMode.init) { desk.see(mode) }
+        // `-calendarMonth 6`: that month of this year.
+        if let month = value("-calendarMonth").flatMap(Int.init) { desk.go(to: DueDay(year: today.year, month: month, day: 12)) }
         if arguments.contains("-calendarEvents") { PhoneEvents.shared.pretend(today: today) }
         guard let sheet = value("-calendarSheet") else { return }
         let repository = PageRepository(context: modelContext)

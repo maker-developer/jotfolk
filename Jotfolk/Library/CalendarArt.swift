@@ -123,7 +123,11 @@ struct TearOff: View {
 struct SeasonFlecks: View {
     let month: Int
 
-    private static let places: [(CGFloat, CGFloat, CGFloat, Double)] = [(0.5, 0.16, 0.9, 12), (0.56, 0.5, 0.7, 60), (0.63, 0.14, 0.55, -20), (0.45, 0.86, 0.5, 35), (0.68, 0.84, 0.9, -40), (0.94, 0.12, 0.7, 25), (0.965, 0.7, 0.55, 80), (0.34, 0.09, 0.45, -10)]
+    /// Around the words, the bar's title and the tear-off calendar, never behind them.
+    private static let places: [(CGFloat, CGFloat, CGFloat, Double)] = [
+        (0.09, 0.34, 0.95, 12), (0.24, 0.27, 0.55, 60), (0.3, 0.1, 0.5, -10), (0.68, 0.14, 0.6, 35), (0.655, 0.4, 0.55, -20),
+        (0.53, 0.455, 0.8, 25), (0.62, 0.66, 0.5, 80), (0.6, 0.905, 0.75, -40), (0.96, 0.47, 0.7, 15), (0.42, 0.45, 0.45, 50), (0.975, 0.86, 0.55, -30),
+    ]
 
     var body: some View {
         Canvas { context, size in
@@ -194,8 +198,8 @@ struct SeasonFlecks: View {
 
 // MARK: - The painted top
 
-/// What's being looked at, over a card of the month's paint, with the tear-off calendar at its
-/// edge: touched, it goes back to today.
+/// What's being looked at, over a field of the month's paint that goes up behind the bar and the
+/// clock, with the season falling on it and the tear-off calendar: touched, it goes back to today.
 struct CalendarBanner<Foot: View>: View {
     let title: String
     let line: Text
@@ -204,10 +208,18 @@ struct CalendarBanner<Foot: View>: View {
     let isForward: Bool
     let isDone: Bool
     let isWide: Bool
+    let margin: CGFloat
+    /// What an iPhone lying down keeps free at each side: the paint goes over it.
+    let side: CGFloat
     let backToToday: () -> Void
     @ViewBuilder let foot: Foot
     @Environment(\.dynamicTypeSize) private var type
     @ScaledMetric(relativeTo: .title) private var letters: CGFloat = 1
+
+    /// The paint goes on this far over the top, so pulling down never shows the page.
+    private static var over: CGFloat { 900 }
+    /// What the bar and the clock take of it.
+    private static var bar: CGFloat { 112 }
 
     var body: some View {
         let paint = day.monthPaint, size: CGFloat = isWide ? 118 : type.isAccessibilitySize ? 84 : 102
@@ -216,8 +228,9 @@ struct CalendarBanner<Foot: View>: View {
                 Text(verbatim: title)
                     .font(.system(size: (isWide ? 34 : 28) * letters, weight: .bold))
                     .tracking(-0.5)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.6)
+                    // On one line, so the days under it don't move from one week to the next.
+                    .lineLimit(type.isAccessibilitySize ? 2 : 1)
+                    .minimumScaleFactor(0.55)
                     .contentTransition(.numericText())
                 line.font(.subheadline).foregroundStyle(PageFormat.cream.opacity(0.9)).lineLimit(2).contentTransition(.numericText())
                 foot.padding(.top, 6)
@@ -228,21 +241,43 @@ struct CalendarBanner<Foot: View>: View {
                 .buttonStyle(.pressable)
                 .accessibilityHint(day == today ? Text(verbatim: "") : Text("Go to Today"))
         }
-        .padding(.leading, isWide ? 26 : 18)
-        .padding(.trailing, isWide ? 26 : 14)
-        .padding(.vertical, 14)
-        .frame(minHeight: isWide ? 152 : 136)
+        .padding(.horizontal, margin)
+        .padding(.top, Theme.Space.s)
+        .padding(.bottom, 32)
+        .frame(maxWidth: 1240)
+        .frame(maxWidth: .infinity)
         .background {
-            ZStack {
-                WidgetPaper(paint: paint)
+            GeometryReader { proxy in
+                field(paint, CGSize(width: proxy.size.width + side * 2, height: proxy.size.height + Self.over), seen: proxy.size.height + Self.bar)
+                    .offset(x: -side, y: -Self.over)
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func field(_ paint: Gouache, _ size: CGSize, seen: CGFloat) -> some View {
+        ZStack {
+            Swoop().fill(paint.under)
+            ZStack(alignment: .bottom) {
+                paint.paint
+                // The clock and the title are read over the lightest paints too.
+                VStack(spacing: 0) {
+                    Color.black.opacity(0.16)
+                    LinearGradient(colors: [.black.opacity(0.16), .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: seen)
+                }
+                HeroStrokes().frame(height: seen)
                 SeasonFlecks(month: day.month)
+                    .frame(height: seen)
                     .id(day.month)
                     .transition(AnyTransition.asymmetric(insertion: .offset(y: -26).combined(with: .opacity), removal: .offset(y: 26).combined(with: .opacity)).jfMotion())
             }
-            .clipShape(.rect(cornerRadius: WidgetMetrics.radius, style: .continuous))
-            .animation(Theme.Motion.gentle, value: day.month)
+            .frame(width: size.width, height: size.height)
+            .clipShape(Swoop())
+            .offset(y: -4)
         }
-        .accessibilityElement(children: .contain)
+        .frame(width: size.width, height: size.height)
+        .animation(Theme.Motion.gentle, value: day.month)
+        .accessibilityHidden(true)
     }
 }
 

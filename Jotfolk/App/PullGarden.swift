@@ -12,12 +12,15 @@ import JotfolkDesign
 
 extension View {
     /// Pull down to sync now: what changed on the account's other devices comes in.
-    func pullToSync() -> some View {
-        modifier(PullToSync())
+    /// `overPaint`: it grows over a painted top, so it's drawn in its light inks.
+    func pullToSync(overPaint: Bool = false) -> some View {
+        modifier(PullToSync(overPaint: overPaint))
     }
 }
 
 private struct PullToSync: ViewModifier {
+    let overPaint: Bool
+    @Environment(\.colorScheme) private var scheme
     @State private var garden = PullGarden()
 
     func body(content: Content) -> some View {
@@ -41,7 +44,7 @@ private struct PullToSync: ViewModifier {
             } action: { _, pull in
                 garden.scrolled(pull)
             }
-            .overlay(alignment: .top) { PullGardenView(garden: garden) }
+            .overlay(alignment: .top) { PullGardenView(garden: garden).environment(\.colorScheme, overPaint ? .dark : scheme) }
             #endif
     }
 }

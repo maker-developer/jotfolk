@@ -10,7 +10,7 @@ import JotfolkDesign
 // MARK: - The painted top
 
 /// Hand-cut along its lower edge, higher on the left.
-private struct Swoop: Shape {
+struct Swoop: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
         let y = rect.maxY, w = rect.width
@@ -21,6 +21,21 @@ private struct Swoop: Shape {
         path.addCurve(to: CGPoint(x: rect.minX, y: y - 22), control1: CGPoint(x: w * 0.33, y: y - 16), control2: CGPoint(x: w * 0.18, y: y - 23))
         path.closeSubpath()
         return path
+    }
+}
+
+/// Where the brush left the paint thinner.
+struct HeroStrokes: View {
+    var body: some View {
+        Canvas { context, size in
+            for (index, stroke) in ([(0.14, 0.03, 0.5), (0.2, 0.05, 0.27), (0.26, 0.03, 0.16), (0.68, 0.46, 0.8)] as [(CGFloat, CGFloat, CGFloat)]).enumerated() {
+                let y = stroke.0 * size.height
+                var path = Path()
+                path.move(to: CGPoint(x: stroke.1 * size.width, y: y + 2))
+                path.addQuadCurve(to: CGPoint(x: stroke.2 * size.width, y: y - 2), control: CGPoint(x: (stroke.1 + stroke.2) / 2 * size.width, y: y - 5))
+                context.stroke(path, with: .color(.white.opacity(index.isMultiple(of: 2) ? 0.1 : 0.06)), style: StrokeStyle(lineWidth: index.isMultiple(of: 2) ? 5 : 2.4, lineCap: .round))
+            }
+        }
     }
 }
 
@@ -88,7 +103,7 @@ struct ShelfHero<Picture: View, Chip: View>: View {
                     LinearGradient(colors: [.black.opacity(0.28), .black.opacity(0.58)], startPoint: .top, endPoint: .bottom).frame(height: 420).frame(maxHeight: .infinity, alignment: .bottom)
                 } else {
                     LinearGradient(colors: [.black.opacity(0.03), .black.opacity(0.18)], startPoint: .top, endPoint: .bottom).frame(height: 300).frame(maxHeight: .infinity, alignment: .bottom)
-                    strokes.frame(height: 260).frame(maxHeight: .infinity, alignment: .bottom)
+                    HeroStrokes().frame(height: 260).frame(maxHeight: .infinity, alignment: .bottom)
                 }
             }
             .frame(width: size.width, height: size.height)
@@ -97,18 +112,6 @@ struct ShelfHero<Picture: View, Chip: View>: View {
         }
         .frame(width: size.width, height: size.height)
         .accessibilityHidden(true)
-    }
-
-    private var strokes: some View {
-        Canvas { context, size in
-            for (index, stroke) in ([(0.14, 0.03, 0.5), (0.2, 0.05, 0.27), (0.26, 0.03, 0.16), (0.68, 0.46, 0.8)] as [(CGFloat, CGFloat, CGFloat)]).enumerated() {
-                let y = stroke.0 * size.height
-                var path = Path()
-                path.move(to: CGPoint(x: stroke.1 * size.width, y: y + 2))
-                path.addQuadCurve(to: CGPoint(x: stroke.2 * size.width, y: y - 2), control: CGPoint(x: (stroke.1 + stroke.2) / 2 * size.width, y: y - 5))
-                context.stroke(path, with: .color(.white.opacity(index.isMultiple(of: 2) ? 0.1 : 0.06)), style: StrokeStyle(lineWidth: index.isMultiple(of: 2) ? 5 : 2.4, lineCap: .round))
-            }
-        }
     }
 
     private func bar(_ progress: (done: Int, total: Int)) -> some View {

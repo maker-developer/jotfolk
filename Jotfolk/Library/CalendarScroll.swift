@@ -11,6 +11,8 @@ import JotfolkDesign
 struct DaysScroll<Content: View>: View {
     let desk: CalendarDesk
     let index: CalendarIndex
+    /// How far it's scrolled.
+    var scrolled: (CGFloat) -> Void = { _ in }
     @ViewBuilder let content: Content
 
     @Environment(\.modelContext) private var modelContext
@@ -79,6 +81,7 @@ struct DaysScroll<Content: View>: View {
             reach.length = geometry.contentSize.height + geometry.contentInsets.bottom
             reach.height = geometry.containerSize.height
             reach.inset = geometry.contentInsets.top
+            scrolled(geometry.contentOffset.y + geometry.contentInsets.top)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height - $0.safeAreaInsets.top - $0.safeAreaInsets.bottom } action: { tall = max(0, $0) }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { reach.seen = $0 }
