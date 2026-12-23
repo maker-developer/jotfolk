@@ -23,8 +23,8 @@ struct ProjectReview: Codable, Hashable, Identifiable {
     var id: UUID { root }
 }
 
-/// Under an answer that changed a project: how many files and lines, the first file names, and
-/// Review, Accept, Undo All. Once settled, one quiet line.
+/// Under an answer that changed a project: one line with how much changed in it, that opens every
+/// file to go over, accept or undo.
 struct ProjectReviewCard: View {
     let review: ProjectReview
     let messageID: UUID
@@ -37,7 +37,6 @@ struct ProjectReviewCard: View {
     @State private var store = ProjectHistoryStore.shared
     @State private var changes: [ProjectFileChange]?
     @State private var isReviewing = false
-    @State private var isConfirmingUndo = false
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
@@ -46,24 +45,12 @@ struct ProjectReviewCard: View {
         // appear, and its task would never count them.
         VStack(alignment: .leading, spacing: 0) {
             if let changes, !changes.isEmpty || review.state != .pending {
-                VStack(alignment: .leading, spacing: 0) {
-                    switch review.state {
-                    case .pending:
-                        pending(changes)
-                            .transition(.opacity)
-                    case .accepted, .undone:
-                        settled(changes)
-                            .transition(.opacity.combined(with: .offset(y: -4)))
-                    }
-                }
-                .padding(.horizontal, Theme.Space.m + 2)
-                .padding(.vertical, Theme.Space.m)
-                // The same soft well as the other things the assistant made: no edge, no shadow.
-                .background(ChatInk.bubble, in: .rect(cornerRadius: 18, style: .continuous))
-                .animation(reduceMotion ? nil : Theme.Motion.standard, value: review.state)
-                .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)).combined(with: .offset(y: 6)).jfMotion())
+                row(changes)
+                    .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)).combined(with: .offset(y: 6)).jfMotion())
             }
         }
+        .animation(reduceMotion ? nil : Theme.Motion.standard, value: changes == nil)
+        .animation(reduceMotion ? nil : Theme.Motion.standard, value: review.state)
         .task(id: "\(isLive)\(review.state)\(isReviewing)\(store.revision)") {
             guard !isLive else { return }
             changes = currentChanges()
@@ -82,112 +69,52 @@ struct ProjectReviewCard: View {
                 }
             }
         }
-        .confirmationDialog("Undo the assistant's changes?", isPresented: $isConfirmingUndo, titleVisibility: .visible) {
-            Button("Undo All", role: .destructive) { undoAll() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Every file in “\(review.title)” goes back to how it was before this answer. The project as it is now is kept in its history.")
-        }
     }
 
-    private func pending(_ changes: [ProjectFileChange]) -> some View {
-        HStack(alignment: .top, spacing: Theme.Space.m) {
-            // The project's own mark, with the sign that it was edited.
-            ElementIcon(mark: .symbol("folder", Theme.ink2), badge: "pencil", size: 24, ground: ChatInk.bubble)
-                .padding(.top, 1)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                    Text("Changes in “\(review.title)”")
-                        .font(.jfBody.weight(.medium))
-                        .foregroundStyle(Theme.ink)
+    /// The project, how much changed in it, and the way to go over it: accepting and undoing are
+    /// there, beside what they're about.
+    private func row(_ changes: [ProjectFileChange]) -> some View {
+        MadeWell {
+            Button(action: open) {
+                HStack(spacing: Theme.Space.m) {
+                    ElementIcon(mark: .symbol("folder", Theme.ink2), size: 19, ground: ChatInk.bubble, isFaded: review.state == .undone)
+                    Text(verbatim: review.title)
+                        .font(.jfBody)
+                        .foregroundStyle(review.state == .undone ? Theme.graphite : Theme.ink)
                         .lineLimit(1)
+                        .animatedStrikethrough(review.state == .undone)
                     Spacer(minLength: Theme.Space.s)
-                    DiffCounts(added: changes.linesAdded, removed: changes.linesRemoved)
-                }
-                Text(fileLine(changes))
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-                    .lineLimit(2)
-                ViewThatFits(in: .horizontal) {
-                    actions(compact: false)
-                    actions(compact: true)
-                }
-                .padding(.top, Theme.Space.s)
-            }
-        }
-    }
-
-    private func actions(compact: Bool) -> some View {
-        HStack(spacing: Theme.Space.s) {
-            Button { isReviewing = true } label: {
-                Text("changes.review")
-                    .font(.jfSecondary.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
-                    .padding(.horizontal, Theme.Space.m + 2)
-                    .frame(height: 30)
-                    .background(Theme.accent.opacity(0.1), in: .capsule)
-                    .contentShape(.capsule)
-            }
-            Button { settle(.accepted) } label: {
-                HStack(spacing: 4) {
-                    ChatSymbol("checkmark", size: 15, weight: .semibold)
-                    Text("Accept")
-                }
-                .font(.jfSecondary.weight(.medium))
-                .foregroundStyle(Theme.ink2)
-                .padding(.horizontal, Theme.Space.m)
-                .frame(height: 30)
-                .background(Theme.page, in: .capsule)
-                .contentShape(.capsule)
-            }
-            Button { isConfirmingUndo = true } label: {
-                HStack(spacing: Theme.Space.xs) {
-                    ChatSymbol("arrow.uturn.backward", size: 16.25, weight: .medium)
-                    if !compact {
-                        Text("Undo All")
+                    switch review.state {
+                    case .pending:
+                        DiffCounts(added: changes.linesAdded, removed: changes.linesRemoved)
+                            .fixedSize()
+                        Text("changes.review")
+                            .font(.jfLabel.weight(.medium))
+                            .foregroundStyle(Theme.accent)
+                            .fixedSize()
+                    case .accepted:
+                        Text("Accepted").font(.jfLabel).foregroundStyle(Theme.graphite).fixedSize()
+                    case .undone:
+                        Text("Undone").font(.jfLabel).foregroundStyle(Theme.graphite).fixedSize()
                     }
                 }
-                .font(.jfSecondary.weight(.medium))
-                .foregroundStyle(Theme.graphite)
-                .padding(.horizontal, Theme.Space.s)
-                .frame(height: 30)
-                .contentShape(.capsule)
+                .padding(.horizontal, MadeRow.inset)
+                .frame(minHeight: 42)
+                .contentShape(.rect)
             }
-            .accessibilityLabel(Text("Undo All"))
+            .buttonStyle(.pressableRow)
+            .contentTransition(.opacity)
         }
-        .buttonStyle(.pressable)
-        .fixedSize()
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("Changes in “\(review.title)”"))
     }
 
-    private func settled(_ changes: [ProjectFileChange]) -> some View {
-        HStack(spacing: Theme.Space.s) {
-            ChatSymbol(review.state == .accepted ? "checkmark.circle" : "arrow.uturn.backward.circle", size: 18.75, weight: .regular)
-                .foregroundStyle(review.state == .accepted ? DiffInk.added : Theme.graphite)
-            Text(review.state == .accepted ? "Changes accepted in “\(review.title)”" : "Changes undone in “\(review.title)”")
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
-                .lineLimit(1)
-            Spacer(minLength: Theme.Space.s)
-            if review.state == .accepted, baseline != nil {
-                Button("History") {
-                    if let root = repository.page(with: review.root) { appModel.openProjectHistory(of: root) }
-                }
-                    .font(.jfSecondary.weight(.medium))
-                    .foregroundStyle(Theme.accent)
-                    .buttonStyle(.pressable)
-            }
+    private func open() {
+        switch review.state {
+        case .pending: isReviewing = true
+        case .accepted, .undone:
+            if let root = repository.page(with: review.root) { appModel.openProjectHistory(of: root) }
         }
-    }
-
-    private func fileLine(_ changes: [ProjectFileChange]) -> String {
-        let names = changes.map { ($0.path as NSString).lastPathComponent }
-        let count = String(localized: "\(changes.count) files")
-        guard !names.isEmpty else { return count }
-        let shown = names.prefix(2).joined(separator: ", ")
-        if names.count > 2 {
-            return count + " · " + String(localized: "\(shown) and \(names.count - 2) more")
-        }
-        return count + " · " + shown
     }
 
     private var baseline: [String: String]? {
@@ -201,15 +128,6 @@ struct ProjectReviewCard: View {
 
     private func settle(_ state: ProjectReview.State) {
         appModel.assistant.settleProjectReview(root: review.root, message: messageID, state: state)
-    }
-
-    private func undoAll() {
-        guard let baseline, let root = repository.page(with: review.root) else { return }
-        store.record(repository.projectSnapshotFiles(root), label: String(localized: "Before undoing the assistant's changes"), origin: .restore, of: root.uuid)
-        repository.restore(baseline, in: root)
-        try? modelContext.save()
-        Sounds.delete()
-        settle(.undone)
     }
 }
 

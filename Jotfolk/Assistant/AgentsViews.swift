@@ -23,9 +23,8 @@ struct AgentDetailView: View {
     @State private var store = AgentsStore.shared
     @State private var runs: [AgentRun] = []
     @State private var steps: [UUID: [AgentStep]] = [:]
-    /// Finished runs opened by hand, and live runs closed by hand.
+    /// The runs whose steps were asked for.
     @State private var open: Set<UUID> = []
-    @State private var collapsed: Set<UUID> = []
     /// The last step each run had when first seen: later ones arrive with their animation.
     @State private var baseline: [UUID: Int] = [:]
     /// Runs that finished while watched: their reply writes itself in.
@@ -162,9 +161,7 @@ struct AgentDetailView: View {
         .padding(.bottom, Theme.Space.s)
     }
 
-    private func isOpen(_ run: AgentRun) -> Bool {
-        run.status.isActive ? !collapsed.contains(run.id) : open.contains(run.id)
-    }
+    private func isOpen(_ run: AgentRun) -> Bool { open.contains(run.id) }
 
     private func thread(_ agent: Agent) -> some View {
         ScrollViewReader { proxy in
@@ -184,11 +181,20 @@ struct AgentDetailView: View {
                             freshAfter: baseline[run.id] ?? Int.max,
                             isOpen: isOpen(run),
                             isFresh: justFinished.contains(run.id),
+                            isLast: run.id == runs.last?.id,
                             onToggle: { toggle(run) },
                             onUndo: { undoing = run }
                         )
                         .id(run.id)
                         .transition(AnyTransition.opacity.combined(with: .offset(y: 16)).combined(with: .scale(scale: 0.98, anchor: .bottom)).jfMotion())
+                    }
+                    if let words = store.queued[agent.id] {
+                        QueuedBubble(text: words, isHeld: !isWorking && !isWaiting, onEdit: {
+                            guard let words = store.unqueue(agent.id) else { return }
+                            draft = draft.isEmpty ? words : words + "\n" + draft
+                            isFocused = true
+                        }, onRemove: { _ = store.unqueue(agent.id) }, onSend: { sendQueuedNow(agent) })
+                            .transition(.asymmetric(insertion: AnyTransition.opacity.combined(with: .offset(y: 30)).combined(with: .scale(scale: 0.92, anchor: .bottomTrailing)).jfMotion(), removal: .identity))
                     }
                     Color.clear.frame(height: 1).id("end")
                 }
@@ -197,6 +203,7 @@ struct AgentDetailView: View {
                 .padding(.horizontal, Theme.Space.l)
                 .padding(.vertical, Theme.Space.l)
                 .animation(Theme.Motion.standard, value: runs.map(\.id))
+                .animation(Theme.Motion.standard, value: store.queued[agent.id])
             }
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
@@ -215,6 +222,9 @@ struct AgentDetailView: View {
             .onChange(of: latest.flatMap { steps[$0.id]?.count }) {
                 guard let latest, isOpen(latest) || latest.status.isOver else { return }
                 withAnimation(Theme.Motion.gentle) { proxy.scrollTo("end", anchor: .bottom) }
+            }
+            .onChange(of: store.queued[agent.id]) { _, words in
+                if words != nil { withAnimation(Theme.Motion.standard) { proxy.scrollTo("end", anchor: .bottom) } }
             }
             .onChange(of: latest?.status) {
                 withAnimation(Theme.Motion.gentle) { proxy.scrollTo("end", anchor: .bottom) }
@@ -316,8 +326,9 @@ struct AgentDetailView: View {
     private enum Primary: Equatable { case dictate, listening, send, stop }
 
     private var primaryKind: Primary {
-        if isWorking { return .stop }
         if dictation.state == .listening || dictation.state == .starting { return .listening }
+        // At work it can be stopped, or told something else for when it finishes.
+        if isWorking, !hasDraft { return .stop }
         return hasDraft ? .send : .dictate
     }
 
@@ -412,6 +423,11 @@ struct AgentDetailView: View {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
         draft = ""
         isFocused = false
+        if isWorking {
+            guard !words.isEmpty else { return }
+            store.queue(words, for: agent.id)
+            return
+        }
         if isWaiting, let latest {
             guard !words.isEmpty else { return }
             perform {
@@ -428,15 +444,19 @@ struct AgentDetailView: View {
         }
     }
 
+    /// Without waiting: what it's on stops, and it goes on with what was waiting.
+    private func sendQueuedNow(_ agent: Agent) {
+        perform {
+            if isWorking, let latest { try await store.stop(latest.id) } else { try await store.sendQueued(agent) }
+            await refresh()
+        }
+    }
+
     // MARK: Loading
 
     private func toggle(_ run: AgentRun) {
         withAnimation(Theme.Motion.standard) {
-            if run.status.isActive {
-                if collapsed.contains(run.id) { collapsed.remove(run.id) } else { collapsed.insert(run.id) }
-            } else {
-                if open.contains(run.id) { open.remove(run.id) } else { open.insert(run.id) }
-            }
+            if open.contains(run.id) { open.remove(run.id) } else { open.insert(run.id) }
         }
         if steps[run.id] == nil { Task { await loadSteps(run.id) } }
     }
@@ -458,6 +478,10 @@ struct AgentDetailView: View {
         }
         // A run started while watched animates every step from its first.
         for run in fresh where before[run.id] == nil && isLoaded { baseline[run.id] = 0 }
+        // What was said while it worked goes now, unless something went wrong.
+        if let last = fresh.last, last.status == .done || last.status == .stopped, store.queued[agent.id] != nil {
+            try? await store.sendQueued(agent)
+        }
         if !ended.isEmpty {
             justFinished.formUnion(ended.map(\.id))
             finishes += 1
@@ -539,9 +563,9 @@ private struct AgentIntro: View {
 
 // MARK: - A turn
 
-/// One run in the conversation: what started it, and the agent's reply beside its small
-/// portrait. Working, the reply is the live line over the steps as they happen; done, its words
-/// (written in when it just finished), the pages it made as cards, and a quiet footer.
+/// One run in the conversation: what started it, and what the agent said. Working, one line of
+/// what it's on; done, its words (written in when it just finished), what it made in one block,
+/// and the same quiet line of actions as Jot's.
 private struct AgentTurn: View {
     let agent: Agent
     let run: AgentRun
@@ -551,35 +575,34 @@ private struct AgentTurn: View {
     let isOpen: Bool
     /// It finished while watched.
     let isFresh: Bool
+    /// The last one: what can be done with it is in sight, under it.
+    let isLast: Bool
     let onToggle: () -> Void
     let onUndo: () -> Void
     @Environment(AppModel.self) private var appModel
 
     var body: some View {
-        // At work it's there itself, moving: a still picture of it beside would make two.
-        let isHere = run.status.isActive && appModel.stage.actors.contains { $0.id == agent.id && $0.isOut }
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
             opening
-            HStack(alignment: .top, spacing: Theme.Space.s) {
-                AgentFace(agent.look, mood: agent.mood(run), size: 30)
-                    .scaleEffect(isHere ? 0.3 : 1)
-                    .opacity(isHere ? 0 : 1)
-                    .animation(Theme.Motion.pop, value: isHere)
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    reply
-                    if isOpen, let steps, !steps.isEmpty {
-                        StepTrail(steps: steps, freshAfter: freshAfter, isLive: run.status.isActive, color: agent.look.color)
-                            .transition(AnyTransition.opacity.combined(with: .offset(y: -6)).jfMotion())
-                    }
-                    if !run.status.isActive {
-                        footer
-                            .transition(.opacity)
-                    }
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                reply
+                if isOpen, let steps, !steps.isEmpty {
+                    StepTrail(steps: steps, freshAfter: freshAfter, isLive: run.status.isActive, color: agent.look.color)
+                        .transition(AnyTransition.opacity.combined(with: .offset(y: -6)).jfMotion())
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 3)
-                .animation(Theme.Motion.standard, value: run.status)
+                if isLast, run.status.isOver {
+                    footer
+                        .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
+                }
+                // While it works, it stands here itself, under what it's doing.
+                if run.status.isActive, appModel.stage.actors.contains(where: { $0.id == agent.id && $0.isOut }) {
+                    Color.clear.frame(width: 44, height: 46).agentPlace(.chat).transition(.identity)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .contextMenu { if !isLast, run.status.isOver { more } }
+            .animation(Theme.Motion.standard, value: run.status)
         }
     }
 
@@ -588,18 +611,12 @@ private struct AgentTurn: View {
         if !run.request.isEmpty {
             PersonBubble(text: run.request)
         } else {
-            HStack(spacing: 6) {
-                GlyphIcon(run.trigger == "schedule" ? .clock : .play, size: 11)
-                Text(verbatim: run.trigger == "schedule"
-                     ? String(localized: "Its scheduled time · \(when)")
-                     : String(localized: "You asked it to do its task · \(when)"))
-            }
-            .font(.jfLabel)
-            .foregroundStyle(Theme.graphite)
-            .padding(.horizontal, Theme.Space.m)
-            .padding(.vertical, 6)
-            .background(Capsule().fill(Theme.ink.opacity(0.04)))
-            .frame(maxWidth: .infinity)
+            Text(verbatim: run.trigger == "schedule"
+                 ? String(localized: "Its scheduled time · \(when)")
+                 : String(localized: "You asked it to do its task · \(when)"))
+                .font(.jfLabel)
+                .foregroundStyle(Theme.graphite)
+                .frame(maxWidth: .infinity)
         }
     }
 
@@ -614,27 +631,11 @@ private struct AgentTurn: View {
     private var reply: some View {
         switch run.status {
         case .queued, .running:
-            LiveLine(
-                step: steps?.last(where: { $0.kind == .tool || $0.kind == .thinking }),
-                count: steps?.filter { $0.kind == .tool }.count ?? 0,
-                since: run.createdAt ?? .now,
-                isOpen: isOpen,
-                color: agent.look.color,
-                onToggle: onToggle
-            )
+            WorkLine(words: doing, since: run.createdAt ?? .now, isOpen: isOpen, canOpen: steps?.isEmpty == false, color: agent.look.color, onToggle: onToggle)
         case .waiting:
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                WrittenText(text: steps?.last(where: { $0.kind == .question }).map { AgentAsk.words($0) } ?? String(localized: "Waiting for your answer"), isFresh: isFresh || freshAfter == 0)
-                Label { Text("Waiting for your answer") } icon: { GlyphIcon(.reply, size: 12) }
-                    .font(.jfLabel.weight(.medium))
-                    .foregroundStyle(InkPaint.honey.deep)
-                    .padding(.horizontal, Theme.Space.s + 2)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(InkPaint.honey.fill.opacity(0.35)))
-                    .phaseAnimator([1, 0.6]) { label, phase in label.opacity(phase) } animation: { _ in .easeInOut(duration: 1.2) }
-            }
+            WrittenText(text: steps?.last(where: { $0.kind == .question }).map { AgentAsk.words($0) } ?? String(localized: "Waiting for your answer"), isFresh: isFresh || freshAfter == 0)
         case .done:
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
                 WrittenText(text: run.summary ?? String(localized: "Done"), isFresh: isFresh)
                 pictures
                 made
@@ -666,58 +667,76 @@ private struct AgentTurn: View {
         let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page", "create_agent", "message_agent", "create_task", "change_home", "make_folder", "make_smart_folder", "make_spreadsheet", "create_database"].contains($0.tool ?? "") }
         let isUndone = (steps ?? []).contains { $0.kind == .undone }
         if !cards.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
+            MadeWell {
                 ForEach(Array(cards.prefix(6).enumerated()), id: \.element.id) { index, step in
-                    MadeCard(step: step, index: index, isUndone: isUndone, isFresh: isFresh, color: agent.look.color)
+                    AgentMadeRow(step: step, index: index, isUndone: isUndone, isFresh: isFresh)
                 }
             }
         }
     }
 
+    /// What it's on now, in words.
+    private var doing: String {
+        guard let step = steps?.last(where: { $0.kind == .tool || $0.kind == .thinking }) else { return String(localized: "Getting started…") }
+        return step.kind == .thinking ? String(localized: "Thinking…") : AgentText.doing(step)
+    }
+
+    private var canUndo: Bool {
+        (steps ?? []).contains(where: \.changesPages) && !(steps ?? []).contains { $0.kind == .undone }
+    }
+
+    /// The same line as under Jot's last answer.
     private var footer: some View {
-        let changed = (steps ?? []).contains(where: \.changesPages) && !(steps ?? []).contains { $0.kind == .undone }
-        return HStack(spacing: Theme.Space.m) {
-            Button(action: onToggle) {
-                HStack(spacing: 4) {
-                    Text(run.steps == 1 ? LocalizedStringKey("1 step") : LocalizedStringKey("\(run.steps) steps"))
-                    GlyphIcon(.chevronDown, size: 11)
-                        .rotationEffect(.degrees(isOpen ? 180 : 0))
-                }
+        HStack(spacing: 0) {
+            if let words = run.summary, !words.isEmpty {
+                CopyButton(text: WrittenText.clean(words)).chatArrival(1, isOn: isFresh)
             }
-            .buttonStyle(.plain)
-            if changed {
-                Button(action: onUndo) {
-                    HStack(spacing: 4) {
-                        GlyphIcon(.undo, size: 12)
-                        Text("Undo")
-                    }
-                }
-                .buttonStyle(.plain)
+            if canUndo {
+                Button(action: onUndo) { AnswerIconLabel(glyph: .undo) }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(Text("Undo"))
+                    .chatArrival(2, isOn: isFresh)
             }
+            AnswerMenu(date: run.finishedAt) {
+                if let words = run.summary, !words.isEmpty {
+                    ShareLink(item: BackgroundAnswer.plainText(of: WrittenText.clean(words))) { Label("Share", glyph: .upload) }
+                }
+                stepsButton
+            }
+            .chatArrival(3, isOn: isFresh)
             Spacer(minLength: 0)
-            if let finished = run.finishedAt {
-                Text(finished.formatted(date: .omitted, time: .shortened))
-            }
         }
-        .font(.jfLabel)
-        .foregroundStyle(Theme.graphite)
+        .padding(.leading, -(AnswerIconLabel.square - AnswerIconLabel.glyphSize) / 2)
+    }
+
+    /// The same, held, for an earlier one.
+    @ViewBuilder
+    private var more: some View {
+        if let words = run.summary, !words.isEmpty {
+            Button { Clipboard.copy(BackgroundAnswer.plainText(of: WrittenText.clean(words))) } label: { Label("Copy", glyph: .copy) }
+            ShareLink(item: BackgroundAnswer.plainText(of: WrittenText.clean(words))) { Label("Share", glyph: .upload) }
+        }
+        stepsButton
+        if canUndo { Button(role: .destructive, action: onUndo) { Label("Undo", glyph: .undo) } }
+    }
+
+    private var stepsButton: some View {
+        Button(action: onToggle) { Label(isOpen ? "Hide Its Steps" : "See Its Steps", glyph: .history) }
     }
 }
 
-/// A page the agent made or changed: its painted badge and what it did. Just made while watched,
-/// it rises in after the reply, one card after another, and the badge blooms and draws its icon.
-private struct MadeCard: View {
+/// A page the agent made or changed: a line in the block of what it made, like Jot's. Just made
+/// while watched, each comes in after the reply, one after another.
+private struct AgentMadeRow: View {
     let step: AgentStep
     let index: Int
     let isUndone: Bool
     let isFresh: Bool
-    let color: CursorColor
     @State private var shown: Bool
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
 
-    init(step: AgentStep, index: Int, isUndone: Bool, isFresh: Bool, color: CursorColor) {
-        self.color = color
+    init(step: AgentStep, index: Int, isUndone: Bool, isFresh: Bool) {
         self.step = step
         self.index = index
         self.isUndone = isUndone
@@ -734,25 +753,22 @@ private struct MadeCard: View {
     var body: some View {
         let page = page
         Button { if let page { appModel.open(page) } } label: {
-            HStack(spacing: Theme.Space.s + 2) {
-                GlyphIcon(glyph, size: 15)
-                    .foregroundStyle(isUndone ? Theme.graphite : color.deep)
-                    .frame(width: 32, height: 32)
-                    .background(isUndone ? Theme.ink.opacity(0.05) : color.body.opacity(0.17), in: .circle)
+            HStack(spacing: Theme.Space.m) {
+                GlyphIcon(glyph, size: 19)
+                    .foregroundStyle(isUndone ? Theme.graphite : Theme.ink2)
+                    .frame(width: 25)
                 Text(verbatim: AgentText.tool(step))
-                    .font(.jfSecondary.weight(.medium))
+                    .font(.jfBody)
                     .foregroundStyle(isUndone ? Theme.graphite : Theme.ink)
                     .strikethrough(isUndone, color: Theme.graphite)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
-                if page != nil { GlyphIcon(.chevronRight, size: 13).foregroundStyle(Theme.graphite) }
             }
-            .padding(.leading, 6)
-            .padding(.trailing, Theme.Space.m)
+            .padding(.horizontal, MadeRow.inset)
             .padding(.vertical, 6)
-            .background(Theme.card, in: .rect(cornerRadius: 16, style: .continuous))
-            .contentShape(.rect(cornerRadius: 16))
+            .frame(minHeight: 42)
+            .contentShape(.rect)
         }
         .buttonStyle(.pressableRow)
         .disabled(page == nil)
@@ -819,65 +835,8 @@ private struct WrittenText: View {
     }
 }
 
-/// While it works: what it's doing right now, its icon drawn as it changes, in words a band of
-/// watercolor drifts through, how many things it has done and how long it has been at it.
-/// A tap folds the steps under it, or opens them again.
-private struct LiveLine: View {
-    let step: AgentStep?
-    let count: Int
-    let since: Date
-    let isOpen: Bool
-    let color: CursorColor
-    let onToggle: () -> Void
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Button(action: onToggle) {
-            HStack(spacing: Theme.Space.s) {
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
-                    let cycle = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.4) / 2.4
-                    let x = reduceMotion ? 0.5 : CGFloat(cycle) * 2.4 - 0.7
-                    Text(verbatim: words)
-                        .font(.jfSecondary.weight(.medium))
-                        .lineLimit(1)
-                        .foregroundStyle(LinearGradient(
-                            stops: [
-                                .init(color: Theme.graphite, location: 0),
-                                .init(color: color.body, location: 0.42),
-                                .init(color: color.deep, location: 0.5),
-                                .init(color: color.body, location: 0.58),
-                                .init(color: Theme.graphite, location: 1),
-                            ],
-                            startPoint: UnitPoint(x: x - 0.6, y: 0.5),
-                            endPoint: UnitPoint(x: x + 0.6, y: 0.5)
-                        ))
-                }
-                .id(words)
-                .transition(.asymmetric(insertion: .offset(y: 10).combined(with: .opacity), removal: .offset(y: -10).combined(with: .opacity)))
-                Spacer(minLength: 0)
-                ElapsedTime(since: since)
-                GlyphIcon(.chevronDown, size: 11)
-                    .foregroundStyle(Theme.graphite)
-                    .rotationEffect(.degrees(isOpen ? 180 : 0))
-            }
-            .frame(minHeight: 28)
-            .clipped()
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .animation(Theme.Motion.standard, value: words)
-    }
-
-    private var words: String {
-        guard let step else { return String(localized: "Getting started…") }
-        return step.kind == .thinking ? String(localized: "Thinking…") : AgentText.doing(step)
-    }
-}
-
-/// Every step of a run, as a fine trail: a drop of paint per step on a thread of ink, its icon
-/// and its words; its thinking in gray. Steps that arrive while watched bloom in: the drop
-/// swells, its icon is drawn stroke by stroke, the words wipe in like ink. The step it's on
-/// pulses, and a faint dotted line waits under it for the next.
+/// Every step of a run, when they're asked for: a small mark and a few words each, its thinking in
+/// gray. Steps that arrive while watched wipe in like ink running along the line.
 private struct StepTrail: View {
     let steps: [AgentStep]
     let freshAfter: Int
@@ -920,31 +879,7 @@ private struct StepTrail: View {
                 TrailRow(step: line.step, count: line.count, color: color, isFresh: line.id > freshAfter, isCurrent: isLive && line.id == shown.last?.id)
                     .transition(.identity)
             }
-            if isLive {
-                NextStepHint()
-                    .transition(.opacity)
-            }
         }
-        .padding(.leading, 2)
-    }
-}
-
-/// Under the step it's on: three dots of ink that wait for the next one.
-private struct NextStepHint: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        // Drawn a few times a second: animated, it kept the whole screen being drawn at every frame.
-        TimelineView(.animation(minimumInterval: 1 / 15, paused: reduceMotion)) { context in
-            let time = context.date.timeIntervalSinceReferenceDate
-            HStack(spacing: 4) {
-                ForEach(0..<3, id: \.self) { index in
-                    Circle().fill(Theme.graphite.opacity(0.5)).frame(width: 4, height: 4).opacity(0.62 + 0.38 * sin(time * 5.2 - Double(index) * 0.9))
-                }
-            }
-        }
-        .frame(width: 20, height: 18)
-        .accessibilityHidden(true)
     }
 }
 
@@ -969,32 +904,15 @@ private struct TrailRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: Theme.Space.s) {
-            VStack(spacing: 0) {
-                ZStack {
-                    if isCurrent {
-                        TimelineView(.animation(minimumInterval: 1 / 24, paused: reduceMotion)) { context in
-                            let part = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.5) / 1.5, out = 1 - pow(1 - part, 3)
-                            Circle().stroke(color.body.opacity(0.6 * (1 - part)), lineWidth: 1.5).frame(width: 20, height: 20).scaleEffect(1 + 0.55 * out)
-                        }
-                    }
-                    Circle().fill(step.kind == .thinking ? Theme.ink.opacity(0.05) : color.body.opacity(0.17))
-                    Group {
-                        if isFresh, !reduceMotion {
-                            InkGlyph(glyph, size: 10, weight: 1.9, delay: 0.15)
-                        } else {
-                            GlyphIcon(glyph, size: 10, weight: 1.9)
-                        }
-                    }
-                    .foregroundStyle(step.kind == .thinking ? Theme.graphite : color.deep)
+            Group {
+                if isFresh, !reduceMotion {
+                    InkGlyph(glyph, size: 14, weight: 1.7, delay: 0.1)
+                } else {
+                    GlyphIcon(glyph, size: 14, weight: 1.7)
                 }
-                .frame(width: 20, height: 20)
-                .scaleEffect(arrived ? 1 : 0.2)
-                Rectangle()
-                    .fill(Theme.line)
-                    .frame(width: 1)
-                    .frame(maxHeight: .infinity)
-                    .scaleEffect(y: arrived ? 1 : 0, anchor: .top)
             }
+            .foregroundStyle(isCurrent ? color.deep : Theme.graphite.opacity(0.8))
+            .frame(width: 18, height: 20)
             content
                 .font(.jfSecondary)
                 .padding(.top, 1)
@@ -1020,7 +938,6 @@ private struct TrailRow: View {
         if step.kind == .thinking {
             Button { withAnimation(Theme.Motion.standard) { isOpen.toggle() } } label: {
                 Text(verbatim: step.detail ?? "")
-                    .italic()
                     .lineLimit(isOpen ? nil : 2)
                     .multilineTextAlignment(.leading)
                     .foregroundStyle(Theme.graphite)

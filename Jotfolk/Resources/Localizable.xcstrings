@@ -22574,6 +22574,76 @@
           }
         }
       }
+    },
+    "See Its Steps": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver sus pasos"
+          }
+        }
+      }
+    },
+    "Hide Its Steps": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ocultar sus pasos"
+          }
+        }
+      }
+    },
+    "When it finishes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando termine"
+          }
+        }
+      }
+    },
+    "Not sent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin enviar"
+          }
+        }
+      }
+    },
+    "Send Now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar ya"
+          }
+        }
+      }
+    },
+    "Accepted": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aceptado"
+          }
+        }
+      }
+    },
+    "Undo these %lld things?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Deshacer estas %lld cosas?"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

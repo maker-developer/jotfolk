@@ -29,6 +29,8 @@ final class AgentsStore {
     /// Runs waiting for the person, as opposed to those waiting a moment for the app.
     @ObservationIgnored private var asking: Set<UUID> = []
     @ObservationIgnored private var resumed: Set<UUID> = []
+    /// What was said to an agent while it worked, waiting for it to finish, by the agent.
+    private(set) var queued: [UUID: String] = [:]
     /// How many times the server has said something about a run, as it happens.
     private(set) var beats: [UUID: Int] = [:]
     /// Whether the server gives what came later: asked for until it says no.
@@ -203,6 +205,7 @@ final class AgentsStore {
                 }
                 if now.status.isOver {
                     let words = OneLine.of(BackgroundAnswer.plainText(of: now.summary ?? now.error ?? ""))
+                    if now.status != .failed, queued[agent.id] != nil { try? await sendQueued(agent); return }
                     if now.status == .stopped { stage.halt(agent.id) } else { stage.end(agent.id, now.status == .done ? .done : .failed, String(words.prefix(140)), stays: made) }
                     return
                 }
@@ -210,6 +213,26 @@ final class AgentsStore {
             }
         }
         leading[run] = (agent.id, task)
+    }
+
+    /// Keeps words for when it finishes; more of them join the ones already waiting.
+    func queue(_ words: String, for agent: UUID) {
+        queued[agent] = queued[agent].map { $0 + "\n" + words } ?? words
+    }
+
+    /// Takes them back, to change or forget.
+    func unqueue(_ agent: UUID) -> String? { queued.removeValue(forKey: agent) }
+
+    /// Its turn: what was waiting starts its next run. If it can't, it goes on waiting.
+    func sendQueued(_ agent: Agent) async throws {
+        guard let words = unqueue(agent.id) else { return }
+        do {
+            let run = try await start(agent, request: words)
+            if let stage { lead(agent, run: run, on: stage) }
+        } catch {
+            queued[agent.id] = queued[agent.id].map { words + "\n" + $0 } ?? words
+            throw error
+        }
     }
 
     /// What the person said to something an agent wanted to do in the app.

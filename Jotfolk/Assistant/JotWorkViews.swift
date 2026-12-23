@@ -8,20 +8,33 @@ import JotfolkDesign
 struct PlanCard: View {
     let plan: JotPlan
     var isLive = false
+    /// Done, it folds into its own line until it's asked for.
+    @State private var isOpen = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack {
-                Text("Plan")
-                    .font(.jfSecondary.weight(.medium))
-                    .foregroundStyle(Theme.ink)
-                Spacer()
-                Text("\(plan.doneCount) of \(plan.steps.count)")
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.graphite)
-                    .contentTransition(.numericText())
+            Button { isOpen.toggle() } label: {
+                HStack(spacing: Theme.Space.s) {
+                    Text("Plan")
+                        .font(.jfSecondary.weight(.medium))
+                        .foregroundStyle(Theme.ink)
+                    Text("\(plan.doneCount) of \(plan.steps.count)")
+                        .font(.jfLabel)
+                        .foregroundStyle(Theme.graphite)
+                        .contentTransition(.numericText())
+                    Spacer(minLength: 0)
+                    if !isLive {
+                        GlyphIcon(.chevronDown, size: 11)
+                            .foregroundStyle(Theme.graphite)
+                            .rotationEffect(.degrees(isOpen ? 180 : 0))
+                            .transition(.opacity)
+                    }
+                }
+                .contentShape(.rect)
             }
-            ForEach(plan.steps) { step in
+            .buttonStyle(.plain)
+            .disabled(isLive)
+            if isLive || isOpen { ForEach(plan.steps) { step in
                 HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                     mark(step.status)
                         .frame(width: 14)
@@ -33,11 +46,15 @@ struct PlanCard: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityValue(Text(label(step.status)))
-            }
+                .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
+            } }
         }
-        .padding(Theme.Space.m)
-        .jfCard(radius: Theme.Radius.control)
+        .padding(.horizontal, MadeRow.inset)
+        .padding(.vertical, Theme.Space.m)
+        .background(ChatInk.bubble, in: .rect(cornerRadius: MadeRow.radius, style: .continuous))
         .animation(Theme.Motion.standard, value: plan)
+        .animation(Theme.Motion.standard, value: isLive)
+        .animation(Theme.Motion.standard, value: isOpen)
     }
 
     @ViewBuilder
@@ -179,28 +196,20 @@ struct ReviewRecord: View {
     let accepted: [Int]?
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.m) {
-            ChatSymbol("pencil", size: Theme.Icon.m)
-                .foregroundStyle(Theme.graphite)
-                .padding(.top, 1)
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text("Suggestions for “\(review.pageTitle.isEmpty ? String(localized: "Untitled") : review.pageTitle)”")
-                    .font(.jfSecondary.weight(.medium))
-                    .foregroundStyle(Theme.ink)
-                Text(status)
-                    .font(.jfLabel)
-                    .foregroundStyle(Theme.graphite)
-            }
-            Spacer(minLength: 0)
+        // Settled, one line of how it went.
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+            ChatSymbol("pencil", size: 13, weight: .medium)
+            (Text("Suggestions for “\(review.pageTitle.isEmpty ? String(localized: "Untitled") : review.pageTitle)”") + Text(verbatim: " · " + status))
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(Theme.Space.m)
-        .jfCard(radius: Theme.Radius.control)
+        .font(.jfSecondary)
+        .foregroundStyle(Theme.graphite)
+        .accessibilityElement(children: .combine)
     }
 
     private var status: String {
         let total = review.suggestions.count
         switch outcome {
-        case .waiting: return String(localized: "\(total) suggestions, decide below")
         case .answered: return String(localized: "Applied \(accepted?.count ?? 0) of \(total)")
         case .declined: return String(localized: "None applied")
         default: return String(localized: "\(total) suggestions")

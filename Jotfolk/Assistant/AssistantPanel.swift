@@ -77,7 +77,7 @@ struct AssistantPanel: View {
     /// One turn of the conversation.
     private func turn(_ message: AssistantModel.Message) -> some View {
         let isLast = message.id == assistant.messages.last?.id
-        let canAnswerAgain = isLast && message.role == .jot && !message.isError && assistant.revisableQuestionID != nil
+        let canAnswerAgain = isLast && message.role == .jot && !message.isError && assistant.openRequest == nil && assistant.revisableQuestionID != nil
         let arrival = message.role == .person ? Self.personTransition : Self.jotTransition
         return MessageView(
             message: message,
@@ -86,6 +86,7 @@ struct AssistantPanel: View {
             onUndo: undo,
             onRetry: retry,
             onEdit: edit,
+            isLast: isLast,
             canAnswerAgain: canAnswerAgain,
             onAnswerAgain: answerAgain,
             onSaveCards: { assistant.saveReviewCards(from: message.id, context: modelContext) },
@@ -131,6 +132,14 @@ struct AssistantPanel: View {
                     ForEach(assistant.messages) { message in
                         turn(message)
                     }
+                    if let queued = assistant.queued {
+                        QueuedBubble(text: queued.text, isHeld: !assistant.isThinking && assistant.openRequest == nil, onEdit: editQueued,
+                                     onRemove: { withAnimation(Theme.Motion.standard) { _ = assistant.unqueue() } },
+                                     onSend: { assistant.sendQueuedNow(context: modelContext); followLatest() })
+                            .id("queued")
+                            // Its turn: the same words take their place, so it just goes.
+                            .transition(.asymmetric(insertion: Self.personTransition.jfMotion(), removal: .identity))
+                    }
                 }
             }
             .padding(.horizontal, Theme.Space.l)
@@ -138,6 +147,7 @@ struct AssistantPanel: View {
             .padding(.bottom, Theme.Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(Theme.Motion.standard, value: assistant.messages.count)
+            .animation(Theme.Motion.standard, value: assistant.queued)
         }
         .scrollPosition($scrollPosition)
         .scrollIndicators(.hidden)
@@ -178,7 +188,11 @@ struct AssistantPanel: View {
         .modifier(PanelHeaderBar(isPanel: style == .panel) { header })
         .toolbar {
             if style == .screen {
+                #if os(iOS)
+                ToolbarItem(placement: .topBarLeading) { drawerButton }
+                #else
                 ToolbarItem(placement: .navigation) { drawerButton }
+                #endif
                 // The name on glass, a capsule as tall as the drawer button beside it, so the
                 // two sit level.
                 ToolbarItem(placement: .principal) {
@@ -272,6 +286,17 @@ struct AssistantPanel: View {
                 try? await Task.sleep(for: .milliseconds(700))
                 dictation.debugShowRecording(transcribing: index + 1 < arguments.count && arguments[index + 1] == "transcribing")
             }
+            // Said while it works: -queue "words".
+            if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-queue"), index + 1 < ProcessInfo.processInfo.arguments.count {
+                while !assistant.isThinking { try? await Task.sleep(for: .milliseconds(200)) }
+                try? await Task.sleep(for: .milliseconds(1500))
+                send(ProcessInfo.processInfo.arguments[index + 1])
+                // And not made to wait: -queueNow.
+                if ProcessInfo.processInfo.arguments.contains("-queueNow") {
+                    try? await Task.sleep(for: .milliseconds(1500))
+                    assistant.sendQueuedNow(context: modelContext)
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-scrolledUp"), !assistant.messages.isEmpty {
                 try? await Task.sleep(for: .milliseconds(1200))
                 isFollowing = false
@@ -358,6 +383,8 @@ struct AssistantPanel: View {
             // OpenAI's models change: the list is brought up to date once a day.
             Task { await OpenAICatalog.refreshIfStale() }
             if draft.isEmpty, !savedDraft.isEmpty { draft = savedDraft }
+            // The app closed before their turn came: the words aren't lost.
+            if let left = assistant.takeLeftover(), !draft.contains(left) { draft = draft.isEmpty ? left : left + "\n" + draft }
             takeDraft()
         }
         .onDisappear { dictation.stop() }
@@ -419,8 +446,7 @@ struct AssistantPanel: View {
 
     // MARK: - Header
 
-    /// The conversation's name on a glass capsule in the middle, with what Jot is doing below
-    /// it; tapping it opens the details. On the right, a new conversation. No bar and no fade
+    /// The conversation's name on a glass capsule in the middle; tapping it opens the details. On the right, a new conversation. No bar and no fade
     /// behind it: the words scroll under the glass and stay readable.
     private var header: some View {
         HStack(spacing: Theme.Space.m) {
@@ -448,11 +474,8 @@ struct AssistantPanel: View {
         .padding(.top, Theme.Space.m)
         .padding(.bottom, Theme.Space.s)
         .animation(Theme.Motion.standard, value: assistant.messages.isEmpty)
-        .animation(Theme.Motion.quick, value: assistant.activity)
     }
 
-    /// The conversation's name (or "Assistant"), and below it what the assistant is doing while it works, like
-    /// "typing…" under a contact's name. The capsule grows to make room and shrinks back.
     private var nameCapsule: some View {
         nameContent
             .padding(.horizontal, Theme.Space.l)
@@ -461,39 +484,14 @@ struct AssistantPanel: View {
             .glassEffect(.regular.interactive(), in: .capsule)
     }
 
-    /// Its face and its name, and below it what it's doing.
+    /// Its face, which shows its mood, and its name. What it's doing is said in the thread, once.
     private var nameContent: some View {
         HStack(spacing: 8) {
             AgentFace(.jot, mood: assistant.mood, size: 26)
-            nameWords
-        }
-    }
-
-    private var nameWords: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            // Only the name: a capsule on glass already says it opens something.
             Text(verbatim: "Jot")
                 .font(.jfSecondary.weight(.semibold))
                 .foregroundStyle(Theme.ink)
-                .contentTransition(.opacity)
-                // As wide as the name, up to a limit where a long one ends in "…".
-                .modifier(CappedWidth(max: 220))
-            if let status = activityTitle {
-                Text(status).contentTransition(.opacity)
-                .font(.jfLabel)
-                .foregroundStyle(Theme.graphite)
-                .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
-            }
-        }
-        .lineLimit(1)
-    }
-
-    private var activityTitle: LocalizedStringResource? {
-        switch assistant.activity {
-        case .thinking: "Thinking"
-        case .reading: "Reading"
-        case .creating, .writing: "Writing"
-        case nil: nil
+                .lineLimit(1)
         }
     }
 
@@ -512,7 +510,7 @@ struct AssistantPanel: View {
     /// made from what the person keeps (or the general ones for someone just starting).
     private var suggestions: some View {
         let rows: [SuggestionRows.Row]
-        let heading: String
+        let heading: String?
         if attachments.contains(where: \.isReady) {
             heading = String(localized: "Attached Document")
             rows = Self.documentActions.map {
@@ -524,7 +522,7 @@ struct AssistantPanel: View {
                 .init(title: String(localized: $0.label), symbol: $0.symbol, prompt: String(localized: $0.prompt))
             }
         } else {
-            heading = String(localized: "Suggestions")
+            heading = nil
             rows = assistant.suggestions.map { .init(title: $0.title, symbol: $0.symbol, prompt: $0.prompt) }
         }
         return SuggestionRows(heading: heading, rows: rows) { send($0) }
@@ -554,7 +552,7 @@ struct AssistantPanel: View {
     // MARK: - Input
 
     private var canSend: Bool {
-        !assistant.isThinking && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isReadingAttachments
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isReadingAttachments
     }
 
     /// Something added is still being read: sending waits for it.
@@ -625,7 +623,7 @@ struct AssistantPanel: View {
         // While recording or transcribing, the capsule holds the voice instead of the words.
         if dictation.isRecordingKind { return false }
         return isFieldFocused || !draft.isEmpty || !attachments.isEmpty || editingID != nil
-            || assistant.openRequest != nil || dictation.state == .listening
+            || dictation.state == .listening
     }
 
     /// The field's words, which change while Jot waits on something.
@@ -850,8 +848,9 @@ struct AssistantPanel: View {
     private var primary: Primary {
         if dictation.state == .transcribing { return .transcribing }
         if dictation.state == .recording { return .finish }
-        if assistant.isThinking { return .stop }
         if dictation.state == .listening { return .listening }
+        // At work it can be stopped, or told something else for when it finishes.
+        if assistant.isThinking, draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .stop }
         if !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .send }
         return .dictate
     }
@@ -987,10 +986,12 @@ struct AssistantPanel: View {
     // MARK: - Actions
 
     private func send(_ text: String) {
-        guard !assistant.isThinking, !isReadingAttachments, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard !isReadingAttachments, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         dictation.stop()
         let attached = attachments.compactMap(\.document)
-        if let id = editingID, id == assistant.revisableQuestionID, attached.isEmpty {
+        if assistant.isThinking {
+            assistant.queue(text, attaching: attached, openPageID: contextPageID)
+        } else if let id = editingID, id == assistant.revisableQuestionID, attached.isEmpty {
             assistant.revise(id, to: text, openPageID: contextPageID, context: modelContext)
         } else {
             assistant.send(text, attaching: attached, openPageID: contextPageID, context: modelContext)
@@ -1110,6 +1111,18 @@ struct AssistantPanel: View {
         isFieldFocused = true
     }
 
+    /// What was waiting its turn comes back to the field, before anything already written there.
+    private func editQueued() {
+        guard let queued = assistant.unqueue() else { return }
+        draft = draft.isEmpty ? queued.text : queued.text + "\n" + draft
+        attachments += queued.documents.map { document in
+            var pending = PendingAttachment(name: document.name, kind: document.kind)
+            pending.document = document
+            return pending
+        }
+        isFieldFocused = true
+    }
+
     private func cancelEditing() {
         withAnimation(Theme.Motion.quick) { editingID = nil }
         draft = ""
@@ -1193,6 +1206,8 @@ private struct MessageView: View, Equatable {
     let onUndo: (AssistantChange) -> Void
     var onRetry: () -> Void = {}
     var onEdit: (AssistantModel.Message) -> Void = { _ in }
+    /// The last one: what can be done with it is in sight, under it.
+    var isLast = false
     /// The last answer, when it can be asked for again: it left nothing in the pages.
     var canAnswerAgain = false
     var onAnswerAgain: () -> Void = {}
@@ -1209,18 +1224,19 @@ private struct MessageView: View, Equatable {
     /// Whether the pages it read are open under its header.
     /// Open from the start for screenshots (`-showSources`).
     @State private var showsSources = ProcessInfo.processInfo.arguments.contains("-showSources")
+    @Environment(\.modelContext) private var modelContext
 
     /// What it shows; the actions never change what is drawn.
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.message == rhs.message && lhs.canRetry == rhs.canRetry && lhs.undone == rhs.undone
-            && lhs.canPractice == rhs.canPractice && lhs.canAnswerAgain == rhs.canAnswerAgain
+            && lhs.canPractice == rhs.canPractice && lhs.canAnswerAgain == rhs.canAnswerAgain && lhs.isLast == rhs.isLast
     }
 
     var body: some View {
         Group {
             switch message.role {
             case .person: person
-            case .jot: jot.contextMenu { if !canAnswerAgain, !message.isLive, !message.text.isEmpty { held } }
+            case .jot: jot.contextMenu { if !showsFooter, !message.isLive { held } }
             }
         }
         // One comfortable column on wide windows (iPad, Mac); the phone is narrower anyway.
@@ -1257,34 +1273,23 @@ private struct MessageView: View, Equatable {
                 JotThinking()
                     .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
             }
-            // While Jot works its steps lead; once done they fold into the line under the answer.
+            // While Jot works, what it's on leads, in one line. Done, it goes: it's in ⋯ for who asks.
             if !message.steps.isEmpty, message.isLive {
-                StepsView(steps: message.steps, startedAt: message.startedAt)
+                atWork
                     .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
-            }
-            // Done: a quiet header, "Answer ▸ | Sources 3", that opens what it did and read.
-            if showsHeader {
-                answerHeader
-                    .transition(.opacity)
             }
             if let plan = message.plan {
                 PlanCard(plan: plan, isLive: message.isLive)
                     .transition(.opacity)
             }
-            // What it made, one card each as it goes, close together. Its words come after
+            // What it made, a line each in one block as it goes. Its words come after
             // them, so what it says (above all its last words) is always at the end, by the
             // field, and never lost between the cards.
             if !message.changes.isEmpty || !message.projectReviews.isEmpty || !message.images.isEmpty || !message.makingImages.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    ForEach(message.changes) { change in
-                        ChangeCard(
-                            change: change,
-                            isUndone: undone.contains(change.id),
-                            isFresh: message.isLive,
-                            onOpen: { onOpen(change.pageID) },
-                            onUndo: { onUndo(change) }
-                        )
-                        .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)).combined(with: .offset(y: 6)).jfMotion())
+                    if !made.isEmpty {
+                        MadeList(changes: made, undone: undone, isLive: message.isLive, onOpen: onOpen, onUndo: onUndo)
+                            .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)).combined(with: .offset(y: 6)).jfMotion())
                     }
                     ForEach(message.projectReviews) { review in
                         ProjectReviewCard(review: review, messageID: message.id, isLive: message.isLive)
@@ -1314,11 +1319,6 @@ private struct MessageView: View, Equatable {
                                 .fill(InkPaint.peach.fill.opacity(0.16))
                         }
                     }
-            }
-            // Once it's done, the app's own count of what it made, under its words.
-            if !message.isLive, message.changes.filter({ !undone.contains($0.id) }).count >= 2 {
-                WorkRecordLine(changes: message.changes.filter { !undone.contains($0.id) })
-                    .transition(.opacity)
             }
             if let request = message.request {
                 RequestRecord(
@@ -1351,6 +1351,7 @@ private struct MessageView: View, Equatable {
                 footer
                     .transition(AnyTransition.opacity.combined(with: .offset(y: 4)).jfMotion())
             }
+            if !message.isLive { details }
             // While it works, the cursor itself stands here, under its last word.
             if message.isLive { Color.clear.frame(width: 44, height: 46).agentPlace(.chat).transition(.identity) }
         }
@@ -1358,6 +1359,8 @@ private struct MessageView: View, Equatable {
         .animation(Theme.Motion.standard, value: message.images.count)
         .animation(Theme.Motion.standard, value: message.makingImages.count)
         .animation(Theme.Motion.standard, value: message.isLive)
+        // Its steps were open while it worked: done, they fold with everything else.
+        .onChange(of: message.isLive) { _, isLive in if !isLive { showsSteps = false } }
         .animation(Theme.Motion.quick, value: isWaitingForFirstWord)
         .animation(Theme.Motion.quick, value: canRetry)
     }
@@ -1378,7 +1381,8 @@ private struct MessageView: View, Equatable {
     /// One quiet line under a finished answer.
     private var showsFooter: Bool {
         // Under the last one only: the others keep them where they're held.
-        !message.isLive && canAnswerAgain && ((!message.isError && !message.text.isEmpty) || !message.steps.isEmpty)
+        // Nor while it waits for an answer: then what counts is the question.
+        !message.isLive && isLast && message.outcome != .waiting && (hasWords || !made.isEmpty)
     }
 
     /// "Stopped", and Try Again on the last answer when it can run again.
@@ -1414,136 +1418,123 @@ private struct MessageView: View, Equatable {
         .font(.jfLabel)
     }
 
-    /// Under the answer: Jot's mark, Copy, Share and Answer Again as quiet icons, and on the
-    /// right how much Jot did, which opens its steps below.
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack(spacing: 6) {
-                if !message.isError, !message.text.isEmpty {
-                    CopyButton(text: message.text)
-                        .chatArrival(1, isOn: isJustFinished)
-                    ShareLink(item: BackgroundAnswer.plainText(of: message.text)) {
-                        AnswerIconLabel(glyph: .upload)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel(Text("Share"))
-                    .chatArrival(2, isOn: isJustFinished)
-                    Button(action: onSaveAsPage) {
-                        AnswerIconLabel(glyph: .fileText)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel(Text("Save as Page"))
-                    .help(Text("Save as Page"))
-                    .chatArrival(3, isOn: isJustFinished)
-                }
-                if canAnswerAgain, !canRetry {
-                    Button(action: onAnswerAgain) {
-                        AnswerIconLabel(glyph: .refresh)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel(Text("Answer Again"))
-                    .accessibilityHint(Text("Replaces this answer with a new one"))
-                    .chatArrival(3, isOn: isJustFinished)
-                }
-                Spacer(minLength: Theme.Space.s)
+    /// What it made that stands on its own: a project's files are told by its review.
+    private var made: [AssistantChange] { MadeList.changes(of: message, context: modelContext) }
+
+    /// Words of its own, not the ones that say what went wrong.
+    private var hasWords: Bool { !message.isError && !message.text.isEmpty }
+
+    private var undoable: [AssistantChange] { made.filter { !undone.contains($0.id) } }
+
+    /// What it's doing, in one line; a tap opens what it did before that.
+    private var atWork: some View {
+        let current = message.steps.last { !$0.isDone } ?? message.steps.last
+        return VStack(alignment: .leading, spacing: Theme.Space.s) {
+            WorkLine(words: current.map { $0.detail.flatMap { $0.isEmpty ? nil : $0 } ?? $0.title } ?? "", since: message.startedAt,
+                     isOpen: showsSteps, canOpen: message.steps.count > 1) { showsSteps.toggle() }
+            if showsSteps, message.steps.count > 1 {
+                StepsView(steps: message.steps.filter { $0.id != current?.id })
+                    .transition(AnyTransition.opacity.combined(with: .offset(y: -6)).jfMotion())
             }
-            // The icons sit in 40-point squares: pulled back so the first line lines up with
-            // the answer's left edge.
-            .padding(.leading, -11)
+        }
+        .animation(Theme.Motion.standard, value: showsSteps)
+    }
+
+    /// Under the last answer, one quiet line: copy it, undo what it made, what it read, and ⋯ for
+    /// the rest.
+    private var footer: some View {
+        HStack(spacing: 0) {
+            if hasWords {
+                CopyButton(text: message.text)
+                    .chatArrival(1, isOn: isJustFinished)
+            }
+            if !undoable.isEmpty {
+                UndoAllButton(count: undoable.count, action: undoAll)
+                    .chatArrival(2, isOn: isJustFinished)
+                    .transition(.opacity)
+            }
+            if hasSources {
+                SourcesChip(pages: message.sources, web: message.webSources.count, isOpen: $showsSources)
+                    .chatArrival(3, isOn: isJustFinished)
+            }
+            AnswerMenu(date: message.finishedAt) {
+                if canAnswerAgain, !canRetry {
+                    Button(action: onAnswerAgain) { Label("Answer Again", glyph: .refresh) }
+                }
+                if hasWords {
+                    ShareLink(item: BackgroundAnswer.plainText(of: message.text)) { Label("Share", glyph: .upload) }
+                    Button(action: onSaveAsPage) { Label("Save as Page", glyph: .fileText) }
+                }
+                stepsButton
+            }
+            .chatArrival(4, isOn: isJustFinished)
+            Spacer(minLength: 0)
+        }
+        // The icons sit in roomy squares: pulled back so the first lines up with the words.
+        .padding(.leading, -(AnswerIconLabel.square - AnswerIconLabel.glyphSize) / 2)
+        .animation(Theme.Motion.quick, value: undoable.isEmpty)
+    }
+
+    /// Last first, so each thing goes back to how the one before it left it.
+    private func undoAll() {
+        for change in undoable.reversed() { onUndo(change) }
+    }
+
+    @ViewBuilder
+    private var stepsButton: some View {
+        if !message.steps.isEmpty {
+            Button { withAnimation(Theme.Motion.standard) { showsSteps.toggle() } } label: {
+                Label(showsSteps ? "Hide Its Steps" : "See Its Steps", glyph: .history)
+            }
         }
     }
 
-    /// What the icons under the last answer do, for an earlier one.
+    /// What the line under the last answer does, for an earlier one.
     @ViewBuilder
     private var held: some View {
-        Button { Clipboard.copy(BackgroundAnswer.plainText(of: message.text)) } label: { Label("Copy", glyph: .copy) }
-        ShareLink(item: BackgroundAnswer.plainText(of: message.text)) { Label("Share", glyph: .upload) }
-        Button(action: onSaveAsPage) { Label("Save as Page", glyph: .fileText) }
-    }
-
-    private var showsHeader: Bool {
-        !message.isLive && (!message.steps.isEmpty || hasSources)
+        if hasWords {
+            Button { Clipboard.copy(BackgroundAnswer.plainText(of: message.text)) } label: { Label("Copy", glyph: .copy) }
+            ShareLink(item: BackgroundAnswer.plainText(of: message.text)) { Label("Share", glyph: .upload) }
+            Button(action: onSaveAsPage) { Label("Save as Page", glyph: .fileText) }
+        }
+        if hasSources {
+            Button { withAnimation(Theme.Motion.standard) { showsSources.toggle() } } label: { Label("Sources", glyph: .searchSoft) }
+        }
+        stepsButton
+        if !undoable.isEmpty { Button(role: .destructive, action: undoAll) { Label("Undo", glyph: .undo) } }
     }
 
     private var hasSources: Bool { !message.sources.isEmpty || !message.webSources.isEmpty }
 
-    /// "Answer ▸" opens the steps it took (with how long and how much); "Sources 3" opens the
-    /// pages it read. Closed, it's one quiet line over the words.
-    private var answerHeader: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            HStack(spacing: Theme.Space.m) {
-                if !message.steps.isEmpty {
-                    Button { showsSteps.toggle() } label: {
-                        HStack(spacing: Theme.Space.xs) {
-                            Text(message.steps.count == 1 ? LocalizedStringKey("1 step") : LocalizedStringKey("\(message.steps.count) steps"))
-                                .font(.jfLabel)
-                                .foregroundStyle(Theme.graphite)
-                            ChatSymbol("chevron.right", size: 12.5, weight: .bold)
-                                .foregroundStyle(Theme.graphite)
-                                .rotationEffect(.degrees(showsSteps ? 90 : 0))
-                        }
-                        .frame(minHeight: 28)
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityValue(showsSteps ? Text("Expanded") : Text("Collapsed"))
-                }
-                if !message.steps.isEmpty, hasSources {
-                    Rectangle().fill(Theme.line).frame(width: 1, height: 18)
-                }
-                if hasSources {
-                    Button { showsSources.toggle() } label: {
-                        HStack(spacing: Theme.Space.xs) {
-                            ChatSymbol(message.sources.isEmpty ? "globe" : "doc.text.magnifyingglass", size: 16.25)
-                            Text("Sources")
-                                .font(.jfLabel)
-                                .lineLimit(1)
-                                .fixedSize()
-                            Text(verbatim: "\(message.sources.count + message.webSources.count)")
-                                .font(.jfLabel.monospacedDigit())
-                                .padding(.horizontal, 5)
-                                .background(Theme.paper, in: .rect(cornerRadius: 4))
-                        }
-                        .foregroundStyle(showsSources ? Theme.ink : Theme.graphite)
-                        .frame(minHeight: 28)
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityValue(showsSources ? Text("Expanded") : Text("Collapsed"))
-                }
-                Spacer(minLength: Theme.Space.s)
-                // When it answered: a conversation picked up later reads in order.
-                if let finished = message.finishedAt {
-                    Text(finished, format: Calendar.current.isDateInToday(finished)
-                         ? .dateTime.hour().minute() : .dateTime.day().month(.abbreviated).hour().minute())
-                        .font(.jfLabel.monospacedDigit())
-                        .foregroundStyle(Theme.graphite.opacity(0.8))
-                }
-            }
-            if showsSteps, !message.steps.isEmpty {
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
+    /// Asked for: each step it took, with how long and how much, and the pages it read.
+    @ViewBuilder
+    private var details: some View {
+        if showsSteps, !message.steps.isEmpty {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                HStack {
                     Text(stepsLine)
-                        .font(.jfLabel)
-                        .foregroundStyle(Theme.graphite)
-                    StepsView(steps: message.steps)
-                }
-                .padding(.bottom, Theme.Space.xs)
-                .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
-            }
-            if showsSources {
-                VStack(alignment: .leading, spacing: 0) {
-                    SourceLinks(ids: message.sources, onOpen: onOpen, animatesIn: true)
-                    if !message.webSources.isEmpty {
-                        WebSourceLinks(sources: message.webSources, animatesIn: true)
+                    Spacer(minLength: Theme.Space.s)
+                    Button { withAnimation(Theme.Motion.standard) { showsSteps = false } } label: {
+                        GlyphIcon(.chevronDown, size: 12).rotationEffect(.degrees(180)).frame(width: 32, height: 28).contentShape(.rect)
                     }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(Text("Hide Its Steps"))
                 }
-                .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
+                .font(.jfLabel)
+                .foregroundStyle(Theme.graphite)
+                StepsView(steps: message.steps)
             }
+            .transition(AnyTransition.opacity.combined(with: .offset(y: -6)).jfMotion())
         }
-        .animation(Theme.Motion.quick, value: showsSteps)
-        .animation(Theme.Motion.quick, value: showsSources)
-        .jfFeedback(.jfSelect, trigger: showsSteps)
-        .jfFeedback(.jfSelect, trigger: showsSources)
+        if showsSources, hasSources {
+            VStack(alignment: .leading, spacing: 0) {
+                SourceLinks(ids: message.sources, onOpen: onOpen, animatesIn: true)
+                if !message.webSources.isEmpty {
+                    WebSourceLinks(sources: message.webSources, animatesIn: true)
+                }
+            }
+            .transition(AnyTransition.opacity.combined(with: .offset(y: -6)).jfMotion())
+        }
     }
 
     /// "3 steps · 4s · 1.2K tokens".
@@ -1563,7 +1554,7 @@ private struct MessageView: View, Equatable {
 
 /// Copies an answer as plain text: the icon turns into a check drawn in ink, and "Copied"
 /// shows beside it for a moment.
-private struct CopyButton: View {
+struct CopyButton: View {
     let text: String
     @State private var didCopy = false
     @State private var copies = 0
@@ -1589,7 +1580,7 @@ private struct CopyButton: View {
                             .transition(.opacity)
                     } else {
                         GlyphIcon(.copy, size: AnswerIconLabel.glyphSize, weight: AnswerIconLabel.stroke)
-                            .foregroundStyle(Theme.ink)
+                            .foregroundStyle(Theme.graphite)
                             .transition(.opacity)
                     }
                 }
@@ -1623,129 +1614,31 @@ enum Clipboard {
     }
 }
 
-/// Jot's real steps: thinking (with the headline of its thinking), the tools it calls, writing.
-/// A thin line ties them together, like a thread down the margin. Shown while Jot works, and
-/// again under a finished answer when its summary is opened.
+/// What Jot did, step by step: a check drawn in ink and a few words each. Only when asked for.
 private struct StepsView: View {
     let steps: [AssistantModel.Step]
-    /// While Jot works: when it started, so the step it's on can show how long it's been.
-    var startedAt: Date?
-    @State private var showsAll = false
 
-    var body: some View {
-        let current = steps.last { !$0.isDone }?.id
-        // At work, only what it's on and what came just before: a long job isn't a wall of lines.
-        let hidden = startedAt == nil || showsAll || steps.count < 7 ? 0 : steps.count - 4
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            if hidden > 0 {
-                Button { withAnimation(Theme.Motion.standard) { showsAll = true } } label: {
-                    HStack(spacing: Theme.Space.s + 2) {
-                        ChatSymbol("ellipsis", size: Theme.Icon.s, weight: .medium).frame(width: 16, height: 18).background(Theme.page)
-                        Text("\(hidden) steps before").font(.jfSecondary).contentTransition(.numericText()).monospacedDigit()
-                    }
-                    .foregroundStyle(Theme.graphite)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-            }
-            ForEach(steps.dropFirst(hidden)) { step in
-                StepRow(step: step, elapsedSince: step.id == current ? startedAt : nil)
-                    .transition(AnyTransition.opacity.combined(with: .offset(y: -4)).jfMotion())
-            }
-        }
-        .background(alignment: .topLeading) {
-            if steps.count > 1 {
-                Rectangle()
-                    .fill(Theme.line)
-                    .frame(width: 1)
-                    .padding(.top, 17)
-                    .padding(.bottom, 9)
-                    .padding(.leading, 7.5)
-                    .transition(.opacity)
-            }
-        }
-        .animation(Theme.Motion.quick, value: steps)
+    /// The same thing done again right after is said once.
+    private var told: [AssistantModel.Step] {
+        steps.reduce(into: []) { told, step in if told.last?.title != step.title { told.append(step) } }
     }
-}
-
-private struct StepRow: View {
-    let step: AssistantModel.Step
-    /// On the step Jot is on, while it works: when the answer started.
-    var elapsedSince: Date?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.s + 2) {
-            ZStack {
-                if step.isDone {
-                    ChatSymbol("checkmark", size: Theme.Icon.s, weight: .medium, drawsOn: true)
-                        .foregroundStyle(InkPaint.sage.rim)
-                        .transition(.opacity)
-                } else {
-                    Circle().fill(CursorLook.jot.color.body).frame(width: 7, height: 7)
-                        .transition(.opacity)
-                }
-            }
-            .frame(width: 16, height: 18)
-            // Covers the thread behind it, so the line runs between the marks, not through them.
-            .background(Theme.page)
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            ForEach(told) { step in
                 HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                    ChatSymbol("checkmark", size: 13, weight: .medium)
+                        .foregroundStyle(Theme.graphite.opacity(0.7))
                     Text(step.title)
                         .font(.jfSecondary)
-                        .foregroundStyle(step.isDone ? Theme.graphite : Theme.ink2)
-                        .lineLimit(1)
-                        .modifier(Shimmer(isActive: !step.isDone && !reduceMotion))
-                    if let elapsedSince, !step.isDone {
-                        ElapsedTime(since: elapsedSince)
-                            .transition(.opacity)
-                    }
-                }
-                if let detail = step.detail, !detail.isEmpty, !step.isDone {
-                    Text(detail)
-                        .font(.jfLabel)
                         .foregroundStyle(Theme.graphite)
-                        .lineLimit(1)
-                        .contentTransition(.opacity)
+                        .lineLimit(2)
                 }
+                .transition(AnyTransition.opacity.combined(with: .offset(y: 6)).jfMotion())
             }
         }
-        .foregroundStyle(Theme.graphite)
-        .animation(Theme.Motion.quick, value: step.isDone)
-        .animation(Theme.Motion.quick, value: step.detail)
-    }
-}
-
-/// A soft band of light that sweeps across the step Jot is on, so it reads as alive
-/// without anything moving.
-private struct Shimmer: ViewModifier {
-    let isActive: Bool
-
-    func body(content: Content) -> some View {
-        if isActive {
-            content.mask {
-                TimelineView(.animation(minimumInterval: 1 / 30)) { context in
-                    let period = 1.8
-                    let time = context.date.timeIntervalSinceReferenceDate
-                    // From before the left edge to past the right one, so the band enters and leaves.
-                    let center = time.truncatingRemainder(dividingBy: period) / period * 1.6 - 0.3
-                    let dim = Color.black.opacity(0.45)
-                    LinearGradient(
-                        stops: [
-                            .init(color: dim, location: 0),
-                            .init(color: dim, location: min(max(center - 0.25, 0), 1)),
-                            .init(color: .black, location: min(max(center, 0), 1)),
-                            .init(color: dim, location: min(max(center + 0.25, 0), 1)),
-                            .init(color: dim, location: 1),
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                }
-            }
-        } else {
-            content
-        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(Theme.Motion.standard, value: steps.count)
     }
 }
 
@@ -2435,210 +2328,6 @@ private struct CodeBlock: View {
     }
 }
 
-/// What Jot created, with Open and Undo: its icon on a patch of paint in the color of what it
-/// touched. Arriving while Jot answers, the paint blooms in; undone, it drains to gray.
-private struct ChangeCard: View {
-    let change: AssistantChange
-    var isUndone = false
-    /// The sample card in the example conversation: drawn the same, but does nothing.
-    var isSample = false
-    /// Just made, while Jot is still answering.
-    var isFresh = false
-    var onOpen: () -> Void = {}
-    var onUndo: () -> Void = {}
-    @State private var isShowingEdit = false
-
-    @Environment(\.modelContext) private var modelContext
-    @State private var opens = 0
-
-    /// A page in the Trash has nothing to open; Undo brings it back.
-    private var canOpen: Bool { change.kind != .trashedPage && !isUndone && !isSample }
-
-    var body: some View {
-        HStack(alignment: .center, spacing: Theme.Space.m) {
-            // What it is (the page's icon, the file's symbol, the table, the task) with the sign
-            // of what happened on its corner.
-            ElementIcon(
-                mark: ElementMark.of(change, context: modelContext),
-                badge: change.kind.badgeSymbol,
-                size: 22,
-                ground: ChatInk.bubble,
-                isFaded: isUndone,
-                isFresh: isFresh
-            )
-            VStack(alignment: .leading, spacing: 1) {
-                name
-                    .font(.jfBody.weight(.medium))
-                    .lineLimit(1)
-                    .animatedStrikethrough(isUndone)
-                Text(isUndone ? String(localized: "Undone") : subtitleLine)
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .contentTransition(.opacity)
-                if change.kind == .editedPage, change.edit != nil, !isUndone {
-                    Button { isShowingEdit = true } label: {
-                        Text("See Changes")
-                            .font(.jfSecondary.weight(.medium))
-                            .foregroundStyle(Theme.accent)
-                            .padding(.vertical, 2)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.pressable)
-                    .disabled(isSample)
-                }
-            }
-            Spacer(minLength: Theme.Space.s)
-            if !isUndone {
-                Button(action: onUndo) {
-                    ChatSymbol("arrow.uturn.backward", size: 20, weight: .regular)
-                        .foregroundStyle(Theme.graphite)
-                        .frame(width: 34, height: 34)
-                        .contentShape(.circle)
-                }
-                .buttonStyle(.pressable)
-                .disabled(isSample)
-                .accessibilityLabel(Text("Undo"))
-                .transition(.opacity)
-            }
-            if canOpen {
-                ChatSymbol("chevron.right", size: Theme.Icon.xs, weight: .medium)
-                    .foregroundStyle(Theme.graphite.opacity(0.7))
-                    .accessibilityHidden(true)
-            }
-        }
-        .padding(.leading, Theme.Space.m + 2)
-        .padding(.trailing, Theme.Space.m)
-        .padding(.vertical, Theme.Space.s + 2)
-        // A soft well like the person's words: no edge, no shadow, nothing floating.
-        .background(ChatInk.bubble, in: .rect(cornerRadius: Self.radius, style: .continuous))
-        .contentShape(.rect(cornerRadius: Self.radius, style: .continuous))
-        // The whole card opens what it made; Undo and See Changes keep their own taps.
-        .onTapGesture {
-            guard canOpen else { return }
-            opens += 1
-            onOpen()
-        }
-        .chatHover(RoundedRectangle(cornerRadius: Self.radius, style: .continuous), onTop: true)
-        .opacity(isUndone ? 0.85 : 1)
-        .animation(Theme.Motion.standard, value: isUndone)
-        .jfFeedback(.jfSelect, trigger: opens)
-        .jfFeedback(.jfDone, trigger: isUndone) { old, new in new && !old }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(headline))
-        .accessibilityAction(named: Text("Open")) { if canOpen { onOpen() } }
-        .sheet(isPresented: $isShowingEdit) {
-            if let edit = change.edit {
-                PageEditSheet(title: change.pageTitle, edit: edit)
-            }
-        }
-    }
-
-    private static let radius: CGFloat = 16
-
-    /// The thing's own name: a file's with its extension set back in gray, a task's words.
-    @ViewBuilder
-    private var name: some View {
-        switch change.kind {
-        case .addedTask, .updatedTask:
-            Text(verbatim: change.detail).foregroundStyle(isUndone ? Theme.graphite : Theme.ink)
-        case .plannedTasks:
-            Text("Overdue, spread out").foregroundStyle(isUndone ? Theme.graphite : Theme.ink)
-        default:
-            let title = change.pageTitle.isEmpty ? String(localized: "Untitled") : change.pageTitle
-            if !isUndone, let type = FileType(fileName: title) {
-                FileNameText(name: title, type: type)
-            } else {
-                Text(verbatim: title).foregroundStyle(isUndone ? Theme.graphite : Theme.ink)
-            }
-        }
-    }
-
-    /// What happened first, then its details: "Created · 38 blocks".
-    private var subtitleLine: String {
-        [change.kind.actionTitle, subtitle].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    private var headline: String {
-        switch change.kind {
-        case .createdPage: String(localized: "Created “\(change.pageTitle)”")
-        case .addedBlocks: String(localized: "Added to “\(change.pageTitle)”")
-        case .addedTask, .updatedTask: change.detail
-        case .trashedPage: String(localized: "Moved “\(change.pageTitle)” to the Trash")
-        case .renamedPage: String(localized: "Renamed “\(change.pageTitle)”")
-        case .movedPage: String(localized: "Moved “\(change.pageTitle)”")
-        case .editedPage: String(localized: "Edited “\(change.pageTitle)”")
-        case .editedDatabase, .editedSheet: String(localized: "Updated “\(change.pageTitle)”")
-        case .plannedTasks: String(localized: "\(change.memory?.tasks.count ?? 0) to-dos moved")
-        case .arrangedPages: Self.arranged(change)
-        }
-    }
-
-    /// What was done to a page, in the words of the app's own menus.
-    static func arranged(_ change: AssistantChange) -> String {
-        let title = change.pageTitle
-        return switch change.memory?.action {
-        case .folder: String(localized: "Made the folder “\(title)”")
-        case .look: String(localized: "New look for “\(title)”")
-        case .favorite: String(localized: "“\(title)” in Favorites")
-        case .unfavorite: String(localized: "“\(title)” out of Favorites")
-        case .duplicate: String(localized: "Copied “\(title)”")
-        case .restore: String(localized: "“\(title)” back from the Trash")
-        case .view, .newView: String(localized: "New view of “\(title)”")
-        default: String(localized: "“\(title)” in its place")
-        }
-    }
-
-    private var subtitle: String {
-        switch change.kind {
-        case .arrangedPages: return ""
-        case .plannedTasks: return String(localized: "\(change.memory?.tasks.count ?? 0) to-dos")
-        case .editedSheet: return change.detail
-        case .createdPage:
-            let count = Int(change.detail) ?? 0
-            if change.database != nil { return String(localized: "Database · \(count) rows") }
-            return String(localized: "\(count) blocks")
-        case .editedDatabase:
-            guard let edit = change.database else { return "" }
-            var parts: [String] = []
-            if !edit.addedRows.isEmpty { parts.append(String(localized: "\(edit.addedRows.count) rows added")) }
-            if let rows = edit.trashedRows, !rows.isEmpty { parts.append(String(localized: "\(rows.count) rows in the Trash")) }
-            if edit.changedRows > 0 { parts.append(String(localized: "\(edit.changedRows) rows changed")) }
-            if !edit.addedProperties.isEmpty { parts.append(String(localized: "\(edit.addedProperties.count) new properties")) }
-            return parts.joined(separator: " · ")
-        case .addedBlocks:
-            let count = Int(change.detail) ?? 0
-            return String(localized: "\(count) blocks")
-        case .trashedPage:
-            return String(localized: "change.trashedDetail", defaultValue: "Can be restored for 30 days")
-        case .renamedPage:
-            return String(localized: "It was “\(change.detail)”")
-        case .movedPage:
-            return change.detail.isEmpty ? String(localized: "To the top level") : String(localized: "Into “\(change.detail)”")
-        case .editedPage:
-            guard let edit = change.edit else { return "" }
-            var parts: [String] = []
-            if case let count = edit.count(.changed), count > 0 { parts.append(String(localized: "\(count) changed")) }
-            if case let count = edit.count(.added), count > 0 { parts.append(String(localized: "\(count) added")) }
-            if case let count = edit.count(.removed), count > 0 { parts.append(String(localized: "\(count) removed")) }
-            if case let count = edit.count(.moved), count > 0 { parts.append(String(localized: "\(count) moved")) }
-            return parts.joined(separator: " · ")
-        case .addedTask, .updatedTask:
-            var parts: [String] = []
-            if let due = change.due {
-                var text = due.date().formatted(.dateTime.weekday(.wide).day().month(.wide))
-                if let time = change.reminder {
-                    text += " · " + time.date(on: due).formatted(date: .omitted, time: .shortened)
-                }
-                parts.append(text)
-            }
-            parts.append(String(localized: "in “\(change.pageTitle)”"))
-            return parts.joined(separator: " · ")
-        }
-    }
-}
-
 /// The pages the assistant read to answer, every one of them: a quiet row each with what it is
 /// (its icon, or a file's symbol), its name and a chevron, that opens it.
 private struct SourceLinks: View {
@@ -2690,8 +2379,8 @@ private struct SourceLinks: View {
 
 // MARK: - Samples
 
-/// Things to ask, as rows: a small heading, then each one with its symbol, its words and an
-/// arrow, over hairlines, the same as "For you to continue" under an answer.
+/// Things to ask, a line each: its symbol and its words, on nothing. What they're about (a page,
+/// a document) is said over them; the general ones need no heading.
 private struct SuggestionRows: View {
     struct Row: Hashable {
         let title: String
@@ -2699,27 +2388,25 @@ private struct SuggestionRows: View {
         let prompt: String
     }
 
-    let heading: String
+    var heading: String?
     let rows: [Row]
     let onSend: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(heading)
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
-                .lineLimit(1)
-                .padding(.bottom, Theme.Space.xs)
-                .contentTransition(.opacity)
+            if let heading {
+                Text(verbatim: heading)
+                    .font(.jfSecondary)
+                    .foregroundStyle(Theme.graphite)
+                    .lineLimit(1)
+                    .padding(.bottom, Theme.Space.xs)
+                    .contentTransition(.opacity)
+            }
             ForEach(Array(rows.enumerated()), id: \.element) { index, row in
-                if index > 0 {
-                    Rectangle().fill(Theme.line).frame(height: 1)
-                        .padding(.leading, 24 + Theme.Space.m)
-                }
                 Button { onSend(row.prompt) } label: {
                     HStack(spacing: Theme.Space.m) {
                         ChatSymbol(row.symbol, size: 20, weight: .regular)
-                            .foregroundStyle(Theme.ink2)
+                            .foregroundStyle(Theme.graphite)
                             .frame(width: 24)
                         Text(row.title)
                             .font(.jfBody)
@@ -2727,10 +2414,8 @@ private struct SuggestionRows: View {
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: Theme.Space.s)
-                        ChatSymbol("arrow.up.right", size: 15, weight: .medium)
-                            .foregroundStyle(Theme.graphite.opacity(0.7))
                     }
-                    .padding(.vertical, Theme.Space.m)
+                    .padding(.vertical, Theme.Space.s + 2)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.pressableRow)

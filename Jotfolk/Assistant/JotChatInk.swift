@@ -154,15 +154,16 @@ struct JotThinking: View {
 struct AnswerIconLabel: View {
     let glyph: Glyph
 
-    /// The answer's icons: open line drawings in ink, a size up from the text around them,
+    /// The answer's icons: open line drawings in graphite, no bigger than the text around them,
     /// each in its own roomy square, with nothing behind them until a finger presses.
-    static let glyphSize: CGFloat = 22
-    static let stroke: CGFloat = 1.55
+    static let glyphSize: CGFloat = 19
+    static let stroke: CGFloat = 1.6
     static let square: CGFloat = 40
 
     var body: some View {
-        GlyphIcon(glyph, size: Self.glyphSize, weight: Self.stroke)
-            .foregroundStyle(Theme.ink)
+        // Three dots are only as big as their line is thick.
+        GlyphIcon(glyph, size: Self.glyphSize, weight: glyph == .moreHorizontal ? 2.9 : Self.stroke)
+            .foregroundStyle(Theme.graphite)
             .frame(width: Self.square, height: Self.square)
             .chatHover(Circle())
             .contentShape(.circle)

@@ -104,3 +104,13 @@ what has to stay true. History is in git, not here.
 - Anonymous sign-ins off and leaked-password protection on, in Supabase Auth; own SMTP for the
   sign-in emails.
 - The privacy text, with what goes to OpenAI and Anthropic.
+
+## The chat's pieces (December 22)
+
+`Jotfolk/Assistant/AnswerParts.swift` holds what Jot's thread and every agent's share: `WorkLine` (what it's doing, one line; a tap opens the steps), `MadeList`/`MadeRow`/`MadeWell` (what it made, one block; hold a row to undo only that), the line under the last answer (copy, undo, `SourcesChip`, `AnswerMenu` with the time, share, save, answer again and the steps) and `QueuedBubble`. Earlier answers carry the same actions when held.
+
+Words sent while it works wait their turn: `AssistantModel.queue`/`sendQueuedNow` for Jot, `AgentsStore.queue`/`sendQueued` for agents. They go when it finishes or is stopped, never after an error, and Jot's survive closing the app (`jot.queued` goes back to the field).
+
+A question or permission is shown once, by the field; the thread keeps one line of it when it's settled.
+
+Screenshots: `-openJot agents [-agentLive | -agentDone | -agentQuiz]`, `-queue "words" [-queueNow]`.

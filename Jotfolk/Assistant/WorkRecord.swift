@@ -1,32 +1,11 @@
-import SwiftUI
-import SwiftData
+import Foundation
 import JotfolkCore
 import JotfolkData
-import JotfolkDesign
 
-/// Under an answer that made several things, the app's own count of them, read from the notes
-/// themselves: "In your notes: 1 database (0 rows) · 3 to-dos · 2 new pages". It sits under the
-/// answer's words, so anything the words claim that the notes don't bear out shows at once.
-struct WorkRecordLine: View {
-    let changes: [AssistantChange]
-    @Environment(\.modelContext) private var modelContext
-
-    var body: some View {
-        let record = AssistantTools(repository: PageRepository(context: modelContext)).record(of: changes)
-        let parts = Self.parts(of: record)
-        if !parts.isEmpty {
-            Label {
-                Text(String(localized: "In your notes: \(parts.joined(separator: " · "))"))
-            } icon: {
-                ChatSymbol("checkmark.circle", size: Theme.Icon.s)
-            }
-            .font(.jfSecondary)
-            .foregroundStyle(Theme.graphite)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityElement(children: .combine)
-        }
-    }
-
+/// The app's own count of what an answer made, read from the notes themselves: "1 database (0
+/// rows) · 3 to-dos · 2 new pages", so anything its words claim that the notes don't bear out
+/// shows at once.
+enum WorkRecord {
     /// The counts, in the order a person reads a job: what holds data, then to-dos, pages, files.
     static func parts(of record: AssistantRecord) -> [String] {
         var parts: [String] = []

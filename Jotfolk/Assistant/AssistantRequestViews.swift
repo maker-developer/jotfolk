@@ -554,67 +554,39 @@ private struct FieldRow: View {
 private struct PermissionPanel: View {
     let permission: AssistantPermissionRequest
     let onReply: (AssistantModel.RequestReply) -> Void
-    /// "Always Allow", as a switch: Allow then lets this kind of change through for the rest of
-    /// the conversation. It starts off, so a plain Allow lets only this one through.
-    @State private var dontAskAgain = false
 
     var body: some View {
         RequestCard(
             title: Text(verbatim: permission.title),
             subtitle: permission.details.isEmpty ? nil : Text(verbatim: permission.details.joined(separator: "\n")),
-            hasContent: permission.canAlwaysAllow
+            hasContent: false
         ) {
-            Toggle(isOn: $dontAskAgain) {
-                VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                    Text("Don't ask again")
-                        .font(.jfBody)
-                        .foregroundStyle(Theme.ink)
-                    Text("For this kind of change, until this is done.")
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.graphite)
-                }
-            }
-            .toggleStyle(.switch)
-            .tint(Theme.accent)
-            .jfFeedback(.jfSelect, trigger: dontAskAgain)
+            EmptyView()
         } actions: {
-            RequestButton("Don't Allow", kind: .quiet) { onReply(.decline) }
-                .keyboardShortcut(.cancelAction)
-            // What takes something away says so in its answer, in the carmine.
-            RequestButton(permission.answer, kind: permission.takesAway ? .destructive : .primary) {
-                onReply(.allow(always: permission.canAlwaysAllow && dontAskAgain))
-            }
-            .keyboardShortcut(.defaultAction)
-        }
-    }
-}
-
-/// The permission in words: what, on what, and where. Shared by the panel and the record in
-/// the conversation.
-struct PermissionSummary: View {
-    let permission: AssistantPermissionRequest
-    var isCompact = false
-
-    var body: some View {
-        HStack(alignment: .top, spacing: Theme.Space.m) {
-            GlyphIcon(permission.glyph, size: Theme.Icon.m)
-                .foregroundStyle(Theme.graphite)
-                .padding(.top, 1)
-            VStack(alignment: .leading, spacing: Theme.Space.xxs) {
-                Text(permission.title)
-                    .font(.jfSecondary.weight(.semibold))
-                    .foregroundStyle(Theme.ink)
-                if !isCompact {
-                    ForEach(permission.details, id: \.self) { line in
-                        Text(line)
-                            .font(.jfSecondary)
-                            .foregroundStyle(Theme.graphite)
+            VStack(spacing: Theme.Space.xs) {
+                HStack(spacing: Theme.Space.m) {
+                    RequestButton("Don't Allow", kind: .quiet) { onReply(.decline) }
+                        .keyboardShortcut(.cancelAction)
+                    // What takes something away says so in its answer, in the carmine.
+                    RequestButton(permission.answer, kind: permission.takesAway ? .destructive : .primary) {
+                        onReply(.allow(always: false))
                     }
+                    .keyboardShortcut(.defaultAction)
+                }
+                // This kind of change goes through from now on, for the rest of the conversation.
+                if permission.canAlwaysAllow {
+                    Button { onReply(.allow(always: true)) } label: {
+                        Text("Always Allow")
+                            .font(.jfSecondary.weight(.medium))
+                            .foregroundStyle(Theme.graphite)
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .padding(.bottom, -Theme.Space.m)
                 }
             }
-            Spacer(minLength: 0)
         }
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -775,13 +747,13 @@ struct RequestRecord: View {
                     onPractice: onPractice,
                     onOpen: onOpen
                 )
-            } else {
-                QuizHeader(quiz: quiz, isPractice: isPractice, status: outcome == .waiting ? String(localized: "In progress, answer below") : nil)
+            } else if outcome != .waiting {
+                QuizHeader(quiz: quiz, isPractice: isPractice, status: nil)
                     .padding(Theme.Space.m)
                     .jfCard(radius: Theme.Radius.control)
             }
         // Asked where it's answered, just below: here it stays once it's part of what was said.
-        case .question where outcome == .waiting: EmptyView()
+        case .question where outcome == .waiting, .permission where outcome == .waiting, .review where outcome == .waiting: EmptyView()
         case .question(let question):
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 Text(JotTextInline.parse(question.prompt))
@@ -795,15 +767,15 @@ struct RequestRecord: View {
                 }
             }
         case .permission(let permission):
-            VStack(alignment: .leading, spacing: Theme.Space.s) {
-                PermissionSummary(permission: permission, isCompact: outcome != .waiting)
-                Text(permissionStatus)
-                    .font(.jfLabel)
-                    .foregroundStyle(outcome == .allowed ? Theme.ink2 : Theme.graphite)
-                    .padding(.leading, 18 + Theme.Space.m)
+            // Settled, it's one line of what was said.
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
+                ChatSymbol(outcome == .allowed ? "checkmark" : "xmark", size: 13, weight: .medium)
+                (Text(permissionStatus) + Text(verbatim: " · ") + Text(verbatim: permission.title))
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(Theme.Space.m)
-            .jfCard(radius: Theme.Radius.control)
+            .font(.jfSecondary)
+            .foregroundStyle(Theme.graphite)
+            .accessibilityElement(children: .combine)
         case .review(let review):
             ReviewRecord(review: review, outcome: outcome, accepted: reviewAccepted)
         }
@@ -819,8 +791,7 @@ struct RequestRecord: View {
     private var permissionStatus: LocalizedStringKey {
         switch outcome {
         case .allowed: "Allowed"
-        case .declined: "Not allowed"
-        default: "Waiting for your OK"
+        default: "Not allowed"
         }
     }
 }

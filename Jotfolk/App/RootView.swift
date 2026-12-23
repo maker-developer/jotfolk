@@ -177,6 +177,14 @@ struct RootView: View {
                     appModel.tab = .home
                     appModel.stage.forget(agent.id)
                 }
+            case "agents":
+                // An agent's thread: the one at work, or the one that finished with -agentDone.
+                Task {
+                    await AgentsStore.shared.refresh()
+                    let agents = AgentsStore.shared.agents, isDone = ProcessInfo.processInfo.arguments.contains("-agentDone")
+                    if agents.count > 2 { appModel.openAgent(agents[ProcessInfo.processInfo.arguments.contains("-agentQuiz") ? 2 : isDone ? 1 : 0].id) }
+                    if ProcessInfo.processInfo.arguments.contains("-queue") { AgentsStore.shared.queue("Y ponle un título mejor", for: agents[0].id) }
+                }
             case "run":
                 if let at = arguments.firstIndex(of: "-touchAfter"), at + 1 < arguments.count, let seconds = Double(arguments[at + 1]) {
                     Task {

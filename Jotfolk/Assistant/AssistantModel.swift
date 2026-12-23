@@ -169,6 +169,10 @@ final class AssistantModel {
 
     private(set) var messages: [Message] = []
     private(set) var isThinking = false
+    /// What the person said meanwhile, waiting its turn.
+    private(set) var queued: Queued?
+    /// It stopped by itself (no more time in the background, an error): what waits stays.
+    @ObservationIgnored private var holdsQueue = false
     /// Changes the person undid from their card.
     private(set) var undone: Set<UUID> = []
     /// Everything said as plain text, by turn, to share or keep elsewhere.
@@ -467,6 +471,57 @@ final class AssistantModel {
         startAnswer(.question(text), openPageID: openPageID, context: context)
     }
 
+    // MARK: Said while it works
+
+    /// Words said while it was still working, for when it finishes.
+    struct Queued: Equatable {
+        var text: String
+        var documents: [JotDocument] = []
+        var openPageID: UUID?
+    }
+
+    private static let leftoverKey = "jot.queued"
+
+    /// Keeps words for when it finishes; more of them join the ones already waiting.
+    func queue(_ text: String, attaching documents: [JotDocument] = [], openPageID: UUID?) {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        var next = queued ?? Queued(text: "")
+        next.text = next.text.isEmpty ? text : next.text + "\n" + text
+        next.documents += documents
+        next.openPageID = openPageID
+        queued = next
+        holdsQueue = false
+        UserDefaults.standard.set(next.text, forKey: Self.leftoverKey)
+    }
+
+    /// Takes them back, to change or forget.
+    func unqueue() -> Queued? {
+        defer {
+            queued = nil
+            UserDefaults.standard.removeObject(forKey: Self.leftoverKey)
+        }
+        return queued
+    }
+
+    /// Words that were waiting when the app closed.
+    func takeLeftover() -> String? {
+        guard queued == nil, let text = UserDefaults.standard.string(forKey: Self.leftoverKey) else { return nil }
+        UserDefaults.standard.removeObject(forKey: Self.leftoverKey)
+        return text
+    }
+
+    /// Without waiting: what it's on stops, and it goes on with these.
+    func sendQueuedNow(context: ModelContext) {
+        holdsQueue = false
+        if isThinking { stop() } else { sendQueued(context: context) }
+    }
+
+    private func sendQueued(context: ModelContext) {
+        guard !isThinking, !holdsQueue, let next = unqueue() else { return }
+        send(next.text, attaching: next.documents, openPageID: next.openPageID, context: context)
+    }
+
     /// What the model is told about files attached to a message.
     private static func attachmentNote(_ attached: [JotDocument]) -> String {
         "(Attached with this message: " + attached.map(\.line).joined(separator: "; ") + ". Read it with read_document.)"
@@ -609,7 +664,10 @@ final class AssistantModel {
         client.withManual = true
         // Keeps answering if the person switches apps; if iOS's time runs out first, the
         // answer stops cleanly and keeps what it has, with Try Again.
-        background.begin { [weak self] in self?.stop() }
+        background.begin { [weak self] in
+            self?.holdsQueue = true
+            self?.stop()
+        }
         let id = UUID()
         answerID = id
         task = Task {
@@ -623,6 +681,8 @@ final class AssistantModel {
                 await background.announce(reply.text)
             }
             background.end()
+            // A question of its own comes first, and after an error nothing goes by itself.
+            if pending == nil, messages.last?.isError != true { sendQueued(context: context) }
         }
     }
 
@@ -648,6 +708,7 @@ final class AssistantModel {
         answerID = UUID()
         background.end()
         messages = []
+        _ = unqueue()
         history = []
         brief = nil
         documents = []
