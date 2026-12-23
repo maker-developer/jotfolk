@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fromApp, handshake, Meter, opening, passes } from "./relay.ts";
+import { fromApp, handshake, kind, Meter, opening, passes } from "./relay.ts";
 
 test("a call starts only as a call, with a voice there is and what was said cut to fit", () => {
   assert.equal(opening("hola"), null);
@@ -42,6 +42,12 @@ test("only sound and a few words go through, rebuilt", () => {
 test("the app hears what it needs", () => {
   assert.ok(passes('{"event_id":"1","type":"response.output_audio.delta","message":{"type":"response.output_audio.delta","delta":"' + "A".repeat(9_000) + '"}}'));
   assert.ok(!passes('{"event_id":"1","type":"response.content_part.added","message":{}}'));
+  // As Meta really writes it: the type at the end, after everything else.
+  const long = "x".repeat(9_000);
+  assert.equal(kind(`{"message":{"session":{"instructions":"${long}","audio":{"input":{"format":{"type":"audio/pcm"}}}},"type":"session.created"},"type":"session.created","event_id":"e"}`), "session.created");
+  assert.ok(passes(`{"message":{"delta":"${long}","type":"response.output_audio.delta"},"type":"response.output_audio.delta","event_id":"e"}`));
+  assert.equal(kind('{"message":{"error":{"code":"invalid_api_key","type":"invalid_request_error"},"type":"error"},"type":"error","event_id":""}'), "error");
+  assert.equal(kind("nada"), null);
 });
 
 test("the time is counted once, says goodbye before the end and ends on time", async () => {

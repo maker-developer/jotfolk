@@ -103,16 +103,21 @@ export function fromApp(data: string): string | null {
 }
 
 /// What the app needs of all that Meta says.
-const PASSES = [
+const PASSES = new Set([
   "session.created", "response.output_audio.delta", "response.output_audio_transcript.delta", "response.output_audio_transcript.done",
   "input_audio_buffer.speech_started", "input_audio_buffer.speech_stopped", "conversation.item.input_audio_transcription.delta",
   "conversation.item.input_audio_transcription.completed", "conversation.delegation.created", "response.created", "response.done", "error",
-];
+]);
+
+/// What a message is. Meta writes {"message": {…}, "type", "event_id"}, with the type after all the
+/// sound, though its docs show it before: looked for at both ends, the sound isn't read.
+export function kind(data: string): string | null {
+  const first = data.slice(0, 400).match(/"type":\s*"([a-z_.]+)"/)?.[1], last = [...data.slice(-400).matchAll(/"type":\s*"([a-z_.]+)"/g)].at(-1)?.[1];
+  return [last, first].find((type) => type !== undefined && PASSES.has(type)) ?? last ?? first ?? null;
+}
 
 export function passes(data: string): boolean {
-  // The type comes near the start; looking for it there spares reading the sound.
-  const head = data.length > 400 ? data.slice(0, 400) : data;
-  return PASSES.some((type) => head.includes(`"${type}"`));
+  return PASSES.has(kind(data) ?? "");
 }
 
 /// Said when this call is about to reach what one may last.

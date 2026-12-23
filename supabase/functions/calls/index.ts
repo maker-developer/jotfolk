@@ -11,7 +11,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { markOf } from "../_shared/pictures.ts";
-import { ENDED, envelope, fromApp, GOODBYE, handshake, Meter, opening, passes, SHORT, VOICE_URL } from "./relay.ts";
+import { ENDED, envelope, fromApp, GOODBYE, handshake, kind, Meter, opening, passes, SHORT, VOICE_URL } from "./relay.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const secretKey = readKey("SUPABASE_SECRET_KEYS") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -75,6 +75,7 @@ function carry(app: WebSocket, user: string, remaining: number, mark: string): P
     let meter: Meter | null = null;
     let clock: ReturnType<typeof setInterval> | undefined;
     let isOver = false;
+    const known = new Set<string>();
     open.set(user, (open.get(user) ?? 0) + 1);
 
     const end = async (code: number, reason: string) => {
@@ -111,11 +112,10 @@ function carry(app: WebSocket, user: string, remaining: number, mark: string): P
         if (!from) return void end(ENDED.refused, "it didn't start as a call");
         clearTimeout(silence);
         voice = new WebSocket(VOICE_URL);
-        voice.onopen = () => voice!.send(handshake(key, from, mark));
-        voice.onmessage = (heard) => {
-          if (typeof heard.data !== "string") return;
-          if (!meter && heard.data.slice(0, 400).includes('"session.created"')) {
-            // From here on it's paid for.
+        voice.onopen = () => {
+          voice!.send(handshake(key, from, mark));
+          // From here on it's paid for.
+          if (!meter && !isOver) {
             meter = new Meter(() => Date.now(), remaining, async (seconds) => {
               const { data, error } = await admin.rpc("call_add", { p_user: user, p_seconds: seconds, p_new: false });
               if (error) throw new Error(error.message);
@@ -132,7 +132,16 @@ function carry(app: WebSocket, user: string, remaining: number, mark: string): P
               if (what === "end") end(ENDED.limit, "the day's time is over");
             }, 5_000);
           }
-          if (heard.data.slice(0, 300).includes('"error"')) console.error("voice", heard.data.slice(0, 500));
+        };
+        voice.onmessage = (heard) => {
+          if (typeof heard.data !== "string") return console.error("voice sent something that isn't words");
+          const what = kind(heard.data);
+          // What came, never what was said, while the beta is being tried.
+          if (what && !known.has(what)) {
+            known.add(what);
+            console.log("voice says", what);
+          }
+          if (what === "error") console.error("voice", heard.data.slice(0, 500));
           if (app.readyState === WebSocket.OPEN && passes(heard.data)) app.send(heard.data);
         };
         voice.onerror = () => console.error("voice socket failed");
