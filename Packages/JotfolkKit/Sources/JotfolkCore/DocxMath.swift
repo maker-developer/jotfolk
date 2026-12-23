@@ -9,7 +9,7 @@ struct DocxMath {
     static func plain(_ node: Docx.Node) -> String { DocxMath(isLatex: false).row(node.children, 0).trimmingCharacters(in: .whitespaces) }
 
     private func row(_ nodes: [Node], _ depth: Int) -> String {
-        guard depth < 40 else { return "" }
+        guard depth < 24 else { return "" }
         return nodes.reduce(into: "") { Self.join(&$0, piece($1, depth + 1)) }
     }
 
@@ -62,7 +62,7 @@ struct DocxMath {
             return isTall || !isEven ? "\\left\(left.isEmpty ? "." : left) \(inside) \\right\(right.isEmpty ? "." : right)" : left + (left.hasPrefix("\\") ? " " : "") + inside + right
         case "func":
             let name = part(node, "fName", depth), inside = part(node, "e", depth)
-            return name + (inside.hasPrefix("(") || inside.hasPrefix("\\left") ? "" : " ") + inside
+            return name + (node.child("e")?.children.first { $0.name != "ctrlPr" }?.name == "d" ? "" : " ") + inside
         case "limLow": return part(node, "e", depth) + below(part(node, "lim", depth))
         case "limUpp": return part(node, "e", depth) + above(part(node, "lim", depth))
         case "acc":

@@ -179,6 +179,7 @@ final class DocxStyles {
     private var styles: [String: Style] = [:]
     private var known: [String: (look: DocxLook, run: DocxRun)] = [:]
     private var roles: [String: PaperRole?] = [:]
+    private var tables: [String: Bool] = [:]
     private let start: (look: DocxLook, run: DocxRun)
     let theme: [String: String]
     private(set) var usual = "Normal"
@@ -244,12 +245,16 @@ final class DocxStyles {
 
     /// What a table style does with the first row or column, when it does something.
     func marks(_ part: String, table id: String) -> Bool {
-        chain(id).contains { style in
+        let key = part + " " + id
+        if let done = tables[key] { return done }
+        let does = chain(id).contains { style in
             style.node.children.contains { node in
                 guard node.name == "tblStylePr", node.w("type") == part else { return false }
                 return node.child("rPr", "b")?.wIsOn == true || node.child("tcPr", "shd").map { DocxRun.shade($0) != 0xFFFFFF } == true
             }
         }
+        tables[key] = does
+        return does
     }
 
     // MARK: What each is for
@@ -288,13 +293,13 @@ final class DocxStyles {
     }
 
     private static let headings: Set<String> = [
-        "heading", "titulo", "ttulo", "titre", "uberschrift", "berschrift", "titolo", "encabezado", "cabecalho", "kop", "rubrik", "overskrift", "otsikko", "naglowek", "nagwek", "nadpis",
+        "heading", "titulo", "ttulo", "titre", "uberschrift", "berschrift", "titolo", "encabezado", "cabecalho", "kop", "rubrik", "overskrift", "otsikko", "nagłowek", "naglowek", "nagwek", "nadpis",
         "cimsor", "cmsor", "baslik", "balk", "titlu", "zaglavlje", "naslov", "заголовок", "заглавие", "επικεφαλιδα", "标题", "標題", "見出し", "제목", "כותרת", "عنوان", "العنوان", "titol", "judul", "tieuđe",
     ]
     private static let names: [String: PaperRole] = {
         let lists: [(PaperRole, String)] = [
-            (.title, "title titulo ttulo titre titel titolo puesto titeldesdokuments название 标题 標題 表題 제목 tytul nazev cim titol judul titlu tittel"),
-            (.subtitle, "subtitle subtitulo subttulo soustitre untertitel sottotitolo ondertitel underrubrik undertitel undertittel podtytul podtitul подзаголовок 副标题 副標題 副題 부제"),
+            (.title, "title titulo ttulo titre titel titolo puesto titeldesdokuments название 标题 標題 表題 제목 tytuł tytul nazev cim titol judul titlu tittel"),
+            (.subtitle, "subtitle subtitulo subttulo soustitre untertitel sottotitolo ondertitel underrubrik undertitel undertittel podtytuł podtytul podtitul подзаголовок 副标题 副標題 副題 부제"),
             (.quote, "quote intensequote cita citadestacada citaintensa citation citationintense zitat intensiveszitat citazione citazioneintensa citacao citacaointensa quotations quotation blockquote blocktext blockquotation textodebloque citat цитата 引用 引用文 인용"),
             (.caption, "caption epigrafe epgrafe descripcion descripcin leyenda legende lgende beschriftung didascalia legenda bijschrift beskrivning billedtekst bildtext imagecaption tablecaption piedefoto 题注 標號 図表番号 캡션 названиеобъекта"),
             (.code, "code sourcecode codeblock codigo cdigo codigofuente cdigofuente htmlpreformatted htmlconformatoprevio preformattedtext textopreformateado preformatted macrotext verbatim quellcode codice listing"),
@@ -362,7 +367,7 @@ struct DocxNumbering {
         var level = Level()
         // The newest formats come with an older one for who doesn't know them.
         level.format = node.child("numFmt")?.w() ?? node.child("AlternateContent", "Fallback", "numFmt")?.w() ?? "decimal"
-        level.text = node.child("lvlText")?.w() ?? ""
+        level.text = String((node.child("lvlText")?.w() ?? "").prefix(60))
         level.start = node.child("start")?.wInt() ?? 1
         level.isPlain = node.child("isLgl")?.wIsOn ?? false
         level.restarts = node.child("lvlRestart")?.wInt()

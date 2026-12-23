@@ -55,9 +55,11 @@ final class DocxReader {
 
     private let file: OfficeFile
     private let entries: [String: ZipReader.Entry]
-    private let main: String
     private var body: [Node]
+    /// Written by us, and nobody has touched it since.
     private let isOurs: Bool
+    /// Ours once, and saved again by another program: it says things its own way, but our styles are there.
+    private let wasOurs: Bool
     private let styles: DocxStyles
     private var numbering: DocxNumbering
     /// What the document points at, and what the part being read does: each has its own.
@@ -78,10 +80,13 @@ final class DocxReader {
     /// In a header the page's number is a mark, to know where it goes.
     private var isInEdge = false
     private var isInNote = false
+    private var nested = 0
     private var bytesLeft = 400_000_000
     private var known: [String: PaperPicture] = [:]
 
-    private static let most = (items: 150_000, depth: 48, part: 80_000_000, picture: 80_000_000, pictures: 4_000)
+    /// `nested` is how many tables and text boxes there can be one inside another: a background
+    /// thread's stack is small, and nobody can read past the third anyway.
+    private static let most = (items: 150_000, depth: 48, nested: 12, part: 80_000_000, picture: 80_000_000, pictures: 4_000)
 
     // MARK: - The file
 
@@ -96,13 +101,13 @@ final class DocxReader {
         func related(_ type: String, _ usual: String) -> Node? { tree(targets.first { $0.type == type }?.target ?? usual) }
         self.file = file
         self.entries = entries
-        self.main = main
         self.body = body.children
         self.targets = targets
         relations = Dictionary(targets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         styles = DocxStyles(related("styles", "word/styles.xml"), theme: related("theme", "word/theme/theme1.xml"))
         numbering = DocxNumbering(related("numbering", "word/numbering.xml"), styles: styles)
         isOurs = tree("docProps/app.xml")?.child("Application")?.text == Docx.maker
+        wasOurs = !isOurs && styles.has(Docx.gap) && styles.has(Docx.figure) && styles.has(Docx.style(.callout))
     }
 
     private static func xml(_ path: String, _ entries: [String: ZipReader.Entry], _ file: OfficeFile) -> XMLNodes? {
@@ -224,7 +229,7 @@ final class DocxReader {
         if isOurs {
             draft.type = list == "1" ? .bulleted : list == "2" ? .toggle : .numbered
         } else if level.isBullet {
-            draft.type = level.isBox ? .todo : .bulleted
+            draft.type = level.isBox ? .todo : wasOurs && level.text == "▸" ? .toggle : .bulleted
         } else {
             draft.type = .numbered
             draft.number = next.number
@@ -339,6 +344,9 @@ final class DocxReader {
 
     /// What `work` finds, apart from the rest.
     private func within(_ work: () -> Void) -> [Item] {
+        guard nested < Self.most.nested else { return [] }
+        nested += 1
+        defer { nested -= 1 }
         let (outside, before, breaks, holding) = (items, pieces, willBreak, held)
         items = []; willBreak = false; held = []
         work()
@@ -377,7 +385,7 @@ final class DocxReader {
         if boxes == 1, isStart, let first = whole.first(where: { !$0.isWhitespace }), let isOn = isMark(first), draft.role == nil {
             draft.type = .todo
             draft.isChecked = isOn
-            if draft.list == nil, !isOurs { draft.indent = min(max(0, Int(((draft.look.left ?? 0) + min(0, draft.look.first ?? 0)) / 36 + 0.4)), BlockEditing.maxIndent) }
+            if draft.list == nil, !isOurs { draft.indent = min(max(0, Int(((draft.look.left ?? 0) + min(0, draft.look.first ?? 0)) / (wasOurs ? Double(Docx.step) / 20 : 36) + 0.4)), BlockEditing.maxIndent) }
             // The box goes, and the space between it and what it's about.
             var isAfter = false, isDone = false
             for index in words.indices where !isDone {
@@ -563,7 +571,7 @@ final class DocxReader {
 
     /// Where a link goes stays after its words, unless they already say it.
     private func address(_ target: String, from start: Int) {
-        guard !isOurs, hiding == 0, start <= pieces.count, ["http://", "https://", "mailto:", "ftp://", "tel:"].contains(where: { target.lowercased().hasPrefix($0) }), target.utf8.count < 4_000 else { return }
+        guard !isOurs, hiding == 0, start <= pieces.count, pieces.count - start < 1_000, ["http://", "https://", "mailto:", "ftp://", "tel:"].contains(where: { target.lowercased().hasPrefix($0) }), target.utf8.count < 4_000 else { return }
         func bare(_ text: String) -> String {
             var text = (text.removingPercentEncoding ?? text).lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
             for start in ["http://", "https://", "mailto:", "tel:", "www."] where text.hasPrefix(start) { text.removeFirst(start.count) }
@@ -597,17 +605,19 @@ final class DocxReader {
                 }
                 made.words = words.isEmpty ? picture.words : words
                 made.align = side == "center" ? .center : side == "right" || side == "outside" ? .right : .left
-                guard isOurs else { pieces.append(.picture(made, width: picture.width, height: picture.height)); continue }
-                // Ours say their size in their name, and a formula, that it's one.
+                // A formula of ours says it's one, wherever it's been since.
+                let formula = words.hasPrefix(Docx.formula) ? String(words.dropFirst(Docx.formula.count)) : nil
+                if formula != nil { made.words = facts?.w("title") ?? "" }
+                // And our pictures say their size in their name; what somebody changed since is in the frame.
                 let sizes = name.split(separator: ",").dropFirst().map { $0.trimmingCharacters(in: .whitespaces) }
-                let sides = sizes.first?.components(separatedBy: " × ").compactMap { Double($0) } ?? []
-                if sides.count == 2 { made.width = sides[0]; made.height = sides[1]; made.share = sizes.count > 1 ? Double(sizes[1]) : nil }
-                if words.hasPrefix(Docx.formula) {
-                    made.words = facts?.w("title") ?? ""
-                    pieces.append(.equation(String(words.dropFirst(Docx.formula.count)), made))
-                } else { pieces.append(.picture(made, width: nil, height: nil)) }
+                let sides = sizes.first?.components(separatedBy: " × ").compactMap { Double($0) }.filter { $0.isFinite && $0 > 0 } ?? []
+                if sides.count == 2 { made.width = sides[0]; made.height = sides[1]; made.share = isOurs && sizes.count > 1 ? Double(sizes[1]) : nil }
+                pieces.append(formula.map { .equation($0, made) } ?? .picture(made, width: picture.width, height: picture.height))
             }
-            if found.isEmpty, boxes.isEmpty { named(words) }
+            if found.isEmpty, boxes.isEmpty {
+                // A line drawn from side to side is a line across the page.
+                if let width, let height, height < 2, width > 200 { pieces.append(.rule) } else { named(words) }
+            }
             boxes.forEach { pieces.append(.box($0)) }
         }
     }
@@ -799,7 +809,7 @@ final class DocxReader {
         isInNote = true
         let before = relations
         for (index, note) in asked.enumerated() {
-            guard items.count < Self.most.items, let node = found[note.isEnd]?[note.id] else { continue }
+            guard items.count < Self.most.items, let node = found[note.isEnd]?.removeValue(forKey: note.id) else { continue }
             relations = links[note.isEnd] ?? [:]
             var lines = within { walk(node.children, 1) }
             var number = DocxRun()
@@ -855,6 +865,9 @@ final class DocxReader {
             guard let place = edge.number else { continue }
             if isHeader { setup.number = .headerRight } else if setup.number == .none { setup.number = place == .right ? .footerRight : .footerCenter }
         }
+        // A cover that's a section apart, with nothing on top or at the foot.
+        let hasEdges = { (section: Node) in section.children.contains { $0.name == "headerReference" || $0.name == "footerReference" } }
+        if chosen > 0, !setup.header.isEmpty || !setup.footer.isEmpty || setup.number != .none, !hasEdges(sections[0].node) || sections[0].node.child("titlePg")?.wIsOn == true { setup.skipsFirst = true }
         return setup.room
     }
 
@@ -1030,8 +1043,8 @@ final class DocxReader {
         out.reserveCapacity(items.count)
         for item in items {
             guard case .draft(var draft) = item, !draft.isAside else { out.append(item); continue }
-            if let size = height(draft), let rank = ranks.firstIndex(of: size) {
-                draft.role = [.heading1, .heading2, .heading3][min(rank, 2)]
+            if let size = height(draft) {
+                draft.role = size == ranks[0] ? .heading1 : size == ranks[min(1, ranks.count - 1)] ? .heading2 : .heading3
                 draft.isGuessed = true
             } else if draft.role == nil, draft.type == .paragraph, !draft.text.isEmpty {
                 if usual.run.known != .courier, Self.isCode(draft) { draft.role = .code } else if let fill = draft.look.fill, Docx.color(fill, isFill: true) != nil, fill != usual.look.fill { draft.role = .callout }
@@ -1055,7 +1068,8 @@ final class DocxReader {
     /// on later. First each is put where the count is right and, where there's no such place, its
     /// number stays as words.
     private func number() {
-        var stack: [(list: String, left: Double, level: Int)] = []
+        // The lists that are open, and how much further in than it says each one is.
+        var stack: [(list: String, left: Double, level: Int)] = [], shifts: [String: Int] = [:]
         var counts: [Int: Int] = [:], last: [Int: (index: Int, number: Int, list: String)] = [:]
         for index in items.indices {
             guard case .draft(var draft) = items[index] else { stack = []; counts = [:]; continue }
@@ -1067,14 +1081,15 @@ final class DocxReader {
             guard let list = draft.list, draft.role == nil else {
                 if draft.type == .paragraph, draft.role == nil {
                     let left = (draft.look.left ?? 0) - (usual.look.left ?? 0)
-                    draft.indent = left < 10 ? 0 : min(max(1, Int((left / 36).rounded())), BlockEditing.maxIndent)
+                    draft.indent = left < 10 ? 0 : min(max(1, Int((left / (wasOurs ? Double(Docx.step) / 20 : 36)).rounded())), BlockEditing.maxIndent)
                 }
                 if draft.type != .paragraph || draft.indent == 0 { stack = [] }
                 counts = counts.filter { $0.key < draft.indent }
                 continue
             }
             // One list next to another, further in: it's inside it, whatever its level says.
-            if let before = stack.last, before.list != list, let parent = stack.last(where: { $0.left < draft.left - 8 }) { draft.indent = min(max(draft.indent, parent.level + 1), BlockEditing.maxIndent) }
+            if stack.isEmpty { shifts = [:] } else if stack.last?.list != list { shifts[list] = stack.last { $0.left < draft.left - 8 }.map { max(0, $0.level + 1 - draft.indent) } ?? 0 }
+            draft.indent = min(draft.indent + (shifts[list] ?? 0), BlockEditing.maxIndent)
             stack.removeAll { $0.left >= draft.left - 8 || $0.level >= draft.indent }
             stack.append((list, draft.left, draft.indent))
             let level = draft.indent
@@ -1086,8 +1101,7 @@ final class DocxReader {
                 next = number
             }
             counts = counts.filter { $0.key < level }
-            if next == number { counts[level] = number } else { write(draft.label, on: &draft) }
-            last[level] = (index, number, list)
+            if next == number { counts[level] = number; last[level] = (index, number, list) } else { write(draft.label, on: &draft); last[level] = nil }
         }
     }
 
@@ -1107,9 +1121,8 @@ final class DocxReader {
         for item in items {
             switch item {
             case .draft(let draft):
-                if isOurs, draft.style == Docx.gap, draft.text.isEmpty { continue }
-                if isOurs, draft.style == Docx.equation { out.append(.equation(draft.text, nil)); continue }
-                if isOurs, draft.style == Docx.rule, draft.text.isEmpty { continue }
+                if isOurs || wasOurs, draft.style == Docx.gap, draft.text.isEmpty { continue }
+                if isOurs || wasOurs, draft.style == Docx.equation, !draft.text.isEmpty { out.append(.equation(draft.text, nil)); continue }
                 out.append(.paragraph(isOurs ? ours(draft, setup) : theirs(draft, setup)))
             case .table(let table): out.append(.table(table))
             case .rule: out.append(.rule)
