@@ -124,7 +124,7 @@ final class AgentsStore {
     func make(name: String, look: CursorLook) async throws -> Agent {
         let saved = try await save(Agent(name: name, icon: look.mark, instructions: Agent.newTask), isNew: true)
         // Agents tell the person when they bring something: ask now, while they're here.
-        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+        _ = await ReminderScheduler.shared.ensureAuthorization()
         return saved
     }
 
@@ -146,7 +146,10 @@ final class AgentsStore {
                 let past = (try? await steps(of: run, after: 0)) ?? []
                 last = past.last?.id ?? 0
                 call = past.last { $0.isForApp || $0.kind == .question }.flatMap { $0.isForApp && $0.id == past.last?.id ? $0 : nil }
-                if call == nil, latest[agent.id]?.status == .waiting { return }
+                if call == nil, latest[agent.id]?.status == .waiting {
+                    if past.last?.kind == .question { asking.insert(run) }
+                    return
+                }
             }
             stage.begin(agent.id, name: agent.name, look: agent.look, line: String(localized: "Thinking"), follows: !isResumed)
             @MainActor func read() async {
@@ -266,6 +269,40 @@ final class AgentsStore {
     }
 
     func heard(_ run: UUID) { beats[run, default: 0] += 1 }
+
+    /// One this app isn't following stopped to ask, or ended: Home and the bell show it at once.
+    /// Those it follows it reads itself, and they wait for the app at every step.
+    func changed(_ run: UUID, to status: AgentRun.Status) {
+        guard leading[run] == nil else { return }
+        // A whole look when it ended: whether it was quiet, its card and what's been told go with it.
+        if status.isOver { Task { await refresh() } } else if status == .waiting { Task { await refreshRun(run) } }
+    }
+
+    /// It waits for the person, not for the app to carry something out.
+    func asksPerson(_ run: AgentRun) -> Bool {
+        run.status == .waiting && !run.isWithApp && (run.device == nil || asking.contains(run.id) || asked[run.id] != nil)
+    }
+
+    /// The same, asking the server for its last step when nothing here has followed it.
+    func reallyAsks(_ run: AgentRun) async -> Bool {
+        guard run.status == .waiting, !asksPerson(run) else { return asksPerson(run) }
+        guard leading[run.id] == nil, let last = try? await steps(of: run.id, after: 0).last, last.kind == .question else { return false }
+        asking.insert(run.id)
+        return true
+    }
+
+    /// Signed out: nothing of this account's agents stays for the next one.
+    func forget() {
+        for agent in agents { quit(agent.id) }
+        agents = []
+        latest = [:]
+        cards = []
+        asked = [:]
+        queued = [:]
+        asking = []
+        resumed = []
+        isLoaded = false
+    }
 
     /// Until something is heard of a run, or a while when nothing is.
     private func rest(_ run: UUID, _ seconds: Double) async {

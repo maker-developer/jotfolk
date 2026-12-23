@@ -76,7 +76,7 @@ struct SignInGate: View {
                     .id(space.userID)
                     .transition(.opacity)
             } else if account.isSignedIn, let failure = spaces.failure {
-                SpaceFailure(message: failure)
+                SpaceFailure(message: failure).transition(.opacity)
             } else if !account.isSignedIn {
                 SignInScreen().transition(.opacity)
             }
@@ -84,16 +84,22 @@ struct SignInGate: View {
         .background(Theme.page)
         .preferredColorScheme(appearance.colorScheme)
         .animation(Theme.Motion.gentle, value: spaces.current?.userID)
+        // The way in fades as soon as the session is here, before the account's pages open.
+        .animation(Theme.Motion.gentle, value: account.isSignedIn)
+        .animation(Theme.Motion.gentle, value: spaces.failure)
         .onChange(of: account.isSignedIn ? account.session?.userID : nil) {
             spaces.follow(account)
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
+                // Back from iOS's Settings, or from saying yes to notifications: what waited, rings.
+                ReminderScheduler.shared.refreshSoon(after: .zero)
+                spaces.current?.appModel.sawThread()
                 Task {
                     await account.renewIfNeeded()
                     spaces.current?.sync.resume()
-                    await spaces.current?.refreshName(account)
+                    await spaces.current?.refreshProfile(account)
                 }
             case .background:
                 spaces.current?.sync.pause()

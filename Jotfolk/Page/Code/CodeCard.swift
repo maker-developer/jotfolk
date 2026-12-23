@@ -13,6 +13,7 @@ struct CodeCard<Code: View>: View {
     @Environment(\.isEnabled) private var isEnabled
     @State private var runner: CodeRunner?
     @State private var isOpen = false
+    @Namespace private var zoom
 
     var body: some View {
         let state = block.codeRun
@@ -44,6 +45,7 @@ struct CodeCard<Code: View>: View {
             if runs || state?.result != nil, let runner { CodeAnswers(runner: runner) }
         }
         .background(Theme.paper, in: .rect(cornerRadius: 16, style: .continuous))
+        .cardZoomSource(zoom, radius: 16)
         .onAppear {
             guard runner == nil else { return }
             let runner = CodeRunner(block: block, editor: editor)
@@ -53,7 +55,7 @@ struct CodeCard<Code: View>: View {
         }
         .modifier(AsksJot(runner: runner))
         #if os(iOS)
-        .fullScreenCover(isPresented: $isOpen) { CodeCover(block: block, editor: editor, canEdit: isEnabled) }
+        .opensWhole($isOpen, from: zoom, canPullDown: false) { CodeCover(block: block, editor: editor, canEdit: isEnabled) }
         #if DEBUG
         // Screenshots: `-codeRunAll` runs every one.
         .task { if ProcessInfo.processInfo.arguments.contains("-codeRunAll") { try? await Task.sleep(for: .milliseconds(300)); runner?.run() } }

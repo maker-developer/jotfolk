@@ -15,7 +15,7 @@ struct PageHistorySheet: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            ZStack {
                 if let versions {
                     if versions.isEmpty {
                         InkVignette(
@@ -24,12 +24,14 @@ struct PageHistorySheet: View {
                             detail: Text("Versions are kept on this device as you write: when the page opens, every ten minutes and when you leave it.")
                         )
                     } else {
-                        list(versions)
+                        list(versions).transition(.opacity)
                     }
                 } else {
                     ProgressView()
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.page)
             .navigationTitle("Page History")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -41,31 +43,36 @@ struct PageHistorySheet: View {
                     }
                 }
             }
-            .toolbar {
-                // Done on the right, as in every other sheet that only closes.
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+            .sheetClose()
         }
+        .presentationDetents([.medium, .large])
         .task {
-            versions = await PageHistoryStore.shared.versions(of: page.uuid)
+            let kept = await PageHistoryStore.shared.versions(of: page.uuid)
+            withAnimation(Theme.Motion.standard) { versions = kept }
         }
     }
 
     private func list(_ versions: [PageSnapshot]) -> some View {
-        List {
-            Section { InkSheetHeader(ink: .honey, glyph: .clock, title: page.displayTitle) }
-            Section {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(versions) { version in
                     NavigationLink(value: version.id) {
                         VersionRow(version: version, isCurrent: isCurrent(version))
                     }
+                    .buttonStyle(.pressableRow)
                 }
-            } footer: {
                 Text("Kept on this device for 60 days.")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.graphite)
+                    .padding(.top, Theme.Space.l)
             }
+            .frame(maxWidth: 560, alignment: .leading)
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.top, Theme.Space.s)
+            .padding(.bottom, Theme.Space.xxl)
+            .frame(maxWidth: .infinity)
         }
+        .scrollIndicators(.hidden)
     }
 
     private func isCurrent(_ version: PageSnapshot) -> Bool {
@@ -83,36 +90,36 @@ struct PageHistorySheet: View {
     }
 }
 
+/// When it was, and how it began or that it's the same as now.
 private struct VersionRow: View {
     let version: PageSnapshot
     let isCurrent: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            HStack(spacing: Theme.Space.s) {
-                Text(version.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
-                    .font(.jfBody.weight(.medium))
+        HStack(spacing: Theme.Space.m) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(version.date, format: .dateTime.weekday(.wide).day().month(.wide).hour().minute())
+                    .font(.jfBody)
                     .foregroundStyle(Theme.ink)
-                if isCurrent {
-                    Text("Current")
-                        .font(.jfLabel)
-                        .foregroundStyle(Theme.accent)
-                        .padding(.horizontal, Theme.Space.s)
-                        .padding(.vertical, Theme.Space.xxs)
-                        .background(Theme.accent.opacity(0.12), in: .capsule)
+                Group {
+                    if isCurrent {
+                        Text("Same as now")
+                    } else if version.preview.isEmpty {
+                        Text("\(version.wordCount) words")
+                    } else {
+                        Text(verbatim: version.preview.split(whereSeparator: \.isNewline).joined(separator: " "))
+                    }
                 }
-            }
-            if !version.preview.isEmpty {
-                Text(version.preview)
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-                    .lineLimit(2)
-            }
-            Text("\(version.wordCount) words · \(version.date, format: .relative(presentation: .named))")
-                .font(.jfLabel)
+                .font(.footnote)
                 .foregroundStyle(Theme.graphite)
+                .lineLimit(1)
+            }
+            Spacer(minLength: Theme.Space.s)
+            AccountRowEnd(detail: nil, opens: true)
         }
-        .padding(.vertical, Theme.Space.xs)
+        .padding(.vertical, Theme.Space.row)
+        .frame(minHeight: 56)
+        .contentShape(.rect)
     }
 }
 
@@ -147,6 +154,9 @@ private struct VersionPreview: View {
         }
         .background(Theme.page)
         .navigationTitle(Text(version.date, format: .dateTime.day().month(.abbreviated).hour().minute()))
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .safeAreaInset(edge: .bottom) {
             if !isCurrent {
                 Button(action: onRestore) {

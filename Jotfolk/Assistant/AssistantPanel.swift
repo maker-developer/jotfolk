@@ -269,6 +269,7 @@ struct AssistantPanel: View {
     private var presenting: some View {
         scrolled
         .background(Theme.page)
+        .onAppear { BackgroundAnswer.clearNotice() }
         .jfFeedback(.jfSend, trigger: sendCount)
         // Short conversations don't bounce in the panel, so a swipe down anywhere moves the sheet
         // itself. Full screen, and whenever the keyboard is up, the conversation always takes

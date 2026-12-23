@@ -99,8 +99,19 @@ struct AgentDetailView: View {
             isWorking && new > old && old > 0
         }
         .task { await follow() }
+        // What it says with its thread on screen isn't news for the bell.
+        .onAppear {
+            Bell.shared.sawAgent(id)
+            AgentNotices.clear(id)
+        }
+        .onDisappear { Bell.shared.sawAgent(id) }
+        .onChange(of: latest?.status) { if isInSight { Bell.shared.sawAgent(id) } }
         // What it does is seen as it does it, not at the next look.
         .onChange(of: latestBeat) { Task { await refresh() } }
+    }
+
+    private var isInSight: Bool {
+        UIApplication.shared.applicationState == .active && (isPanel || isCover || !appModel.usesTabs || appModel.tab == .jot)
     }
 
     @ToolbarContentBuilder

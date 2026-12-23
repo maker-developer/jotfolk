@@ -77,8 +77,9 @@ what has to stay true. History is in git, not here.
 - `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` before anything from Xcode.
 - Texts: write them in English in the code and add the Spanish to `Localizable.xcstrings`.
 - Seeing it without tapping (debug builds): `-screenshots` opens a local space with samples.
-  Then `-tab jot|home|projects|calendar`, `-openPage "<title>"`, `-homeSheet account`,
-  `-settings agents`, `-drawer`, `-newAgent`, `-quickOpen <text>`, `-dayDone`,
+  Then `-tab jot|home|projects|calendar`, `-openPage "<title>"`, `-homeSheet account|notifications`,
+  `-settings general|tasks|notifications|sounds|agents|privacy|data|about|ai`, `-pictureDemo`,
+  `-bellDemo [-bellDue]`, `-pageSheet templates|history|comments|share|publish|move [-shareDemo]`, `-drawer`, `-newAgent`, `-quickOpen <text>`, `-dayDone`,
   `-openJot run -jotScript read|write|ask|home|clean|long` (Jot at work, without AI),
   `-openJot hands` (an agent using the app),
   `-list plain|sections|new` with `-listDo tick|add|write|finish|again|sort|section`,
@@ -104,6 +105,8 @@ what has to stay true. History is in git, not here.
 - Anonymous sign-ins off and leaked-password protection on, in Supabase Auth; own SMTP for the
   sign-in emails.
 - The privacy text, with what goes to OpenAI and Anthropic.
+- App Review's rule on signing in: with Google and GitHub offered, look again at whether the email
+  code is enough or Sign in with Apple has to be there too (it needs the paid program).
 
 ## The chat's pieces (December 22)
 
@@ -114,3 +117,29 @@ Words sent while it works wait their turn: `AssistantModel.queue`/`sendQueuedNow
 A question or permission is shown once, by the field; the thread keeps one line of it when it's settled.
 
 Screenshots: `-openJot agents [-agentLive | -agentDone | -agentQuiz]`, `-queue "words" [-queueNow]`.
+
+## Account, settings, the bell and the sheets (December 22)
+
+- **The way in** (`SignInScreen`): one thing at a time. Jot writes what the app is for; the email and
+  its code are pages of their own. See it without `-screenshots`: `-signIn email|code|wrong`.
+- **Name and picture.** Both come in the sign-in answer (`CloudSession.displayName`, `.pictureURL`).
+  Only Google's and GitHub's own picture servers are asked (`ProfilePicture.url`), since that field can
+  be written by its owner. The picture is a file in the account's folder (`ProfilePictureStore`). An
+  empty name goes back to the provider's; one written here and not yet sent (`account.nameUnsent`)
+  wins over the server's. Other people show initials in their color: their pictures need a migration
+  (`share_people` returning one, read from `auth.identities`), not done.
+- **A settings screen** (`SettingsPage`) has its name in the bar and nothing else on top: a line under
+  a title only when the title can't say it, and no entrance of its own over the push.
+- **The bell** (`Bell`, `NotificationsView`) lights for what came in since it was last opened, or for
+  someone who waits for an answer; never for tasks that are due, which are one line in it. What only
+  this device sees (form answers, shared pages) is kept in `Bell.json`.
+- **Notices** can be answered: a reminder is done or put off an hour from the notification itself.
+  Putting it off is a ring apart (`jotfolk.later.…`); the task keeps its hour. To try them for real in
+  the simulator: `-screenshots -notices`, where a sample reminder rings a few minutes later.
+  Jot's says when it needs something or was cut off, and an agent's when it asks or fails.
+- **Sheets** that only close do it with `.sheetClose()` (the X). "Done" is for what confirms something.
+  A day is picked with `DayPicker`, one for the whole app.
+- **Movement:** what looks like a card or a picture grows out of it (`pageZoomSource`, `opensWhole`);
+  what looks like a row slides in. Where a finger draws or pinches, `canPullDown: false`.
+- In a tab's root, bar buttons with a `matchedTransitionSource` name their side (`.topBarLeading`):
+  with `.navigation`, coming back from a page put both on the same side.

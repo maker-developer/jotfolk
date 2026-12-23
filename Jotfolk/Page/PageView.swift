@@ -160,24 +160,31 @@ struct PageView: View {
                 #if os(iOS)
                 ChecklistScreen(page: page, editor: editor, canEdit: canEdit, request: $listRequest)
                     .id(page.uuid)
+                    .transition(.opacity)
                 #endif
             } else if let project {
                 #if os(iOS)
                 ProjectScreen(root: project, folder: page, canEdit: canEdit, request: $projectRequest) { share($0) } onNotes: { showsAsPage = true }
                     .id(page.uuid)
+                    .transition(.opacity)
                 #endif
             } else {
                 ScrollView {
                     scrollContent
                 }
                 .pullToSync()
+                .transition(.opacity)
             }
         }
+        // A list, a project or a page: the same thing seen another way.
+        .animation(reduceMotion ? nil : Theme.Motion.standard, value: showsAsPage)
+        // Asked for with the page already on screen (the bell beside it on iPad, a reminder's banner).
+        .onChange(of: appModel.pendingCommentsPageID) { takePending() }
+        .onChange(of: appModel.pendingBlock) { takePending() }
+        // What was just done and can be taken back: a list and a project show it themselves.
+        .overlay(alignment: .bottom) { if !isList, project == nil { UndoPill(offer: appModel.undo) } }
         .onAppear {
-            if appModel.pendingCommentsPageID == page.uuid {
-                appModel.pendingCommentsPageID = nil
-                editor.commentRequest = .init()
-            }
+            takePending()
             openedAsList = openedAsList ?? canBeList
             live?.show(page.uuid)
             appModel.stage.register(editor, for: page.uuid)
@@ -367,7 +374,7 @@ struct PageView: View {
             // The mark lives in the bar, beside the name; the title stays here to write in.
             titleField
                 .padding(.top, page.coverAssetUUID == nil ? Theme.Space.l : Theme.Space.m)
-                .jfArrival(1, rise: 8, blur: false)
+                .jfArrival(entrance(1), rise: 8, blur: false)
                 .disabled(!canEdit)
             #else
             iconButton
@@ -376,11 +383,11 @@ struct PageView: View {
                 .jfArrival(0, rise: 6)
                 .disabled(!canEdit)
             titleField
-                .jfArrival(1, rise: 8, blur: false)
+                .jfArrival(entrance(1), rise: 8, blur: false)
                 .disabled(!canEdit)
             #endif
             metaLine
-                .jfArrival(2, rise: 6)
+                .jfArrival(entrance(2), rise: 6)
             let place = projectPlace
             if place.isFolder, page.kind == .document {
                 ProjectLink(count: repository.projectFiles(page).count) { showsAsPage = false }
@@ -391,7 +398,7 @@ struct PageView: View {
                     withAnimation(Theme.Motion.standard) { repository.mergeIntoOneFile(page) }
                 }
                 .padding(.top, Theme.Space.xl)
-                .jfArrival(3, rise: 6)
+                .jfArrival(entrance(3), rise: 6)
             }
             if let share, !share.role.canEdit {
                 SharedPageBanner(share: share)
@@ -409,7 +416,7 @@ struct PageView: View {
             content(place)
                 .codeFileSheet(place.isCode)
                 .padding(.top, place.fileMode != nil ? Theme.Space.s : (place.isFolder ? Theme.Space.l : Theme.Space.xl))
-                .jfArrival(3, rise: 12, blur: false)
+                .jfArrival(entrance(3), rise: 12, blur: false)
             // A project's files are its panel; a file has no subpages.
             if page.kind == .document, !place.isFolder, place.fileMode == nil {
                 subpages
@@ -430,8 +437,42 @@ struct PageView: View {
         .coordinateSpace(.named(Self.space))
     }
 
+    /// On the phone a page grows out of its card or slides in, and that's its entrance: its words
+    /// are already there. Where it's simply shown, they come in one after another.
+    private func entrance(_ place: Int) -> Int { appModel.usesTabs ? Theme.Motion.staggerLimit + 1 : place }
+
+    /// Leaves the page, and only then does it go: it shrinks back to its card while that's still
+    /// there, and it can be taken back from where one lands.
+    private func moveToTrash() {
+        let page = page, repository = repository, appModel = appModel
+        Sounds.delete()
+        appModel.leave(pageIDs: page.subtreeIDs)
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(450))
+            // One left blank goes by itself.
+            guard !page.isDeleted else { return }
+            withAnimation(Theme.Motion.standard) { repository.trash(page) }
+            appModel.undo.offer("Moved to the trash") { repository.restore(page) }
+        }
+    }
+
+    /// What the bell or a reminder came here for: the page's comments, or one of its to-dos. Once
+    /// the page is in place, so one movement ends before the next begins.
+    private func takePending() {
+        let wantsComments = appModel.pendingCommentsPageID == page.uuid
+        let block = appModel.pendingBlock.flatMap { $0.page == page.uuid ? $0.block : nil }
+        guard wantsComments || block != nil else { return }
+        if wantsComments { appModel.pendingCommentsPageID = nil }
+        if block != nil { appModel.pendingBlock = nil }
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            if wantsComments { editor.commentRequest = .init() }
+            if let block { editor.agentScroll = block }
+        }
+    }
+
     #if DEBUG
-    /// Screenshots: `-pageSheet templates|history|share|publish|move` opens that sheet.
+    /// Screenshots: `-pageSheet templates|history|comments|share|publish|move` opens that sheet.
     private func openForScreenshots() {
         let arguments = ProcessInfo.processInfo.arguments
         // `-pageWriting` puts the caret at the end, with the bar above the keyboard;
@@ -459,7 +500,8 @@ struct PageView: View {
         guard let index = arguments.firstIndex(of: "-pageSheet"), index + 1 < arguments.count else { return }
         switch arguments[index + 1] {
         case "templates": isShowingTemplates = true
-        case "history": isShowingHistory = true
+        case "history": Task { try? await Task.sleep(for: .seconds(1)); isShowingHistory = true }
+        case "comments": editor.commentRequest = .init()
         case "share": isSharing = true
         case "publish": isPublishing = true
         case "move": moving = page
@@ -485,7 +527,7 @@ struct PageView: View {
                             ChatSymbol("chevron.right", size: 11.25, weight: .semibold)
                                 .foregroundStyle(Theme.graphite.opacity(0.6))
                         }
-                        Button(ancestor.displayTitle) { appModel.open(ancestor) }
+                        Button(ancestor.displayTitle) { appModel.leaveFolder(to: ancestor) }
                             .buttonStyle(.pressable)
                     }
                 }
@@ -834,6 +876,74 @@ struct PageView: View {
     }
 
     @ViewBuilder
+    private var pageMenu: some View {
+        // What's reached for most, side by side; then writing, the page itself, and where it goes.
+        ControlGroup {
+            Button { isSharing = true } label: { Label("Share", glyph: .users) }
+            Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
+            if canEdit, !isSharedWithMeRoot {
+                Button { repository.setFavorite(page, !page.isFavorite) } label: { 
+                    if page.isFavorite { Label("Favorite", systemImage: "star.fill") } else { Label("Favorite", glyph: .star) }
+                }
+                .accessibilityLabel(Text(page.isFavorite ? "Remove from Favorites" : "Add to Favorites"))
+            }
+        }
+        Section {
+            if canEdit {
+                Button {
+                    let child = repository.createPage(parent: page)
+                    appModel.expandedPages.insert(page.uuid)
+                    appModel.open(child)
+                } label: { Label("New Subpage", glyph: .plus) }
+            }
+            Button { withAnimation(Theme.Motion.quick) { editor.beginFinding() } } label: { Label("Find in Page", glyph: .searchSoft) }
+            if canEdit, page.kind == .document {
+                Button { withAnimation(Theme.Motion.quick) { editor.beginSelecting() } } label: { Label("Select Blocks", glyph: .lasso) }
+                    .disabled(editor.blocks.isEmpty)
+            }
+            // Only when some block still shows "## " or "**" as text, as older answers from
+            // Jot or pasted notes can leave it.
+            if canEdit, page.kind == .document, repository.hasMarkdown(in: page) {
+                Button { withAnimation(Theme.Motion.quick) { _ = repository.convertMarkdown(in: page) } } label: { Label("Fix Markdown Formatting", glyph: .pilcrow) }
+            }
+        }
+        Section {
+            if canEdit, page.coverAssetUUID == nil {
+                Menu {
+                    CoverMenuItems(isPickingPhoto: $isPickingCoverPhoto) { preset in
+                        withAnimation(Theme.Motion.quick) { repository.setCover(page, preset: preset.rawValue) }
+                    }
+                } label: { Label("Add Cover", glyph: .image) }
+            }
+            // On a page already begun a template would only pile up under it.
+            if canEdit, page.kind == .document, isBlank {
+                Button { isShowingTemplates = true } label: { Label("Use a Template…", glyph: .layout) }
+            }
+            if canEdit {
+                Button { isShowingHistory = true } label: { Label("History", glyph: .clock) }
+            }
+        }
+        Section {
+            if isOwnPage {
+                Button { isPublishing = true } label: { Label("Publish to Web…", glyph: .globe) }
+            }
+            Menu {
+                Button { export(.pdf) } label: { Label("PDF", glyph: .fileText) }
+                Button { export(.markdown) } label: { Label("Markdown", glyph: .code) }
+            } label: { Label("Export", glyph: .upload) }
+            if canEdit, page.kind == .document {
+                Button { duplicatePage() } label: { Label("Duplicate", glyph: .copy) }
+            }
+            // The top of a page shared with this account stays where its owner put it; leaving it is
+            // in Share.
+            if canEdit, !isSharedWithMeRoot {
+                Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
+                Button(role: .destructive, action: moveToTrash) { Label("Move to Trash", glyph: .trash) }
+            }
+        }
+    }
+
+    @ViewBuilder
     private var sharingMenu: some View {
         Button { isSharing = true } label: { Label("Share…", glyph: .users) }
         if isOwnPage {
@@ -857,9 +967,7 @@ struct PageView: View {
                 if !isSharedWithMeRoot {
                     Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
                     Button(role: .destructive) {
-                        appModel.leave(pageIDs: page.subtreeIDs)
-                        Sounds.delete()
-                        repository.trash(page)
+                        moveToTrash()
                     } label: { Label("Move to Trash", glyph: .trash) }
                 }
             }
@@ -896,9 +1004,7 @@ struct PageView: View {
                 Button { duplicatePage() } label: { Label("Duplicate", glyph: .copy) }
                 Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
                 Button(role: .destructive) {
-                    appModel.leave(pageIDs: page.subtreeIDs)
-                    Sounds.delete()
-                    repository.trash(page)
+                    moveToTrash()
                 } label: { Label("Move to Trash", glyph: .trash) }
             }
         }
@@ -1074,9 +1180,7 @@ struct PageView: View {
                 }
                 Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
                 Button(role: .destructive) {
-                    appModel.leave(pageIDs: page.subtreeIDs)
-                    Sounds.delete()
-                    repository.trash(page)
+                    moveToTrash()
                 } label: { Label("Move to Trash", glyph: .trash) }
             }
         }
@@ -1163,90 +1267,7 @@ struct PageView: View {
                         showsAsPage = false
                     } label: { Label("Open as List", glyph: .listTodo) }
                 }
-                Button { isSharing = true } label: { Label("Share…", glyph: .users) }
-                if isOwnPage {
-                    Button { isPublishing = true } label: { Label("Publish to Web…", glyph: .globe) }
-                }
-                Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
-                if !canEdit {
-                    Button { withAnimation(Theme.Motion.quick) { editor.beginFinding() } } label: { Label("Find in Page", glyph: .searchSoft) }
-                    Menu {
-                        Button { export(.pdf) } label: { Label("PDF", glyph: .fileText) }
-                        Button { export(.markdown) } label: { Label("Markdown", glyph: .code) }
-                    } label: {
-                        Label("Export", glyph: .upload)
-                    }
-                } else {
-                if !isSharedWithMeRoot {
-                    Button {
-                        repository.setFavorite(page, !page.isFavorite)
-                    } label: {
-                        Label(page.isFavorite ? "Remove from Favorites" : "Add to Favorites", glyph: .star)
-                    }
-                }
-                Button {
-                    let child = repository.createPage(parent: page)
-                    appModel.expandedPages.insert(page.uuid)
-                    appModel.open(child)
-                } label: {
-                    Label("New Subpage", glyph: .plus)
-                }
-                if page.coverAssetUUID == nil {
-                    Menu {
-                        CoverMenuItems(isPickingPhoto: $isPickingCoverPhoto) { preset in
-                            withAnimation(Theme.Motion.quick) { repository.setCover(page, preset: preset.rawValue) }
-                        }
-                    } label: {
-                        Label("Add Cover", glyph: .image)
-                    }
-                }
-                Menu {
-                    Button { export(.pdf) } label: { Label("PDF", glyph: .fileText) }
-                    Button { export(.markdown) } label: { Label("Markdown", glyph: .code) }
-                } label: {
-                    Label("Export", glyph: .upload)
-                }
-                // Only when some block still shows "## " or "**" as text, as older answers from
-                // Jot or pasted notes can leave it.
-                if page.kind == .document, repository.hasMarkdown(in: page) {
-                    Button {
-                        withAnimation(Theme.Motion.quick) { _ = repository.convertMarkdown(in: page) }
-                    } label: {
-                        Label("Fix Markdown Formatting", glyph: .pilcrow)
-                    }
-                }
-                if page.kind == .document {
-                    Button { isShowingTemplates = true } label: { Label("Use a Template…", glyph: .layout) }
-                }
-                if page.kind != .database {
-                    Button { withAnimation(Theme.Motion.quick) { editor.beginFinding() } } label: { Label("Find in Page", glyph: .searchSoft) }
-                }
-                if page.kind == .document {
-                    Button { duplicatePage() } label: { Label("Duplicate", glyph: .copy) }
-                    Button {
-                        withAnimation(Theme.Motion.quick) { editor.beginSelecting() }
-                    } label: {
-                        Label("Select Blocks", glyph: .lasso)
-                    }
-                    .disabled(editor.blocks.isEmpty)
-                }
-                if page.kind != .database {
-                    Button { isShowingHistory = true } label: { Label("Page History", glyph: .clock) }
-                }
-                // The top of a page shared with this account stays where its owner put it; leaving
-                // it is in Share.
-                if !isSharedWithMeRoot {
-                    Button { moving = page } label: { Label("Move To…", glyph: .arrowRight) }
-                    Divider()
-                    Button(role: .destructive) {
-                        appModel.leave(pageIDs: page.subtreeIDs)
-                        Sounds.delete()
-                        repository.trash(page)
-                    } label: {
-                        Label("Move to Trash", glyph: .trash)
-                    }
-                }
-                }
+                pageMenu
                 }
             } label: {
                 Label("More", glyph: .moreHorizontal)
@@ -1276,7 +1297,10 @@ private struct EditorSheets: ViewModifier {
                 BlockOrganizer(editor: editor)
             }
             .sheet(item: $editor.dueDateRequest) { request in
-                DueDatePicker(editor: editor, request: request)
+                let block = editor.blocks.first { $0.uuid == request.blockID }
+                DayPicker(title: Text(verbatim: block.map(CalendarTaskRow.text(of:)) ?? ""), day: block?.dueDay) { day in
+                    if let block { editor.setDue(day, for: block) }
+                }
             }
             .sheet(item: $editor.reminderRequest) { request in
                 ReminderPicker(editor: editor, request: request)
@@ -1402,7 +1426,7 @@ private struct HereNow: View {
             LivePulse()
             HStack(spacing: -5) {
                 ForEach(people.prefix(3)) { person in
-                    AccountAvatar(name: person.name.isEmpty ? "?" : person.name, size: 18)
+                    AccountAvatar(name: person.name, size: 18, userID: person.userID)
                         .overlay(Circle().strokeBorder(Theme.page, lineWidth: 1.5))
                 }
             }

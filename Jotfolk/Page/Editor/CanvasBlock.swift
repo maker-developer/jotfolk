@@ -18,6 +18,7 @@ struct CanvasBlockView: View {
     @State private var draggedHeight: Double?
     @State private var isFullScreen = false
     @State private var isDrawing = false
+    @Namespace private var zoom
 
     var body: some View {
         if let canvas = block.canvas {
@@ -38,6 +39,7 @@ struct CanvasBlockView: View {
                     RoundedRectangle(cornerRadius: Theme.Radius.control)
                         .strokeBorder(isDrawing ? Theme.accent.opacity(0.5) : Theme.line, lineWidth: isDrawing ? 1 : 0.5)
                 }
+                .cardZoomSource(zoom, radius: Theme.Radius.control)
                 .overlay(alignment: .topTrailing) { menu(canvas) }
             resizeHandle(canvas, scale: scale)
         }
@@ -46,9 +48,7 @@ struct CanvasBlockView: View {
         .accessibilityLabel(Text("Canvas"))
         .onAppear { openIfJustInserted() }
         #if os(iOS)
-        .fullScreenCover(isPresented: $isFullScreen) {
-            BoardCover(block: block, editor: editor)
-        }
+        .opensWhole($isFullScreen, from: zoom, canPullDown: false) { BoardCover(block: block, editor: editor) }
         #endif
     }
 

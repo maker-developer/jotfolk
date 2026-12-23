@@ -123,36 +123,45 @@ struct SharePageSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section { InkSheetHeader(ink: .sky, glyph: .users, title: page.displayTitle) }
-                if !isSignedIn {
-                    Section { Text("Sign in to share pages.").foregroundStyle(Theme.graphite) }
-                } else {
-                    if sharedFromAbove, let share {
-                        Section {
-                            Label {
-                                Text("Shared as part of “\(rootTitle(share))”")
-                            } icon: {
-                                GlyphIcon(.users, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
-                            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                    if !isSignedIn {
+                        Text("Sign in to share pages.")
+                            .font(.jfBody)
+                            .foregroundStyle(Theme.graphite)
+                    } else {
+                        if sharedFromAbove, let share {
+                            Text("Shared as part of “\(rootTitle(share))”")
+                                .font(.jfSecondary)
+                                .foregroundStyle(Theme.graphite)
                         }
+                        if myRole.canManage { invitation }
+                        if !people.isEmpty {
+                            VStack(spacing: 0) { ForEach(people) { personRow($0) } }
+                                .transition(.opacity)
+                        }
+                        if myRole.canManage, !sharedFromAbove, share != nil { linkRows }
+                        endRow
                     }
-                    if myRole.canManage { inviteSection }
-                    peopleSection
-                    if myRole.canManage, !sharedFromAbove, share != nil { linkSection }
-                    endSection
                 }
+                .frame(maxWidth: 560, alignment: .leading)
+                .padding(.horizontal, Theme.Space.l)
+                .padding(.top, Theme.Space.m)
+                .padding(.bottom, Theme.Space.xxl)
+                .frame(maxWidth: .infinity)
+                .animation(Theme.Motion.standard, value: people)
+                .animation(Theme.Motion.standard, value: share?.linkToken)
+                .animation(Theme.Motion.quick, value: note)
+                .animation(Theme.Motion.quick, value: failure)
             }
-            .jfGroupedBackground()
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .background(Theme.page)
             .navigationTitle(Text("Share"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+            .sheetClose()
             .task { await loadPeople() }
             .confirmationDialog("Stop sharing this page?", isPresented: $isConfirmingStop, titleVisibility: .visible) {
                 Button("Stop Sharing", role: .destructive) { Task { await stopSharing() } }
@@ -168,112 +177,113 @@ struct SharePageSheet: View {
         .presentationDetents([.medium, .large])
     }
 
-    // MARK: - Sections
+    // MARK: - Parts
 
-    private var inviteSection: some View {
-        Section {
+    /// Who to invite and what they may do, in one field; the arrow sends it once it's an address.
+    private var invitation: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {
-                GlyphIcon(.mail, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
-                TextField("Email", text: $email)
+                TextField("Invite by email", text: $email)
+                    .textFieldStyle(.plain)
+                    .font(.jfBody)
+                    .foregroundStyle(Theme.ink)
                     #if os(iOS)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     #endif
                     .autocorrectionDisabled()
+                    .submitLabel(.send)
                     .onSubmit { Task { await invite() } }
-                rolePicker($role)
-            }
-            Button {
-                Task { await invite() }
-            } label: {
-                Label("Invite", glyph: .users)
-            }
-            .disabled(!looksLikeEmail || isWorking)
-        } header: {
-            Text("Invite")
-        } footer: {
-            if let failure {
-                Text(failure).foregroundStyle(Theme.overdue)
-            } else if let note {
-                Text(note)
-            } else if role == .admin {
-                Text("Admins edit, invite and remove people, and manage the link. Only you make admins.")
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var peopleSection: some View {
-        if !people.isEmpty {
-            Section("People") {
-                ForEach(people) { person in
-                    personRow(person)
+                roleMenu(role, gives: myRole.gives) { role = $0 }
+                if looksLikeEmail {
+                    Button { Task { await invite() } } label: {
+                        ZStack {
+                            GlyphIcon(.arrowUp, size: Theme.Icon.m, weight: 2.2).opacity(isWorking ? 0 : 1)
+                            if isWorking { ProgressView().controlSize(.small).tint(Theme.onAccent) }
+                        }
+                        .foregroundStyle(Theme.onAccent)
+                        .frame(width: Theme.Control.regular, height: Theme.Control.regular)
+                        .background(Theme.accent, in: .circle)
+                    }
+                    .buttonStyle(.pressable)
+                    .disabled(isWorking)
+                    .accessibilityLabel(Text("Invite"))
+                    .transition(.scale(scale: 0.6).combined(with: .opacity).jfMotion())
                 }
             }
+            .padding(.leading, Theme.Space.l)
+            .padding(.trailing, looksLikeEmail ? Theme.Space.s : Theme.Space.l)
+            .frame(minHeight: 52)
+            .background(Theme.paper, in: .capsule)
+            .animation(Theme.Motion.quick, value: looksLikeEmail)
+            Group {
+                if let failure {
+                    Text(verbatim: failure).foregroundStyle(Theme.overdue)
+                } else if let note {
+                    Text(verbatim: note)
+                } else if role == .admin {
+                    Text("Admins edit, invite and remove people, and manage the link. Only you make admins.")
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(Theme.graphite)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Theme.Space.l)
+            .transition(.opacity)
         }
     }
 
-    private var linkSection: some View {
-        Section {
-            Toggle(isOn: Binding(get: { share?.linkToken != nil }, set: { on in Task { await setLink(on ? linkRole : nil) } })) {
-                Label("Anyone with the Link", glyph: .link)
-            }
-            .tint(Theme.accent)
-            .disabled(isWorking)
+    private var linkRows: some View {
+        AccountGroup {
+            SettingsToggle(Text("Anyone with the Link"), subtitle: Text("They join with a Jotfolk account."),
+                           isOn: Binding(get: { share?.linkToken != nil }, set: { on in Task { await setLink(on ? linkRole : nil) } }))
+                .disabled(isWorking)
             if let share, let token = share.linkToken {
-                Picker(selection: Binding(get: { share.linkRole ?? .viewer }, set: { new in Task { await setLink(new) } })) {
-                    ForEach(ShareRole.given, id: \.self) { Text($0.title).tag($0) }
-                } label: {
-                    Text("People with the link")
+                SettingsRow(Text("What They Can Do")) {
+                    roleMenu(share.linkRole ?? .viewer, gives: ShareRole.given) { new in Task { await setLink(new) } }
                 }
-                let link = SharingAPI.webLink(CloudAccount.shared.config, token: token)
-                ShareLink(item: link) {
-                    Label("Send Link", glyph: .upload)
+                .transition(.opacity)
+                ShareLink(item: SharingAPI.webLink(CloudAccount.shared.config, token: token)) {
+                    SettingsRow(Text("Send Link").foregroundColor(Theme.accent)) {
+                        GlyphIcon(.upload, size: Theme.Icon.m).foregroundStyle(Theme.accent)
+                    }
                 }
-            }
-        } header: {
-            Text("Link")
-        } footer: {
-            if share?.linkToken != nil {
-                Text("They join with a Jotfolk account.")
+                .buttonStyle(.pressableRow)
+                .transition(.opacity)
             }
         }
     }
 
     @ViewBuilder
-    private var endSection: some View {
+    private var endRow: some View {
         if let share, !sharedFromAbove {
-            Section {
-                if share.isMine {
-                    Button(role: .destructive) { isConfirmingStop = true } label: {
-                        Label("Stop Sharing", glyph: .lock)
-                    }
-                } else {
-                    Button(role: .destructive) { isConfirmingLeave = true } label: {
-                        Label("Leave", glyph: .logOut)
-                    }
-                }
+            if share.isMine {
+                SettingsAction(Text("Stop Sharing"), isDestructive: true) { isConfirmingStop = true }
+            } else {
+                SettingsAction(Text("Leave"), isDestructive: true) { isConfirmingLeave = true }
             }
         }
     }
 
     private func personRow(_ person: SharePerson) -> some View {
-        HStack(spacing: Theme.Space.s) {
-            AccountAvatar(name: person.pending ? person.email : person.name, size: 28)
+        HStack(spacing: Theme.Space.m) {
+            AccountAvatar(name: person.name.isEmpty ? person.email : person.name, size: 36, userID: person.userID ?? person.email)
+                .opacity(person.pending ? 0.5 : 1)
             VStack(alignment: .leading, spacing: 1) {
-                Text(person.name.isEmpty ? person.email : person.name)
+                Text(verbatim: person.name.isEmpty ? person.email : person.name)
+                    .font(.jfBody)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
-                if person.pending {
-                    Text("Invited")
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.graphite)
-                } else if !person.email.isEmpty, person.email != person.name {
-                    Text(verbatim: person.email)
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.graphite)
-                        .lineLimit(1)
+                Group {
+                    if person.pending {
+                        Text("Invited")
+                    } else if !person.email.isEmpty, person.email != person.name {
+                        Text(verbatim: person.email)
+                    }
                 }
+                .font(.footnote)
+                .foregroundStyle(Theme.graphite)
+                .lineLimit(1)
             }
             Spacer(minLength: 0)
             if sharedFromAbove || person.pending == false && person.userID == CloudAccount.shared.session?.userID
@@ -282,42 +292,34 @@ struct SharePageSheet: View {
                     .font(.jfSecondary)
                     .foregroundStyle(Theme.graphite)
             } else {
-                Menu {
-                    Picker(selection: Binding(get: { person.role }, set: { new in Task { await setRole(person, new) } })) {
-                        ForEach(myRole.gives, id: \.self) { Text($0.title).tag($0) }
-                    } label: { EmptyView() }
-                    .pickerStyle(.inline)
-                    Divider()
-                    Button(role: .destructive) { Task { await remove(person) } } label: {
-                        Label("Remove", glyph: .trash)
-                    }
-                } label: {
-                    HStack(spacing: 2) {
-                        Text(person.role.title)
-                        GlyphIcon(.chevronDown, size: Theme.Icon.s)
-                    }
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
+                roleMenu(person.role, gives: myRole.gives, remove: { Task { await remove(person) } }) { new in
+                    Task { await setRole(person, new) }
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
             }
         }
+        .frame(minHeight: 56)
     }
 
-    private func rolePicker(_ selection: Binding<ShareRole>) -> some View {
+    /// What someone may do, to change from its own words.
+    private func roleMenu(_ current: ShareRole, gives: [ShareRole], remove: (() -> Void)? = nil, pick: @escaping (ShareRole) -> Void) -> some View {
         Menu {
-            Picker(selection: selection) {
-                ForEach(myRole.gives, id: \.self) { Text($0.title).tag($0) }
+            Picker(selection: Binding(get: { current }, set: pick)) {
+                ForEach(gives, id: \.self) { Text($0.title).tag($0) }
             } label: { EmptyView() }
             .pickerStyle(.inline)
+            if let remove {
+                Divider()
+                Button(role: .destructive, action: remove) { Label("Remove", glyph: .trash) }
+            }
         } label: {
-            HStack(spacing: 2) {
-                Text(selection.wrappedValue.title)
-                GlyphIcon(.chevronDown, size: Theme.Icon.s)
+            HStack(spacing: 3) {
+                Text(current.title)
+                GlyphIcon(.chevronDown, size: Theme.Icon.xs)
             }
             .font(.jfSecondary)
             .foregroundStyle(Theme.graphite)
+            .frame(minHeight: Theme.Control.touch)
+            .contentShape(.rect)
         }
         .menuStyle(.borderlessButton)
         .fixedSize()

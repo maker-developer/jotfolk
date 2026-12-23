@@ -258,37 +258,3 @@ struct ModeChips: View {
         .jfFeedback(.jfSelect, trigger: current)
     }
 }
-
-/// Another day for a task, picked in a calendar.
-struct DayPickerSheet: View {
-    let task: CalendarTask
-    let desk: CalendarDesk
-    @State private var date: Date
-    @Environment(\.modelContext) private var modelContext
-    @Environment(AppModel.self) private var appModel
-    @Environment(\.dismiss) private var dismiss
-
-    init(task: CalendarTask, desk: CalendarDesk) {
-        self.task = task
-        self.desk = desk
-        _date = State(initialValue: task.due.date())
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            Text(task.title).font(.jfHeading3).foregroundStyle(Theme.ink).lineLimit(2).padding(.horizontal, Theme.Space.xs)
-            DatePicker("Day", selection: $date, displayedComponents: .date)
-                .datePickerStyle(.graphical).labelsHidden().tint(Theme.accent)
-        }
-        .padding(Theme.Space.l)
-        .padding(.top, Theme.Space.s)
-        .presentationDetents([.height(480)])
-        .presentationDragIndicator(.visible)
-        .onChange(of: date) {
-            let day = DueDay(date)
-            guard day != task.due else { return }
-            dismiss()
-            desk.move([task], to: day, modelContext, appModel)
-        }
-    }
-}

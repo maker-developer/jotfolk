@@ -4,11 +4,11 @@ import JotfolkDesign
 // The bell at the top of Home and the pieces of its sheet (`NotificationsView`), in the quiet
 // style of Pages, Today and Account:
 //
-// - The bell is Apple's own, with its badge when something is new; it wiggles when tapped or
-//   when something comes in. No number: VoiceOver still hears how many.
-// - In the sheet, lines sit straight on the white page under plain gray headings. What someone
-//   did shows who did it (their initials, with a small symbol for what), and blooms in while
-//   unread; a reminder shows its bell or alarm on paper. Tasks can be checked off right there.
+// - The bell is Apple's own, with its badge only when something came in since it was last opened,
+//   or someone waits for an answer; it wiggles when tapped or when something comes in. No number.
+// - In the sheet, lines sit straight on the white page. What someone did shows who did it (their
+//   initials, with a small symbol for what; an agent, its cursor) and blooms in while new. Tasks
+//   can be checked off right there.
 // - With nothing new, a sleeping bell in ink and watercolor.
 //
 // Drawn with SwiftUI shapes, so they work on iPhone, iPad and Mac and follow light and dark
@@ -22,7 +22,6 @@ struct InkBellButton: View {
     let action: () -> Void
 
     @State private var rings = 0
-    @State private var drops = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -36,14 +35,11 @@ struct InkBellButton: View {
                 .symbolEffect(.wiggle, value: rings)
                 .contentTransition(.symbolEffect(.replace))
         }
-        .onAppear {
-            // Home opening with something already new: the drop falls once.
-            if hasNews, drops == 0, !reduceMotion { drops = 1 }
-        }
+        .accessibilityLabel(Text("Notifications"))
+        .accessibilityValue(hasNews ? Text("New") : Text(verbatim: ""))
         .onChange(of: hasNews) { was, now in
-            // Something just came in: the drop falls and the bell gives one small ring.
+            // Something just came in: one small ring.
             guard now, !was, !reduceMotion else { return }
-            drops += 1
             rings += 1
         }
     }
@@ -90,117 +86,103 @@ struct InkPlusButton: View {
 // MARK: - The sheet's lines
 
 enum NoticeMetrics {
-    /// The icon's column, as wide as the checkboxes and icons of Today and Account, so every
-    /// line's words start on the same edge.
-    static let icon: CGFloat = 30
+    static let check: CGFloat = 4
+    /// The icon's column. With `check` before it, a task's checkbox sits under it and its words
+    /// start on the same edge.
+    static let icon: CGFloat = 34
 }
 
-/// What a line wears on its left: an outline Apple symbol on paper, or the initials of the
-/// person who did something with a small symbol for what they did.
-enum NoticeMark {
-    case symbol(String)
-    case person(name: String, symbol: String)
-}
-
-/// A line's icon. Unread lines bloom in past their size and settle, and their symbol draws in.
-struct NoticeIcon: View {
-    let mark: NoticeMark
+/// Who did something: their initials, with a small symbol for what they did. While it's new it
+/// blooms in past its size and settles.
+struct NoticePerson: View {
+    let name: String
+    let symbol: String
     var isFresh = false
 
-    @State private var bloom: CGFloat
-    @State private var drawn: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    init(_ mark: NoticeMark, isFresh: Bool = false) {
-        self.mark = mark
-        self.isFresh = isFresh
-        _bloom = State(initialValue: isFresh ? 0 : 1)
-        _drawn = State(initialValue: !isFresh)
+    var body: some View {
+        AccountAvatar(name: name, size: NoticeMetrics.icon)
+            .overlay(alignment: .bottomTrailing) {
+                Image(systemName: symbol)
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Theme.ink2)
+                    .frame(width: 17, height: 17)
+                    .background(Theme.paper, in: .circle)
+                    .overlay { Circle().strokeBorder(Theme.page, lineWidth: 1.5) }
+                    .offset(x: 5, y: 4)
+            }
+            .modifier(Bloom(isFresh: isFresh))
+            .accessibilityHidden(true)
     }
+}
+
+/// Something nobody did: its symbol, in ink on paper.
+struct NoticeSymbol: View {
+    let name: String
+    var isFresh = false
 
     var body: some View {
-        Group {
-            switch mark {
-            case .symbol(let name):
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(Theme.paper)
-                    .overlay {
-                        Image(systemName: name)
-                            .font(.system(size: 14))
-                            .foregroundStyle(Theme.ink2)
-                            .symbolEffect(.drawOn, isActive: !drawn)
-                    }
-            case .person(let name, let symbol):
-                AccountAvatar(name: name, size: NoticeMetrics.icon)
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: symbol)
-                            .font(.system(size: 8, weight: .semibold))
-                            .foregroundStyle(Theme.ink2)
-                            .symbolEffect(.drawOn, isActive: !drawn)
-                            .frame(width: 15, height: 15)
-                            .background(Theme.paper, in: .circle)
-                            .overlay { Circle().strokeBorder(Theme.page, lineWidth: 1.5) }
-                            .offset(x: 4, y: 3)
-                    }
+        Image(systemName: name)
+            .font(.system(size: 15))
+            .foregroundStyle(Theme.ink2)
+            .frame(width: NoticeMetrics.icon, height: NoticeMetrics.icon)
+            .background(Theme.paper, in: .circle)
+            .modifier(Bloom(isFresh: isFresh))
+            .accessibilityHidden(true)
+    }
+}
+
+private struct Bloom: ViewModifier {
+    let isFresh: Bool
+    @State private var bloom: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(isFresh: Bool) {
+        self.isFresh = isFresh
+        _bloom = State(initialValue: isFresh ? 0 : 1)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(0.5 + 0.5 * bloom)
+            .opacity(Double(min(1, bloom * 1.6)))
+            .onAppear {
+                guard bloom < 1 else { return }
+                if reduceMotion { bloom = 1 } else { withAnimation(Theme.Motion.lively.delay(0.08)) { bloom = 1 } }
             }
-        }
-        .frame(width: NoticeMetrics.icon, height: NoticeMetrics.icon)
-        .scaleEffect(0.5 + 0.5 * bloom)
-        .opacity(Double(min(1, bloom * 1.6)))
-        .onAppear {
-            guard bloom < 1 else { return }
-            if reduceMotion {
-                bloom = 1
-                drawn = true
-            } else {
-                withAnimation(Theme.Motion.lively.delay(0.08)) { bloom = 1 }
-                withAnimation(.easeOut(duration: 0.5).delay(0.2)) { drawn = true }
-            }
-        }
-        .accessibilityHidden(true)
     }
 }
 
 /// One line of the bell's sheet: the icon, what happened, a quieter line under it, and when at
-/// the end. Unread lines are set a little firmer and keep a small dot of the accent.
-struct NoticeRow: View {
-    let icon: NoticeIcon
+/// the end. What's new is set a little firmer, with a small dot of the accent.
+struct NoticeRow<Icon: View>: View {
     let title: String
     var subtitle: String?
     var when: String?
-    var whenColor: Color = Theme.graphite
-    var time: String?
     var isUnread = false
+    @ViewBuilder let icon: Icon
 
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.m) {
-            icon
+            icon.frame(width: NoticeMetrics.icon, height: NoticeMetrics.icon)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(verbatim: title)
                     .font(isUnread ? Font.jfBody.weight(.semibold) : Font.jfBody)
                     .foregroundStyle(Theme.ink)
                     .lineLimit(2)
-                    .multilineTextAlignment(.leading)
                 if let subtitle, !subtitle.isEmpty {
                     Text(verbatim: subtitle)
-                        .font(.jfLabel)
+                        .font(.jfSecondary)
                         .foregroundStyle(Theme.graphite)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
             }
+            .multilineTextAlignment(.leading)
             Spacer(minLength: Theme.Space.s)
-            VStack(alignment: .trailing, spacing: Theme.Space.xs) {
+            VStack(alignment: .trailing, spacing: Theme.Space.xs + Theme.Space.xxs) {
                 if let when {
                     Text(verbatim: when)
-                        .font(.jfLabel)
-                        .foregroundStyle(whenColor)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                }
-                if let time {
-                    Text(verbatim: time)
-                        .font(.jfLabel)
-                        .foregroundStyle(Theme.accent)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.graphite)
                         .monospacedDigit()
                         .lineLimit(1)
                 }
@@ -213,33 +195,42 @@ struct NoticeRow: View {
             }
             .fixedSize()
         }
-        .padding(.vertical, Theme.Space.s)
-        .frame(minHeight: 52)
+        .padding(.vertical, Theme.Space.row)
+        .frame(minHeight: 60)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
+        .accessibilityValue(isUnread ? Text("New") : Text(verbatim: ""))
     }
 }
 
 // MARK: - Turn on notifications
 
-/// Shown while notifications are off: a quiet line with the bell crossed out and a way to Settings.
+/// Shown only while iOS keeps the app quiet: one line, and the way to change it.
 struct NoticePermissionRow: View {
+    let action: () -> Void
+
     var body: some View {
-        HStack(spacing: Theme.Space.m) {
-            NoticeIcon(.symbol("bell.slash"))
-            Text("Turn on notifications to get reminders on time")
-                .font(.jfBody)
-                .foregroundStyle(Theme.ink)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: Theme.Space.s)
-            Text("Turn On")
-                .font(.jfBody.weight(.semibold))
-                .foregroundStyle(Theme.accent)
+        Button(action: action) {
+            HStack(spacing: Theme.Space.m) {
+                Image(systemName: "bell.slash")
+                    .font(.system(size: 17))
+                    .foregroundStyle(Theme.graphite)
+                Text("Reminders can't reach you")
+                    .font(.jfBody)
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: Theme.Space.s)
+                Text("Turn On")
+                    .font(.jfBody.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+            }
+            .padding(.horizontal, Theme.Space.l)
+            .frame(minHeight: 52)
+            .background(Theme.paper, in: .capsule)
+            .contentShape(.capsule)
+            .accessibilityElement(children: .combine)
         }
-        .padding(.vertical, Theme.Space.s)
-        .contentShape(.rect)
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.pressableRow)
     }
 }
 
@@ -254,7 +245,7 @@ struct NoticeEmptyState: View {
             Text("You're all caught up")
                 .font(.jfHeading3)
                 .foregroundStyle(Theme.ink)
-            Text("Reminders, to-dos that are due and what people do in shared pages will show up here.")
+            Text("What your agents bring, your reminders and what people do in shared pages will show up here.")
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
                 .multilineTextAlignment(.center)

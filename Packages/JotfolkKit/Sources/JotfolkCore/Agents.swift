@@ -142,8 +142,8 @@ public struct AgentRun: Identifiable, Equatable, Sendable {
     /// Set by the app while it carries out something for it: the server says it waits.
     public var isWithApp = false
 
-    /// A run on its schedule that brought something: the person is told.
-    public var isNews: Bool { trigger == "schedule" && status == .done && !quiet }
+    /// It brought something, or couldn't: the person is told, unless they saw it happen.
+    public var isNews: Bool { (status == .done || status == .failed) && !quiet }
 
     public init?(row: JSONValue) {
         guard let id = row["id"]?.stringValue.flatMap(UUID.init(uuidString:)),

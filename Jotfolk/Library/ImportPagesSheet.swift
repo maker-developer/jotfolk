@@ -10,8 +10,8 @@ import JotfolkDesign
 /// (with Open and Undo). Reading happens away from the screen; pages are created in small
 /// batches so the app keeps drawing, even for thousands of pages.
 /// Kept discreet, in Account, and without naming any other app.
-/// Each moment has one painted mark on top (`AccountInk.swift`): an arrow in honey to begin, a
-/// page filling with ink while it works, a check in sage when the pages are in.
+/// What to do and the button; a page filling with ink while it works; and what came in, under the
+/// one painted mark (`AccountInk.swift`).
 struct ImportPagesSheet: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
@@ -90,25 +90,10 @@ struct ImportPagesSheet: View {
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
-            VStack(alignment: .leading, spacing: Theme.Space.m) {
-                InkMark(.honey, glyph: .arrowDown)
-                    .padding(.bottom, Theme.Space.xs)
-                VStack(alignment: .leading, spacing: Theme.Space.s) {
-                    Text("Bring your pages")
-                        .jfText(.heading1)
-                        .foregroundStyle(Theme.ink)
-                    Text("From an export in Markdown & CSV, with subpages, databases and files.")
-                        .font(.jfBody)
-                        .foregroundStyle(Theme.ink2)
-                }
-            }
-            .jfArrival(0)
-
             AccountGroup {
-                ImportStep(number: 1, ink: .sky, text: "Export your pages as **Markdown & CSV**, with subpages.")
-                ImportStep(number: 2, ink: .sage, text: "Save the .zip in Files.")
+                StepRow(number: 1, text: Text("Export your pages as **Markdown & CSV**, with subpages."))
+                StepRow(number: 2, text: Text("Save the .zip in Files."))
             }
-            .jfArrival(1)
 
             Button {
                 isPicking = true
@@ -119,7 +104,6 @@ struct ImportPagesSheet: View {
             .buttonStyle(.glassProminent)
             .tint(Theme.accent)
             .controlSize(.large)
-            .jfArrival(2)
         }
     }
 
@@ -148,16 +132,10 @@ struct ImportPagesSheet: View {
     private func done(_ summary: NotionImporter.Summary) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.xl) {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
-                // A fresh mark (and drop) when the import is undone.
-                Group {
-                    if wasUndone {
-                        InkMark(.mist, glyph: .undo, splashes: false)
-                    } else {
-                        InkMark(.sage, glyph: .check)
-                    }
+                if !wasUndone {
+                    InkMark(.sage, glyph: .check, size: 52)
+                        .padding(.bottom, Theme.Space.xs)
                 }
-                .id(wasUndone)
-                .padding(.bottom, Theme.Space.xs)
                 Text(wasUndone ? "Import undone" : "Your pages are here")
                     .jfText(.heading1)
                     .foregroundStyle(Theme.ink)
@@ -169,12 +147,13 @@ struct ImportPagesSheet: View {
             }
 
             if !wasUndone {
-                // What came in, in Account's rows, each with its menu color.
                 AccountGroup {
-                    SummaryRow(glyph: .fileText, tint: .sky, title: "Pages", value: summary.pages)
-                    SummaryRow(glyph: .table, tint: .sage, title: "Databases", value: summary.databases)
-                    SummaryRow(glyph: .list, tint: .lavender, title: "Database rows", value: summary.rows)
-                    SummaryRow(glyph: .image, tint: .peach, title: "Pictures and files", value: summary.files)
+                    SettingsRow(Text("Pages"), detail: summary.pages.formatted())
+                    if summary.databases > 0 {
+                        SettingsRow(Text("Databases"), detail: summary.databases.formatted())
+                        SettingsRow(Text("Database rows"), detail: summary.rows.formatted())
+                    }
+                    if summary.files > 0 { SettingsRow(Text("Pictures and files"), detail: summary.files.formatted()) }
                 }
                 .jfArrival(1)
 
@@ -208,11 +187,6 @@ struct ImportPagesSheet: View {
 
     private func failed(_ message: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.l) {
-            Image(systemName: "exclamationmark.circle")
-                .font(.system(size: 44, weight: .light))
-                .foregroundStyle(Theme.graphite)
-                .padding(.bottom, Theme.Space.xs)
-                .accessibilityHidden(true)
             Text("That didn't work")
                 .jfText(.heading1)
                 .foregroundStyle(Theme.ink)
@@ -287,43 +261,5 @@ struct ImportPagesSheet: View {
         default:
             error.localizedDescription
         }
-    }
-}
-
-/// A step, as a row of Account's: its number on a dab of paint, then what to do.
-private struct ImportStep: View {
-    let number: Int
-    let ink: AccountInk
-    let text: LocalizedStringKey
-
-    var body: some View {
-        HStack(spacing: Theme.Space.m) {
-            InkDot(ink: ink, number: number)
-                .accessibilityHidden(true)
-            Text(text)
-                .font(.jfBody)
-                .foregroundStyle(Theme.ink2)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, AccountRowMetrics.row)
-        .padding(.vertical, Theme.Space.row)
-        .frame(minHeight: 52)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// One kind of thing that came in, as a row of Account's: its glyph on its soft color and how many.
-private struct SummaryRow: View {
-    let glyph: Glyph
-    let tint: TagColor
-    let title: LocalizedStringKey
-    let value: Int
-
-    var body: some View {
-        AccountRow(title: Text(title), detail: value.formatted()) {
-            AccountBadge(glyph, tint)
-        }
-        .accessibilityElement(children: .combine)
     }
 }

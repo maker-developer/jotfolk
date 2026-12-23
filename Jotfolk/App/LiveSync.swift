@@ -248,6 +248,7 @@ final class LiveSync {
             onActivity?()
         case .agent(let signal):
             AgentsStore.shared.heard(signal.run)
+            if let status = signal.status { AgentsStore.shared.changed(signal.run, to: status) }
         case .refused(_, let expired):
             if expired {
                 Task { _ = try? await CloudAccount.shared.accessToken(for: userID, force: true) }

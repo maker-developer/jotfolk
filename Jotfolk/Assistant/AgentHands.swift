@@ -128,6 +128,7 @@ final class AgentHands {
         let outcome = tools.run(name, args)
         if let change = outcome.change {
             try? context.save()
+            if change.reminder != nil { ReminderScheduler.shared.reminderWasSet() }
             if let index = work.changes.firstIndex(where: { $0.id == change.id }) { work.changes[index] = change } else { work.changes.append(change) }
             works[run] = work
             keep(run, work.changes)

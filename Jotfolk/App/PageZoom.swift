@@ -21,6 +21,52 @@ extension View {
     }
 }
 
+/// Something in a page that opens on the whole screen (a photo, a drawing, a sheet, a PDF, code):
+/// the screen grows out of its card and goes back into it.
+struct WholeScreen<Whole: View>: ViewModifier {
+    @Binding var isOpen: Bool
+    /// Off where a finger draws or pinches: only its own button closes it.
+    var canPullDown = true
+    @ViewBuilder let whole: () -> Whole
+    @Environment(\.cardZoom) private var zoom
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        content.fullScreenCover(isPresented: $isOpen) {
+            if let zoom {
+                whole()
+                    .interactiveDismissDisabled(!canPullDown)
+                    .navigationTransition(.zoom(sourceID: "card", in: zoom))
+            } else {
+                whole()
+            }
+        }
+        #else
+        content.sheet(isPresented: $isOpen) { whole() }
+        #endif
+    }
+}
+
+extension EnvironmentValues {
+    /// A card's own, between its picture and the screen it opens.
+    @Entry var cardZoom: Namespace.ID? = nil
+}
+
+extension View {
+    /// The part of a card its whole screen grows out of.
+    func cardZoomSource(_ zoom: Namespace.ID, radius: CGFloat) -> some View {
+        #if os(iOS)
+        matchedTransitionSource(id: "card", in: zoom) { $0.clipShape(.rect(cornerRadius: radius, style: .continuous)) }
+        #else
+        self
+        #endif
+    }
+
+    func opensWhole(_ isOpen: Binding<Bool>, from zoom: Namespace.ID, canPullDown: Bool = true, @ViewBuilder whole: @escaping () -> some View) -> some View {
+        modifier(WholeScreen(isOpen: isOpen, canPullDown: canPullDown, whole: whole)).environment(\.cardZoom, zoom)
+    }
+}
+
 private struct PageZoomSourceModifier: ViewModifier {
     let id: String
     let radius: CGFloat

@@ -11,7 +11,9 @@ final class PublishStore {
     /// Slugs by page, as the server last said.
     private(set) var slugs: [UUID: String] = [:]
 
-    @ObservationIgnored private var loadedAt: Date?
+    private var loadedAt: Date?
+    /// Whether the server has said which there are.
+    var isLoaded: Bool { loadedAt != nil }
     @ObservationIgnored private var updates: [UUID: Task<Void, Never>] = [:]
 
     /// How long after a change the copy is made again, so a burst of typing is one update.

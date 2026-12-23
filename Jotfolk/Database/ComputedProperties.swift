@@ -152,6 +152,7 @@ struct RelationPicker: View {
             let rows = (target?.liveRows ?? []).filter { $0.uuid != row.uuid || target !== row.rowOf }
             let shown = query.isEmpty ? rows : rows.filter { $0.title.localizedStandardContains(query) }
             List {
+                Group {
                 if !chosen.isEmpty, query.isEmpty {
                     Section("Linked") {
                         ForEach(chosen.compactMap { id in rows.first { $0.uuid == id } }) { other in
@@ -176,7 +177,10 @@ struct RelationPicker: View {
                 } header: {
                     if let host = target?.hostPage { Text(host.displayTitle) }
                 }
+                }
+                .listRowBackground(Theme.paper)
             }
+            .jfGroupedBackground()
             .searchable(text: $query, prompt: Text("Search or Add"))
             .navigationTitle(property.name)
             #if os(iOS)

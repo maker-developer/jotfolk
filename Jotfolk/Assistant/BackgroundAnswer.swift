@@ -55,19 +55,35 @@ final class BackgroundAnswer {
     /// Tells the person Jot's answer is ready, if they are away and allow notifications.
     /// Never asks for permission: reminders do that.
     func announce(_ text: String) async {
-        guard isAway else { return }
+        guard isAway, AccountPreferences.current.agentNotices else { return }
         let center = UNUserNotificationCenter.current()
         let status = await center.notificationSettings().authorizationStatus
         guard status == .authorized || status == .provisional else { return }
+        try? await center.add(Self.notice(text))
+    }
+
+    /// The same at once, when iOS is about to put the app to sleep and there's no time to wait.
+    func announceNow(_ text: String) {
+        guard isAway, AccountPreferences.current.agentNotices else { return }
+        UNUserNotificationCenter.current().add(Self.notice(text))
+    }
+
+    /// One at a time: a newer answer replaces the older notification.
+    private static func notice(_ text: String) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = "Jot"
-        content.body = Self.preview(of: text)
+        content.body = preview(of: text)
         content.sound = .default
-        content.threadIdentifier = Self.userInfoKey
-        content.userInfo = [Self.userInfoKey: true]
-        // One at a time: a newer answer replaces the older notification.
-        let request = UNNotificationRequest(identifier: "jotfolk.jot.answer", content: content, trigger: nil)
-        try? await center.add(request)
+        content.threadIdentifier = userInfoKey
+        content.userInfo = [userInfoKey: true]
+        return UNNotificationRequest(identifier: noticeID, content: content, trigger: nil)
+    }
+
+    private static let noticeID = "jotfolk.jot.answer"
+
+    /// The person opened the thread: the notice about it has been seen.
+    static func clearNotice() {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [noticeID])
     }
 
     /// An answer without its Markdown marks (bold, italics), for the clipboard.

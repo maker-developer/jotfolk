@@ -12,45 +12,46 @@ struct TaskSettings: View {
     private var time: ReminderTime { ReminderTime(string: reminderTime) ?? .morning }
 
     var body: some View {
-        SettingsPage("Tasks and Reminders", summary: "When Jotfolk reminds you, and what Calendar keeps.", ink: .sage, glyph: .listTodo) {
-            SettingsGroup("Reminders", footer: Text(DayLine.text(for: time))) {
-                SettingsRow(Text("Usual Time"), subtitle: Text("For “Remind Me” and the first quick choice.")) {
-                    DatePicker(
-                        "Usual Time",
-                        selection: Binding(
-                            get: { time.date(on: .today()) },
-                            set: { reminderTime = ReminderTime($0).string }
-                        ),
-                        displayedComponents: .hourAndMinute
-                    )
-                    .labelsHidden()
-                    .tint(Theme.accent)
+        SettingsPage("Tasks and Reminders") {
+            SettingsGroup {
+                SettingsRow(Text("Usual Time"), subtitle: Text("When you don't say another.")) {
+                    HStack(spacing: Theme.Space.m) {
+                        // The sky at that hour.
+                        Image(systemName: DaySky.symbol(at: time.hour))
+                            .font(.system(size: 17))
+                            .foregroundStyle(Theme.graphite)
+                            .contentTransition(.symbolEffect(.replace))
+                            .animation(Theme.Motion.standard, value: time.hour)
+                            .accessibilityHidden(true)
+                        DatePicker(
+                            "Usual Time",
+                            selection: Binding(
+                                get: { time.date(on: .today()) },
+                                set: { reminderTime = ReminderTime($0).string }
+                            ),
+                            displayedComponents: .hourAndMinute
+                        )
+                        .labelsHidden()
+                        .tint(Theme.accent)
+                    }
                 }
                 if AlarmRinger.isAvailable {
-                    SettingsToggle(Text("Ring as Alarm"),
-                                   subtitle: Text("New reminders ring full screen, even in silent mode."),
-                                   isOn: $alarmByDefault)
+                    SettingsToggle(Text("Ring as Alarm"), subtitle: Text("Full screen, even in silent mode."), isOn: $alarmByDefault)
                 }
-            }
-            .animation(Theme.Motion.standard, value: reminderTime)
-
-            SettingsGroup("Calendar", footer: Text("Tasks checked off today stay, crossed out, so the day’s progress shows.")) {
-                SettingsToggle(Text("Keep Done Tasks"), isOn: $showDoneInToday)
+                SettingsToggle(Text("Keep Done Tasks"), subtitle: Text("Today's stay in Calendar, crossed out."), isOn: $showDoneInToday)
             }
         }
     }
 }
 
-/// A line under the usual time that changes with the hour: how that time of day feels.
-enum DayLine {
-    static func text(for time: ReminderTime) -> LocalizedStringKey {
-        switch time.hour {
-        case 5..<8: "Early, before the day gets going."
-        case 8..<12: "In the morning, with a fresh head."
-        case 12..<15: "Around midday, between one thing and another."
-        case 15..<19: "In the afternoon, while there’s still time."
-        case 19..<23: "In the evening, to close the day."
-        default: "At night. The assistant will be awake."
+/// The sky at an hour of the day, as a symbol.
+enum DaySky {
+    static func symbol(at hour: Int) -> String {
+        switch hour {
+        case 5..<8: "sunrise"
+        case 8..<18: "sun.max"
+        case 18..<21: "sunset"
+        default: "moon"
         }
     }
 }

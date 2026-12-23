@@ -3,31 +3,32 @@ import JotfolkCore
 import JotfolkDesign
 
 /// Account › Settings › Sounds and Vibration. Both are the device's own. Turning one on plays
-/// it once, so the person hears (or feels) what they turned on.
+/// it once, so the person hears (or feels) what they turned on, and touching a sound plays it.
 struct SoundSettings: View {
     @AppStorage(Preferences.Key.sounds, store: .standard) private var sounds = true
     @AppStorage(Preferences.Key.haptics, store: .standard) private var haptics = true
     @State private var tapped = 0
+    /// The sound playing now: its waves move.
+    @State private var playing: Sounds.Effect?
 
     var body: some View {
-        SettingsPage("Sounds and Vibration", summary: "Small sounds made for Jotfolk, and a light touch under your finger.", ink: .lavender, glyph: .sparkle) {
-            SettingsGroup(footer: Text("Only on this device. Sounds stay quiet with the iPhone in silent mode.")) {
-                SettingsToggle(Text("Sounds"), subtitle: Text("Checking off a task, an answer arriving, a new page."), isOn: $sounds)
+        SettingsPage("Sounds and Vibration") {
+            SettingsGroup {
+                SettingsToggle(Text("Sounds"), subtitle: Text("Quiet when the iPhone is in silent mode."), isOn: $sounds)
                 #if os(iOS)
-                SettingsToggle(Text("Vibration"), subtitle: Text("Choosing, finishing, sending."), isOn: $haptics)
+                SettingsToggle(Text("Vibration"), isOn: $haptics)
                 #endif
             }
 
             if sounds {
                 SettingsGroup("Listen") {
                     ForEach(Self.samples) { sample in
-                        Button {
-                            Sounds.play(sample.effect)
-                            tapped += 1
-                        } label: {
+                        Button { play(sample.effect) } label: {
                             SettingsRow(Text(sample.name)) {
-                                GlyphIcon(.arrowRight, size: Theme.Icon.s)
-                                    .foregroundStyle(Theme.graphite.opacity(0.6))
+                                Image(systemName: "waveform")
+                                    .font(.system(size: 17))
+                                    .foregroundStyle(playing == sample.effect ? Theme.accent : Theme.graphite.opacity(0.55))
+                                    .symbolEffect(.variableColor.iterative, isActive: playing == sample.effect)
                             }
                         }
                         .buttonStyle(.pressableRow)
@@ -37,8 +38,19 @@ struct SoundSettings: View {
             }
         }
         .animation(Theme.Motion.standard, value: sounds)
+        .animation(Theme.Motion.quick, value: playing)
         .jfFeedback(.jfDone, trigger: tapped)
         .onChange(of: sounds) { _, on in if on { Sounds.play(.done) } }
+        .task(id: tapped) {
+            guard playing != nil, (try? await Task.sleep(for: .seconds(1.1))) != nil else { return }
+            playing = nil
+        }
+    }
+
+    private func play(_ effect: Sounds.Effect) {
+        Sounds.play(effect)
+        playing = effect
+        tapped += 1
     }
 
     private struct Sample: Identifiable {

@@ -193,26 +193,6 @@ struct ActivityMap: View {
     }
 }
 
-/// "Less ◦ ◦ ◦ ◦ More", under the map.
-struct ActivityLegend: View {
-    var body: some View {
-        HStack(spacing: Theme.Space.xs) {
-            Text("Less")
-            HStack(spacing: 3) {
-                ForEach([0.24, 0.44, 0.66, 0.9], id: \.self) { opacity in
-                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                        .fill(Theme.accent.opacity(opacity))
-                        .frame(width: 9, height: 9)
-                }
-            }
-            Text("More")
-        }
-        .font(.caption2)
-        .foregroundStyle(Theme.graphite)
-        .accessibilityHidden(true)
-    }
-}
-
 // MARK: - Numbers
 
 /// A number large and a word under it, counting up when it changes.
@@ -240,41 +220,65 @@ struct ActivityNumber: View {
 
 // MARK: - Section
 
-/// "Your Activity": the map, its legend, and the streak, the pages and the tasks done this month.
+/// What they've been writing: the map, where a day says what it held when it's touched, and the
+/// streak, the pages and the tasks done this month.
 struct AccountActivitySection: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.calendar) private var calendar
     @State private var activity = AccountActivity.empty
     /// The numbers start at zero and count up once the map is read.
     @State private var shown = AccountActivity.empty
+    @State private var picked: Int?
+    @State private var said = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.m) {
-            Text("Your Activity")
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
-                .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
             if activity.weeks > 0 {
-                ActivityMap(activity: activity)
-                HStack {
-                    Text(activity.start, format: .dateTime.month(.abbreviated))
-                    Spacer()
-                    ActivityLegend()
-                }
-                .font(.caption2)
-                .foregroundStyle(Theme.graphite)
+                ActivityMap(activity: activity, picked: picked, pick: pick)
+                Text(verbatim: said)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.graphite)
+                    .lineLimit(1)
+                    .contentTransition(.opacity)
+                    .frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
             }
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 ActivityNumber(value: shown.streak, label: shown.streak == 1 ? Text("day in a row") : Text("days in a row"))
                 ActivityNumber(value: shown.pages, label: shown.pages == 1 ? Text("page") : Text("pages"))
-                ActivityNumber(value: shown.doneThisMonth, label: shown.doneThisMonth == 1 ? Text("task done this month") : Text("tasks done this month"))
+                ActivityNumber(value: shown.doneThisMonth, label: shown.doneThisMonth == 1 ? Text("task this month") : Text("tasks this month"))
             }
             .padding(.top, Theme.Space.xs)
         }
+        .jfFeedback(.jfSelect, trigger: picked)
         .task {
             activity = AccountActivity.read(in: modelContext, calendar: calendar)
+            if picked == nil { said = since }
             try? await Task.sleep(for: .milliseconds(350))
             withAnimation(.snappy(duration: 0.6)) { shown = activity }
+        }
+    }
+
+    private var since: String {
+        String(localized: "Since \(activity.start.formatted(.dateTime.month(.wide)))")
+    }
+
+    /// Touching a day says what was written on it; touching it again lets it go.
+    private func pick(_ day: Int) {
+        guard activity.days.indices.contains(day), day <= activity.todayIndex else { return }
+        withAnimation(Theme.Motion.quick) {
+            guard picked != day else {
+                picked = nil
+                said = since
+                return
+            }
+            picked = day
+            let date = activity.date(of: day).formatted(.dateTime.day().month(.abbreviated))
+            let pages = activity.pages(on: day, in: modelContext)
+            said = switch pages.count {
+            case 0: String(localized: "\(date) · nothing written")
+            case 1, 2: "\(date) · \(pages.formatted(.list(type: .and)))"
+            default: String(localized: "\(date) · \(pages[0]) and \(pages.count - 1) more")
+            }
         }
     }
 }

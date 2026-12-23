@@ -666,6 +666,7 @@ final class AssistantModel {
         // answer stops cleanly and keeps what it has, with Try Again.
         background.begin { [weak self] in
             self?.holdsQueue = true
+            self?.background.announceNow(String(localized: "I was cut off halfway. Come back and I can go on."))
             self?.stop()
         }
         let id = UUID()
@@ -677,13 +678,24 @@ final class AssistantModel {
             isThinking = false
             hasUnsavedChanges = true
             save()
-            if let reply = messages.last, reply.role == .jot, !reply.wasStopped {
-                await background.announce(reply.text)
+            if let reply = messages.last, reply.role == .jot {
+                // Away, they're told what it came to: what it needs, or its answer.
+                if let openRequest {
+                    await background.announce(Self.asks(openRequest))
+                } else if !reply.wasStopped {
+                    await background.announce(reply.text)
+                }
             }
             background.end()
             // A question of its own comes first, and after an error nothing goes by itself.
             if pending == nil, messages.last?.isError != true { sendQueued(context: context) }
         }
+    }
+
+    /// What it needs, in its own words when it's a question.
+    private static func asks(_ request: AssistantRequest?) -> String {
+        if case .question(let question)? = request, !question.prompt.isEmpty { return String(question.prompt.prefix(140)) }
+        return String(localized: "I need you for a moment")
     }
 
     func stop() {
@@ -874,11 +886,7 @@ final class AssistantModel {
             let words = pauses.contains(title) && activity != .writing || title == between ? activePlan?.plan.current?.text ?? stage?.strip?.line ?? title : title
             stage?.say(AgentStage.jot, words, activity == .thinking ? .thinking : activity == .reading ? .reading : .writing)
         }
-        /// What it needs, in its own words when it's a question.
-        func asked(_ request: AssistantRequest?) -> String {
-            if case .question(let question)? = request, !question.prompt.isEmpty { return String(question.prompt.prefix(140)) }
-            return String(localized: "I need you for a moment")
-        }
+        func asked(_ request: AssistantRequest?) -> String { Self.asks(request) }
         func finish(_ change: (inout Message) -> Void = { _ in }) {
             update { message in
                 message.steps.removeAll { pauses.contains($0.title) && ($0.detail ?? "").isEmpty }
@@ -961,6 +969,7 @@ final class AssistantModel {
             }
             if let change = outcome.change {
                 try? context.save()
+                if change.reminder != nil { ReminderScheduler.shared.reminderWasSet() }
                 if change.kind == .trashedPage { trashedPages = [change.pageID] }
             }
             // The cursor writes it where it is, letter by letter; the words are already kept.

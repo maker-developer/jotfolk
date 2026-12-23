@@ -95,7 +95,12 @@ private struct Arrival: ViewModifier {
             .offset(y: shown || reduceMotion ? 0 : rise)
             .blur(radius: shown || reduceMotion || !blur ? 0 : 3)
             .onAppear {
-                guard !isIn, animates else { return }
+                guard !isIn else { return }
+                // Already there, whatever its place becomes later.
+                guard animates else {
+                    isIn = true
+                    return
+                }
                 let step = Double(max(index, 0)) * Theme.Motion.stagger
                 withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Theme.Motion.standard.delay(step)) { isIn = true }
             }

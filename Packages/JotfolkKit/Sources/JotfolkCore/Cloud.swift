@@ -65,9 +65,11 @@ public struct CloudSession: Codable, Sendable, Equatable {
     public var provider: String?
     /// The name the provider gave (Google and GitHub do; email doesn't).
     public var displayName: String?
+    /// The person's picture at Google or GitHub, if they have one there.
+    public var pictureURL: URL?
 
     public init(accessToken: String, refreshToken: String, expiresAt: Date, userID: String, email: String?, isGuest: Bool,
-                provider: String? = nil, displayName: String? = nil) {
+                provider: String? = nil, displayName: String? = nil, pictureURL: URL? = nil) {
         self.accessToken = accessToken
         self.refreshToken = refreshToken
         self.expiresAt = expiresAt
@@ -76,6 +78,7 @@ public struct CloudSession: Codable, Sendable, Equatable {
         self.isGuest = isGuest
         self.provider = provider
         self.displayName = displayName
+        self.pictureURL = pictureURL
     }
 
     /// Reads Supabase Auth's session answer (sign-up, refresh or code check).
@@ -104,7 +107,8 @@ public struct CloudSession: Codable, Sendable, Equatable {
             email: email,
             isGuest: user["is_anonymous"]?.boolValue ?? (email == nil),
             provider: user["app_metadata"]?["provider"]?.stringValue,
-            displayName: name
+            displayName: name,
+            pictureURL: ["avatar_url", "picture"].lazy.compactMap { ProfilePicture.url(metadata?[$0]?.stringValue) }.first
         )
     }
 
@@ -115,11 +119,14 @@ public struct CloudSession: Codable, Sendable, Equatable {
     }
 
     /// The same session with fresh tokens. A refresh answer can leave out what the session
-    /// already knows (the provider, the name), so those are kept when it does.
+    /// already knows (the provider, the name), so those are kept when it does. How the person
+    /// signed in stays as it was: the server names the first way the account was made, which for
+    /// someone who began with an email and came back with Google is still "email".
     public func renewed(by fresh: CloudSession) -> CloudSession {
         var next = fresh
-        next.provider = fresh.provider ?? provider
+        next.provider = provider ?? fresh.provider
         next.displayName = fresh.displayName ?? displayName
+        next.pictureURL = fresh.pictureURL ?? pictureURL
         next.email = fresh.email ?? email
         return next
     }
@@ -353,6 +360,29 @@ public struct JotAllowance: Sendable, Equatable {
     public var fractionUsed: Double {
         guard limit > 0 else { return 1 }
         return min(max(Double(limit - remaining) / Double(limit), 0), 1)
+    }
+}
+
+/// A person's picture at Google or GitHub. The address comes in the sign-in answer, in a field its
+/// owner can write, so only those two services' own servers are ever asked for one.
+public enum ProfilePicture {
+    /// As large as the app ever shows it, in pixels.
+    public static let side = 256
+
+    public static func url(_ text: String?) -> URL? {
+        guard let text, var parts = URLComponents(string: text), parts.scheme == "https",
+              parts.port == nil, parts.user == nil, let host = parts.host?.lowercased()
+        else { return nil }
+        if host == "avatars.githubusercontent.com" {
+            parts.queryItems = (parts.queryItems ?? []).filter { $0.name != "s" } + [URLQueryItem(name: "s", value: "\(side)")]
+            return parts.url
+        }
+        guard host.hasSuffix(".googleusercontent.com") else { return nil }
+        // Google says the size at the end of the address ("…=s96-c"), too small for Account.
+        if let size = parts.path.range(of: #"=s\d+(-c)?$"#, options: .regularExpression) {
+            parts.path.replaceSubrange(size, with: "=s\(side)-c")
+        }
+        return parts.url
     }
 }
 

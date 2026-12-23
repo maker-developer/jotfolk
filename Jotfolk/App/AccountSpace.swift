@@ -27,7 +27,8 @@ final class AccountSpace {
     /// Keeps the pages and Jot's conversations in step with the account's other devices.
     let sync: AccountSync
 
-    init(userID: String) throws {
+    /// `name` is what Google or GitHub calls the person: it's theirs from the first page on.
+    init(userID: String, name given: String? = nil) throws {
         guard let id = UUID(uuidString: userID)?.uuidString.lowercased() else {
             throw CocoaError(.fileReadInvalidFileName)
         }
@@ -40,6 +41,9 @@ final class AccountSpace {
 
         // Filters on "me" and the people picker know who is looking.
         People.currentID = id
+        Self.adoptName(given, in: defaults)
+        ProfilePictureStore.shared.use(folder: place.folder, defaults: defaults)
+        Bell.shared.use(folder: place.folder, defaults: defaults)
         let context = container.mainContext
         let name = defaults.string(forKey: AccountSpace.nameKey) ?? ""
         #if DEBUG
@@ -100,26 +104,58 @@ final class AccountSpace {
     /// Every window's navigation, the first window's first.
     var allAppModels: [AppModel] { [appModel] + windowModels.allObjects }
 
-    /// Fills the account's name from what Google or GitHub said, the first time only: the
-    /// person can change it in Account, and it stays theirs.
-    func adoptName(_ name: String?) {
-        guard let name, !name.isEmpty, (defaults.string(forKey: AccountSpace.nameKey) ?? "").isEmpty else { return }
-        defaults.set(name, forKey: AccountSpace.nameKey)
+    /// Fills an empty name with what Google or GitHub calls the person. One they wrote is theirs.
+    private static func adoptName(_ name: String?, in defaults: UserDefaults) {
+        guard let name, !name.isEmpty, (defaults.string(forKey: nameKey) ?? "").isEmpty else { return }
+        defaults.set(name, forKey: nameKey)
     }
 
-    /// Takes the account's name from the server, so every device shows the same one. A
-    /// server without a name gets this device's.
-    func refreshName(_ account: CloudAccount) async {
+    /// Takes the account's name and picture as they are now, so every device shows the same.
+    /// A name changed here that hasn't reached the server goes there first; a server without
+    /// one gets this device's.
+    func refreshProfile(_ account: CloudAccount) async {
+        let isTheirs = { account.session?.userID.lowercased() == self.userID }
+        guard isTheirs() else { return }
+        // Someone who signed in before the app knew about pictures: their next token says it.
+        if account.session?.pictureURL == nil, !defaults.bool(forKey: Self.askedPictureKey),
+           (try? await account.accessToken(for: userID, force: true)) != nil {
+            defaults.set(true, forKey: Self.askedPictureKey)
+        }
+        // Whoever is signed in can change while the server answers: from here on it's checked again.
+        guard isTheirs() else { return }
+        ProfilePictureStore.shared.adopt(account.session?.pictureURL)
         let here = CloudProfile.cleaned(defaults.string(forKey: Self.nameKey) ?? "")
-        if let server = await account.profileName() {
+        if defaults.bool(forKey: Self.unsentNameKey) {
+            if await account.setProfileName(here) { defaults.set(false, forKey: Self.unsentNameKey) }
+            return
+        }
+        guard let server = try? await account.profileName() as String??, isTheirs() else { return }
+        if let server {
+            // What was written while the server answered stands.
+            guard here == CloudProfile.cleaned(defaults.string(forKey: Self.nameKey) ?? "") else { return }
             if server != here { defaults.set(server, forKey: Self.nameKey) }
-        } else if !here.isEmpty {
-            await account.setProfileName(here)
+        } else {
+            Self.adoptName(account.session?.displayName, in: defaults)
+            let name = CloudProfile.cleaned(defaults.string(forKey: Self.nameKey) ?? "")
+            if !name.isEmpty { await account.setProfileName(name) }
+        }
+    }
+
+    /// Sends the name just written in Account. If it can't get there, it waits for the next time
+    /// the app comes to the front.
+    func sendName(_ account: CloudAccount) async {
+        defaults.set(true, forKey: Self.unsentNameKey)
+        let name = defaults.string(forKey: Self.nameKey) ?? ""
+        guard account.session?.userID.lowercased() == userID else { return }
+        if await account.setProfileName(name), name == defaults.string(forKey: Self.nameKey) ?? "" {
+            defaults.set(false, forKey: Self.unsentNameKey)
         }
     }
 
     /// The name shown in Account and Home (`@AppStorage` in the account's settings).
     static let nameKey = "account.name"
+    private static let unsentNameKey = "account.nameUnsent"
+    private static let askedPictureKey = "account.pictureAsked"
 }
 
 /// Where an account's files and settings are on this device.
@@ -155,7 +191,7 @@ struct AccountPlace {
             let names = (try? files.contentsOfDirectory(atPath: support.path)) ?? []
             for name in names where name.hasPrefix("Jotfolk.store") || name == ".Jotfolk_SUPPORT"
                 || name == "Jot Conversations" || name == "Jot Thread" || name == "Templates.json" || name == historyName || name == syncStateName || name == SyncEngine.basesName
-                || name == CommentStore.cacheName {
+                || name == CommentStore.cacheName || name == ProfilePictureStore.fileName || name == Bell.fileName || name == "Home Pictures" {
                 try? files.removeItem(at: support.appendingPathComponent(name))
             }
             let accountKeys = ["account.", "jot.", "jotfolk.assistant.usage", "jotfolk.didSeedSamples"]
@@ -220,11 +256,13 @@ final class AccountSpaces {
         let userID = AccountPlace.screenshotUserID
         AccountPlace.erase(userID: userID)
         do {
-            let space = try AccountSpace(userID: userID)
-            space.adoptName("Lucía Martín")
+            let space = try AccountSpace(userID: userID, name: "Lucía Martín")
+            if ProcessInfo.processInfo.arguments.contains("-pictureDemo") { ProfilePictureStore.shared.pretend() }
             TemplateStore.shared.use(fileURL: space.templatesURL)
             PageHistoryStore.shared.use(folder: space.historyFolder)
             ProjectHistoryStore.shared.use(folder: space.historyFolder.appendingPathComponent("projects", isDirectory: true))
+            // `-notices`: with its reminders really ringing, to try them.
+            if ProcessInfo.processInfo.arguments.contains("-notices") { ReminderScheduler.shared.start(container: space.container, appModel: space.appModel) }
             isScreenshotSpace = true
             current = space
         } catch {
@@ -243,15 +281,14 @@ final class AccountSpaces {
         close()
         guard let userID else { return }
         do {
-            let space = try AccountSpace(userID: userID)
-            space.adoptName(account.session?.displayName)
+            let space = try AccountSpace(userID: userID, name: account.session?.displayName)
             TemplateStore.shared.use(fileURL: space.templatesURL)
             PageHistoryStore.shared.use(folder: space.historyFolder)
             ProjectHistoryStore.shared.use(folder: space.historyFolder.appendingPathComponent("projects", isDirectory: true))
             ReminderScheduler.shared.start(container: space.container, appModel: space.appModel)
             current = space
             space.sync.start()
-            Task { await space.refreshName(account) }
+            Task { await space.refreshProfile(account) }
         } catch {
             failure = error.localizedDescription
         }
@@ -275,7 +312,12 @@ final class AccountSpaces {
         PageHistoryStore.shared.use(folder: nil)
         ProjectHistoryStore.shared.use(folder: nil)
         People.currentID = nil
+        ProfilePictureStore.shared.use(folder: nil, defaults: nil)
+        Bell.shared.use(folder: nil, defaults: nil)
         PeopleDirectory.shared.forget()
+        // The next account doesn't start with this one's agents, nor with its model.
+        AgentsStore.shared.forget()
+        AgentModelStore.shared.forget()
         current = nil
     }
 }

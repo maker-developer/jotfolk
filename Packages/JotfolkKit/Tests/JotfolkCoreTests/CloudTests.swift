@@ -100,10 +100,40 @@ struct CloudTests {
         #expect(next.provider == "google" && next.displayName == "Ana" && next.email == "ana@example.com")
     }
 
+    @Test func howThePersonSignedInOutlivesARenewal() {
+        // Made with an email, back with Google: the server keeps saying "email".
+        let old = CloudSession(accessToken: "a", refreshToken: "r", expiresAt: .distantPast, userID: "u", email: "ana@example.com",
+                               isGuest: false, provider: "google", pictureURL: URL(string: "https://lh3.googleusercontent.com/a/x=s256-c"))
+        let fresh = CloudSession(accessToken: "b", refreshToken: "s", expiresAt: .distantFuture, userID: "u", email: "ana@example.com", isGuest: false, provider: "email")
+        let next = old.renewed(by: fresh)
+        #expect(next.provider == "google" && next.pictureURL == old.pictureURL)
+    }
+
+    @Test func readsThePictureOfGoogleAndGitHub() throws {
+        func picture(_ metadata: String) throws -> String? {
+            let body = #"{"access_token":"t","expires_in":3600,"refresh_token":"r","user":{"id":"u","email":"a@b.co","user_metadata":\#(metadata)}}"#
+            return try #require(CloudSession(authResponse: Data(body.utf8))).pictureURL?.absoluteString
+        }
+        #expect(try picture(#"{"avatar_url":"https://lh3.googleusercontent.com/a/ACg8oc=s96-c"}"#) == "https://lh3.googleusercontent.com/a/ACg8oc=s256-c")
+        #expect(try picture(#"{"picture":"https://lh3.googleusercontent.com/a/ACg8oc"}"#) == "https://lh3.googleusercontent.com/a/ACg8oc")
+        #expect(try picture(#"{"avatar_url":"https://avatars.githubusercontent.com/u/7?v=4"}"#) == "https://avatars.githubusercontent.com/u/7?v=4&s=256")
+        #expect(try picture(#"{"avatar_url":"  "}"#) == nil)
+        #expect(try picture("{}") == nil)
+    }
+
+    @Test func asksOnlyThoseTwoForAPicture() {
+        for address in ["http://avatars.githubusercontent.com/u/7", "https://example.com/me.jpg", "https://googleusercontent.com.example.com/a",
+                        "https://evilgoogleusercontent.com/a", "https://avatars.githubusercontent.com:8443/u/7", "https://a@lh3.googleusercontent.com/a",
+                        "file:///etc/hosts", ""] {
+            #expect(ProfilePicture.url(address) == nil, "\(address)")
+        }
+        #expect(ProfilePicture.url(nil) == nil)
+    }
+
     @Test func readsSessionsSavedByOlderVersions() throws {
         let saved = #"{"accessToken":"a","refreshToken":"r","expiresAt":0,"userID":"u","email":"ana@example.com","isGuest":false}"#
         let session = try JSONDecoder().decode(CloudSession.self, from: Data(saved.utf8))
-        #expect(session.provider == nil && session.displayName == nil)
+        #expect(session.provider == nil && session.displayName == nil && session.pictureURL == nil)
     }
 
     @Test func buildsTheOAuthRequests() throws {

@@ -36,6 +36,8 @@ struct SidebarView: View {
     /// A project shared with this account, about to be left.
     @State private var leaving: Page?
     @State private var showsAccount = false
+    @State private var showsBell = false
+    @Query(filter: #Predicate<Block> { $0.typeRaw == "todo" && !$0.isChecked }) private var todos: [Block]
     @AppStorage("account.name") private var accountName = ""
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
@@ -111,7 +113,8 @@ struct SidebarView: View {
                 .sheet(isPresented: $showsAccount) {
                     AccountView().presentationBackground(Theme.page)
                 }
-                .onChange(of: appModel.selection) { showsAccount = false }
+                .sheet(isPresented: $showsBell) { NotificationsView().presentationBackground(Theme.page) }
+                .onChange(of: appModel.selection) { showsAccount = false; showsBell = false }
                 .navigationTitle("Jotfolk")
         case .tab:
             // The iPhone Projects tab has its own screen, in Home's style (`ProjectsView`).
@@ -119,12 +122,26 @@ struct SidebarView: View {
         }
     }
 
+    /// Who's in, and what's new for them, whatever the screen beside shows.
     private var accountButton: some View {
+        HStack(spacing: 0) {
+            accountRow
+            InkBellButton(hasNews: Bell.shared.hasNews(todos: todos)) { showsBell = true }
+                .font(.system(size: 18))
+                .foregroundStyle(Theme.ink)
+                .buttonStyle(.plain)
+                .frame(width: Theme.Control.touch, height: Theme.Control.touch)
+                .contentShape(.rect)
+                .padding(.trailing, Theme.Space.s)
+        }
+    }
+
+    private var accountRow: some View {
         Button {
             showsAccount = true
         } label: {
             HStack(spacing: Theme.Space.s) {
-                AccountAvatar(name: accountName, size: 28)
+                AccountAvatar(name: accountName, size: 28, isMe: true)
                 Text(accountName.isEmpty ? String(localized: "Account") : accountName)
                     .font(.jfBody)
                     .foregroundStyle(Theme.ink)
@@ -319,10 +336,15 @@ struct SidebarView: View {
 
     private func trash(_ page: Page) {
         // Leave the page if it (or an ancestor of it) is being trashed.
-        appModel.leave(pageIDs: page.subtreeIDs)
+        let ids = page.subtreeIDs, isOpen = appModel.visiblePageID.map(ids.contains) ?? false
+        let repository = repository
+        appModel.leave(pageIDs: ids)
         Sounds.delete()
-        withAnimation {
-            repository.trash(page)
+        Task { @MainActor in
+            // The page on screen fades out whole before it's gone.
+            if isOpen { try? await Task.sleep(for: .milliseconds(450)) }
+            guard !page.isDeleted else { return }
+            withAnimation { repository.trash(page) }
         }
     }
 }

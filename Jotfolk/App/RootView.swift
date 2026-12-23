@@ -45,7 +45,7 @@ struct RootView: View {
         .overlay {
             if appModel.isQuickOpenPresented {
                 QuickOpen()
-                    .transition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                    .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.98, anchor: .top)).jfMotion())
             }
         }
         .animation(Theme.Motion.quick, value: appModel.isQuickOpenPresented)
@@ -471,6 +471,8 @@ private struct AppSplitView: View {
                         .id(id)
                 }
             }
+            .transition(.opacity)
+            .animation(Theme.Motion.quick, value: appModel.selection)
             .toolbar {
                 ToolbarItem(placement: .navigation) {
                     Button {
@@ -711,6 +713,7 @@ extension View {
             case .smart(let id):
                 SmartFolderView(id: id)
                     .glyphBackButton()
+                    .pageZoomDestination(id)
             case .trash:
                 TrashView()
                     .glyphBackButton()
@@ -734,18 +737,9 @@ struct PageDetail: View {
                 // One an agent opened by itself isn't the person's open page.
                 .onAppear { if !appModel.stage.opened.contains(page.uuid) { appModel.lastPageID = page.uuid } }
         } else {
-            ContentUnavailableView {
-                Label {
-                    Text("Page not found")
-                } icon: {
-                    InkGlyph(.file, size: Theme.Icon.empty)
-                }
-            } description: {
-                Text("It may have been moved to the trash.")
-            }
-            .foregroundStyle(Theme.graphite)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Theme.page)
+            InkVignette(scene: .noResults, width: 200, title: Text("Page not found"), detail: Text("It may have been moved to the trash."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Theme.page)
         }
     }
 }

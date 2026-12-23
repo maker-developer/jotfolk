@@ -1,10 +1,31 @@
 import SwiftUI
 import JotfolkDesign
 
-// The pieces of the account sheet (`AccountView`) and the settings screens: quiet groups of rows
-// straight on the white page under plain gray headings, like Pages, Today and the assistant's
-// drawer. Account's rows carry an outline Apple symbol on paper (`AccountIcon`); a few sheets keep
-// a soft color where it tells kinds apart (`AccountBadge`).
+// The pieces of the account sheet (`AccountView`), the settings screens and the sheets about a page
+// (share, publish…): quiet groups of rows straight on the white page under plain gray headings,
+// like Pages, Today and the assistant's drawer.
+
+// MARK: - Closing
+
+extension View {
+    /// A sheet with nothing to confirm closes the same way everywhere: the X at the top left.
+    func sheetClose(disabled: Bool = false) -> some View { modifier(SheetClose(isDisabled: disabled)) }
+}
+
+private struct SheetClose: ViewModifier {
+    let isDisabled: Bool
+    @Environment(\.dismiss) private var dismiss
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button(role: .close) { dismiss() }
+                    .accessibilityLabel(Text("Close"))
+                    .disabled(isDisabled)
+            }
+        }
+    }
+}
 
 // MARK: - Group
 
@@ -75,36 +96,9 @@ extension AccountIcon where Mark == GlyphIcon {
     }
 }
 
-// MARK: - Badge
-
-/// A row's glyph on its soft color, in a rounded square.
-struct AccountBadge<Mark: View>: View {
-    let tint: TagColor
-    private let mark: Mark
-
-    init(_ tint: TagColor, @ViewBuilder mark: () -> Mark) {
-        self.tint = tint
-        self.mark = mark()
-    }
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .fill(tint.background)
-            .frame(width: AccountRowMetrics.badge, height: AccountRowMetrics.badge)
-            .overlay { mark.foregroundStyle(Theme.ink2) }
-            .accessibilityHidden(true)
-    }
-}
-
-extension AccountBadge where Mark == GlyphIcon {
-    init(_ glyph: Glyph, _ tint: TagColor) {
-        self.init(tint) { GlyphIcon(glyph, size: Theme.Icon.s + 2) }
-    }
-}
-
 // MARK: - Row
 
-/// One line of the account sheet: a badge, a title with an optional line under it, and
+/// One line of the account sheet: an icon, a title with an optional line under it, and
 /// whatever sits at the end (a value, a switch, a chevron).
 struct AccountRow<Badge: View, Trailing: View>: View {
     private let badge: Badge
@@ -189,12 +183,16 @@ struct AccountRowEnd: View {
 
 // MARK: - Header
 
-/// Who is signed in: the avatar in a fine ring of the app's watercolors that draws itself in,
-/// the name to edit in place, the email and how they signed in.
+/// Who is signed in: their picture (or initials) in a fine ring of the app's watercolors that draws
+/// itself in, the name to edit in place, the email with the mark of who they came in with, and how
+/// their pages are syncing.
 struct AccountHeader: View {
     @Binding var name: String
     let email: String
-    let provider: String
+    let provider: String?
+    /// What Google or GitHub calls them: what an empty name goes back to.
+    let given: String?
+    let sync: AccountSync?
 
     @State private var drawn: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -202,8 +200,8 @@ struct AccountHeader: View {
     private static let ring = AngularGradient(colors: Watercolors.ring + [Watercolors.ring[0]], center: .center)
 
     var body: some View {
-        VStack(spacing: Theme.Space.s) {
-            AccountAvatar(name: name, size: 76)
+        VStack(spacing: Theme.Space.xs) {
+            AccountAvatar(name: name, size: 84, isMe: true)
                 .padding(6)
                 .overlay {
                     Circle()
@@ -211,7 +209,7 @@ struct AccountHeader: View {
                         .stroke(Self.ring, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                 }
-                .padding(.bottom, Theme.Space.xs)
+                .padding(.bottom, Theme.Space.s)
                 .onAppear {
                     guard drawn == 0 else { return }
                     if reduceMotion {
@@ -220,7 +218,7 @@ struct AccountHeader: View {
                         withAnimation(.easeInOut(duration: 1.1).delay(0.2)) { drawn = 1 }
                     }
                 }
-            TextField("Your Name", text: $name)
+            TextField(text: $name) { given.map { Text(verbatim: $0) } ?? Text("Your Name") }
                 .jfText(.heading2)
                 .foregroundStyle(Theme.ink)
                 .multilineTextAlignment(.center)
@@ -229,22 +227,72 @@ struct AccountHeader: View {
                 .textContentType(.name)
                 #endif
                 .submitLabel(.done)
-            VStack(spacing: 2) {
-                if !email.isEmpty {
+            if !email.isEmpty {
+                HStack(spacing: Theme.Space.xs + Theme.Space.xxs) {
+                    ProviderMark(provider: provider)
                     Text(verbatim: email)
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.graphite)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
-                if !provider.isEmpty {
-                    Text("Signed in with \(provider)")
-                        .font(.caption)
-                        .foregroundStyle(Theme.graphite.opacity(0.85))
-                }
+                .font(.jfSecondary)
+                .foregroundStyle(Theme.graphite)
+                .accessibilityElement(children: .combine)
+            }
+            if let sync {
+                SyncLine(sync: sync)
             }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, Theme.Space.s)
+    }
+}
+
+/// How the account's sync is going, in a quiet line. Tapping it syncs now.
+private struct SyncLine: View {
+    let sync: AccountSync
+    @State private var syncedCount = 0
+
+    var body: some View {
+        Button { sync.syncNow() } label: {
+            // "Synced 2 minutes ago" keeps up while the sheet is open.
+            TimelineView(.periodic(from: .now, by: 30)) { _ in
+                HStack(spacing: Theme.Space.xs + Theme.Space.xxs) {
+                    SyncMark(isWorking: sync.isWorking, done: syncedCount, size: 15)
+                    Text(verbatim: detail)
+                        .lineLimit(2)
+                        .contentTransition(.opacity)
+                }
+                .font(.footnote)
+                .foregroundStyle(failed ? Theme.overdue : Theme.graphite)
+                .frame(minHeight: 36)
+                .contentShape(.rect)
+            }
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(Text("Sync"))
+        .accessibilityValue(Text(verbatim: detail))
+        .animation(Theme.Motion.quick, value: detail)
+        // Each sync that ends well draws the check again.
+        .onChange(of: sync.isWorking) { _, working in
+            if !working, sync.status == .idle { syncedCount += 1 }
+        }
+    }
+
+    private var failed: Bool {
+        if case .failed = sync.status { true } else { false }
+    }
+
+    private var detail: String {
+        switch sync.status {
+        case .idle:
+            if let last = sync.lastSynced {
+                String(localized: "Synced \(last.formatted(.relative(presentation: .named)))")
+            } else {
+                String(localized: "Getting ready to sync…")
+            }
+        case .syncing: String(localized: "Syncing…")
+        case .offline: String(localized: "Offline")
+        case .failed(let message): String(localized: "Couldn't sync: \(message)")
+        }
     }
 }

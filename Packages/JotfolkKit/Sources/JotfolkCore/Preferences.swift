@@ -23,6 +23,7 @@ public enum Preferences {
         public static let alarmByDefault = "settings.alarmByDefault"
         public static let showDoneInToday = "settings.showDoneInToday"
         public static let reminders = "settings.notify.reminders"
+        public static let agentNotices = "settings.notify.agents"
         public static let bellMentions = "settings.bell.mentions"
         public static let bellComments = "settings.bell.comments"
         public static let bellAssignments = "settings.bell.assignments"
@@ -88,6 +89,8 @@ extension Preferences {
         public var alarmByDefault: Bool
         public var showDoneInToday: Bool
         public var reminders: Bool
+        /// Whether Jot and the agents may tell the person something with the app closed.
+        public var agentNotices: Bool
         public var bellMentions: Bool
         public var bellComments: Bool
         public var bellAssignments: Bool
@@ -99,6 +102,7 @@ extension Preferences {
             alarmByDefault = defaults.bool(forKey: Key.alarmByDefault)
             showDoneInToday = defaults.object(forKey: Key.showDoneInToday) as? Bool ?? true
             reminders = defaults.object(forKey: Key.reminders) as? Bool ?? true
+            agentNotices = defaults.object(forKey: Key.agentNotices) as? Bool ?? true
             bellMentions = defaults.object(forKey: Key.bellMentions) as? Bool ?? true
             bellComments = defaults.object(forKey: Key.bellComments) as? Bool ?? true
             bellAssignments = defaults.object(forKey: Key.bellAssignments) as? Bool ?? true
@@ -108,7 +112,7 @@ extension Preferences {
 
     /// Puts every account setting back to its default.
     public static func resetAccount(_ defaults: UserDefaults) {
-        for key in [Key.weekStart, Key.reminderTime, Key.alarmByDefault, Key.showDoneInToday, Key.reminders,
+        for key in [Key.weekStart, Key.reminderTime, Key.alarmByDefault, Key.showDoneInToday, Key.reminders, Key.agentNotices,
                     Key.bellMentions, Key.bellComments, Key.bellAssignments, Key.autoEmptyTrash] {
             defaults.removeObject(forKey: key)
         }

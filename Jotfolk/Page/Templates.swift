@@ -198,61 +198,61 @@ struct TemplatesSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section { InkSheetHeader(ink: .lavender, glyph: .layout, title: page.displayTitle) }
                 Group {
-                    Section("Built In") {
-                        ForEach(BuiltInTemplates.all) { row($0) }
+                    if !store.own.isEmpty {
+                        Section {
+                            ForEach(store.own) { row($0) }
+                                .onDelete { offsets in
+                                    Sounds.delete(); for index in offsets { store.delete(store.own[index]) }
+                                }
+                        } header: {
+                            ProjectsSectionLabel("My Templates")
+                        }
                     }
                     Section {
-                        if store.own.isEmpty {
-                            Text("Save any page as a template from its ⋯ menu.")
-                                .font(.jfSecondary)
-                                .foregroundStyle(Theme.graphite)
-                        }
-                        ForEach(store.own) { row($0) }
-                            .onDelete { offsets in
-                                Sounds.delete(); for index in offsets { store.delete(store.own[index]) }
-                            }
+                        ForEach(BuiltInTemplates.all) { row($0) }
                     } header: {
-                        Text("My Templates")
+                        if !store.own.isEmpty { ProjectsSectionLabel("Built In") }
                     }
                 }
-                .listRowBackground(Theme.paper)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
-            .jfGroupedBackground()
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Theme.page)
             .navigationTitle(Text("Templates"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-            }
+            .sheetClose()
         }
         .presentationDetents([.medium, .large])
     }
 
     private func row(_ template: PageTemplate) -> some View {
         Button {
-            PageRepository(context: modelContext).apply(template, to: page)
+            withAnimation(Theme.Motion.standard) { PageRepository(context: modelContext).apply(template, to: page) }
             dismiss()
         } label: {
             HStack(spacing: Theme.Space.m) {
-                PageIconView(template.icon, size: 20)
-                    .foregroundStyle(Theme.graphite)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(template.name)
+                PageIconView(template.icon, size: 22)
+                    .foregroundStyle(Theme.ink2)
+                    .frame(width: 30)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: template.name)
+                        .font(.jfBody)
                         .foregroundStyle(Theme.ink)
-                    Text(summary(of: template))
-                        .font(.jfSecondary)
+                    Text(verbatim: summary(of: template))
+                        .font(.footnote)
                         .foregroundStyle(Theme.graphite)
                         .lineLimit(1)
                 }
+                Spacer(minLength: 0)
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.pressableRow)
     }
 
     /// The template's headings, to tell templates apart.

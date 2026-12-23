@@ -72,7 +72,7 @@ struct CalendarWeek: View {
             hours(days, from: first, width: width)
         }
         .id(days[0])
-        .transition(.asymmetric(insertion: .offset(x: desk.isForward ? 60 : -60).combined(with: .opacity), removal: .opacity))
+        .transition(AnyTransition.asymmetric(insertion: .offset(x: desk.isForward ? 60 : -60).combined(with: .opacity), removal: .opacity).jfMotion())
     }
 
     @ViewBuilder

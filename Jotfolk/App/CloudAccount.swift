@@ -23,7 +23,7 @@ final class CloudAccount {
     private(set) var session: CloudSession?
     /// What is left of Jot's allowance today, from the last answer.
     var allowance: JotAllowance?
-    private var renewing: Task<CloudSession, Error>?
+    private var renewing: (userID: String, task: Task<CloudSession, Error>)?
 
     init() {
         let saved = KeychainStore.cloudSession()
@@ -56,15 +56,16 @@ final class CloudAccount {
     /// session, it's dropped and the app goes back to the sign-in screen. Calls that come
     /// while one renewal is running share it, so the refresh token is used once.
     func accessToken(force: Bool = false) async throws -> String {
-        if let renewing { return try await renewing.value.accessToken }
+        // A renewal under way is shared, but only by the account it's for.
+        if let renewing, renewing.userID == session?.userID { return try await renewing.task.value.accessToken }
         guard let current = session else { throw CloudFailure.sessionEnded }
         if !force, !current.needsRefresh() { return current.accessToken }
         let config = config
         let task = Task { () throws -> CloudSession in
             try await Self.send(CloudAuth.refresh(config, refreshToken: current.refreshToken))
         }
-        renewing = task
-        defer { renewing = nil }
+        renewing = (current.userID, task)
+        defer { if renewing?.task == task { renewing = nil } }
         do {
             let fresh = try await task.value
             // Signed out, or in as someone else, while it was renewing: that stands.
@@ -106,7 +107,10 @@ final class CloudAccount {
 
     /// Checks the emailed code and signs in.
     func verify(email: String, code: String) async throws {
-        begin(try await Self.send(CloudAuth.verifyCode(config, email: email, code: code)))
+        var session = try await Self.send(CloudAuth.verifyCode(config, email: email, code: code))
+        // The way they came in this time, whatever the account was made with.
+        session.provider = "email"
+        begin(session)
     }
 
     /// Signs in with Google or GitHub. `authenticate` shows the provider's page in the
@@ -120,7 +124,10 @@ final class CloudAccount {
         let challenge = CloudAuth.base64URL(Data(SHA256.hash(data: Data(verifier.utf8))))
         let callback = try await authenticate(CloudAuth.authorizeURL(config, provider: provider, codeChallenge: challenge))
         let code = try CloudAuth.callbackCode(callback).get()
-        begin(try await Self.send(CloudAuth.exchangeCode(config, code: code, verifier: verifier)))
+        var session = try await Self.send(CloudAuth.exchangeCode(config, code: code, verifier: verifier))
+        // The server names the first way the account was made, not the one just used.
+        session.provider = provider.rawValue
+        begin(session)
     }
 
     // MARK: - Signing out
@@ -162,21 +169,25 @@ final class CloudAccount {
         endSession()
     }
 
-    // MARK: - Name
+    // MARK: - Name and picture
 
-    /// The account's name on the server, if it has one (`nil` offline, too).
-    func profileName() async -> String? {
-        guard let userID = session?.userID, let token = try? await accessToken() else { return nil }
-        guard let (data, response) = try? await URLSession.shared.data(for: CloudProfile.fetch(config, accessToken: token, userID: userID)),
-              (response as? HTTPURLResponse)?.statusCode == 200
-        else { return nil }
+    /// The account's name on the server, `nil` if it has none. Throws when it can't be asked, so
+    /// being offline is never taken for having no name.
+    func profileName() async throws -> String? {
+        guard let userID = session?.userID else { throw CloudFailure.sessionEnded }
+        let token = try await accessToken()
+        let (data, response) = try await URLSession.shared.data(for: CloudProfile.fetch(config, accessToken: token, userID: userID))
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return CloudProfile.name(from: data)
     }
 
-    /// Saves the account's name on the server, for its other devices.
-    func setProfileName(_ name: String) async {
-        guard let userID = session?.userID, let token = try? await accessToken() else { return }
-        _ = try? await URLSession.shared.data(for: CloudProfile.setName(name, config, accessToken: token, userID: userID))
+    /// Saves the account's name on the server, for its other devices. Answers whether it got there.
+    @discardableResult
+    func setProfileName(_ name: String) async -> Bool {
+        guard let userID = session?.userID, let token = try? await accessToken(),
+              let (_, response) = try? await URLSession.shared.data(for: CloudProfile.setName(name, config, accessToken: token, userID: userID))
+        else { return false }
+        return (200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? 0)
     }
 
     // MARK: - Allowance

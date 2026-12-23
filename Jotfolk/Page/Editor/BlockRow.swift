@@ -257,6 +257,7 @@ private struct ImageBlockView: View {
     let editor: PageEditor
     @State private var image: Image?
     @State private var isViewing = false
+    @Namespace private var zoom
 
     var body: some View {
         Group {
@@ -270,6 +271,7 @@ private struct ImageBlockView: View {
                         RoundedRectangle(cornerRadius: Theme.Radius.control)
                             .strokeBorder(Theme.line, lineWidth: 0.5)
                     }
+                    .cardZoomSource(zoom, radius: Theme.Radius.control)
             } else {
                 RoundedRectangle(cornerRadius: Theme.Radius.control)
                     .fill(Theme.paper)
@@ -286,15 +288,7 @@ private struct ImageBlockView: View {
         .task(id: block.asset?.uuid) {
             image = await ImageData.decode(block.asset?.data)
         }
-        #if os(iOS)
-        .fullScreenCover(isPresented: $isViewing) {
-            ImageViewer(image: image)
-        }
-        #else
-        .sheet(isPresented: $isViewing) {
-            ImageViewer(image: image)
-        }
-        #endif
+        .opensWhole($isViewing, from: zoom) { ImageViewer(image: image) }
     }
 }
 

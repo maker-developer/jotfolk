@@ -13,6 +13,7 @@ struct SheetBlockView: View {
     @State private var scale: CGFloat = 0.86
     @State private var isOpen = false
     @State private var request: SheetRequest?
+    @Namespace private var zoom
 
     private static let rows: CGFloat = 7
 
@@ -40,6 +41,7 @@ struct SheetBlockView: View {
             .clipShape(.rect(cornerRadius: 16))
             .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.line, lineWidth: 1) }
             .contentShape(.rect(cornerRadius: 16))
+            .cardZoomSource(zoom, radius: 16)
         }
         .buttonStyle(.pressableCard)
         .padding(.vertical, Theme.Space.xs)
@@ -48,7 +50,7 @@ struct SheetBlockView: View {
         .onAppear { if model == nil { model = SheetModel(block: block, editor: editor) } }
         .onChange(of: block.payload) { model?.refresh() }
         #if os(iOS)
-        .fullScreenCover(isPresented: $isOpen) { whole }
+        .opensWhole($isOpen, from: zoom, canPullDown: false) { whole }
         #else
         .sheet(isPresented: $isOpen) { whole.frame(minWidth: 860, minHeight: 600) }
         #endif

@@ -4,84 +4,89 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// Account › Privacy and the Web: everything of the person's that anyone outside their account
-/// can reach, in one place, each with a way to turn it off: the links AI apps read through,
-/// pages published on the web and forms open to answers.
+/// Account › Privacy and the Web: everything of the person's that anyone with a link can reach, in
+/// one list, each with a way to close it; and the links other AI apps read through.
 struct PrivacySettings: View {
     @Environment(\.openURL) private var openURL
-    @Query(filter: #Predicate<Page> { $0.trashedAt == nil }) private var pages: [Page]
+    @Query private var pages: [Page]
     @Query private var views: [ViewDefinition]
-    @State private var showsConnectAI = false
+    @State private var isAsking = true
     @State private var working: UUID?
     @State private var failure: String?
 
     private var sync: AccountSync? { AccountSpaces.shared.current?.sync }
 
-    private var published: [Page] {
-        guard let slugs = sync?.published.slugs else { return [] }
-        return pages.filter { slugs[$0.uuid] != nil }.sorted { $0.displayTitle < $1.displayTitle }
+    /// Something open: its name here, or none when it's in the trash for good or not on this device.
+    private struct Open: Identifiable {
+        let id: UUID
+        let title: String
     }
 
-    private var openForms: [ViewDefinition] {
-        guard let links = sync?.forms.links else { return [] }
-        return views.filter { links[$0.uuid]?.isOpen == true }
+    /// From what the server says is open, not from the pages here: one in the trash is still out there.
+    private var published: [Open] {
+        (sync?.published.slugs.keys).map { ids in
+            ids.map { id in Open(id: id, title: pages.first { $0.uuid == id }?.displayTitle ?? String(localized: "A page that isn't here")) }
+                .sorted { ($0.title, $0.id.uuidString) < ($1.title, $1.id.uuidString) }
+        } ?? []
+    }
+
+    private var openForms: [Open] {
+        (sync?.forms.links.values.filter(\.isOpen)).map { links in
+            links.map { link in Open(id: link.view, title: views.first { $0.uuid == link.view }?.database?.hostPage?.displayTitle ?? String(localized: "A form that isn't here")) }
+                .sorted { ($0.title, $0.id.uuidString) < ($1.title, $1.id.uuidString) }
+        } ?? []
+    }
+
+    /// Nothing is said to be closed until the server has said so.
+    private var isKnown: Bool {
+        guard let sync, CloudAccount.shared.isSignedIn else { return true }
+        return sync.published.isLoaded && sync.forms.isLoaded
     }
 
     var body: some View {
-        SettingsPage("Privacy and the Web", summary: "What can be seen from outside your account, and how to close it.", ink: .mist, glyph: .lock) {
-            SettingsGroup("AI Apps", footer: Text("Private links that let Claude, ChatGPT and other apps read your pages.")) {
-                Button { showsConnectAI = true } label: {
-                    SettingsRow(Text("Connect AI"), opens: true)
+        SettingsPage("Privacy and the Web") {
+            if published.isEmpty && openForms.isEmpty, !isKnown {
+                Text(isAsking ? "Looking at what's open…" : "Couldn't check what's open. Look at your connection and come back.")
+                    .font(.jfSecondary)
+                    .foregroundStyle(Theme.graphite)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(.opacity)
+            } else if published.isEmpty && openForms.isEmpty {
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    Text("Nothing of yours is on the web")
+                        .font(.jfHeading3)
+                        .foregroundStyle(Theme.ink)
+                    Text("Pages you publish and forms you open will show here, to close them.")
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.graphite)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .transition(.opacity)
+            } else {
+                SettingsGroup("Anyone with the Link Can See") {
+                    ForEach(published) { page in
+                        item(page.title, Text("Published page"), id: page.id, link: sync?.published.link(of: page.id)) {
+                            Button(role: .destructive) { stopPublishing(page.id) } label: { Label("Stop Publishing", glyph: .close) }
+                        }
+                    }
+                    ForEach(openForms) { form in
+                        item(form.title, Text("Open form"), id: form.id, link: sync?.forms.link(of: form.id)) {
+                            Button(role: .destructive) { closeForm(form.id) } label: { Label("Stop Taking Answers", glyph: .close) }
+                        }
+                    }
+                }
+                .transition(.opacity)
+            }
+
+            SettingsGroup {
+                NavigationLink { ConnectAIScreen() } label: {
+                    SettingsRow(Text("Connect AI"), subtitle: Text("So Claude, ChatGPT and others read your pages."), opens: true)
                 }
                 .buttonStyle(.pressableRow)
             }
-
-            SettingsGroup("On the Web", footer: (published.isEmpty ? Text("Pages you publish from their ⋯ menu show here.") : Text("Anyone with the link can read these pages."))) {
-                if published.isEmpty {
-                    SettingsRow(Text("No published pages")) { EmptyView() }
-                        .foregroundStyle(Theme.graphite)
-                }
-                ForEach(published) { page in
-                    SettingsRow(Text(page.displayTitle)) {
-                        Menu {
-                            if let link = sync?.published.link(of: page.uuid) {
-                                Button { openURL(link) } label: { Label("Open Link", glyph: .externalLink) }
-                                ShareLink(item: link) { Label("Share Link", glyph: .upload) }
-                            }
-                            Button(role: .destructive) { stopPublishing(page.uuid) } label: {
-                                Label("Stop Publishing", glyph: .close)
-                            }
-                        } label: {
-                            busyOrMore(page.uuid)
-                        }
-                    }
-                }
-            }
-
-            SettingsGroup("Public Forms", footer: (openForms.isEmpty ? Text("Forms you open to answers from the web show here.") : Text("Anyone with the link can send answers to these forms."))) {
-                if openForms.isEmpty {
-                    SettingsRow(Text("No open forms")) { EmptyView() }
-                        .foregroundStyle(Theme.graphite)
-                }
-                ForEach(openForms) { view in
-                    SettingsRow(Text(view.database?.hostPage?.displayTitle ?? String(localized: "Untitled")),
-                                subtitle: Text(view.name.isEmpty ? String(localized: "Form") : view.name)) {
-                        Menu {
-                            if let link = sync?.forms.link(of: view.uuid) {
-                                Button { openURL(link) } label: { Label("Open Link", glyph: .externalLink) }
-                                ShareLink(item: link) { Label("Share Link", glyph: .upload) }
-                            }
-                            Button(role: .destructive) { closeForm(view.uuid) } label: {
-                                Label("Stop Taking Answers", glyph: .close)
-                            }
-                        } label: {
-                            busyOrMore(view.uuid)
-                        }
-                    }
-                }
-            }
         }
-        .sheet(isPresented: $showsConnectAI) { ConnectAISheet() }
+        .animation(Theme.Motion.standard, value: published.count + openForms.count)
+        .animation(Theme.Motion.standard, value: isKnown)
         .alert("Couldn’t Change It", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -90,6 +95,23 @@ struct PrivacySettings: View {
         .task {
             await sync?.published.refresh(force: true)
             await sync?.forms.refresh(force: true)
+            isAsking = false
+        }
+    }
+
+    /// Something open to the web: what it is, and its link and the way to close it at the end.
+    private func item(_ title: String, _ kind: Text, id: UUID, link: URL?, @ViewBuilder close: () -> some View) -> some View {
+        SettingsRow(Text(verbatim: title), subtitle: kind) {
+            Menu {
+                if let link {
+                    Button { openURL(link) } label: { Label("Open Link", glyph: .externalLink) }
+                    ShareLink(item: link) { Label("Share Link", glyph: .upload) }
+                }
+                close()
+            } label: {
+                busyOrMore(id)
+            }
+            .accessibilityLabel(Text("More"))
         }
     }
 

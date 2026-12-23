@@ -55,7 +55,7 @@ final class FocusTimer {
     }
 
     private static let key = "account.focus"
-    private static let notice = "jotfolk.focus"
+    nonisolated static let notice = "jotfolk.focus"
     private static var made: (owner: String?, timer: FocusTimer)?
 
     static var shared: FocusTimer {
@@ -94,7 +94,7 @@ final class FocusTimer {
         kept.total = Double(minutes * 60)
         kept.left = nil
         run(for: kept.total)
-        Task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]); ring() }
+        Task { _ = await ReminderScheduler.shared.ensureAuthorization(); ring() }
     }
 
     func pause() {

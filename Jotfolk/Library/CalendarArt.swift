@@ -237,7 +237,7 @@ struct CalendarBanner<Foot: View>: View {
                 WidgetPaper(paint: paint)
                 SeasonFlecks(month: day.month)
                     .id(day.month)
-                    .transition(.asymmetric(insertion: .offset(y: -26).combined(with: .opacity), removal: .offset(y: 26).combined(with: .opacity)))
+                    .transition(AnyTransition.asymmetric(insertion: .offset(y: -26).combined(with: .opacity), removal: .offset(y: 26).combined(with: .opacity)).jfMotion())
             }
             .clipShape(.rect(cornerRadius: WidgetMetrics.radius, style: .continuous))
             .animation(Theme.Motion.gentle, value: day.month)

@@ -241,11 +241,10 @@ struct DayAgenda: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, Theme.Space.m)
-                .jfArrival(0, rise: 8)
             } else {
                 ForEach(events) { EventRow(event: $0) }
-                ForEach(Array((tasks + echoes).enumerated()), id: \.element.id) { place, task in
-                    DayTaskRow(task: task, desk: desk, index: index, key: "day-").jfArrival(place, rise: 8, blur: false)
+                ForEach(tasks + echoes) { task in
+                    DayTaskRow(task: task, desk: desk, index: index, key: "day-")
                 }
             }
         }

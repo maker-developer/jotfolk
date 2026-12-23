@@ -271,6 +271,7 @@ struct DaySheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            .sheetClose()
         }
         .presentationDetents([.medium, .large])
     }

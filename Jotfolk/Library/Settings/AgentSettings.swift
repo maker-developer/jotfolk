@@ -18,13 +18,22 @@ final class AgentModelStore {
             models = AgentModels(offered: AgentModel.allCases.map { AgentModels.Offer($0) }, picked: models?.picked ?? .opus)
             return
         }
+        let before = models?.picked
         guard CloudAccount.shared.isSignedIn,
               let data = try? await SharingClient.send({ AgentModels.fetch($0, accessToken: $1) }), let read = AgentModels(data: data) else {
             isUnavailable = models == nil
             return
         }
         isUnavailable = false
+        // One picked while the server answered stands.
+        guard models?.picked == before else { return }
         models = read
+    }
+
+    func forget() {
+        models = nil
+        isUnavailable = false
+        failure = nil
     }
 
     func pick(_ model: AgentModel) async {
@@ -41,20 +50,23 @@ final class AgentModelStore {
     }
 }
 
-/// Account › Settings › Agents: what Jot and the agents think with, who there is, and what they've
-/// used.
+/// Account › Settings › Agents: what Jot and the agents think with, the same for all of them, and
+/// what they've read and written.
 struct AgentSettings: View {
+    @Environment(AppModel.self) private var appModel
     @State private var store = AgentModelStore.shared
     @State private var agents = AgentsStore.shared
-    @State private var showsUsage = false
 
     var body: some View {
-        SettingsPage("Agents", summary: "What Jot and your agents think with, the same for all of them.", ink: .peach, glyph: .users) {
-            SettingsGroup("Model", footer: Text("It changes from their next message on. Your pages reach the maker of the model you pick only when Jot or an agent works with them.")) {
+        SettingsPage("Agents") {
+            faces
+
+            SettingsGroup(footer: Text("Your pages reach the maker of the model only when Jot or an agent works with them.")) {
                 if let models = store.models {
                     ForEach(models.offered) { offer in
                         row(offer, isPicked: models.picked == offer.model)
                     }
+                    .transition(.opacity)
                 } else if store.isUnavailable {
                     SettingsRow(Text("Couldn't read the models"), subtitle: Text("Check your connection and open this again.")) { EmptyView() }
                 } else {
@@ -63,30 +75,49 @@ struct AgentSettings: View {
             }
             .jfFeedback(.jfSelect, trigger: store.models?.picked)
 
-            SettingsGroup("Who They Are") {
-                member(.jot, "Jot", Text("With you all over the app"))
-                ForEach(agents.agents) { agent in
-                    member(agent.look, agent.name, Text(verbatim: AgentText.schedule(agent.schedule)))
-                }
-            }
-
-            SettingsGroup {
-                Button { showsUsage = true } label: {
-                    SettingsRow(Text("Usage"), subtitle: Text("What's left today, and what's been read and written.")) {
-                        GlyphIcon(.chevronRight, size: 15).foregroundStyle(Theme.graphite)
+            SettingsGroup("Used") {
+                if let allowance = CloudAccount.shared.allowance, !allowance.isUnlimited {
+                    VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                        SettingsRow(Text("Left Today"), detail: allowance.resetsAt.map { String(localized: "Renews at \($0.formatted(date: .omitted, time: .shortened))") })
+                        InkAllowanceStroke(remaining: max(0, min(1, 1 - allowance.fractionUsed)), isLow: allowance.fractionUsed > 0.9)
                     }
+                    .transition(.opacity)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityValue(Text((1 - allowance.fractionUsed).formatted(.percent.precision(.fractionLength(0)))))
                 }
-                .buttonStyle(.pressableRow)
+                used("Today", appModel.assistant.usageToday)
+                used("Last 7 Days", appModel.assistant.usageThisWeek)
             }
         }
+        .animation(Theme.Motion.standard, value: store.models == nil)
         .task {
             await store.load()
             if !agents.isLoaded { await agents.refresh() }
+            await CloudAccount.shared.refreshAllowance()
         }
-        .sheet(isPresented: $showsUsage) { JotDetailsSheet(showsConversation: false) }
         .alert("Agents", isPresented: Binding(get: { store.failure != nil }, set: { if !$0 { store.failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(verbatim: store.failure ?? "") }
+    }
+
+    /// Everyone who thinks with it, side by side.
+    private var faces: some View {
+        HStack(spacing: Theme.Space.m) {
+            HStack(spacing: -8) {
+                AgentCursor(.jot, size: 38)
+                ForEach(agents.agents.prefix(4)) { agent in
+                    AgentCursor(agent.look, size: 38)
+                }
+            }
+            Text(agents.agents.isEmpty ? "What Jot thinks with" : "They all think with the same")
+                .font(.jfSecondary)
+                .foregroundStyle(Theme.graphite)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func used(_ title: LocalizedStringKey, _ usage: TokenUsage) -> some View {
+        SettingsRow(Text(title), detail: String(localized: "\(usage.total.formatted(.number.notation(.compactName))) tokens"))
     }
 
     private func row(_ offer: AgentModels.Offer, isPicked: Bool) -> some View {
@@ -107,19 +138,6 @@ struct AgentSettings: View {
         .disabled(!offer.isAvailable)
         .opacity(offer.isAvailable ? 1 : 0.45)
         .accessibilityAddTraits(isPicked ? .isSelected : [])
-    }
-
-    private func member(_ look: CursorLook, _ name: String, _ line: Text) -> some View {
-        HStack(spacing: Theme.Space.m) {
-            AgentFace(look, size: 34)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: name).font(.jfBody).foregroundStyle(Theme.ink).lineLimit(1)
-                line.font(.footnote).foregroundStyle(Theme.graphite).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(minHeight: 58)
-        .accessibilityElement(children: .combine)
     }
 }
 

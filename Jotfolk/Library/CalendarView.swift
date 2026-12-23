@@ -49,6 +49,8 @@ struct CalendarView: View {
                         .jfArrival(1, blur: false)
                     if let only = index.projects.first(where: { $0.page.uuid == desk.only })?.page { filterChip(only) }
                     if !hasSaidGestures, !index.days.isEmpty { hint }
+                    // The view arrives once; after that, changing it is its own movement.
+                    VStack(alignment: .leading, spacing: 0) {
                     Group {
                         switch desk.mode {
                         case .agenda: CalendarAgenda(desk: desk, index: index, assigned: shownAssigned, width: room)
@@ -58,6 +60,8 @@ struct CalendarView: View {
                         }
                     }
                     .transition(turning)
+                    }
+                    .jfArrival(2, blur: false)
                 }
             }
             .padding(.horizontal, margin)
@@ -81,7 +85,11 @@ struct CalendarView: View {
             }
         }
         .sheet(item: $desk.draft) { QuickTaskSheet(draft: $0) }
-        .sheet(item: $desk.picking) { DayPickerSheet(task: $0, desk: desk) }
+        .sheet(item: $desk.picking) { task in
+            DayPicker(title: Text(verbatim: task.title), day: task.due) { day in
+                if day != task.due { desk.move([task], to: day, modelContext, appModel) }
+            }
+        }
         .alert("Jotfolk can't see your calendar", isPresented: Binding(get: { PhoneEvents.shared.isDenied && asked }, set: { if !$0 { asked = false } })) {
             Button("Open Settings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } }
             Button("Not Now", role: .cancel) {}
@@ -333,7 +341,6 @@ struct CalendarAgenda: View {
         .padding(16)
         .background(Theme.overdue.opacity(0.07), in: .rect(cornerRadius: WidgetMetrics.radius, style: .continuous))
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
-        .jfArrival(2, blur: false)
     }
 
     private func put(_ title: LocalizedStringKey, _ glyph: Glyph, action: @escaping () -> Void) -> some View {
@@ -364,7 +371,6 @@ struct CalendarAgenda: View {
         .contentShape(.rect)
         .onDays(.day(day), in: desk, key: "agenda-\(day.string)")
         .agentPlace(.day(day))
-        .jfArrival(3 + index.today.days(to: day), blur: false)
     }
 
     private var given: some View {
@@ -489,7 +495,6 @@ struct CalendarYear: View {
                 } label: { MonthInDrops(month: month, index: index, echoes: echoes, width: item).contentShape(.rect) }
                     .buttonStyle(.pressable)
                     .accessibilityLabel(Text(month.date(), format: .dateTime.month(.wide).year()))
-                    .jfArrival(number, rise: 10, blur: false)
             }
         }
         .id(year)

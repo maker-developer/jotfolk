@@ -87,7 +87,7 @@ struct ChecklistAddBar: View {
         .modifier(HoldsFoot(height: 60))
         .jfFeedback(.jfSelect, trigger: added)
         .onChange(of: text) { typed() }
-        .sheet(isPresented: $isPickingDay) { DraftDayPicker(day: finalDay ?? .today()) { day = $0 } }
+        .sheet(isPresented: $isPickingDay) { DayPicker(title: text.isEmpty ? Text("Due Date") : Text(verbatim: text), day: finalDay) { day = $0 } }
         #if DEBUG
         .onAppear {
             // Screenshots: -listDraft "Pan_mañana".
@@ -216,31 +216,4 @@ struct ChecklistAddBar: View {
     }
 }
 
-private struct DraftDayPicker: View {
-    let pick: (DueDay) -> Void
-    @State private var date: Date
-    @Environment(\.dismiss) private var dismiss
-
-    init(day: DueDay, pick: @escaping (DueDay) -> Void) {
-        self.pick = pick
-        _date = State(initialValue: day.date())
-    }
-
-    var body: some View {
-        NavigationStack {
-            DatePicker("Due Date", selection: $date, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .tint(Theme.accent)
-                .padding(.horizontal, Theme.Space.l)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .navigationTitle("Due Date")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() }.accessibilityLabel(Text("Cancel")) }
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { pick(DueDay(date)); dismiss() } }
-                }
-        }
-        .presentationDetents([.medium, .large])
-    }
-}
 #endif

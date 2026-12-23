@@ -29,7 +29,12 @@ struct CommentsSheet: View {
     private var share: ShareInfo? { sync?.share(of: page) }
     private var me: String { CloudAccount.shared.session?.userID.lowercased() ?? "" }
     /// Viewers read comments; everyone else writes them too.
-    private var canComment: Bool { CloudAccount.shared.isSignedIn && (share?.role ?? .owner) != .viewer }
+    private var canComment: Bool {
+        #if DEBUG
+        if SharePageSheet.isDemo { return true }
+        #endif
+        return CloudAccount.shared.isSignedIn && (share?.role ?? .owner) != .viewer
+    }
     private var isPageOwner: Bool { share?.isMine ?? true }
 
     private var threads: [CommentThread] { store?.threads(on: page.uuid) ?? [] }
@@ -52,14 +57,13 @@ struct CommentsSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+            .sheetClose()
         }
         .presentationDetents([.medium, .large])
         .task {
+            #if DEBUG
+            if SharePageSheet.isDemo { store?.pretend(on: page.uuid) }
+            #endif
             block = start?.blockID
             quote = start?.quote ?? ""
             if start?.blockID != nil, canComment { isWriting = true }
@@ -76,24 +80,12 @@ struct CommentsSheet: View {
     @ViewBuilder
     private var content: some View {
         if threads.isEmpty {
-            VStack(spacing: Theme.Space.s) {
-                InkSceneDrawIn(scene: .noComments, width: 190)
-                    .padding(.bottom, Theme.Space.xs)
-                Text("No comments yet")
-                    .font(.jfBody)
-                    .foregroundStyle(Theme.ink)
-                if canComment, share != nil {
-                    Text("Type @ to name someone. They'll see it in their bell.")
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.graphite)
-                        .multilineTextAlignment(.center)
-                }
-            }
-            .padding(Theme.Space.xl)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            InkVignette(scene: .noComments, width: 190, title: Text("No comments yet"),
+                        detail: canComment && share != nil ? Text("Type @ to name someone. They'll see it in their bell.") : Text("Notes about the page, apart from its words."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Theme.Space.m) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(openThreads) { thread in
                         threadCard(thread)
                     }
@@ -109,7 +101,7 @@ struct CommentsSheet: View {
                             .foregroundStyle(Theme.graphite)
                         }
                         .buttonStyle(.pressable)
-                        .padding(.top, Theme.Space.xs)
+                        .frame(minHeight: Theme.Control.touch)
                         if showsResolved {
                             ForEach(resolvedThreads) { thread in
                                 threadCard(thread)
@@ -118,11 +110,15 @@ struct CommentsSheet: View {
                         }
                     }
                 }
-                .padding(Theme.Space.l)
+                .padding(.horizontal, Theme.Space.l)
+                .padding(.bottom, Theme.Space.l)
             }
+            .scrollDismissesKeyboard(.interactively)
         }
     }
 
+    /// A thread straight on the page: what it's about, who said what, and answering. Resolving is
+    /// in its ⋯, with the rest.
     private func threadCard(_ thread: CommentThread) -> some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
             if !thread.root.quote.isEmpty {
@@ -136,44 +132,32 @@ struct CommentsSheet: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
-            commentRow(thread.root)
+            commentRow(thread.root, of: thread)
             ForEach(thread.replies) { reply in
                 commentRow(reply)
-                    .padding(.leading, Theme.Space.l)
+                    .padding(.leading, 40)
             }
             if canComment {
-                HStack(spacing: Theme.Space.l) {
-                    Button {
-                        beginReply(to: thread.root)
-                    } label: {
-                        Label("Reply", glyph: .reply)
-                    }
-                    Button {
-                        Task { await run { try await store?.resolve(thread.root, !thread.isResolved) } }
-                    } label: {
-                        Label(thread.isResolved ? "Reopen" : "Resolve", glyph: .check)
-                    }
-                    Spacer(minLength: 0)
+                Button { beginReply(to: thread.root) } label: {
+                    Text("Reply")
+                        .font(.jfSecondary.weight(.medium))
+                        .foregroundStyle(replyingTo?.id == thread.root.id ? Theme.accent : Theme.graphite)
+                        .frame(minHeight: 32)
+                        .contentShape(.rect)
                 }
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
                 .buttonStyle(.pressable)
-                .padding(.top, Theme.Space.xxs)
+                .padding(.leading, 40)
             }
         }
-        .padding(Theme.Space.m)
+        .padding(.vertical, Theme.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.paper, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-        .overlay {
-            if replyingTo?.id == thread.root.id {
-                RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.accent, lineWidth: 1)
-            }
-        }
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 0.5) }
     }
 
-    private func commentRow(_ comment: PageComment) -> some View {
-        HStack(alignment: .top, spacing: Theme.Space.s) {
-            AccountAvatar(name: comment.authorName.isEmpty ? "?" : comment.authorName, size: 24)
+    /// `thread` is given for the comment that began it, which can be resolved.
+    private func commentRow(_ comment: PageComment, of thread: CommentThread? = nil) -> some View {
+        HStack(alignment: .top, spacing: Theme.Space.m) {
+            AccountAvatar(name: comment.authorName, size: 28, userID: comment.authorID)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Theme.Space.xs) {
                     Text(comment.authorName.isEmpty ? String(localized: "Someone") : comment.authorName)
@@ -190,20 +174,30 @@ struct CommentsSheet: View {
                             .foregroundStyle(Theme.graphite)
                     }
                     Spacer(minLength: 0)
-                    if !comment.deleted, comment.authorID == me || isPageOwner {
+                    if canComment && thread != nil || !comment.deleted && (comment.authorID == me || isPageOwner) {
                         Menu {
+                            if let thread, canComment {
+                                Button {
+                                    Task { await run { try await store?.resolve(thread.root, !thread.isResolved) } }
+                                } label: { Label(thread.isResolved ? "Reopen" : "Resolve", glyph: .check) }
+                            }
+                            if !comment.deleted {
                             if comment.authorID == me {
                                 Button { beginEdit(comment) } label: { Label("Edit", glyph: .pencil) }
                             }
+                            if comment.authorID == me || isPageOwner {
                             Button(role: .destructive) {
                                 Task { await run { try await store?.delete(comment) } }
                             } label: { Label("Delete", glyph: .trash) }
+                            }
+                            }
                         } label: {
-                            GlyphIcon(.moreHorizontal, size: Theme.Icon.s)
+                            GlyphIcon(.moreHorizontal, size: Theme.Icon.m)
                                 .foregroundStyle(Theme.graphite)
-                                .frame(width: 24, height: 20)
-                                .contentShape(.rect)
+                                .frame(width: 32, height: 24)
+                                .contentShape(.rect.inset(by: -8))
                         }
+                        .accessibilityLabel(Text("More"))
                         .menuStyle(.borderlessButton)
                         .fixedSize()
                     }
@@ -262,7 +256,7 @@ struct CommentsSheet: View {
                         Button {
                             clearContext()
                         } label: {
-                            GlyphIcon(.minus, size: Theme.Icon.s)
+                            GlyphIcon(.close, size: Theme.Icon.s)
                                 .frame(width: 24, height: 24)
                                 .contentShape(.rect)
                         }
@@ -283,7 +277,7 @@ struct CommentsSheet: View {
                                         if let id = person.userID { picked[id] = person.name }
                                     } label: {
                                         HStack(spacing: Theme.Space.xs) {
-                                            AccountAvatar(name: person.name, size: 18)
+                                            AccountAvatar(name: person.name, size: 18, userID: person.userID)
                                             Text(person.name).lineLimit(1)
                                         }
                                         .font(.jfSecondary)
@@ -302,27 +296,36 @@ struct CommentsSheet: View {
                     TextField(replyingTo == nil ? "Add a comment" : "Reply", text: $draft, axis: .vertical)
                         .lineLimit(1...5)
                         .focused($isWriting)
-                        .padding(.horizontal, Theme.Space.m)
-                        .padding(.vertical, Theme.Space.s)
-                        .background(Theme.paper, in: RoundedRectangle(cornerRadius: Theme.Radius.control))
-                    Button {
-                        Task { await send() }
-                    } label: {
-                        GlyphIcon(.send, size: Theme.Icon.m)
-                            .foregroundStyle(canSend ? Theme.onAccent : Theme.graphite)
+                        .padding(.leading, Theme.Space.l)
+                        .padding(.vertical, 13)
+                    if canSend || isSending {
+                        Button {
+                            Task { await send() }
+                        } label: {
+                            ZStack {
+                                GlyphIcon(.arrowUp, size: Theme.Icon.m, weight: 2.2).opacity(isSending ? 0 : 1)
+                                if isSending { ProgressView().controlSize(.small).tint(Theme.onAccent) }
+                            }
+                            .foregroundStyle(Theme.onAccent)
                             .frame(width: Theme.Control.regular, height: Theme.Control.regular)
-                            .background(canSend ? Theme.accent : Theme.paper, in: Circle())
+                            .background(Theme.accent, in: .circle)
+                        }
+                        .buttonStyle(.pressable)
+                        .disabled(!canSend)
+                        .padding(6)
+                        .accessibilityLabel(Text("Send"))
+                        .transition(.scale(scale: 0.6).combined(with: .opacity).jfMotion())
                     }
-                    .buttonStyle(.pressable)
-                    .disabled(!canSend)
-                    .accessibilityLabel(Text("Send"))
                 }
+                .frame(minHeight: 48)
+                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24, style: .continuous))
+                .animation(Theme.Motion.quick, value: canSend)
             }
         }
         .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, Theme.Space.m)
+        .padding(.top, Theme.Space.s)
+        .padding(.bottom, Theme.Space.m)
         .background(Theme.page)
-        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 0.5) }
     }
 
     private var canSend: Bool {

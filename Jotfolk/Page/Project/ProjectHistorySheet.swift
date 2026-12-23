@@ -25,23 +25,9 @@ struct ProjectHistorySheet: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("The assistant keeps a point before it changes “\(root.displayTitle)”. Go back to any of them; going back keeps a point too.")
-                        .font(.jfSecondary)
-                        .foregroundStyle(Theme.graphite)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.bottom, Theme.Space.xl)
-                        .jfArrival(0, rise: 4)
-
                     if points.isEmpty {
                         empty
                     } else {
-                        HomeSectionTitle("Points") {
-                            Text("\(points.count)")
-                                .font(.jfSecondary)
-                                .foregroundStyle(Theme.graphite.opacity(0.7))
-                                .monospacedDigit()
-                        }
-                        .padding(.bottom, Theme.Space.xs)
                         ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
                             NavigationLink(value: point.id) {
                                 PointRow(point: point, differing: differing(point), isNewest: index == 0)
@@ -55,7 +41,7 @@ struct ProjectHistorySheet: View {
                                 }
                             }
                             .transition(.opacity.combined(with: .offset(y: -6)))
-                            .jfArrival(min(index, 8) + 1, rise: 4, blur: false)
+                            .jfArrival(min(index, 8), rise: 4, blur: false)
                         }
                     }
                 }
@@ -109,19 +95,13 @@ struct ProjectHistorySheet: View {
             Text("No points yet")
                 .font(.jfHeading3)
                 .foregroundStyle(Theme.ink)
-            Text("Keep one now, before a big change, to come back to it.")
+            Text("Jot keeps one before it changes the project. You can keep your own from the bookmark above, and go back to any of them.")
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
-            Button(action: saveNow) {
-                Label("Save a Point", glyph: .bookmark)
-            }
-            .buttonStyle(.glass)
-            .tint(Theme.ink)
-            .padding(.top, Theme.Space.xs)
-            .disabled(!store.isAvailable)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.top, Theme.Space.l)
-        .jfArrival(1, rise: 6)
+        .jfArrival(0, rise: 6)
     }
 
     /// How many files are different now from how the point has them.
@@ -239,7 +219,7 @@ struct ProjectPointView: View {
                                 isOpen: open.contains(change.path),
                                 onToggle: { toggle(change.path) }
                             )
-                            .jfArrival(min(index, 8) + 1, rise: 4, blur: false)
+                            .jfArrival(min(index, 8), rise: 4, blur: false)
                         }
                     }
                 } else {

@@ -75,6 +75,13 @@ final class AppModel {
     /// A page whose comments should open as soon as it shows (from the bell).
     var pendingCommentsPageID: UUID?
 
+    /// A to-do to go to in its page (from the bell or a reminder).
+    var pendingBlock: PendingBlock?
+    struct PendingBlock: Equatable {
+        let page: UUID
+        let block: UUID
+    }
+
     /// Whether Jot, the assistant, shows as the side panel (iPad and Mac). On iPhone Jot has
     /// its own tab.
     var isAssistantPresented = false
@@ -130,6 +137,16 @@ final class AppModel {
     func openAgent(_ id: UUID) {
         openJot()
         openAgentID = id
+    }
+    /// Back in the app with a thread on screen: what it says has been seen.
+    func sawThread() {
+        guard usesTabs ? tab == .jot : isAssistantPresented else { return }
+        if let openAgentID {
+            Bell.shared.sawAgent(openAgentID)
+            AgentNotices.clear(openAgentID)
+        } else {
+            BackgroundAnswer.clearNotice()
+        }
     }
     /// Raised to put the cursor in the assistant's field (a new conversation from the drawer).
     var composerFocusRequest = 0

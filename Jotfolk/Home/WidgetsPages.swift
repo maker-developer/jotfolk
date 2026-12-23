@@ -111,8 +111,8 @@ struct RecentWidget: View {
         let id = "\(widget.id)-\(page.uuid)"
         return VStack(alignment: .leading, spacing: 6) {
             PageMiniature(page: page, size: size, radius: 11, scale: min(0.72, max(0.42, size.width / 260)))
+                .pageZoomSource(id, radius: 11)
                 .shadow(color: .black.opacity(0.07), radius: 5, y: 2)
-                .pageZoomSource(id)
             HStack(spacing: 6) {
                 if space.size == .small { PageGlyph(page: page, size: 26) }
                 VStack(alignment: .leading, spacing: 0) {
@@ -250,35 +250,35 @@ struct FolderWidget: View {
             switch space.size {
             case .small:
                 VStack(alignment: .leading, spacing: 0) {
-                    folder.folderPicture(width: min(space.inner.width, 104))
+                    folder.folderPicture(width: min(space.inner.width, 104)).pageZoomSource(zoom(folder), radius: 24)
                     Spacer(minLength: 4)
                     name(folder, inside.count)
                 }
                 .contentShape(.rect)
-                .onTapGesture { actions.folder(folder) }
+                .onTapGesture { actions.folder(folder, zoom(folder)) }
             case .medium:
                 HStack(alignment: .top, spacing: 16) {
                     VStack(alignment: .leading, spacing: 0) {
-                        folder.folderPicture(width: 104)
+                        folder.folderPicture(width: 104).pageZoomSource(zoom(folder), radius: 24)
                         Spacer(minLength: 4)
                         name(folder, inside.count)
                     }
                     .frame(width: 112, alignment: .leading)
                     .contentShape(.rect)
-                    .onTapGesture { actions.folder(folder) }
+                    .onTapGesture { actions.folder(folder, zoom(folder)) }
                     .overlay(alignment: .bottomTrailing) { plus(folder) }
                     rows(inside, limit: 3, dates: false)
                 }
             default:
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 14) {
-                        folder.folderPicture(width: 84)
+                        folder.folderPicture(width: 84).pageZoomSource(zoom(folder), radius: 24)
                         name(folder, inside.count)
                         Spacer(minLength: 0)
                         plus(folder)
                     }
                     .contentShape(.rect)
-                    .onTapGesture { actions.folder(folder) }
+                    .onTapGesture { actions.folder(folder, zoom(folder)) }
                     if space.size == .extraLarge {
                         let half = Int((space.inner.height - 78) / 44)
                         HStack(alignment: .top, spacing: 26) {
@@ -297,6 +297,8 @@ struct FolderWidget: View {
         }
     }
 
+    private func zoom(_ folder: Page) -> String { "\(widget.id)-\(folder.uuid)" }
+
     private func plus(_ folder: Page) -> some View {
         WidgetButton(glyph: .plus, label: Text("New Page Inside")) { actions.newPage(folder) }
     }
@@ -312,7 +314,7 @@ struct FolderWidget: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(pages.prefix(limit), id: \.uuid) { page in
                 WidgetPageRow(page: page, showsDate: dates)
-                    .onTapGesture { page.isFolder ? actions.folder(page) : actions.open(page, nil) }
+                    .onTapGesture { page.isFolder ? actions.folder(page, nil) : actions.open(page, nil) }
             }
             if pages.isEmpty { Text("Empty").font(.subheadline).foregroundStyle(ink.soft) }
             Spacer(minLength: 0)
@@ -324,6 +326,7 @@ struct FolderWidget: View {
 // MARK: - Favorites
 
 struct FavoritesWidget: View {
+    let widget: HomeWidget
     let space: WidgetSpace
     let data: HomeData
     let actions: HomeActions
@@ -344,13 +347,13 @@ struct FavoritesWidget: View {
                             let index = row * across + column
                             Group {
                                 if index < data.favorites.count {
-                                    let page = data.favorites[index]
+                                    let page = data.favorites[index], zoom = "\(widget.id)-\(page.uuid)"
                                     VStack(spacing: 3) {
-                                        PageGlyph(page: page, size: face)
+                                        PageGlyph(page: page, size: face).pageZoomSource(zoom, radius: 14)
                                         Text(page.displayTitle).font(.system(size: 11, weight: .medium)).lineLimit(1)
                                     }
                                     .contentShape(.rect)
-                                    .onTapGesture { page.isFolder ? actions.folder(page) : actions.open(page, nil) }
+                                    .onTapGesture { page.isFolder ? actions.folder(page, zoom) : actions.open(page, zoom) }
                                     .accessibilityElement(children: .combine)
                                     .accessibilityAddTraits(.isButton)
                                 } else {

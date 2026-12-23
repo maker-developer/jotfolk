@@ -16,30 +16,33 @@ struct DataSettings: View {
     private var trashedRoots: [Page] { trashed.filter { $0.parent == nil || $0.parent?.trashedAt == nil } }
 
     var body: some View {
-        SettingsPage("Your Data", summary: "Your pages live in your account and on your devices.", ink: .honey, glyph: .folder) {
-            SettingsGroup("In Your Account") {
-                SettingsRow(Text("Pages"), detail: "\(pages.filter { $0.kind == .document }.count)")
-                SettingsRow(Text("Databases"), detail: "\(pages.filter { $0.kind == .database }.count)")
-                SettingsRow(Text("Database Rows"), detail: "\(pages.filter { $0.kind == .row }.count)")
+        let counts = Dictionary(grouping: pages, by: \.kind).mapValues(\.count)
+        let written = counts[.document] ?? 0, databases = counts[.database] ?? 0, rows = counts[.row] ?? 0
+        SettingsPage("Your Data") {
+            HStack(alignment: .top, spacing: Theme.Space.m) {
+                ActivityNumber(value: written, label: written == 1 ? Text("page") : Text("pages"))
+                ActivityNumber(value: databases, label: databases == 1 ? Text("database") : Text("databases"))
+                ActivityNumber(value: rows, label: rows == 1 ? Text("row") : Text("rows"))
             }
 
-            SettingsGroup("Bring In", footer: Text("Pages, databases and files from an export in Markdown & CSV.")) {
+            SettingsGroup {
                 Button { showsImport = true } label: {
-                    SettingsRow(Text("Import Pages"), opens: true)
+                    SettingsRow(Text("Import Pages"), subtitle: Text("From an export in Markdown & CSV."), opens: true)
                 }
                 .buttonStyle(.pressableRow)
             }
 
-            SettingsGroup("Trash", footer: (autoEmptyTrash ? Text("Pages go for good \(Preferences.trashDays) days after they’re moved to the Trash.") : Text("Pages stay in the Trash until you empty it."))) {
-                SettingsToggle(Text("Empty On Its Own"), isOn: $autoEmptyTrash)
+            SettingsGroup("Trash") {
+                SettingsToggle(Text("Empty On Its Own"), subtitle: Text("\(Preferences.trashDays) days after a page is moved there."), isOn: $autoEmptyTrash)
                 if !trashedRoots.isEmpty {
                     SettingsAction(Text("Empty Trash Now"),
                                    subtitle: Text("^[\(trashedRoots.count) page](inflect: true) in the Trash"),
                                    isDestructive: true) { confirmsEmpty = true }
+                        .transition(.opacity)
                 }
             }
         }
-        .sheet(isPresented: $showsImport) { ImportPagesSheet() }
+        .sheet(isPresented: $showsImport) { ImportPagesSheet().presentationBackground(Theme.page) }
         .confirmationDialog("Empty the Trash?", isPresented: $confirmsEmpty, titleVisibility: .visible) {
             Button("Empty Trash", role: .destructive) {
                 Sounds.delete()

@@ -13,6 +13,7 @@ struct PDFBlockView: View {
     let editor: PageEditor
     @State private var thumbnail: Image?
     @State private var isOpen = false
+    @Namespace private var zoom
 
     var body: some View {
         Button {
@@ -30,6 +31,7 @@ struct PDFBlockView: View {
                 .frame(width: 50, height: 64)
                 .clipShape(.rect(cornerRadius: 6, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
+                .cardZoomSource(zoom, radius: 6)
                 .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     Text(block.asset?.filename ?? "PDF")
@@ -64,7 +66,7 @@ struct PDFBlockView: View {
             thumbnail = await PDFThumbnail.make(block.asset?.data)
         }
         #if os(iOS)
-        .fullScreenCover(isPresented: $isOpen) {
+        .opensWhole($isOpen, from: zoom, canPullDown: false) {
             if let asset = block.asset { PDFScreen(asset: asset, editor: editor) }
         }
         #else

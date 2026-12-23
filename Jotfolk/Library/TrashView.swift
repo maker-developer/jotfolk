@@ -1,10 +1,12 @@
 import SwiftUI
 import SwiftData
+import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// Pages in the trash: restore them or delete them for good.
+/// Pages in the trash: a touch brings one back; swiped or held, it can go for good.
 struct TrashView: View {
+    @AppStorage(Preferences.Key.autoEmptyTrash) private var autoEmptyTrash = true
     @Environment(\.modelContext) private var modelContext
 
     @Query(filter: #Predicate<Page> { $0.trashedAt != nil })
@@ -13,6 +15,8 @@ struct TrashView: View {
     @State private var isConfirmingEmpty = false
     /// The trash was just emptied here: the picture comes in with a puff of watercolor.
     @State private var justEmptied = false
+    /// The one about to go for good.
+    @State private var going: Page?
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
@@ -29,7 +33,7 @@ struct TrashView: View {
                 InkVignette(
                     scene: .emptyTrash, width: 250, accent: .fallingLeaf,
                     title: Text("The trash is empty"),
-                    detail: Text("Pages in the trash are deleted after 30 days."),
+                    detail: autoEmptyTrash ? Text("What you delete waits here \(Preferences.trashDays) days.") : Text("What you delete waits here until you empty it."),
                     puff: justEmptied
                 )
             } else {
@@ -43,7 +47,7 @@ struct TrashView: View {
                                 .alignmentGuide(.listRowSeparatorLeading) { _ in ProjectsRowMetrics.textInset(depth: 0) }
                         }
                     } footer: {
-                        Text("Pages in the trash are deleted after 30 days.")
+                        (autoEmptyTrash ? Text("Each goes for good after \(Preferences.trashDays) days.") : Text("They stay until you empty the trash."))
                             .font(.jfSecondary)
                             .foregroundStyle(Theme.graphite)
                             .padding(.top, Theme.Space.s)
@@ -57,14 +61,14 @@ struct TrashView: View {
         }
         .background(Theme.page)
         .navigationTitle("Trash")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button(role: .destructive) {
-                    isConfirmingEmpty = true
-                } label: {
-                    Text("Empty Trash")
+            if !trashedRoots.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Empty Trash") { isConfirmingEmpty = true }
                 }
-                .disabled(trashedRoots.isEmpty)
             }
         }
         .confirmationDialog("Empty the trash?", isPresented: $isConfirmingEmpty, titleVisibility: .visible) {
@@ -76,6 +80,13 @@ struct TrashView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("All pages in the trash will be deleted permanently.")
+        }
+        .confirmationDialog(Text("Delete “\(going?.displayTitle ?? "")” for good?"), isPresented: Binding(get: { going != nil }, set: { if !$0 { going = nil } }), titleVisibility: .visible) {
+            Button("Delete Permanently", role: .destructive) {
+                guard let going else { return }
+                Sounds.delete()
+                withAnimation(Theme.Motion.standard) { repository.deletePermanently(going) }
+            }
         }
     }
 
@@ -103,23 +114,27 @@ struct TrashView: View {
                 .lineLimit(1)
             }
             Spacer()
-            Button("Restore") {
-                withAnimation { repository.restore(page) }
+            Button { restore(page) } label: {
+                Text("Restore")
+                    .font(.jfSecondary.weight(.medium))
+                    .foregroundStyle(Theme.accent)
+                    .frame(minHeight: Theme.Control.touch)
+                    .contentShape(.rect)
             }
-            .buttonStyle(.bordered)
-            Menu {
-                Button("Delete Permanently", role: .destructive) {
-                    Sounds.delete()
-                    withAnimation { repository.deletePermanently(page) }
-                }
-            } label: {
-                GlyphIcon(.moreHorizontal, size: Theme.Icon.l)
-            }
-            .menuStyle(.button)
-            .buttonStyle(.borderless)
-            .fixedSize()
-            .accessibilityLabel(Text("More"))
+            .buttonStyle(.pressable)
+        }
+        .contentShape(.rect)
+        .swipeActions(edge: .trailing) {
+            Button(role: .destructive) { going = page } label: { Label("Delete Permanently", glyph: .trash) }
+        }
+        .contextMenu {
+            Button { restore(page) } label: { Label("Restore", glyph: .undo) }
+            Button(role: .destructive) { going = page } label: { Label("Delete Permanently", glyph: .trash) }
         }
         .frame(minHeight: 38)
+    }
+
+    private func restore(_ page: Page) {
+        withAnimation(Theme.Motion.standard) { repository.restore(page) }
     }
 }

@@ -7,7 +7,6 @@ import SwiftUI
 struct FieldsSheet: View {
     let model: DatabaseModel
     let view: ViewDefinition
-    @Environment(\.dismiss) private var dismiss
     @State private var editing: PropertyDefinition?
 
     var body: some View {
@@ -57,16 +56,29 @@ struct FieldsSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .sheetClose()
+            // One property is one step further in the same sheet, not another on top.
+            .navigationDestination(item: $editing) { FieldEditor(model: model, property: $0) }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .sheet(item: $editing) { FieldSheet(model: model, property: $0) }
+    }
+}
+
+/// One property in a sheet of its own, from the grid.
+struct FieldSheet: View {
+    let model: DatabaseModel
+    let property: PropertyDefinition
+
+    var body: some View {
+        NavigationStack { FieldEditor(model: model, property: property).sheetClose() }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
     }
 }
 
 /// One property: its name, what kind it is, how its numbers look and its choices.
-struct FieldSheet: View {
+private struct FieldEditor: View {
     let model: DatabaseModel
     let property: PropertyDefinition
     @Environment(\.dismiss) private var dismiss
@@ -80,7 +92,6 @@ struct FieldSheet: View {
     private var hasOptions: Bool { [.select, .status, .multiSelect].contains(property.type) }
 
     var body: some View {
-        NavigationStack {
             Form {
                 Group {
                     Section {
@@ -105,14 +116,10 @@ struct FieldSheet: View {
                 .listRowBackground(Theme.paper)
             }
             .jfGroupedBackground()
-            .navigationTitle(Text("Property"))
+            .navigationTitle(Text(verbatim: name.isEmpty ? property.name : name))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
         .onAppear { name = property.name }
         .onDisappear { saveName() }
         .sheet(item: $editing) { OptionEditor(model: model, property: property, option: $0) }

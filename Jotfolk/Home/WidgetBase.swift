@@ -401,7 +401,8 @@ struct HomeActions {
     var configure: (HomeWidget) -> Void = { _ in }
     /// Tells which of those sharing a place is in front.
     var front: (_ place: UUID, _ shown: UUID) -> Void = { _, _ in }
-    var folder: (Page) -> Void = { _ in }
+    /// A folder, and the picture it was touched on, which it grows out of.
+    var folder: (Page, String?) -> Void = { _, _ in }
 }
 
 // MARK: - A widget
@@ -598,7 +599,7 @@ struct WidgetContent: View {
             case .recent: RecentWidget(widget: widget, space: space, data: data.only(in: widget.target), actions: actions)
             case .page: PageWidget(widget: widget, space: space, data: data, actions: actions)
             case .folder: FolderWidget(widget: widget, space: space, data: data, actions: actions)
-            case .favorites: FavoritesWidget(space: space, data: data, actions: actions)
+            case .favorites: FavoritesWidget(widget: widget, space: space, data: data, actions: actions)
             case .jot: JotWidget(widget: widget, space: space, actions: actions)
             case .assistant: AssistantWidget(space: space, data: data, actions: actions)
             case .data: DataWidget(widget: widget, space: space, data: data, actions: actions)

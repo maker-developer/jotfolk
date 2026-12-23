@@ -284,10 +284,15 @@ struct SavedFolderCard: View {
         let pages = appModel.library.pages(saved.query), mark = PageMark(saved.icon)
         let _ = pictures
         let layout = isSideways ? AnyLayout(HStackLayout(alignment: .center, spacing: 16)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 7))
-        Button { if !appModel.handsFull { appModel.show(.smart(saved.id)) } } label: {
+        Button {
+            guard !appModel.handsFull else { return }
+            appModel.zoomSources[saved.id] = "smart-\(saved.id)"
+            appModel.show(.smart(saved.id))
+        } label: {
             layout {
                 FolderPicture(paint: Gouache(named: mark.paint) ?? .sky, sign: mark.sign ?? saved.query.filters.first?.glyph.rawValue ?? Glyph.searchSoft.rawValue, pattern: mark.pattern,
                               papers: FolderPapers.shared.papers(Array(pages.prefix(3))), fillsItself: true, width: width)
+                    .pageZoomSource("smart-\(saved.id)", radius: 24)
                     .task(id: pages.prefix(3).map(\.updatedAt)) { if await FolderPapers.shared.readPictures(Array(pages.prefix(3))) { pictures += 1 } }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: saved.name).font(isSmall ? .footnote.weight(.semibold) : .callout.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)

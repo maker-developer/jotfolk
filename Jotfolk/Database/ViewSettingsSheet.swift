@@ -52,11 +52,7 @@ struct ViewSettingsSheet: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+            .sheetClose()
         }
         .presentationDetents([.medium, .large])
     }

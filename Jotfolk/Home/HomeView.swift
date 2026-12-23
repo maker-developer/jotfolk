@@ -33,6 +33,8 @@ struct HomeView: View {
     @State private var showsGallery = false
     @State private var configured: HomeWidget?
     @State private var bulletin: AgentCard?
+    /// The two buttons in the bar's corners, which their sheets grow out of.
+    @Namespace private var corners
     @State private var showsNotifications = false
     @State private var showsAccount = false
     /// How tall the screen is, so there's always page to hold under the widgets.
@@ -101,8 +103,17 @@ struct HomeView: View {
             .presentationBackground(Theme.page)
         }
         .sheet(item: $bulletin) { card in BulletinSheet(card: card, openPage: openPage, openChat: openAgent).presentationBackground(Theme.page) }
-        .sheet(isPresented: $showsNotifications) { NotificationsView().presentationBackground(Theme.page) }
-        .sheet(isPresented: $showsAccount) { AccountView().presentationBackground(Theme.page) }
+        // Each grows out of its button in the bar, and goes back into it.
+        .sheet(isPresented: $showsNotifications) {
+            NotificationsView()
+                .navigationTransition(.zoom(sourceID: "bell", in: corners))
+                .presentationBackground(Theme.page)
+        }
+        .sheet(isPresented: $showsAccount) {
+            AccountView()
+                .navigationTransition(.zoom(sourceID: "account", in: corners))
+                .presentationBackground(Theme.page)
+        }
         .task { await AgentsStore.shared.refresh() }
         .task { await sayGestures() }
         // Each agent that keeps a card gets its own widget, the first time.
@@ -116,6 +127,8 @@ struct HomeView: View {
         // Opening a page from a sheet closes it, so the page is in front.
         .onChange(of: appModel.homePath) { closeSheets() }
         .onChange(of: appModel.selection) { closeSheets() }
+        // A notice that opens a thread, too.
+        .onChange(of: appModel.tab) { closeSheets() }
         #if DEBUG
         .onAppear { openForScreenshots() }
         #endif
@@ -133,21 +146,24 @@ struct HomeView: View {
                 Button("Done") { edit(false) }
             }
         } else {
-            // iPhone: the account at the top left. iPad and Mac keep it at the foot of the sidebar.
+            #if os(iOS)
+            // iPhone: the account at the top left and the bell at the top right. The sides are named:
+            // with only "navigation", coming back from a page put both on the same side.
             if appModel.usesTabs {
-                ToolbarItem(placement: .navigation) {
-                    Button { showsAccount = true } label: { AccountAvatar(name: accountName, size: 28) }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { showsAccount = true } label: { AccountAvatar(name: accountName, size: 28, isMe: true) }
                         .accessibilityLabel(Text("Account"))
                 }
+                .matchedTransitionSource(id: "account", in: corners)
+                ToolbarItem(placement: .topBarTrailing) {
+                    InkBellButton(hasNews: Bell.shared.hasNews(todos: todos)) { showsNotifications = true }
+                }
+                .matchedTransitionSource(id: "bell", in: corners)
             }
-            ToolbarItemGroup(placement: .primaryAction) {
-                let news = NotificationBadge.count(todos: todos.filter { !$0.isChecked })
-                // The bell swings when tapped; something new lays a drop of paint beside it.
-                InkBellButton(hasNews: news > 0) { showsNotifications = true }
-                    .accessibilityLabel(Text("Notifications"))
-                    .accessibilityValue(Text("\(news)"))
-                // On iPhone the + lives in the tab bar; iPad and Mac keep it here.
-                if !appModel.usesTabs {
+            #endif
+            // iPad and Mac keep the account and the bell at the foot of the sidebar, and the + here.
+            if !appModel.usesTabs {
+                ToolbarItem(placement: .primaryAction) {
                     InkPlusButton(title: "New Project") { appModel.newPageRequest += 1 }
                 }
             }
@@ -159,6 +175,8 @@ struct HomeView: View {
     private var word: some View {
         if store.undo.current != nil {
             UndoPill(offer: store.undo)
+        } else if appModel.undo.current != nil {
+            UndoPill(offer: appModel.undo)
         } else if saysGestures, !isEditing {
             HStack(spacing: 10) {
                 GlyphIcon(.grid, size: 18, weight: GlyphStroke.control)
@@ -170,7 +188,7 @@ struct HomeView: View {
             .glassEffect(.regular.interactive(), in: .capsule)
             .padding(.bottom, Theme.Space.l)
             .onTapGesture { withAnimation(Theme.Motion.standard) { saysGestures = false } }
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(AnyTransition.move(edge: .bottom).combined(with: .opacity).jfMotion())
         }
     }
 
@@ -245,7 +263,7 @@ struct HomeView: View {
             },
             configure: { configured = store.front(of: $0) },
             front: { store.fronts[$0] = $1 },
-            folder: { appModel.openFolder($0) }
+            folder: { appModel.openFolder($0, from: $1) }
         )
     }
 
@@ -814,18 +832,18 @@ private struct BulletinSheet: View {
             if let agent = store.agents.first(where: { $0.id == card.id }) {
                 VStack(spacing: Theme.Space.l) {
                     AgentHomeCard(card: card, agent: agent, isWorking: store.latest[agent.id]?.status.isActive == true) { openChat(agent.id) }
-                    HStack(spacing: Theme.Space.m) {
-                        Button { openChat(agent.id) } label: { Label("Open Chat", glyph: .message) }
-                        if let page = card.page { Button { openPage(page) } label: { Label("Open Page", glyph: .fileText) } }
+                    if let page = card.page {
+                        Button { openPage(page) } label: { Label("Open Page", glyph: .fileText) }
+                            .buttonStyle(.glass)
+                            .tint(Theme.ink)
                     }
-                    .buttonStyle(.glass)
-                    .tint(Theme.ink)
                 }
                 .padding(Theme.Space.l)
                 .padding(.top, Theme.Space.s)
             }
         }
-        .presentationDetents([.large])
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
 }

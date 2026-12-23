@@ -1,14 +1,10 @@
 import SwiftUI
 import JotfolkDesign
 
-// The painted touch of the screens that open from Account (`ImportPagesSheet`,
-// `DeleteAccountSheet`), the same one as the tab bar's icons: one mark per screen,
-// colored in from inside with one of the menus' soft colors, uneven like watercolor and a little
-// off the lines. When the screen opens a drop falls, splashes a few droplets and the mark bounces.
-// With Reduce Motion the color is simply there.
-//
-// Drawn with SwiftUI, so it is the same on iPhone, iPad and Mac. Used once per screen, on its
-// header, never on rows: the rows stay as quiet as Account's.
+// The painted touch of bringing pages in (`ImportPagesSheet`): the page that fills with ink while it
+// works, and the mark when they're here, colored in from inside, uneven like watercolor and a little
+// off the lines: a drop falls, splashes a few droplets and the mark bounces. With Reduce Motion the
+// color is simply there. For something that just went well, never for a header.
 
 // MARK: - Colors
 
@@ -123,57 +119,6 @@ extension InkMark where Mark == AnyView {
         self.init(ink, size: size, splashes: splashes) {
             AnyView(GlyphIcon(glyph, size: size, weight: 1.2).foregroundStyle(Theme.ink))
         }
-    }
-}
-
-// MARK: - A sheet's header
-
-/// The top of a sheet about one page: the sheet's mark colored in, and the page it is about.
-/// Goes in its own section at the top of the sheet's list, on the bare page.
-struct InkSheetHeader: View {
-    let ink: AccountInk
-    let glyph: Glyph
-    let title: String
-
-    var body: some View {
-        HStack(spacing: Theme.Space.m) {
-            InkMark(ink, glyph: glyph, size: 36)
-            Text(verbatim: title)
-                .font(.jfHeading3)
-                .foregroundStyle(Theme.ink)
-                .lineLimit(2)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, Theme.Space.xs)
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 0, leading: Theme.Space.xs, bottom: 0, trailing: Theme.Space.xs))
-        .listRowSeparator(.hidden)
-    }
-}
-
-// MARK: - A number on a dot of paint
-
-/// A step's number on a small round dab of paint, for lists of steps.
-struct InkDot: View {
-    let ink: AccountInk
-    let number: Int
-    var size: CGFloat = AccountRowMetrics.badge
-
-    var body: some View {
-        Text(number, format: .number)
-            .font(.jfLabel)
-            .foregroundStyle(Theme.ink)
-            .frame(width: size, height: size)
-            .background {
-                Canvas { context, canvas in
-                    context.scaleBy(x: canvas.width / 24, y: canvas.height / 24)
-                    let dab = InkPainter.patch(
-                        center: CGPoint(x: 12, y: 12), radii: CGSize(width: 9.6, height: 9.2),
-                        grow: 1, wobble: 0.07, drift: CGFloat(number) * 2, phase: ink.phase
-                    )
-                    context.fill(dab, with: .color(ink.paint.opacity(0.8)))
-                }
-            }
     }
 }
 

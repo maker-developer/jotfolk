@@ -22,63 +22,103 @@ struct PublishPageSheet: View {
     @State private var copied = false
 
     private var store: PublishStore? { AccountSpaces.shared.current?.sync.published }
-    private var link: URL? { store?.link(of: page.uuid) }
+    private var link: URL? { Self.isDemo ? URL(string: "https://jotfolk.com/p/4f2a91c0be") : store?.link(of: page.uuid) }
 
     var body: some View {
         NavigationStack {
-            List {
-                Section { InkSheetHeader(ink: .sage, glyph: .globe, title: page.displayTitle) }
-                if !CloudAccount.shared.isSignedIn {
-                    Section { Text("Sign in to publish pages.").foregroundStyle(Theme.graphite) }
-                } else {
-                    Section {
-                        Toggle(isOn: Binding(get: { link != nil }, set: { on in Task { await set(on) } })) {
-                            Label("Publish to Web", glyph: .globe)
-                        }
-                        .tint(Theme.accent)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Space.l) {
+                    if !CloudAccount.shared.isSignedIn, !Self.isDemo {
+                        Text("Sign in to publish pages.")
+                            .font(.jfBody)
+                            .foregroundStyle(Theme.graphite)
+                    } else {
+                        SettingsToggle(
+                            Text(verbatim: page.displayTitle),
+                            subtitle: link == nil ? Text("Anyone with the link will read it, without an account. Its subpages and comments stay private.")
+                                : Text("On the web. Your changes show a few seconds after you make them."),
+                            isOn: Binding(get: { link != nil }, set: { on in Task { await set(on) } })
+                        )
                         .disabled(isWorking)
-                    } footer: {
-                        if let failure {
-                            Text(failure).foregroundStyle(Theme.overdue)
-                        } else if link != nil {
-                            Text("Anyone with the link can read it. Your changes show a few seconds after you make them.")
-                        } else {
-                            Text("Anyone with the link can read it, without an account. Subpages and comments stay private.")
+                        if let link {
+                            address(link).transition(.opacity)
                         }
-                    }
-                    if let link {
-                        Section("Link") {
-                            Text(link.absoluteString)
+                        if let failure {
+                            Text(verbatim: failure)
                                 .font(.jfSecondary)
-                                .foregroundStyle(Theme.graphite)
-                                .textSelection(.enabled)
-                                .lineLimit(2)
-                            Button(action: copy) {
-                                Label(copied ? "Copied" : "Copy Link", glyph: copied ? .check : .copy)
-                            }
-                            ShareLink(item: link) {
-                                Label("Send Link", glyph: .upload)
-                            }
-                            Button { openURL(link) } label: {
-                                Label("Open", glyph: .externalLink)
-                            }
+                                .foregroundStyle(Theme.overdue)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .transition(.opacity)
                         }
                     }
                 }
+                .frame(maxWidth: 560, alignment: .leading)
+                .padding(.horizontal, Theme.Space.l)
+                .padding(.top, Theme.Space.m)
+                .padding(.bottom, Theme.Space.xl)
+                .frame(maxWidth: .infinity)
+                .animation(Theme.Motion.standard, value: link)
+                .animation(Theme.Motion.quick, value: failure)
             }
-            .jfGroupedBackground()
+            .scrollBounceBehavior(.basedOnSize)
+            .background(Theme.page)
             .navigationTitle(Text("Publish"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+            .sheetClose()
             .task { await store?.refresh(force: true) }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// Where it is: touch it to copy it; send it or open it from its buttons.
+    private func address(_ link: URL) -> some View {
+        HStack(spacing: Theme.Space.xs) {
+            Button(action: copy) {
+                HStack(spacing: Theme.Space.s) {
+                    GlyphIcon(copied ? .check : .copy, size: Theme.Icon.m)
+                        .foregroundStyle(copied ? Theme.accent : Theme.graphite)
+                    Text(verbatim: copied ? String(localized: "Copied") : link.absoluteString.replacingOccurrences(of: "https://", with: ""))
+                        .font(.jfSecondary)
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .contentTransition(.opacity)
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 52)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel(Text("Copy Link"))
+            ShareLink(item: link) { addressIcon(.upload) }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(Text("Send Link"))
+            Button { openURL(link) } label: { addressIcon(.externalLink) }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(Text("Open"))
+        }
+        .padding(.leading, Theme.Space.l)
+        .padding(.trailing, Theme.Space.s)
+        .background(Theme.paper, in: .capsule)
+        .jfFeedback(.jfSuccess, trigger: copied) { _, now in now }
+    }
+
+    private func addressIcon(_ glyph: Glyph) -> some View {
+        GlyphIcon(glyph, size: Theme.Icon.m)
+            .foregroundStyle(Theme.ink2)
+            .frame(width: Theme.Control.touch, height: Theme.Control.touch)
+            .contentShape(.rect)
+    }
+
+    /// `-shareDemo`: published, with no account and no server, for screenshots.
+    private static var isDemo: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-shareDemo")
+        #else
+        false
+        #endif
     }
 
     private func set(_ on: Bool) async {

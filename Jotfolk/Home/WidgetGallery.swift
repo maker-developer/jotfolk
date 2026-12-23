@@ -13,6 +13,7 @@ struct WidgetGallery: View {
     let start: (HomeBoard.Ready) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var path: [HomeWidget.Kind] = []
+    @Namespace private var zoom
 
     private static let side: CGFloat = 164
 
@@ -45,6 +46,7 @@ struct WidgetGallery: View {
                         NavigationLink(value: kind) {
                             VStack(spacing: Theme.Space.s) {
                                 WidgetPreview(widget: HomeWidget(kind: kind, size: .small, paint: kind.showcase), data: data, side: Self.side)
+                                    .matchedTransitionSource(id: kind, in: zoom) { $0.clipShape(.rect(cornerRadius: WidgetMetrics.radius, style: .continuous)) }
                                 VStack(spacing: 1) {
                                     Text(kind.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                                     Text(kind.detail).font(.caption).foregroundStyle(Theme.graphite).multilineTextAlignment(.center).lineLimit(3)
@@ -66,16 +68,13 @@ struct WidgetGallery: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { dismiss() } label: { Glyph.close.controlImage }.tint(Theme.ink).accessibilityLabel(Text("Close"))
-                }
-            }
+            .sheetClose()
             .navigationDestination(for: HomeWidget.Kind.self) { kind in
                 WidgetChoice(kind: kind, data: data) { widget in
                     add(widget)
                     dismiss()
                 }
+                .navigationTransition(.zoom(sourceID: kind, in: zoom))
             }
         }
         .environment(\.isWidgetSample, true)

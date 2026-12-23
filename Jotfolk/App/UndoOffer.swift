@@ -56,7 +56,7 @@ struct UndoPill: View {
             .glassEffect(.regular.interactive(), in: .capsule)
             .padding(.horizontal, Theme.Space.l)
             .padding(.bottom, Theme.Space.l)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(AnyTransition.move(edge: .bottom).combined(with: .opacity).jfMotion())
         }
     }
 }

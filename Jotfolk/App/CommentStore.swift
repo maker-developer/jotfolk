@@ -39,6 +39,19 @@ final class CommentStore {
         }
     }
 
+    #if DEBUG
+    /// `-shareDemo -pageSheet comments`: a conversation on a page, for screenshots.
+    func pretend(on page: UUID) {
+        let first = UUID(), second = UUID()
+        byPage[page] = [
+            PageComment(id: first, page: page, quote: "Enviar el resumen de la reunión semanal", authorID: "c", authorName: "Marta Ruiz", body: "¿Lo mando yo? Ya tengo las notas pasadas a limpio.", createdAt: .now.addingTimeInterval(-7200)),
+            PageComment(page: page, parent: first, authorID: "b", authorName: "Andrés Gil", body: "Perfecto, así lo reviso esta tarde.", createdAt: .now.addingTimeInterval(-3600)),
+            PageComment(id: second, page: page, authorID: "d", authorName: "Pablo Soto", body: "Falta añadir lo del presupuesto.", createdAt: .now.addingTimeInterval(-600)),
+            PageComment(page: page, authorID: "e", authorName: "Clara Vidal", body: "Hecho.", resolvedAt: .now, createdAt: .now.addingTimeInterval(-90_000)),
+        ]
+    }
+    #endif
+
     func threads(on page: UUID) -> [CommentThread] {
         CommentThread.threads(byPage[page] ?? [])
     }

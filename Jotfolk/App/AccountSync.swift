@@ -140,6 +140,7 @@ final class AccountSync {
             await comments.refreshCounts()
             await published.refresh()
             await forms.importAnswers()
+            await AgentsStore.shared.refresh()
         }
         Task {
             let device = await engine.deviceID
@@ -252,6 +253,7 @@ extension AccountSync {
             sharesStale = false
             sharesLoadedAt = .now
             live.follow(shares: kept)
+            Bell.shared.shared(list)
         } catch {}
     }
 

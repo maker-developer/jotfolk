@@ -16,7 +16,6 @@ struct PageLinkPicker: View {
     private var pages: [Page]
     @State private var query = ""
     @State private var isPickingDate = false
-    @State private var pickedDate = Date.now
     @State private var remind = false
 
     /// A typed `@` can also mention a date (dates go on a block, so not from the toolbar).
@@ -61,44 +60,37 @@ struct PageLinkPicker: View {
     @ViewBuilder
     private var dateSection: some View {
         let dates = quickDates
-        if offersDates, !dates.isEmpty || query.trimmingCharacters(in: .whitespaces).isEmpty {
+        if offersDates, !dates.isEmpty {
             Section {
                 ForEach(dates, id: \.date) { item in
                     Button { choose(item.date) } label: {
-                        HStack {
-                            Label { Text(item.title) } icon: { GlyphIcon(.calendar, size: Theme.Icon.m) }
-                            Spacer()
+                        row(.calendar, Text(verbatim: item.title)) {
                             Text(item.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
                                 .font(.jfSecondary)
                                 .foregroundStyle(Theme.graphite)
                         }
                     }
-                    .foregroundStyle(Theme.ink)
                 }
                 if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                    DisclosureGroup(isExpanded: $isPickingDate) {
-                        DatePicker("Date", selection: $pickedDate, displayedComponents: .date)
-                            .datePickerStyle(.graphical)
-                            .labelsHidden()
-                        Button("Use This Date") { choose(Calendar.current.startOfDay(for: pickedDate)) }
-                            .foregroundStyle(Theme.accent)
-                    } label: {
-                        Label { Text("Pick a Date…") } icon: { GlyphIcon(.calendarDays, size: Theme.Icon.m) }
-                            .foregroundStyle(Theme.ink)
-                    }
+                    Button { isPickingDate = true } label: { row(.calendarDays, Text("Pick a Date…")) { EmptyView() } }
                 }
                 if isTodo {
-                    Toggle(isOn: $remind) {
-                        Label { Text("Remind Me at \(ReminderFormat.label(for: AccountPreferences.current.reminderTime))") } icon: { GlyphIcon(.bellClassic, size: Theme.Icon.m) }
+                    row(.bellClassic, Text("Remind Me at \(ReminderFormat.label(for: AccountPreferences.current.reminderTime))")) {
+                        Toggle(isOn: $remind) { Text("Remind Me") }.labelsHidden().tint(Theme.accent)
                     }
-                    .tint(Theme.accent)
                 }
-            } header: {
-                Text("Date")
-            } footer: {
-                Text(isTodo ? "The date becomes this to-do's due day." : "Type a date like “Friday” or “20 Dec” to find it.")
             }
         }
+    }
+
+    private func row(_ glyph: Glyph, _ title: Text, @ViewBuilder end: () -> some View) -> some View {
+        HStack(spacing: Theme.Space.m) {
+            GlyphIcon(glyph, size: 20).foregroundStyle(Theme.ink2).frame(width: 30)
+            title.font(.jfBody).foregroundStyle(Theme.ink).lineLimit(1)
+            Spacer(minLength: Theme.Space.s)
+            end()
+        }
+        .contentShape(.rect)
     }
 
     private var matches: [Page] {
@@ -111,36 +103,38 @@ struct PageLinkPicker: View {
     var body: some View {
         NavigationStack {
             List {
-                dateSection
-                let trimmed = query.trimmingCharacters(in: .whitespaces)
-                Section {
-                if !trimmed.isEmpty {
-                    Button {
-                        editor.insertNewPageLink(titled: trimmed, for: request)
-                        dismiss()
-                    } label: {
-                        Label {
-                            Text("New page “\(trimmed)”")
-                        } icon: {
-                            GlyphIcon(.plus, size: Theme.Icon.m)
+                Group {
+                    dateSection
+                    let trimmed = query.trimmingCharacters(in: .whitespaces)
+                    Section {
+                        ForEach(matches) { page in
+                            Button {
+                                editor.insertLink(to: page, for: request)
+                                dismiss()
+                            } label: {
+                                PageRowLabel(page: page, showsPath: true)
+                            }
+                            .foregroundStyle(Theme.ink)
                         }
+                        if !trimmed.isEmpty {
+                            Button {
+                                editor.insertNewPageLink(titled: trimmed, for: request)
+                                dismiss()
+                            } label: {
+                                row(.plus, Text("New page “\(trimmed)”")) { EmptyView() }
+                            }
+                        }
+                    } header: {
+                        if offersDates, !matches.isEmpty { ProjectsSectionLabel("Pages") }
                     }
-                    .foregroundStyle(Theme.accent)
                 }
-                ForEach(matches) { page in
-                    Button {
-                        editor.insertLink(to: page, for: request)
-                        dismiss()
-                    } label: {
-                        PageRowLabel(page: page, showsPath: true)
-                    }
-                    .foregroundStyle(Theme.ink)
-                }
-                } header: {
-                    if offersDates { Text("Pages") }
-                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
             .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Theme.page)
+            .sheet(isPresented: $isPickingDate) { DayPicker(title: Text("Pick a Date…"), day: nil) { choose($0.date()) } }
             .searchable(text: $query, prompt: offersDates ? Text("Search pages or dates") : Text("Link to a page"))
             .navigationTitle(offersDates ? "Mention" : "Link to Page")
             #if os(iOS)
@@ -162,7 +156,6 @@ struct PageLinkPicker: View {
 /// All blocks in a reorderable list: drag the handles to move them, swipe to delete.
 struct BlockOrganizer: View {
     let editor: PageEditor
-    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
@@ -176,6 +169,8 @@ struct BlockOrganizer: View {
                             .lineLimit(1)
                     }
                     .padding(.leading, CGFloat(block.indent) * 16)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
                 .onMove { editor.reorder(fromOffsets: $0, toOffset: $1) }
                 .onDelete { offsets in
@@ -184,17 +179,16 @@ struct BlockOrganizer: View {
                 }
             }
             .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Theme.page)
             #if os(iOS)
             .environment(\.editMode, .constant(.active))
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .navigationTitle("Organize Blocks")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                }
-            }
+            .sheetClose()
         }
+        .presentationDetents([.medium, .large])
     }
 
     private func glyph(for block: Block) -> Glyph {

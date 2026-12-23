@@ -13,7 +13,9 @@ final class FormLinkStore {
     private(set) var links: [UUID: FormLink] = [:]
 
     @ObservationIgnored private let container: ModelContainer
-    @ObservationIgnored private var loadedAt: Date?
+    private var loadedAt: Date?
+    /// Whether the server has said which there are.
+    var isLoaded: Bool { loadedAt != nil }
     @ObservationIgnored private var isImporting = false
 
     init(container: ModelContainer) {
@@ -82,10 +84,14 @@ final class FormLinkStore {
         let context = container.mainContext
         let repository = PageRepository(context: context)
         var taken: [UUID] = []
+        var answered: [UUID: (title: String, count: Int)] = [:]
         for response in responses {
             guard let viewID = views[response.slug], let view = repository.view(with: viewID),
                   let host = view.database?.hostPage, host.trashedAt == nil else { continue }
-            repository.importFormAnswer(response.id, answers: response.answers, view: view)
+            // One already here (it couldn't be taken off the server the last time) isn't news again.
+            if repository.importFormAnswer(response.id, answers: response.answers, view: view) != nil {
+                answered[host.uuid] = (host.displayTitle, (answered[host.uuid]?.count ?? 0) + 1)
+            }
             taken.append(response.id)
         }
         guard !taken.isEmpty else { return }
@@ -94,6 +100,7 @@ final class FormLinkStore {
         } catch {
             return
         }
+        for (page, form) in answered { Bell.shared.answered(form: page, title: form.title, count: form.count) }
         _ = try? await SharingClient.send { FormsAPI.take($0, accessToken: $1, ids: taken) }
     }
 }

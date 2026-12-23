@@ -5,13 +5,12 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-/// The person's account and settings: their name at the top, to edit in place, and who they
-/// signed in as; what they've been writing (a map of the last weeks, the streak, pages and tasks
-/// done); how sync is going; the settings, each its own screen (`Settings/`); the assistant,
-/// privacy and their data; about; and, at the foot, signing out and, quieter, deleting the
-/// account.
-/// The rows sit straight on the white page, each with an outline Apple symbol on paper
-/// (`AccountParts.swift`), like Pages and Today.
+/// The person's account and settings: who they are at the top, with their picture when Google or
+/// GitHub gave one, their name to edit in place and how their pages are syncing; what they've been
+/// writing; the settings, each its own screen (`Settings/`); and, at the foot, signing out and,
+/// quieter, deleting the account.
+/// The rows sit straight on the white page, each with an outline symbol (`AccountParts.swift`), and
+/// say more only when there is something to know: the model picked, what others can see.
 struct AccountView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("account.name") private var name = ""
@@ -19,137 +18,70 @@ struct AccountView: View {
     @State private var showsDeleteAccount = false
     @State private var notificationsAllowed: Bool?
     #if DEBUG
-    @State private var showsAIDemo = false
     @State private var debugScreen: DebugSettingsScreen?
     #endif
     /// The name as last sent to the account.
     @State private var sentName: String?
 
     private var cloud: CloudAccount { CloudAccount.shared }
+    private var sync: AccountSync? { AccountSpaces.shared.current?.sync }
+
+    /// The model Jot and the agents think with, once it's known.
+    private var model: String? {
+        AgentModelStore.shared.models.flatMap { models in models.offered.first { $0.model == models.picked }?.name }
+    }
+
+    /// How many things of theirs anyone with a link can see.
+    private var open: Int {
+        (sync?.published.slugs.count ?? 0) + (sync?.forms.links.values.filter(\.isOpen).count ?? 0)
+    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                    AccountHeader(
-                        name: $name,
-                        email: cloud.email ?? cloud.session?.displayName ?? "",
-                        provider: cloud.isSignedIn ? cloud.providerName : ""
-                    )
-                    .jfArrival(0)
+                VStack(alignment: .leading, spacing: Theme.Space.xxl) {
+                    AccountHeader(name: $name, email: cloud.email ?? "", provider: cloud.session?.provider, given: cloud.session?.displayName, sync: sync)
+                        .jfArrival(0)
 
                     AccountActivitySection()
                         .jfArrival(1)
 
-                    if let sync = AccountSpaces.shared.current?.sync {
-                        AccountGroup {
-                            SyncStatusRow(sync: sync)
-                        }
-                        .jfArrival(2)
-                    }
-
                     AccountGroup("Settings") {
-                        NavigationLink { GeneralSettings() } label: {
-                            AccountRow(title: Text("General"), subtitle: Text("Appearance and calendar"), opens: true) {
-                                AccountIcon(.settings)
-                            }
-                        }
-                        .buttonStyle(.pressableRow)
-
-                        NavigationLink { TaskSettings() } label: {
-                            AccountRow(title: Text("Tasks and Reminders"), subtitle: Text("Usual time, alarms, Calendar"), opens: true) {
-                                AccountIcon(.listTodo)
-                            }
-                        }
-                        .buttonStyle(.pressableRow)
-
-                        NavigationLink { NotificationSettings() } label: {
-                            AccountRow(
-                                title: Text("Notifications"),
-                                detail: notificationsAllowed.map { $0 ? String(localized: "On") : String(localized: "Off") },
-                                opens: true
-                            ) {
-                                AccountIcon(.bellClassic)
-                            }
-                        }
-                        .buttonStyle(.pressableRow)
-
-                        NavigationLink { SoundSettings() } label: {
-                            AccountRow(title: Text("Sounds and Vibration"), opens: true) {
-                                AccountIcon(.volume)
-                            }
-                        }
-                        .buttonStyle(.pressableRow)
+                        row("General", .settings) { GeneralSettings() }
+                        row("Tasks and Reminders", .listTodo) { TaskSettings() }
+                        row("Notifications", .bellClassic, detail: notificationsAllowed == false ? String(localized: "Off") : nil) { NotificationSettings() }
+                        row("Sounds and Vibration", .volume) { SoundSettings() }
+                        row("Agents", .users, detail: model) { AgentSettings() }
+                        row("Privacy and the Web", .lock, detail: open > 0 ? String(localized: "\(open) public") : nil) { PrivacySettings() }
+                        row("Your Data", .folder) { DataSettings() }
+                        row("About Jotfolk", .info) { AboutJotfolk() }
                     }
-                    .jfArrival(3)
+                    .jfArrival(2)
 
-                    AccountGroup("Agents and Your Data") {
-                        NavigationLink { AgentSettings() } label: {
-                            AccountRow(title: Text("Agents"), subtitle: Text("Model and usage"), opens: true) {
-                                AccountIcon(.users)
-                            }
+                    VStack(spacing: 0) {
+                        Button { isConfirmingSignOut = true } label: {
+                            AccountRow(title: Text("Sign Out")) { AccountIcon(.logOut) }
                         }
                         .buttonStyle(.pressableRow)
-
-                        NavigationLink { PrivacySettings() } label: {
-                            AccountRow(title: Text("Privacy and the Web"), subtitle: Text("AI links, published pages, forms"), opens: true) {
-                                AccountIcon(.lock)
-                            }
-                        }
-                        .buttonStyle(.pressableRow)
-
-                        NavigationLink { DataSettings() } label: {
-                            AccountRow(title: Text("Your Data"), subtitle: Text("Pages, import, trash"), opens: true) {
-                                AccountIcon(.folder)
-                            }
-                        }
-                        .buttonStyle(.pressableRow)
-                    }
-                    .jfArrival(4)
-
-                    AccountGroup {
-                        NavigationLink { AboutJotfolk() } label: {
-                            AccountRow(title: Text("About Jotfolk"), opens: true) {
-                                AccountIcon(.info)
-                            }
-                        }
-                        .buttonStyle(.pressableRow)
-                    }
-                    .jfArrival(5)
-
-                    VStack(spacing: Theme.Space.l) {
-                        AccountGroup {
-                            Button { isConfirmingSignOut = true } label: {
-                                AccountRow(title: Text("Sign Out")) {
-                                    AccountIcon(.logOut)
-                                }
-                            }
-                            .buttonStyle(.pressableRow)
-                        }
 
                         // Deleting is quiet text, away from everything else, so it isn't hit by a slip.
                         Button { showsDeleteAccount = true } label: {
                             Text("Delete Account")
                                 .font(.jfSecondary)
-                                .foregroundStyle(Theme.overdue)
+                                .foregroundStyle(Theme.graphite)
                                 .frame(maxWidth: .infinity)
                                 .frame(minHeight: Theme.Control.touch)
                                 .contentShape(.rect)
                         }
                         .buttonStyle(.pressable)
-
-                        Text(verbatim: "Jotfolk \(Self.version)")
-                            .font(.caption)
-                            .foregroundStyle(Theme.graphite.opacity(0.85))
-                            .frame(maxWidth: .infinity)
+                        .padding(.top, Theme.Space.xl)
                     }
-                    .padding(.top, Theme.Space.s)
-                    .jfArrival(6)
+                    .jfArrival(3)
                 }
                 .frame(maxWidth: 560)
                 .padding(.horizontal, Theme.Space.l)
                 .padding(.top, Theme.Space.s)
-                .padding(.bottom, Theme.Space.xxl)
+                .padding(.bottom, Theme.Space.xl)
                 .frame(maxWidth: .infinity)
             }
             .scrollIndicators(.hidden)
@@ -166,32 +98,35 @@ struct AccountView: View {
                 }
             }
             #if DEBUG
-            // Screenshots: `-aiDemo` opens Connect AI with sample links, `-settings <name>` a
-            // settings screen.
-            .sheet(isPresented: $showsAIDemo) { ConnectAISheet() }
-            .onAppear { if ConnectAISheet.isDemo { showsAIDemo = true } }
+            // Screenshots: `-settings <name>` opens a settings screen; `ai` with `-aiDemo` for sample links.
             .navigationDestination(item: $debugScreen) { screen in screen.view }
             .onAppear { debugScreen = DebugSettingsScreen.fromArguments }
             #endif
             .sheet(isPresented: $showsDeleteAccount) { DeleteAccountSheet() }
             .confirmationDialog("Sign out of Jotfolk?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
                 Button("Sign Out", role: .destructive) {
+                    // The sheet goes first; then the app gives way to the sign-in screen, alone.
                     dismiss()
-                    cloud.signOut()
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(450))
+                        cloud.signOut()
+                    }
                 }
             } message: {
                 Text("Your pages stay in your account.")
             }
             .task(id: name) {
                 // A second after the last letter typed, the name goes to the account.
-                guard let sentName else {
-                    self.sentName = name
+                guard sentName != nil else {
+                    sentName = name
                     return
                 }
                 guard name != sentName, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
-                self.sentName = name
-                await cloud.setProfileName(name)
+                sendName()
             }
+            // Closing before that second is over sends it too.
+            .onDisappear(perform: sendName)
+            .task { await AgentModelStore.shared.load() }
             .task {
                 let settings = await UNUserNotificationCenter.current().notificationSettings()
                 notificationsAllowed = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
@@ -202,6 +137,19 @@ struct AccountView: View {
         #endif
     }
 
+    private func row(_ title: LocalizedStringKey, _ glyph: Glyph, detail: String? = nil, @ViewBuilder to screen: @escaping () -> some View) -> some View {
+        NavigationLink { screen() } label: {
+            AccountRow(title: Text(title), detail: detail, opens: true) { AccountIcon(glyph) }
+        }
+        .buttonStyle(.pressableRow)
+    }
+
+    private func sendName() {
+        guard let sentName, name != sentName, let space = AccountSpaces.shared.current else { return }
+        self.sentName = name
+        Task { await space.sendName(cloud) }
+    }
+
     static var version: String {
         let info = Bundle.main.infoDictionary
         let short = info?["CFBundleShortVersionString"] as? String ?? "1.0"
@@ -210,75 +158,11 @@ struct AccountView: View {
     }
 }
 
-/// How the account's sync is going. Tapping it syncs now.
-private struct SyncStatusRow: View {
-    let sync: AccountSync
-    @State private var syncedCount = 0
-
-    var body: some View {
-        Button { sync.syncNow() } label: {
-            // "Synced 2 minutes ago" keeps up while the sheet is open.
-            TimelineView(.periodic(from: .now, by: 30)) { _ in
-                AccountRow(title: Text("Sync"), subtitle: Text(detail)) {
-                    AccountIcon {
-                        SyncMark(isWorking: sync.isWorking, done: syncedCount, size: GlyphStroke.controlSize)
-                    }
-                }
-            }
-        }
-        .buttonStyle(.pressableRow)
-        // Each sync that ends well draws the check again.
-        .onChange(of: sync.isWorking) { _, working in
-            if !working, sync.status == .idle { syncedCount += 1 }
-        }
-    }
-
-    private var detail: String {
-        switch sync.status {
-        case .idle:
-            if let last = sync.lastSynced {
-                String(localized: "Synced \(last.formatted(.relative(presentation: .named)))")
-            } else {
-                String(localized: "Getting ready to sync…")
-            }
-        case .syncing: String(localized: "Syncing…")
-        case .offline: String(localized: "Offline")
-        case .failed(let message): String(localized: "Couldn't sync: \(message)")
-        }
-    }
-}
-
-/// The person's initials in a soft circle, or an outline person when there is no name yet.
-struct AccountAvatar: View {
-    let name: String
-    var size: CGFloat = 32
-
-    private var initials: String {
-        name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
-    }
-
-    var body: some View {
-        ZStack {
-            Circle().fill(Theme.accent.opacity(0.16))
-            if initials.isEmpty {
-                Image(systemName: "person")
-                    .font(.system(size: size * 0.42, weight: .regular))
-                    .foregroundStyle(Theme.accent)
-            } else {
-                Text(initials)
-                    .font(.system(size: size * 0.38, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Theme.accent)
-            }
-        }
-        .frame(width: size, height: size)
-    }
-}
-
 #if DEBUG
 /// `-settings general|tasks|notifications|sounds|privacy|data|about`: opens that settings screen
 /// on top of Account, for screenshots (with `-homeSheet account`).
 enum DebugSettingsScreen: String, Hashable, Identifiable {
-    case agents, general, tasks, notifications, sounds, privacy, data, about
+    case agents, general, tasks, notifications, sounds, privacy, data, about, ai
     var id: String { rawValue }
 
     static var fromArguments: DebugSettingsScreen? {
@@ -297,6 +181,7 @@ enum DebugSettingsScreen: String, Hashable, Identifiable {
         case .data: DataSettings()
         case .about: AboutJotfolk()
         case .agents: AgentSettings()
+        case .ai: ConnectAIScreen()
         }
     }
 }
