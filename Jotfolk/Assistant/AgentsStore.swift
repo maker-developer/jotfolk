@@ -263,17 +263,33 @@ final class AgentsStore {
         queued[agent] = queued[agent].map { $0.isEmpty ? words : words.isEmpty ? $0 : $0 + "\n" + words } ?? words
         queuedFiles[agent, default: []] += files
         if let call { queuedCall[agent] = call }
+        keepQueue()
     }
 
     /// Takes them back, to change or forget.
     func unqueue(_ agent: UUID) -> (words: String, files: [JotDocument], call: String?)? {
         guard let words = queued.removeValue(forKey: agent) else { return nil }
+        defer { keepQueue() }
         return (words, queuedFiles.removeValue(forKey: agent) ?? [], queuedCall.removeValue(forKey: agent))
+    }
+
+    /// The words are kept on the device too: closing the app doesn't lose them.
+    private static var queueKey: String { "agents.queue." + (CloudAccount.shared.session?.userID ?? "") }
+    private func keepQueue() {
+        let words = Dictionary(uniqueKeysWithValues: queued.filter { !$0.value.isEmpty }.map { ($0.key.uuidString, $0.value) })
+        if words.isEmpty { UserDefaults.standard.removeObject(forKey: Self.queueKey) } else { UserDefaults.standard.set(words, forKey: Self.queueKey) }
+    }
+    /// Brings back what was waiting when the app closed.
+    func recallQueue(of agent: UUID) {
+        guard queued[agent] == nil, !telling.contains(agent), let words = (UserDefaults.standard.dictionary(forKey: Self.queueKey) as? [String: String])?[agent.uuidString] else { return }
+        queued[agent] = words
     }
 
     /// Its turn: what was waiting starts its next run. If it can't, it goes on waiting.
     func sendQueued(_ agent: Agent) async throws {
         guard let next = unqueue(agent.id) else { return }
+        telling.insert(agent.id)
+        defer { telling.remove(agent.id) }
         do {
             let run = try await start(agent, request: next.words, attaching: next.files, call: next.call)
             if let stage { lead(agent, run: run, on: stage) }
@@ -293,8 +309,8 @@ final class AgentsStore {
     func isBusy(_ agent: UUID) -> Bool {
         if telling.contains(agent) { return true }
         guard let run = latest[agent] else { return false }
-        // Stopped to read what they've said, which goes next.
-        if run.status.isOver { return run.status == .stopped && queued[agent] != nil }
+        // What they said meanwhile goes next.
+        if run.status.isOver { return run.status != .failed && queued[agent] != nil }
         return !asksPerson(run)
     }
 
@@ -312,8 +328,8 @@ final class AgentsStore {
         return step.detail
     }
 
-    /// Words for it, wherever it is: an answer if it had asked, a new job if it was free; at work, it
-    /// leaves what it's on where it is and reads them, knowing what it had done.
+    /// Words for it, wherever it is: an answer if it had asked, a new job if it was free; at work, they
+    /// wait their turn and it goes on with what it's on, unless they ask it to leave it.
     func tell(_ agent: Agent, _ words: String, said: String? = nil, on stage: AgentStage) {
         self.stage = stage
         lastAsked[agent.id] = words
@@ -328,10 +344,11 @@ final class AgentsStore {
                         try await answer(run.id, words)
                         return lead(agent, run: run.id, on: stage)
                     }
-                    queue(words, call: said, for: agent.id)
-                    try await stop(run.id)
-                    // Whoever follows it sends them when it has stopped; with nobody, they go from here.
-                    if leading[run.id] == nil { try await sendQueued(agent) }
+                    let stops = SpokenAnswer.stop(words)
+                    if stops != .only { queue(words, call: said, for: agent.id) }
+                    // Whoever follows it sends them when it ends.
+                    lead(agent, run: run.id, on: stage)
+                    if stops != nil { try await stop(run.id) }
                     return
                 }
                 let run = try await start(agent, request: words, call: said)

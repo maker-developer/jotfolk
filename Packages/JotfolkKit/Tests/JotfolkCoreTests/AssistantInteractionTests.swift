@@ -248,4 +248,10 @@ struct TokenUsageTests {
         for words in ["¿Cuelgo?", "Cuelgo el cuadro en tu lista.", "Voy con ello."] { #expect(!SpokenAnswer.hangsUp(words), "\(words)") }
         #expect(SpokenAnswer.isGoodbye("Chao, gracias") && !SpokenAnswer.isGoodbye("Espera, apunta leche") && !SpokenAnswer.isGoodbye(""))
     }
+
+    @Test func onlyWordsThatAskForItStopTheWork() {
+        for words in ["Para", "Detente ya, por favor", "para eso", "No sigas", "Cancela lo que estás haciendo", "Stop it please"] { #expect(SpokenAnswer.stop(words) == .only, "\(words)") }
+        for words in ["Para, mejor hazlo en azul", "No, para y busca otro hotel", "Olvídalo, haz la lista", "Cancela eso, y dime la hora"] { #expect(SpokenAnswer.stop(words) == .forThis, "\(words)") }
+        for words in ["", "Para mañana compra pan", "para el informe usa azul", "Cancela la cita del martes", "Ponle un título mejor", "Y luego añade una foto", "Vale, gracias", "Deja la ropa en la lavandería"] { #expect(SpokenAnswer.stop(words) == nil, "\(words)") }
+    }
 }

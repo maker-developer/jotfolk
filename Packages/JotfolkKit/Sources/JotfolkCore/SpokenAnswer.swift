@@ -70,6 +70,21 @@ public enum SpokenAnswer: Equatable, Sendable {
                                                "puedes", "podemos", "quiero", "que", "por", "favor", "porfa", "gracias", "muchas", "jot", "adios", "chao", "hasta", "luego", "nada", "mas",
                                                "hang", "up", "you", "can", "please", "now", "the", "call", "phone", "yes", "thanks", "thank", "bye", "goodbye", "so", "much", "that", "s", "all"]
 
+    /// Whether words for someone at work ask them to leave it: only that, or leave it for something else.
+    /// Anything else waits its turn. “Para mañana, compra pan” and “cancela la cita del martes” are new work.
+    public enum Stop: Equatable, Sendable { case only, forThis }
+
+    public static func stop(_ text: String) -> Stop? {
+        let said = plain(text)
+        if !said.isEmpty, said.count <= 8, said.contains(where: halting.contains) || text.lowercased().contains("no sigas"), said.allSatisfy({ halting.contains($0) || around.contains($0) }) { return .only }
+        let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).trimmingCharacters(in: .whitespacesAndNewlines)
+        let way = "^((vale|ok|no|oye|espera|bueno|hey)[ ,.]+)*(para ya|para|parate|detente|cancela eso|cancela|cancelalo|olvidalo|olvida eso|deja eso|dejalo|no sigas|stop|cancel that|cancel)[ ]*([,.;:!…]+|y |and )"
+        return folded.range(of: way, options: .regularExpression) != nil ? .forThis : nil
+    }
+
+    private static let halting: Set<String> = ["para", "parate", "paralo", "detente", "detenlo", "cancela", "cancelalo", "dejalo", "olvidalo", "stop", "cancel", "basta", "alto", "sigas"]
+    private static let around: Set<String> = ["ya", "eso", "esto", "ahi", "por", "favor", "no", "lo", "que", "estas", "haciendo", "ok", "vale", "de", "hacer", "un", "momento", "todo", "trabajar", "el", "trabajo", "oye", "deja", "it", "please", "working", "that", "now"]
+
     /// What one says back when it's about throwing something away.
     public static let throwing: Set<String> = ["papelera", "elimina", "eliminar", "elimines", "eliminen", "borra", "borrar", "borres", "bota", "botala", "botalo", "tira", "tirala", "tiralo", "trash", "delete", "remove"]
 

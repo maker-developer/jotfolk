@@ -53,8 +53,9 @@ struct AgentDetailView: View {
 
     private var agent: Agent? { store.agents.first { $0.id == id } }
     private var latest: AgentRun? { runs.last }
-    private var isWorking: Bool { latest?.status.isActive == true }
-    private var isWaiting: Bool { latest?.status == .waiting }
+    /// What it does in the app is work too: only a question of its own is waiting for the person.
+    private var isWorking: Bool { latest.map { $0.status.isActive || ($0.status == .waiting && !store.asksPerson($0)) } ?? false }
+    private var isWaiting: Bool { latest.map(store.asksPerson) ?? false }
     private var latestBeat: Int? { latest.flatMap { store.beats[$0.id] } }
     private var isUndoing: Binding<Bool> { Binding(get: { undoing != nil }, set: { if !$0 { undoing = nil } }) }
     private var hasFailed: Binding<Bool> { Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }) }
@@ -273,7 +274,7 @@ struct AgentDetailView: View {
                             draft = draft.isEmpty ? queued.words : queued.words + "\n" + draft
                             tray.restore(queued.files)
                             isFocused = true
-                        }, onRemove: { _ = store.unqueue(agent.id) }, onSend: { sendQueuedNow(agent) })
+                        }, onRemove: { _ = store.unqueue(agent.id) }, onSend: isWorking || isWaiting ? nil : { sendQueuedNow(agent) })
                             .transition(.asymmetric(insertion: AnyTransition.opacity.combined(with: .offset(y: 30)).combined(with: .scale(scale: 0.92, anchor: .bottomTrailing)).jfMotion(), removal: .identity))
                     }
                     Color.clear.frame(height: 1).id("end")
@@ -512,8 +513,11 @@ struct AgentDetailView: View {
         draft = ""
         isFocused = false
         if isWorking {
-            store.queue(words, attaching: files, for: agent.id)
+            // It goes on with what it's on, and reads this after; only words that ask for it stop it.
+            let stops = SpokenAnswer.stop(words)
+            if stops != .only || !files.isEmpty { store.queue(words, attaching: files, for: agent.id) }
             tray.clear()
+            if stops != nil { perform { await store.stopWork(of: agent.id); await refresh() } }
             return
         }
         if isAnswer, let latest {
@@ -535,10 +539,10 @@ struct AgentDetailView: View {
         }
     }
 
-    /// Without waiting: what it's on stops, and it goes on with what was waiting.
+    /// What was waiting and couldn't go by itself.
     private func sendQueuedNow(_ agent: Agent) {
         perform {
-            if isWorking, let latest { try await store.stop(latest.id) } else { try await store.sendQueued(agent) }
+            if !isWorking { try await store.sendQueued(agent) }
             await refresh()
         }
     }
@@ -563,6 +567,9 @@ struct AgentDetailView: View {
         let fresh = Array(found.reversed())
         // A run that was working a moment ago and is over now: its reply writes itself in.
         let ended = fresh.filter { run in run.status.isOver && before[run.id].map { $0.isActive || $0 == .waiting } == true }
+        // Found waiting, with nobody here who followed it: for the person, or for the app?
+        if let last = fresh.last, last.status == .waiting { _ = await store.reallyAsks(last) }
+        store.recallQueue(of: agent.id)
         withAnimation(Theme.Motion.standard) { runs = fresh }
         for run in runs.suffix(3) where steps[run.id] == nil || run.status.isActive || run.status == .waiting || ended.contains(where: { $0.id == run.id }) {
             await loadSteps(run.id)

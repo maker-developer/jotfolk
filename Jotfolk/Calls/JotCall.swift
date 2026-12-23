@@ -76,6 +76,8 @@ final class JotCall {
     @ObservationIgnored private var crossed = 0
     @ObservationIgnored private var handedOn: [String: Int] = [:]
     @ObservationIgnored private var work: Task<Void, Never>?
+    /// What they've asked for while it was on something else, in order: each is done and told in its turn.
+    @ObservationIgnored private var toDo: [String] = []
     @ObservationIgnored private var context: ModelContext?
     /// Jot's voice is thrown away from when they talk over it until it answers again.
     @ObservationIgnored private var isHushed = false
@@ -143,6 +145,7 @@ final class JotCall {
         next = nil
         crossed = 0
         handedOn = [:]
+        toDo = []
         door = .one
         outbox = []
         lastWord = nil
@@ -387,6 +390,11 @@ final class JotCall {
         let said = lines.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         if let began, !said.isEmpty {
             lastEnds[who] = (.now, said)
+            // What was still to do is done after hanging up, in its thread.
+            if let partner, let context {
+                if !toDo.isEmpty { partner.ask(toDo.joined(separator: "\n"), said: "", context: context) }
+            }
+            toDo = []
             partner?.keep(CallNote(seconds: max(Int(Date.now.timeIntervalSince(began)), 1), lines: said))
         }
         voice = 0
@@ -731,18 +739,39 @@ final class JotCall {
             if isWorking, partner.isWorking, words.split(separator: " ").count <= 3, SpokenAnswer.read(words) == .yes {
                 return say(Word(delegation: delegation, text: "It's still on what they'd already asked, and will tell when it's done. Say in two or three words that you're on it."))
             }
+            // At work on something they've asked here, this comes after, and both are told. It only leaves
+            // what it's on when that's what they want.
+            if isWorking, partner.isWorking || consent != nil {
+                guard let stops = SpokenAnswer.stop(words) else {
+                    toDo.append(words)
+                    return say(Word(delegation: delegation, text: "It's noted, and it'll be done as soon as what's under way is finished: nothing has been stopped. Say so in a few words, and don't say it's done."))
+                }
+                if stops == .only {
+                    partner.stop()
+                    work?.cancel()
+                    isWorking = false
+                    say(Word(delegation: delegation, text: "What was under way has been stopped. Say so in a few words."))
+                    return goOn(partner, context)
+                }
+            }
             follow(words, delegation, partner, context)
         }
     }
 
-    private func follow(_ words: String, _ delegation: String, _ partner: Partner, _ context: ModelContext) {
+    /// The next of what they asked for meanwhile.
+    private func goOn(_ partner: Partner, _ context: ModelContext) {
+        guard phase == .live, !toDo.isEmpty else { return }
+        follow(toDo.removeFirst(), nil, partner, context)
+    }
+
+    private func follow(_ words: String, _ delegation: String?, _ partner: Partner, _ context: ModelContext) {
         let app = partner.app
         isWorking = true
         work?.cancel()
         work = Task {
             partner.ask(words, said: lines.suffix(8).dropLast().map { ($0.isPerson ? "They: " : "You: ") + $0.text }.joined(separator: "\n"), context: context)
             // The first word goes as the result of what was handed over; the ones after, as something to tell.
-            var isTold = false
+            var isTold = delegation == nil
             var asked: AssistantRequest?
             // Until it's done, or it needs the person.
             while !Task.isCancelled {
@@ -780,6 +809,7 @@ final class JotCall {
             let answer = partner.answer
             let told = answer.isEmpty ? "It's done." : String(answer.prefix(2_600))
             say(isTold ? Word(text: "What they were waiting for has ended. Tell them now how it went, briefly: \(told)") : Word(delegation: delegation, text: told))
+            goOn(partner, context)
         }
     }
 

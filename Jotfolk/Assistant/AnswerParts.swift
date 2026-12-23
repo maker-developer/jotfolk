@@ -399,11 +399,12 @@ struct QueuedBubble: View {
     var isNext = true
     let onEdit: () -> Void
     let onRemove: () -> Void
-    let onSend: () -> Void
+    /// To read it before it finishes; `nil` when that would cut what it's on.
+    let onSend: (() -> Void)?
 
     @ViewBuilder
     private var menu: some View {
-        if !isGoing { Button(action: onSend) { Label("Send Now", glyph: .arrowUp) } }
+        if !isGoing, let onSend { Button(action: onSend) { Label("Send Now", glyph: .arrowUp) } }
         Button(action: onEdit) { Label("Edit", glyph: .pencil) }
         Button(role: .destructive, action: onRemove) { Label("Delete", glyph: .trash) }
     }
@@ -436,7 +437,7 @@ struct QueuedBubble: View {
                         .foregroundStyle(Theme.graphite)
                         .contentTransition(.opacity)
                         .frame(minHeight: 32)
-                    if !isGoing {
+                    if !isGoing, let onSend {
                         Button(action: onSend) {
                             Text("Send Now")
                                 .fontWeight(.medium)

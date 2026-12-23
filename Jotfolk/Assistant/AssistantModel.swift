@@ -527,14 +527,10 @@ final class AssistantModel {
     /// What was said on their last calls, for the next thing they write.
     @ObservationIgnored private var saidOnCalls: String?
 
-    /// Asks for something said on a call. At work already, it's read at the next pause.
+    /// Asks for something said on a call. At work already, it waits its turn.
     func ask(_ text: String, onCall: Bool, openPageID: UUID?, context: ModelContext) {
         guard isThinking else { return send(text, openPageID: openPageID, aside: onCall ? Self.spoken : nil, context: context) }
-        queue(text, openPageID: openPageID)
-        if let last = queued.indices.last {
-            queued[last].isSpoken = onCall
-            sendQueuedNow(queued[last].id, context: context)
-        }
+        queue(text, openPageID: openPageID, isSpoken: onCall)
     }
 
     /// It's making something, or it's on the web: worth looking at.
@@ -555,13 +551,17 @@ final class AssistantModel {
 
     private static let queueKey = "jot.queue"
 
-    /// Keeps a message for when it finishes.
-    func queue(_ text: String, attaching documents: [JotDocument] = [], openPageID: UUID?) {
+    /// Keeps a message for when it finishes. Only words that ask for it stop what it's on.
+    func queue(_ text: String, attaching documents: [JotDocument] = [], openPageID: UUID?, isSpoken: Bool = false) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty || !documents.isEmpty else { return }
-        queued.append(Queued(text: text, documents: documents, openPageID: openPageID))
+        let stops = isThinking ? SpokenAnswer.stop(text) : nil
+        if stops == .only, documents.isEmpty { return stop() }
+        // Said to change what it's on, it goes before what was waiting.
+        queued.insert(Queued(text: text, documents: documents, openPageID: openPageID, isSpoken: isSpoken), at: stops == nil ? queued.count : 0)
         holdsQueue = false
         keepQueue()
+        if stops != nil { stop() }
     }
 
     /// Takes one back, to change or forget.
@@ -579,7 +579,7 @@ final class AssistantModel {
     }
 
     /// Without waiting: it reads this one at its next pause, between one thing and the next, so
-    /// nothing done is lost. If no pause comes soon, what it's on is dropped.
+    /// nothing done is lost: then it goes on with what it was on.
     func sendQueuedNow(_ id: UUID, context: ModelContext) {
         guard let index = queued.firstIndex(where: { $0.id == id }) else { return }
         queued.insert(queued.remove(at: index), at: 0)
@@ -588,14 +588,6 @@ final class AssistantModel {
         guard isThinking else { return sendQueued(context: context) }
         guard !isMakingWay else { return }
         isMakingWay = true
-        let answer = answerID
-        Task {
-            try? await Task.sleep(for: .seconds(4))
-            // About to end what it's saying: that's worth a little more.
-            if messages.last?.steps.last?.activity == .writing { try? await Task.sleep(for: .seconds(6)) }
-            guard answerID == answer, isThinking, isMakingWay else { return }
-            stop()
-        }
     }
 
     private func sendQueued(context: ModelContext) {
