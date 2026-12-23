@@ -702,6 +702,9 @@ struct DocxReadingTests {
             #expect(inline == ["Sea \(plain)."])
         }
         #expect(try read(T.file("<w:p><m:oMath>\(r("a"))</m:oMath><w:r><w:tab/><w:t>(2.1)</w:t></w:r></w:p>")).parts == [.equation("a \\qquad (2.1)", nil)])
+        // With its number in a table around both, and one among other cells.
+        let framed = try read(T.file("<w:tbl><w:tr><w:tc><w:p/></w:tc><w:tc><w:p><m:oMathPara><m:oMath>\(r("π"))</m:oMath></m:oMathPara></w:p></w:tc><w:tc>\(T.p("(3)"))</w:tc></w:tr></w:tbl><w:tbl><w:tr><w:tc>\(T.p("Área"))</w:tc><w:tc><w:p><m:oMath>\(r("π"))<m:sSup>\(e(r("r")))\(e(r("2"), "sup"))</m:sSup></m:oMath></w:p></w:tc></w:tr></w:tbl>"))
+        #expect(framed.parts == [.equation("\\pi \\qquad (3)", nil), .table(TableContent(rows: [["Área", "πr²"]], hasHeaderRow: false))])
     }
 
     // MARK: Notes, headers and sheets

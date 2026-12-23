@@ -81,6 +81,9 @@ final class DocxReader {
     private var isInEdge = false
     private var isInNote = false
     private var nested = 0
+    /// In a cell there are only words, formulas too; these are the ones found there, in LaTeX.
+    private var isInCell = false
+    private var framed: [(latex: String, plain: String)] = []
     private var bytesLeft = 400_000_000
     private var known: [String: PaperPicture] = [:]
 
@@ -269,8 +272,8 @@ final class DocxReader {
             default: hasMore = true
             }
         }
-        let isTag = texts.count <= 8 && texts.contains(where: \.isNumber) && texts.first == "(" && texts.last == ")"
-        if hasMath, !hasMore, texts.isEmpty || isTag || texts == "." || texts == "," {
+        let isTag = Self.isTag(texts)
+        if hasMath, !hasMore, !isInCell, texts.isEmpty || isTag || texts == "." || texts == "," {
             for piece in pieces { if case .math(let node, _) = piece { formulas(node).forEach { add(.equation(isTag ? $0 + " \\qquad " + texts : $0, nil)) } } }
             return
         }
@@ -301,7 +304,11 @@ final class DocxReader {
                 picture.align = draft.look.align ?? .left
                 add(.equation(formula, picture))
             case .math(let node, let isAlone):
-                if isAlone { later += formulas(node).map { .equation($0, nil) } } else { words.append((DocxMath.plain(node), DocxRun())); isBlank = false; isEnded = false }
+                if isAlone, !isInCell { later += formulas(node).map { .equation($0, nil) }; continue }
+                let plain = DocxMath.plain(node)
+                if isInCell { formulas(node).forEach { framed.append(($0, plain)) } }
+                words.append((plain, DocxRun()))
+                isBlank = false; isEnded = false
             case .picture(let picture, let width, let height):
                 // In the middle of a sentence it waits for its end; on a line of its own, it's its turn.
                 if isBlank { words = [] } else if isEnded { flush() } else { later.append(.picture(picture, width: width, height: height)); continue }
@@ -321,6 +328,9 @@ final class DocxReader {
             put(.rule)
         }
     }
+
+    /// The number of a formula: "(2.1)".
+    private static func isTag(_ text: String) -> Bool { text.count <= 8 && text.contains(where: \.isNumber) && text.first == "(" && text.last == ")" }
 
     private func align(_ item: Item, _ align: PaperAlign?) -> Item {
         guard case .picture(var picture, let width, let height) = item, let align, picture.align == .left else { return item }
@@ -688,7 +698,9 @@ final class DocxReader {
     private func table(_ node: Node, _ depth: Int) {
         guard depth < Self.most.depth else { return }
         var rows: [[String]] = [], isBold: [[Bool?]] = [], later: [Item] = [], isHeader = false, cells = 0
-        var only: [Item] = [], onlyNodes: [Node] = [], onlyFill: UInt32?
+        var only: [Item] = [], onlyFill: UInt32?
+        let outside = (isInCell, framed)
+        isInCell = true; framed = []
 
         func each(_ nodes: [Node], _ name: String, _ level: Int = 0, _ body: (Node) -> Void) {
             guard level < 16 else { return }
@@ -711,13 +723,20 @@ final class DocxReader {
                 line.append(said.text)
                 bold.append(said.isBold)
                 blank(span - 1)
-                if cells == 1 { only = found; onlyNodes = cell.children; onlyFill = facts?.child("shd").map(DocxRun.shade) }
+                if cells == 1 { only = found; onlyFill = facts?.child("shd").map(DocxRun.shade) }
             }
             if row.child("trPr", "tblHeader")?.wIsOn == true, rows.isEmpty { isHeader = true }
             if !line.isEmpty { rows.append(line); isBold.append(bold) }
         }
+        let formulas = framed
+        (isInCell, framed) = outside
         guard !rows.isEmpty else { return }
-        if cells == 1, !isOurs { return box(only, onlyNodes, onlyFill, depth) }
+        // Many put a formula and its number in a table without lines, to have each in its place.
+        if !isOurs, !isInCell, rows.count == 1, formulas.count == 1, later.isEmpty {
+            let texts = rows[0].filter { !$0.isEmpty && $0 != formulas[0].plain }
+            if texts.isEmpty || texts.count == 1 && Self.isTag(texts[0]) { return put(.equation(formulas[0].latex + (texts.isEmpty ? "" : " \\qquad " + texts[0]), nil)) }
+        }
+        if cells == 1, !isOurs { return box(only, onlyFill) }
 
         let facts = node.child("tblPr"), look = facts?.child("tblLook"), style = facts?.child("tblStyle")?.w()
         let bits = look?.w().flatMap { Int($0, radix: 16) } ?? 0
@@ -771,7 +790,7 @@ final class DocxReader {
 
     /// A table with only one cell is a box around something: a callout or, if it holds more than
     /// words, only what it holds.
-    private func box(_ items: [Item], _ nodes: [Node], _ fill: UInt32?, _ depth: Int) {
+    private func box(_ items: [Item], _ fill: UInt32?) {
         var drafts: [Draft] = [], isMore = false
         for item in items { if case .draft(let draft) = item { drafts.append(draft) } else { isMore = true } }
         if isMore || drafts.count > 14 || drafts.reduce(0, { $0 + $1.text.utf16.count }) > 1_500 { return items.forEach(put) }
