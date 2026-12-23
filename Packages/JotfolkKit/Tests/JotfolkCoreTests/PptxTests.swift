@@ -431,6 +431,17 @@ struct PptxStructureTests {
         #expect(other.contains("<a:off x=\"127000\" y=\"254000\"/><a:ext cx=\"3810000\" cy=\"508000\"/>") && other.contains("sz=\"2000\"") && other.components(separatedBy: "<p:spPr/>").count == 2)
     }
 
+    @Test func whatDoesNotFitGoesSmallerFromTheStart() throws {
+        var page = PptxTests.filled(.content)
+        #expect(try part(Presentation(pages: [page]), "ppt/slides/slide1.xml").components(separatedBy: "<a:normAutofit/>").count == 3)
+        page.slide.items[1].paragraphs = (0..<14).map { SlideParagraph("La idea número \($0), que se explica con bastantes más palabras de las que caben en una línea", marker: .bullet) }
+        let deck = Presentation(pages: [page]), xml = try part(deck, "ppt/slides/slide1.xml")
+        let scale = try #require(xml.split(separator: "fontScale=\"").last.flatMap { Int($0.prefix { $0.isNumber }) })
+        #expect((50_000..<80_000).contains(scale), "\(scale)")
+        // Here it's worked out again: it comes back at its own size.
+        #expect(try Presentation(pptx: deck.pptx(), inflate: PptxTests.inflate).pages[0].slide.items[1].size == nil)
+    }
+
     @Test func stepsAreClicksInOrder() throws {
         let xml = try part(PptxTests.ways(DeckSetup()), "ppt/slides/slide8.xml")
         #expect(xml.components(separatedBy: "nodeType=\"clickEffect\"").count == 6 && xml.contains("<p:bldP spid=\"3\" grpId=\"0\" build=\"p\" bldLvl=\"3\"/>") && xml.contains("<p:pRg st=\"3\" end=\"3\"/>"))

@@ -42,9 +42,13 @@ struct PptxWords {
 
     // MARK: Boxes
 
-    static func box(_ anchor: SlideAnchor, shrinks: Bool = true, edges: (x: Double, y: Double)? = nil) -> String {
-        "<a:bodyPr vert=\"horz\" wrap=\"square\"\(insets(edges ?? (0, 0))) rtlCol=\"0\" anchor=\"\(name(anchor))\">\(shrinks ? "<a:normAutofit/>" : "<a:noAutofit/>")</a:bodyPr>"
+    static func box(_ anchor: SlideAnchor, shrinks: Bool = true, edges: (x: Double, y: Double)? = nil, fit: Double = 1) -> String {
+        "<a:bodyPr vert=\"horz\" wrap=\"square\"\(insets(edges ?? (0, 0))) rtlCol=\"0\" anchor=\"\(name(anchor))\">\(shrinks ? autofit(fit) : "<a:noAutofit/>")</a:bodyPr>"
     }
+
+    /// Words that don't fit are made smaller, here as in the app. PowerPoint only works out how much
+    /// when they're next written in: until then, it takes what the file says.
+    private static func autofit(_ fit: Double) -> String { fit >= 1 ? "<a:normAutofit/>" : "<a:normAutofit fontScale=\"\(Int((fit * 100_000).rounded()))\"/>" }
 
     private static func insets(_ edges: (x: Double, y: Double)) -> String {
         let x = Pptx.emu(edges.x), y = Pptx.emu(edges.y)
@@ -112,15 +116,15 @@ struct PptxWords {
     /// The words of an item. `isPlaced`: its layout says how they look, and this only what changes.
     func body(_ item: SlideItem, in layout: SlideLayout, isPlaced: Bool) -> String {
         var style = setup.style(of: item, in: layout)
-        let edges = Self.edges(item, setup.frame(of: item, in: layout))
+        let rect = setup.frame(of: item, in: layout), edges = Self.edges(item, rect), fit = PptxFit.scale(item, style, in: rect, edges)
         // In a shape the color comes from what's under the words, and that's on this very slide.
         if item.kind == .shape, item.paint == nil, let fill = item.fill { style.paint = .hex(SlideInk.over(fill.value(palette))) }
         // Its place gives it its layout's color, which on this slide can be another.
         var item = item
         if isPlaced, item.paint == nil, case .theme(let slot) = style.paint, setup.palette(layout)[slot] != palette[slot] { item.paint = style.paint }
-        var box = Self.box(style.anchor, edges: edges), levels = "<a:lstStyle/>"
+        var box = Self.box(style.anchor, edges: edges, fit: fit), levels = "<a:lstStyle/>"
         if isPlaced {
-            box = "<a:bodyPr\(edges.map(Self.insets) ?? "")\(item.anchor.map { " anchor=\"\(Self.name($0))\"" } ?? "")><a:normAutofit/></a:bodyPr>"
+            box = "<a:bodyPr\(edges.map(Self.insets) ?? "")\(item.anchor.map { " anchor=\"\(Self.name($0))\"" } ?? "")>\(Self.autofit(fit))</a:bodyPr>"
             if item.size != nil || item.face != nil || item.isBold != nil || item.paint != nil || item.align != nil {
                 let isList = SlideItem.marker(item.role) == .bullet, unit = style.size * Pptx.step
                 levels = "<a:lstStyle>" + (0..<(isList ? 5 : 1)).map { depth in
@@ -193,5 +197,70 @@ struct PptxWords {
         return text.split(separator: "\n", omittingEmptySubsequences: false).map { line in
             "<a:p><a:pPr algn=\"\(Self.name(style.align))\"/>" + (line.isEmpty ? "<a:endParaRPr\(look)>\(inside)</a:endParaRPr></a:p>" : "<a:r><a:rPr\(look)>\(inside)</a:rPr><a:t>\(OfficeXML.escaped(String(line)))</a:t></a:r></a:p>")
         }.joined()
+    }
+}
+
+// MARK: - Fitting
+
+/// About how much room words take, without their face at hand: enough to share a table's width out,
+/// and to tell what's written in a box from what doesn't fit in it.
+enum PptxFit {
+    static func width(_ text: Substring, _ size: Double, isBold: Bool) -> Double {
+        func ems(_ letter: UnicodeScalar) -> Double {
+            switch letter {
+            case "i", "j", "l", "t", "f", "r", "I", ".", ",", ":", ";", "'", "|", "!", "(", ")", "-", " ": 0.3
+            case "m", "w", "M", "W", "%", "@", "—": 0.86
+            case "A"..."Z": 0.67
+            case _ where letter.value > 0x2E80: 1
+            default: 0.54
+            }
+        }
+        return text.unicodeScalars.reduce(0) { $0 + ems($1) } * size * (isBold ? 1.05 : 1)
+    }
+
+    /// How tall a line of a face is, in times its size.
+    static func height(_ face: PaperFace) -> Double { face == .avenir ? 1.36 : 1.18 }
+
+    /// How many lines a text takes in a width, broken between words.
+    static func lines(_ text: String, _ size: Double, isBold: Bool, in room: Double) -> Double {
+        text.split(separator: "\n", omittingEmptySubsequences: false).reduce(0) { sum, line in
+            var count = 1.0, at = 0.0
+            for word in line.split(separator: " ", omittingEmptySubsequences: false) {
+                let wide = width(word, size, isBold: isBold)
+                if at > 0, at + wide > room { count += 1; at = 0 }
+                // One that's longer than the line goes on in the next.
+                count += (max(0, wide - 1) / room).rounded(.down)
+                at += wide + 0.3 * size
+            }
+            return sum + count
+        }
+    }
+
+    /// What an item's words have to be made smaller by to be all inside: 1 while they fit, a half at the least.
+    static func scale(_ item: SlideItem, _ style: SlideTextStyle, in rect: BoardRect, _ edges: (x: Double, y: Double)?) -> Double {
+        guard !item.isEmpty || item.kind == .shape, !item.text.isEmpty, rect.width > 1, rect.height > 1 else { return 1 }
+        // What's left inside a shape that isn't square, in times its box.
+        let inside = switch item.kind == .shape ? item.shape : .rectangle {
+        case .rectangle, .pill: 1.0
+        case .ellipse: 0.707
+        case .diamond, .triangle: 0.5
+        case .star: 0.4
+        }
+        let wide = max(style.size, rect.width * inside - (edges?.x ?? 0) * 2), tall = rect.height * inside - (edges?.y ?? 0) * 2
+        func fits(_ scale: Double) -> Bool {
+            var all = 0.0, last = 0.0
+            for paragraph in item.paragraphs {
+                // The biggest of its runs says how tall its lines are, and most of the time how wide.
+                let own = paragraph.rich.runs.compactMap(\.marks.size).max() ?? 0, size = max(style.size * Pptx.shrink(paragraph.level), own) * scale
+                let indent = style.size * scale * Pptx.step * Double(paragraph.level + (paragraph.marker == .none ? 0 : 1)), room = max(size, wide - indent)
+                // A long word isn't cut in two.
+                if paragraph.text.split(whereSeparator: \.isWhitespace).contains(where: { (8..<40).contains($0.count) && width($0, size, isBold: style.isBold) > room * 1.04 }) { return false }
+                last = style.after * scale * (paragraph.level == 0 ? 1 : 0.7)
+                all += lines(paragraph.text, size, isBold: style.isBold, in: room) * size * height(style.face) * style.line + last
+            }
+            // A little over isn't seen, and this isn't that exact.
+            return all - last <= tall * 1.04 + style.size * 0.12
+        }
+        return stride(from: 1.0, to: 0.5, by: -0.025).first(where: fits) ?? 0.5
     }
 }

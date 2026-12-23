@@ -66,7 +66,7 @@ extension PptxWriter {
             return Self.paint("<a:srgbClr val=\"\(OfficeXML.hex(background.value(setup.palette(layout))))\"/>")
         } ?? ""
         // On a background of its own, the shapes the theme paints on its covers would be out of place.
-        let hides = slide.background != nil && layout.isCover ? " showMasterSp=\"0\"" : ""
+        let hides = slide.background != nil && !setup.theme.decor(layout, setup.shape).isEmpty ? " showMasterSp=\"0\"" : ""
         return "<p:sld \(Pptx.names)\(hides)\(slide.isHidden ? " show=\"0\"" : "")><p:cSld>\(back)<p:spTree>\(Self.treeHead)\(shapes)</p:spTree></p:cSld>\(Self.map(setup, slide))"
             + PptxMotion.transition(slide.transition ?? setup.transition) + PptxMotion.timing(moving) + "</p:sld>"
     }
@@ -240,7 +240,8 @@ enum PptxTables {
         }
         func measure(_ scale: Double) -> (columns: [Double], rows: [Double]) {
             func size(_ row: Int, _ column: Int) -> SlideTextStyle { var style = look(row, column); style.size *= scale; return style }
-            let wants = (0..<columns).map { column in (0..<rows).map { PptxTables.width(table[$0, column], size($0, column)) + pad.x * 2 + 2 }.max() ?? 40 }
+            func want(_ text: String, _ style: SlideTextStyle) -> Double { text.split(separator: "\n").map { PptxFit.width($0, style.size, isBold: style.isBold) }.max() ?? 0 }
+            let wants = (0..<columns).map { column in (0..<rows).map { want(table[$0, column], size($0, column)) + pad.x * 2 + 2 }.max() ?? 40 }
             let total = wants.reduce(0, +), count = Double(columns)
             var wide = wants.map { $0 + (rect.width - total) / count }
             if total > rect.width {
@@ -251,8 +252,7 @@ enum PptxTables {
             let tall = (0..<rows).map { row in
                 (0..<columns).map { column -> Double in
                     let style = size(row, column), room = max(style.size, wide[column] - pad.x * 2)
-                    let lines = table[row, column].split(separator: "\n", omittingEmptySubsequences: false).map { max(1, (PptxTables.width(String($0), style) / room).rounded(.up)) }.reduce(0, +)
-                    return max(1, lines) * style.size * 1.2 * style.line + pad.y * 2
+                    return PptxFit.lines(table[row, column], style.size, isBold: style.isBold, in: room) * style.size * PptxFit.height(style.face) * style.line + pad.y * 2
                 }.max() ?? 30
             }
             return (wide, tall)
@@ -291,19 +291,5 @@ enum PptxTables {
             let cells = ((table.hasHeaderRow ? 1 : 0)..<max(table.rowCount, 1)).map { table[$0, column].trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             return column > 0 && !cells.isEmpty && cells.allSatisfy { word in word.contains(where: \.isNumber) && word.allSatisfy { $0.isNumber || $0.isWhitespace || ".,%€$£¥+-−–/:×x".contains($0) } }
         }
-    }
-
-    /// About how wide a text is, without its face at hand: enough to share a table's width out.
-    static func width(_ text: String, _ style: SlideTextStyle) -> Double {
-        func ems(_ letter: UnicodeScalar) -> Double {
-            switch letter {
-            case "i", "j", "l", "t", "f", "r", "I", ".", ",", ":", ";", "'", "|", "!", "(", ")", "-", " ": 0.3
-            case "m", "w", "M", "W", "%", "@", "—": 0.86
-            case "A"..."Z": 0.67
-            case _ where letter.value > 0x2E80: 1
-            default: 0.54
-            }
-        }
-        return text.unicodeScalars.reduce(0) { $0 + ems($1) } * style.size * (style.isBold ? 1.05 : 1)
     }
 }
