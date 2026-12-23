@@ -53,14 +53,21 @@ final class XMLNodes: NSObject, XMLParserDelegate {
     /// The attributes of the file's outermost element.
     private(set) var rootAttributes: [String: String] = [:]
 
+    /// Made to do harm, a file can go in and in until the stack gives out, or be millions of
+    /// things in a few bytes. No real one comes near this.
+    private static let deepest = 256, most = 6_000_000
+    private var count = 0
+
     func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?, attributes: [String: String]) {
+        count += 1
+        guard open.count < Self.deepest, count < Self.most else { return parser.abortParsing() }
         let node = Node(name.split(separator: ":").last.map(String.init) ?? name, attributes)
         open.last?.children.append(node)
         open.append(node)
     }
 
     func parser(_ parser: XMLParser, foundCharacters string: String) { open.last?.text += string }
-    func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) { open.removeLast() }
+    func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) { _ = open.popLast() }
 }
 
 /// Reads an Office file's parts by their path, following relationships.
