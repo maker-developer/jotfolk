@@ -262,7 +262,7 @@ sent (`jfSend`) and what arrives (`jfReceive`) is only felt. `send` and `reply` 
 
 ## Every agent is as able as Jot, and can be called — published 2026-12-23
 
-Live: migration `agent_voices`; `calls` v3, `calls-b` v1 and `agents` v28, pinned to ef360d0. No real voice of an agent's heard yet.
+Live: migration `agent_voices`; `calls` v4 and `calls-b` v2 (d224d2d), `agents` v29 (211fca1). No real voice of an agent's heard yet.
 
 By the user's words: “cada agente podrá hacer lo mismo que hace Jot”, with its own voice, the same + menu, and 60 minutes of
 calls a day **per account**, not per agent.
@@ -280,8 +280,8 @@ calls a day **per account**, not per agent.
 - **Long calls**: a function lives 150 s, so a call goes from line to line. `calls` and `calls-b` are the same code under two
   names, two lives for the platform; the app opens the next line 26 s before the end and crosses in a silence (`JotCall.join`,
   `cross`). What was handed over on the line before is told on the new one as news.
-- **What was said goes in the voice's instructions, never as `preseeded_history`** (written 2026-12-23, `calls` and `calls-b` not
-  published yet). In the logs of the first long call every result was turned down from the second line on ("An assistant turn needs
+- **What was said goes in the voice's instructions, never as `preseeded_history`** (live since 2026-12-23: `calls` v4 and
+  `calls-b` v2, pinned to d224d2d). In the logs of the first long call every result was turned down from the second line on ("An assistant turn needs
   a user turn or non-thinking context…"), three tries each, and so was the greeting of someone calling back; lines opened without
   a history never had it. Meta's docs don't say why. To be confirmed on a real call of more than two minutes.
 - **The voice knows the time and hangs up** (asked for on 2026-12-23): it has no clock and no tools, only delegation, so the app
