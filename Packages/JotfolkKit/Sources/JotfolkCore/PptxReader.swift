@@ -142,6 +142,8 @@ final class PptxReader {
         var part: PptxPart
         var layout: Layout?
         var background: PptxColors.Fill?
+        /// The number of a rectangle that covers all of it, first of all: it's the background it seems.
+        var cover: String?
     }
 
     func presentation() -> Presentation {
@@ -155,7 +157,9 @@ final class PptxReader {
             if let over = PptxColors.map(file.root.child("clrMapOvr", "overrideClrMapping")) { colors.over = over }
             let part = PptxPart(relations: own, colors: colors)
             func isOff(_ mark: String) -> Bool { ["0", "false"].contains(file.rootAttributes[mark]) }
-            pages.append(Page(root: file.root, isHidden: isOff("show"), showsMaster: !isOff("showMasterSp"), part: part, layout: layout, background: background(file.root, part, layout)))
+            var page = Page(root: file.root, isHidden: isOff("show"), showsMaster: !isOff("showMasterSp"), part: part, layout: layout, background: background(file.root, part, layout))
+            if layout?.own == nil, let (shape, tone) = cover(file.root, part) { page.cover = shape; page.background = .tone(tone); page.showsMaster = false }
+            pages.append(page)
         }
 
         let setup = setup(pages)
@@ -184,6 +188,16 @@ final class PptxReader {
         return nil
     }
 
+    /// The rectangle that some put first, as big as the slide, instead of giving it a background.
+    private func cover(_ slide: XMLNodes.Node, _ part: PptxPart) -> (String, PptxTone)? {
+        guard let first = slide.child("cSld", "spTree")?.children.first(where: { ["sp", "pic", "grpSp", "graphicFrame", "cxnSp"].contains($0.name) }), first.name == "sp", first.place == nil, words(first).isEmpty,
+              let props = first.child("spPr"), props.child("prstGeom")?["prst"] == "rect", let box = PptxBox(props.child("xfrm")), box.angle == 0,
+              let tone = Self.tone(part.colors.fill(in: props, part.relations)), tone.alpha > 0.99, let shape = first.hidden?.child("cNvPr")?["id"] else { return nil }
+        let by = zoom / Pptx.unit, slack = 3.0
+        let left = (box.x - box.width / 2) * by + shift.x, top = (box.y - box.height / 2) * by + shift.y
+        return left <= shift.x + slack && top <= shift.y + slack && left + box.width * by >= self.shape.width - shift.x - slack && top + box.height * by >= self.shape.height - shift.y - slack ? (shape, tone) : nil
+    }
+
     static func tone(_ fill: PptxColors.Fill?) -> PptxTone? { if case .tone(let tone)? = fill { tone } else { nil } }
 
     /// How the deck's set up: the theme it's ours with, or the nearest, and what all its slides share.
@@ -208,9 +222,10 @@ final class PptxReader {
             let plain = pages.filter { !["title", "secHead"].contains($0.layout?.type) }
             let paper = Self.most((plain.isEmpty ? pages : plain).compactMap { Self.tone($0.background)?.value }) ?? colors.named("bg1")?.value ?? 0xFFFFFF
             let accent = colors.theme.colors["accent1"] ?? 0x4472C4
-            // What's behind weighs the most: the accent goes with the deck, whichever it is.
+            // What's behind weighs by far the most: the accent goes with the deck, whichever it is, but a
+            // background that's nearly theirs would have to be said on every slide.
             setup.theme = DeckTheme.allCases.min { a, b in
-                func away(_ theme: DeckTheme) -> Double { Pptx.distance(theme.palette.background, paper) * 8 + Pptx.distance(theme.palette.accent, accent) }
+                func away(_ theme: DeckTheme) -> Double { Pptx.distance(theme.palette.background, paper) * 30 + Pptx.distance(theme.palette.accent, accent) }
                 return away(a) < away(b)
             }!
             setup.accent = accent == setup.theme.palette.accent ? nil : accent

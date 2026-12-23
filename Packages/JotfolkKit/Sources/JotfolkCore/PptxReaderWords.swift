@@ -72,7 +72,7 @@ struct PptxText {
 
     var isEmpty: Bool { lines.allSatisfy { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
 
-    /// `boxes` and `lists` go from what says the most to what says the least: the shape's own, its layout's, its master's…
+    /// `boxes` and `lists` go from what says the most to what says the least: the shape's own first, its layout's, its master's…
     /// `ink`, the color its shape's style gives words. `isExact`: the file is ours, where what fits is worked out again.
     init?(_ body: XMLNodes.Node?, boxes: [XMLNodes.Node?], lists: [XMLNodes.Node?], ink: PptxTone? = nil, isExact: Bool = false, _ part: PptxPart) {
         guard let body else { return nil }
@@ -85,7 +85,7 @@ struct PptxText {
         wraps = said("wrap") != "none"
         // What PowerPoint made smaller for it to fit is kept as small.
         let scale = isExact ? 1 : min(max((boxes.first?.child("normAutofit")?.number("fontScale") ?? 100_000) / 100_000, 0.1), 1)
-        let lists = Array(lists.compactMap { $0 }.reversed())
+        let own = lists.first ?? nil, others = lists.dropFirst().compactMap { $0 }.reversed()
 
         /// What each level says before its paragraphs.
         var known: [Int: (PptxLook, Line)] = [:]
@@ -93,14 +93,16 @@ struct PptxText {
             if let start = known[level] { return start }
             var look = PptxLook(), line = Line()
             look.ink = part.colors.named("tx1")
-            for (index, list) in lists.enumerated() {
-                // A style's color is over the presentation's, and under what the shape itself says.
-                if index == lists.count - 1, let ink { look.ink = ink }
+            func take(_ list: XMLNodes.Node) {
                 for level in [list.child("defPPr"), list.child("lvl\(level + 1)pPr")] {
                     Self.take(level, &line)
                     look.take(level?.child("defRPr"), part)
                 }
             }
+            others.forEach(take)
+            // A style's color is over the presentation's, and under what the shape itself says.
+            if let ink { look.ink = ink }
+            if let own { take(own) }
             known[level] = (look, line)
             return (look, line)
         }
@@ -195,7 +197,7 @@ struct PptxText {
         var ink = base.look.ink
         if !isExact || !read.contains(where: { $0.run.look.ink == ink }) && !read.allSatisfy({ Self.isMark($0.run.look.ink) }) { ink = Self.most(read.map { ($0.run.look.ink, $0.letters) }) ?? ink }
         if let ink, !read.isEmpty || isExact {
-            if let turned { item.paint = ink.paint(turned, palette, over: style.paint) } else if Pptx.distance(ink.value, style.paint.value(palette)) > 48 {
+            if let turned { item.paint = ink.paint(turned, palette, over: style.paint) } else if !Pptx.isAlike(ink.value, style.paint.value(palette)) {
                 // The theme's, while it's the same color here.
                 item.paint = ink.slot.flatMap { palette[$0] == ink.value ? .theme($0) : nil } ?? .hex(ink.value)
             }
@@ -217,8 +219,10 @@ struct PptxText {
                     if let color = Self.near(back.value, behind: true) { mark = mark.with(color, background: true) } else { mark.insert(.highlight) }
                 }
                 look.size *= zoom
-                if abs(look.size - size * Pptx.shrink(line.level)) > 0.3 { mark = mark.with(size: look.size) }
-                if let own = PaperFace(named: theme.face(look.face)), own != item.face ?? style.face { mark = mark.with(face: own) }
+                // In a list of theirs, what's a hair bigger or smaller than ours isn't on purpose.
+                let own = size * Pptx.shrink(line.level)
+                if abs(look.size - own) > (isExact || line.level == 0 ? 0.3 : max(0.3, own * 0.055)) { mark = mark.with(size: look.size) }
+                if let face = PaperFace(named: theme.face(look.face)), face != item.face ?? style.face { mark = mark.with(face: face) }
                 if let color = look.ink, color.value != ink?.value {
                     // In the accent, the only mark that follows it.
                     if color.slot == .accent || !isExact && color.value == palette.accent { mark.insert(.date) }

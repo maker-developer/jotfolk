@@ -139,8 +139,8 @@ struct PptxColors {
     /// One of the theme's by the name shapes call it.
     func named(_ name: String) -> PptxTone? {
         let map = over ?? map
-        guard let value = theme.colors[name] ?? theme.colors[map[name] ?? Self.usual[name] ?? ""] else { return nil }
-        if let slot = Pptx.slots.first(where: { $0.value == name })?.key { return PptxTone(value: value, slot: slot) }
+        guard let value = theme.colors[map[name] ?? Self.usual[name] ?? name] else { return nil }
+        if let slot = Pptx.slots.first(where: { $0.value == name })?.key { return PptxTone(value: value, slot: name.hasPrefix("accent") && map[name] ?? name != name ? nil : slot) }
         // Called straight, it's what its master takes it for.
         let mapped = self.map.first { $0.value == name && ["bg1", "tx1", "bg2", "tx2"].contains($0.key) }?.key
         return PptxTone(value: value, slot: Pptx.slots.first { $0.value == mapped }?.key)

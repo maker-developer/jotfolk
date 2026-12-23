@@ -82,6 +82,8 @@ extension PptxReader {
         var part: PptxPart
         var layout: Layout?
         var groups: [PptxGroup] = []
+        /// How many groups and choices it's inside of.
+        var depth = 0
         var fill: PptxColors.Fill?
         var isExact = false
         var isBack = false
@@ -94,6 +96,7 @@ extension PptxReader {
         var found: [Found] = []
         walk(page.root.child("cSld", "spTree"), Walk(part: page.part, layout: layout, isExact: own != nil), into: &found)
         found.removeAll { ["ftr", "sldNum", "dt", "hdr"].contains($0.place?.type) }
+        if let cover = page.cover, let first = found.first, first.shape == cover { found.removeFirst() }
 
         var made = Slide(layout: own ?? .blank, items: [], notes: notes(page), isHidden: page.isHidden, transition: PptxMotion.transition(of: page.root) ?? SlideTransition.none)
         var roles: [Int: SlideRole] = [:]
@@ -150,7 +153,9 @@ extension PptxReader {
     private static let most = 1500
 
     private func walk(_ tree: XMLNodes.Node?, _ walk: Walk, into found: inout [Found]) {
-        guard let tree, walk.groups.count < 24 else { return }
+        guard let tree, walk.depth < 24 else { return }
+        var inside = walk
+        inside.depth += 1
         for node in tree.children where found.count < Self.most {
             switch node.name {
             case "AlternateContent":
@@ -158,12 +163,12 @@ extension PptxReader {
                 let ways = node.children.filter { $0.name == "Choice" } + node.children.filter { $0.name == "Fallback" }
                 for way in ways {
                     let count = found.count
-                    self.walk(way, walk, into: &found)
+                    self.walk(way, inside, into: &found)
                     if found.count > count { break }
                 }
             case "grpSp":
                 guard !node.isHidden else { continue }
-                var inner = walk
+                var inner = inside
                 if let group = PptxGroup(node.child("grpSpPr", "xfrm")) { inner.groups.append(group) }
                 inner.fill = walk.part.colors.fill(in: node.child("grpSpPr"), walk.part.relations) ?? walk.fill
                 self.walk(node, inner, into: &found)
@@ -528,6 +533,7 @@ extension PptxReader {
         }
         if let drawing, let tree = parts.xml(drawing.target)?.root.child("spTree") {
             var inner = walk
+            inner.depth += 1
             inner.isExact = false
             inner.layout = nil
             inner.part.relations = parts.relations(of: drawing.target)
@@ -539,7 +545,7 @@ extension PptxReader {
             self.walk(tree, inner, into: &found)
             if !found.isEmpty { return found }
         }
-        let lines = (data?.all("pt") ?? []).filter { ["node", nil].contains($0["type"]) }.compactMap { $0.child("t") }.compactMap { PptxText($0, boxes: [], lists: [usual], walk.part) }.flatMap(\.lines).filter { !$0.runs.isEmpty }
+        let lines = (data?.all("pt") ?? []).filter { ["node", nil].contains($0["type"]) }.compactMap { $0.child("t") }.compactMap { PptxText($0, boxes: [], lists: [nil, usual], walk.part) }.flatMap(\.lines).filter { !$0.runs.isEmpty }
         guard !lines.isEmpty else { return [] }
         var found = start(.text, XMLNodes.Node("sp", [:]), place(box, walk.groups))
         found.text = PptxText(lines: lines)
@@ -582,7 +588,9 @@ extension PptxReader {
         let tables = found.indices.filter { found[$0].item.table != nil }, charts = found.indices.filter { found[$0].item.chart != nil }
         func spot(_ index: Int) -> BoardRect { found[index].item.frame ?? BoardRect(x: 0, y: 0, width: 0, height: 0) }
 
-        let isCover = type == "title" || title.map { found[$0].place?.type == "ctrTitle" } ?? false
+        // Some call their only layout a title's and put nothing in it: a cover has a title.
+        let heads = found.filter { ["title", "ctrTitle", "subTitle"].contains($0.place?.type) }
+        let isCover = type == "title" && !heads.isEmpty || heads.contains { $0.place?.type == "ctrTitle" }
         let asked: SlideLayout? = switch type {
         case "secHead": .section
         case "titleOnly": .titleOnly
@@ -597,7 +605,7 @@ extension PptxReader {
         }
 
         var layout: SlideLayout
-        if isCover { layout = .title } else if type == "secHead" { layout = .section } else {
+        if isCover { layout = .title } else if type == "secHead", !heads.isEmpty { layout = .section } else {
             let shown = bodies.count
             if shown == 0, tables.count == 1, charts.isEmpty { layout = .table }
             else if shown == 0, charts.count == 1, tables.isEmpty { layout = .chart }

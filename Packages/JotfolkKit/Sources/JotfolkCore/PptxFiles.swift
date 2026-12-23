@@ -109,6 +109,12 @@ enum Pptx {
         return ((2 + middle / 256) * r * r + 4 * g * g + (2 + (255 - middle) / 256) * b * b).squareRoot()
     }
 
+    /// Whether nobody would tell two colors of words apart: near enough, or both as good as black, or as white.
+    static func isAlike(_ a: UInt32, _ b: UInt32) -> Bool {
+        func all(_ color: UInt32, _ test: (UInt32) -> Bool) -> Bool { [16, 8, 0].allSatisfy { test((color >> $0) & 0xFF) } }
+        return distance(a, b) < 48 || all(a) { $0 < 0x28 } && all(b) { $0 < 0x28 } || all(a) { $0 > 0xEC } && all(b) { $0 > 0xEC }
+    }
+
     /// `share` of the first over the second.
     static func mix(_ a: UInt32, _ b: UInt32, _ share: Double) -> UInt32 {
         func part(_ shift: UInt32) -> UInt32 { UInt32((Double((a >> shift) & 0xFF) * share + Double((b >> shift) & 0xFF) * (1 - share)).rounded()) << shift }

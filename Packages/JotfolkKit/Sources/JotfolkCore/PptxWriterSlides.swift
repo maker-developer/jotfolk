@@ -113,7 +113,7 @@ extension PptxWriter {
         let locks = place == nil ? "" : "<a:spLocks noGrp=\"1\"/>"
         func empty() -> (String, Bool)? {
             guard place != nil else { return nil }
-            return ("<p:sp><p:nvSpPr>\(head())<p:cNvSpPr>\(locks)</p:cNvSpPr>\(mark)</p:nvSpPr><p:spPr>\(spot)</p:spPr></p:sp>", false)
+            return ("<p:sp><p:nvSpPr>\(head())<p:cNvSpPr>\(locks)</p:cNvSpPr>\(mark)</p:nvSpPr>\(props(spot))</p:sp>", false)
         }
 
         switch item.kind {
@@ -121,7 +121,7 @@ extension PptxWriter {
             let isText = item.kind == .text
             let props = place != nil ? "<p:cNvSpPr>\(locks)</p:cNvSpPr>" : isText ? "<p:cNvSpPr txBox=\"1\"/>" : "<p:cNvSpPr/>"
             let paint = place != nil && item.fill == nil && item.stroke == nil && item.corner == 0 ? "" : coat(item, rect, words)
-            return ("<p:sp><p:nvSpPr>\(head())\(props)\(mark)</p:nvSpPr><p:spPr>\(spot)\(paint)</p:spPr>\(words.body(item, in: layout, isPlaced: place != nil))</p:sp>", !isText || !item.isEmpty || !paint.isEmpty && item.fill != nil)
+            return ("<p:sp><p:nvSpPr>\(head())\(props)\(mark)</p:nvSpPr>\(self.props(spot + paint))\(words.body(item, in: layout, isPlaced: place != nil))</p:sp>", !isText || !item.isEmpty || !paint.isEmpty && item.fill != nil)
         case .line:
             let width = item.strokeWidth == 0 ? 3 : max(0.5, item.strokeWidth)
             let line = "<a:ln w=\"\(Pptx.emu(width))\" cap=\"\(item.isDashed || item.hasHead ? "flat" : "rnd")\">\(words.fill(item.stroke ?? .theme(.ink), alpha: item.opacity))<a:prstDash val=\"\(item.isDashed ? "dash" : "solid")\"/><a:round/>\(item.hasHead ? "<a:tailEnd type=\"triangle\"/>" : "")</a:ln>"
@@ -142,6 +142,8 @@ extension PptxWriter {
             return (graphic(head(), mark, rect, uri: Pptx.chart, "<c:chart xmlns:c=\"\(Pptx.chart)\" r:id=\"\(file)\"/>"), true)
         }
     }
+
+    private func props(_ inside: String) -> String { inside.isEmpty ? "<p:spPr/>" : "<p:spPr>\(inside)</p:spPr>" }
 
     private func graphic(_ head: String, _ mark: String, _ rect: BoardRect, uri: String, _ xml: String) -> String {
         "<p:graphicFrame><p:nvGraphicFramePr>\(head)<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr>\(mark)</p:nvGraphicFramePr>\(Self.frame(rect, tag: "p:xfrm"))<a:graphic><a:graphicData uri=\"\(uri)\">\(xml)</a:graphicData></a:graphic></p:graphicFrame>"
@@ -215,7 +217,7 @@ extension PptxWriter {
         let blip = fade.isEmpty ? "<a:blip r:embed=\"\(file)\"/>" : "<a:blip r:embed=\"\(file)\">\(fade)</a:blip>"
         let edge = item.stroke != nil && item.strokeWidth > 0 ? stroke(item, words) : ""
         let look = place != nil && item.corner == 0 ? "" : geometry(item, box)
-        return "<p:pic><p:nvPicPr>\(head(note))<p:cNvPicPr><a:picLocks\(place == nil ? "" : " noGrp=\"1\"") noChangeAspect=\"1\"/></p:cNvPicPr>\(mark)</p:nvPicPr><p:blipFill>\(blip)\(crop)<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>\(spot)\(look)\(edge)</p:spPr></p:pic>"
+        return "<p:pic><p:nvPicPr>\(head(note))<p:cNvPicPr><a:picLocks\(place == nil ? "" : " noGrp=\"1\"") noChangeAspect=\"1\"/></p:cNvPicPr>\(mark)</p:nvPicPr><p:blipFill>\(blip)\(crop)<a:stretch><a:fillRect/></a:stretch></p:blipFill>\(props(spot + look + edge))</p:pic>"
     }
 }
 
