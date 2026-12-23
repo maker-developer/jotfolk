@@ -100,7 +100,8 @@ what has to stay true. History is in git, not here.
   `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`. Meta's API speaks OpenAI's (https://dev.meta.ai/docs): chat
   completions for Jot (`jot/compatible.ts`), and Responses in the background for the agents. It always
   thinks, as hard as it can unless it's told how much: `reasoning_effort` is medium with tools and low
-  without. Pictures (`_shared/pictures.ts`, POST `/jot/images`) are Muse Image 2.0, a cent each.
+  without. It doesn't run code in the background, so agents on Muse go without it, and an answer just
+  made can take seconds to be found (`agents/muse.ts`). Pictures (`_shared/pictures.ts`, POST `/jot/images`) are Muse Image 2.0, a cent each.
 - Not used yet, by the user's choice: `muse-realtime-voice-1.0` for talking with Jot live ($0.02 a minute;
   a WebSocket that takes the key itself, so it needs a relay of ours) and `muse-video-2.0` ($0.08 a second).
 - Functions are deployed as one line that imports the file from GitHub at a fixed commit, so **the

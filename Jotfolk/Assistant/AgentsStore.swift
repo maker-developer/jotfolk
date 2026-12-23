@@ -207,7 +207,7 @@ final class AgentsStore {
                     return
                 }
                 if now.status.isOver {
-                    let words = OneLine.of(BackgroundAnswer.plainText(of: now.summary ?? now.error ?? ""))
+                    let words = OneLine.of(BackgroundAnswer.plainText(of: now.summary ?? (now.error.map { AgentText.trouble($0) } ?? "")))
                     if now.status != .failed, queued[agent.id] != nil { try? await sendQueued(agent); return }
                     if now.status == .stopped { stage.halt(agent.id) } else { stage.end(agent.id, now.status == .done ? .done : .failed, String(words.prefix(140)), stays: made) }
                     return
@@ -673,6 +673,15 @@ enum AgentChatTools {
 
 /// Words about agents, shared by the screens and the chat.
 enum AgentText {
+    /// Why a run couldn't end, for the person: what a model's maker says is for whoever fixes it.
+    static func trouble(_ error: String?) -> String {
+        guard let error, !error.isEmpty else { return String(localized: "Couldn't finish") }
+        guard ["OpenAI:", "Meta:", "Claude:"].contains(where: error.hasPrefix) else { return error }
+        let words = error.lowercased()
+        if ["credit", "billing", "quota"].contains(where: words.contains) { return String(localized: "This model has run out of credit. Pick another in Settings › Agents.") }
+        return String(localized: "The model couldn't do this. Try again, or pick another in Settings › Agents.")
+    }
+
     static func schedule(_ schedule: AgentSchedule?) -> String {
         guard let schedule else { return String(localized: "Only when you ask") }
         switch schedule.every {

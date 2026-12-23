@@ -13,6 +13,7 @@ import { BASES, pick, type ClaudeClient, type Service } from "../_shared/models.
 import { draw, markOf, shapeOf } from "../_shared/pictures.ts";
 import { advance, OpenAIError, type Engine } from "./engine.ts";
 import { splitRequest } from "./app.ts";
+import { muse } from "./muse.ts";
 import type { Agent, Run } from "./prompt.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
@@ -103,7 +104,7 @@ function anthropic(): ClaudeClient {
 const env: Engine = {
   model,
   ...(has("claude") ? { claude: anthropic() } : {}),
-  ...(has("meta") ? { meta: responses("meta") } : {}),
+  ...(has("meta") ? { meta: muse(responses("meta"), (ms) => new Promise((resolve) => setTimeout(resolve, ms))) } : {}),
   async modelFor(owner) {
     const { data } = await admin.from("profiles").select("ai_model").eq("id", owner).limit(1);
     const picked = pick((data as any[] | null)?.[0]?.ai_model, has);

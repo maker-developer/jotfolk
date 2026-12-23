@@ -23738,6 +23738,26 @@
           }
         }
       }
+    },
+    "This model has run out of credit. Pick another in Settings › Agents.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este modelo se quedó sin saldo. Elige otro en Ajustes › Agentes."
+          }
+        }
+      }
+    },
+    "The model couldn't do this. Try again, or pick another in Settings › Agents.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El modelo no pudo con esto. Prueba otra vez o elige otro en Ajustes › Agentes."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

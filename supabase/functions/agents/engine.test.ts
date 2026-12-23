@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { advance, OpenAIError, waitingStep, type Engine } from "./engine.ts";
 import { APP_MARK, splitRequest } from "./app.ts";
 import { drawMap } from "./map.ts";
+import { muse } from "./muse.ts";
 import { onWeb, placeOf, written } from "./places.ts";
 import { declarations, runTool, type Store } from "./tools.ts";
 import { instructions, localNow, type Agent, type Run } from "./prompt.ts";
@@ -596,4 +597,26 @@ test("with Muse it works the same, through Meta, from beginning to end", async (
   assert.equal(w.posts[0].background, true);
   assert.deepEqual((r.state as any).model, { service: "meta", model: "muse-ember-1.1" });
   assert.equal(w.saves.at(-1).status, "done");
+});
+
+test("Muse goes without running code, and waits for an answer that isn't found yet", async () => {
+  const asked: any[] = [], naps: number[] = [];
+  let missing = 2;
+  const ask = muse(async (method, _path, body) => {
+    asked.push(body);
+    if (missing-- > 0) throw new OpenAIError(method === "GET" ? "Response not found" : "Previous response with id 'x' not found.", method === "GET" ? 404 : 400);
+    return { id: "ok" };
+  }, async (ms) => { naps.push(ms); });
+  assert.equal((await ask("GET", "/responses/x")).id, "ok");
+  assert.equal(naps.length, 2);
+  missing = 1;
+  const tools = [{ type: "function", name: "a" }, { type: "web_search" }, { type: "code_interpreter", container: { type: "auto" } }];
+  await ask("POST", "/responses", { previous_response_id: "x", background: true, tools });
+  assert.deepEqual(asked.at(-1).tools.map((t: any) => t.type), ["function", "web_search"]);
+  assert.equal(tools.length, 3);
+  // What's really wrong is said at once.
+  const wrong = muse(async () => { throw new OpenAIError("Invalid value", 400); }, async () => { throw new Error("shouldn't wait"); });
+  await assert.rejects(wrong("POST", "/responses", { previous_response_id: "x" }), /Invalid value/);
+  const lost = muse(async () => { throw new OpenAIError("gone", 404); }, async () => {});
+  await assert.rejects(lost("GET", "/responses/x"), /gone/);
 });

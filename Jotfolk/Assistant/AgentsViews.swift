@@ -654,7 +654,7 @@ private struct AgentTurn: View {
         case .failed:
             HStack(alignment: .top, spacing: Theme.Space.s) {
                 GlyphIcon(.info, size: 15).foregroundStyle(Theme.graphite)
-                Text(verbatim: run.error ?? String(localized: "Couldn't finish"))
+                Text(verbatim: AgentText.trouble(run.error))
                     .font(.jfSecondary)
                     .foregroundStyle(Theme.ink2)
             }
