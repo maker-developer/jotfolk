@@ -14,7 +14,7 @@ enum PaperDemo {
 
     static func make(_ repository: PageRepository) -> Page {
         switch state {
-        case "empty", "checks": return repository.makePaper(title: "")
+        case "empty", "checks", "fuzz", "speed": return repository.makePaper(title: "")
         case "long": return repository.makePaper(title: "Manual largo", setup: PaperSetup(header: "Manual largo", number: .footerCenter), parts: long())
         case "book": return repository.makePaper(title: "Manual largo", setup: PaperSetup(look: .classic, number: .footerCenter), parts: long())
         case "apa": return repository.makePaper(title: "Ensayo", setup: PaperSetup(size: .letter, look: .academic, number: .headerRight), parts: report())
@@ -31,10 +31,41 @@ enum PaperDemo {
     static func sight(_ state: String) -> PaperSight? {
         if ProcessInfo.processInfo.arguments.contains("-onSheets") { return .sheets }
         if ProcessInfo.processInfo.arguments.contains("-across") { return .write }
-        return ["sheets", "foot", "zoomed"].contains(state) ? .sheets : ["writing", "empty", "checks"].contains(state) ? .write : nil
+        return ["sheets", "foot", "zoomed"].contains(state) ? .sheets : ["writing", "empty", "checks", "fuzz", "speed"].contains(state) ? .write : nil
     }
 
-    static func run(_ state: String, _ model: PaperModel) async {}
+    static func run(_ state: String, _ model: PaperModel) async {
+        guard let view = model.view else { return }
+        switch state {
+        case "checks", "fuzz", "speed": await PaperChecks(model).run(state)
+        case "writing":
+            view.becomeFirstResponder()
+            try? await Task.sleep(for: .seconds(0.9))
+            if let index = model.lines.firstIndex(where: { $0.type == .paragraph && $0.look.role == nil && $0.isWords }) {
+                view.selectedRange = NSRange(location: model.galley.starts[index] + 34, length: 19)
+                view.reveal(view.selectedRange)
+            }
+        case "sheets": break
+        case "foot": view.setContentOffset(CGPoint(x: 0, y: view.contentSize.height - view.bounds.height + view.adjustedContentInset.bottom), animated: false)
+        case "zoomed":
+            view.zoom(to: 1.5)
+        case "find": model.isFinding = true; model.query = "riego"; try? await Task.sleep(for: .seconds(1)); model.showFound()
+        case "table":
+            if let line = model.lines.first(where: { $0.type == .table }) {
+                view.go(to: line.id)
+                try? await Task.sleep(for: .seconds(0.7))
+                model.begin(PaperCell(line: line.id, row: 1, column: 3))
+            }
+        case "picture":
+            if let line = model.lines.first(where: { $0.type == .image }) {
+                view.select(PaperSelection(start: PaperSpot(line: line.id, offset: 0), end: PaperSpot(line: line.id, offset: 1)), scrolls: true)
+            }
+        case "pages": model.isScrolling = true
+        default:
+            // `at <n>`: scrolled to that sheet or that many screens down.
+            if state.hasPrefix("at"), let place = Double(state.dropFirst(2)) { view.setContentOffset(CGPoint(x: 0, y: place * view.bounds.height * 0.8), animated: false) }
+        }
+    }
 
     /// A report with every kind of thing in it.
     static func report() -> [PaperPart] {

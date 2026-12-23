@@ -54,6 +54,9 @@ final class PaperGalley: NSObject {
     /// Being drawn on paper: pictures are decoded there and then.
     var isPrinting = false
 
+    /// What a row may go past the foot: as little on a small sheet as on a big one, so they part alike.
+    private var slack: CGFloat { 0.4 * ink.scale }
+
     /// While true the text is being changed by the galley itself, which already knows.
     private(set) var isSetting = false
     /// Told of an edit that came from the keyboard or the system, already in `lines`.
@@ -434,8 +437,8 @@ final class PaperGalley: NSObject {
         guard offset == starts[index] else {
             // Further into a paragraph.
             guard ink.isPaper else { return rect }
-            let foot = floor(rect.minY / pitch) * pitch + room
-            if breaks[line.id]?.contains(offset - starts[index]) == true || rect.maxY > foot + 0.5 { rect.origin.y = head(after: rect.minY) }
+            let foot = foot(rect.minY)
+            if breaks[line.id]?.contains(offset - starts[index]) == true || rect.maxY > foot + slack { rect.origin.y = head(after: rect.minY) }
             return rect
         }
         if rect.minY > limit {
@@ -449,8 +452,8 @@ final class PaperGalley: NSObject {
         }
         var isTop = index == 0
         // The space above may already be past the foot.
-        let foot = floor(proposed.minY / pitch) * pitch + room
-        if !isTop, line.look.breaksPage == true || rect.minY > foot - 1 {
+        let foot = foot(proposed.minY)
+        if !isTop, line.look.breaksPage == true || rect.minY > foot - slack {
             rect.origin.y = head(after: proposed.minY)
             isTop = true
         }
@@ -463,7 +466,11 @@ final class PaperGalley: NSObject {
     }
 
     /// The top of the next sheet's text.
-    private func head(after y: CGFloat) -> CGFloat { (floor(y / pitch) + 1) * pitch }
+    private func head(after y: CGFloat) -> CGFloat { (sheet(y) + 1) * pitch }
+    /// The foot of the sheet's text a height is on.
+    private func foot(_ y: CGFloat) -> CGFloat { sheet(y) * pitch + room }
+    /// The very top of a sheet, a hair short for how numbers are kept, is still that sheet.
+    private func sheet(_ y: CGFloat) -> CGFloat { floor((y + slack) / pitch) }
 
     /// Where a paragraph starts and where its lines go over to other sheets: no line of it is left
     /// alone at a foot or at a head, and a heading goes with what it's for.
@@ -471,14 +478,14 @@ final class PaperGalley: NSObject {
         let id = lines[index].id
         var y = y, isTop = isTop
         breaks[id] = nil
-        var left = floor(y / pitch) * pitch + room - y
+        var left = foot(y) - y
         let keeps = keepsNext(index), rough = roughHeight(index)
         if rough + (keeps ? roughHeight(index + 1) + lead(index + 1) : 0) <= left { return y }
         let rows = measure(index)
         if keeps, !isTop {
             let needed = rows.reduce(0) { $0 + $1.height } + need(index + 1, depth: 0)
             // Past a sheet's height there's nothing to keep together.
-            if needed > left + 0.5, needed <= room {
+            if needed > left + slack, needed <= room {
                 y = head(after: y)
                 left = room
                 isTop = true
@@ -487,7 +494,7 @@ final class PaperGalley: NSObject {
         var over: Set<Int> = [], at = 0
         while at < rows.count {
             var count = 0, used: CGFloat = 0
-            while at + count < rows.count, used + rows[at + count].height <= left + 0.5 { used += rows[at + count].height; count += 1 }
+            while at + count < rows.count, used + rows[at + count].height <= left + slack { used += rows[at + count].height; count += 1 }
             let rest = rows.count - at - count
             guard rest > 0 else { break }
             if rest == 1 { count -= 1 }
@@ -552,16 +559,15 @@ final class PaperGalley: NSObject {
             plans[lines[index].id] = PaperPlan(heights)
             return start
         }
-        func foot(_ y: CGFloat) -> CGFloat { floor(y / pitch) * pitch + room }
-        if !isTop, start + heights.prefix(figure.header + 1).reduce(0, +) > foot(start) + 0.5 { start = head(after: start) }
+        if !isTop, start + heights.prefix(figure.header + 1).reduce(0, +) > foot(start) + slack { start = head(after: start) }
         // A picture with its words under it.
         if !isTop, keepsNext(index), start == y {
             let needed = heights.reduce(0, +) + need(index + 1, depth: 1)
-            if start + needed > foot(start) + 0.5, needed <= room { start = head(after: start) }
+            if start + needed > foot(start) + slack, needed <= room { start = head(after: start) }
         }
         var plan = PaperPlan([]), at = start
         for (row, height) in heights.enumerated() {
-            if row > 0, at + height > foot(at) + 0.5 {
+            if row > 0, at + height > foot(at) + slack {
                 at = head(after: at)
                 if figure.header > 0, row >= figure.header {
                     plan.again.append(at - start)

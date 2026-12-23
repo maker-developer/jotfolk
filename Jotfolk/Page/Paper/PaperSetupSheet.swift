@@ -60,7 +60,7 @@ struct PaperSetupSheet: View {
                         }
                         row("Margins") {
                             choices([PaperMargins.narrow, .normal, .wide], isOn: { setup.margins == $0 }) { margins in
-                                margins == .narrow ? Text("Narrow") : margins == .wide ? Text("Wide") : Text("Normal")
+                                margins == .narrow ? Text("Narrow Margins") : margins == .wide ? Text("Wide Margins") : Text("Normal Margins")
                             } pick: { margins in change { $0.margins = margins } }
                         }
                     }
@@ -159,7 +159,7 @@ struct PaperSetupSheet: View {
                 let isOn = setup.accent == hex
                 Button { change { $0.accent = hex } } label: {
                     Group {
-                        if let hex { Circle().fill(Color(uiColor: PaperInk.plain(hex))) } else {
+                        if let hex { Circle().fill(Color(uiColor: PaperInk.plain(hex))).overlay { Circle().strokeBorder(Theme.line, lineWidth: hex == 0x1A1A1A ? 1 : 0) } } else {
                             Circle().strokeBorder(Theme.line, lineWidth: 1.5).overlay { GlyphIcon(.close, size: 12, weight: 2).foregroundStyle(Theme.graphite) }
                         }
                     }
@@ -247,7 +247,7 @@ extension PaperLook {
         case .classic: "Classic"
         case .editorial: "Editorial"
         case .academic: "Academic"
-        case .plain: "Plain"
+        case .plain: "Simple"
         }
     }
 }

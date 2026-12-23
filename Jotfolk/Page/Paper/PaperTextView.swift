@@ -389,7 +389,15 @@ final class PaperTextView: UITextView, UITextViewDelegate {
         return true
     }
 
+    /// The keyboard has already asked whether it may; what writes by other ways hasn't.
     override func insertText(_ text: String) {
+        guard model.canEdit else { return }
+        if markedTextRange == nil {
+            let range = NSRange(location: min(selectedRange.location, galley.end), length: min(NSMaxRange(selectedRange), galley.end) - min(selectedRange.location, galley.end))
+            guard model.canType(text, in: range) else { return }
+            if range != selectedRange { selectedRange = range }
+            model.willEdit(.typing)
+        }
         isInserting = true
         super.insertText(text)
         isInserting = false
@@ -548,12 +556,24 @@ final class PaperTextView: UITextView, UITextViewDelegate {
         fit()
         super.layoutSubviews()
         guard fitted != nil else { return }
+        widen()
         // Scrolled past what has a place yet: the rest of the way now.
         if galley.pending != nil, contentOffset.y + bounds.height - textContainerInset.top > galley.limit {
             galley.goOn(by: contentOffset.y + bounds.height * 2 - galley.limit)
             sizeUp()
         }
         arrange()
+    }
+
+    /// The view the system draws the words in is as wide as this one: on a sheet wider than the screen
+    /// the ends of the rows would be cut.
+    private func widen() {
+        let ours: [UIView] = Array(backs.values) + Array(spots.values) + Array(places.values) + [field, pictureFrame].compactMap { $0 }
+        guard contentSize.width > bounds.width else { return }
+        for canvas in subviews where canvas.frame.minX == 0 && canvas.frame.width < contentSize.width && canvas.frame.height > bounds.height && !ours.contains(where: { $0 === canvas }) {
+            canvas.frame.size.width = contentSize.width
+            for inside in canvas.subviews where inside.frame.minX == 0 && inside.frame.height == canvas.frame.height { inside.frame.size.width = contentSize.width }
+        }
     }
 
     /// The part of the text in sight, in its own measures.

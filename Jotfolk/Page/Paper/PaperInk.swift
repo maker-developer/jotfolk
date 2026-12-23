@@ -55,6 +55,18 @@ final class PaperInk {
 
     var isPaper: Bool { sight == .sheets }
 
+    /// The same at its true size, for what's worked out there and made bigger or smaller after.
+    var onPaper: PaperInk {
+        guard isPaper, scale != 1 else { return self }
+        if let whole { return whole }
+        let ink = PaperInk(sheets: setup, scale: 1)
+        ink.zoom = scale
+        whole = ink
+        return ink
+    }
+    private var whole: PaperInk?
+    private(set) var zoom: CGFloat = 1
+
     // MARK: Sizes
 
     /// A size of letter, in points of screen.

@@ -39,7 +39,7 @@ final class PaperModel {
     @ObservationIgnored let pictures = PaperPictures()
     @ObservationIgnored let galley: PaperGalley
     @ObservationIgnored let undo = PaperUndo()
-    @ObservationIgnored weak var view: PaperTextView?
+    @ObservationIgnored weak var view: PaperTextView? { didSet { readCaret() } }
     @ObservationIgnored weak var stage: AgentStage?
 
     private(set) var setup: PaperSetup
@@ -613,6 +613,7 @@ final class PaperModel {
 
     func didBegin() {
         if !isWriting { isWriting = true }
+        readCaret()
         guard let view, let block = block(of: lines[galley.line(at: view.selectedRange.location)].id) ?? page.orderedBlocks.last else { return }
         editor.didBeginEditing(block)
     }

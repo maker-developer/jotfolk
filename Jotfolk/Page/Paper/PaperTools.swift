@@ -54,7 +54,8 @@ struct PaperTools: View {
     private var divider: some View { Theme.line.frame(width: 1, height: 20).padding(.horizontal, 5) }
 
     private func face(_ glyph: Glyph, isOn: Bool = false) -> some View {
-        GlyphIcon(glyph, size: 20, weight: GlyphStroke.control)
+        // Three dots are points, not lines: at the fine line they'd be specks.
+        GlyphIcon(glyph, size: 20, weight: glyph == .moreHorizontal ? 3.2 : GlyphStroke.control)
             .foregroundStyle(isOn ? Theme.accent : Theme.ink2)
             .frame(width: 42, height: 40)
             .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: 11))

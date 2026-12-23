@@ -216,6 +216,14 @@ final class PaperCellField: UITextView, UITextViewDelegate {
         }
     }
 
+    override func insertText(_ text: String) {
+        switch text {
+        case "\n": model.nextRow()
+        case "\t": model.nextColumn(1)
+        default: super.insertText(text)
+        }
+    }
+
     func textViewDidChange(_ textView: UITextView) {
         guard !isSetting, markedTextRange == nil else { return }
         model.write(text, in: cell)

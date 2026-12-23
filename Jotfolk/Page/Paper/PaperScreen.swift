@@ -188,7 +188,7 @@ private struct PaperWorkspace: View {
             if model.isScrolling, model.sight == .sheets, model.pages > 1 {
                 Text("\(model.pageShown + 1) of \(model.pages)")
                     .font(.system(size: 13, weight: .medium)).monospacedDigit()
-                    .foregroundStyle(Theme.ink2)
+                    .foregroundStyle(.primary)
                     .contentTransition(.numericText())
                     .padding(.horizontal, 12)
                     .frame(height: 32)
@@ -222,7 +222,7 @@ private struct PaperWorkspace: View {
     private func pill(_ glyph: Glyph, _ name: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             GlyphIcon(glyph, size: 21, weight: GlyphStroke.control)
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(.primary)
                 .frame(width: 46, height: 44)
                 .contentShape(.rect)
         }

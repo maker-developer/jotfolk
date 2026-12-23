@@ -151,6 +151,9 @@ extension PaperModel {
         return (a..<b + 1, head.joined(tail), at)
     }
 
+    /// Whether both ends of a part of the text are among words.
+    private func isAllWords(_ range: NSRange) -> Bool { lines[galley.line(at: range.location)].isWords && lines[galley.line(at: NSMaxRange(range))].isWords }
+
     private func breakLine(_ range: NSRange) {
         let (span, line, at) = without(range), length = line.length
         // In code the line goes on, unless the last one is empty: then it's left.
@@ -192,14 +195,15 @@ extension PaperModel {
 
     /// Another row in the same paragraph.
     func softBreak() {
-        let range = range, (span, line, at) = without(range)
-        guard lines[span].allSatisfy(\.isWords) else { return }
+        let range = range
+        guard isAllWords(range) else { return }
+        let (span, line, at) = without(range)
         insert("\n", in: line, at: at, over: span)
     }
 
     func tab() {
         let range = range, span = reach(range), line = lines[span.lowerBound]
-        guard line.isWords else { return }
+        guard line.isWords, isAllWords(range) || span.count > 1 else { return }
         if line.type == .code, span.count == 1 {
             let (span, line, at) = without(range)
             insert("    ", in: line, at: at, over: span)
@@ -365,8 +369,8 @@ extension PaperModel {
 
     /// The next line starts a new sheet.
     func breakPage() {
-        let range = range, index = galley.line(at: range.location)
-        guard lines[index].isWords else {
+        let range = range, index = galley.line(at: NSMaxRange(range))
+        guard isAllWords(range) else {
             var next = PaperLine()
             next.look.breaksPage = true
             edit(index + 1..<index + 1, [next], select: PaperSelection(next.id))
