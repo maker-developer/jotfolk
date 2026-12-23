@@ -101,6 +101,8 @@ final class AppModel {
     let floating = FloatingMenu()
     /// What's being carried over this window, and what was just done in Projects.
     let carry = Carry()
+    /// Pages let go over a thread, for its field to take.
+    var handedPages: [UUID] = []
     let undo = UndoOffer()
     /// Where agents are seen working over this window.
     let stage = AgentStage()

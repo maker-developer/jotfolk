@@ -342,6 +342,18 @@ struct AssistantPanel: View {
             }
         }
         // Presented from the panel itself, not from inside the bar, so they always open.
+        // Pages brought in the hand: one is what it reads; several are named.
+        .onChange(of: appModel.handedPages, initial: true) { _, pages in
+            guard appModel.openAgentID == nil, let first = pages.first else { return }
+            appModel.handedPages = []
+            chosenPageID = first == pageID ? nil : first
+            usesPage = true
+            if pages.count > 1 {
+                let names = pages.compactMap { PageRepository(context: modelContext).page(with: $0)?.displayTitle }.map { "“\($0)”" }.joined(separator: ", ")
+                draft = draft.isEmpty ? names + " " : draft + " " + names + " "
+            }
+            isFieldFocused = true
+        }
         .sheet(isPresented: $isPickingPage) {
             JotPagePicker(current: chosenPageID ?? pageID) { id in
                 chosenPageID = id == pageID ? nil : id

@@ -26578,6 +26578,26 @@
           }
         }
       }
+    },
+    "Add to Home": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir a Inicio"
+          }
+        }
+      }
+    },
+    "Give it to %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dárselo a %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

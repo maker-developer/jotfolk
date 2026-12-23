@@ -244,6 +244,13 @@ the app open.
   Try: `-jotScript places [-near 25.8651,-80.2940]`.
 
 
+## Carrying things between menus — first part, 2026-12-23
+
+What's held in Projects (`Carry`) goes on in the hand when the finger rests on a button of the bar: `CarryTraveller` follows it
+from the window. Let go on Home it's a widget; on a thread, it goes to the field (`AppModel.handedPages`), nothing is sent; back
+in Projects, the shelf takes it. Second part, asked for and not done: Calendar, inside other pages, things from outside the app;
+starting from Home or a thread; iPad's sidebar.
+
 ## Documents (.docx) and presentations (.pptx) — 2026-12-23
 
 In the app and installed. Live on the server: migration `20270108120000_documents_and_slides`, `agents` v30, `calls` v5 and

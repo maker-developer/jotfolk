@@ -452,10 +452,14 @@ struct RootView: View {
 /// What's in the hand over this window, and the menu of what's held.
 private struct HeldLayers: View {
     let appModel: AppModel
+    @Environment(\.modelContext) private var modelContext
 
     var body: some View {
         ZStack {
             CarryLayer(carry: appModel.carry)
+            #if os(iOS)
+            CarryTraveller(appModel: appModel, context: modelContext).allowsHitTesting(false)
+            #endif
             DayCarryLayer(carry: appModel.dayCarry)
             AgentStrip(stage: appModel.stage).frame(maxHeight: .infinity, alignment: .bottom)
             StageWindow(stage: appModel.stage, isOn: appModel.stage.actors.contains { $0.isOut }).allowsHitTesting(false)
@@ -672,7 +676,7 @@ private struct AppTabs: View {
         }
         // The bar tucks to the sides on scroll everywhere but the assistant: there the field
         // sits right above it, and a tucked bar would leave an empty strip under the field.
-        .tabBarMinimizeBehavior(appModel.tab == .jot ? .never : .onScrollDown)
+        .tabBarMinimizeBehavior(appModel.tab == .jot || appModel.carry.isOn ? .never : .onScrollDown)
         .sheet(item: $appModel.createStep) { CreateSheet(step: $0) }
         .sheet(isPresented: $showsImport) { ImportPagesSheet() }
         // A light tap in the hand as + opens.

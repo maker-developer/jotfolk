@@ -21,6 +21,12 @@ final class Carry {
     /// It couldn't go there, or it's there already: it flies back as it fades.
     fileprivate(set) var isLeaving = false
     @ObservationIgnored fileprivate var outPlace = CGRect.zero
+    /// It has been taken to another menu: the finger is followed from the window, wherever it goes.
+    fileprivate(set) var isTravelling = false
+    /// Let go over a shelf it was brought to, counted: the shelf in front takes it.
+    fileprivate(set) var arrivals = 0
+    /// What would happen here, said under what's carried.
+    fileprivate(set) var here: String?
 
     /// Two fingers are changing the size, or just did: neither of them is a tap.
     @ObservationIgnored var isPinched = false
@@ -71,6 +77,16 @@ struct CarryLayer: View {
                     }
                 }
                 .shadow(color: .black.opacity(0.2), radius: 22, y: 12)
+                .overlay(alignment: .top) {
+                    if let here = carry.here {
+                        Text(verbatim: here)
+                            .font(.footnote.weight(.semibold)).foregroundStyle(Theme.onAccent)
+                            .lineLimit(1).fixedSize()
+                            .padding(.horizontal, 12).frame(height: 28).background(Theme.accent, in: .capsule)
+                            .offset(y: -40)
+                            .transition(.scale(scale: 0.8).combined(with: .opacity))
+                    }
+                }
                 .scaleEffect(carry.isLeaving ? 0.4 : isGoingIn ? 0.72 : 1)
                 .opacity(carry.isLeaving ? 0 : 1)
                 .animation(Theme.Motion.lively, value: isGoingIn)
@@ -85,6 +101,153 @@ struct CarryLayer: View {
 
     private var isGoingIn: Bool { if case .into = carry.drop { true } else { carry.isOut } }
 }
+
+// MARK: - To another menu
+
+#if os(iOS)
+/// Follows the finger over the whole window while something is in hand: resting on a button of the bar
+/// opens its menu without dropping it, and there it's let go where it's taken.
+struct CarryTraveller: UIViewRepresentable {
+    let appModel: AppModel
+    let context: ModelContext
+
+    final class Watcher: UIGestureRecognizer, UIGestureRecognizerDelegate {
+        var appModel: AppModel?
+        var context: ModelContext?
+        private var hovered: AppTab?
+        private var opening: Task<Void, Never>?
+        private var carry: Carry? { appModel?.carry }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            guard let carry, carry.isOn, !carry.isLeaving, let touch = touches.first else { return }
+            let point = touch.location(in: nil)
+            if carry.isTravelling { carry.finger = point }
+            hover(tab(at: point))
+            if carry.isTravelling { say(hovered == nil) }
+        }
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { finish(true) }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { finish(false) }
+        override func reset() { super.reset(); hover(nil) }
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+        /// The menus that take something, by where their buttons are.
+        private func tab(at point: CGPoint) -> AppTab? {
+            guard let window = view as? UIWindow, let bar = Self.bar(in: window) else { return nil }
+            let frame = bar.convert(bar.bounds, to: nil)
+            guard frame.insetBy(dx: 0, dy: -8).contains(point) else { return nil }
+            var places: [CGRect] = []
+            func look(_ view: UIView) {
+                for one in view.subviews where !one.isHidden {
+                    if String(describing: type(of: one)).contains("TabButton") {
+                        let place = one.convert(one.bounds, to: nil)
+                        if place.width > 20, !places.contains(where: { abs($0.midX - place.midX) < 12 }) { places.append(place) }
+                    } else { look(one) }
+                }
+            }
+            look(bar)
+            let menus: [AppTab] = [.home, .projects, .calendar, .jot]
+            if places.count >= menus.count {
+                let sorted = places.sorted { $0.midX < $1.midX }
+                return zip(menus, sorted).first { $1.minX...$1.maxX ~= point.x }?.0
+            }
+            // The four share the wide part of the bar; the + stands apart at its end.
+            let wide = frame.width * 0.78, at = Int((point.x - frame.minX) / (wide / 4))
+            return menus.indices.contains(at) ? menus[at] : nil
+        }
+
+        private static func bar(in view: UIView) -> UITabBar? {
+            if let bar = view as? UITabBar, !bar.isHidden { return bar }
+            for one in view.subviews { if let bar = bar(in: one) { return bar } }
+            return nil
+        }
+
+        private func hover(_ tab: AppTab?) {
+            guard tab != hovered else { return }
+            hovered = tab
+            opening?.cancel()
+            guard let tab, tab != .calendar, tab != appModel?.tab else { return }
+            opening = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(420))
+                guard !Task.isCancelled, let self, let carry, carry.isOn, !carry.isLeaving else { return }
+                carry.isTravelling = true
+                carry.drop = nil
+                carry.isOut = false
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                appModel?.tab = tab
+            }
+        }
+
+        /// What letting go would do here, off the bar.
+        private func say(_ isOff: Bool) {
+            guard let appModel, let carry else { return }
+            let words: String? = switch isOff ? appModel.tab : .create {
+            case .home: String(localized: "Add to Home")
+            case .jot: String(localized: "Give it to \(appModel.partner(appModel.openAgentID).name)")
+            default: nil
+            }
+            if carry.here != words { withAnimation(Theme.Motion.quick) { carry.here = words } }
+        }
+
+        private func finish(_ isLet: Bool) {
+            opening?.cancel()
+            let isOff = hovered == nil
+            hovered = nil
+            state = .failed
+            guard let appModel, let context, let carry, carry.isTravelling, carry.isOn else { return }
+            let pages = carry.pages
+            withAnimation(Theme.Motion.quick) { carry.here = nil }
+            if isLet, isOff, appModel.tab == .projects { carry.arrivals += 1 } else {
+                withAnimation(Theme.Motion.standard) { carry.isLeaving = true }
+                Task {
+                    try? await Task.sleep(for: .milliseconds(200))
+                    if carry.isLeaving { carry.pages = []; carry.isLeaving = false }
+                }
+                if isLet, isOff { give(pages, appModel, context) }
+            }
+            // The shelf reads it first.
+            Task { carry.isTravelling = false }
+        }
+
+        private func give(_ pages: [Page], _ appModel: AppModel, _ context: ModelContext) {
+            switch appModel.tab {
+            case .home:
+                let store = appModel.home
+                for page in pages.reversed() where !store.board.widgets.contains(where: { $0.target == page.uuid }) {
+                    withAnimation(Theme.Motion.lively) { store.add(HomeWidget(kind: page.isFolder ? .folder : .page, size: .small, target: page.uuid)) }
+                }
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            case .jot:
+                appModel.handedPages = pages.map(\.uuid)
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+            default: break
+            }
+        }
+    }
+
+    final class Anchor: UIView {
+        let watcher = Watcher()
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            watcher.view?.removeGestureRecognizer(watcher)
+            window?.addGestureRecognizer(watcher)
+        }
+    }
+
+    func makeUIView(context: Context) -> Anchor {
+        let view = Anchor()
+        view.isUserInteractionEnabled = false
+        view.watcher.cancelsTouchesInView = false
+        view.watcher.delaysTouchesEnded = false
+        view.watcher.delegate = view.watcher
+        return view
+    }
+
+    func updateUIView(_ view: Anchor, context: Context) {
+        view.watcher.appModel = appModel
+        view.watcher.context = self.context
+    }
+}
+#endif
 
 // MARK: - The place all of it happens in
 
@@ -173,6 +336,8 @@ struct ShelfScroll<Content: View>: View {
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { reach.seen = $0 }
         .background { StaysPut(isOn: desk.isChoosing) }
         .overlay(alignment: .top) { way }
+        .onChange(of: carry.isTravelling ? carry.finger : .zero) { _, screen in brought(screen) }
+        .onChange(of: carry.arrivals) { if appModel.tab == .projects { letGo() } }
         .overlay(alignment: .bottom) { UndoPill(offer: appModel.undo) }
         .jfFeedback(.jfSelect, trigger: carry.drop) { $1 != nil && $0 != $1 }
         .background { SweepFeel(desk: desk, isOn: sweep != nil) }
@@ -195,11 +360,21 @@ struct ShelfScroll<Content: View>: View {
             carry.isPinched = false
             guard isCarrying else { return }
             isCarrying = false
+            // On its way to another menu it's still in the hand.
+            guard !carry.isTravelling else { return }
             carry.pages = []
             carry.drop = nil
             carry.isOut = false
             carry.isLeaving = false
         }
+    }
+
+    /// Something brought from another menu, over this shelf.
+    private func brought(_ screen: CGPoint) {
+        guard carry.isTravelling, carry.isOn, appModel.tab == .projects, reach.seen.contains(screen) else { return }
+        point = CGPoint(x: screen.x - reach.seen.minX, y: screen.y - reach.seen.minY + reach.offset)
+        follow(screen)
+        settle()
     }
 
     private func step(_ step: Int) {
@@ -232,6 +407,8 @@ struct ShelfScroll<Content: View>: View {
     // MARK: Held and carried
 
     private func hold(_ phase: ShelfPress.Phase, _ at: CGPoint, _ screen: CGPoint) {
+        // Taken to another menu, it isn't this shelf's any more.
+        if carry.isTravelling, phase != .began { return }
         switch phase {
         case .began:
             guard !carry.isPinched else { return }

@@ -108,6 +108,11 @@ struct AgentDetailView: View {
         .task { await JotCall.shared.look() }
         .task(id: JotCall.shared.isOn(with: id)) { await store.readCalls(of: id) }
         .sheet(isPresented: $isShowingDetails) { if let agent { AgentLookSheet(changing: agent) } }
+        .onChange(of: appModel.handedPages, initial: true) { _, pages in
+            guard appModel.openAgentID == id, !pages.isEmpty else { return }
+            appModel.handedPages = []
+            pages.forEach(mention)
+        }
         .sheet(isPresented: $isPickingPage) { JotPagePicker(current: nil) { id in mention(id) } }
         .modifier(AttachmentPickers(tray: tray, isShowingAdd: $isShowingAdd, isPickingPage: $isPickingPage, isPickingPhotos: $isPickingPhotos, isImporting: $isImporting,
                                     onAdd: { isFocused = true }))
