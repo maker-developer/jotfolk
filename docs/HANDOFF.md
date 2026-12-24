@@ -5,8 +5,8 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-23, evening
 
-- **Everything is in git.** Built and waiting to be installed (488d94b): one details screen for every agent (see “Who an agent is”).
-  On the iPhone, up to the Calendar's full-width top (`CalendarBanner`, the same cut as `ShelfHero`),
+- **Everything is in git and on the iPhone** (55a602b): one details screen for every agent (see “Who an agent is”), one way to hang up at
+  a time (thrown to a side, the drop takes the bar's with it: `CallButton.isTaken`), and up to the Calendar's full-width top (`CalendarBanner`, the same cut as `ShelfHero`),
   the evened icons and the widgets that turn (see “Home's widgets and the icons”).
   Installed (473af09): the call thrown to a side and its red glass (see “How a call looks”).
   Installed too: the year in numbers (`MonthInDrops`) and the name written in Account told to Jot and the agents
@@ -25,7 +25,7 @@ what has to stay true. History is in git, not here.
 - They try everything on their iPhone: after a change, build, install and say what to look at.
 - Quiet design ("sin ruido visual"): one thing at a time, nothing said twice. Home, Projects and
   Calendar stay as they are unless they ask.
-- Nothing that was removed on request comes back: sharing what was said with an agent, a title or sound bars in its details, chat lists, "for you to continue" under
+- Nothing that was removed on request comes back: “Work Now” in the agents' list, sharing what was said with an agent, a title or sound bars in its details, chat lists, "for you to continue" under
   answers, a "follow" button, buttons in or beside the agents' drop, people's own AI keys, a
   template marketplace.
 
