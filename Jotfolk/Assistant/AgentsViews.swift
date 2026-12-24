@@ -527,6 +527,7 @@ struct AgentDetailView: View {
         sendCount += 1
         draft = ""
         isFocused = false
+        JotCall.shared.wrote(words, to: agent.id)
         if isWorking {
             // It goes on with what it's on, and reads this after; only words that ask for it stop it.
             let stops = SpokenAnswer.stop(words)

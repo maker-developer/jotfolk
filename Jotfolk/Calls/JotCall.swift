@@ -45,8 +45,13 @@ final class JotCall {
     /// How wide the bar of each thread is, when that isn't the whole screen (the side panel).
     var rooms: [UUID: CGFloat] = [:]
     var room: CGFloat? { rooms[who] }
-    /// The drop stands where the bubble was.
-    var holdsBubble = false
+    enum Side { case left, right }
+    /// Thrown to a side of the screen, the drop stands there, narrow and upright; and how far down, from 0 to 1.
+    var side: Side?
+    var sideHeight: CGFloat = 0.42
+    /// The drop is out, and stands where the bubble was unless it's at a side.
+    var isDropOut = false
+    var holdsBubble: Bool { isDropOut && side == nil }
     private(set) var isMuted = false
     private(set) var isOnSpeaker = true
     /// How loud each is, from 0 to 1.
@@ -135,6 +140,7 @@ final class JotCall {
         voice = 0
         person = 0
         isExpanded = false
+        side = nil
         isMuted = false
         isOnSpeaker = true
         isWorking = false
@@ -404,6 +410,8 @@ final class JotCall {
         withAnimation(Theme.Motion.standard) { phase = why.map { .ended($0) } ?? .none }
         isExpanded = false
         if why != nil {
+            // To say why, it needs its place.
+            side = nil
             Task {
                 try? await Task.sleep(for: .seconds(4))
                 if case .ended = phase { withAnimation(Theme.Motion.standard) { phase = .none } }
@@ -438,6 +446,13 @@ final class JotCall {
         guard phase == .live, let line, clocked.timeIntervalSinceNow < -seconds else { return }
         clocked = .now
         line.send(["type": "tell", "text": .string("\(clock) Only for when they ask: don't mention it.")])
+    }
+
+    /// Written in its thread during the call: the voice knows of it, and doesn't ask for it to be done twice.
+    func wrote(_ words: String, to id: UUID) {
+        guard phase == .live, who == id, !words.isEmpty else { return }
+        quietSince = .now
+        line?.send(["type": "tell", "text": .string("They've just written this in the app's thread, instead of saying it: “\(words.prefix(600))”. It's being seen to there already: don't delegate it, and only speak of it if they do.")])
     }
 
     /// With nobody there it isn't left open, spending the minutes of the day.
@@ -876,6 +891,7 @@ final class JotCall {
             isWorking = text == "Voy con ello."
             if isWorking, ProcessInfo.processInfo.arguments.contains("-callAway") { window?.tab = .projects }
             if ProcessInfo.processInfo.arguments.contains("-callBig") { isExpanded = true }
+            if !isWorking, ProcessInfo.processInfo.arguments.contains("-callSide") { side = .right }
             try? await Task.sleep(for: .seconds(isWorking ? 4 : 1.5))
         }
         if ProcessInfo.processInfo.arguments.contains("-callEnds") { end(Self.words(.long)) }

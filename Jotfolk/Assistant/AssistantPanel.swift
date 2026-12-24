@@ -1028,6 +1028,7 @@ struct AssistantPanel: View {
         guard !tray.isReading, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || canGoAlone else { return }
         dictation.stop()
         let attached = tray.documents
+        JotCall.shared.wrote(text, to: AgentStage.jot)
         if assistant.isThinking {
             assistant.queue(text, attaching: attached, openPageID: contextPageID)
         } else if let id = editingID, id == assistant.revisableQuestionID, attached.isEmpty {

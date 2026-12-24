@@ -26648,6 +26648,26 @@
           }
         }
       }
+    },
+    "To One Side": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A un lado"
+          }
+        }
+      }
+    },
+    "Back to the Middle": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volver al centro"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -235,21 +235,25 @@ struct InkHorizon: View, Animatable {
         let level = self.level < 0.4 && h < 120 ? min(self.level, 25 / max(h, 1)) : self.level
         let middle = w / 2, reach = w * (0.24 + 0.4 * (spread ?? 0.42 + 0.12 * sin(time * 1.4)) + 0.12 * kick)
 
+        // Upright and narrow, its waves are as low as it's wide.
+        let tall = min(h, w * 1.2)
         /// Two waves that cross from the middle out, dying at the sides: a voice, not a tremor.
         func talk(_ side: CGFloat) -> CGFloat {
             guard let voice, voice > 0.01, !isStill else { return 0 }
             let calm = max(0, 1 - side * side)
-            return (sin(abs(side) * 9 - time * 7.5) * 0.6 + sin(side * 5 + time * 4.3) * 0.4) * calm * voice * min((h > 120 ? 13 : 5.5) / max(h, 1), 0.09)
+            // Rounded at the middle, where the two meet: with the bare distance it's a peak.
+            let out = (side * side + 0.03).squareRoot()
+            return (sin(out * 9 - time * 7.5) * 0.6 + sin(side * 5 + time * 4.3) * 0.4) * calm * voice * min((tall > 120 ? 13 : 5.5) / max(tall, 1), 0.09)
         }
 
         /// The edge: a low arch that breathes from the middle, the same to each side.
         func edge(_ shift: CGFloat) -> Path {
             var path = Path()
-            for index in -4...44 {
-                let u = CGFloat(index) / 40, side = 2 * u - 1
+            for index in -6...66 {
+                let u = CGFloat(index) / 60, side = 2 * u - 1
                 let wave = cos(side * 5.5) * sin(time * 2.1) * 0.012 + cos(side * 8) * sin(since * 11) * 0.055 * kick + talk(side)
-                let point = CGPoint(x: u * w, y: h * (level + side * side * 0.09 + wave) + shift)
-                index == -4 ? path.move(to: point) : path.addLine(to: point)
+                let point = CGPoint(x: u * w, y: h * level + tall * (side * side * 0.09 + wave) + shift)
+                index == -6 ? path.move(to: point) : path.addLine(to: point)
             }
             return path
         }
