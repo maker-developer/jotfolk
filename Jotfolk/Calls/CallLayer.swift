@@ -644,7 +644,8 @@ struct CallBubble: ViewModifier {
 }
 
 /// The way to a call and the way out of it, in the same place at the top of each thread: the handset
-/// lies down and its glass turns red while there's a call with it to end.
+/// lies down and its glass turns red while there's a call with it to end. A drop thrown to a side takes
+/// the way out with it, so there's never one here and another there; back at the top, it's back.
 struct CallButton: View {
     var id = AgentStage.jot
     @State private var call = JotCall.shared
@@ -653,9 +654,22 @@ struct CallButton: View {
     @Environment(\.accessibilityReduceMotion) private var isStill
 
     private var isOn: Bool { call.isOn(with: id) }
+    /// Gone with the drop, which stands at a side of this same window.
+    private var isTaken: Bool { isOn && call.side != nil && (call.window == nil || call.window === appModel) }
 
     var body: some View {
         if call.isAvailable || isOn {
+            // Its place stays, so the name beside it doesn't move.
+            ZStack {
+                if !isTaken { button.transition(isStill ? .opacity : .scale(scale: 0.4).combined(with: .opacity)) }
+            }
+            .frame(width: BarTitleCapsule.height, height: BarTitleCapsule.height)
+            .animation(isStill ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.2), value: isTaken)
+            .transition(.opacity)
+        }
+    }
+
+    private var button: some View {
             Button { isOn ? call.hangUp() : call.start(with: id, in: appModel, context: modelContext) } label: {
                 Handset(isDown: isOn, size: BarTitleCapsule.height, ink: call.remaining > 0 ? Theme.ink : Theme.graphite)
                     .frame(width: BarTitleCapsule.height, height: BarTitleCapsule.height)
@@ -666,7 +680,6 @@ struct CallButton: View {
             .animation(isStill ? .easeInOut(duration: 0.2) : .spring(duration: 0.55, bounce: 0.36), value: isOn)
             .disabled(!isOn && call.remaining <= 0)
             .accessibilityLabel(isOn ? Text("Hang Up") : Text("Call \(appModel.partner(id).name)"))
-            .transition(.opacity)
             #if DEBUG
             .task {
                 guard ProcessInfo.processInfo.arguments.contains("-callDemo"), call.phase == .none, call.lines.isEmpty, id != AgentStage.jot || !ProcessInfo.processInfo.arguments.contains("agents") else { return }
@@ -674,7 +687,6 @@ struct CallButton: View {
                 call.start(with: id, in: appModel, context: modelContext)
             }
             #endif
-        }
     }
 }
 

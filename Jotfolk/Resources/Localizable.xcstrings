@@ -2293,16 +2293,6 @@
         }
       }
     },
-    "Work Now": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trabajar ahora"
-          }
-        }
-      }
-    },
     "Shows another figure": {
       "localizations": {
         "es": {

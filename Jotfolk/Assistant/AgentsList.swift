@@ -88,12 +88,7 @@ struct AssistantDrawer: View {
                 ForEach(Array(store.agents.enumerated()), id: \.element.id) { place, agent in
                     let run = store.latest[agent.id]
                     row(look: agent.look, name: agent.name, line: line(agent, run), mood: agent.mood(run), isOpen: appModel.openAgentID == agent.id, isWaiting: run?.status == .waiting, order: place + 1) { open(agent.id) }
-                        .contextMenu {
-                            Button { Task { _ = try? await store.start(agent) } } label: { Label("Work Now", glyph: .play) }
-                                .disabled(run?.status.isActive == true || agent.isNew)
-                            Divider()
-                            Button(role: .destructive) { deleting = agent.id } label: { Label("Delete", glyph: .trash) }
-                        }
+                        .contextMenu { Button(role: .destructive) { deleting = agent.id } label: { Label("Delete", glyph: .trash) } }
                 }
             }
             .padding(.horizontal, Theme.Space.s)
@@ -132,9 +127,9 @@ struct AssistantDrawer: View {
     private var newButton: some View {
         HStack {
             Button { isMaking = true } label: {
-                Label("New Agent", glyph: .plus).labelStyle(.titleAndIcon).font(.jfBody.weight(.semibold)).foregroundStyle(Theme.ink).padding(.horizontal, Theme.Space.xs)
+                Label("New Agent", glyph: .plus).labelStyle(.titleAndIcon).font(.jfBody.weight(.semibold)).foregroundStyle(.white).padding(.horizontal, Theme.Space.xs)
             }
-            .buttonStyle(.glass).buttonBorderShape(.capsule).controlSize(.large)
+            .buttonStyle(.glassProminent).tint(Theme.accent).buttonBorderShape(.capsule).controlSize(.large)
             Spacer(minLength: 0)
             #if os(iOS)
             Button {

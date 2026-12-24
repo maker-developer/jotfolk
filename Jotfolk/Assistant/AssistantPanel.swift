@@ -989,20 +989,20 @@ struct AssistantPanel: View {
         !isFollowing && !isAtBottom && !assistant.messages.isEmpty
     }
 
-    /// The system's glass button at its own size, like the bars' buttons: nothing drawn by hand.
+    /// The system's glass button, a step smaller than the bars': it floats over what's being read.
     private var jumpToLatestButton: some View {
         // Still working, it says what it's on: that line is down there, out of sight.
         let doing = assistant.isThinking && !hasDock ? assistant.messages.last?.steps.last { !$0.isDone }?.title : nil
         return Button(action: followLatest) {
             HStack(spacing: Theme.Space.s) {
-                ChatSymbol("arrow.down", size: doing == nil ? GlyphStroke.controlSize : 15)
+                ChatSymbol("arrow.down", size: doing == nil ? 18 : 15).frame(width: doing == nil ? 24 : nil, height: doing == nil ? 24 : nil)
                 if let doing { Text(verbatim: doing).font(.jfSecondary.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(1).frame(maxWidth: 230).fixedSize().contentTransition(.opacity) }
             }
         }
         .animation(Theme.Motion.quick, value: doing)
         .buttonStyle(.glass)
         .buttonBorderShape(doing == nil ? .circle : .capsule)
-        .controlSize(.large)
+        .controlSize(.regular)
         .tint(Theme.ink)
         .jfFeedback(.jfSelect, trigger: isFollowing) { _, following in following }
         .accessibilityLabel(Text("Jump to Latest"))
