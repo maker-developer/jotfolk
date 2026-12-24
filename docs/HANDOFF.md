@@ -7,6 +7,9 @@ what has to stay true. History is in git, not here.
 
 - **Everything is in git and on the iPhone**, up to the Calendar's full-width top (`CalendarBanner`, the same cut as `ShelfHero`),
   the evened icons and the widgets that turn (see “Home's widgets and the icons”).
+  Built and waiting to be installed: the year in numbers (`MonthInDrops`) and the name written in Account told to Jot and the agents
+  (`AppSense.person`, sent by the app in writing and on calls; before, calls said the sign-in's name). A run on its schedule has no
+  app behind it, so it isn't told: that would be the server reading `profiles.display_name`.
 - **Live on the server**: migrations up to `20270108120000_documents_and_slides`; `jot` v23 (211fca1), `agents` v30, `calls` v5,
   `calls-b` v3 (b40c400). Not published: `web` (the MCP server, to read slides).
 - **Next, agreed**: more templates and native functions for presentations; before launch, the list below.
