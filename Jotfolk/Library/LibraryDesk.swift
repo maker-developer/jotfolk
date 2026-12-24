@@ -5,7 +5,25 @@ import JotfolkData
 import JotfolkDesign
 
 /// How Projects shows what's in it.
-enum LibraryLook: String { case folders, tree }
+enum LibraryLook: String, CaseIterable {
+    case folders, tree, map
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .folders: "Folders"
+        case .tree: "Tree"
+        case .map: "Map"
+        }
+    }
+
+    var glyph: Glyph {
+        switch self {
+        case .folders: .grid
+        case .tree: .indent
+        case .map: .gitBranch
+        }
+    }
+}
 
 /// What's asked about pages, the same wherever they're shown, and everything done to them, which
 /// can always be taken back.

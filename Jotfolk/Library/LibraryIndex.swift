@@ -44,6 +44,8 @@ struct PageFact {
 struct LibraryIndex {
     var facts: [UUID: PageFact] = [:]
     var today = DueDay.today()
+    /// Another whenever something in it changed.
+    var stamp = 0
 
     subscript(_ page: Page) -> PageFact { facts[page.uuid] ?? PageFact(page: page, last: page.updatedAt) }
 
@@ -177,6 +179,7 @@ final class LibraryReader {
             searchable = nil
             answers = []
             index = .make(pages: pages, todos: todos, today: today)
+            index.stamp = new
         }
         return index
     }

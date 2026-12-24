@@ -27278,6 +27278,116 @@
           }
         }
       }
+    },
+    "Map": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mapa"
+          }
+        }
+      }
+    },
+    "Tree": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Árbol"
+          }
+        }
+      }
+    },
+    "Show As": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ver como"
+          }
+        }
+      }
+    },
+    "Loose Pages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Páginas sueltas"
+          }
+        }
+      }
+    },
+    "Touch a page to see what it has to do with. Hold it and carry it to another to tie them": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toca una página para ver con qué se relaciona. Mantenla pulsada y llévala a otra para unirlas"
+          }
+        }
+      }
+    },
+    "Two databases are tied with a relation column in one of them": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dos bases de datos se unen con una columna de relación en una de ellas"
+          }
+        }
+      }
+    },
+    "They're already linked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya están enlazadas"
+          }
+        }
+      }
+    },
+    "%@ and %@ are linked": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ y %2$@ quedan enlazadas"
+          }
+        }
+      }
+    },
+    "Not tied to any other page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin relación con otras páginas"
+          }
+        }
+      }
+    },
+    "Named in the text": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se nombra en el texto"
+          }
+        }
+      }
+    },
+    "%@. Related pages: %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@. Páginas relacionadas: %2$lld"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

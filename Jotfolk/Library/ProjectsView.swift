@@ -6,9 +6,10 @@ import JotfolkDesign
 
 /// Projects: every folder and page, on iPhone's tab and on iPad's sidebar place.
 ///
-/// Two ways to see them, from the button in the bar: as folders, with the papers they hold
-/// standing in them, the favorites on top and the loose pages after (`LibraryShelf`); or as a tree,
-/// all at once, whose subpages hang from fine ink guides. The search looks for words and for what
+/// Three ways to see them, from the button in the bar: as folders, with the papers they hold
+/// standing in them, the favorites on top and the loose pages after (`LibraryShelf`); as a tree,
+/// all at once, whose subpages hang from fine ink guides; or as a map, with what each has to do
+/// with the others (`LibraryMap`). The search looks for words and for what
 /// pages are (with tasks, databases, from this week…), and what it finds can be kept as a folder
 /// that fills itself. On the shelf it's all done by hand: see `ShelfScroll`.
 struct ProjectsView: View {
@@ -98,6 +99,8 @@ struct ProjectsView: View {
         Group {
             if !looksForSomething, look == .folders {
                 shelves(index)
+            } else if !looksForSomething, look == .map {
+                LibraryMap(roots: rootPages + sharedPages, index: index, desk: desk)
             } else {
                 List(selection: selection) {
                     if looksForSomething {
@@ -150,8 +153,14 @@ struct ProjectsView: View {
             } else {
                 // No + for pages here: the one in the tab bar opens Create.
                 ToolbarItemGroup(placement: .primaryAction) {
-                    Button { look = look == .folders ? .tree : .folders } label: {
-                        Label(look == .folders ? "Show as Tree" : "Show as Folders", glyph: look == .folders ? .indent : .grid)
+                    Menu {
+                        Picker("Show As", selection: $look) {
+                            ForEach(LibraryLook.allCases, id: \.self) { look in Label(look.title, glyph: look.glyph).tag(look) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                    } label: {
+                        Label("Show As", glyph: look.glyph)
                     }
                     menu
                 }
@@ -188,6 +197,7 @@ struct ProjectsView: View {
                         try? await Task.sleep(for: .seconds(1.5))
                         appModel.floating.show(UUID(), at: CGRect(x: 200, y: 200, width: 1, height: 1), lifted: Color.clear.frame(width: 1, height: 1), menu: ShelfMenuPanel(place: nil, desk: desk))
                     }
+                case "map": look = .map
                 case "sheets": LibraryStore.shared.change(nil) { $0.showsSheets = true }
                 case "small": LibraryStore.shared.change(nil) { $0.size = .small }
                 case "large": LibraryStore.shared.change(nil) { $0.size = .large }
@@ -450,7 +460,7 @@ struct ProjectsView: View {
             if look == .folders {
                 Button { withAnimation(Theme.Motion.standard) { desk.chosen = [] } } label: { Label("Choose Several", glyph: .checkCircle) }
             }
-            Section { ShelfViewMenu(place: nil) }
+            if look != .map { Section { ShelfViewMenu(place: nil) } }
             if look == .tree {
                 Section {
                     Button { setAllOpen(true) } label: { Label("Expand All", glyph: .indent) }
