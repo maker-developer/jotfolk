@@ -560,6 +560,18 @@ public enum AgentsAPI {
         return select(config, accessToken: accessToken, "agent_runs", query)
     }
 
+    /// What its runs have read and written since a day, without anything they said.
+    public static func spent(_ config: CloudConfig, accessToken: String, agent: UUID, since: Date) -> URLRequest {
+        select(config, accessToken: accessToken, "agent_runs",
+               "select=input_tokens,output_tokens,created_at&agent_id=eq.\(agent.uuidString.lowercased())&created_at=gte.\(SyncDates.string(since))&order=created_at.desc&limit=1000")
+    }
+
+    public static func spent(from data: Data) throws -> [(date: Date, tokens: Int)] {
+        try rows(data).compactMap { row in
+            row["created_at"]?.stringValue.flatMap(SyncDates.date).map { ($0, (row["input_tokens"]?.intValue ?? 0) + (row["output_tokens"]?.intValue ?? 0)) }
+        }
+    }
+
     public static func run(_ config: CloudConfig, accessToken: String, id: UUID, withQuiet: Bool = true) -> URLRequest {
         select(config, accessToken: accessToken, "agent_runs", "select=\(runColumns(withQuiet))&id=eq.\(id.uuidString.lowercased())")
     }

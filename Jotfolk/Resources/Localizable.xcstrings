@@ -26668,6 +26668,276 @@
           }
         }
       }
+    },
+    "Ask %@ About This": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntar a %@ sobre esto"
+          }
+        }
+      }
+    },
+    "%@, Sum It Up": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, resúmela"
+          }
+        }
+      }
+    },
+    "Search, address or ask %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Busca o pídeselo a %@"
+          }
+        }
+      }
+    },
+    "%@ Does It for You": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ lo hace por ti"
+          }
+        }
+      }
+    },
+    "Ask %@ for a change": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pídele un cambio a %@"
+          }
+        }
+      }
+    },
+    "Answer %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Responde a %@"
+          }
+        }
+      }
+    },
+    "No files yet. Add one, or ask %@ to write them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aún no hay archivos. Añade uno o pídele a %@ que los escriba."
+          }
+        }
+      }
+    },
+    "It's your turn. Say when you're done and %@ goes on.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te toca a ti. Di cuándo has terminado y %@ sigue."
+          }
+        }
+      }
+    },
+    "As %@. Your password goes straight to the page: %@ doesn't see it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como %1$@. Tu contraseña va directa a la página: %2$@ no la ve."
+          }
+        }
+      }
+    },
+    "%@ won't see it: it goes straight to the page.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ no la verá: va directa a la página."
+          }
+        }
+      }
+    },
+    "The one they've just sent you. %@ won't see it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El que te acaban de mandar. %@ no lo verá."
+          }
+        }
+      }
+    },
+    "%@ Uses Without Asking": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ las usa sin preguntar"
+          }
+        }
+      }
+    },
+    "%@ can sign in for you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ puede entrar por ti"
+          }
+        }
+      }
+    },
+    "Keep a password here and %@ writes it on its site, after your face. It never sees it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda aquí una contraseña y %@ la escribe en su web, después de tu cara. Nunca la ve."
+          }
+        }
+      }
+    },
+    "Only on this device. %@ uses them without seeing them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo en este dispositivo. %@ las usa sin verlas."
+          }
+        }
+      }
+    },
+    "Your Agents": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus agentes"
+          }
+        }
+      }
+    },
+    "%@ keeps one before it changes the project. You can keep your own from the bookmark above, and go back to any of them.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ guarda uno antes de cambiar el proyecto. Tú puedes guardar los tuyos con el marcador de arriba y volver a cualquiera."
+          }
+        }
+      }
+    },
+    "From %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De %@"
+          }
+        }
+      }
+    },
+    "What %@ thinks with": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con qué piensa %@"
+          }
+        }
+      }
+    },
+    "Ask %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntar a %@"
+          }
+        }
+      }
+    },
+    "tokens": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tokens"
+          }
+        }
+      }
+    },
+    "Voice": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz"
+          }
+        }
+      }
+    },
+    "Delete Agent": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eliminar agente"
+          }
+        }
+      }
+    },
+    "This thread goes from all your devices. What it made stays in your pages.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo hablado se va de todos tus dispositivos. Lo que hizo se queda en tus páginas."
+          }
+        }
+      }
+    },
+    "Bring Jot Back": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recuperar a Jot"
+          }
+        }
+      }
+    },
+    "Nobody's here": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No hay nadie"
+          }
+        }
+      }
+    },
+    "Make an agent and tell it what to do.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crea un agente y dile qué tiene que hacer."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

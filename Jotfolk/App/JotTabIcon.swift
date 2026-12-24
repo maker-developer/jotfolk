@@ -1,9 +1,13 @@
 import SwiftUI
 import JotfolkDesign
 
-/// Jot in the tab bar: its cursor in one line, with its two eyes, like its neighbours.
+/// Whoever answers, in the tab bar: its cursor in one line, with its two eyes, like its neighbours.
+@MainActor
 enum JotTabIcon {
-    static let image: Image = {
+    private static var drawn: [CursorShape: Image] = [:]
+
+    static func image(_ shape: CursorShape) -> Image {
+        if let known = drawn[shape] { return known }
         let size: CGFloat = 26, unit = size / 100
         let picture = UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { context in
             let c = context.cgContext
@@ -11,15 +15,17 @@ enum JotTabIcon {
             c.setLineWidth(1.75)
             c.setLineJoin(.round)
             c.setLineCap(.round)
-            c.addPath(CursorShape.arrow.outline.applying(CGAffineTransform(scaleX: unit, y: unit).translatedBy(x: 1, y: 1)).cgPath)
+            c.addPath(shape.outline.applying(CGAffineTransform(scaleX: unit, y: unit).translatedBy(x: 1, y: 1)).cgPath)
             c.strokePath()
             c.setLineWidth(2.1)
-            for x in [36.0, 57.0] {
-                c.move(to: CGPoint(x: x * unit, y: 40 * unit))
-                c.addLine(to: CGPoint(x: x * unit, y: 54 * unit))
+            for x in [-10.0, 11.0] {
+                c.move(to: CGPoint(x: (shape.face.x + x) * unit, y: (shape.face.y - 6) * unit))
+                c.addLine(to: CGPoint(x: (shape.face.x + x) * unit, y: (shape.face.y + 8) * unit))
             }
             c.strokePath()
         }
-        return Image(uiImage: picture.withRenderingMode(.alwaysTemplate))
-    }()
+        let image = Image(uiImage: picture.withRenderingMode(.alwaysTemplate))
+        drawn[shape] = image
+        return image
+    }
 }

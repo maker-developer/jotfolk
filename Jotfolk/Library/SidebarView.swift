@@ -194,7 +194,7 @@ struct SidebarView: View {
                         } label: {
                             Label {
                                 HStack {
-                                    Text(verbatim: "Jot")
+                                    Text(verbatim: Crew.shared.front.name)
                                     Spacer(minLength: Theme.Space.s)
                                     Text(verbatim: "⌘J")
                                         .font(.jfLabel)
@@ -202,7 +202,7 @@ struct SidebarView: View {
                                 }
                             } icon: {
                                 SidebarInkIcon(paint: .sky, isOpen: appModel.isAssistantPresented) {
-                                    JotTabIcon.image.resizable().scaledToFit().frame(width: Theme.Icon.m + 3, height: Theme.Icon.m + 3)
+                                    JotTabIcon.image(Crew.shared.front.look.shape).resizable().scaledToFit().frame(width: Theme.Icon.m + 3, height: Theme.Icon.m + 3)
                                 }
                             }
                         }

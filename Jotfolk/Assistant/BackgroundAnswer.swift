@@ -71,7 +71,7 @@ final class BackgroundAnswer {
     /// One at a time: a newer answer replaces the older notification.
     private static func notice(_ text: String) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
-        content.title = "Jot"
+        content.title = Crew.shared.jotName
         content.body = preview(of: text)
         content.sound = .default
         content.threadIdentifier = userInfoKey

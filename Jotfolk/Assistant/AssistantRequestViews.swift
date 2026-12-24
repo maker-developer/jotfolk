@@ -1548,8 +1548,8 @@ extension AssistantPermissionRequest {
                 if list.count > 4 { lines.append(String(localized: "and \(list.count - 4) more")) }
             }
             return lines
-        case .webSignIn: return [String(localized: "As \(target). Your password goes straight to the page: Jot doesn't see it.")]
-        case .webHandOver, .webLogin, .webCode: return [String(localized: "It's your turn. Say when you're done and Jot goes on.")]
+        case .webSignIn: return [String(localized: "As \(target). Your password goes straight to the page: \(Crew.shared.front.name) doesn't see it.")]
+        case .webHandOver, .webLogin, .webCode: return [String(localized: "It's your turn. Say when you're done and \(Crew.shared.front.name) goes on.")]
         case .openAddress: return [changes["address"] ?? "", String(localized: "It says something to the site, not only where to go.")]
         case .updateTask:
             var lines: [String] = []

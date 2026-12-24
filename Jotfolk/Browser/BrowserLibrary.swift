@@ -44,7 +44,7 @@ final class BrowserLibrary {
         var id: Self { self }
         var name: LocalizedStringKey {
             switch self { case .tabs: "Tabs"
-                case .askJot: "Ask Jot"
+                case .askJot: "Ask \(Crew.shared.front.name)"
                 case .reload: "Reload"
                 case .favorite: "Favorite"
                 case .share: "Share"

@@ -16,12 +16,12 @@ struct PasswordSettings: View {
         SettingsPage("Passwords") {
             if logins.isEmpty {
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
-                    Text("Jot can sign in for you").font(.jfHeading3).foregroundStyle(Theme.ink)
-                    Text("Keep a password here and Jot writes it on its site, after your face. It never sees it.")
+                    Text("\(Crew.shared.front.name) can sign in for you").font(.jfHeading3).foregroundStyle(Theme.ink)
+                    Text("Keep a password here and \(Crew.shared.front.name) writes it on its site, after your face. It never sees it.")
                         .font(.jfSecondary).foregroundStyle(Theme.graphite).fixedSize(horizontal: false, vertical: true)
                 }
             } else {
-                SettingsGroup(footer: Text("Only on this device. Jot uses them without seeing them.")) {
+                SettingsGroup(footer: Text("Only on this device. \(Crew.shared.front.name) uses them without seeing them.")) {
                     ForEach(logins) { login in
                         NavigationLink { PasswordDetail(id: login.id) } label: {
                             SettingsRow(Text(verbatim: login.site), subtitle: login.username.isEmpty ? nil : Text(verbatim: login.username), opens: true)

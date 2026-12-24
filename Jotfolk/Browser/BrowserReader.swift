@@ -78,7 +78,7 @@ struct BrowserSettings: View {
                 SettingsToggle(Text("Block Trackers"), subtitle: Text("Those that follow you from site to site."), isOn: $library.blocksTrackers)
             }
             if !browser.trusted.isEmpty {
-                SettingsGroup("Jot Uses Without Asking", footer: Text("Buying, sending or publishing there is still asked every time.")) {
+                SettingsGroup("\(Crew.shared.front.name) Uses Without Asking", footer: Text("Buying, sending or publishing there is still asked every time.")) {
                     ForEach(browser.trusted, id: \.self) { site in
                         SettingsRow(Text(verbatim: site)) {
                             Button { withAnimation(Theme.Motion.standard) { browser.trusted.removeAll { $0 == site } } } label: {

@@ -44,6 +44,7 @@ final class AccountSpace {
         Self.adoptName(given, in: defaults)
         ProfilePictureStore.shared.use(folder: place.folder, defaults: defaults)
         Bell.shared.use(folder: place.folder, defaults: defaults)
+        Crew.shared.use(userID: id, defaults: defaults)
         #if os(iOS)
         JotBrowser.shared.use(userID: id, defaults: defaults, folder: place.folder)
         #endif
@@ -343,6 +344,7 @@ final class AccountSpaces {
         PeopleDirectory.shared.forget()
         // The next account doesn't start with this one's agents, nor with its model.
         AgentsStore.shared.forget()
+        Crew.shared.use(userID: nil, defaults: nil)
         AgentModelStore.shared.forget()
         current = nil
     }

@@ -394,7 +394,7 @@ final class CodeTextView: UITextView, UITextViewDelegate, NSLayoutManagerDelegat
 
     func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
         guard model.asks, range.length > 0 else { return nil }
-        let ask = UIAction(title: "Jot", image: UIImage(systemName: "lightbulb")) { [weak self] _ in self?.model.openJot() }
+        let ask = UIAction(title: Crew.shared.jotName, image: UIImage(systemName: "lightbulb")) { [weak self] _ in self?.model.openJot() }
         return UIMenu(children: [ask] + suggestedActions)
     }
 

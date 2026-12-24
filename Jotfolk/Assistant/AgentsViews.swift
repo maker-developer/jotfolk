@@ -107,7 +107,9 @@ struct AgentDetailView: View {
         .task { await follow() }
         .task { await JotCall.shared.look() }
         .task(id: JotCall.shared.isOn(with: id)) { await store.readCalls(of: id) }
-        .sheet(isPresented: $isShowingDetails) { if let agent { AgentLookSheet(changing: agent) } }
+        // Emptied, here or on another device.
+        .onChange(of: Crew.shared.clearedAt(id)) { Task { await refresh() } }
+        .sheet(isPresented: $isShowingDetails) { if let agent { AgentSheet(.agent(agent)) } }
         .onChange(of: appModel.handedPages, initial: true) { _, pages in
             guard appModel.openAgentID == id, !pages.isEmpty else { return }
             appModel.handedPages = []

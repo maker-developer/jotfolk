@@ -566,8 +566,10 @@ private struct AppSplitView: View {
                     if appModel.isAssistantPresented { AssistantDrawerHost {
                         if let agent = appModel.openAgentID {
                             AgentDetailView(id: agent, showsMenu: true, isPanel: true).id(agent)
-                        } else {
+                        } else if Crew.shared.hasJot {
                             AssistantPanel(pageID: appModel.visiblePageID)
+                        } else {
+                            NobodyYet()
                         }
                     } }
                 }
@@ -663,9 +665,11 @@ private struct AppTabs: View {
                                 AgentDetailView(id: agent, showsMenu: true)
                                     .id(agent)
                                     .transition(.opacity)
-                            } else {
+                            } else if Crew.shared.hasJot {
                                 AssistantPanel(pageID: appModel.lastPageID, style: .screen)
                                     .transition(.opacity)
+                            } else {
+                                NobodyYet().transition(.opacity)
                             }
                         }
                         .animation(Theme.Motion.standard, value: appModel.openAgentID)
@@ -678,7 +682,7 @@ private struct AppTabs: View {
                 .accessibilityHidden(appModel.isCreating)
                 .overlay { createMenu(over: .jot) }
             } label: {
-                JotTabIcon.image.accessibilityLabel(Text(verbatim: "Jot"))
+                JotTabIcon.image(Crew.shared.front.look.shape).accessibilityLabel(Text(verbatim: Crew.shared.front.name))
             }
 
             Tab(value: AppTab.create, role: createRole) {

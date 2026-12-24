@@ -293,7 +293,7 @@ struct WebPreviewSheet: View {
             + String(localized: "Fix them and check the page again.")
         if !isBeside { dismiss() }
         appModel.openJot()
-        appModel.assistant.send(request, openPageID: root.uuid, context: modelContext)
+        appModel.ask(request, about: root.uuid, context: modelContext)
     }
 }
 

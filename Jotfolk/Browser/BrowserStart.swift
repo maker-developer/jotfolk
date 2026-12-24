@@ -27,7 +27,7 @@ struct BrowserStart: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 HStack(spacing: Theme.Space.m) {
-                    AgentCursor(.jot, size: 40)
+                    AgentCursor(Crew.shared.front.look, size: 40)
                     Text("Where to?").font(.system(size: 30, weight: .bold)).foregroundStyle(Theme.ink)
                 }
                 .jfArrival(0)
@@ -41,11 +41,11 @@ struct BrowserStart: View {
                 if !recent.isEmpty {
                     section("Recent") { ForEach(recent) { row($0) } }.jfArrival(2)
                 }
-                section("Jot Does It for You") {
+                section("\(Crew.shared.front.name) Does It for You") {
                     ForEach(Array(Self.ideas.enumerated()), id: \.offset) { _, idea in
                         Button { ask(String(localized: idea)) } label: {
                             HStack(spacing: Theme.Space.m) {
-                                AgentCursor(.jot, size: 24, hasShadow: false).frame(width: 34)
+                                AgentCursor(Crew.shared.front.look, size: 24, hasShadow: false).frame(width: 34)
                                 Text(idea).font(.jfBody).foregroundStyle(Theme.ink).lineLimit(1)
                                 Spacer(minLength: 0)
                             }
@@ -144,7 +144,7 @@ struct BrowserSuggestions: View {
                 if BrowserAddress.url(typed) == nil {
                     row { Image(systemName: "magnifyingglass").font(.system(size: 16)).foregroundStyle(Theme.graphite) } _: { Text("Search “\(typed)”") } action: { onGo(typed) }
                 }
-                row { AgentCursor(.jot, size: 24, hasShadow: false) } _: { Text("Jot, \(typed)") } action: { onAsk(typed) }
+                row { AgentCursor(Crew.shared.front.look, size: 24, hasShadow: false) } _: { Text(verbatim: "\(Crew.shared.front.name), \(typed)") } action: { onAsk(typed) }
             }
             .padding(.vertical, 6)
             .glassEffect(.regular.tint(Theme.card.opacity(0.55)), in: .rect(cornerRadius: 26, style: .continuous))

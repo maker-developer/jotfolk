@@ -189,8 +189,8 @@ struct NotificationsView: View {
     }
 
     private var jotRow: some View {
-        line(NoticeRow(title: "Jot", subtitle: String(localized: "Waiting for your answer"), isUnread: true) {
-            AgentCursor(.jot, mood: .asking, size: NoticeMetrics.icon, hasShadow: false)
+        line(NoticeRow(title: Crew.shared.jotName, subtitle: String(localized: "Waiting for your answer"), isUnread: true) {
+            AgentCursor(Crew.shared.jotLook, mood: .asking, size: NoticeMetrics.icon, hasShadow: false)
         }) {
             dismiss()
             appModel.openJot()

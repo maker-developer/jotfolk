@@ -208,9 +208,10 @@ final class AppModel {
         open(root)
     }
 
-    /// Opens Jot: its tab on iPhone, the side panel elsewhere.
+    /// Opens the thread of whoever answers, Jot's unless it's been deleted: its tab on iPhone, the
+    /// side panel elsewhere.
     func openJot() {
-        openAgentID = nil
+        openAgentID = Crew.shared.frontAgent?.id
         if usesTabs {
             isAssistantPresented = false
             tab = .jot
@@ -224,7 +225,7 @@ final class AppModel {
 
     /// ⌘J and the sidebar's Jot row: the side panel opens or closes; on iPhone, the Jot tab.
     func toggleJot() {
-        if usesTabs || openAgentID != nil {
+        if usesTabs || openAgentID != Crew.shared.frontAgent?.id {
             openJot()
         } else {
             isAssistantPresented.toggle()

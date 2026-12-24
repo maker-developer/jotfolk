@@ -124,7 +124,7 @@ struct BrowserBar: View {
     private var capsule: some View {
         HStack(spacing: 0) {
             if isWriting {
-                TextField("Search, address or ask Jot", text: $address)
+                TextField("Search, address or ask \(Crew.shared.front.name)", text: $address)
                     .textFieldStyle(.plain)
                     .font(.jfBody)
                     .foregroundStyle(Theme.ink)
@@ -211,7 +211,7 @@ struct BrowserBar: View {
             .accessibilityLabel(Text("Tabs"))
             .accessibilityValue(Text(verbatim: "\(browser.tabs.count)"))
         case .askJot:
-            Button(action: ask) { AgentCursor(.jot, size: 22, hasShadow: false).frame(width: 44, height: 48).contentShape(.rect) }.buttonStyle(.pressable).accessibilityLabel(Text("Ask Jot"))
+            Button(action: ask) { AgentCursor(Crew.shared.front.look, size: 22, hasShadow: false).frame(width: 44, height: 48).contentShape(.rect) }.buttonStyle(.pressable).accessibilityLabel(Text("Ask \(Crew.shared.front.name)"))
         case .reload: small(browser.isLoading ? "xmark" : "arrow.clockwise", "Reload") { browser.isLoading ? browser.webView?.stopLoading() : browser.reload() }
         case .favorite: small(library.isFavorite(browser.url) ? "star.fill" : "star", "Favorite") { library.toggleFavorite(browser.url, title: browser.title) }
         case .share:
@@ -240,8 +240,8 @@ struct BrowserBar: View {
                     }
                 }
                 Section {
-                    Button(action: ask) { Label("Ask Jot About This", systemImage: "cursorarrow") }
-                    Button(action: sumUp) { Label("Jot, Sum It Up", systemImage: "text.append") }
+                    Button(action: ask) { Label("Ask \(Crew.shared.front.name) About This", systemImage: "cursorarrow") }
+                    Button(action: sumUp) { Label("\(Crew.shared.front.name), Sum It Up", systemImage: "text.append") }
                     Button(action: keepPage) { Label("Save to My Notes", systemImage: "note.text.badge.plus") }
                 }
                 Section {
@@ -303,7 +303,7 @@ struct BrowserBar: View {
         guard !assistant.isThinking, request == nil else { return hand(words) }
         browser.show(.small)
         appModel.openJot()
-        assistant.send(words, openPageID: nil, context: modelContext)
+        appModel.ask(words, about: nil, context: modelContext)
     }
 
     /// Words that aren't an address, for Jot to do.
@@ -312,7 +312,7 @@ struct BrowserBar: View {
         guard !assistant.isThinking, request == nil else { return hand(words) }
         if browser.front != nil { browser.show(.small) } else { browser.show(.closed) }
         appModel.openJot()
-        assistant.send(words, openPageID: nil, context: modelContext)
+        appModel.ask(words, about: nil, context: modelContext)
     }
 
     private func keepPage() {

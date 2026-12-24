@@ -118,8 +118,9 @@ final class AgentsStore {
     }
 
     /// Waiting for the app to do something is part of its work, not a question to the person.
+    /// What's from before a thread was emptied isn't in it.
     private func seen(_ runs: [AgentRun]) -> [AgentRun] {
-        runs.map { run in
+        runs.filter { !$0.status.isOver || !Crew.shared.isForgotten($0.agent, $0.createdAt) }.map { run in
             guard run.status == .waiting, leading[run.id] != nil, !asking.contains(run.id) else { return run }
             var run = run
             run.isWithApp = true
@@ -426,7 +427,7 @@ final class AgentsStore {
         guard !Self.isSample, let read = try? AgentsAPI.calls(from: await Self.wire { AgentsAPI.calls($0, accessToken: $1, agent: agent) }) else { return }
         // One that has just ended may not be there yet.
         let known = Set(read.map(\.id)), new = (calls[agent] ?? []).filter { !known.contains($0.id) && ($0.createdAt ?? .distantPast).timeIntervalSinceNow > -60 }
-        let all = new + read
+        let all = (new + read).filter { !Crew.shared.isForgotten(agent, $0.createdAt) }
         if calls[agent] != all { calls[agent] = all }
     }
 
@@ -460,7 +461,13 @@ final class AgentsStore {
         guard let app = stage?.app, let context = AccountSpaces.shared.current?.container.mainContext else { return words }
         AgentHands.shared.keep(files, for: agent)
         let new = files.map(AgentFile.init), before = AgentHands.shared.files(of: agent).filter { old in !new.contains { $0.id == old.id } }
-        return AgentApp.request(words, device: AppSense.device, place: AppSense.person + AppSense.describe(app, PageRepository(context: context)), files: new, before: before, call: call)
+        return AgentApp.request(words, device: AppSense.device, place: AppSense.person + cleared(agent) + AppSense.describe(app, PageRepository(context: context)), files: new, before: before, call: call)
+    }
+
+    /// The server still reminds it of what was said before its thread was emptied.
+    private func cleared(_ agent: UUID) -> String {
+        guard let date = Crew.shared.clearedAt(agent) else { return "" }
+        return "They emptied this thread: what was said up to \(SyncDates.string(date)) is gone for them. Don't go by it nor bring it up. "
     }
 
     func heard(_ run: UUID) { beats[run, default: 0] += 1 }
@@ -528,7 +535,7 @@ final class AgentsStore {
     }
 
     func delete(_ agent: Agent) async throws {
-        _ = try await send { AgentsAPI.delete($0, accessToken: $1, agent: agent.id) }
+        if !Self.isSample { _ = try await send { AgentsAPI.delete($0, accessToken: $1, agent: agent.id) } }
         quit(agent.id)
         agents.removeAll { $0.id == agent.id }
         latest[agent.id] = nil
@@ -544,6 +551,31 @@ final class AgentsStore {
         let id = try AgentsAPI.startedRun(from: await send { AgentsAPI.start($0, accessToken: $1, agent: agent.id, request: located, fromChat: fromChat) })
         await refreshRun(id)
         return id
+    }
+
+    /// Empties its thread on every device: up to the last thing in it, by the server's clock.
+    func clearThread(of agent: UUID) async {
+        await readCalls(of: agent)
+        let runs = (try? await readRuns { AgentsAPI.runs($0, accessToken: $1, agent: agent, withQuiet: $2) }) ?? []
+        let dates = runs.compactMap(\.createdAt) + (calls[agent] ?? []).compactMap(\.createdAt) + [latest[agent]?.createdAt].compactMap { $0 }
+        guard let last = dates.max() else { return }
+        Crew.shared.clear(agent, upTo: last)
+        _ = unqueue(agent)
+        latest[agent] = nil
+        lastAsked[agent] = nil
+        trouble[agent] = nil
+        calls[agent] = []
+    }
+
+    /// There's something said between them.
+    func hasThread(with agent: UUID) -> Bool { latest[agent] != nil || calls[agent]?.isEmpty == false }
+
+    /// What it has read and written each day of the last week, quiet runs too.
+    func spent(by agent: UUID) async -> [DueDay: Int]? {
+        if Self.isSample { return Self.sampleSpent }
+        let since = DueDay.today().adding(days: -6).date()
+        guard let runs = try? await Self.wire({ AgentsAPI.spent($0, accessToken: $1, agent: agent, since: since) }), let all = try? AgentsAPI.spent(from: runs) else { return nil }
+        return all.reduce(into: [:]) { $0[DueDay($1.date), default: 0] += $1.tokens }
     }
 
     func stop(_ run: UUID) async throws {
@@ -649,8 +681,16 @@ final class AgentsStore {
 
     // MARK: Sample
 
+    private static let sampleSpent: [DueDay: Int] = Dictionary(uniqueKeysWithValues: [64_900, 48_200, 0, 91_400, 37_800, 122_600, 58_300].enumerated().map { (DueDay.today().adding(days: -$0.offset), $0.element) })
+
     private func loadSample() {
         guard agents.isEmpty else { return }
+        // `-nobody`: every agent deleted, Jot too.
+        if ProcessInfo.processInfo.arguments.contains("-nobody") {
+            if !isLoaded { Crew.shared.removeJot() }
+            isLoaded = true
+            return
+        }
         let writer = Agent(name: "Escritor del libro", icon: "book", instructions: "Escribe el libro capítulo a capítulo en el proyecto Libro.",
                            schedule: AgentSchedule(every: .day, at: "07:00"), nextRunAt: .now.addingTimeInterval(3600 * 9))
         let news = Agent(name: "Resumen de noticias", icon: "globe", instructions: "Cada mañana, un resumen de las noticias de tecnología.",

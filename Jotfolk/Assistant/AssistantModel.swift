@@ -193,7 +193,7 @@ final class AssistantModel {
     /// Everything said as plain text, by turn, to share or keep elsewhere.
     var transcript: String? {
         let parts = messages.filter { !$0.text.isEmpty }.map { message in
-            "**\(message.role == .person ? String(localized: "You") : "Jot"):**\n" + BackgroundAnswer.plainText(of: message.text)
+            "**\(message.role == .person ? String(localized: "You") : Crew.shared.jotName):**\n" + BackgroundAnswer.plainText(of: message.text)
         }
         return parts.isEmpty ? nil : parts.joined(separator: "\n\n")
     }
@@ -1050,7 +1050,7 @@ final class AssistantModel {
         var spoken = ""
         let stage = stage
         stage?.base = room?.id
-        stage?.begin(AgentStage.jot, name: "Jot", look: .jot, line: String(localized: "Thinking"))
+        stage?.begin(AgentStage.jot, name: Crew.shared.jotName, look: Crew.shared.jotLook, line: String(localized: "Thinking"))
 
         // The person asked to be taken somewhere: that's where they stay.
         var hasTaken = false
@@ -1667,7 +1667,7 @@ final class AssistantModel {
                 let tools = makeTools()
                 var system = Self.instructions + "\n\n" + BrowserTools.instructions + "\n\n" + JotHelpers.instructions + "\n\n" + tools.context()
                 if JotBrowser.shared.size != .closed, let tab = JotBrowser.shared.jot.tab, !tab.site.isEmpty { system += "\n\nTHE BROWSER is open on \(tab.site). If they mean that page, read it with use_browser." }
-                if let app = stage?.app { system += "\n\nWHERE THE PERSON IS NOW\n" + AppSense.person + AppSense.describe(app, tools.repository) }
+                if let app = stage?.app { system += "\n\nWHERE THE PERSON IS NOW\n" + AppSense.jot + AppSense.person + AppSense.describe(app, tools.repository) }
                 if let room, let project = tools.repository.page(with: room.id) {
                     system += "\n\n" + Self.roomInstructions(project, tools.repository)
                 } else if let brief {

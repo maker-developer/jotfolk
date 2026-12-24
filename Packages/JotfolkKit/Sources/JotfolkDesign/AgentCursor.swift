@@ -26,7 +26,7 @@ public enum CursorShape: String, CaseIterable, Codable, Sendable, Identifiable {
     }
 
     /// Between its eyes.
-    var face: CGPoint {
+    public var face: CGPoint {
         switch self {
         case .arrow: CGPoint(x: 46, y: 46)
         case .drop: CGPoint(x: 54, y: 55)
@@ -151,7 +151,7 @@ public enum CursorColor: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var id: String { rawValue }
 
-    /// All but Jot's own.
+    /// All but the one Jot is born with: what an agent that never chose is given.
     public static let forAgents = allCases.filter { $0 != CursorLook.jot.color }
 
     private var hexes: (light: UInt32, body: UInt32, deep: UInt32) {

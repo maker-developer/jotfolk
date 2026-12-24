@@ -242,7 +242,7 @@ struct QuickOpen: View {
         case .place(.trash): GlyphIcon(.trash, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .place(.library), .place(.folder), .place(.smart): GlyphIcon(.notebook, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .place(.page): GlyphIcon(.file, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
-        case .jot: AgentCursor(.jot, size: Theme.Icon.m + 2, hasShadow: false)
+        case .jot: AgentCursor(Crew.shared.front.look, size: Theme.Icon.m + 2, hasShadow: false)
         case .page(let page): PageGlyph(page: page, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .newPage: GlyphIcon(.plus, size: Theme.Icon.m).foregroundStyle(Theme.accent)
         }
@@ -255,7 +255,7 @@ struct QuickOpen: View {
         case .place(.trash): String(localized: "Trash")
         case .place(.library): String(localized: "Projects")
         case .place(.page), .place(.folder), .place(.smart): ""
-        case .jot: "Jot"
+        case .jot: Crew.shared.front.name
         case .page(let page): page.displayTitle
         case .newPage(let title): String(localized: "New Project “\(title)”")
         }

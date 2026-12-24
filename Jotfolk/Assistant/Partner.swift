@@ -15,8 +15,8 @@ struct Partner {
     private var store: AgentsStore { .shared }
     var agent: Agent? { isJot ? nil : store.agents.first { $0.id == id } }
 
-    var name: String { isJot ? "Jot" : agent?.name ?? "" }
-    var look: CursorLook { isJot ? .jot : agent?.look ?? .of(id) }
+    var name: String { isJot ? Crew.shared.jotName : agent?.name ?? "" }
+    var look: CursorLook { isJot ? Crew.shared.jotLook : agent?.look ?? .of(id) }
     var voice: CallVoice { isJot ? store.jotVoice ?? .jot(inSpanish: CallVoice.isSpanish) : agent?.voice ?? .of(id, inSpanish: CallVoice.isSpanish) }
 
     // MARK: How it's going
@@ -75,7 +75,7 @@ extension AppModel {
             return BrowserTools.names.contains(permission.tool)
         }) { return partner(agent.id) }
         if let hand = browser.front.flatMap(browser.hand(on:)), browser.agents.contains(where: { $0 === hand }), hand.line != nil { return partner(hand.id) }
-        return jot
+        return front
     }
     #endif
 }

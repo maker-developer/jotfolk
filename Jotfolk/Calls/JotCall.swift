@@ -334,6 +334,7 @@ final class JotCall {
         var about = ["It's \(date), \(TimeZone.current.identifier). Their device is in \(Locale.current.identifier(.bcp47))."]
         if !AppSense.person.isEmpty { about.append(AppSense.person) }
         let partner = partner
+        if partner?.isJot == true, !AppSense.jot.isEmpty { about.append(AppSense.jot) }
         if let app = window, let context {
             about.append("In the app they're " + AppSense.describe(app, PageRepository(context: context)))
             about.append(clock)
@@ -346,7 +347,7 @@ final class JotCall {
         let before = goesOn ? lines : lastEnds[who].flatMap { $0.at.timeIntervalSinceNow > -1_800 ? $0.lines : nil } ?? []
         var opening: [String: JSONValue] = [
             "type": "call.start", "voice": .string((partner?.voice ?? .jot(inSpanish: Self.isSpanish)).rawValue), "about": .string(about.joined(separator: "\n")),
-            "goes_on": .bool(goesOn), "hops": true, "who": .string(partner?.name ?? "Jot"),
+            "goes_on": .bool(goesOn), "hops": true, "who": .string(partner?.name ?? Crew.jotName),
             "history": .array(before.suffix(goesOn ? 60 : 30).map { ["role": .string($0.isPerson ? "user" : "assistant"), "text": .string($0.text)] }),
         ]
         if let agent = partner?.agent, !agent.isNew { opening["task"] = .string(String(agent.instructions.prefix(1_400))) }

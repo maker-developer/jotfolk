@@ -292,7 +292,7 @@ struct AssistantPanel: View {
         // the swipe, however short, so the keyboard can be swiped away.
         .scrollBounceBehavior(style == .screen || isFieldFocused ? .always : .basedOnSize, axes: .vertical)
         .sheet(isPresented: $isShowingDetails) {
-            JotDetailsSheet()
+            AgentSheet(.jot)
         }
         // Screenshots of the details: -details. Of the jump button: -scrolledUp.
         .task {
@@ -503,8 +503,8 @@ struct AssistantPanel: View {
     /// Its face, which shows its mood, and its name. What it's doing is said in the thread, once.
     private var nameContent: some View {
         HStack(spacing: 8) {
-            AgentFace(.jot, mood: assistant.mood, size: 26)
-            Text(verbatim: "Jot")
+            AgentFace(Crew.shared.jotLook, mood: assistant.mood, size: 26)
+            Text(verbatim: Crew.shared.jotName)
                 .font(.jfSecondary.weight(.semibold))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
@@ -1110,7 +1110,7 @@ struct AssistantPanel: View {
             }
         }
         guard !blocks.isEmpty else { return }
-        let title = assistant.messages.last { $0.role == .person }.map { String(OneLine.of($0.text).prefix(60)) } ?? String(localized: "From Jot")
+        let title = assistant.messages.last { $0.role == .person }.map { String(OneLine.of($0.text).prefix(60)) } ?? String(localized: "From \(Crew.shared.jotName)")
         let tools = AssistantTools(repository: PageRepository(context: modelContext), edits: EditSession())
         let outcome = tools.run("create_page", ["title": .string(title), "blocks": .array(blocks)])
         try? modelContext.save()
@@ -2479,7 +2479,7 @@ struct PanelHeaderBar<Header: View>: ViewModifier {
 private struct JotGreeting: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.s) {
-            AgentFace(.jot, size: 76).padding(.leading, -6).padding(.bottom, Theme.Space.xs)
+            AgentFace(Crew.shared.jotLook, size: 76).padding(.leading, -6).padding(.bottom, Theme.Space.xs)
             Text("What shall we do?").font(.jfPageTitle).foregroundStyle(Theme.ink)
             Text("Ask for it, and watch me do it in its place.").font(.jfBody).foregroundStyle(Theme.graphite)
         }

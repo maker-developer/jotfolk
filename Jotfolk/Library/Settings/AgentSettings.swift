@@ -105,12 +105,12 @@ struct AgentSettings: View {
     private var faces: some View {
         HStack(spacing: Theme.Space.m) {
             HStack(spacing: -8) {
-                AgentCursor(.jot, size: 38)
+                if Crew.shared.hasJot { AgentCursor(Crew.shared.jotLook, size: 38) }
                 ForEach(agents.agents.prefix(4)) { agent in
                     AgentCursor(agent.look, size: 38)
                 }
             }
-            Text(agents.agents.isEmpty ? "What Jot thinks with" : "They all think with the same")
+            Text(agents.agents.isEmpty ? "What \(Crew.shared.front.name) thinks with" : "They all think with the same")
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
         }

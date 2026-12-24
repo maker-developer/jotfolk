@@ -34,6 +34,9 @@ enum AppSense {
         return "The person's name is \(name). If you call them by name it's this one, even if another was used before or is in what you remember. "
     }
 
+    /// How they call Jot, when they've given it another name.
+    static var jot: String { Crew.shared.jotName == Crew.jotName ? "" : "They've named you \(Crew.shared.jotName): that's what you're called now, not Jot. " }
+
     static func describe(_ app: AppModel, _ repository: PageRepository) -> String {
         var lines: [String] = []
         if app.usesTabs {

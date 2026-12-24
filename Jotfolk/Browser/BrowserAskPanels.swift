@@ -17,7 +17,7 @@ struct WebLoginPanel: View {
     private enum Field { case user, password }
 
     var body: some View {
-        RequestCard(title: Text("Sign in to \(permission.place)"), subtitle: Text("Jot won't see it: it goes straight to the page."), onClose: { onReply(.decline) }) {
+        RequestCard(title: Text("Sign in to \(permission.place)"), subtitle: Text("\(Crew.shared.front.name) won't see it: it goes straight to the page."), onClose: { onReply(.decline) }) {
             VStack(spacing: Theme.Space.s) {
                 AskField(icon: "person") {
                     TextField("User or email", text: $user).textContentType(.username).keyboardType(.emailAddress).focused($focus, equals: .user).submitLabel(.next).onSubmit { focus = .password }
@@ -64,7 +64,7 @@ struct WebCodePanel: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        RequestCard(title: Text("The code from \(permission.place)"), subtitle: Text("The one they've just sent you. Jot won't see it."), onClose: { onReply(.decline) }) {
+        RequestCard(title: Text("The code from \(permission.place)"), subtitle: Text("The one they've just sent you. \(Crew.shared.front.name) won't see it."), onClose: { onReply(.decline) }) {
             AskField(icon: "ellipsis.message") {
                 TextField("Code", text: $code).textContentType(.oneTimeCode).keyboardType(.asciiCapableNumberPad).font(.system(.title3, design: .monospaced).weight(.medium)).kerning(3).focused($isFocused).onSubmit(go)
             }

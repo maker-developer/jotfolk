@@ -235,11 +235,10 @@ struct HomeView: View {
                 appModel.composerFocusRequest += 1
             },
             send: { question in
-                let assistant = appModel.assistant
-                if assistant.isThinking {
+                if appModel.front.isJot, appModel.assistant.isThinking {
                     appModel.composerDraft = question
                 } else {
-                    assistant.send(question, openPageID: nil, context: modelContext)
+                    appModel.ask(question, about: nil, context: modelContext)
                 }
                 appModel.openJot()
             },

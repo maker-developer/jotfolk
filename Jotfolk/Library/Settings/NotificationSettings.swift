@@ -23,7 +23,7 @@ struct NotificationSettings: View {
 
             SettingsGroup("With the App Closed") {
                 SettingsToggle(Text("Task Reminders"), isOn: $reminders)
-                SettingsToggle(Text("Jot and Your Agents"), subtitle: Text("When they finish or need you."), isOn: $agentNotices)
+                SettingsToggle(Text("Your Agents"), subtitle: Text("When they finish or need you."), isOn: $agentNotices)
             }
 
             SettingsGroup("In the Bell") {

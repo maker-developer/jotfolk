@@ -95,7 +95,7 @@ struct ProjectHistorySheet: View {
             Text("No points yet")
                 .font(.jfHeading3)
                 .foregroundStyle(Theme.ink)
-            Text("Jot keeps one before it changes the project. You can keep your own from the bookmark above, and go back to any of them.")
+            Text("\(Crew.shared.front.name) keeps one before it changes the project. You can keep your own from the bookmark above, and go back to any of them.")
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.graphite)
                 .fixedSize(horizontal: false, vertical: true)

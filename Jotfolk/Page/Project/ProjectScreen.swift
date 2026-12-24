@@ -140,7 +140,7 @@ struct ProjectScreen: View {
                 NotesRow(text: folder.plainTextCache, open: onNotes).modifier(ProjectLine(side: side))
             }
             if rows.isEmpty {
-                Text("No files yet. Add one, or ask Jot to write them.").font(.jfSecondary).foregroundStyle(Theme.graphite)
+                Text("No files yet. Add one, or ask \(Crew.shared.front.name) to write them.").font(.jfSecondary).foregroundStyle(Theme.graphite)
                     .padding(.vertical, Theme.Space.m).modifier(ProjectLine(side: side))
             }
         }
@@ -552,8 +552,8 @@ private struct ProjectBar: View {
 
     private var isEmpty: Bool { words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     /// What Jot is asking about this project: it's answered right here.
-    private var question: String? { appModel.assistant.question(in: root.uuid) }
-    private var isBusy: Bool { appModel.assistant.isThinking || (appModel.assistant.pending?.request != nil && question == nil) }
+    private var question: String? { appModel.front.isJot ? appModel.assistant.question(in: root.uuid) : nil }
+    private var isBusy: Bool { guard appModel.front.isJot else { return appModel.front.isWorking }; return appModel.assistant.isThinking || (appModel.assistant.pending?.request != nil && question == nil) }
 
     var body: some View {
         // Each on its own glass: sharing one, the field takes the touches of the menu over it.
@@ -611,8 +611,8 @@ private struct ProjectBar: View {
     /// Jot does it without leaving here: its files change in front of the person.
     private var ask: some View {
         HStack(alignment: .bottom, spacing: 0) {
-            AgentFace(.jot, mood: isBusy ? .thinking : question != nil ? .asking : .calm, size: 27).frame(width: 44, height: 50)
-            TextField(question == nil ? "Ask Jot for a change" : "Answer Jot", text: $words, axis: .vertical)
+            AgentFace(Crew.shared.front.look, mood: isBusy ? .thinking : question != nil ? .asking : .calm, size: 27).frame(width: 44, height: 50)
+            TextField(question == nil ? "Ask \(Crew.shared.front.name) for a change" : "Answer \(Crew.shared.front.name)", text: $words, axis: .vertical)
                 .font(.body).foregroundStyle(Theme.ink).lineLimit(1...5).focused($isWriting).submitLabel(.send)
                 .padding(.vertical, 14)
                 .disabled(isBusy)
@@ -639,7 +639,7 @@ private struct ProjectBar: View {
     private func send() {
         guard !isEmpty, !isBusy else { return }
         isWriting = false
-        appModel.assistant.send(words, from: JotRoom(id: root.uuid, title: root.displayTitle), openPageID: root.uuid, context: modelContext)
+        appModel.ask(words, from: JotRoom(id: root.uuid, title: root.displayTitle), about: root.uuid, context: modelContext)
         words = ""
     }
 }

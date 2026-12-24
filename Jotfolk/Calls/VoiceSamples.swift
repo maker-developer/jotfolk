@@ -29,6 +29,10 @@ final class VoiceSamples {
     func play(_ voice: CallVoice) {
         stop()
         guard !JotCall.shared.isOn else { return }
+        #if DEBUG
+        // Without an account there's no voice to ask for: something that moves like one.
+        if AgentsStore.isSample { return pretend(voice) }
+        #endif
         task = Task {
             if let sound = Self.file(voice).flatMap({ try? Data(contentsOf: $0) }) { return await hear(sound, voice) }
             loading = voice
@@ -55,6 +59,25 @@ final class VoiceSamples {
         playing = nil
         level = 0
     }
+
+    #if DEBUG
+    private func pretend(_ voice: CallVoice) {
+        task = Task {
+            loading = voice
+            try? await Task.sleep(for: .seconds(1.2))
+            guard !Task.isCancelled else { return }
+            loading = nil
+            playing = voice
+            for beat in 0..<60 where !Task.isCancelled {
+                level = max(0, sin(Double(beat) * 0.55)) * (0.55 + 0.45 * sin(Double(beat) * 0.17))
+                try? await Task.sleep(for: .milliseconds(60))
+            }
+            guard !Task.isCancelled else { return }
+            playing = nil
+            level = 0
+        }
+    }
+    #endif
 
     private func hear(_ sound: Data, _ voice: CallVoice) async {
         guard let player = try? AVAudioPlayer(data: sound) else { return }
