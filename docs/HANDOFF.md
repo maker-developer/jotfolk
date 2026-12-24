@@ -3,9 +3,13 @@
 For anyone, person or agent, who picks this up. What the app is today, how it holds together and
 what has to stay true. History is in git, not here.
 
-## Where it is now — 2026-12-23, evening
+## Where it is now — 2026-12-24, evening
 
-- **Everything is in git and on the iPhone** (b631876): the way back to the newest line in every thread (`JumpToLatest`; an agent's thread
+- **Built and in git, not on the iPhone yet** (f1c98f9, waiting for a yes: Jotfolk was open there): meetings and the map of Projects
+  (see “Meetings and the map”).
+- **Next, asked by the owner on 2026-12-24, in this order**: a spending cap per agent, then agents that react by themselves (overdue
+  to-do, new row, new note), then one shared memory about the person that they see and can delete. All three need the server.
+- **On the iPhone** (b631876): the way back to the newest line in every thread (`JumpToLatest`; an agent's thread
   no longer pulls down whoever is reading further up), one details screen for every agent (see “Who an agent is”), one way to hang up at
   a time (thrown to a side, the drop takes the bar's with it: `CallButton.isTaken`), and up to the Calendar's full-width top (`CalendarBanner`, the same cut as `ShelfHero`),
   the evened icons and the widgets that turn (see “Home's widgets and the icons”).
@@ -303,6 +307,23 @@ Resting opens the way: a button of the bar (420 ms), a folder (900), a page or a
 - The layer that draws what's carried has no transition: one cut short by a quick finger left it unseen.
 - Try: `-guest photo|pdf|link|words|text|docx` with `-tab …` or `-openPage <title>`, as if dropped from outside.
 - **Not done**: starting from Home or a thread; iPad's sidebar as a way. **Not tried**: a real drag from another app.
+
+## Meetings and the map — 2026-12-24
+
+- **A meeting** is a page with a `meeting` block (`JotfolkCore/Meeting.swift`, `JotfolkData/MeetingRepository.swift`, `Jotfolk/Page/Meeting`).
+  `MeetingTape` records (16 kHz mono m4a, about 14 MB an hour), `MeetingEar` writes it down on the device as it's said (`SpeechTranscriber`,
+  else `DictationTranscriber`), `MeetingRecorder` keeps a journal so a crash loses nothing, with a limit of 3 hours. When it ends, Jot is
+  asked once for the notes (`MeetingMinutes`): summary, tasks, decisions, topics, left open; what the person wrote stays under “My Notes”.
+  Only their own tasks get a day. The transcript goes in Markdown, never in PDF, Word nor the web.
+- `read_page` gives long pages in parts of 16,000 characters.
+- Tried: the recorder and the ear together on the Mac with a spoken meeting, pausing in the middle. **Not tried**: a real microphone on the
+  iPhone, locked, or with a call coming in; Jot's real notes; bringing an audio (the simulator never finished getting the language).
+- `-meetingDemo new|live|away|done|said|notes|bring|mic` shows each state.
+- **The map** is Projects' third look (`LibraryLook.map`, `Jotfolk/Library/Map`). `PageMap` places everything the same every time; what ties
+  pages comes from `PageRepository.connections()` (links, to-dos about a page, embedded tables, relations) and from `PageMentions` (a page
+  that names another by its title: dotted). An empty `UIScrollView` gives the hands (`MapCamera`), a Canvas draws under it. Touch lights what
+  it's tied to, held opens the shelf's menu, carried to another page writes a link, which can be undone.
+- `-projects map`, with `-mapZoom <scale>` or `-mapChoose <title>`. Seen on iPhone and iPad, light and dark; 434 pages are placed in 0.07 s.
 
 ## Documents (.docx) and presentations (.pptx) — 2026-12-23
 
