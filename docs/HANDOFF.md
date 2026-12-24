@@ -5,8 +5,8 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-23, evening
 
-- **Everything is in git.** On the iPhone, up to the second part of carrying things; the Calendar's full-width top (`CalendarBanner`, the
-  same cut as `ShelfHero`) is built and waiting to be installed.
+- **Everything is in git and on the iPhone**, up to the Calendar's full-width top (`CalendarBanner`, the same cut as `ShelfHero`),
+  the evened icons and the widgets that turn (see “Home's widgets and the icons”).
 - **Live on the server**: migrations up to `20270108120000_documents_and_slides`; `jot` v23 (211fca1), `agents` v30, `calls` v5,
   `calls-b` v3 (b40c400). Not published: `web` (the MCP server, to read slides).
 - **Next, agreed**: more templates and native functions for presentations; before launch, the list below.
@@ -254,6 +254,18 @@ the app open.
   never leaves the device nor is kept. Agents have both only with the app open, and only if it says it has the map.
   Try: `-jotScript places [-near 25.8651,-80.2940]`.
 
+
+## Home's widgets and the icons — 2026-12-23
+
+- **An agent's widget** (`AgentWidget`, `WidgetsLive.swift`) is only what it brought: no buttons, no status, no time. Its stops
+  (`AgentSlide`): what it wrote (title, figures, list; in a small one, a figure each), then its stories, each picture edge to edge
+  with the headline over it at the bottom left. Touching a story opens it; the agent's face or its words, the bulletin.
+- **Several things in one widget** go through `WidgetPager`: sideways when it's wide, up and down when it's square
+  (`WidgetSpace.turns`), and past the last one Home scrolls. A pile or a smart widget counts each story as a stop (`WidgetStop`,
+  `widgetPart`): never a scroller inside another. A small Recent goes through the last five pages.
+- **Icons** (`FormatFace.swift`): on a 48 grid, every sign in one box around (24, 30) and even about its middle, light from right
+  above. An icon someone chooses for a page (`SignFace`) is a straight tile lit the same way, no longer cut by hand.
+- Try: `-tab home -homeBoard agent:small,recent:small,agent:medium,agent:large`, and `-homeSheet pile`. **Not tried**: the iPad.
 
 ## Carrying things between places — 2026-12-23
 
