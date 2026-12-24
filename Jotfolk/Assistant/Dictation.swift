@@ -60,6 +60,7 @@ final class Dictation {
         guard state == .idle else { return }
         state = .starting
         problem = nil
+        MeetingRecorder.shared.giveWay()
         guard await AVAudioApplication.requestRecordPermission() else {
             fail(String(localized: "Allow the microphone for Jotfolk in Settings."))
             return
@@ -206,6 +207,7 @@ final class Dictation {
         guard state == .idle else { return }
         state = .starting
         problem = nil
+        MeetingRecorder.shared.giveWay()
         guard await Self.authorize() else {
             fail(String(localized: "Allow the microphone and speech recognition for Jotfolk in Settings."))
             return

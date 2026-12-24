@@ -16,6 +16,7 @@ enum SlashCommand: Hashable, Identifiable {
     case subpage
     case equation
     case recipe
+    case meeting
 
     var id: String {
         switch self {
@@ -31,13 +32,14 @@ enum SlashCommand: Hashable, Identifiable {
         case .subpage: "subpage"
         case .equation: "equation"
         case .recipe: "recipe"
+        case .meeting: "meeting"
         }
     }
 
     /// Every command, in the order the menu shows them.
     static var all: [SlashCommand] {
         var commands = BlockTypeOption.all.map { SlashCommand.type($0.type) }
-        commands += [.table, .spreadsheet, .database, .recipe, .canvas, .equation, .photo]
+        commands += [.table, .meeting, .spreadsheet, .database, .recipe, .canvas, .equation, .photo]
         #if os(iOS)
         if CameraPicker.isAvailable { commands.append(.camera) }
         #endif
@@ -74,6 +76,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .subpage: String(localized: "Subpage")
         case .equation: String(localized: "Formula")
         case .recipe: String(localized: "Ready-made Function")
+        case .meeting: String(localized: "Meeting")
         }
     }
 
@@ -106,6 +109,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .subpage: String(localized: "A new page inside this one")
         case .equation: String(localized: "Math with fractions, roots and symbols")
         case .recipe: String(localized: "Charts and answers from your data, no code needed")
+        case .meeting: String(localized: "Recorded and written down, with its notes")
         }
     }
 
@@ -123,6 +127,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .subpage: .file
         case .equation: .sparkle
         case .recipe: .barChart
+        case .meeting: .waveform
         }
     }
 
@@ -156,6 +161,7 @@ enum SlashCommand: Hashable, Identifiable {
         case .subpage: ["page", "subpage", "pagina", "subpagina"]
         case .equation: ["equation", "math", "latex", "formula", "ecuacion", "matematicas", "tex"]
         case .recipe: ["function", "calculator", "chart", "analyze", "run", "funcion", "calculadora", "grafico", "analizar", "ejecutar", "prestamo"]
+        case .meeting: ["meeting", "record", "audio", "transcribe", "class", "voice", "reunion", "grabar", "clase", "transcribir", "acta"]
         }
     }
 

@@ -60,6 +60,7 @@ struct RootView: View {
         .overlay { HeldLayers(appModel: appModel) }
         #if os(iOS)
         .overlay { BrowserLayer() }
+        .overlay { MeetingPill() }
         .overlay { CallLayer() }
         #endif
     }
@@ -267,6 +268,7 @@ struct RootView: View {
                 appModel.open(page)
             }
         }
+        MeetingDemo.open(in: modelContext, appModel)
         // `-list [sections|plain|new]`: a list on screen, made for the picture.
         if let index = arguments.firstIndex(of: "-list") {
             let kind = index + 1 < arguments.count ? arguments[index + 1] : "plain", repository = PageRepository(context: modelContext)

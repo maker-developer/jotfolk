@@ -95,12 +95,13 @@ public struct PageExporter {
             let text = Self.markdownInline(block.plainText, rich: block.rich)
             let line: String
             var isList = false
-            if [.canvas, .image, .pdf, .file, .audio].contains(block.type), let path = attachment?(block) {
+            if [.canvas, .image, .pdf, .file, .audio, .meeting].contains(block.type), let path = attachment?(block) {
                 let name = block.type == .canvas ? labels.handwriting : block.type == .image ? (text.isEmpty ? labels.photo : text) : block.asset?.filename ?? path
                 let address = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path
                 if !lines.isEmpty, lines.last != "" { lines.append("") }
                 lines.append("\(pad)\(block.type == .image || block.type == .canvas ? "!" : "")[\(name)](\(address))")
                 previousWasList = false
+                if block.type == .meeting, !block.meeting.lines.isEmpty { lines += ["", block.meeting.lines.map { "> [\(Meeting.clock($0.at))] \($0.text)" }.joined(separator: "\n>\n")] }
                 continue
             }
             switch block.type {
@@ -142,6 +143,9 @@ public struct PageExporter {
                 line = Self.headings(of: page).map { String(repeating: "  ", count: $0.level - 1) + "- " + $0.text }.joined(separator: "\n")
                 isList = true
             case .slide: line = block.slide.markdown
+            case .meeting:
+                guard !block.meeting.lines.isEmpty else { continue }
+                line = block.meeting.lines.map { "> [\(Meeting.clock($0.at))] \($0.text)" }.joined(separator: "\n>\n")
             case .columns, .columnBreak, .paper, .deck: continue
             }
             // List items stay together; everything else gets a blank line around it.
@@ -257,6 +261,8 @@ public struct PageExporter {
                 if let picture = image(block) {
                     body += "<p><img src=\"data:\(picture.mime);base64,\(picture.data.base64EncodedString())\" alt=\"\(Self.escape(block.slide.items.map(\.text).filter { !$0.isEmpty }.joined(separator: ". ")))\" style=\"width:100%\"></p>\n"
                 } else { body += Self.slideHTML(block.slide) }
+            // What was said stays with the person: this goes out to others, and only the notes do.
+            case .meeting: break
             case .columns, .columnBreak, .paper, .deck: break
             }
         }

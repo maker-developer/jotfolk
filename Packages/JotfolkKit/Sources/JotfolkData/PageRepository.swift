@@ -199,6 +199,10 @@ public struct PageRepository {
             let slides = blocks.filter { $0.type == .slide }
             return slides.count <= 1 && slides.allSatisfy { $0.slide.items.allSatisfy(\.isEmpty) && $0.slide.notes.isEmpty && ($0.canvas?.drawing.isEmpty ?? true) }
         }
+        // Or a meeting nobody recorded.
+        if page.icon == Self.meetingIcon, let block = page.meetingBlock, block.meeting.isNew, block.asset == nil {
+            return blocks.allSatisfy { $0.type == .meeting || ($0.type == .paragraph && $0.plainText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+        }
         // And so is a new drawing with nothing on it.
         if page.icon == "pen-nib", blocks.count == 1, blocks[0].type == .canvas, let canvas = blocks[0].canvas {
             return canvas.drawing.isEmpty && blocks[0].board.items.isEmpty

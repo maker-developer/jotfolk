@@ -219,6 +219,8 @@ private struct ItemView: View {
             placeholder(.link, "Link to Page")
         case .slide:
             placeholder(.slides, "Slide")
+        case .meeting:
+            placeholder(.waveform, "Meeting")
         case .columns, .columnBreak, .paper, .deck:
             EmptyView()
         default:

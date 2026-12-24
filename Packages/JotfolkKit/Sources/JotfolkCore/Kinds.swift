@@ -67,12 +67,15 @@ public enum BlockType: String, CaseIterable, Codable, Sendable {
     /// are its slides, in order.
     case deck
     case slide
+    /// A meeting or a class: its recording is the block's file, and what was said (`Meeting`) lives in
+    /// the payload.
+    case meeting
 
     /// Whether the block holds editable text.
     public var hasText: Bool {
         switch self {
         case .divider, .canvas, .image, .pdf, .pageLink, .databaseEmbed, .table,
-             .equation, .bookmark, .file, .audio, .tableOfContents, .columns, .columnBreak, .sheet, .paper, .deck, .slide: false
+             .equation, .bookmark, .file, .audio, .tableOfContents, .columns, .columnBreak, .sheet, .paper, .deck, .slide, .meeting: false
         default: true
         }
     }

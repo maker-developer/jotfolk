@@ -249,6 +249,14 @@ final class AppModel {
         }
     }
 
+    /// The page in front of the person, if it's a page.
+    var pageInSight: UUID? {
+        if usesTabs {
+            if case .page(let id) = currentPath.last { return id }
+        } else if case .page(let id) = selection { return id }
+        return nil
+    }
+
     /// Pages hide the tab bar; everything else shows it.
     var hasTabBar: Bool {
         guard usesTabs else { return false }

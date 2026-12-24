@@ -944,6 +944,9 @@ final class PageEditor {
         case .spreadsheet:
             insertSpreadsheet()
             if isEmptyLine, block.type == .paragraph { repository.deleteBlock(block) }
+        case .meeting:
+            insertMeeting()
+            if isEmptyLine, block.type == .paragraph { repository.deleteBlock(block) }
         case .photo:
             isPickingPhoto = true
         case .camera:
@@ -960,6 +963,15 @@ final class PageEditor {
         case .recipe:
             isPickingRecipe = true
         }
+    }
+
+    /// A meeting after the focused block (or at the end), with a line under it to write on meanwhile.
+    func insertMeeting() {
+        guard let repository else { return }
+        let anchor = focusedBlock ?? blocks.last
+        let block = repository.insertBlock(in: page, after: anchor, type: .meeting)
+        if nextBlock(of: block) == nil { repository.insertBlock(in: page, after: block) }
+        dismissKeyboard()
     }
 
     // MARK: - PDFs

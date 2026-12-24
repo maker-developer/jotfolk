@@ -200,6 +200,7 @@ struct BlockOrganizer: View {
         case .sheet: .spreadsheet
         case .paper: .paperSheet
         case .deck, .slide: .slides
+        case .meeting: .waveform
         case .pdf: .fileText
         case .databaseEmbed: .layoutList
         case .equation: .sparkle
@@ -218,6 +219,7 @@ struct BlockOrganizer: View {
         case .sheet: String(localized: "Spreadsheet")
         case .paper: String(localized: "Paper")
         case .deck: String(localized: "Presentation")
+        case .meeting: String(localized: "Meeting")
         case .slide: block.slide.name.isEmpty ? String(localized: "Slide") : block.slide.name
         case .pageLink: String(localized: "Link to Page")
         case .equation: block.plainText.isEmpty ? String(localized: "Formula") : block.plainText

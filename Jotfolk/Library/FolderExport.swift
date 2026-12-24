@@ -154,7 +154,7 @@ final class FolderExport {
             guard let picture = picture(block) else { return nil }
             let ending = ["image/png": "png", "image/heic": "heic", "image/gif": "gif"][picture.mime] ?? "jpg"
             return ((block.type == .canvas ? String(localized: "Handwriting") : String(localized: "Photo")) + "." + ending, picture.data)
-        case .pdf, .file, .audio:
+        case .pdf, .file, .audio, .meeting:
             guard let asset = block.asset, !asset.data.isEmpty else { return nil }
             return (asset.filename.isEmpty ? "file" : asset.filename, asset.data)
         default: return nil

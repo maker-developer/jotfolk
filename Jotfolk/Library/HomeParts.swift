@@ -338,6 +338,11 @@ private struct HomeMiniature: View {
                     GlyphIcon(placeholder(block.type), size: 26, weight: GlyphStroke.control)
                         .foregroundStyle(Theme.graphite.opacity(0.6))
                 }
+        case .meeting:
+            HStack(spacing: 8) {
+                GlyphIcon(.waveform, size: 16, weight: GlyphStroke.control).foregroundStyle(Theme.graphite)
+                Text(verbatim: Meeting.clock(block.meeting.seconds)).font(.system(size: 15)).foregroundStyle(Theme.graphite)
+            }
         case .pageLink, .bookmark, .file, .audio, .equation:
             HStack(spacing: 8) {
                 GlyphIcon(placeholder(block.type), size: 16, weight: GlyphStroke.control)

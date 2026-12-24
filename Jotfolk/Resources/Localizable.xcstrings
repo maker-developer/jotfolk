@@ -26928,6 +26928,356 @@
           }
         }
       }
+    },
+    "Meetings": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reuniones"
+          }
+        }
+      }
+    },
+    "Meeting, %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reunión, %@"
+          }
+        }
+      }
+    },
+    "Recorded and written down, with its notes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se graba, se escribe y salen sus notas"
+          }
+        }
+      }
+    },
+    "Hang up first: the call is using the microphone.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuelga primero: la llamada está usando el micrófono."
+          }
+        }
+      }
+    },
+    "That file couldn't be read as audio.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha podido leer ese archivo como audio."
+          }
+        }
+      }
+    },
+    "This device doesn't write down that language yet. The recording is kept.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este dispositivo aún no escribe en ese idioma. La grabación queda guardada."
+          }
+        }
+      }
+    },
+    "It couldn't be written down. The recording is kept: try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha podido escribir. La grabación queda guardada: inténtalo otra vez."
+          }
+        }
+      }
+    },
+    "Too little was said to make notes of it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se ha dicho muy poco para hacer notas."
+          }
+        }
+      }
+    },
+    "The notes came out wrong. Try again.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las notas no han salido bien. Inténtalo otra vez."
+          }
+        }
+      }
+    },
+    "Decisions": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decisiones"
+          }
+        }
+      }
+    },
+    "Left Open": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por aclarar"
+          }
+        }
+      }
+    },
+    "My Notes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mis notas"
+          }
+        }
+      }
+    },
+    "Record": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabar"
+          }
+        }
+      }
+    },
+    "Let the others know. Jot makes the notes when it ends.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avisa a los demás. Al terminar, Jot hace las notas."
+          }
+        }
+      }
+    },
+    "Bring an Audio": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traer un audio"
+          }
+        }
+      }
+    },
+    "Getting the language: %lld %%": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trayendo el idioma: %lld %%"
+          }
+        }
+      }
+    },
+    "Writing down the last of it…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribiendo lo último…"
+          }
+        }
+      }
+    },
+    "Go On": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguir"
+          }
+        }
+      }
+    },
+    "Finish": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminar"
+          }
+        }
+      }
+    },
+    "It will be written down when it ends.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se escribirá al terminar."
+          }
+        }
+      }
+    },
+    "What's said is written here. Your own notes, below.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí se escribe lo que se dice. Tus notas, debajo."
+          }
+        }
+      }
+    },
+    "What Was Said": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que se dijo"
+          }
+        }
+      }
+    },
+    "Write It Down": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribirla"
+          }
+        }
+      }
+    },
+    "Make the Notes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacer las notas"
+          }
+        }
+      }
+    },
+    "Writing it down… %lld %%": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribiéndola… %lld %%"
+          }
+        }
+      }
+    },
+    "Writing it down…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribiéndola…"
+          }
+        }
+      }
+    },
+    "Jot is making the notes…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jot está haciendo las notas…"
+          }
+        }
+      }
+    },
+    "Play": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproducir"
+          }
+        }
+      }
+    },
+    "Speed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velocidad"
+          }
+        }
+      }
+    },
+    "Search what was said": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar en lo que se dijo"
+          }
+        }
+      }
+    },
+    "Meeting paused": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reunión en pausa"
+          }
+        }
+      }
+    },
+    "Recording the meeting": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabando la reunión"
+          }
+        }
+      }
+    },
+    "Goes back to it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vuelve a ella"
+          }
+        }
+      }
+    },
+    "The language couldn't be downloaded. The recording is kept: try again with a connection.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha podido bajar el idioma. La grabación queda guardada: inténtalo otra vez con conexión."
+          }
+        }
+      }
+    },
+    "No microphone was found.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se ha encontrado ningún micrófono."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

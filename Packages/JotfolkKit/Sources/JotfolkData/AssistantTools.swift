@@ -316,7 +316,7 @@ public struct AssistantTools {
         }
         return switch name {
         case "search_notes": Outcome(response: searchNotes(args["query"]?.stringValue ?? ""))
-        case "read_page": readPage(args["page"]?.stringValue)
+        case "read_page": readPage(args["page"]?.stringValue, part: args["part"]?.intValue ?? 1)
         case "list_tasks": Outcome(response: listTasks(args))
         case "create_page": createPage(args)
         case "save_link": saveLink(args)
@@ -588,10 +588,13 @@ public struct AssistantTools {
         ],
         [
             "name": "read_page",
-            "description": "Reads a page: its path, subpages and every block, with to-dos, due dates, reminders and repeats.",
+            "description": "Reads a page: its path, subpages and every block, with to-dos, due dates, reminders and repeats. A long one comes in parts; what was said in a recorded meeting comes last, with its times.",
             "parameters": [
                 "type": "object",
-                "properties": ["page": ["type": "string", "description": "The page id (or exact title)."]],
+                "properties": [
+                    "page": ["type": "string", "description": "The page id (or exact title)."],
+                    "part": ["type": "integer", "description": "Which part of a long page, from 1."],
+                ],
                 "required": ["page"],
             ],
         ],
@@ -859,10 +862,19 @@ public struct AssistantTools {
         page.kind != .database && repository.hasNoContent(page) && page.visibleChildren.isEmpty
     }
 
-    func readPage(_ reference: String?) -> Outcome {
+    /// How much of a page is read at a time.
+    private static let pagePart = 16_000
+
+    func readPage(_ reference: String?, part: Int = 1) -> Outcome {
         guard let page = findPage(reference) else {
             return Outcome(response: ["error": "No page matches that id or title."])
         }
+        var content = outline(of: page, withRefs: true)
+        // Last, so the notes made of it always come first.
+        for block in page.orderedBlocks where block.type == .meeting && !block.meeting.lines.isEmpty {
+            content += "\n\nWhat was said in the meeting:\n" + block.meeting.timedText
+        }
+        let parts = max(1, (content.count + Self.pagePart - 1) / Self.pagePart), part = min(max(part, 1), parts)
         let subpages: [JSONValue] = page.visibleChildren.map { child in
             ["id": .string(child.uuid.uuidString), "title": .string(child.title)]
         }
@@ -870,8 +882,13 @@ public struct AssistantTools {
             "id": .string(page.uuid.uuidString),
             "path": .string(path(of: page)),
             "subpages": .array(subpages),
-            "content": .string(String(outline(of: page, withRefs: true).prefix(16000))),
+            "content": .string(String(content.dropFirst((part - 1) * Self.pagePart).prefix(Self.pagePart))),
         ]
+        if parts > 1 {
+            response["part"] = .number(Double(part))
+            response["parts"] = .number(Double(parts))
+            if part < parts { response["more"] = .string("It goes on: read part \(part + 1) if what you need isn't here.") }
+        }
         if page.kind == .row, let database = page.rowOf?.hostPage {
             response["kind"] = "database row"
             response["database"] = .string(database.title)
@@ -1954,6 +1971,9 @@ public struct AssistantTools {
             case .slide:
                 let number = (page.slideBlocks.firstIndex { $0.uuid == block.uuid } ?? 0) + 1, slide = block.slide
                 return "[slide \(number) · \(slide.layout.rawValue)\(slide.isHidden ? " · hidden" : "")]\n" + slide.markdown
+            case .meeting:
+                let meeting = block.meeting
+                return meeting.isNew ? "\(indent)[a meeting not recorded yet]" : "\(indent)[recorded meeting · \(meeting.began.map { DueDay($0).string } ?? "") · \(Meeting.clock(meeting.seconds))\(meeting.lines.isEmpty ? "" : " · read_page gives what was said")]"
             case .paper: return "[a document on paper · \(Self.describe(block.paperSetup))]"
             case .deck: return "[a presentation · theme \(block.deckSetup.theme.rawValue) · change it with edit_slides]"
             case .columns, .columnBreak: return nil

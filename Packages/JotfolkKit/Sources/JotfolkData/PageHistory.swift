@@ -39,7 +39,7 @@ extension PageRepository {
         var kept: Set<UUID> = []
         for (index, item) in snapshot.items.enumerated() {
             let type = BlockType(rawValue: item.type) ?? .paragraph
-            if [.image, .pdf, .file, .audio].contains(type), let id = item.asset, asset(with: id) == nil {
+            if [.image, .pdf, .file, .audio, .meeting].contains(type), let id = item.asset, asset(with: id) == nil {
                 continue
             }
             let block: Block
@@ -112,7 +112,7 @@ extension PageRepository {
             if let item = before[id] {
                 if block == nil {
                     let type = BlockType(rawValue: item.type) ?? .paragraph
-                    if [.image, .pdf, .file, .audio].contains(type), let asset = item.asset, self.asset(with: asset) == nil { continue }
+                    if [.image, .pdf, .file, .audio, .meeting].contains(type), let asset = item.asset, self.asset(with: asset) == nil { continue }
                     let made = insertBlock(in: page, after: previous, type: type)
                     current[id] = made
                     block = made

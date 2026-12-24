@@ -10,7 +10,7 @@ import JotfolkDesign
 // even about its middle: what has two sides is one side and its reflection.
 
 enum PageFormat: String, CaseIterable, Identifiable {
-    case document, checklist, drawing, paper, deck, sheet, database, project, todo, reminder
+    case document, checklist, drawing, paper, deck, sheet, database, meeting, project, todo, reminder
 
     var id: String { rawValue }
 
@@ -24,6 +24,7 @@ enum PageFormat: String, CaseIterable, Identifiable {
         case .deck: .dynamic(light: 0xEE6A3F, dark: 0xEE6A3F)
         case .sheet: .dynamic(light: 0x21A366, dark: 0x21A366)
         case .database: .dynamic(light: 0x8457E8, dark: 0x8457E8)
+        case .meeting: .dynamic(light: 0xC22F55, dark: 0xD63F66)
         case .project: .dynamic(light: 0x465267, dark: 0x7A88A1)
         case .todo: .dynamic(light: 0x3D7BF4, dark: 0x3D7BF4)
         case .reminder: .dynamic(light: 0xF0444B, dark: 0xF0444B)
@@ -40,6 +41,7 @@ enum PageFormat: String, CaseIterable, Identifiable {
         case .deck: .dynamic(light: 0xC8421D, dark: 0xC8421D)
         case .sheet: .dynamic(light: 0x107C41, dark: 0x107C41)
         case .database: .dynamic(light: 0x6236C4, dark: 0x6236C4)
+        case .meeting: .dynamic(light: 0x93183B, dark: 0xA3244A)
         case .project: .dynamic(light: 0x2A3344, dark: 0x56637B)
         case .todo: .dynamic(light: 0x2459D6, dark: 0x2459D6)
         case .reminder: .dynamic(light: 0xCB2530, dark: 0xCB2530)
@@ -55,6 +57,7 @@ enum PageFormat: String, CaseIterable, Identifiable {
         case .deck: "Presentation"
         case .sheet: "Spreadsheet"
         case .database: "Database"
+        case .meeting: "Meeting"
         case .project: "Code Project"
         case .todo: "To-do"
         case .reminder: "Reminder"
@@ -70,6 +73,7 @@ enum PageFormat: String, CaseIterable, Identifiable {
         case .deck: "Slides, like PowerPoint"
         case .sheet: "Cells and formulas, like Excel"
         case .database: "A table with views and filters"
+        case .meeting: "Recorded and written down, with its notes"
         case .project: "An app, a website or a script, with its files"
         case .todo: "With a date if you like"
         case .reminder: "Rings at the time you choose"
@@ -310,6 +314,10 @@ struct FaceArt {
             art.cutWeight = 1.6
             line(&art.sign, p(15.2, 39.4), p(32.8, 39.4))
             art.weight = 2.4
+        case .meeting:
+            // A voice: five bars, the tallest in the middle.
+            for (x, half) in [(24, 9), (19, 5.6), (29, 5.6), (14, 2.2), (34, 2.2)] as [(CGFloat, CGFloat)] { line(&art.sign, p(x, 30 - half), p(x, 30 + half)) }
+            art.weight = 2.8
         case .checklist:
             for y in [24.8, 35.2] as [CGFloat] {
                 line(&art.sign, p(13.8, y), p(16.4, y + 2.6), p(21.6, y - 2.6))

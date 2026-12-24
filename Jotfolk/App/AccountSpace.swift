@@ -202,7 +202,7 @@ struct AccountPlace {
             let names = (try? files.contentsOfDirectory(atPath: support.path)) ?? []
             for name in names where name.hasPrefix("Jotfolk.store") || name == ".Jotfolk_SUPPORT"
                 || name == "Jot Conversations" || name == "Jot Thread" || name == "Templates.json" || name == historyName || name == syncStateName || name == SyncEngine.basesName
-                || name == CommentStore.cacheName || name == ProfilePictureStore.fileName || name == Bell.fileName || name == "Home Pictures" {
+                || name == CommentStore.cacheName || name == ProfilePictureStore.fileName || name == Bell.fileName || name == "Home Pictures" || name == "Meetings" {
                 try? files.removeItem(at: support.appendingPathComponent(name))
             }
             let accountKeys = ["account.", "jot.", "jotfolk.assistant.usage", "jotfolk.didSeedSamples"]
@@ -309,6 +309,7 @@ final class AccountSpaces {
             ProjectHistoryStore.shared.use(folder: space.historyFolder.appendingPathComponent("projects", isDirectory: true))
             ReminderScheduler.shared.start(container: space.container, appModel: space.appModel)
             current = space
+            MeetingRecorder.shared.recover(in: space.container.mainContext)
             space.sync.start()
             Task { await space.refreshProfile(account) }
             // What the server can do now: its models, and whether it draws.
@@ -330,6 +331,7 @@ final class AccountSpaces {
     private func close() {
         failure = nil
         guard let space = current else { return }
+        MeetingRecorder.shared.leave()
         space.appModel.assistant.stop()
         space.sync.stop()
         ReminderScheduler.shared.stop()

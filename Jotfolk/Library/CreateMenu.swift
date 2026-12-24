@@ -29,7 +29,7 @@ struct CreateMenu: View {
     @State private var chosen: PageFormat?
 
     /// From the top down: what's made most is nearest the thumb.
-    static let formats: [PageFormat] = [.reminder, .todo, .project, .drawing, .database, .deck, .sheet, .paper, .checklist, .document]
+    static let formats: [PageFormat] = [.reminder, .todo, .project, .drawing, .database, .deck, .sheet, .paper, .meeting, .checklist, .document]
 
     private static let height: CGFloat = 48
     private static let gap: CGFloat = 10
@@ -242,6 +242,7 @@ struct CreateMenu: View {
             repository.insertCanvas(in: page, after: nil)
         case .paper: page = repository.makePaper()
         case .deck: page = repository.makeDeck()
+        case .meeting: page = repository.makeMeeting()
         case .sheet:
             page = repository.createPage(icon: Glyph.spreadsheet.rawValue)
             repository.insertSheet(in: page, after: nil, sheetName: String(localized: "Sheet 1"))

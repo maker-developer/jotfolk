@@ -276,7 +276,7 @@ extension Block {
 
     /// Every key the payload can hold. Writers go through `payloadValue` so that setting one
     /// key keeps the others.
-    fileprivate struct Payload: Codable, Equatable, Sendable {
+    struct Payload: Codable, Equatable, Sendable {
         var page: String?
         var due: String?
         var remind: String?
@@ -292,6 +292,7 @@ extension Block {
         var para: ParagraphLook?
         var deck: DeckSetup?
         var slide: Slide?
+        var meeting: Meeting?
         var bookmark: Bookmark?
         var toggle: Bool?
         var view: String?
@@ -301,12 +302,12 @@ extension Block {
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             // Every field of the payload, by hand: one left out here is silently never saved.
-            case page, due, remind, minutes, priority, alarm, lang, table, sheet, board, paper, para, deck, slide, bookmark, toggle, view, run, syncConflict
+            case page, due, remind, minutes, priority, alarm, lang, table, sheet, board, paper, para, deck, slide, meeting, bookmark, toggle, view, run, syncConflict
             case repeatRule = "repeat"
         }
     }
 
-    fileprivate struct ConflictMark: Codable, Equatable, Sendable {
+    struct ConflictMark: Codable, Equatable, Sendable {
         /// When the copy was made, in seconds since 1970.
         var at: Double
     }
@@ -324,7 +325,7 @@ extension Block {
         payloadValue = value
     }
 
-    private var payloadValue: Payload {
+    var payloadValue: Payload {
         get { payload.isEmpty ? Payload() : PayloadMemory.read(payload) }
         set { payload = PayloadMemory.written(newValue, over: payload) }
     }

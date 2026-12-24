@@ -159,6 +159,8 @@ extension PageRepository {
             case .pdf, .file, .audio: note(block.asset?.filename ?? "")
             case .databaseEmbed: note(block.linkedPageID.flatMap { self.page(with: $0) }?.title ?? "")
             case .slide: note(block.slide.plainText)
+            // Its notes are the blocks after it: the recording has no place on paper.
+            case .meeting: continue
             default:
                 parts.append(.paragraph(PaperParagraph(block.type, block.plainText, rich: block.rich, indent: block.indent, isChecked: block.isChecked, look: block.paragraphLook)))
             }

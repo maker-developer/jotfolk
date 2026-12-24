@@ -133,6 +133,7 @@ final class JotCall {
             hangUp()
         }
         VoiceSamples.shared.stop()
+        MeetingRecorder.shared.giveWay()
         who = id
         window = app
         self.context = context

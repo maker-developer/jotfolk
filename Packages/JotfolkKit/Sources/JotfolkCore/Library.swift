@@ -108,10 +108,10 @@ public enum ShelfDrop: Equatable, Sendable {
 
 /// What a page is, for looking it up.
 public enum LibraryFilter: String, Codable, CaseIterable, Sendable {
-    case tasks, late, favorites, week, checklists, papers, decks, databases, sheets, drawings, code, shared
+    case tasks, late, favorites, week, checklists, papers, decks, meetings, databases, sheets, drawings, code, shared
 
     /// The ones that say what a page is: any of them will do. The rest all have to hold.
-    public var isKind: Bool { [.checklists, .papers, .decks, .databases, .sheets, .drawings, .code].contains(self) }
+    public var isKind: Bool { [.checklists, .papers, .decks, .meetings, .databases, .sheets, .drawings, .code].contains(self) }
 }
 
 /// A page as a search sees it, free of the database.

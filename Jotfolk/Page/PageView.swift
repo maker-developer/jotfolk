@@ -372,7 +372,8 @@ struct PageView: View {
             showHistory: { isShowingHistory = true }
         ) : nil)
         .onAppear {
-            if page.title.isEmpty, !isWhole { isTitleFocused = true }
+            // A meeting is there to be recorded: it takes its name by itself.
+            if page.title.isEmpty, !isWhole, page.meetingBlock == nil { isTitleFocused = true }
         }
         .task(id: page.uuid) {
             backlinks = repository.backlinks(to: page)

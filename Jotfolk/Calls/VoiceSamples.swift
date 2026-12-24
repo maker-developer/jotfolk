@@ -81,6 +81,7 @@ final class VoiceSamples {
 
     private func hear(_ sound: Data, _ voice: CallVoice) async {
         guard let player = try? AVAudioPlayer(data: sound) else { return }
+        MeetingRecorder.shared.giveWay()
         #if os(iOS)
         // It's heard though the phone is on silent: they've asked for it.
         try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.duckOthers])

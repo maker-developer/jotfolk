@@ -58,6 +58,8 @@ struct BlockRow: View {
                 EquationBlockView(block: block, editor: editor)
             case .bookmark:
                 BookmarkBlockView(block: block, editor: editor)
+            case .meeting:
+                MeetingBlockView(block: block, editor: editor)
             case .columnBreak, .paper, .deck:
                 EmptyView()
             case .slide:

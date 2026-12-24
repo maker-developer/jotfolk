@@ -147,6 +147,7 @@ extension PaperLine {
         case .pdf, .file, .audio: self = note(block.asset?.filename ?? "")
         case .databaseEmbed: self = note(block.linkedPageID.flatMap(title) ?? "")
         case .slide: self = note(block.slide.plainText)
+        case .meeting: self = note(String(localized: "Meeting") + " · " + Meeting.clock(block.meeting.seconds))
         default:
             self = PaperLine(id: id, type: block.type, text: block.plainText, rich: block.rich, indent: max(0, min(block.indent, BlockEditing.maxIndent)),
                              isChecked: block.isChecked, look: block.paragraphLook)
