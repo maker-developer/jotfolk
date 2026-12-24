@@ -5,7 +5,8 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-23, evening
 
-- **Everything is in git and on the iPhone**, up to the Calendar's full-width top (`CalendarBanner`, the same cut as `ShelfHero`),
+- **Everything is in git.** Built and waiting to be installed (488d94b): one details screen for every agent (see “Who an agent is”).
+  On the iPhone, up to the Calendar's full-width top (`CalendarBanner`, the same cut as `ShelfHero`),
   the evened icons and the widgets that turn (see “Home's widgets and the icons”).
   Installed (473af09): the call thrown to a side and its red glass (see “How a call looks”).
   Installed too: the year in numbers (`MonthInDrops`) and the name written in Account told to Jot and the agents
@@ -24,9 +25,23 @@ what has to stay true. History is in git, not here.
 - They try everything on their iPhone: after a change, build, install and say what to look at.
 - Quiet design ("sin ruido visual"): one thing at a time, nothing said twice. Home, Projects and
   Calendar stay as they are unless they ask.
-- Nothing that was removed on request comes back: chat lists, "for you to continue" under
+- Nothing that was removed on request comes back: sharing what was said with an agent, a title or sound bars in its details, chat lists, "for you to continue" under
   answers, a "follow" button, buttons in or beside the agents' drop, people's own AI keys, a
   template marketplace.
+
+## Who an agent is
+
+- `AgentSheet` is the one screen for all: a new one, any agent, and Jot. No title. Shape, name, color, voice (`VoiceDial`), the
+  week's usage (`AgentUsageCard`), and at the end Start Afresh and Delete. Nothing is kept until Save.
+- **Jot has no priority**: it's only who's there on the first day. `Crew` keeps its name, its look, whether it's been deleted and from
+  when each thread counts, as `CrewNote`: a `conversation` record of its own beside the thread's, so it needed nothing new on the server.
+  Say `Crew.shared.jotName/jotLook` for Jot, and `Crew.shared.front` or `AppModel.ask` for whoever answers when nobody in particular is
+  asked (the first agent, without Jot). `CursorLook.jot` is only for the app's own mark (sign-in, About, the celebration).
+- **Start Afresh on an agent** hides its thread by date on every device, and the app tells it not to go by what's before. The server
+  still keeps those runs and hands it the last eight, also on its schedule: to really erase them it needs a function there
+  (`agent_forget`), with the owner's yes.
+- Jot's usage is this device's; an agent's comes from its runs. `-details` opens the sheet, `-nobody` starts with everyone deleted;
+  with `-screenshots` the voices are pretended.
 
 ## How it holds together
 
