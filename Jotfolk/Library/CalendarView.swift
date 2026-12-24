@@ -500,10 +500,10 @@ struct CalendarYear: View {
     @Environment(AppModel.self) private var appModel
 
     var body: some View {
-        let year = desk.day.year, columns = width > 900 ? 6 : width > 560 ? 4 : 3, gap: CGFloat = width > 560 ? 28 : 18
-        let item = ((width - CGFloat(columns - 1) * gap) / CGFloat(columns)).rounded(.down)
+        let year = desk.day.year, columns = width > 900 ? 6 : width > 560 ? 4 : 3, gap: CGFloat = width > 560 ? 28 : 18, side: CGFloat = width > 560 ? 28 : 14
+        let item = ((width - CGFloat(columns - 1) * side) / CGFloat(columns)).rounded(.down)
         let echoes = index.echoes(from: DueDay(year: year, month: 1, day: 1), through: DueDay(year: year, month: 12, day: 31), withDaily: false)
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(item), spacing: gap, alignment: .top), count: columns), spacing: gap) {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(item), spacing: side, alignment: .top), count: columns), spacing: gap) {
             ForEach(1...12, id: \.self) { number in
                 let month = DueDay(year: year, month: number, day: 1)
                 Button {

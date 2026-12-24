@@ -1667,7 +1667,7 @@ final class AssistantModel {
                 let tools = makeTools()
                 var system = Self.instructions + "\n\n" + BrowserTools.instructions + "\n\n" + JotHelpers.instructions + "\n\n" + tools.context()
                 if JotBrowser.shared.size != .closed, let tab = JotBrowser.shared.jot.tab, !tab.site.isEmpty { system += "\n\nTHE BROWSER is open on \(tab.site). If they mean that page, read it with use_browser." }
-                if let app = stage?.app { system += "\n\nWHERE THE PERSON IS NOW\n" + AppSense.describe(app, tools.repository) }
+                if let app = stage?.app { system += "\n\nWHERE THE PERSON IS NOW\n" + AppSense.person + AppSense.describe(app, tools.repository) }
                 if let room, let project = tools.repository.page(with: room.id) {
                     system += "\n\n" + Self.roomInstructions(project, tools.repository)
                 } else if let brief {

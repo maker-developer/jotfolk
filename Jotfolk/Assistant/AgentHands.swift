@@ -27,6 +27,13 @@ enum AppSense {
         #endif
     }
 
+    /// Who they are, for Jot and the agents, in writing and on calls. They can have changed their
+    /// name since it was last said, and what's remembered would go on with the old one.
+    static var person: String {
+        guard let name = AccountSpaces.shared.current?.personName, !name.isEmpty else { return "" }
+        return "The person's name is \(name). If you call them by name it's this one, even if another was used before or is in what you remember. "
+    }
+
     static func describe(_ app: AppModel, _ repository: PageRepository) -> String {
         var lines: [String] = []
         if app.usesTabs {

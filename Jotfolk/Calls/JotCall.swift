@@ -326,7 +326,7 @@ final class JotCall {
     private func opening(goesOn: Bool) -> JSONValue {
         let date = Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute())
         var about = ["It's \(date), \(TimeZone.current.identifier). Their device is in \(Locale.current.identifier(.bcp47))."]
-        if let name = CloudAccount.shared.session?.displayName, !name.isEmpty { about.append("The person is \(name).") }
+        if !AppSense.person.isEmpty { about.append(AppSense.person) }
         let partner = partner
         if let app = window, let context {
             about.append("In the app they're " + AppSense.describe(app, PageRepository(context: context)))

@@ -325,36 +325,47 @@ struct BannerBar: View {
 
 // MARK: - The year
 
-/// A month in drops of paint, the fuller the more there is to do.
+/// A small month: its days in numbers, on a drop of paint when there's something to do, the fuller
+/// the more there is; in a ring when all of it is done.
 struct MonthInDrops: View {
     let month: DueDay
     let index: CalendarIndex
     let echoes: [DueDay: [CalendarTask]]
     let width: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let weeks = CalendarDays.weeks(ofMonth: month), today = index.today, paint = month.monthPaint
-        let isNow = month.year == today.year && month.month == today.month
+        let isNow = month.year == today.year && month.month == today.month, isDark = colorScheme == .dark
         VStack(alignment: .leading, spacing: 5) {
             Text(verbatim: month.date().formatted(.dateTime.month(.wide)).localizedCapitalized)
                 .font(.footnote.weight(isNow ? .bold : .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                 .foregroundStyle(isNow ? Theme.ink : Theme.ink2)
             Canvas { context, size in
-                let step = size.width / 7, drop = step * 0.76
+                let step = size.width / 7, drop = step * 0.94
+                func number(_ day: DueDay, _ color: Color, _ weight: Font.Weight, in box: CGRect) {
+                    context.draw(Text(verbatim: "\(day.day)").font(.system(size: step * 0.6, weight: weight).monospacedDigit()).foregroundStyle(color),
+                                 at: CGPoint(x: box.midX, y: box.midY), anchor: .center)
+                }
                 for (row, week) in weeks.enumerated() {
                     for (column, day) in week.enumerated() where day.month == month.month {
                         let box = CGRect(x: CGFloat(column) * step + (step - drop) / 2, y: CGFloat(row) * step + (step - drop) / 2, width: drop, height: drop)
                         let tasks = index.tasks(day), open = tasks.count { !$0.isDone } + (echoes[day]?.count ?? 0)
                         let shape = InkBlob(variant: day.day).path(in: box)
+                        let plain: Color = day == today ? .today : day < today ? Theme.graphite : Theme.ink
                         if open > 0, day < today {
-                            context.fill(shape, with: .color(Theme.overdue.opacity(0.75)))
-                        } else if tasks.isEmpty, open == 0 {
-                            context.fill(shape, with: .color(month.monthWash.paint.opacity(day < today ? 0.16 : 0.24)))
+                            context.fill(shape, with: .color(Theme.overdue.opacity(0.85)))
+                            number(day, .white, .semibold, in: box)
+                        } else if open > 0 {
+                            // A wash for one or two, solid from three: nothing in between, where a number doesn't read.
+                            let isFull = open > 2
+                            context.fill(shape, with: .color(isDark ? paint.paint.opacity(isFull ? 1 : open == 2 ? 0.75 : 0.55) : isFull ? paint.under : paint.paint.opacity(open == 2 ? 0.3 : 0.18)))
+                            number(day, isDark || isFull ? .white : Theme.ink, .semibold, in: box)
                         } else {
-                            context.fill(shape, with: .color(paint.paint.opacity(open == 0 ? 1 : min(1, 0.32 + Double(open) * 0.17))))
-                            if open == 0, drop > 9 { SignPainter.draw(Glyph.check.rawValue, in: &context, center: CGPoint(x: box.midX, y: box.midY), side: drop * 0.66, weight: drop * 0.13) }
+                            if !tasks.isEmpty { context.stroke(InkBlob(variant: day.day).path(in: box.insetBy(dx: 0.6, dy: 0.6)), with: .color(paint.paint), lineWidth: 1.2) }
+                            number(day, plain, day == today ? .heavy : .medium, in: box)
                         }
-                        if day == today { context.stroke(InkBlob(variant: 1).path(in: box.insetBy(dx: -step * 0.1, dy: -step * 0.1)), with: .color(.today), lineWidth: max(1.6, step * 0.11)) }
+                        if day == today { context.stroke(InkBlob(variant: 1).path(in: box.insetBy(dx: -step * 0.05, dy: -step * 0.05)), with: .color(.today), lineWidth: max(1.4, step * 0.08)) }
                     }
                 }
             }

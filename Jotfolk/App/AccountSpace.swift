@@ -155,6 +155,9 @@ final class AccountSpace {
         }
     }
 
+    /// What the person wants to be called: the name written in Account, not the one of whatever they sign in with.
+    var personName: String { CloudProfile.cleaned(defaults.string(forKey: Self.nameKey) ?? "") }
+
     /// The name shown in Account and Home (`@AppStorage` in the account's settings).
     static let nameKey = "account.name"
     private static let unsentNameKey = "account.nameUnsent"

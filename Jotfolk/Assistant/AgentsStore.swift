@@ -460,7 +460,7 @@ final class AgentsStore {
         guard let app = stage?.app, let context = AccountSpaces.shared.current?.container.mainContext else { return words }
         AgentHands.shared.keep(files, for: agent)
         let new = files.map(AgentFile.init), before = AgentHands.shared.files(of: agent).filter { old in !new.contains { $0.id == old.id } }
-        return AgentApp.request(words, device: AppSense.device, place: AppSense.describe(app, PageRepository(context: context)), files: new, before: before, call: call)
+        return AgentApp.request(words, device: AppSense.device, place: AppSense.person + AppSense.describe(app, PageRepository(context: context)), files: new, before: before, call: call)
     }
 
     func heard(_ run: UUID) { beats[run, default: 0] += 1 }
