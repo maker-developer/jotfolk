@@ -256,7 +256,6 @@ struct HomeView: View {
             addTask: addTask,
             postpone: postpone,
             newPage: { folder in appModel.open(repository.createPage(parent: folder)) },
-            openAgent: openAgent,
             agents: {
                 appModel.openJot()
                 appModel.isAssistantDrawerOpen = true

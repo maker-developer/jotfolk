@@ -10,173 +10,118 @@ import JotfolkDesign
 
 // MARK: - Agent
 
+/// One thing an agent's widget shows at a time.
+private enum AgentSlide: Hashable {
+    /// What it wrote: its title, figures, words and list.
+    case words
+    /// One of its figures, in a small widget.
+    case figure(Int)
+    /// A story, its picture filling the widget.
+    case story(Int)
+
+    static func all(_ card: AgentCard, size: HomeWidget.Size) -> [AgentSlide] {
+        let stories = card.links.indices.map(AgentSlide.story)
+        if size == .small, !card.figures.isEmpty { return card.figures.indices.map(AgentSlide.figure) + stories }
+        return (card.figures.isEmpty && card.items.isEmpty && !stories.isEmpty ? [] : [.words]) + stories
+    }
+
+    var isStory: Bool { if case .story = self { true } else { false } }
+}
+
+extension HomeData {
+    /// What an agent's widget shows: the one chosen, else the last that brought something.
+    func card(of widget: HomeWidget) -> (card: AgentCard, agent: Agent)? {
+        if let target = widget.target { return cards.first { $0.agent.id == target } }
+        return cards.max { ($0.card.updatedAt ?? .distantPast) < ($1.card.updatedAt ?? .distantPast) }
+    }
+
+    private func slides(of widget: HomeWidget) -> [AgentSlide] {
+        widget.kind == .agent ? card(of: widget).map { AgentSlide.all($0.card, size: widget.size) } ?? [] : []
+    }
+
+    /// How many stops a widget makes in a place it shares: an agent's, one for each thing it brought.
+    func parts(of widget: HomeWidget) -> Int { min(max(slides(of: widget).count, 1), 5) }
+
+    /// Whether that part of it is a picture, so what goes over it is light.
+    func isPicture(_ part: Int, of widget: HomeWidget) -> Bool {
+        let slides = slides(of: widget)
+        return slides.indices.contains(part) && slides[part].isStory
+    }
+}
+
 struct AgentWidget: View {
     let widget: HomeWidget
     let space: WidgetSpace
     let data: HomeData
     let actions: HomeActions
     @Environment(\.widgetInk) private var ink
-    @Environment(\.isWidgetStill) private var isStill
-    @State private var isReplying = false
-    @State private var story: Int? = 0
-    /// What came of asking it for something.
-    @State private var said: LocalizedStringKey?
-
-    private func isWorking(_ agent: Agent) -> Bool { AgentsStore.shared.latest[agent.id]?.status.isActive == true }
-
-    private func tell(_ agent: Agent, _ words: String) {
-        withAnimation(Theme.Motion.quick) { isReplying = false }
-        Task {
-            do {
-                try await AgentsStore.shared.start(agent, request: words, fromChat: !words.isEmpty)
-                note(words.isEmpty ? "Working on it" : "Sent. The answer will be in its chat")
-            } catch { note("It couldn't be reached") }
-        }
-    }
-
-    private func note(_ words: LocalizedStringKey) {
-        withAnimation(Theme.Motion.quick) { said = words }
-        Task {
-            try? await Task.sleep(for: .seconds(4))
-            withAnimation(Theme.Motion.quick) { said = nil }
-        }
-    }
-
-    private var shown: (card: AgentCard, agent: Agent)? {
-        if let target = widget.target { return data.cards.first { $0.agent.id == target } }
-        return data.cards.max { ($0.card.updatedAt ?? .distantPast) < ($1.card.updatedAt ?? .distantPast) }
-    }
+    @Environment(\.widgetPart) private var part
+    @State private var front: AgentSlide?
 
     var body: some View {
-        if let shown {
+        if let shown = data.card(of: widget) {
             let card = shown.card
-            Group {
-                switch space.size {
-                case .small:
-                    VStack(alignment: .leading, spacing: 0) {
-                        AgentCursor(shown.agent.look, size: 36, hasShadow: false)
-                        Spacer(minLength: 6)
-                        if let figure = card.figures.first {
-                            Text(verbatim: figure.value).font(.system(size: 34, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
-                            Text(verbatim: figure.label).font(.footnote).foregroundStyle(ink.soft).lineLimit(1)
-                        } else {
-                            Text(verbatim: card.links.first?.title ?? card.title).font(.subheadline.weight(.semibold)).lineLimit(4).minimumScaleFactor(0.85)
-                        }
-                    }
-                case .medium:
-                    if card.links.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            heading(shown.agent, card)
-                            Text(verbatim: card.title).font(.headline).lineLimit(1)
-                            if card.figures.isEmpty { words(card, lines: 3) } else { figures(card) }
-                            Spacer(minLength: 0)
-                        }
-                    } else {
-                        VStack(alignment: .leading, spacing: 10) {
-                            heading(shown.agent, card)
-                            if card.links.count > 1 { pages(card) } else {
-                                stories(card, limit: 1, picture: 44)
-                                words(card, lines: 3)
-                            }
-                        }
-                    }
-                default:
-                    VStack(alignment: .leading, spacing: 10) {
-                        heading(shown.agent, card)
-                        if let lead = card.links.first, card.figures.isEmpty {
-                            if card.links.count > 1 {
-                                leads(card)
-                                stories(card, limit: 2, picture: 46, from: (story ?? 0) + 1).transition(.opacity)
-                            } else {
-                                WidgetStoryLead(link: lead, height: space.inner.height * 0.42)
-                                    .contentShape(.rect)
-                                    .onTapGesture { actions.link(lead.url) }
-                                words(card, lines: 5)
-                            }
-                        } else {
-                            Text(verbatim: card.title).font(.title3.weight(.semibold)).lineLimit(2)
-                            words(card, lines: card.items.isEmpty ? 8 : 3)
-                            if !card.figures.isEmpty { figures(card) }
-                            items(card)
-                        }
-                        Spacer(minLength: 0)
+            let all = AgentSlide.all(card, size: widget.size)
+            WidgetPager(items: part.map { Array(all.dropFirst($0).prefix(1)) } ?? all, space: space, front: $front) { $0.isStory ? .white : ink.ink } one: { slide in
+                switch slide {
+                case .words: written(shown.agent, card)
+                case .figure(let index):
+                    if card.figures.indices.contains(index) { figure(card.figures[index], shown.agent, card) }
+                case .story(let index):
+                    if card.links.indices.contains(index) {
+                        WidgetStory(link: card.links[index], agent: shown.agent, space: space) { actions.link(card.links[index].url) } about: { actions.bulletin(card) }
                     }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .contentShape(.rect)
-            .onTapGesture { actions.bulletin(card) }
-            .overlay(alignment: .bottom) {
-                if isReplying {
-                    WidgetField(prompt: "Reply", close: { withAnimation(Theme.Motion.quick) { isReplying = false } }) { tell(shown.agent, $0) }
-                        .background(ink.isPaper ? AnyShapeStyle(Theme.card) : AnyShapeStyle(.ultraThinMaterial), in: .capsule)
-                        .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
-            .animation(Theme.Motion.quick, value: story)
         } else {
             WidgetNote(sign: .globe, text: data.cards.isEmpty ? Text("Make an agent and what it brings you will be here") : Text("This agent has nothing new yet"), size: space.size)
+                .padding(WidgetMetrics.padding)
                 .contentShape(.rect)
                 .onTapGesture { actions.agents() }
         }
     }
 
-    private func heading(_ agent: Agent, _ card: AgentCard) -> some View {
+    private func figure(_ figure: AgentCard.Figure, _ agent: Agent, _ card: AgentCard) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            AgentCursor(agent.look, size: 36, hasShadow: false)
+            Spacer(minLength: 6)
+            Text(verbatim: figure.value).font(.system(size: 34, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
+            Text(verbatim: figure.label).font(.footnote).foregroundStyle(ink.soft).lineLimit(1)
+        }
+        .modifier(AgentPaper { actions.bulletin(card) })
+    }
+
+    private func written(_ agent: Agent, _ card: AgentCard) -> some View {
+        VStack(alignment: .leading, spacing: space.size == .medium ? 8 : 10) {
+            switch space.size {
+            case .small:
+                AgentCursor(agent.look, size: 36, hasShadow: false)
+                Spacer(minLength: 0)
+                Text(verbatim: card.title).font(.subheadline.weight(.semibold)).lineLimit(4).minimumScaleFactor(0.85)
+            case .medium:
+                heading(agent)
+                Text(verbatim: card.title).font(.headline).lineLimit(1)
+                if card.figures.isEmpty { words(card, lines: 3) } else { figures(card) }
+                Spacer(minLength: 0)
+            default:
+                heading(agent)
+                Text(verbatim: card.title).font(.title3.weight(.semibold)).lineLimit(2)
+                if !card.body.isEmpty { words(card, lines: card.items.isEmpty ? 8 : 3) }
+                if !card.figures.isEmpty { figures(card) }
+                items(card)
+                Spacer(minLength: 0)
+            }
+        }
+        .modifier(AgentPaper { actions.bulletin(card) })
+    }
+
+    /// Whose it is, as any widget says its name: what the agent is doing belongs to its chat.
+    private func heading(_ agent: Agent) -> some View {
         HStack(spacing: 7) {
-            HStack(spacing: 7) {
-                AgentCursor(agent.look, size: 22, hasShadow: false)
-                Text(verbatim: agent.name).font(.footnote.weight(.semibold)).foregroundStyle(ink.accent).lineLimit(1)
-            }
-            .contentShape(.rect)
-            .onTapGesture { actions.openAgent(agent.id) }
-            Spacer(minLength: 4)
-            if let said {
-                Text(said).font(.caption).foregroundStyle(ink.soft).lineLimit(1).transition(.opacity)
-            } else if isWorking(agent) {
-                Text("Working…").font(.caption).foregroundStyle(ink.soft).lineLimit(1)
-            } else if let at = card.updatedAt {
-                Text(at, format: .relative(presentation: .named, unitsStyle: .narrow)).font(.caption).foregroundStyle(ink.soft).lineLimit(1)
-            }
-            if !isStill {
-                WidgetButton(glyph: .refresh, label: Text("Work Now"), size: 24) { tell(agent, "") }.disabled(isWorking(agent)).opacity(isWorking(agent) ? 0.4 : 1)
-                WidgetButton(glyph: .reply, label: Text("Reply"), size: 24) { withAnimation(Theme.Motion.quick) { isReplying = true } }
-            }
+            AgentCursor(agent.look, size: 22, hasShadow: false)
+            Text(verbatim: agent.name).font(.footnote.weight(.semibold)).foregroundStyle(ink.accent).lineLimit(1)
         }
         .frame(height: 24)
-    }
-
-    /// Its stories one by one, large, a swipe apart.
-    private func leads(_ card: AgentCard) -> some View {
-        swiped(card.links.count) { index in
-            WidgetStoryLead(link: card.links[index], height: space.inner.height * 0.42)
-                .contentShape(.rect)
-                .onTapGesture { actions.link(card.links[index].url) }
-        }
-        .frame(height: space.inner.height * 0.42)
-        .clipShape(.rect(cornerRadius: 16, style: .continuous))
-    }
-
-    /// Its stories by twos.
-    private func pages(_ card: AgentCard) -> some View {
-        swiped((card.links.count + 1) / 2) { index in
-            stories(card, limit: 2, picture: 44, from: index * 2).frame(maxHeight: .infinity, alignment: .top)
-        }
-    }
-
-    private func swiped(_ count: Int, @ViewBuilder one: @escaping (Int) -> some View) -> some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 0) {
-                ForEach(0..<count, id: \.self) { one($0).frame(width: space.inner.width).id($0) }
-            }
-            .scrollTargetLayout()
-        }
-        .scrollIndicators(.hidden)
-        .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $story)
-        .overlay(alignment: .bottom) {
-            if count > 1, space.size != .medium { WidgetDots(count: count, index: story ?? 0, color: .white) }
-        }
     }
 
     private func words(_ card: AgentCard, lines: Int) -> some View {
@@ -207,51 +152,69 @@ struct AgentWidget: View {
             }
         }
     }
+}
 
-    private func stories(_ card: AgentCard, limit: Int, picture: CGFloat, from: Int = 0) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            ForEach(Array(card.links.dropFirst(from).prefix(limit).enumerated()), id: \.offset) { _, link in
-                HStack(spacing: 11) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(verbatim: link.source ?? link.host).font(.caption2.weight(.medium)).foregroundStyle(ink.soft).lineLimit(1)
-                        Text(verbatim: link.title).font(.footnote.weight(.semibold)).lineLimit(2)
-                    }
-                    Spacer(minLength: 0)
-                    WidgetPicture(link: link)
-                        .frame(width: picture, height: picture)
-                        .clipShape(.rect(cornerRadius: 10, style: .continuous))
-                }
-                .contentShape(.rect)
-                .onTapGesture { actions.link(link.url) }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isLink)
-            }
-        }
+/// An agent's words on the widget's own card, with its margin; a touch opens all it left.
+private struct AgentPaper: ViewModifier {
+    let open: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .padding(WidgetMetrics.padding)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .contentShape(.rect)
+            .onTapGesture(perform: open)
     }
 }
 
-/// The first story, large: its picture with its headline over it.
-private struct WidgetStoryLead: View {
+/// A story whole: its picture up to the edges of the widget, and its headline over it at the
+/// bottom left. A touch opens it; one on the agent's face, all the agent left.
+private struct WidgetStory: View {
     let link: AgentCard.Link
-    let height: CGFloat
+    let agent: Agent
+    let space: WidgetSpace
+    let open: () -> Void
+    let about: () -> Void
 
     var body: some View {
         WidgetPicture(link: link)
-            .frame(maxWidth: .infinity)
-            .frame(height: height)
             .overlay {
-                LinearGradient(stops: [.init(color: .clear, location: 0.3), .init(color: .black.opacity(0.72), location: 1)], startPoint: .top, endPoint: .bottom)
+                // Dark where the words begin, whatever the picture is: on a white one too.
+                let start = space.size == .small ? 0.36 : space.size == .medium ? 0.5 : 0.66
+                let shade: [(dark: Double, at: Double)] = [(0.03, 0), (0.05, start - 0.36), (0.13, start - 0.25), (0.3, start - 0.13), (0.54, start), (0.68, start + 0.14), (0.84, 1)]
+                LinearGradient(stops: shade.map { .init(color: .black.opacity($0.dark), location: max(0, $0.at)) }, startPoint: .top, endPoint: .bottom)
             }
+            .contentShape(.rect)
+            .onTapGesture(perform: open)
             .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: link.source ?? link.host).font(.caption.weight(.medium)).opacity(0.85)
-                    Text(verbatim: link.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                VStack(alignment: .leading, spacing: space.size == .small ? 3 : 5) {
+                    HStack(spacing: 6) {
+                        AgentCursor(agent.look, size: space.size == .small ? 18 : 22, hasShadow: false)
+                        Text(verbatim: link.source ?? link.host)
+                            .font(space.size == .small ? .caption2.weight(.medium) : .caption.weight(.medium))
+                            .opacity(0.92)
+                            .lineLimit(1)
+                    }
+                    .contentShape(.rect.inset(by: -8))
+                    .onTapGesture(perform: about)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(Text(verbatim: "\(agent.name), \(link.source ?? link.host)"))
+                    .accessibilityAddTraits(.isButton)
+                    Text(verbatim: link.title)
+                        .font(space.size == .small ? .footnote.weight(.semibold) : space.size == .medium ? .headline : .title3.weight(.semibold))
+                        .lineLimit(space.size == .medium ? 2 : 3)
+                        .allowsHitTesting(false)
+                        .accessibilityAddTraits(.isLink)
+                        .accessibilityAction(.default, open)
+                    if space.size != .small, space.size != .medium, let text = link.text, !text.isEmpty {
+                        Text(verbatim: text).font(.footnote).opacity(0.85).lineLimit(2).allowsHitTesting(false)
+                    }
                 }
                 .foregroundStyle(.white)
-                .padding(12)
+                .padding(space.size == .small ? 14 : WidgetMetrics.padding)
+                // Clear of the dots beside it.
+                .padding(.trailing, space.turns == .vertical ? 6 : 0)
             }
-            .clipShape(.rect(cornerRadius: 16, style: .continuous))
-            .accessibilityElement(children: .combine)
     }
 }
 
@@ -268,11 +231,13 @@ private struct WidgetPicture: View {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFill().transition(.opacity)
                 } else {
-                    paint.paint.overlay {
-                        Text(verbatim: String(link.host.prefix(1)).uppercased())
-                            .font(.system(size: 20, weight: .bold, design: .rounded))
-                            .foregroundStyle(PageFormat.cream.opacity(0.9))
+                    GeometryReader { room in
+                        Text(verbatim: String((link.source ?? link.host).prefix(1)).uppercased())
+                            .font(.system(size: room.size.height * 0.62, weight: .bold, design: .rounded))
+                            .foregroundStyle(PageFormat.cream.opacity(0.24))
+                            .frame(width: room.size.width - room.size.height * 0.1, height: room.size.height * 0.7, alignment: .trailing)
                     }
+                    .background(paint.paint)
                 }
             }
             .clipped()

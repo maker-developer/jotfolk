@@ -3,10 +3,10 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-// Jotfolk's own icons. Whatever a page is, it wears a face cut out of paper and painted in
-// gouache, like the formats' (`FormatFace`): a folder is a folder, with the papers it holds
+// Jotfolk's own icons. Whatever a page is, it wears a face in a color of gouache, of one family
+// with the formats' (`FormatFace`): a folder is a folder, with the papers it holds
 // peeking out; a file is a sheet in its language's color; and an icon the person chose is that
-// sign, in cream, on a painted piece of paper. The paint is the page's own, the same on every
+// sign, in cream, on a straight tile. The paint is the page's own, the same on every
 // screen and device, until another is chosen for it (`PageMark`).
 
 // MARK: - Paint
@@ -163,20 +163,21 @@ struct PageGlyph: View {
 
 // MARK: - A sign on painted paper
 
-/// An icon the person chose, in cream on a piece of paper painted in the page's color.
+/// An icon the person chose, in cream on a tile of the page's color: straight, even about its
+/// middle and lit like the formats' faces, so all of them are one family.
 struct SignFace: View {
     let sign: String?
     let paint: Gouache
     var size: CGFloat = 32
 
-    private static let piece = HandCut.tile(CGPoint(x: 4.2, y: 3.6), CGPoint(x: 43.4, y: 4.6), CGPoint(x: 44.2, y: 43.6), CGPoint(x: 3.8, y: 44.4), radius: 15.5, bow: 1.5)
+    private static let tile = Path(roundedRect: CGRect(x: 3.5, y: 3.5, width: 41, height: 41), cornerRadius: 12.5, style: .continuous)
 
     var body: some View {
         Canvas { context, size in
             let isSmall = size.width < 25
             context.scaleBy(x: size.width / 48, y: size.width / 48)
-            HandCut.coat(&context, body: Self.piece, paint: paint.paint, under: paint.under, isSmall: isSmall)
-            SignPainter.draw(sign, in: &context, center: CGPoint(x: 24, y: 23), side: isSmall ? 30 : 28, weight: isSmall ? 3.7 : 3.1)
+            FaceArt.lay(&context, body: Self.tile, paint: paint.paint, under: paint.under, hasFold: false, isSmall: isSmall)
+            SignPainter.draw(sign, in: &context, center: CGPoint(x: 24, y: 24), side: isSmall ? 30 : 27, weight: isSmall ? 3.7 : 3)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -220,15 +221,15 @@ struct FileFace: View {
         Canvas { context, size in
             let isSmall = size.width < 25
             context.scaleBy(x: size.width / 48, y: size.width / 48)
-            FaceArt.lay(&context, body: FormatFace.sheet, paint: shade(0.86), under: shade(0.62), hasFold: true)
+            FaceArt.lay(&context, body: FormatFace.sheet, paint: shade(0.86), under: shade(0.62), hasFold: true, isSmall: isSmall)
             if let glyph = Glyph(chatSymbol: type.symbol) {
-                SignPainter.draw(glyph.rawValue, in: &context, center: CGPoint(x: 24, y: 29), side: 23, weight: isSmall ? 3.3 : 2.7)
+                SignPainter.draw(glyph.rawValue, in: &context, center: CGPoint(x: 24, y: 30), side: 22, weight: isSmall ? 3.3 : 2.7)
             } else {
                 var sign = context.resolve(Image(systemName: type.symbol))
                 sign.shading = .color(PageFormat.cream)
                 let ratio = min(22 / max(sign.size.width, 1), 20 / max(sign.size.height, 1))
                 let box = CGSize(width: sign.size.width * ratio, height: sign.size.height * ratio)
-                context.draw(sign, in: CGRect(x: 24 - box.width / 2, y: 29 - box.height / 2, width: box.width, height: box.height))
+                context.draw(sign, in: CGRect(x: 24 - box.width / 2, y: 30 - box.height / 2, width: box.width, height: box.height))
             }
         }
         .frame(width: size, height: size)

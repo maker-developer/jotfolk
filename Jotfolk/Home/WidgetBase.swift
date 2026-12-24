@@ -50,6 +50,9 @@ extension EnvironmentValues {
     @Entry var widgetHidesTitle = false
     /// Seen in the gallery, before it's anyone's.
     @Entry var isWidgetSample = false
+    /// Which of its things a widget shows when it shares its place, as the place itself goes through
+    /// all of them; none when it's alone.
+    @Entry var widgetPart: Int?
 }
 
 extension HomeWidget {
@@ -191,6 +194,8 @@ struct WidgetSpace {
     let size: HomeWidget.Size
     /// The whole card.
     let frame: CGSize
+    /// How what's in it is gone through: sideways in a wide one, up and down in a square one.
+    var turns: Axis { frame.width > frame.height * 1.3 ? .horizontal : .vertical }
     var inner: CGSize { CGSize(width: frame.width - 2 * WidgetMetrics.padding, height: frame.height - 2 * WidgetMetrics.padding) }
 }
 
@@ -396,7 +401,6 @@ struct HomeActions {
     var postpone: (Block) -> Void = { _ in }
     /// A new page inside a folder.
     var newPage: (Page) -> Void = { _ in }
-    var openAgent: (UUID) -> Void = { _ in }
     var agents: () -> Void = {}
     var configure: (HomeWidget) -> Void = { _ in }
     /// Tells which of those sharing a place is in front.
@@ -452,54 +456,102 @@ private struct WidgetCard: View {
     }
 }
 
+/// Several things in one widget, a swipe apart: each takes all of it, up to its edges. One alone
+/// leaves Home's own scrolling be.
+struct WidgetPager<Item: Hashable, One: View>: View {
+    let items: [Item]
+    let space: WidgetSpace
+    @Binding var front: Item?
+    /// The color of the dots, by which one is in front.
+    let dots: (Item) -> Color
+    @ViewBuilder let one: (Item) -> One
+
+    var body: some View {
+        let axis = space.turns
+        if items.count > 1 {
+            let index = front.flatMap(items.firstIndex) ?? 0
+            let line = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            ScrollView(axis == .horizontal ? .horizontal : .vertical) {
+                line {
+                    ForEach(items, id: \.self) { item in
+                        one(item).frame(width: space.frame.width, height: space.frame.height)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollIndicators(.hidden)
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $front)
+            .id(axis)
+            .frame(width: space.frame.width, height: space.frame.height)
+            .clipShape(.rect(cornerRadius: WidgetMetrics.radius, style: .continuous))
+            .overlay(alignment: axis == .horizontal ? .bottom : .trailing) {
+                WidgetDots(count: items.count, index: index, color: dots(items[index]), axis: axis)
+            }
+        } else if let item = items.first {
+            one(item)
+                .frame(width: space.frame.width, height: space.frame.height)
+                .clipShape(.rect(cornerRadius: WidgetMetrics.radius, style: .continuous))
+        }
+    }
+}
+
+/// A stop in a place several share: one of them and, in an agent's, one of the things it brought.
+private struct WidgetStop<ID: Hashable>: Hashable {
+    let id: ID
+    let part: Int
+
+    @MainActor static func all(_ widget: HomeWidget, as id: ID, in data: HomeData) -> [WidgetStop] {
+        (0..<data.parts(of: widget)).map { WidgetStop(id: id, part: $0) }
+    }
+}
+
 /// Several widgets in one place, a swipe apart.
 private struct WidgetPile: View {
     let widget: HomeWidget
     let space: WidgetSpace
     let data: HomeData
     let actions: HomeActions
-    @State private var shown: UUID?
+    @State private var shown: WidgetStop<UUID>?
 
     var body: some View {
         let pile = widget.pile
-        let index = pile.firstIndex { $0.id == shown } ?? 0
-        ScrollView(.horizontal) {
-            HStack(spacing: 0) {
-                ForEach(pile) { one in
-                    WidgetCard(widget: one, space: space, data: data, actions: actions).id(one.id)
-                }
+        let index = pile.firstIndex { $0.id == shown?.id } ?? 0
+        WidgetPager(items: pile.flatMap { WidgetStop.all($0, as: $0.id, in: data) }, space: space, front: $shown) { stop in
+            guard let one = pile.first(where: { $0.id == stop.id }) else { return Theme.ink }
+            if data.isPicture(stop.part, of: one) { return .white }
+            return WidgetInk(paint: one.gouache, accent: one.kind.accent, hasPhoto: one.photo != nil).ink
+        } one: { stop in
+            if let one = pile.first(where: { $0.id == stop.id }) {
+                WidgetCard(widget: one, space: space, data: data, actions: actions).environment(\.widgetPart, stop.part)
             }
-            .scrollTargetLayout()
         }
-        .scrollIndicators(.hidden)
-        .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $shown)
-        .frame(width: space.frame.width, height: space.frame.height)
-        .clipShape(.rect(cornerRadius: WidgetMetrics.radius, style: .continuous))
         .background { WidgetPaper(paint: nil) }
-        .overlay(alignment: .bottom) {
-            WidgetDots(count: pile.count, index: index, color: WidgetInk(paint: pile[index].gouache, accent: pile[index].kind.accent, hasPhoto: pile[index].photo != nil).ink)
-        }
         .jfFeedback(.jfSelect, trigger: index)
         .onChange(of: index, initial: true) { actions.front(widget.id, pile[index].id) }
     }
 }
 
-/// Which of several is in front.
+/// Which of several is in front: under a wide widget, beside a square one.
 struct WidgetDots: View {
     let count: Int
     let index: Int
     let color: Color
+    var axis: Axis = .horizontal
 
     var body: some View {
-        HStack(spacing: 4) {
+        let line = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 4))
+        line {
             ForEach(0..<count, id: \.self) { place in
+                let long: CGFloat = place == index ? 11 : 4.5
                 Capsule()
-                    .fill(color.opacity(place == index ? 0.75 : 0.22))
-                    .frame(width: place == index ? 11 : 4.5, height: 4.5)
+                    .fill(color.opacity(place == index ? 0.75 : 0.28))
+                    .frame(width: axis == .horizontal ? long : 4.5, height: axis == .horizontal ? 4.5 : long)
             }
         }
-        .padding(.bottom, 6)
+        // Light ones are over a picture, which can be light too.
+        .shadow(color: .black.opacity(color == .white ? 0.5 : 0), radius: 2)
+        .padding(axis == .horizontal ? .bottom : .trailing, 6)
         .animation(Theme.Motion.quick, value: index)
         .accessibilityHidden(true)
         .allowsHitTesting(false)
@@ -590,6 +642,9 @@ struct WidgetContent: View {
     let data: HomeData
     let actions: HomeActions
 
+    /// Those that turn, or that are a picture, take all of the card and leave their own margin.
+    private var goesToEdges: Bool { widget.kind == .agent || (widget.kind == .recent && space.size == .small) }
+
     var body: some View {
         Group {
             switch widget.kind {
@@ -611,7 +666,7 @@ struct WidgetContent: View {
             case .smart: EmptyView()
             }
         }
-        .padding(WidgetMetrics.padding)
+        .padding(goesToEdges ? 0 : WidgetMetrics.padding)
         .frame(width: space.frame.width, height: space.frame.height, alignment: .topLeading)
     }
 }
@@ -622,29 +677,22 @@ private struct SmartWidget: View {
     let space: WidgetSpace
     let data: HomeData
     let actions: HomeActions
-    @State private var shown: Int? = 0
+    @State private var shown: WidgetStop<HomeWidget.Kind>?
     @Environment(\.widgetInk) private var ink
+
+    private func inner(_ kind: HomeWidget.Kind) -> HomeWidget { HomeWidget(id: widget.id, kind: kind, size: widget.size) }
 
     var body: some View {
         let kinds = Array(data.moment.ranking.filter { $0.sizes.contains(space.size) || space.size == .extraLarge }.prefix(4))
-        ScrollView(.horizontal) {
-            HStack(spacing: 0) {
-                ForEach(Array(kinds.enumerated()), id: \.offset) { index, kind in
-                    WidgetContent(widget: HomeWidget(id: widget.id, kind: kind, size: widget.size), space: space, data: data, actions: actions)
-                        .environment(\.widgetInk, WidgetInk(paint: widget.gouache, accent: kind.accent, hasPhoto: widget.photo != nil))
-                        .id(index)
-                }
-            }
-            .scrollTargetLayout()
-        }
-        .scrollIndicators(.hidden)
-        .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $shown)
-        .clipShape(.rect(cornerRadius: WidgetMetrics.radius, style: .continuous))
-        .overlay(alignment: .bottom) {
-            WidgetDots(count: kinds.count, index: shown ?? 0, color: ink.ink)
+        let stops = kinds.flatMap { WidgetStop.all(inner($0), as: $0, in: data) }
+        WidgetPager(items: stops, space: space, front: $shown) { stop in
+            data.isPicture(stop.part, of: inner(stop.id)) ? .white : ink.ink
+        } one: { stop in
+            WidgetContent(widget: inner(stop.id), space: space, data: data, actions: actions)
+                .environment(\.widgetInk, WidgetInk(paint: widget.gouache, accent: stop.id.accent, hasPhoto: widget.photo != nil))
+                .environment(\.widgetPart, stop.part)
         }
         // Something else matters now: it comes to the front.
-        .onChange(of: kinds) { withAnimation(Theme.Motion.gentle) { shown = 0 } }
+        .onChange(of: kinds) { withAnimation(Theme.Motion.gentle) { shown = stops.first } }
     }
 }

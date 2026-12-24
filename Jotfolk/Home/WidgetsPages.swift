@@ -65,15 +65,23 @@ struct RecentWidget: View {
     let data: HomeData
     let actions: HomeActions
     @Environment(\.widgetInk) private var ink
+    @Environment(\.widgetPart) private var part
+    /// Which page is in front, in a small one.
+    @State private var front: UUID?
 
     var body: some View {
         let pages = data.written
         if pages.isEmpty {
             WidgetNote(sign: .fileText, text: Text("What you write will be here"), size: space.size)
+                .padding(space.size == .small ? WidgetMetrics.padding : 0)
         } else {
             switch space.size {
             case .small:
-                sheet(pages[0], size: CGSize(width: space.inner.width, height: space.inner.height - 42))
+                WidgetPager(items: pages.prefix(part == nil ? 5 : 1).map(\.uuid), space: space, front: $front) { _ in ink.ink } one: { id in
+                    if let page = pages.first(where: { $0.uuid == id }) {
+                        sheet(page, size: CGSize(width: space.inner.width, height: space.inner.height - 42))
+                    }
+                }
             case .medium:
                 sheets(Array(pages.prefix(3)), height: space.inner.height - 42, across: 3)
             case .large:
