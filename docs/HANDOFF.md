@@ -5,7 +5,8 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-23, evening
 
-- **Everything is in git and on the iPhone** (55a602b): one details screen for every agent (see “Who an agent is”), one way to hang up at
+- **Everything is in git and on the iPhone** (b631876): the way back to the newest line in every thread (`JumpToLatest`; an agent's thread
+  no longer pulls down whoever is reading further up), one details screen for every agent (see “Who an agent is”), one way to hang up at
   a time (thrown to a side, the drop takes the bar's with it: `CallButton.isTaken`), and up to the Calendar's full-width top (`CalendarBanner`, the same cut as `ShelfHero`),
   the evened icons and the widgets that turn (see “Home's widgets and the icons”).
   Installed (473af09): the call thrown to a side and its red glass (see “How a call looks”).
@@ -40,7 +41,8 @@ what has to stay true. History is in git, not here.
 - **Start Afresh on an agent** hides its thread by date on every device, and the app tells it not to go by what's before. The server
   still keeps those runs and hands it the last eight, also on its schedule: to really erase them it needs a function there
   (`agent_forget`), with the owner's yes.
-- Jot's usage is this device's; an agent's comes from its runs. `-details` opens the sheet, `-nobody` starts with everyone deleted;
+- Jot's usage is this device's; an agent's comes from its runs. `-details` opens the sheet, `-nobody` starts with everyone deleted,
+  `-openJot agents -oldThread -scrolledUp` opens an agent's long thread away from its end;
   with `-screenshots` the voices are pretended.
 
 ## How it holds together
