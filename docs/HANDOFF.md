@@ -7,6 +7,7 @@ what has to stay true. History is in git, not here.
 
 - **Everything is in git and on the iPhone**, up to the Calendar's full-width top (`CalendarBanner`, the same cut as `ShelfHero`),
   the evened icons and the widgets that turn (see “Home's widgets and the icons”).
+  Built and waiting to be installed (473af09): the call thrown to a side and its red glass (see “How a call looks”).
   Installed too: the year in numbers (`MonthInDrops`) and the name written in Account told to Jot and the agents
   (`AppSense.person`, sent by the app in writing and on calls; before, calls said the sign-in's name). A run on its schedule has no
   app behind it, so it isn't told: that would be the server reading `profiles.display_name`.
@@ -379,7 +380,12 @@ calls a day **per account**, not per agent.
   screens the same drop stands where `AgentStrip` does. The way out is the call button itself, red and face down. Touched, the
   drop opens under the bar with mute and speaker. Jot turns into a telephone and back: `CursorPhone` walks both outlines in the
   same steps, so any `CursorShape` can (`AgentFace(isPhone:)`). It's one ringing and listening, and itself talking and working.
-  Film it: `-tab jot -callDemo [-callBig|-callAway|-callEnds]`.
+  Film it: `-tab jot -callDemo [-callBig|-callSide|-callAway|-callEnds]`.
+- **Thrown to a side** (the user's design, December 23) the drop stands there small and upright: face, the bare time and the way
+  out. Thrown to the middle, or touched, it's what it was (`JotCall.side`, `CallLayer.carry`). There's one drop with four forms
+  (`CallLayer.Form`), and its face and its way out travel between them: don't make one view for each. Glass can't be rotated: it
+  grows to the box around it and shows as a white frame, so only the face leans. The voices are read in `CallLight` alone.
+  Open, it has mute, speaker, write and to one side; what's written during a call is told to the voice (`JotCall.wrote`).
 - **A yes out loud**: a permission shows its card and is asked by voice too; whichever comes first counts. The app reads it from
   the person's own transcript (`SpokenAnswer`), only after they've heard it asked, and never from a model. What can't be undone,
   others will see or counts on a site takes “confirmo”; passwords and codes are only by hand; “listo” ends a step of theirs.
