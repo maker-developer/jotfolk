@@ -171,11 +171,7 @@ struct AssistantPanel: View {
         // Scrolled up: the system's own glass button floats on the conversation, a breath above
         // the field and apart from it, and goes the moment the newest line is back in view.
         .overlay(alignment: .bottom) {
-            if showsJumpToLatest {
-                jumpToLatestButton
-                    .padding(.bottom, Self.jumpGap)
-                    .transition(AnyTransition.scale(scale: 0.6).combined(with: .opacity).animation(Theme.Motion.quick))
-            }
+            if showsJumpToLatest { jumpToLatestButton }
         }
         .animation(Theme.Motion.quick, value: showsJumpToLatest)
         .onChange(of: appModel.composerFocusRequest) {
@@ -230,7 +226,7 @@ struct AssistantPanel: View {
     private var scrolled: some View {
         thread
         .onScrollPhaseChange { oldPhase, newPhase in
-            isPersonScrolling = Self.isPersonScrolling(newPhase)
+            isPersonScrolling = newPhase.isPersons
             isScrollMoving = newPhase != .idle
             // Let go a line or two from the end: it's the end they wanted.
             if newPhase == .idle, isPersonNear, !isFollowing, assistant.isThinking { followLatest() }
@@ -241,7 +237,7 @@ struct AssistantPanel: View {
             // Whether to follow is settled by where the person's own scrolling leaves the
             // conversation, at every step of it, so a drag that starts a moment before its phase
             // is reported still counts.
-            if Self.isPersonScrolling(oldPhase) || isPersonScrolling { isFollowing = isAtBottom }
+            if oldPhase.isPersons || isPersonScrolling { isFollowing = isAtBottom }
         }
         // A swipe down on the conversation puts the keyboard away, wherever the finger is:
         // the system's interactive dismissal only starts once the finger reaches the keyboard
@@ -262,10 +258,10 @@ struct AssistantPanel: View {
             }
         }
         .onScrollGeometryChange(for: Bool.self) { geometry in
-            Self.distanceFromBottom(geometry) <= 130
+            geometry.distanceFromEnd <= 130
         } action: { _, isNear in isPersonNear = isNear }
         .onScrollGeometryChange(for: Bool.self) { geometry in
-            Self.distanceFromBottom(geometry) <= 24
+            geometry.distanceFromEnd <= 24
         } action: { _, atBottom in
             isAtBottom = atBottom
             // Only the person's own scrolling stops following; new words arriving don't.
@@ -420,19 +416,9 @@ struct AssistantPanel: View {
         var inset: CGFloat
     }
 
-    /// How far the last line is from resting just above the field.
-    private static func distanceFromBottom(_ geometry: ScrollGeometry) -> CGFloat {
-        let bottom = geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height
-        return bottom - geometry.contentOffset.y
-    }
-
     /// How far a swipe down travels before the keyboard goes: past a stray touch, well before a
     /// real scroll gets anywhere.
     static let keyboardSwipe: CGFloat = 28
-
-    private static func isPersonScrolling(_ phase: ScrollPhase) -> Bool {
-        phase == .tracking || phase == .interacting || phase == .decelerating
-    }
 
     private func scrollToLatest() {
         if reduceMotion {
@@ -989,23 +975,9 @@ struct AssistantPanel: View {
         !isFollowing && !isAtBottom && !assistant.messages.isEmpty
     }
 
-    /// The system's glass button, a step smaller than the bars': it floats over what's being read.
     private var jumpToLatestButton: some View {
         // Still working, it says what it's on: that line is down there, out of sight.
-        let doing = assistant.isThinking && !hasDock ? assistant.messages.last?.steps.last { !$0.isDone }?.title : nil
-        return Button(action: followLatest) {
-            HStack(spacing: Theme.Space.s) {
-                ChatSymbol("arrow.down", size: doing == nil ? 18 : 15).frame(width: doing == nil ? 24 : nil, height: doing == nil ? 24 : nil)
-                if let doing { Text(verbatim: doing).font(.jfSecondary.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(1).frame(maxWidth: 230).fixedSize().contentTransition(.opacity) }
-            }
-        }
-        .animation(Theme.Motion.quick, value: doing)
-        .buttonStyle(.glass)
-        .buttonBorderShape(doing == nil ? .circle : .capsule)
-        .controlSize(.regular)
-        .tint(Theme.ink)
-        .jfFeedback(.jfSelect, trigger: isFollowing) { _, following in following }
-        .accessibilityLabel(Text("Jump to Latest"))
+        JumpToLatest(doing: assistant.isThinking && !hasDock ? assistant.messages.last?.steps.last { !$0.isDone }?.title : nil, isFollowing: isFollowing, action: followLatest)
     }
 
     /// Every button in the field takes the same square as the ink circle, so + and the circle
@@ -1019,8 +991,6 @@ struct AssistantPanel: View {
     private static let barRadius: CGFloat = restHeight / 2
     /// Full screen, the tab bar's own margin, so the field and the bar line up.
     private static let screenInset: CGFloat = 20
-    /// Between the field and the jump button floating above it.
-    private static let jumpGap: CGFloat = 14
 
     // MARK: - Actions
 

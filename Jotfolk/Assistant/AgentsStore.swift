@@ -769,10 +769,12 @@ final class AgentsStore {
             ]
             return AgentRun(row: row)
         }
-        return [
+        // `-oldThread`: a long one, to scroll.
+        let old = ProcessInfo.processInfo.arguments.contains("-oldThread") ? (1...12).map { run("manual", "Repasa el capítulo \($0) y dime qué cambiarías.", "Repasé el capítulo \($0). Acortaría la entrada y dejaría el diálogo del final como está.", ago: 86_400 * Double($0 + 1)) } : []
+        return ([
             run("manual", "Ahora el capítulo 5, que empiece con la tormenta.", "Escribí **«Capítulo 5: La tormenta»** en el proyecto Libro: 4.200 palabras, abre con el faro a oscuras y termina con la llegada del barco.", ago: 600),
             run("schedule", "", "Revisé el capítulo 4 y corregí el ritmo del final. Lo siguiente es el capítulo 5.", ago: 86_400),
-        ].compactMap { $0 }
+        ] + old).compactMap { $0 }
     }
 
     private static let quizRunID = UUID()

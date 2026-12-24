@@ -31,6 +31,12 @@ struct AgentDetailView: View {
     @State private var justFinished: Set<UUID> = []
     @State private var finishes = 0
     @State private var sendCount = 0
+    /// The newest words are kept in view, until the person scrolls up to read.
+    @State private var isFollowing = true
+    @State private var isAtEnd = true
+    /// Within a couple of lines of the end.
+    @State private var isNearEnd = true
+    @State private var isPersonScrolling = false
     @State private var draft = ""
     @State private var undoing: AgentRun?
     @State private var failure: String?
@@ -49,6 +55,7 @@ struct AgentDetailView: View {
     @FocusState private var isFocused: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppModel.self) private var appModel
 
     private var agent: Agent? { store.agents.first { $0.id == id } }
@@ -303,8 +310,38 @@ struct AgentDetailView: View {
                 .animation(Theme.Motion.standard, value: entries.map(\.id))
                 .animation(Theme.Motion.standard, value: store.queued[agent.id])
             }
-            .defaultScrollAnchor(.bottom)
+            .defaultScrollAnchor(.bottom, for: .initialOffset)
+            .defaultScrollAnchor(.bottom, for: .alignment)
+            .defaultScrollAnchor(isFollowing ? .bottom : nil, for: .sizeChanges)
             .scrollDismissesKeyboard(.interactively)
+            .onScrollPhaseChange { old, new in
+                isPersonScrolling = new.isPersons
+                if old.isPersons || new.isPersons { isFollowing = isAtEnd }
+                // Let go a line or two from the end: it's the end they wanted.
+                if new == .idle, isNearEnd, !isFollowing, isWorking { goToEnd(proxy) }
+            }
+            .onScrollGeometryChange(for: Bool.self) { $0.distanceFromEnd <= 130 } action: { _, isNear in isNearEnd = isNear }
+            .onScrollGeometryChange(for: Bool.self) { $0.distanceFromEnd <= 24 } action: { _, isEnd in
+                isAtEnd = isEnd
+                // Only the person's own scrolling stops it; new words arriving don't.
+                if isEnd || isPersonScrolling { isFollowing = isEnd }
+            }
+            .overlay(alignment: .bottom) {
+                if !isFollowing, !isAtEnd, !entries.isEmpty {
+                    JumpToLatest(doing: hasDock ? nil : appModel.partner(id).doing, isFollowing: isFollowing) { goToEnd(proxy) }
+                }
+            }
+            .animation(Theme.Motion.quick, value: isFollowing || isAtEnd)
+            // What's just been said is there to be seen, wherever they were reading.
+            .onChange(of: sendCount) { goToEnd(proxy) }
+            #if DEBUG
+            .task {
+                guard ProcessInfo.processInfo.arguments.contains("-scrolledUp") else { return }
+                try? await Task.sleep(for: .milliseconds(1500))
+                isFollowing = false
+                if let first = entries.first { withAnimation { proxy.scrollTo(first.id, anchor: .top) } }
+            }
+            #endif
             .onChange(of: runs.last?.id) { old, _ in
                 // The first load lands at the newest turn; later turns glide in.
                 if old == nil {
@@ -312,20 +349,20 @@ struct AgentDetailView: View {
                         try? await Task.sleep(for: .milliseconds(60))
                         proxy.scrollTo("end", anchor: .bottom)
                     }
-                } else {
+                } else if isFollowing {
                     withAnimation(Theme.Motion.standard) { proxy.scrollTo("end", anchor: .bottom) }
                 }
             }
             // While it works, the view follows each new step down, like a camera on the work.
             .onChange(of: latest.flatMap { steps[$0.id]?.count }) {
-                guard let latest, isOpen(latest) || latest.status.isOver else { return }
+                guard isFollowing, let latest, isOpen(latest) || latest.status.isOver else { return }
                 withAnimation(Theme.Motion.gentle) { proxy.scrollTo("end", anchor: .bottom) }
             }
             .onChange(of: store.queued[agent.id]) { _, words in
-                if words != nil { withAnimation(Theme.Motion.standard) { proxy.scrollTo("end", anchor: .bottom) } }
+                if words != nil, isFollowing { withAnimation(Theme.Motion.standard) { proxy.scrollTo("end", anchor: .bottom) } }
             }
             .onChange(of: latest?.status) {
-                withAnimation(Theme.Motion.gentle) { proxy.scrollTo("end", anchor: .bottom) }
+                if isFollowing { withAnimation(Theme.Motion.gentle) { proxy.scrollTo("end", anchor: .bottom) } }
             }
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -350,6 +387,20 @@ struct AgentDetailView: View {
         .scrollEdgeEffectStyle(.soft, for: .bottom)
     }
 
+    private func goToEnd(_ proxy: ScrollViewProxy) {
+        isFollowing = true
+        withAnimation(reduceMotion ? nil : Theme.Motion.quick) { proxy.scrollTo("end", anchor: .bottom) }
+    }
+
+    /// The web page it's on has its place by the field, and says what's being done there.
+    private var hasDock: Bool {
+        #if os(iOS)
+        JotBrowser.shared.size == .small && (JotBrowser.shared.window == nil || JotBrowser.shared.window === appModel)
+        #else
+        false
+        #endif
+    }
+
     // MARK: Composer
 
     /// The field, the same as the chat's: one capsule of Liquid Glass floating over the
@@ -360,7 +411,7 @@ struct AgentDetailView: View {
         VStack(spacing: Theme.Space.s) {
             #if os(iOS)
             // The web page it's on, small, has its place here and not over the words.
-            if JotBrowser.shared.size == .small, JotBrowser.shared.window == nil || JotBrowser.shared.window === appModel {
+            if hasDock {
                 BrowserDock(browser: .shared).transition(AnyTransition.opacity.combined(with: .offset(y: 16)).jfMotion())
             }
             #endif
@@ -514,6 +565,7 @@ struct AgentDetailView: View {
     private func answer(_ request: AssistantRequest, with reply: AssistantModel.RequestReply) {
         guard let agent else { return }
         quizAnswers = []
+        isFollowing = true
         perform {
             try await store.respond(reply, by: agent, on: appModel.stage)
             await refresh()
