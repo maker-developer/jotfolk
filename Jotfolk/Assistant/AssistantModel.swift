@@ -397,6 +397,8 @@ final class AssistantModel {
         queued = (defaults.stringArray(forKey: Self.queueKey) ?? []).map { Queued(text: $0) }
         holdsQueue = !queued.isEmpty
         UserDefaults.standard.removeObject(forKey: "jot.queued")
+        // What an empty thread used to suggest, from their pages.
+        defaults.removeObject(forKey: "jotfolk.assistant.suggestions.v1")
     }
 
     /// Older versions let people use their own key with another AI service. Jot now talks
@@ -463,11 +465,6 @@ final class AssistantModel {
     private let background = BackgroundAnswer()
     private let store: ConversationStore
     private let defaults: UserDefaults
-    /// The empty conversation's suggestions, from the person's own pages: see
-    /// `AssistantSuggestions`.
-    var suggestions: [AssistantSuggestion] = AssistantSuggestions.general
-    @ObservationIgnored var suggestionStudy: Task<Void, Never>?
-    var suggestionDefaults: UserDefaults { defaults }
     /// True when the open conversation changed since it was last saved, so opening and closing
     /// one without touching it doesn't move it to the top of the list.
     private var hasUnsavedChanges = false

@@ -288,32 +288,13 @@ struct AgentDetailView: View {
 
     private static let arrival = AnyTransition.opacity.combined(with: .offset(y: 16)).combined(with: .scale(scale: 0.98, anchor: .bottom)).jfMotion()
 
-    /// One with nothing to take care of yet says what it could; the others start like Jot.
-    private func beginning(_ agent: Agent) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Space.xl) {
-            ThreadGreeting(look: agent.look, mood: agent.mood(latest), title: agent.isNew ? "What do I take care of?" : "What shall we do?",
-                           line: agent.isNew ? String(localized: "Tell me once, and I'll go on by myself.") : agent.instructions)
-                .jfArrival(0)
-            SuggestionRows(rows: agent.isNew ? SuggestionRows.Row.jobs : appModel.assistant.suggestions.map { .init(title: $0.title, symbol: $0.symbol, prompt: $0.prompt) }) { words in
-                if words.hasSuffix(" ") {
-                    draft = words
-                    isFocused = true
-                } else { send(agent, text: words) }
-            }
-            .frame(maxWidth: ChatInk.readingWidth)
-        }
-        .frame(maxWidth: .infinity)
-        .modifier(ThreadMiddle())
-        .onAppear { appModel.assistant.refreshSuggestions(context: modelContext) }
-    }
-
     private func thread(_ agent: Agent) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                    // Before the first message: who it is and what to say, as Jot's begins.
+                    // Before the first message, as Jot's begins.
                     if runs.isEmpty && isLoaded && store.calls[agent.id]?.isEmpty != false {
-                        beginning(agent).transition(.opacity)
+                        ThreadGreeting(look: agent.look).jfArrival(0).transition(.opacity)
                     }
                     if isReachingBack { ProgressView().controlSize(.small).frame(maxWidth: .infinity).transition(.opacity) }
                     ForEach(rows, id: \.entry.id) { row in

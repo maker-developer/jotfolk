@@ -122,17 +122,12 @@ struct AssistantPanel: View {
             LazyVStack(alignment: .leading, spacing: Theme.Space.xl) {
                 Group {
                     if assistant.messages.isEmpty {
-                        // Who it is, and what it could start with: nothing else.
-                        VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                            ThreadGreeting(look: Crew.shared.jotLook, line: String(localized: "Ask for it, and watch me do it in its place."))
-                                .jfArrival(0)
-                            suggestions
-                        }
-                        .frame(maxWidth: .infinity)
-                        .modifier(ThreadMiddle())
+                        ThreadGreeting(look: Crew.shared.jotLook)
+                        .jfArrival(0)
+                        // As high as in the other agents' threads, which begin a little lower.
+                        .padding(.top, Theme.Space.s)
                         .transition(.opacity)
                         .onAppear {
-                            assistant.refreshSuggestions(context: modelContext)
                             // Screenshots of the open field: -draft "words".
                             let arguments = ProcessInfo.processInfo.arguments
                             if let index = arguments.firstIndex(of: "-draft"), index + 1 < arguments.count, draft.isEmpty {
@@ -562,52 +557,6 @@ struct AssistantPanel: View {
         }
         .accessibilityLabel(Text("Agents"))
     }
-
-    // MARK: - Suggestions
-
-    /// What to ask, as quiet rows like every other list in the app: with a document in the
-    /// field, what to do with it; with a page, what to do with the page; otherwise the four
-    /// made from what the person keeps (or the general ones for someone just starting).
-    private var suggestions: some View {
-        let rows: [SuggestionRows.Row]
-        let heading: String?
-        if attachments.contains(where: { $0.isReady && $0.kind != .photo }) {
-            heading = String(localized: "Attached Document")
-            rows = Self.documentActions.map {
-                .init(title: String(localized: $0.label), symbol: $0.symbol, prompt: String(localized: $0.prompt))
-            }
-        } else if let page = contextPageID.flatMap({ _ in contextPage }) {
-            heading = page.displayTitle
-            rows = Self.quickActions.map {
-                .init(title: String(localized: $0.label), symbol: $0.symbol, prompt: String(localized: $0.prompt))
-            }
-        } else {
-            heading = nil
-            rows = assistant.suggestions.map { .init(title: $0.title, symbol: $0.symbol, prompt: $0.prompt) }
-        }
-        return SuggestionRows(heading: heading, rows: rows) { send($0) }
-            .frame(maxWidth: ChatInk.readingWidth)
-            .animation(Theme.Motion.standard, value: rows)
-    }
-
-    // MARK: - Quick actions
-
-    /// What people most often ask about a page, one tap each: the button's name, and what it
-    /// sends to Jot.
-    private static let quickActions: [(label: LocalizedStringResource, symbol: String, prompt: LocalizedStringResource)] = [
-        ("Review Page", "doc.text.magnifyingglass", "Review this page carefully and suggest corrections and improvements."),
-        ("Summarize", "text.quote", "Summarize this page: the key ideas, short and clear."),
-        ("Make a Plan", "calendar.badge.clock", "Make a plan for what this page is about: steps in order with dates, as to-dos. If you need a deadline, ask me first."),
-        ("Quiz Me", "questionmark.circle", "Quiz me on this page."),
-    ]
-
-    /// For PDFs and photos in the field: what people most often want from a document.
-    private static let documentActions: [(label: LocalizedStringResource, symbol: String, prompt: LocalizedStringResource)] = [
-        ("Summarize", "text.quote", "Summarize the attached document: the key ideas, clear and well organized."),
-        ("Study Guide", "book", "Make a study guide from the attached document in a new page: main topics, key ideas, definitions and review questions."),
-        ("Quiz Me", "questionmark.circle", "Quiz me on the attached document."),
-        ("Develop", "pencil.line", "Develop the topics of the attached document in writing, well structured and clear. If you need to know what it's for or how long, ask me first."),
-    ]
 
     // MARK: - Input
 

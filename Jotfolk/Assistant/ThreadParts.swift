@@ -9,96 +9,33 @@ import JotfolkDesign
 
 // MARK: - How it begins
 
-/// A thread with nothing said yet: who it is, and what to say to it.
+/// A thread with nothing said yet, Jot's and every agent's alike: the agent, large, and what it asks, in
+/// the middle of what the bars leave free. Nothing else: not its instructions, nor things to ask for.
 struct ThreadGreeting: View {
     let look: CursorLook
-    var mood = CursorMood.calm
-    var title: LocalizedStringKey = "What shall we do?"
-    let line: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            AgentFace(look, mood: mood, size: 76).padding(.leading, -6).padding(.bottom, Theme.Space.xs)
-            Text(title).font(.jfPageTitle).foregroundStyle(Theme.ink)
-            Text(verbatim: line).font(.jfBody).foregroundStyle(Theme.graphite).lineLimit(4)
+        // Smaller when the keyboard, or very large type, leaves it less room.
+        ViewThatFits(in: .vertical) {
+            whole(148)
+            whole(96)
+            title
         }
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: ChatInk.readingWidth, alignment: .leading)
+        .frame(maxWidth: .infinity)
+        .containerRelativeFrame(.vertical) { height, _ in max(height - Theme.Space.l * 2, 0) }
         .accessibilityElement(children: .combine)
     }
-}
 
-/// In the middle of an empty thread, a little up; with very large type, from the top down, as long as it is.
-struct ThreadMiddle: ViewModifier {
-    @Environment(\.dynamicTypeSize) private var type
-
-    func body(content: Content) -> some View {
-        if type.isAccessibilitySize {
-            content.padding(.top, Theme.Space.l)
-        } else {
-            content.containerRelativeFrame(.vertical, alignment: .center) { length, _ in length * 0.82 }
+    private func whole(_ size: CGFloat) -> some View {
+        VStack(spacing: Theme.Space.l) {
+            AgentFace(look, size: size)
+            title
         }
     }
-}
 
-/// What to say to it, as quiet rows.
-struct SuggestionRows: View {
-    struct Row: Hashable {
-        let title: String
-        let symbol: String
-        let prompt: String
+    private var title: some View {
+        Text("What shall we do?").font(.jfPageTitle).foregroundStyle(Theme.ink).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
     }
-
-    var heading: String?
-    let rows: [Row]
-    let onSend: (String) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let heading {
-                Text(verbatim: heading)
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-                    .lineLimit(1)
-                    .padding(.bottom, Theme.Space.xs)
-                    .contentTransition(.opacity)
-            }
-            ForEach(Array(rows.enumerated()), id: \.element) { index, row in
-                Button { onSend(row.prompt) } label: {
-                    HStack(spacing: Theme.Space.m) {
-                        ChatSymbol(row.symbol, size: 20, weight: .regular)
-                            .foregroundStyle(Theme.graphite)
-                            .frame(width: 24)
-                        Text(row.title)
-                            .font(.jfBody)
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(3)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: Theme.Space.s)
-                    }
-                    .padding(.vertical, Theme.Space.s + 2)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.pressableRow)
-                .accessibilityHint(Text(row.prompt))
-                // One after another, under the greeting.
-                .jfArrival(index + 1)
-                .transition(.opacity)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-extension SuggestionRows.Row {
-    /// What a new agent could take care of. The ones that need a subject wait in the field for it.
-    static let jobs: [Self] = [
-        .init(title: String(localized: "Every morning, tell me what I have today"), symbol: "clock", prompt: String(localized: "Every morning at 8, tell me what I have that day and what's overdue.")),
-        .init(title: String(localized: "Follow a subject and tell me what's new"), symbol: "globe", prompt: String(localized: "Follow this subject and tell me what's new every morning: ")),
-        .init(title: String(localized: "Look after a project"), symbol: "flag", prompt: String(localized: "Look after this project, tell me what's missing and move it forward: ")),
-        .init(title: String(localized: "Tidy my pages every week"), symbol: "folder", prompt: String(localized: "Every Sunday at 6 PM, look over my new pages, put each one where it goes and tell me what you moved.")),
-    ]
 }
 
 // MARK: - As it goes
