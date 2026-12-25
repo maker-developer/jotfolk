@@ -66,9 +66,9 @@ struct WorkLine: View {
                 .foregroundStyle(LinearGradient(
                     stops: [
                         .init(color: Theme.graphite, location: 0),
-                        .init(color: color.body, location: 0.42),
-                        .init(color: color.deep, location: 0.5),
-                        .init(color: color.body, location: 0.58),
+                        .init(color: color.glow.edge, location: 0.42),
+                        .init(color: color.glow.heart, location: 0.5),
+                        .init(color: color.glow.edge, location: 0.58),
                         .init(color: Theme.graphite, location: 1),
                     ],
                     startPoint: UnitPoint(x: x - 0.6, y: 0.5),

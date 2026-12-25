@@ -240,7 +240,7 @@ struct ShelfScroll<Content: View>: View {
         .onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { _, geometry in
             reach.offset = geometry.contentOffset.y
             reach.length = geometry.contentSize.height + geometry.contentInsets.bottom
-            reach.height = geometry.containerSize.height
+            reach.height = geometry.visibleRect.height
             reach.inset = geometry.contentInsets.top
             scrolled(geometry.contentOffset.y + geometry.contentInsets.top)
         }

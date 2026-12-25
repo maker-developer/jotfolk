@@ -33,6 +33,8 @@ struct AgentDetailView: View {
     @State private var sendCount = 0
     /// The newest words are kept in view, until the person scrolls up to read.
     @State private var isFollowing = true
+    /// On its way back to something that was said: whatever moves meanwhile isn't them going to the end.
+    @State private var isReturning = false
     @State private var isAtEnd = true
     /// Within a couple of lines of the end.
     @State private var isNearEnd = true
@@ -151,7 +153,7 @@ struct AgentDetailView: View {
             if let at = arguments.firstIndex(of: "-attached"), at + 1 < arguments.count, let photos = Int(arguments[at + 1]), store.latest[id] == nil || !arguments.contains("-sendAttached") {
                 tray.sample(photos: photos, pdf: !arguments.contains("-noPDF"))
                 while tray.isReading { try? await Task.sleep(for: .milliseconds(100)) }
-                if arguments.contains("-sendAttached"), let agent { send(agent, text: arguments.contains("-noWords") ? "" : "Léelo y arregla Ideas") }
+                if arguments.contains("-sendAttached"), let agent { send(agent, text: arguments.contains("-noWords") ? "" : JotScript.isOn ? JotScript.question : "Léelo y arregla Ideas") }
             }
         }
         #endif
@@ -335,7 +337,6 @@ struct AgentDetailView: View {
                         }, onRemove: { _ = store.unqueue(agent.id) }, onSend: isWorking || isWaiting ? nil : { sendQueuedNow(agent) })
                             .transition(.asymmetric(insertion: AnyTransition.opacity.combined(with: .offset(y: 30)).combined(with: .scale(scale: 0.92, anchor: .bottomTrailing)).jfMotion(), removal: .identity))
                     }
-                    Color.clear.frame(height: 1).id("end")
                 }
                 .frame(maxWidth: ChatInk.readingWidth)
                 .frame(maxWidth: .infinity)
@@ -343,6 +344,7 @@ struct AgentDetailView: View {
                 .padding(.vertical, Theme.Space.l)
                 .animation(Theme.Motion.standard, value: entries.map(\.id))
                 .animation(Theme.Motion.standard, value: store.queued[agent.id])
+                .id(Self.whole)
             }
             .defaultScrollAnchor(runs.isEmpty ? .top : .bottom, for: .initialOffset)
             // What comes before is added over what's being read, which stays where it is.
@@ -364,7 +366,16 @@ struct AgentDetailView: View {
             .onScrollGeometryChange(for: Bool.self) { $0.distanceFromEnd <= 24 } action: { _, isEnd in
                 isAtEnd = isEnd
                 // Only the person's own scrolling stops it; new words arriving don't.
-                if isEnd || isPersonScrolling { isFollowing = isEnd }
+                if isPersonScrolling || (isEnd && !isReturning) { isFollowing = isEnd }
+            }
+            // What grows all at once, like several pictures, can leave the end out of sight.
+            .task(id: isAtEnd) {
+                // Until it's there: told twice at once, a scroll view may do neither.
+                for _ in 0..<4 {
+                    try? await Task.sleep(for: .milliseconds(450))
+                    guard !Task.isCancelled, !isAtEnd, isFollowing, !isPersonScrolling, !entries.isEmpty else { return }
+                    goToEnd(proxy)
+                }
             }
             .overlay(alignment: .bottom) {
                 if !isFollowing, !isAtEnd, !entries.isEmpty {
@@ -387,22 +398,22 @@ struct AgentDetailView: View {
                 if old == nil {
                     Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(60))
-                        proxy.scrollTo("end", anchor: .bottom)
+                        proxy.scrollTo(Self.whole, anchor: .bottom)
                     }
                 } else if isFollowing {
-                    withAnimation(Theme.Motion.standard) { proxy.scrollTo("end", anchor: .bottom) }
+                    withAnimation(Theme.Motion.standard) { proxy.scrollTo(Self.whole, anchor: .bottom) }
                 }
             }
             // While it works, the view follows each new step down, like a camera on the work.
             .onChange(of: latest.flatMap { steps[$0.id]?.count }) {
                 guard isFollowing, let latest, isOpen(latest) || latest.status.isOver else { return }
-                withAnimation(Theme.Motion.gentle) { proxy.scrollTo("end", anchor: .bottom) }
+                withAnimation(Theme.Motion.gentle) { proxy.scrollTo(Self.whole, anchor: .bottom) }
             }
             .onChange(of: store.queued[agent.id]) { _, words in
-                if words != nil, isFollowing { withAnimation(Theme.Motion.standard) { proxy.scrollTo("end", anchor: .bottom) } }
+                if words != nil, isFollowing { withAnimation(Theme.Motion.standard) { proxy.scrollTo(Self.whole, anchor: .bottom) } }
             }
             .onChange(of: latest?.status) {
-                if isFollowing { withAnimation(Theme.Motion.gentle) { proxy.scrollTo("end", anchor: .bottom) } }
+                if isFollowing { withAnimation(Theme.Motion.gentle) { proxy.scrollTo(Self.whole, anchor: .bottom) } }
             }
         }
         .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -428,9 +439,12 @@ struct AgentDetailView: View {
         .scrollEdgeEffectStyle(.soft, for: .bottom)
     }
 
+    /// All that's been said, by its name.
+    private static let whole = "thread"
+
     private func goToEnd(_ proxy: ScrollViewProxy) {
         isFollowing = true
-        withAnimation(reduceMotion ? nil : Theme.Motion.quick) { proxy.scrollTo("end", anchor: .bottom) }
+        withAnimation(reduceMotion ? nil : Theme.Motion.quick) { proxy.scrollTo(Self.whole, anchor: .bottom) }
     }
 
     /// The web page it's on has its place by the field, and says what's being done there.
@@ -727,11 +741,13 @@ struct AgentDetailView: View {
         }
         appModel.threadSpot = nil
         guard entries.contains(where: { $0.id == spot.id }) else { return }
-        // After the thread has gone to its end, as it does when it opens.
-        try? await Task.sleep(for: .milliseconds(180))
+        // After the thread has gone to its end, as it does when it opens, and no more from now on.
         isFollowing = false
+        isReturning = true
+        try? await Task.sleep(for: .milliseconds(180))
         proxy.scrollTo(spot.id, anchor: .center)
         try? await Task.sleep(for: .milliseconds(260))
+        isReturning = false
         lit = spot.id
         try? await Task.sleep(for: .seconds(1.4))
         lit = nil
@@ -1184,7 +1200,7 @@ private struct TrailRow: View {
                     GlyphIcon(glyph, size: 14, weight: 1.7)
                 }
             }
-            .foregroundStyle(isCurrent ? color.deep : Theme.graphite.opacity(0.8))
+            .foregroundStyle(isCurrent ? color.glow.heart : Theme.graphite.opacity(0.8))
             .frame(width: 18, height: 20)
             content
                 .font(.jfSecondary)

@@ -11,6 +11,14 @@ struct SpreadsheetTests {
         SheetCalculator(workbook).value(sheet: sheet, CellAddress(address)!)
     }
 
+    /// Late in the evening it's already tomorrow somewhere else: the day is the one where they are.
+    @Test func todayIsTheDayWhereTheyAre() throws {
+        for hour in [0, 23] {
+            let moment = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 25, hour: hour, minute: 30)))
+            #expect(SheetCalculator(book(["A1": "=TODAY()"]), today: moment).value(sheet: 0, CellAddress("A1")!) == .text("2026-12-25"))
+        }
+    }
+
     @Test func aTotalThatStopsShortIsSeen() {
         let gaps = SheetGap.find(in: book(["A2": "Luz", "B2": "40", "A3": "Agua", "B3": "25", "A4": "Internet", "B4": "30", "B5": "=SUM($B$2:$B$3)"]))
         #expect(gaps.count == 1)

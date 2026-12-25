@@ -32,8 +32,9 @@ struct JumpToLatest: View {
 }
 
 extension ScrollGeometry {
-    /// How far the last line is from resting just above the field.
-    var distanceFromEnd: CGFloat { contentSize.height + contentInsets.bottom - containerSize.height - contentOffset.y }
+    /// How far the last line is from resting just above the field. By what's in sight, bars and all:
+    /// the container's own size leaves them out, so with it the end never seemed to be reached.
+    var distanceFromEnd: CGFloat { contentSize.height + contentInsets.bottom - visibleRect.maxY }
 }
 
 extension ScrollPhase {

@@ -16,6 +16,15 @@ struct SaidMatchTests {
         #expect(SaidMatch.find("   ", in: "Compra pan") == nil)
     }
 
+    /// "3" isn't what "13" says: it's still found, after what was really looked for.
+    @Test func whatWasLookedForIsToldFromWhatOnlyHasIt() throws {
+        #expect(SaidMatch.find("lesson 3", in: "Lesson 13 is ready, and so is lesson 3.") == SaidMatch(before: "Lesson 13 is ready, and so is ", words: "lesson 3", after: ".", isWhole: true))
+        #expect(SaidMatch.find("lesson 3", in: "Lesson 13 is ready")?.isWhole == false)
+        #expect(SaidMatch.find("less", in: "The lesson is ready")?.isWhole == true)
+        #expect(SaidMatch.find("ready lesson", in: "The lesson is ready")?.isWhole == false)
+        #expect(SaidMatch.find("port", in: "An export of the report, at port 80")?.after == " 80")
+    }
+
     @Test func longWordsAreCutAroundThem() throws {
         let text = String(repeating: "palabra ", count: 40) + "tormenta" + String(repeating: " otra", count: 60)
         let match = try #require(SaidMatch.find("tormenta", in: text))

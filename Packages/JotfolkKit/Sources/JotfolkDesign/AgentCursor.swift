@@ -165,7 +165,8 @@ public enum CursorColor: String, CaseIterable, Codable, Sendable, Identifiable {
         case .red: (0xFFB3A6, 0xE85650, 0xB72F35)
         case .aqua: (0xB9F7EA, 0x3FC0B4, 0x1C8E8E)
         case .night: (0x7C85A8, 0x3B415C, 0x1D2136)
-        case .pearl: (0xFFFFFF, 0xEDEFF4, 0xC2C7D4)
+        // Deep enough at its edge to be seen on white, small as it is beside its name.
+        case .pearl: (0xFFFFFF, 0xDFE3EE, 0x9BA4BC)
         }
     }
 

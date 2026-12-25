@@ -182,6 +182,9 @@ struct AttachmentPickers: ViewModifier {
 extension AttachmentTray {
     /// Made-up photos and a PDF, for screenshots: `-attached 3`.
     func sample(photos: Int, pdf: Bool) {
+        // `-attachFile a,b`: real files, by their paths.
+        let arguments = ProcessInfo.processInfo.arguments
+        if let at = arguments.firstIndex(of: "-attachFile"), at + 1 < arguments.count { arguments[at + 1].split(separator: ",").forEach { addFile(at: URL(fileURLWithPath: String($0))) } }
         let space = CGColorSpaceCreateDeviceRGB()
         for index in 0..<photos {
             let size = index % 2 == 0 ? CGSize(width: 900, height: 1200) : CGSize(width: 1200, height: 800)

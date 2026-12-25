@@ -45,7 +45,9 @@ nonisolated struct SlideChartPainter {
     /// A figure, short: 12,4 · 1.250 · 2,3 M. A series called "…%" has them in percent.
     private func say(_ value: Double, _ series: Int = 0) -> String {
         let isPercent = chart.series.indices.contains(series) && chart.series[series].name.contains("%")
-        let text = abs(value) >= 1_000_000 ? value.formatted(.number.notation(.compactName).precision(.fractionLength(0...1))) : value.formatted(.number.precision(.fractionLength(0...(abs(value) < 100 ? 1 : 0))))
+        // A half goes up, as people round, not to the even one.
+        let figure = FloatingPointFormatStyle<Double>.number.rounded(rule: .toNearestOrAwayFromZero)
+        let text = value.formatted(abs(value) >= 1_000_000 ? figure.notation(.compactName).precision(.fractionLength(0...1)) : figure.precision(.fractionLength(0...(abs(value) < 100 ? 1 : 0))))
         return isPercent ? text + " %" : text
     }
 

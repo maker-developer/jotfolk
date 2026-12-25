@@ -274,6 +274,11 @@ enum JotCraft {
 
     // MARK: Before
 
+    /// A moment in their own hours: 2026-12-25 05:24.
+    private static func stamp(_ date: Date) -> String {
+        String(date.formatted(Date.ISO8601FormatStyle(dateTimeSeparator: .space, timeZone: .current).year().month().day().time(includingFractionalSeconds: false)).prefix(16))
+    }
+
     private static func lookBefore(_ args: JSONValue, _ hand: Hand) async throws -> Done {
         let page = try hand.page(args["page"])
         guard page.kind != .database else { throw Refusal("A database keeps no versions: what was changed in it is undone with undo_work, and its rows come back from the Trash.") }
@@ -282,7 +287,7 @@ enum JotCraft {
         guard let number = args["back_to"]?.intValue else {
             let told = all.enumerated().map { index, version -> JSONValue in
                 let words = version.items.lazy.map(\.text).filter { !$0.isEmpty }.prefix(3).joined(separator: " / ")
-                return .string("\(index + 1). \(version.date.formatted(.iso8601.year().month().day().dateTimeSeparator(.space).time(includingFractionalSeconds: false).timeZone(separator: .omitted).locale(.current)).prefix(16)), \(version.items.count) blocks: \(words.prefix(120))")
+                return .string("\(index + 1). \(stamp(version.date)), \(version.items.count) blocks: \(words.prefix(120))")
             }
             return Done(response: ["versions": .array(told), "note": "The latest first."])
         }

@@ -818,6 +818,8 @@ final class AgentsStore {
         }
         var writer = Agent(name: "Escritor del libro", icon: "book", instructions: "Escribe el libro capítulo a capítulo en el proyecto Libro.",
                            schedule: AgentSchedule(every: .day, at: "07:00"), nextRunAt: .now.addingTimeInterval(3600 * 9))
+        // `-agentLook drop/pearl`: what it looks like, instead of one by chance.
+        if let at = ProcessInfo.processInfo.arguments.firstIndex(of: "-agentLook"), at + 1 < ProcessInfo.processInfo.arguments.count { writer.icon = "cursor/" + ProcessInfo.processInfo.arguments[at + 1] }
         // `-atLimit`: it has used up its day.
         if ProcessInfo.processInfo.arguments.contains("-atLimit") { writer.dailyTokens = 60_000 }
         let news = Agent(name: "Resumen de noticias", icon: "globe", instructions: "Cada mañana, un resumen de las noticias de tecnología.",

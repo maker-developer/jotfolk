@@ -419,6 +419,8 @@ struct SidebarSearchField: View {
     @Binding var text: String
     /// On paper, where a well wouldn't be seen, it's a slip of white.
     var isOnPaper = false
+    /// Where it is has been put away: the keyboard goes with it.
+    var isAway = false
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -442,6 +444,7 @@ struct SidebarSearchField: View {
         .padding(.trailing, text.isEmpty ? Theme.Space.m : Theme.Space.xs)
         .frame(height: isOnPaper ? 40 : 36)
         .background { if isOnPaper { Capsule().fill(Theme.page) } else { Color.clear.jfWell(radius: Theme.Radius.control) } }
+        .onChange(of: isAway) { if isAway { isFocused = false } }
         #if os(macOS)
         .onExitCommand { text = "" }
         #endif

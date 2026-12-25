@@ -65,6 +65,7 @@ enum JotScript {
         case "shape": "Junta Ideas con Mi semana, cambia abuela por Rosa en todo, y luego deshazlo"
         case "watch": "Cada vez que haya una página nueva en Reuniones, apúntala en Ideas. Y si se me atrasa algo, pásalo a hoy"
         case "before": "Vuelve a dejar Ideas como estaba antes, y dime cuándo hablamos de la tarta"
+        case "files": "Haz una página con el informe, separada por temas, y una tabla con las ventas"
         case "queue": "Mira qué tengo en Mi semana y en Ideas y dime por dónde empiezo"
         case "stuck": "¿Qué lleva la tarta de la página de recetas?"
         case "places": "Busca un supermercado que me quede cerca"
@@ -359,6 +360,16 @@ enum JotScript {
             [call("page_versions", ["page": "Ideas", "back_to": 1])],
             [call("undo_work", [:]), call("recall", ["words": "tarta"])],
             [["text": "Listo."]],
+        ]
+        // With `-attachFile`: a Word document and a table they've sent.
+        case "files": [
+            [call("import_file", ["file": "informe"]), call("import_file", ["file": "ventas", "as_database": true, "title": "Ventas del año"])],
+            [call("split_page", ["page": "informe", "level": 1])],
+            [call("work_out", ["sql": "SELECT Tienda, SUM(Total) AS Total FROM \"Ventas del año\" GROUP BY Tienda ORDER BY Total DESC"])],
+            [call("draw_chart", ["kind": "line", "title": "Ventas por semana", "labels": ["1", "2", "3", "4", "5", "6"], "series": [["name": "Centro", "values": [120, 180, 160, 210, 260, 240]], ["name": "Playa", "values": [90, 95, 130, 170, 165, 220]]]]),
+             call("draw_chart", ["kind": "area", "title": "Visitas", "labels": ["L", "M", "X", "J", "V", "S", "D"], "series": [["values": [30, 42, 38, 55, 71, 90, 64]]]]),
+             call("draw_chart", ["kind": "pie", "title": "De dónde vienen", "labels": ["Calle", "Web", "Amigos"], "series": [["values": [52, 31, 17]]]])],
+            [["text": "El informe está en **informe**, en tres páginas, y las ventas en **Ventas del año**. Centro vende más."]],
         ]
         case "drawn": [
             [call("make_board", ["title": "Los planetas", "style": "mind_map", "items": [

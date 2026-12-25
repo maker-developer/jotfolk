@@ -53,12 +53,16 @@ struct AssistantPanel: View {
     /// button grows out of the field's glass.
     @Namespace private var composerSpace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var scrollPosition = ScrollPosition(idType: UUID.self)
+    /// Where the thread has been told to go, each time anew. Never kept as where it stands: held by
+    /// a message, or by its end while it was still short, it stayed there when what's below grew.
+    @State private var heading = Heading()
     /// What they came back to, in light for a moment.
     @State private var lit: UUID?
     /// True while the conversation keeps its newest words in view. Scrolling up to read
     /// stops it; scrolling back down, sending or the jump button starts it again.
     @State private var isFollowing = true
+    /// On its way back to something that was said: whatever moves meanwhile isn't them going to the end.
+    @State private var isReturning = false
     @State private var isPersonScrolling = false
     /// Whether the conversation is moving at all: dragged, flung or settling back.
     @State private var isScrollMoving = false
@@ -104,62 +108,75 @@ struct AssistantPanel: View {
 
     /// What's been said, or how to start.
     private var words: some View {
+        ScrollViewReader { proxy in
+            said.onChange(of: heading) { _, heading in
+                func go() { if let row = heading.row { proxy.scrollTo(row, anchor: .center) } else { proxy.scrollTo(Self.whole, anchor: heading.isTop ? .top : .bottom) } }
+                if heading.row != nil || reduceMotion { go() } else { withAnimation(Theme.Motion.quick) { go() } }
+            }
+        }
+    }
+
+    private var said: some View {
         ScrollView {
             // Lazy: a long conversation only builds the messages near the screen.
             LazyVStack(alignment: .leading, spacing: Theme.Space.xl) {
-                if assistant.messages.isEmpty {
-                    // Who it is, and what it could start with: nothing else.
-                    VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                        ThreadGreeting(look: Crew.shared.jotLook, line: String(localized: "Ask for it, and watch me do it in its place."))
-                            .jfArrival(0)
-                        suggestions
-                    }
-                    .frame(maxWidth: .infinity)
-                    .modifier(ThreadMiddle())
-                    .transition(.opacity)
-                    .onAppear {
-                        assistant.refreshSuggestions(context: modelContext)
-                        // Screenshots of the open field: -draft "words".
-                        let arguments = ProcessInfo.processInfo.arguments
-                        if let index = arguments.firstIndex(of: "-draft"), index + 1 < arguments.count, draft.isEmpty {
-                            draft = arguments[index + 1]
-                        }
-                    }
-                } else {
-                    ForEach(ThreadRow.rows(assistant.messages)) { row in
+                Group {
+                    if assistant.messages.isEmpty {
+                        // Who it is, and what it could start with: nothing else.
                         VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                            if let day = row.day { DayMark(day: day) }
-                            if let call = row.messages[0].call {
-                                CallRow(note: call, name: Crew.shared.jotName, look: Crew.shared.jotLook)
-                            } else if row.messages.count > 1 {
-                                SettledRow(messages: row.messages)
-                            } else {
-                                turn(row.messages[0])
+                            ThreadGreeting(look: Crew.shared.jotLook, line: String(localized: "Ask for it, and watch me do it in its place."))
+                                .jfArrival(0)
+                            suggestions
+                        }
+                        .frame(maxWidth: .infinity)
+                        .modifier(ThreadMiddle())
+                        .transition(.opacity)
+                        .onAppear {
+                            assistant.refreshSuggestions(context: modelContext)
+                            // Screenshots of the open field: -draft "words".
+                            let arguments = ProcessInfo.processInfo.arguments
+                            if let index = arguments.firstIndex(of: "-draft"), index + 1 < arguments.count, draft.isEmpty {
+                                draft = arguments[index + 1]
                             }
                         }
-                        .modifier(FoundLight(isOn: lit == row.id))
-                        .transition(row.isSaid ? (row.messages[0].role == .person ? Self.personTransition : Self.jotTransition).jfMotion() : .opacity)
-                    }
-                    ForEach(assistant.queued) { queued in
-                        let isNext = queued.id == assistant.queued.first?.id
-                        QueuedBubble(text: queued.text, files: queued.documents.map { AssistantModel.Attachment($0) }, isHeld: !assistant.isThinking && assistant.openRequest == nil,
-                                     isGoing: isNext && assistant.isMakingWay, isNext: isNext, onEdit: { editQueued(queued.id) },
-                                     onRemove: { withAnimation(Theme.Motion.standard) { _ = assistant.unqueue(queued.id) } },
-                                     onSend: { withAnimation(Theme.Motion.standard) { assistant.sendQueuedNow(queued.id, context: modelContext) }; followLatest() })
-                            // Its turn: the same words take their place, so it just goes.
-                            .transition(.asymmetric(insertion: Self.personTransition.jfMotion(), removal: .identity))
+                    } else {
+                        ForEach(ThreadRow.rows(assistant.messages)) { row in
+                            VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                                if let day = row.day { DayMark(day: day) }
+                                if let call = row.messages[0].call {
+                                    CallRow(note: call, name: Crew.shared.jotName, look: Crew.shared.jotLook)
+                                } else if row.messages.count > 1 {
+                                    SettledRow(messages: row.messages)
+                                } else {
+                                    turn(row.messages[0])
+                                }
+                            }
+                            .modifier(FoundLight(isOn: lit == row.id))
+                            .transition(row.isSaid ? (row.messages[0].role == .person ? Self.personTransition : Self.jotTransition).jfMotion() : .opacity)
+                        }
+                        ForEach(assistant.queued) { queued in
+                            let isNext = queued.id == assistant.queued.first?.id
+                            QueuedBubble(text: queued.text, files: queued.documents.map { AssistantModel.Attachment($0) }, isHeld: !assistant.isThinking && assistant.openRequest == nil,
+                                         isGoing: isNext && assistant.isMakingWay, isNext: isNext, onEdit: { editQueued(queued.id) },
+                                         onRemove: { withAnimation(Theme.Motion.standard) { _ = assistant.unqueue(queued.id) } },
+                                         onSend: { withAnimation(Theme.Motion.standard) { assistant.sendQueuedNow(queued.id, context: modelContext) }; followLatest() })
+                                // Its turn: the same words take their place, so it just goes.
+                                .transition(.asymmetric(insertion: Self.personTransition.jfMotion(), removal: .identity))
+                        }
                     }
                 }
+                // As wide as the screen, margins and all: whatever the thread is taken back to, its
+                // edge is the screen's, and it's never left to one side.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Theme.Space.l)
             }
-            .scrollTargetLayout()
-            .padding(.horizontal, Theme.Space.l)
             .padding(.top, Theme.Space.s)
             .padding(.bottom, Theme.Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(Theme.Motion.standard, value: assistant.messages.count)
             .animation(Theme.Motion.standard, value: assistant.queued)
+            .id(Self.whole)
         }
-        .scrollPosition($scrollPosition)
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         // A conversation opens on its newest words; the empty page opens on its greeting.
@@ -271,7 +288,16 @@ struct AssistantPanel: View {
         } action: { _, atBottom in
             isAtBottom = atBottom
             // Only the person's own scrolling stops following; new words arriving don't.
-            if atBottom || isPersonScrolling { isFollowing = atBottom }
+            if isPersonScrolling || (atBottom && !isReturning) { isFollowing = atBottom }
+        }
+        // What grows all at once, like several pictures, can leave the end out of sight.
+        .task(id: isAtBottom) {
+            // Until it's there: told twice at once, a scroll view may do neither.
+            for _ in 0..<4 {
+                try? await Task.sleep(for: .milliseconds(450))
+                guard !Task.isCancelled, !isAtBottom, isFollowing, !isPersonScrolling, !assistant.messages.isEmpty else { return }
+                scrollToLatest()
+            }
         }
         .onScrollGeometryChange(for: BottomEdge.self) { geometry in
             BottomEdge(container: geometry.containerSize.height, inset: geometry.contentInsets.bottom)
@@ -302,7 +328,7 @@ struct AssistantPanel: View {
             if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-attached"), index + 1 < ProcessInfo.processInfo.arguments.count, let photos = Int(ProcessInfo.processInfo.arguments[index + 1]) {
                 tray.sample(photos: photos, pdf: !ProcessInfo.processInfo.arguments.contains("-noPDF"))
                 while tray.isReading { try? await Task.sleep(for: .milliseconds(100)) }
-                if ProcessInfo.processInfo.arguments.contains("-sendAttached") { send(ProcessInfo.processInfo.arguments.contains("-noWords") ? "" : "Mira esto") }
+                if ProcessInfo.processInfo.arguments.contains("-sendAttached") { send(ProcessInfo.processInfo.arguments.contains("-noWords") ? "" : JotScript.isOn ? JotScript.question : "Mira esto") }
             }
             if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-recording") {
                 let arguments = ProcessInfo.processInfo.arguments
@@ -335,7 +361,7 @@ struct AssistantPanel: View {
             if ProcessInfo.processInfo.arguments.contains("-scrolledUp"), !assistant.messages.isEmpty {
                 try? await Task.sleep(for: .milliseconds(1200))
                 isFollowing = false
-                withAnimation { scrollPosition.scrollTo(edge: .top) }
+                heading = Heading(isTop: true, count: heading.count + 1)
             }
             #endif
             if style == .screen, ProcessInfo.processInfo.arguments.contains("-details") {
@@ -347,12 +373,15 @@ struct AssistantPanel: View {
         .onChange(of: appModel.threadSpot, initial: true) { _, spot in
             guard let spot, spot.agent == AgentStage.jot, let row = ThreadRow.rows(assistant.messages).first(where: { $0.messages.contains { $0.id == spot.id } }) else { return }
             appModel.threadSpot = nil
+            // From now on: led to its end while the list closes, it never got there.
+            isFollowing = false
+            isReturning = true
             Task {
                 // Once it's there, whatever it was opened from has gone.
                 try? await Task.sleep(for: .milliseconds(120))
-                isFollowing = false
-                scrollPosition.scrollTo(id: row.id, anchor: .center)
+                heading = Heading(row: row.id, count: heading.count + 1)
                 try? await Task.sleep(for: .milliseconds(260))
+                isReturning = false
                 lit = row.id
                 try? await Task.sleep(for: .seconds(1.4))
                 lit = nil
@@ -444,13 +473,17 @@ struct AssistantPanel: View {
     /// real scroll gets anywhere.
     static let keyboardSwipe: CGFloat = 28
 
-    private func scrollToLatest() {
-        if reduceMotion {
-            scrollPosition.scrollTo(edge: .bottom)
-        } else {
-            withAnimation(Theme.Motion.quick) { scrollPosition.scrollTo(edge: .bottom) }
-        }
+    /// One of its messages, its top or, without them, its end.
+    private struct Heading: Equatable {
+        var row: UUID?
+        var isTop = false
+        var count = 0
     }
+
+    /// All that's been said, by its name.
+    private static let whole = "thread"
+
+    private func scrollToLatest() { heading = Heading(count: heading.count + 1) }
 
     private func followLatest() {
         isFollowing = true

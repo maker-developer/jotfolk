@@ -81,7 +81,7 @@ enum SheetStarter: CaseIterable, Identifiable {
             sheet.widths = ["A": 124, "B": 92, "C": 92, "D": 92]
             sheet.charts = [SheetChart(kind: .donut, title: say("Where it goes", "En qué se va"), range: SheetRange("A2:B6")!, x: 8, y: gap * 8)]
         case .expenses:
-            let today = SheetDate.parse(Date.now.formatted(.iso8601.year().month().day())) ?? 46_000
+            let today = SheetDate.parse(DueDay.today().string) ?? 46_000
             put([
                 [say("Date", "Fecha"), say("What", "Qué"), say("Kind", "Tipo"), say("Price", "Precio")],
                 [SheetDate.iso(today - 3), say("Groceries", "Compra"), say("Food", "Comida"), "42.50"],

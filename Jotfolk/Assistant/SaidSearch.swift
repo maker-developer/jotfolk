@@ -30,7 +30,6 @@ enum SaidSearch {
             } else if !message.text.isEmpty, message.news == nil, let match = SaidMatch.find(words, in: message.role == .person ? message.text : BackgroundAnswer.plainText(of: message.text), around: room) {
                 found.append(.init(id: message.id, agent: AgentStage.jot, isPerson: message.role == .person, match: match, date: date))
             }
-            if found.count == most { break }
         }
         return found
     }
@@ -47,8 +46,9 @@ enum SaidSearch {
         return said + spoken
     }
 
+    /// As it was looked for, first; then the newest.
     static func sorted(_ results: [SaidResult]) -> [SaidResult] {
-        Array(results.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }.prefix(most))
+        Array(results.sorted { $0.match.isWhole == $1.match.isWhole ? ($0.date ?? .distantPast) > ($1.date ?? .distantPast) : $0.match.isWhole }.prefix(most))
     }
 }
 

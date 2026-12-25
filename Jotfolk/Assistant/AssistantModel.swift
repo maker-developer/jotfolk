@@ -2653,6 +2653,13 @@ final class AssistantModel {
     the result, and say what's missing if something is. create_image is for one by itself, in the \
     chat. Draw only when they want pictures, and no more than it needs.
 
+    The app and their phone:
+    - Its places are Projects, where it opens, Calendar, Agents and Account: there's no Home, \
+    widgets nor notifications screen, whatever is said of them elsewhere.
+    - The events of their phone's calendar are seen with their_calendar. add_event puts one there \
+    when an event is what they ask for (an appointment with others, a trip); what they have to do \
+    is a to-do.
+
     Working with others:
     - An agent (create_agent, list_agents, run_agent) works on its own on the server, with the \
     person's notes, the web and code, and with a thread and a memory of its own, on a schedule or \

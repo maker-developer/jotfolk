@@ -86,7 +86,7 @@ struct AssistantDrawer: View {
     private var list: some View {
         ScrollView {
             VStack(spacing: 2) {
-                SidebarSearchField(text: $words, isOnPaper: true).padding(.horizontal, Theme.Space.s).padding(.bottom, Theme.Space.s)
+                SidebarSearchField(text: $words, isOnPaper: true, isAway: !appModel.isAssistantDrawerOpen).padding(.horizontal, Theme.Space.s).padding(.bottom, Theme.Space.s)
                 if !sought.isEmpty { SaidResults(words: sought, onOpen: open) } else { everyone }
             }
             .padding(.horizontal, Theme.Space.s)
@@ -214,7 +214,10 @@ extension CursorShape {
 
 extension CursorColor {
     /// Its color as a line or a bar, or gray when it's one that wouldn't be seen on the page.
-    var mark: Color { self == .pearl || self == .night ? Theme.graphite : body }
+    var mark: Color { isFaint ? Theme.graphite : body }
+    /// Its light on words it's working on: ink, when its own would leave them unread.
+    var glow: (edge: Color, heart: Color) { isFaint ? (Theme.ink, Theme.ink) : (body, deep) }
+    private var isFaint: Bool { self == .pearl || self == .night }
 
     var title: LocalizedStringResource {
         switch self {
