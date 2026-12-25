@@ -7,7 +7,7 @@ what has to stay true. History is in git, not here.
 
 - **Jotfolk outside its icon** (2026-12-25): pages in the iPhone's own search, sharing to Jotfolk from any app, and calls and meetings in the Dynamic
   Island and on the Lock Screen (see “Outside the app”). All three allowed by a free Apple account. The last two are extensions and need Xcode to be
-  signed in to sign them for the iPhone; until then the iPhone gets the build without them.
+  signed in to sign them for the iPhone; until then the iPhone gets the build without them: on it since 2026-12-25 (6a70c59), with the search only.
 - **An empty chat is the agent, large, and “What shall we do?”**, in the middle (`ThreadGreeting`, Jot's and every agent's, new ones too), asked by
   the owner on 2026-12-25: no instructions shown, nothing suggested, no quick actions for the open page or a file. `AssistantSuggestions` is gone, and with
   it the AI call it made in the background from their pages' titles. On the iPhone since 2026-12-25 (4102c00). The iPad is untried.
