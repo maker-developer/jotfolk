@@ -71,14 +71,16 @@ final class AccountSync {
         self.comments = comments
         let side = SyncSide(
             kind: .conversation,
-            pending: { await conversations.pendingRecords() + Crew.shared.pendingRecords(for: userID) },
+            pending: { await conversations.pendingRecords() + Crew.shared.kept.pendingRecords(for: userID) + Known.shared.kept.pendingRecords(for: userID) },
             sent: { records in
                 await conversations.sent(records)
-                await Crew.shared.sent(records, for: userID)
+                await Crew.shared.kept.sent(records, for: userID)
+                await Known.shared.kept.sent(records, for: userID)
             },
             apply: { records in
                 await MainActor.run {
-                    Crew.shared.apply(records, for: userID)
+                    Crew.shared.kept.apply(records, for: userID)
+                    Known.shared.kept.apply(records, for: userID)
                     if conversations.apply(records) { assistant.threadSynced() }
                 }
             }
@@ -92,7 +94,8 @@ final class AccountSync {
             accessToken: { force in try await CloudAccount.shared.accessToken(for: userID, force: force) }
         )
         conversations.onChange = { [weak self] in self?.syncSoon() }
-        Crew.shared.onChange = { [weak self] in self?.syncSoon() }
+        Crew.shared.kept.onChange = { [weak self] in self?.syncSoon() }
+        Known.shared.kept.onChange = { [weak self] in self?.syncSoon() }
         live.onChanged = { [weak self] in self?.syncNow() }
         live.onComments = { page in
             Task {

@@ -24,6 +24,6 @@ Agents (\u201cAgentes\u201d)
 - When an agent works on its schedule and has something new, its message appears in its thread and the person gets a notice on their phone; with nothing new it stays quiet.
 
 Account (\u201cCuenta\u201d)
-- Theirs alone: their profile, how much they've done, and the settings (tasks and reminders, agents, sounds, privacy, their data).
+- Theirs alone: their profile, how much they've done, and the settings (tasks and reminders, agents, sounds, privacy, their data). Under agents, \u201cSobre ti\u201d holds what all their agents know of them, to change or erase.
 
 Words: \u201cpágina\u201d = page, \u201cproyecto\u201d = project, \u201ctarea\u201d = to-do, \u201cbot\u201d or \u201cagente\u201d = an agent.`;

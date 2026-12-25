@@ -1762,7 +1762,8 @@ final class AssistantModel {
                 let isLastWord = isOverDay || budget.isSpent || jobIsSpent()
                 try Task.checkCancellation()
                 let tools = makeTools()
-                var system = Self.instructions + "\n\n" + BrowserTools.instructions + "\n\n" + tools.context()
+                let known = Known.shared.forJot
+                var system = Self.instructions + "\n\n" + BrowserTools.instructions + "\n\n" + (known.isEmpty ? "" : known + "\n\n") + tools.context()
                 if JotBrowser.shared.size != .closed, let tab = JotBrowser.shared.jot.tab, !tab.site.isEmpty { system += "\n\nTHE BROWSER is open on \(tab.site). If they mean that page, read it with use_browser." }
                 if let app = stage?.app { system += "\n\nWHERE THE PERSON IS NOW\n" + AppSense.jot + AppSense.person + AppSense.describe(app, tools.repository) }
                 if let room, let project = tools.repository.page(with: room.id) {
@@ -2242,6 +2243,8 @@ final class AssistantModel {
             return String(localized: "Looking on the map for “\(args["what"]?.stringValue ?? "")”")
         case JotAppTools.whereTheyAre:
             return String(localized: "Seeing where you are")
+        case Known.tool:
+            return String(localized: "Taking a note")
         case "look_at_screen":
             return String(localized: "Looking at your screen")
         case "press_button":

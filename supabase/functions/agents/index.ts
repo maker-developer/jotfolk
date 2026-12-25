@@ -15,7 +15,7 @@ import { draw, markOf, shapeOf } from "../_shared/pictures.ts";
 import { advance, OpenAIError, type Engine } from "./engine.ts";
 import { splitRequest } from "./app.ts";
 import { muse } from "./muse.ts";
-import { spokenOn, stoppedAt, type Agent, type Run } from "./prompt.ts";
+import { spokenOn, stoppedAt, type Agent, type Run, aboutPerson, KNOWN_RECORD } from "./prompt.ts";
 
 const url = Deno.env.get("SUPABASE_URL")!;
 const secretKey = readKey("SUPABASE_SECRET_KEYS") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -177,6 +177,13 @@ const env: Engine = {
       const replied = (past.status === "stopped" ? stoppedAt(past.did) : String(past.summary ?? (past.error ? `(I couldn't finish: ${past.error})` : ""))).trim().slice(0, 3000);
       return replied ? [{ role: "user", content: asked }, { role: "assistant", content: replied }] : [];
     });
+  },
+  async about(owner) {
+    const [profile, known] = await Promise.all([
+      admin.from("profiles").select("display_name").eq("id", owner).limit(1),
+      admin.from("sync_records").select("facts:data->facts").eq("user_id", owner).eq("kind", "conversation").eq("id", KNOWN_RECORD).eq("deleted", false).limit(1),
+    ]);
+    return aboutPerson((profile.data as any[] | null)?.[0]?.display_name, (known.data as any[] | null)?.[0]?.facts);
   },
   async spentToday(run) {
     return Number(await must(admin.rpc("agent_spent", { p_agent: run.agent_id, p_except: run.id }))) || 0;

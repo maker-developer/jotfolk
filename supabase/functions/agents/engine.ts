@@ -30,6 +30,8 @@ export interface Engine extends Store {
   photos?(owner: string, hashes: string[]): Promise<string[]>;
   /** The agent's earlier runs, oldest first, as the conversation they make with the person. */
   history?(run: Run): Promise<unknown[]>;
+  /** Who the person is, and what all their agents know of them. */
+  about?(owner: string): Promise<{ name: string; known: string[] }>;
   /** What the agent's other runs of the day have used, in tokens: asked only when it has a limit. */
   spentToday?(run: Run): Promise<number>;
   now(): number;
@@ -167,6 +169,8 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
         // (their messages and the agent's replies) goes first, so it's one conversation.
         if (state.map === undefined) {
           state.map = await mapOf(agent, env);
+          // Its work is as good as it can be without knowing who it's for.
+          try { state.about = await env.about?.(run.owner_id); } catch (error) { console.error("about", String(error).slice(0, 200)); }
           run.state = state;
         }
         const opening = words || (photos.length ? "" : run.trigger === "schedule" ? "It's your scheduled time. Do your task now." : "Do your task now.");

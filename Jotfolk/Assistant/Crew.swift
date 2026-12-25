@@ -14,15 +14,9 @@ import JotfolkDesign
 final class Crew {
     static let shared = Crew()
 
-    private(set) var note = CrewNote()
-    @ObservationIgnored private(set) var userID: String?
-    @ObservationIgnored private var defaults: UserDefaults?
-    /// Called after a change made here (the sync sends it soon).
-    @ObservationIgnored var onChange: (() -> Void)?
-    /// The change the sync took, to know whether there's been another since.
-    @ObservationIgnored private var taken: Date?
-
-    private static let key = "jot.crew", unsentKey = "jot.crewUnsent"
+    let kept = NoteKeeper<CrewNote>(key: "jot.crew")
+    var note: CrewNote { kept.note }
+    private func change(_ make: (inout CrewNote) -> Void) { kept.change(make) }
 
     // MARK: Jot
 
@@ -69,48 +63,6 @@ final class Crew {
     func clearedAt(_ agent: UUID) -> Date? { note.cleared[agent.uuidString] }
     /// From before its thread was emptied.
     func isForgotten(_ agent: UUID, _ date: Date?) -> Bool { note.isForgotten(agent, date) }
-
-    // MARK: Keeping it
-
-    func use(userID: String?, defaults: UserDefaults?) {
-        self.userID = userID
-        self.defaults = defaults
-        taken = nil
-        note = CrewNote(data: defaults?.data(forKey: Self.key)) ?? CrewNote()
-    }
-
-    private func change(_ make: (inout CrewNote) -> Void) {
-        var new = note
-        make(&new)
-        guard new != note else { return }
-        new.changedAt = .now
-        keep(new)
-        defaults?.set(true, forKey: Self.unsentKey)
-        onChange?()
-    }
-
-    private func keep(_ new: CrewNote) {
-        withAnimation(Theme.Motion.standard) { note = new }
-        if let data = new.data { defaults?.set(data, forKey: Self.key) }
-    }
-
-    func pendingRecords(for user: String) -> [SyncRecord] {
-        guard user == userID, defaults?.bool(forKey: Self.unsentKey) == true, let record = note.record else { return [] }
-        taken = note.changedAt
-        return [record]
-    }
-
-    func sent(_ records: [SyncRecord], for user: String) {
-        guard user == userID, records.contains(where: { $0.id == CrewNote.recordID }), taken == note.changedAt else { return }
-        defaults?.set(false, forKey: Self.unsentKey)
-    }
-
-    /// As another device left it, unless it changed here since.
-    func apply(_ records: [SyncRecord], for user: String) {
-        guard user == userID, let new = note.newer(in: records) else { return }
-        keep(new)
-        defaults?.set(false, forKey: Self.unsentKey)
-    }
 }
 
 extension AppModel {

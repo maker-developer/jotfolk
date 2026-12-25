@@ -1,5 +1,5 @@
 import { MANUAL } from "../_shared/manual.ts";
-import { type AppPresence, splitRequest } from "./app.ts";
+import { type AppPresence, placeOnly, splitRequest } from "./app.ts";
 import type { Talk } from "./claude.ts";
 import { WHERE_THINGS_GO } from "./map.ts";
 
@@ -53,6 +53,8 @@ export type RunState = {
   errors?: number;
   /** The person's pages as they were when the run began, for the agent to know its way. */
   map?: string;
+  /** Who the person is and what all their agents know of them, as it was when the run began. */
+  about?: { name: string; known: string[] };
   /** The model this run thinks with, from beginning to end. */
   model?: { service: "meta" | "openai" | "claude"; model: string };
   /** The conversation, when it's kept here (Claude). */
@@ -126,6 +128,29 @@ The browser (use_browser, sign_in), when you have it, is in front of the person:
 - The same thing many times (emptying a cart): what does it all at once, or every number together in refs, never one by one. Refuse cookie notices. Close it when it's no longer needed.
 What you find that has a picture or a price is shown with show_results, never listed in words.`;
 
+/// The record the app keeps it in (JotfolkCore's KnownNote).
+export const KNOWN_RECORD = "4a4f5400-0000-4000-8000-000000000003";
+
+/// Who the person is, from what the account has: the newest facts, as many as fit.
+export function aboutPerson(name: unknown, facts: unknown): { name: string; known: string[] } {
+  const known: string[] = [];
+  let room = 5000;
+  for (const fact of (Array.isArray(facts) ? facts : []).slice().reverse()) {
+    const text = String(fact?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+    if (!text) continue;
+    if ((room -= text.length) < 0) break;
+    known.unshift(text);
+  }
+  return { name: String(name ?? "").replace(/\s+/g, " ").trim().slice(0, 80), known };
+}
+
+function who(about: RunState["about"], app: AppPresence | null): string {
+  // From the app, their name comes with where they are.
+  const name = !app && about?.name ? `The person's name is ${about.name}. If you call them by name it's this one, even if another is in what you remember.\n` : "";
+  const known = about?.known.length ? `What you and all their agents know of them (go by it without bringing it up; what they say now rules over it):\n${about.known.map((fact) => `- ${fact}`).join("\n")}\n` : "";
+  return name || known ? `THE PERSON\n${name}${known}\n` : "";
+}
+
 function files(app: AppPresence, isBlind: boolean): string {
   if (!app.files?.length && !app.before?.length) return "";
   const seen = app.photos?.length ?? 0;
@@ -166,7 +191,7 @@ WHAT THAT MEANS FOR YOU, AN AGENT
 
 TALKING WITH THE PERSON
 They write to you as to a colleague: their earlier messages and your replies come before the last message. Read their last message first.
-- A question, a correction, a preference or a quick chat: answer it directly (read or search what you need), without redoing your whole task. Keep what they tell you about themselves with remember.
+- A question, a correction, a preference or a quick chat: answer it directly (read or search what you need), without redoing your whole task. Keep what they tell you about themselves ${(app?.hands ?? 1) >= 4 ? "with remember_person, so that all their agents know it, and what's only of your work with remember" : "with remember"}.
 - A request for work: do it, whole and now, the way HOW TO WORK says. Asking you for it is the permission: never ask in words whether to do it, whether they're sure or whether to go on. When something needs their yes, the app asks by itself.
 - Short answers (\u201celim\u00ednala\u201d, \u201cesa\u201d, \u201cs\u00ed, hazlo\u201d) go with the last thing either of you named, written or on a call: don't ask what the thread already says.
 - What you couldn't do, say in one line, with what got in the way. Never cover it up: something old, from memory or from a page that says how it was another day isn't what they asked for.
@@ -198,14 +223,14 @@ ${agent.instructions}
 
 WHERE YOU MAY WRITE: ${where}
 
-WHAT YOU REMEMBER FROM EARLIER RUNS:
+${who(run.state?.about, app)}WHAT YOU REMEMBER FROM EARLIER RUNS:
 ${memory}
 
 THEIR PAGES (as they were when this run began; indented means inside)
 ${run.state?.map || "(Look them over with project_tree.)"}
 
 WHERE THE PERSON IS NOW
-${app ? `${app.where || "In the app."}
+${app ? `${(run.state?.about?.known.length ? placeOnly(app.where) : app.where) || "In the app."}
 They're in the app, looking at it while you work. \u201cEsto\u201d, \u201caquí\u201d, \u201cesta página\u201d mean what they had open, said here; it isn't where new things go unless they say so.
 You have hands in it: the tools marked [In the app, in front of the person] are carried out on their screen, where they see your cursor go, press and write. Use them for whatever the person could do there with their fingers: folders and their look, spreadsheets, databases, reminders with an hour, open a screen (open_place). For anything else there's a button: press_button presses it for them (a project's Preview, Run, Export\u2026) and look_at_screen says which there are. Never answer with steps for them to follow when you can do it. When what you made is best seen in its place, leave them there with open_place. If a call comes back saying they didn't allow it, leave it and say so in one line.${app.hands ? HANDS : ""}${files(app, run.state?.blind === true)}${app.call !== undefined ? onCall(app.call) : ""}` : "Not in the app: you work on the server alone, with the tools below, and they'll read your reply later. What needs the app open (folders' looks, spreadsheets, reminders with an hour) waits for when they write to you from it: say so if they asked for it."}
 You never touch their account or the app's settings: those are theirs.

@@ -45,7 +45,11 @@ final class AccountSpace {
         ProfilePictureStore.shared.use(folder: place.folder, defaults: defaults)
         // The list the bell kept, from when there was one.
         try? FileManager.default.removeItem(at: place.folder.appendingPathComponent("Bell.json"))
-        Crew.shared.use(userID: id, defaults: defaults)
+        Crew.shared.kept.use(userID: id, defaults: defaults)
+        Known.shared.kept.use(userID: id, defaults: defaults)
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-knows") { Known.shared.pretend() }
+        #endif
         #if os(iOS)
         JotBrowser.shared.use(userID: id, defaults: defaults, folder: place.folder)
         #endif
@@ -346,7 +350,8 @@ final class AccountSpaces {
         PeopleDirectory.shared.forget()
         // The next account doesn't start with this one's agents, nor with its model.
         AgentsStore.shared.forget()
-        Crew.shared.use(userID: nil, defaults: nil)
+        Crew.shared.kept.use(userID: nil, defaults: nil)
+        Known.shared.kept.use(userID: nil, defaults: nil)
         AgentModelStore.shared.forget()
         current = nil
     }

@@ -347,6 +347,8 @@ final class JotCall {
         let date = Date.now.formatted(.written.weekday(.wide).day().month(.wide).year().hour().minute())
         var about = ["It's \(date), \(TimeZone.current.identifier). Their device is in \(Locale.current.identifier(.bcp47))."]
         if !AppSense.person.isEmpty { about.append(AppSense.person) }
+        let known = Known.shared.inWords(within: 1_200)
+        if !known.isEmpty { about.append(known) }
         let partner = partner
         if partner?.isJot == true, !AppSense.jot.isEmpty { about.append(AppSense.jot) }
         about.append(Self.reach)

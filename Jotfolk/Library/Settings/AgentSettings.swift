@@ -78,6 +78,10 @@ struct AgentSettings: View {
             .jfFeedback(.jfSelect, trigger: store.models?.picked)
 
             SettingsGroup {
+                NavigationLink { KnownSettings() } label: {
+                    SettingsRow(Text("About You"), subtitle: Text("What they know of you, to change or erase."), opens: true)
+                }
+                .buttonStyle(.pressableRow)
                 SettingsToggle(Text("Notices from Your Agents"), subtitle: Text("When they finish or need you, with the app closed."), isOn: $agentNotices)
             }
             if agentNotices { NoticePermissionRow("Your agents can't reach you") }

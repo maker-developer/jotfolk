@@ -503,7 +503,14 @@ final class AgentsStore {
         guard let app = stage?.app, let context = AccountSpaces.shared.current?.container.mainContext else { return words }
         AgentHands.shared.keep(files, for: agent)
         let new = files.map(AgentFile.init), before = AgentHands.shared.files(of: agent).filter { old in !new.contains { $0.id == old.id } }
-        return AgentApp.request(words, device: AppSense.device, place: AppSense.person + cleared(agent) + AppSense.describe(app, PageRepository(context: context)), files: new, before: before, call: call)
+        return AgentApp.request(words, device: AppSense.device, place: place(for: agent, app, context), files: new, before: before, call: call)
+    }
+
+    /// Who they are and where, and then what's known of them, as much as fits.
+    private func place(for agent: UUID, _ app: AppModel, _ context: ModelContext) -> String {
+        let here = String((AppSense.person + cleared(agent) + AppSense.describe(app, PageRepository(context: context))).prefix(1_200))
+        let known = Known.shared.inWords(within: 700)
+        return known.isEmpty ? here : here + " " + known
     }
 
     /// The server still reminds it of what was said before its thread was emptied.
@@ -1025,7 +1032,7 @@ enum AgentText {
         case "rename_page": return String(localized: "Renaming a page…")
         case "add_task": return String(localized: "Adding a to-do…")
         case "complete_task": return String(localized: "Checking off a to-do…")
-        case "remember", "forget": return String(localized: "Taking a note…")
+        case "remember", "forget", Known.tool: return String(localized: "Taking a note…")
         case "web_search": return subject.isEmpty ? String(localized: "Searching the web…") : String(localized: "Searching the web for “\(subject)”…")
         case "code": return String(localized: "Running code…")
         case "project_tree": return String(localized: "Looking over your pages…")
@@ -1096,6 +1103,7 @@ enum AgentText {
         case "rename_page": return String(localized: "Renamed a page to “\(subject)”")
         case "add_task": return String(localized: "Added the to-do “\(subject)”")
         case "complete_task": return String(localized: "Checked off “\(subject)”")
+        case Known.tool: return String(localized: "Noted something about you")
         case "remember": return String(localized: "Remembered: \(subject)")
         case "forget": return String(localized: "Forgot: \(subject)")
         case "web_search": return subject.isEmpty ? String(localized: "Searched the web") : String(localized: "Searched the web for “\(subject)”")

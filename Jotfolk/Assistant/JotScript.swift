@@ -26,7 +26,7 @@ enum JotScript {
         } + AssistantTools.imageDeclarations.filter { $0["name"]?.stringValue == AssistantTools.placeImageTool }
             + AssistantTools.linkDeclarations.filter { $0["name"]?.stringValue == AssistantTools.saveLinkTool }
             + BrowserTools.declarations + [WebCardTools.declaration, JotHelpers.declaration]
-        let own = ["update_agent", "stop_agent", "delete_agent", "open_place", "make_smart_folder", "remove_smart_folder", "publish_page", "read_comments", "add_comment", "look_at_screen", "press_button", JotAppTools.findPlaces, JotAppTools.whereTheyAre]
+        let own = ["update_agent", "stop_agent", "delete_agent", "open_place", "make_smart_folder", "remove_smart_folder", "publish_page", "read_comments", "add_comment", "look_at_screen", "press_button", JotAppTools.findPlaces, JotAppTools.whereTheyAre, Known.tool]
         let all = (AssistantTools.declarations.arrayValue ?? []).filter { wanted.contains($0["name"]?.stringValue ?? "") } + JotAppTools.declarations.filter { own.contains($0["name"]?.stringValue ?? "") } + others
         guard let data = try? JSONValue.array(all).data() else { return }
         try? data.write(to: URL.documentsDirectory.appendingPathComponent("appTools.json"))
@@ -62,6 +62,7 @@ enum JotScript {
         case "errand": "Pídele a Casa la lista de la compra y ponla en Ideas, y que Notas vaya mirando lo de la mudanza"
         case "talk": "Mira Ideas y Mi semana y dime qué falta"
         case "news": "¿Qué tiempo hará mañana en Lisboa?"
+        case "known": "Me llamo Vera, trabajo de noche y no me pongas nada antes de las once. ¿Qué tengo mañana?"
         default: "Quiero lanzar una marca de ropa en marzo"
         }
     }
@@ -258,6 +259,11 @@ enum JotScript {
             [["text": "Ahora leo Mi semana."], call("read_page", ["page": "Mi semana"])],
             [["text": " "]],
             [["text": "En **Mi semana** falta poner hora a la abuela, y en **Ideas**, elegir una."]],
+        ]
+        // Something that lasts is noted down with the rest; the second time it's told what it knows.
+        case "known": [
+            [call("remember_person", ["add": ["Trabaja de noche: nada antes de las once", "Su contraseña es girasol"]]), call("list_tasks", [:])],
+            [["text": "Mañana tienes la **lavandería**. La pongo a las doce si quieres hora."]],
         ]
         // The real web, looked up from here.
         case "news": [

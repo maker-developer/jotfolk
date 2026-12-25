@@ -1172,7 +1172,7 @@ private struct TrailRow: View {
         case "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text": return .pencil
         case "create_page": return .filePlus
         case "append_to_page", "replace_page_content", "rename_page": return .pencil
-        case "remember", "forget": return .bookmark
+        case "remember", "forget", Known.tool: return .bookmark
         case "web_search": return .globe
         case "code": return .code
         default: return .sparkle

@@ -13,7 +13,7 @@ enum JotAppTools {
     static let whereTheyAre = "where_they_are"
     static let names: Set<String> = [
         open, "make_smart_folder", "remove_smart_folder", "publish_page", "read_comments", "add_comment",
-        "update_agent", "stop_agent", "delete_agent", "look_at_screen", "press_button", findPlaces, whereTheyAre,
+        "update_agent", "stop_agent", "delete_agent", "look_at_screen", "press_button", findPlaces, whereTheyAre, Known.tool,
     ]
     /// The ones that only look.
     static let readers: Set<String> = [open, "read_comments", "look_at_screen", findPlaces, whereTheyAre]
@@ -76,6 +76,7 @@ enum JotAppTools {
         ], required: ["agent"]),
         tool("stop_agent", "Stops what one of the person's agents is doing now.", ["agent": words("Its id or name.")], required: ["agent"]),
         tool("delete_agent", "Deletes one of the person's agents with its thread, for good. What it wrote stays. The app asks the person to confirm.", ["agent": words("Its id or name.")], required: ["agent"]),
+        Known.declaration,
     ]
 
     /// Only so that a call can say why it can't be done.
@@ -150,6 +151,7 @@ enum JotAppTools {
                 return ["places": .array(found.map { $0.json(distance: $0.meters.map(Whereabouts.distance)) }), "from": .string(near.isEmpty ? "where the person is" : near),
                         "note": "The nearest first, in a straight line. The person sees them on a map in the thread."]
             case whereTheyAre: return .object(try await Whereabouts.shared.area())
+            case Known.tool: return Known.shared.perform(args, by: actor)
             case "publish_page": return try await publish(args, repository)
             case "read_comments", "add_comment": return try await comments(name, args, repository)
             default: return try await agents(name, args)

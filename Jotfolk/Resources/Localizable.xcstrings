@@ -26098,6 +26098,156 @@
           }
         }
       }
+    },
+    "About You": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sobre ti"
+          }
+        }
+      }
+    },
+    "What one knows, they all know": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que sabe uno, lo saben todos"
+          }
+        }
+      }
+    },
+    "Your agents note down here what you tell them of yourself and how you like things. Tap one to change it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus agentes apuntan aquí lo que les cuentas de ti y cómo te gustan las cosas. Toca algo para cambiarlo."
+          }
+        }
+      }
+    },
+    "Only you and your agents see it. Passwords and cards are never kept here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo lo ven tus agentes y tú. Aquí nunca se guardan contraseñas ni tarjetas."
+          }
+        }
+      }
+    },
+    "Write something they should know": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribe algo que deban saber"
+          }
+        }
+      }
+    },
+    "Something they should know": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Algo que deben saber"
+          }
+        }
+      }
+    },
+    "Noted Down by Them": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que lo apunten ellos"
+          }
+        }
+      }
+    },
+    "Off, they only know what you write here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si lo apagas, solo saben lo que escribas aquí."
+          }
+        }
+      }
+    },
+    "Erase All": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Borrar todo"
+          }
+        }
+      }
+    },
+    "Erase what your agents know of you?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Borrar lo que tus agentes saben de ti?"
+          }
+        }
+      }
+    },
+    "It can't be brought back. What each one was told in its thread stays there.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se puede recuperar. Lo que le contaste a cada uno en su chat sigue ahí."
+          }
+        }
+      }
+    },
+    "Forget This": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Olvidar esto"
+          }
+        }
+      }
+    },
+    "What they know of you, to change or erase.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que saben de ti, para cambiarlo o borrarlo."
+          }
+        }
+      }
+    },
+    "Noted something about you": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apuntó algo sobre ti"
+          }
+        }
+      }
+    },
+    "Taking a note": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomando nota"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

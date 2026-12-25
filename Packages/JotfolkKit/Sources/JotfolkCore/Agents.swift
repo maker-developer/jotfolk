@@ -196,8 +196,10 @@ public enum AgentApp {
         public var isSpoken = false
     }
 
-    /// What this app carries out: all that Jot does (LATER in app.ts).
-    static let hands = 3
+    /// What this app carries out: all that Jot does (LATER in app.ts), documents, and what they all know.
+    static let hands = 4
+    /// What comes before what the agents know of the person, always the last thing in where they are.
+    public static let known = "What you and all their agents know of them: "
     /// What's after it is the app's, not the person's: never shown.
     public static let mark = "\u{27E6}app\u{27E7}"
     /// What a request and the app's answer may measure on the server.
@@ -206,7 +208,7 @@ public enum AgentApp {
     /// The person's words with where they are, the files that go with them and those from before, and
     /// what's been said when it's on a call. Words too long to fit with it all lose their end.
     public static func request(_ words: String, device: String, place: String, files: [AgentFile] = [], before: [AgentFile] = [], call: String? = nil) -> String {
-        var said: [String: JSONValue] = ["device": .string(device), "where": .string(String(place.prefix(1200))), "map": true, "hands": .number(Double(hands))]
+        var said: [String: JSONValue] = ["device": .string(device), "where": .string(String(place.prefix(2_000))), "map": true, "hands": .number(Double(hands))]
         if !files.isEmpty {
             said["files"] = .array(files.map { .string($0.line) })
             said["attached"] = .array(files.map(\.json))

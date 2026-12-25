@@ -11,7 +11,7 @@ import { brought, gather, SEARCHES, withinSearches, withoutMarks } from "./searc
 import { appTools } from "./app.ts";
 import { onWeb, placeOf, written } from "./places.ts";
 import { declarations, runTool, type Store } from "./tools.ts";
-import { stoppedAt, instructions, localNow, type Agent, type Run, spokenOn } from "./prompt.ts";
+import { aboutPerson, stoppedAt, instructions, localNow, type Agent, type Run, spokenOn } from "./prompt.ts";
 
 const OWNER = "11111111-1111-4111-8111-111111111111";
 const ROOT = "22222222-2222-4222-8222-222222222222";
@@ -662,6 +662,7 @@ test("an app that does all that Jot does is offered all of it, and an older one 
   const old = names('{"device":"d","where":"x","map":true}');
   assert.ok(!old.includes("use_browser") && !old.includes("read_document") && old.includes("make_folder"));
   // One that only reads can look and go on the web, never change a page; without the web, neither.
+  assert.ok(!all.includes("remember_person") && names('{"device":"d","hands":4}').includes("remember_person"));
   const reads = names('{"device":"d","hands":2}', { can_write: false });
   assert.ok(reads.includes("read_document") && reads.includes("use_browser") && !reads.includes("replace_text") && !reads.includes("delete_agent"));
   assert.ok(!names('{"device":"d","hands":2}', { web: false }).some((name) => ["use_browser", "sign_in", "work_together", "save_link"].includes(name)));
@@ -723,4 +724,22 @@ test("photos go to the model by themselves when they came so, and the work goes 
   assert.equal(three.posts[0].input[0].content, "¿Qué es?");
   assert.match(three.posts[0].instructions, /can't be seen now/);
   assert.equal(three.saves.at(-1).status, "done");
+});
+
+test("what all their agents know of the person is told once, by the app or by the server", () => {
+  const about = aboutPerson(" Vera ", [{ text: "Vieja" }, { text: "Trabaja  de noche" }, { nothing: 1 }]);
+  assert.deepEqual(about, { name: "Vera", known: ["Vieja", "Trabaja de noche"] });
+  assert.deepEqual(aboutPerson(null, "x"), { name: "", known: [] });
+  assert.equal(aboutPerson("", Array.from({ length: 80 }, (_, n) => ({ text: `${n} ${"a".repeat(230)}` }))).known.at(-1)?.slice(0, 2), "79");
+
+  const request = `Hola${APP_MARK}${JSON.stringify({ device: "d", hands: 4, where: "On Projects. What you and all their agents know of them: Trabaja de noche" })}`;
+  const times = (text: string, words: string) => text.split(words).length - 1;
+  // An account the server couldn't look up: what the app said stands.
+  assert.equal(times(instructions(agent(), run({ request }), null), "Trabaja de noche"), 1);
+  const told = instructions(agent(), run({ request, state: { about } }), null);
+  assert.equal(times(told, "Trabaja de noche"), 1);
+  assert.ok(told.includes("- Vieja") && told.includes("On Projects.") && told.includes("remember_person"));
+  // On its schedule nobody else tells it who they are.
+  const alone = instructions(agent(), run({ trigger: "schedule", request: "", state: { about } }), null);
+  assert.ok(alone.includes("The person's name is Vera") && alone.includes("- Trabaja de noche"));
 });

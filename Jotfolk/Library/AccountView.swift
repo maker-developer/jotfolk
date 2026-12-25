@@ -174,7 +174,7 @@ struct AccountView: View {
 /// `-settings general|tasks|sounds|privacy|data|about`: opens that settings screen on top of
 /// Account, for screenshots (with `-tab account`).
 enum DebugSettingsScreen: String, Hashable, Identifiable {
-    case agents, general, tasks, sounds, privacy, data, about, ai, passwords, browser
+    case agents, known, general, tasks, sounds, privacy, data, about, ai, passwords, browser
     var id: String { rawValue }
 
     static var fromArguments: DebugSettingsScreen? {
@@ -192,6 +192,7 @@ enum DebugSettingsScreen: String, Hashable, Identifiable {
         case .data: DataSettings()
         case .about: AboutJotfolk()
         case .agents: AgentSettings()
+        case .known: KnownSettings()
         case .ai: ConnectAIScreen()
         case .passwords: PasswordSettings()
         case .browser: BrowserSettings()

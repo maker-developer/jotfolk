@@ -1630,6 +1630,29 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
+  "description": "Notes down something lasting about the person, for you and every other agent of theirs, in all their threads: who they are, their people, how they like things done, what they're in the middle of. Always when they ask you to remember something of them; and by yourself, along with the rest of the work, when they tell you something of that kind or correct you on how they like things. Not what's passing, nor what their pages already say. Never passwords, codes or cards; nor their health, beliefs or money, nor what's private to others, unless they ask you to. They see it and erase it in Account, Agents.",
+  "name": "remember_person",
+  "parameters": {
+   "properties": {
+    "add": {
+     "description": "One short sentence for each, in their language, that's understood by itself: “Prefiere las reuniones por la mañana”.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "forget": {
+     "description": "Those that no longer hold, by their ids in brackets or their words. To correct one, forget it and add it right in the same call.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "type": "object"
+  }
+ },
+ {
   "description": "Changes one existing block of a page: rewrites its words (a code block's code, whole), changes its type, or checks a to-do. Point at it with the id in brackets from the open page or read_page. Text with several lines becomes that block plus new blocks right after it. Defaults to the open page. The person can undo it from its card.",
   "name": "edit_block",
   "parameters": {

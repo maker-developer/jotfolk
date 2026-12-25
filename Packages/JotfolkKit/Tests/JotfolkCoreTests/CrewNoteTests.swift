@@ -18,20 +18,19 @@ struct CrewNoteTests {
         let agent = UUID()
         var sent = note(at: 1_800_000_000.25)
         sent.cleared[agent.uuidString] = Date(timeIntervalSince1970: 1_799_999_000.123)
-        #expect(CrewNote().newer(in: [try #require(sent.record)]) == sent)
+        #expect(CrewNote(in: [try #require(sent.record)]) == sent)
         #expect(CrewNote(data: sent.data) == sent)
     }
 
     @Test func theNewerOneStays() throws {
         let old = note(at: 100), new = note(at: 200)
-        #expect(new.newer(in: [try #require(old.record)]) == nil)
-        #expect(new.newer(in: [try #require(new.record)]) == nil)
-        #expect(old.newer(in: [try #require(new.record)]) != nil)
+        #expect(new.joined(with: old) == new)
+        #expect(old.joined(with: new) == new)
     }
 
     @Test func leavesTheThreadsRecordAlone() {
         let thread = SyncRecord(kind: .conversation, id: UUID(), data: ["messages": .array([])], modifiedAt: .now)
-        #expect(CrewNote().newer(in: [thread]) == nil)
+        #expect(CrewNote(in: [thread]) == nil)
     }
 
     @Test func forgetsUpToTheLastThingSaid() {
