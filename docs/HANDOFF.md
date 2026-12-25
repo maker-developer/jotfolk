@@ -5,11 +5,11 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-24, evening
 
-- **Built and in git, not on the iPhone yet** (f1c98f9, waiting for a yes: Jotfolk was open there): meetings and the map of Projects
+- **On the iPhone** (f1c98f9): meetings and the map of Projects
   (see “Meetings and the map”).
 - **Next, asked by the owner on 2026-12-24, in this order**: a spending cap per agent, then agents that react by themselves (overdue
   to-do, new row, new note), then one shared memory about the person that they see and can delete. All three need the server.
-- **On the iPhone** (b631876): the way back to the newest line in every thread (`JumpToLatest`; an agent's thread
+- **Before that** (b631876): the way back to the newest line in every thread (`JumpToLatest`; an agent's thread
   no longer pulls down whoever is reading further up), one details screen for every agent (see “Who an agent is”), one way to hang up at
   a time (thrown to a side, the drop takes the bar's with it: `CallButton.isTaken`), and up to the Calendar's full-width top (`CalendarBanner`, the same cut as `ShelfHero`),
   the evened icons and the widgets that turn (see “Home's widgets and the icons”).
