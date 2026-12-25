@@ -5,9 +5,10 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-25
 
-- **Built, tested and waiting to be installed**: the whole app calmed and put on one design system (see “The calm look”). The owner
-  asked for all of it on 2026-12-25; Jotfolk was running on the iPhone, so installing waits for their yes.
-- **On the iPhone** (f1c98f9): meetings and the map of Projects
+- **On the iPhone** (047568f, installed 2026-12-25): the whole app calmed and put on one design system (see “The calm look”). Not
+  looked at yet: the sign-in, the inside of tables, painted widgets, the lesson on Home, Calendar and the map. Some dates in tables
+  and templates still use the system's order.
+- **On it since before** (f1c98f9): meetings and the map of Projects
   (see “Meetings and the map”).
 - **Asked by the owner on 2026-12-24, in this order**: a spending cap per agent (written, not deployed: “The daily limit” in “Who an
   agent is”), then agents that react by themselves (overdue to-do, new row, new note), then one shared memory about the person that
