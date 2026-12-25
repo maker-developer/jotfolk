@@ -146,7 +146,7 @@ public struct AgentRun: Identifiable, Equatable, Sendable {
     public var error: String?
     public var createdAt: Date?
     public var finishedAt: Date?
-    /// A run on its schedule that found nothing new: it stays out of the chat and sends no notice.
+    /// A run on its schedule that found nothing new, or one by itself with nothing to do: it stays out of the chat and sends no notice.
     public var quiet = false
     /// The device the person wrote from with the app open, which carries out what's asked of the app.
     public var device: String?
@@ -154,6 +154,8 @@ public struct AgentRun: Identifiable, Equatable, Sendable {
     public var files: [AgentFile] = []
     /// It was said on a call.
     public var isSpoken = false
+    /// Nobody asked for it just then: something they'd told it to see to has happened.
+    public var news: WatchNews?
     /// Set by the app while it carries out something for it: the server says it waits.
     public var isWithApp = false
 
@@ -173,6 +175,7 @@ public struct AgentRun: Identifiable, Equatable, Sendable {
         self.device = sent.device
         self.files = sent.files
         self.isSpoken = sent.isSpoken
+        self.news = sent.news
         self.status = status
         self.steps = row["steps"]?.intValue ?? 0
         self.inputTokens = row["input_tokens"]?.intValue ?? 0
@@ -181,7 +184,8 @@ public struct AgentRun: Identifiable, Equatable, Sendable {
         self.error = row["error"]?.stringValue
         self.createdAt = row["created_at"]?.stringValue.flatMap(SyncDates.date)
         self.finishedAt = row["finished_at"]?.stringValue.flatMap(SyncDates.date)
-        self.quiet = row["quiet"]?.boolValue ?? false
+        // One that went by itself and found nothing to do says so with a dash.
+        self.quiet = row["quiet"]?.boolValue ?? false || (sent.news != nil && status == .done && self.summary.map(WatchNews.isNothing) ?? false)
     }
 }
 
@@ -194,10 +198,11 @@ public enum AgentApp {
         public var device: String?
         public var files: [AgentFile] = []
         public var isSpoken = false
+        public var news: WatchNews?
     }
 
-    /// What this app carries out: all that Jot does (LATER in app.ts), documents, and what they all know.
-    static let hands = 4
+    /// What this app carries out: all that Jot does (LATER in app.ts), documents, what they all know, and CRAFTS.
+    static let hands = 5
     /// What comes before what the agents know of the person, always the last thing in where they are.
     public static let known = "What you and all their agents know of them: "
     /// What's after it is the app's, not the person's: never shown.
@@ -207,7 +212,8 @@ public enum AgentApp {
 
     /// The person's words with where they are, the files that go with them and those from before, and
     /// what's been said when it's on a call. Words too long to fit with it all lose their end.
-    public static func request(_ words: String, device: String, place: String, files: [AgentFile] = [], before: [AgentFile] = [], call: String? = nil) -> String {
+    /// - Parameter news: why it goes, when nobody has asked for it just then.
+    public static func request(_ words: String, device: String, place: String, news: WatchNews? = nil, files: [AgentFile] = [], before: [AgentFile] = [], call: String? = nil) -> String {
         var said: [String: JSONValue] = ["device": .string(device), "where": .string(String(place.prefix(2_000))), "map": true, "hands": .number(Double(hands))]
         if !files.isEmpty {
             said["files"] = .array(files.map { .string($0.line) })
@@ -218,6 +224,14 @@ public enum AgentApp {
         }
         if !before.isEmpty { said["before"] = .array(before.map { .string($0.line) }) }
         if let call { said["call"] = .string(String(call.suffix(1500))) }
+        if let news = news?.json { said["because"] = news }
+        return joined(words, said)
+    }
+
+    /// The same when the app isn't there to carry anything out: only why.
+    public static func request(_ words: String, news: WatchNews) -> String { news.json.map { joined(words, ["because": $0]) } ?? words }
+
+    private static func joined(_ words: String, _ said: [String: JSONValue]) -> String {
         guard let data = try? JSONValue.object(said).data() else { return words }
         let tail = "\n" + mark + String(decoding: data, as: UTF8.self)
         return String(words.prefix(max(requestLimit - tail.unicodeScalars.count - 8, 0))) + tail
@@ -226,8 +240,10 @@ public enum AgentApp {
     public static func split(_ request: String) -> Sent {
         guard let at = request.range(of: mark, options: .backwards) else { return Sent(words: request) }
         let said = try? JSONValue(data: Data(request[at.upperBound...].utf8))
-        return Sent(words: request[..<at.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines), device: said?["device"]?.stringValue,
-                    files: (said?["attached"]?.arrayValue ?? []).compactMap(AgentFile.init(json:)), isSpoken: said?["call"] != nil)
+        let news = WatchNews(json: said?["because"])
+        // What it's told when nobody has asked for anything isn't the person's.
+        return Sent(words: news == nil ? request[..<at.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines) : "", device: said?["device"]?.stringValue,
+                    files: (said?["attached"]?.arrayValue ?? []).compactMap(AgentFile.init(json:)), isSpoken: said?["call"] != nil, news: news)
     }
 
     /// What came of a call, as the server takes it.

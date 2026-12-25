@@ -4,7 +4,7 @@ import Foundation
 /// needs their thumb, an event put in their calendar. It travels inside what a call answers, so the
 /// thread shows it wherever it's opened, and it isn't told back to the model.
 public struct Handout: Codable, Hashable, Identifiable, Sendable {
-    public enum Kind: String, Codable, Sendable { case file, picture, mail, message, whatsapp, call, event }
+    public enum Kind: String, Codable, Sendable { case file, picture, mail, message, whatsapp, call, event, watch }
 
     public var id: UUID
     public var kind: Kind
@@ -22,7 +22,7 @@ public struct Handout: Codable, Hashable, Identifiable, Sendable {
     /// Who it goes to: addresses or numbers.
     public var to: [String]?
     /// An event in the phone's calendar, by the name it has there, and when it is; with no end it lasts
-    /// all of its day.
+    /// all of its day. For something an agent sees to by itself, which.
     public var event: String?
     public var at: Date?
     public var until: Date?
@@ -105,7 +105,7 @@ public struct Handout: Codable, Hashable, Identifiable, Sendable {
             return URL(string: "https://wa.me/" + number + (text.map { "?text=" + escaped($0) } ?? ""))
         case .call:
             return who.first.flatMap(Self.number).flatMap { URL(string: "tel:" + $0) }
-        case .file, .picture, .event:
+        case .file, .picture, .event, .watch:
             return nil
         }
     }

@@ -77,6 +77,10 @@ final class AssistantModel {
         var plan: JotPlan?
         /// For a review: the suggestions the person accepted.
         var reviewAccepted: [Int]?
+        /// Nobody wrote it: something they'd told Jot to see to has happened, and `text` is what it does then.
+        var news: WatchNews?
+        /// The person's own words, whenever they said them.
+        var said: String { news?.said ?? text }
         /// PDFs and photos the person attached to this message.
         var attachments: [Attachment] = []
         /// The project the person asked it from.
@@ -475,7 +479,8 @@ final class AssistantModel {
     /// - Parameters:
     ///   - room: the project it's asked from, when it's asked there.
     ///   - said: it's asked on a call: what had been said there just before.
-    func send(_ text: String, attaching attached: [JotDocument] = [], from room: JotRoom? = nil, openPageID: UUID?, aside: String? = nil, onCall said: String? = nil, context: ModelContext) {
+    ///   - news: nobody says it: it's what it was told to do each time this happens.
+    func send(_ text: String, attaching attached: [JotDocument] = [], from room: JotRoom? = nil, openPageID: UUID?, aside: String? = nil, onCall said: String? = nil, news: WatchNews? = nil, context: ModelContext) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty || !attached.isEmpty, !isThinking else { return }
         // Writing to Jot ends a practice round where it is.
@@ -501,12 +506,13 @@ final class AssistantModel {
             return
         }
         questionNotes = ([note] + meanwhile + [aside, said.map(Self.spoken(after:))]).compactMap { $0 }.filter { !$0.isEmpty }
-        before = said.flatMap { $0.isEmpty ? nil : JotBefore(call: $0) } ?? lastSaid
+        before = news != nil ? JotBefore() : said.flatMap { $0.isEmpty ? nil : JotBefore(call: $0) } ?? lastSaid
         questionPhotos = photos
         timesResumed = 0
         var question = Message(role: .person, text: text)
         question.attachments = shown
         question.room = room
+        question.news = news
         messages.append(question)
         // Saved at once, so the question is kept even if the app closes mid-answer.
         hasUnsavedChanges = true
@@ -538,7 +544,7 @@ final class AssistantModel {
     private var lastSaid: JotBefore {
         guard let last = messages.last, let date = last.finishedAt ?? last.startedAt, date.timeIntervalSinceNow > -1_800 else { return JotBefore() }
         if let call = last.call { return JotBefore(call: call.told) }
-        return JotBefore(words: messages.last { $0.role == .person && !$0.text.isEmpty }?.text ?? "", answer: last.role == .jot ? last.text : "")
+        return JotBefore(words: messages.last { $0.role == .person && !$0.text.isEmpty && $0.news == nil }?.text ?? "", answer: last.role == .jot ? last.text : "")
     }
 
     /// What has happened in the thread since they last asked for something, and Jot hasn't been told yet:
@@ -673,7 +679,7 @@ final class AssistantModel {
     /// so going back loses nothing.
     var revisableQuestionID: UUID? {
         guard !isThinking, practiceIndex == nil,
-              let index = messages.lastIndex(where: { $0.role == .person && !$0.isAnswer }),
+              let index = messages.lastIndex(where: { $0.role == .person && !$0.isAnswer }), messages[index].news == nil,
               questionPosition(of: messages[index]) != nil else { return nil }
         let after = messages[(index + 1)...]
         let kept = after.flatMap(\.changes).filter { !undone.contains($0.id) }
@@ -831,6 +837,7 @@ final class AssistantModel {
             // Another conversation took over while this one was being stopped: leave it be.
             guard answerID == id else { return }
             isThinking = false
+            if pending == nil { dropIfNothing() }
             // What the pages said isn't kept with the thread, which goes up to the account.
             if pending == nil { history = ConversationBrief.forgetViews(history, of: BrowserTools.names, keeping: 0) }
             hasUnsavedChanges = true
@@ -847,6 +854,18 @@ final class AssistantModel {
             // A question of its own comes first, and after an error nothing goes by itself.
             if pending == nil, messages.last?.isError != true { sendQueued(context: context) }
         }
+    }
+
+    /// It went by itself, not because they said something.
+    private var isByItself: Bool { messages.last { $0.role == .person && !$0.isAnswer }?.news != nil }
+
+    /// It went by itself and there was nothing to do: the thread stays as it was.
+    private func dropIfNothing() {
+        guard let reply = messages.last, reply.role == .jot, !reply.isError, !reply.wasStopped, reply.changes.isEmpty, reply.given.isEmpty, reply.images.isEmpty,
+              WatchNews.isNothing(reply.text), let question = messages.dropLast().last, question.news != nil else { return }
+        messages.removeLast(2)
+        history = Array(history.prefix(begins))
+        stage?.forget(AgentStage.jot)
     }
 
     /// What it needs, in its own words when it's a question.
@@ -1061,7 +1080,7 @@ final class AssistantModel {
     func undo(_ change: AssistantChange, context: ModelContext) -> Set<UUID> {
         guard !undone.contains(change.id) else { return [] }
         let removed = AssistantTools(repository: PageRepository(context: context), edits: editSession).undo(change)
-        try? context.save()
+        Watches.shared.hushed { try? context.save() }
         undone.insert(change.id)
         // Tell the model, so it doesn't speak of the page as if it were still there. While a
         // turn waits for its results, the note goes with them.
@@ -1088,7 +1107,7 @@ final class AssistantModel {
             undone.insert(change.id)
             said.append(JotCraft.said(change))
         }
-        try? context.save()
+        Watches.shared.hushed { try? context.save() }
         if !gone.isEmpty { trashedPages = gone }
         hasUnsavedChanges = true
         return said
@@ -1138,7 +1157,7 @@ final class AssistantModel {
         var words = AnswerWords()
         let stage = stage
         stage?.base = room?.id
-        stage?.begin(AgentStage.jot, name: Crew.shared.jotName, look: Crew.shared.jotLook, line: String(localized: "Thinking"))
+        stage?.begin(AgentStage.jot, name: Crew.shared.jotName, look: Crew.shared.jotLook, line: String(localized: "Thinking"), follows: !isByItself)
 
         // The person asked to be taken somewhere: that's where they stay.
         var hasTaken = false
@@ -1207,7 +1226,7 @@ final class AssistantModel {
         /// The person's words that this work answers: the job's, not the last thing they said.
         func request() -> String {
             let until = activePlan.flatMap { job in messages.firstIndex { $0.id == job.messageID } } ?? messages.endIndex
-            return messages[..<until].last { $0.role == .person && !$0.isAnswer && !$0.text.isEmpty }?.text ?? ""
+            return messages[..<until].last { $0.role == .person && !$0.isAnswer && !$0.text.isEmpty }?.said ?? ""
         }
         func jobIsSpent() -> Bool { activePlan?.plan.isSpent ?? false }
         func makeTools() -> AssistantTools {
@@ -1216,8 +1235,9 @@ final class AssistantModel {
             tools.isInRoom = room != nil
             tools.ownPages = Set(messages.flatMap { $0.changes.filter { !undone.contains($0.id) }.flatMap(\.createdPageIDs) })
             tools.ownTasks = Set(messages.flatMap { $0.changes }.filter { !undone.contains($0.id) }.flatMap(\.createdBlockIDs))
+            tools.given = Set(messages.last { $0.role == .person && !$0.isAnswer }?.news?.ids ?? [])
             let asked = messages.lastIndex { $0.role == .person && !$0.isAnswer && !$0.text.isEmpty }
-            tools.request = asked.map { messages[$0].text } ?? ""
+            tools.request = asked.map { messages[$0].said } ?? ""
             // Asked for in what they said, or in what they've answered since.
             tools.wantsGone = JotRequest.asksToThrowAway(tools.request, after: before) || asked.map { messages[$0...].contains { $0.isAnswer && JotRequest.asksToThrowAway($0.text) } } ?? false
             tools.newPages = Set(workChanges(reply: replyID).flatMap(\.createdPageIDs))
@@ -1258,7 +1278,7 @@ final class AssistantModel {
                 }
             }
             if let change = outcome.change {
-                try? context.save()
+                Watches.shared.hushed { try? context.save() }
                 if change.reminder != nil { ReminderScheduler.shared.reminderWasSet() }
                 if change.kind == .trashedPage { trashedPages = Set([change.pageID] + change.otherPageIDs) }
             }
@@ -1302,6 +1322,7 @@ final class AssistantModel {
             if isWriting, name != "trash_page", let root = tools.projectRootForWrite(name, args) {
                 keepRestorePoint(root, tools: tools)
             }
+            Watches.shared.settle(context)
             var outcome = tools.run(name, args)
             // A write the check finds complete finishes its piece: the app marks the step done,
             // so the model doesn't judge by eye and go back to it.

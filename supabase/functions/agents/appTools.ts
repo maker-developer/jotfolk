@@ -3,28 +3,28 @@
 
 export const APP_TOOLS: { name: string; description: string; parameters: Record<string, unknown> }[] = [
  {
-  "description": "Adds one to-do, optionally with a due day, a reminder time, a repeat and a priority. Without a page it goes to “Tareas”, the person's list, which is right for anything loose: an errand, a call, an appointment. Give a page only when it's about that very thing and holds its to-dos, or when they say so. For something every day or every weekday, make one to-do with repeat, not one per day. A day that has passed is refused unless past is true.",
+  "description": "Adds one to-do. Without a page it goes to “Tareas”, their list: right for anything loose, like an errand, a call or an appointment. Give a page only when it's about that very thing and holds its to-dos, or when they say so. For something every day or weekday, one with repeat, not one per day.",
   "name": "create_task",
   "parameters": {
    "properties": {
     "due": {
-     "description": "Due day, yyyy-MM-dd.",
+     "description": "yyyy-MM-dd.",
      "type": "string"
     },
     "minutes": {
-     "description": "How long it takes, 15 to 1440. Needs a reminder time.",
+     "description": "How long it takes, 15 to 1440. Needs a reminder.",
      "type": "integer"
     },
     "page": {
-     "description": "Only when a page is about this very thing: its id. Omit it otherwise.",
+     "description": "Id of the page about this very thing.",
      "type": "string"
     },
     "past": {
-     "description": "Only when the person wants it on a day that has already passed.",
+     "description": "Only when they want a day that has already passed.",
      "type": "boolean"
     },
     "priority": {
-     "description": "Only when they give it one. It shows as a flag: never write it in the text.",
+     "description": "Only when they give it one; never in the text.",
      "enum": [
       "high",
       "medium",
@@ -33,11 +33,11 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "reminder": {
-     "description": "Reminder time on the due day, HH:mm (24-hour).",
+     "description": "HH:mm on the due day.",
      "type": "string"
     },
     "repeat": {
-     "description": "daily, weekdays (Monday to Friday), weekly or monthly (weekly and monthly keep the due day's weekday or day of the month).",
+     "description": "daily, weekdays, weekly or monthly, from the due day.",
      "type": "string"
     },
     "text": {
@@ -51,16 +51,16 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Makes a database: a table of rows with properties (a project's tasks with status and dates, a reading list, exams). With in_page it is shown inside that page (make the page first with create_page). Give its properties and, if you know them, its rows. It gets exactly the properties you list, in that order. The rows' titles are its first column, called “Name” (“Nombre” in Spanish): never list that one.",
+  "description": "Makes a database: rows with properties (a project's tasks with status and dates, a reading list, exams), on a page of its own or inside one. It gets exactly the properties you list, in that order. The rows' titles are its first column, called “Name” (“Nombre” in Spanish): never list that one.",
   "name": "create_database",
   "parameters": {
    "properties": {
     "in_page": {
-     "description": "Page id to show it in, at the end. Omit for a page of its own.",
+     "description": "Page id to show it in, at the end.",
      "type": "string"
     },
     "parent": {
-     "description": "Without in_page: the page to put it under.",
+     "description": "Or the page to put it under.",
      "type": "string"
     },
     "properties": {
@@ -70,7 +70,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
         "type": "string"
        },
        "options": {
-        "description": "For select, multi_select and status (status: to do, in progress, done, in that order).",
+        "description": "For select, multi_select and status (to do, in progress, done, in that order).",
         "items": {
          "type": "string"
         },
@@ -103,11 +103,19 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "description": "At most 100 rows.",
      "items": {
       "properties": {
+       "draw": {
+        "description": "Or what to draw for it.",
+        "type": "string"
+       },
+       "image": {
+        "description": "Its cover, seen in a gallery: an image_id.",
+        "type": "string"
+       },
        "title": {
         "type": "string"
        },
        "values": {
-        "description": "Property name → value: text; a number; a day yyyy-MM-dd or a range yyyy-MM-dd/yyyy-MM-dd; true or false; an option's name (select, status) or a list of names (multi_select); for person, names of the people listed in that property (you can't add others: people are added from who the page is shared with).",
+        "description": "Property name → value: text; a number; true or false; a day yyyy-MM-dd or a range yyyy-MM-dd/yyyy-MM-dd; an option's name, or a list of them for multi_select; for person, only names listed in that property.",
         "type": "object"
        }
       },
@@ -129,7 +137,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Adds rows to a database, with their values by property name. Read it first (read_page) to see its properties and options.",
+  "description": "Adds rows to a database. Read it first (read_page) to see its properties and options.",
   "name": "add_rows",
   "parameters": {
    "properties": {
@@ -138,14 +146,19 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "rows": {
-     "description": "At most 100 rows.",
+     "description": "As in create_database, 100 at most.",
      "items": {
       "properties": {
+       "draw": {
+        "type": "string"
+       },
+       "image": {
+        "type": "string"
+       },
        "title": {
         "type": "string"
        },
        "values": {
-        "description": "Property name → value: text; a number; a day yyyy-MM-dd or a range yyyy-MM-dd/yyyy-MM-dd; true or false; an option's name (select, status) or a list of names (multi_select); for person, names of the people listed in that property (you can't add others: people are added from who the page is shared with).",
         "type": "object"
        }
       },
@@ -164,7 +177,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Changes rows of a database: their title or values by property name. Only the values given change; null clears one.",
+  "description": "Changes rows of a database. Only the values given change; null clears one.",
   "name": "update_rows",
   "parameters": {
    "properties": {
@@ -183,7 +196,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
         "type": "string"
        },
        "values": {
-        "description": "Property name → value: text; a number; a day yyyy-MM-dd or a range yyyy-MM-dd/yyyy-MM-dd; true or false; an option's name (select, status) or a list of names (multi_select); for person, names of the people listed in that property (you can't add others: people are added from who the page is shared with).",
+        "description": "As in create_database.",
         "type": "object"
        }
       },
@@ -474,7 +487,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "icon": {
-     "description": "An emoji or an icon's name: book, brain, briefcase, calendar, file-text, flag, globe, graduation-cap, heart, leaf, list-todo, star, target…",
+     "description": "An emoji or an icon's name, as in make_folder.",
      "type": "string"
     },
     "page": {
@@ -513,7 +526,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Puts a page right before or after another one, in that one's folder. To put it at the end of a folder use move_page.",
+  "description": "Puts a page right before or after another one, in that one's folder. For the end of a folder, move_page.",
   "name": "place_page",
   "parameters": {
    "properties": {
@@ -717,7 +730,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Makes a document on paper, like Word's (it's saved as .docx or PDF from its menu): letters, reports, essays, résumés, contracts, minutes. For notes and study pages use create_page.",
+  "description": "Makes a document on paper, like Word's: letters, reports, essays, résumés, contracts, minutes. For notes and study pages, create_page.",
   "name": "make_document",
   "parameters": {
    "properties": {
@@ -726,11 +739,11 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "content": {
-     "description": "The whole text in Markdown: #, ## and ### headings, lists, - [ ] boxes, > quotes, tables, **bold**. A line that is only [toc] lists the headings, [page] starts a new page, --- draws a rule. {center}, {right} or {caption} at the start of a line place it.",
+     "description": "The whole text in Markdown: #, ## and ### headings, lists, - [ ] boxes, > quotes, tables, **bold**. A line that is only [toc] lists the headings, [page] starts a new page, --- draws a rule. {center}, {right} or {caption} at the start of a line place it. A picture on a line of its own: ![what it shows](its image_id), or ![what it shows](draw: what to draw, in full).",
      "type": "string"
     },
     "cover": {
-     "description": "The first page goes without header, footer and number.",
+     "description": "The first page goes without header, footer nor number.",
      "type": "boolean"
     },
     "font": {
@@ -809,20 +822,17 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Changes how a document's paper is set up (only what you give), or lays an ordinary page on paper, as a document. Its words are changed with edit_block, insert_blocks and the rest, as any page's.",
+  "description": "Changes how a document's paper is set up, with make_document's fields, or lays an ordinary page on paper. Its words are changed as any page's.",
   "name": "set_paper",
   "parameters": {
    "properties": {
     "accent": {
-     "description": "The headings' color, like #2F5FB3.",
      "type": "string"
     },
     "cover": {
-     "description": "The first page goes without header, footer and number.",
      "type": "boolean"
     },
     "font": {
-     "description": "Only when they ask for one, like Arial or Georgia.",
      "type": "string"
     },
     "font_size": {
@@ -838,11 +848,9 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "boolean"
     },
     "line_spacing": {
-     "description": "1, 1.15, 1.5 or 2.",
      "type": "number"
     },
     "look": {
-     "description": "modern (work, default), classic (serif, formal letters), editorial (magazine), academic (Times 12, double spaced, APA), plain.",
      "enum": [
       "modern",
       "classic",
@@ -868,7 +876,6 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "boolean"
     },
     "size": {
-     "description": "Omit for the usual one here.",
      "enum": [
       "a4",
       "letter",
@@ -882,7 +889,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Makes a presentation, like PowerPoint's (it's saved as .pptx or PDF from its menu, and shown with Present). Vary the layouts: a title slide, then one idea per slide, few words, the detail in the notes.",
+  "description": "Makes a presentation, like PowerPoint's. Vary the layouts: a title slide, then one idea per slide, few words, the detail in the notes. When they want pictures, give each slide its own in draw, all in this one call.",
   "name": "make_presentation",
   "parameters": {
    "properties": {
@@ -957,11 +964,15 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
         ],
         "type": "object"
        },
+       "draw": {
+        "description": "Or one to draw for here, described in full, in English.",
+        "type": "string"
+       },
        "hidden": {
         "type": "boolean"
        },
        "image": {
-        "description": "The image_id create_image answered with.",
+        "description": "A picture there is: its image_id, doc id or https address.",
         "type": "string"
        },
        "layout": {
@@ -1036,7 +1047,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "array"
     },
     "theme": {
-     "description": "paper (warm, everyday), swiss (white and red, bold), night (dark), ocean (blue, business), chalk (green board, classes), clay (earthy, culture), mint (fresh, health), berry (elegant).",
+     "description": "paper (warm), swiss (white and red, bold), night (dark), ocean (blue, business), chalk (green board, classes), clay (earthy), mint (fresh, health), berry (elegant).",
      "enum": [
       "paper",
       "swiss",
@@ -1073,19 +1084,18 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Changes a presentation: its slides (only the fields you give change), new ones, the order, the theme. read_page numbers its slides. The person can undo it from its card.",
+  "description": "Changes a presentation: its slides (only the fields you give), new ones, their order, the theme. read_page numbers them.",
   "name": "edit_slides",
   "parameters": {
    "properties": {
     "accent": {
-     "description": "A color of theirs over the theme's, like #2F5FB3.",
      "type": "string"
     },
     "footer": {
      "type": "string"
     },
     "order": {
-     "description": "The slides in their new order, by the number they have now.",
+     "description": "All of them, by the number they have now.",
      "items": {
       "type": "integer"
      },
@@ -1096,7 +1106,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "remove": {
-     "description": "Slides to take away, by the number they have now.",
+     "description": "By the number they have now.",
      "items": {
       "type": "integer"
      },
@@ -1106,10 +1116,11 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "boolean"
     },
     "slides": {
+     "description": "With make_presentation's fields.",
      "items": {
       "properties": {
        "after": {
-        "description": "For a new one: the slide it goes after, 0 for the start; omit for the end.",
+        "description": "For a new one: the slide it goes after, 0 for the start.",
         "type": "integer"
        },
        "author": {
@@ -1119,79 +1130,18 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
         "type": "string"
        },
        "chart": {
-        "properties": {
-         "kind": {
-          "enum": [
-           "columns",
-           "bars",
-           "line",
-           "area",
-           "pie",
-           "donut"
-          ],
-          "type": "string"
-         },
-         "labels": {
-          "items": {
-           "type": "string"
-          },
-          "type": "array"
-         },
-         "series": {
-          "items": {
-           "properties": {
-            "name": {
-             "type": "string"
-            },
-            "values": {
-             "items": {
-              "type": "number"
-             },
-             "type": "array"
-            }
-           },
-           "required": [
-            "name",
-            "values"
-           ],
-           "type": "object"
-          },
-          "type": "array"
-         }
-        },
-        "required": [
-         "kind",
-         "labels",
-         "series"
-        ],
         "type": "object"
+       },
+       "draw": {
+        "type": "string"
        },
        "hidden": {
         "type": "boolean"
        },
        "image": {
-        "description": "The image_id create_image answered with.",
         "type": "string"
        },
        "layout": {
-        "description": "title, section and closing: title, subtitle. content: title, text. twoColumns: title, left, right. comparison: title, left_title, left, right_title, right. pictureRight, pictureLeft: title, text, image. pictureFull: title, image. number: number, caption (title, small above). quote: quote, author. table: title, table. chart: title, chart. titleOnly: title.",
-        "enum": [
-         "title",
-         "section",
-         "content",
-         "twoColumns",
-         "comparison",
-         "pictureRight",
-         "pictureLeft",
-         "pictureFull",
-         "number",
-         "quote",
-         "table",
-         "chart",
-         "titleOnly",
-         "closing",
-         "blank"
-        ],
         "type": "string"
        },
        "left": {
@@ -1201,15 +1151,12 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
         "type": "string"
        },
        "notes": {
-        "description": "What to say with it, for whoever presents.",
         "type": "string"
        },
        "number": {
-        "description": "One big figure, like 82 %.",
         "type": "string"
        },
        "one_by_one": {
-        "description": "Its lines come in one at a time.",
         "type": "boolean"
        },
        "quote": {
@@ -1222,22 +1169,19 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
         "type": "string"
        },
        "slide": {
-        "description": "The number of the slide to change. Omit it for a new one.",
+        "description": "Its number; omit it for a new one.",
         "type": "integer"
        },
        "subtitle": {
         "type": "string"
        },
        "table": {
-        "description": "A Markdown table, small: up to 6 rows and 5 columns.",
         "type": "string"
        },
        "text": {
-        "description": "Markdown: 3 to 6 short lines with \"- \", two spaces to go a level in, **bold**.",
         "type": "string"
        },
        "title": {
-        "description": "What the slide says, in a few words: a conclusion rather than a topic.",
         "type": "string"
        }
       },
@@ -1246,7 +1190,6 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "array"
     },
     "theme": {
-     "description": "paper (warm, everyday), swiss (white and red, bold), night (dark), ocean (blue, business), chalk (green board, classes), clay (earthy, culture), mint (fresh, health), berry (elegant).",
      "enum": [
       "paper",
       "swiss",
@@ -1275,20 +1218,211 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Takes the person to a place of the app and leaves them there: a page or folder, Projects, the calendar (in the view and day you say), the Trash, a folder that fills itself, or an agent's thread. Use it when they ask to open, show or go to something, or when what you made is best seen in its place. You don't need it to work: your cursor goes to what you read and write by itself.",
+  "description": "Draws a board, laid out by itself: a mind_map (the first item in the middle), a flow, columns of notes (an item with others under it is a column) or free notes, with pictures if they fit. With page, adds to the board there, changes the things whose id it has (read_page gives them) or removes them.",
+  "name": "make_board",
+  "parameters": {
+   "properties": {
+    "items": {
+     "items": {
+      "properties": {
+       "color": {
+        "enum": [
+         "ink",
+         "honey",
+         "coral",
+         "rose",
+         "violet",
+         "sky",
+         "teal",
+         "sage",
+         "paper"
+        ],
+        "type": "string"
+       },
+       "draw": {
+        "description": "Or one to draw for here, described in full, in English.",
+        "type": "string"
+       },
+       "id": {
+        "description": "Any short name, for the others to point at it.",
+        "type": "string"
+       },
+       "image": {
+        "description": "A picture there is: its image_id, doc id or https address.",
+        "type": "string"
+       },
+       "kind": {
+        "enum": [
+         "shape",
+         "note",
+         "text",
+         "section"
+        ],
+        "type": "string"
+       },
+       "page": {
+        "description": "A page id, to show it as a card.",
+        "type": "string"
+       },
+       "shape": {
+        "enum": [
+         "rectangle",
+         "pill",
+         "ellipse",
+         "diamond",
+         "triangle",
+         "star"
+        ],
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       },
+       "to": {
+        "description": "Arrows from it: an id, or “id: what the arrow says”.",
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       "under": {
+        "description": "The id it hangs from.",
+        "type": "string"
+       }
+      },
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "page": {
+     "description": "The board there is, instead of a new one.",
+     "type": "string"
+    },
+    "parent": {
+     "description": "Page id; omit for the top level.",
+     "type": "string"
+    },
+    "remove": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "style": {
+     "enum": [
+      "mind_map",
+      "flow",
+      "columns",
+      "free"
+     ],
+     "type": "string"
+    },
+    "title": {
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
+ {
+  "description": "Joins pages into the first one, in order, each under its name. The others go to the Trash.",
+  "name": "merge_pages",
+  "parameters": {
+   "properties": {
+    "pages": {
+     "description": "Their ids, in order.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "title": {
+     "description": "A new name for it all.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "pages"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Makes a long page into several, one for each of its headings, inside it.",
+  "name": "split_page",
+  "parameters": {
+   "properties": {
+    "level": {
+     "description": "By which headings, 1 to 3.",
+     "type": "integer"
+    },
+    "page": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "page"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Changes a word or a phrase in every page at once, titles too, or only inside one. In one page, replace_text.",
+  "name": "replace_everywhere",
+  "parameters": {
+   "properties": {
+    "find": {
+     "type": "string"
+    },
+    "inside": {
+     "description": "A folder's or page's id.",
+     "type": "string"
+    },
+    "partly": {
+     "description": "Also inside longer words.",
+     "type": "boolean"
+    },
+    "replace": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "find",
+    "replace"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "What they did between two days (the last seven, without them): to-dos done and left, pages made and changed, rows added. For a review of the day, the week or the month.",
+  "name": "look_back",
+  "parameters": {
+   "properties": {
+    "from": {
+     "description": "yyyy-MM-dd",
+     "type": "string"
+    },
+    "to": {
+     "type": "string"
+    }
+   },
+   "type": "object"
+  }
+ },
+ {
+  "description": "Takes the person to a place of the app and leaves them there: when they ask to open, show or go to something, or when what you made is best seen in its place. You don't need it to work: your cursor goes by itself to what you read and write.",
   "name": "open_place",
   "parameters": {
    "properties": {
     "day": {
-     "description": "For the calendar: yyyy-MM-dd.",
+     "description": "For the calendar, yyyy-MM-dd.",
      "type": "string"
     },
     "page": {
-     "description": "The id of the page or folder; for smart_folder or agent, its id or name.",
+     "description": "Its id; for smart_folder or agent, its id or name.",
      "type": "string"
     },
     "place": {
-     "description": "",
      "enum": [
       "page",
       "folder",
@@ -1301,7 +1435,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "view": {
-     "description": "For the calendar: how to see it.",
+     "description": "For the calendar.",
      "enum": [
       "agenda",
       "week",
@@ -1322,21 +1456,20 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   "name": "look_at_screen",
   "parameters": {
    "properties": {},
-   "required": [],
    "type": "object"
   }
  },
  {
-  "description": "Presses a button of the app as their finger would, and leaves them looking at what it opens: a project's Preview, Run a code note, Export, New Task, History, Comments, Close… Give the name as it's written on it, or as they say it. Its answer says what's on screen after.",
+  "description": "Presses a button of the app as their finger would, and leaves them looking at what it opens: a project's Preview, Run, Export, New Task, History, Comments, Close… Its answer says what's on screen after.",
   "name": "press_button",
   "parameters": {
    "properties": {
     "button": {
-     "description": "Its name.",
+     "description": "Its name, as it's written or as they say it.",
      "type": "string"
     },
     "page": {
-     "description": "The page or project it's on (id), to open it first when it isn't on screen.",
+     "description": "Id of the page it's on, to open it first.",
      "type": "string"
     }
    },
@@ -1347,20 +1480,20 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Finds real places on the device's map: a shop, a pharmacy, a clinic, a restaurant, an address, how far something is. Around the person, or near a spot you name. It shows them in the thread on a map, with how far each one is and the way there, so don't list them again: say which you'd pick and why. It's free, exact and instant: use it and never a web search for what's near or where something is. It doesn't know prices, stock or opening hours. The first time, iOS asks the person whether the app may know where they are.",
+  "description": "Finds real places on the device's map: a shop, a clinic, a restaurant, an address, how far something is, around the person or near a spot you name. It shows them in the thread on a map, with the way there, so don't list them again: say which you'd pick and why. It's free, exact and instant: never a web search for what's near or where something is. It doesn't know prices, stock or opening hours.",
   "name": "find_places",
   "parameters": {
    "properties": {
     "most": {
-     "description": "How many, 1 to 6; 4 when omitted.",
+     "description": "1 to 6; 4 when omitted.",
      "type": "integer"
     },
     "near": {
-     "description": "A city, postal code or address to look around. Omit it for where the person is.",
+     "description": "A city, postal code or address; omit it for where the person is.",
      "type": "string"
     },
     "what": {
-     "description": "What to look for, as one would type it in a map: “Walmart”, “farmacia 24 horas”, “dentista”.",
+     "description": "As typed in a map: “Walmart”, “farmacia 24 horas”.",
      "type": "string"
     }
    },
@@ -1371,21 +1504,19 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "The city, region, postal code and country the person is in now. Only when what they've asked for depends on it and they haven't said it (the weather, local news, rents, a delivery, taxes); for places near them, find_places is enough by itself. Don't keep it with remember unless they ask.",
+  "description": "The city, region, postal code and country the person is in now. Only when what they've asked for depends on it and they haven't said it (the weather, local news, rents, a delivery, taxes); for places near them, find_places is enough. Don't note it down unless they ask.",
   "name": "where_they_are",
   "parameters": {
    "properties": {},
-   "required": [],
    "type": "object"
   }
  },
  {
-  "description": "Makes a folder in Projects that fills itself with the pages that match: words, what they are, and where to look.",
+  "description": "Makes a folder in Projects that fills itself with the pages that match.",
   "name": "make_smart_folder",
   "parameters": {
    "properties": {
     "color": {
-     "description": "",
      "enum": [
       "sky",
       "sea",
@@ -1405,7 +1536,6 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
     "filters": {
      "description": "tasks: with to-dos left; late: with overdue ones; week: edited this week.",
      "items": {
-      "description": "",
       "enum": [
        "tasks",
        "late",
@@ -1497,7 +1627,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Leaves a comment on a page, or answers one, in the person's name. On a shared page the others see it; the app asks the person to confirm.",
+  "description": "Leaves a comment on a page, or answers one, in the person's name and voice. The app asks them to confirm.",
   "name": "add_comment",
   "parameters": {
    "properties": {
@@ -1510,7 +1640,6 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "text": {
-     "description": "The comment, in the person's voice.",
      "type": "string"
     }
    },
@@ -1538,7 +1667,6 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "boolean"
     },
     "color": {
-     "description": "",
      "enum": [
       "tangerine",
       "violet",
@@ -1578,7 +1706,6 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "shape": {
-     "description": "",
      "enum": [
       "arrow",
       "drop",
@@ -1630,19 +1757,19 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Notes down something lasting about the person, for you and every other agent of theirs, in all their threads: who they are, their people, how they like things done, what they're in the middle of. Always when they ask you to remember something of them; and by yourself, along with the rest of the work, when they tell you something of that kind or correct you on how they like things. Not what's passing, nor what their pages already say. Never passwords, codes or cards; nor their health, beliefs or money, nor what's private to others, unless they ask you to. They see it and erase it in Account, Agents.",
+  "description": "Notes down something lasting about the person, for you and all their agents: who they are, their people, how they like things done, what they're in the middle of. Always when they ask you to remember something of them; and by yourself, along with the work, when they tell you something of that kind or correct you on how they like things. Not what's passing, nor what their pages say. Never passwords, codes or cards; nor their health, beliefs or money, nor what's private to others, unless they ask. They see and erase it in Account, Agents.",
   "name": "remember_person",
   "parameters": {
    "properties": {
     "add": {
-     "description": "One short sentence for each, in their language, that's understood by itself: “Prefiere las reuniones por la mañana”.",
+     "description": "One short sentence each, in their language, understood by itself: “Prefiere las reuniones por la mañana”.",
      "items": {
       "type": "string"
      },
      "type": "array"
     },
     "forget": {
-     "description": "Those that no longer hold, by their ids in brackets or their words. To correct one, forget it and add it right in the same call.",
+     "description": "Those that no longer hold, by id or words. To correct one, forget it and add it right in the same call.",
      "items": {
       "type": "string"
      },
@@ -1653,20 +1780,393 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Changes one existing block of a page: rewrites its words (a code block's code, whole), changes its type, or checks a to-do. Point at it with the id in brackets from the open page or read_page. Text with several lines becomes that block plus new blocks right after it. Defaults to the open page. The person can undo it from its card.",
+  "description": "Leaves a page in the thread as a file, for them to open, send or save. A folder or a project goes whole, in a zip.",
+  "name": "export_page",
+  "parameters": {
+   "properties": {
+    "as": {
+     "description": "Omit it for the page's own kind.",
+     "enum": [
+      "pdf",
+      "word",
+      "powerpoint",
+      "excel",
+      "csv",
+      "markdown"
+     ],
+     "type": "string"
+    },
+    "page": {
+     "description": "Its id; omit it for the open one.",
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Makes a page of a file they've sent here, as it is: Word, PowerPoint, Excel, CSV, PDF or text.",
+  "name": "import_file",
+  "parameters": {
+   "properties": {
+    "as_database": {
+     "description": "A table's rows as a database.",
+     "type": "boolean"
+    },
+    "file": {
+     "description": "Its name.",
+     "type": "string"
+    },
+    "inside": {
+     "description": "The page or folder it goes in (id).",
+     "type": "string"
+    },
+    "title": {
+     "description": "Another title for the page.",
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Exact answers from their databases and spreadsheets, each a table by its name. sql to ask them; or js to compute: data(\"Name\") gives its rows, show(x) gives x back. For any sum, average, count, date or statistic you'd do in your head. With neither, it lists the tables and their columns.",
+  "name": "work_out",
+  "parameters": {
+   "properties": {
+    "js": {
+     "description": "JavaScript.",
+     "type": "string"
+    },
+    "sql": {
+     "description": "One SELECT.",
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Draws numbers exactly, as a picture whose id goes in any image. Slides and spreadsheets have their own charts.",
+  "name": "draw_chart",
+  "parameters": {
+   "properties": {
+    "kind": {
+     "enum": [
+      "columns",
+      "bars",
+      "line",
+      "area",
+      "pie",
+      "donut"
+     ],
+     "type": "string"
+    },
+    "labels": {
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "series": {
+     "description": "One value for each label.",
+     "items": {
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "values": {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       }
+      },
+      "required": [
+       "values"
+      ],
+      "type": "object"
+     },
+     "type": "array"
+    },
+    "title": {
+     "description": "What it says.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "kind",
+    "labels",
+    "series"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "How a page was before: its versions, by number. With back_to, it's as it was again.",
+  "name": "page_versions",
+  "parameters": {
+   "properties": {
+    "back_to": {
+     "type": "integer"
+    },
+    "page": {
+     "description": "Its id.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "page"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Takes back all of the last thing you did in their pages.",
+  "name": "undo_work",
+  "parameters": {
+   "properties": {},
+   "required": [],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Finds what was said in any thread or call of theirs, however long ago.",
+  "name": "recall",
+  "parameters": {
+   "properties": {
+    "words": {
+     "description": "One or two words of it.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "words"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Works on a picture there is and gives another, whose id goes in any image. Never to draw something new.",
+  "name": "edit_picture",
+  "parameters": {
+   "properties": {
+    "do": {
+     "description": "In order. cut_out: without its background; join: with the others, in one.",
+     "items": {
+      "enum": [
+       "black_and_white",
+       "sepia",
+       "improve",
+       "cut_out",
+       "square",
+       "wide",
+       "tall",
+       "round",
+       "turn",
+       "mirror",
+       "caption",
+       "join"
+      ],
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "image": {
+     "description": "Its id.",
+     "type": "string"
+    },
+    "others": {
+     "description": "For join: their ids.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    },
+    "text": {
+     "description": "For caption.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "image",
+    "do"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "A QR code, as a picture whose id goes in any image.",
+  "name": "make_qr",
+  "parameters": {
+   "properties": {
+    "text": {
+     "description": "The link or the words in it.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "text"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "What's in their phone's calendar from one day to another, with their to-dos at an hour and the time left free.",
+  "name": "their_calendar",
+  "parameters": {
+   "properties": {
+    "from": {
+     "description": "yyyy-MM-dd.",
+     "type": "string"
+    },
+    "to": {
+     "description": "yyyy-MM-dd.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "from"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Puts an event in their phone's calendar, only when they ask for one: something to do is create_task.",
+  "name": "add_event",
+  "parameters": {
+   "properties": {
+    "alert": {
+     "description": "Minutes before.",
+     "type": "integer"
+    },
+    "from": {
+     "description": "yyyy-MM-dd HH:mm; only the day for one that lasts all of it.",
+     "type": "string"
+    },
+    "notes": {
+     "description": "",
+     "type": "string"
+    },
+    "place": {
+     "description": "",
+     "type": "string"
+    },
+    "repeat": {
+     "enum": [
+      "daily",
+      "weekly",
+      "monthly",
+      "yearly"
+     ],
+     "type": "string"
+    },
+    "title": {
+     "description": "",
+     "type": "string"
+    },
+    "to": {
+     "description": "The same; an hour later when omitted.",
+     "type": "string"
+    }
+   },
+   "required": [
+    "title",
+    "from"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Leaves a mail, a message, a WhatsApp or a call ready, for them to send with a tap: you never send it. Written whole, in their voice.",
+  "name": "prepare_message",
+  "parameters": {
+   "properties": {
+    "by": {
+     "enum": [
+      "mail",
+      "message",
+      "whatsapp",
+      "call"
+     ],
+     "type": "string"
+    },
+    "subject": {
+     "description": "For a mail.",
+     "type": "string"
+    },
+    "text": {
+     "description": "",
+     "type": "string"
+    },
+    "to": {
+     "description": "Addresses, or numbers with their country; a name when that's all there is.",
+     "items": {
+      "type": "string"
+     },
+     "type": "array"
+    }
+   },
+   "required": [
+    "by"
+   ],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Has an agent do something by itself each time something happens, with the app open: a to-do late or ticked; a row new in a table, or answered in its form; a page new in a folder; a page or a row changed. Only when they ask for each time, not for once. With nothing, it lists what there is.",
+  "name": "watch",
+  "parameters": {
+   "properties": {
+    "agent": {
+     "description": "Another's name; omitted, you.",
+     "type": "string"
+    },
+    "do": {
+     "description": "What to do then, whole.",
+     "type": "string"
+    },
+    "place": {
+     "description": "Id of the table, folder or page; to-dos can go without it, for all.",
+     "type": "string"
+    },
+    "stop": {
+     "description": "Id of one they want no more.",
+     "type": "string"
+    },
+    "when": {
+     "enum": [
+      "late_task",
+      "done_task",
+      "new_row",
+      "new_page",
+      "change"
+     ],
+     "type": "string"
+    }
+   },
+   "required": [],
+   "type": "object"
+  }
+ },
+ {
+  "description": "Changes one block of a page: its words, its type, or a to-do's check. Several lines become that block and new ones right after it.",
   "name": "edit_block",
   "parameters": {
    "properties": {
     "block": {
-     "description": "The block's id in brackets, like a3f9c.",
+     "description": "Its id in brackets, like a3f9c.",
      "type": "string"
     },
     "checked": {
-     "description": "For a to-do: done or not.",
+     "description": "For a to-do.",
      "type": "boolean"
     },
     "language": {
-     "description": "For a code block: its language.",
+     "description": "For a code block.",
      "type": "string"
     },
     "page": {
@@ -1674,7 +2174,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "text": {
-     "description": "The block's new words, whole (not only the changed part). **bold**, *italic* and ==highlight== become formatting. For a table block: the whole table in Markdown.",
+     "description": "Its new words, whole, not only what changes. **bold**, *italic* and ==highlight== become formatting. A table whole, in Markdown.",
      "type": "string"
     },
     "type": {
@@ -1700,32 +2200,39 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Inserts new blocks right after a given block, or at the top of the page. For the end of a page use add_blocks. Defaults to the open page.",
+  "description": "Puts new blocks in a page, right after one of its blocks or at its top.",
   "name": "insert_blocks",
   "parameters": {
    "properties": {
     "after": {
-     "description": "The id of the block they go after, or \"top\".",
+     "description": "Id of the block they go after, or \"top\".",
      "type": "string"
     },
     "blocks": {
-     "description": "Blocks in order.",
      "items": {
       "properties": {
        "answer": {
-        "description": "For toggle: the text hidden inside (for example the answer to a study question).",
+        "description": "For toggle: what it hides, like an answer.",
+        "type": "string"
+       },
+       "draw": {
+        "description": "Or one to draw for here, described in full, in English.",
         "type": "string"
        },
        "due": {
-        "description": "For todo: due day, yyyy-MM-dd.",
+        "description": "For todo: yyyy-MM-dd.",
+        "type": "string"
+       },
+       "image": {
+        "description": "A picture there is: its image_id, doc id or https address.",
         "type": "string"
        },
        "language": {
-        "description": "For code: swift, python, javascript, json, shell… The text is then the code itself, whole, without ``` fences.",
+        "description": "For code, like swift or json; its text is then the code itself, whole, without fences.",
         "type": "string"
        },
        "text": {
-        "description": "One block's words, without a leading \"- \" or \"## \" (the type says that). **bold**, *italic* and ==highlight== become formatting. For table: the whole table in Markdown, one `| a | b |` line per row, the first row the header, then a `|---|---|` line.",
+        "description": "Its words, without a leading \"- \" or \"## \". **bold**, *italic* and ==highlight== become formatting. A table whole, in Markdown. For image: what it shows.",
         "type": "string"
        },
        "type": {
@@ -1740,14 +2247,14 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
          "quote",
          "callout",
          "table",
-         "code"
+         "code",
+         "image"
         ],
         "type": "string"
        }
       },
       "required": [
-       "type",
-       "text"
+       "type"
       ],
       "type": "object"
      },
@@ -1766,12 +2273,12 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Removes blocks from a page: sentences, list items, headings, to-dos, photos. What is indented under a heading or toggle stays unless you list it too. Defaults to the open page. The person can undo it from its card.",
+  "description": "Removes blocks from a page. What is indented under one stays unless you list it too.",
   "name": "delete_blocks",
   "parameters": {
    "properties": {
     "blocks": {
-     "description": "The ids of the blocks to remove.",
+     "description": "Their ids.",
      "items": {
       "type": "string"
      },
@@ -1789,16 +2296,16 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Moves blocks (keeping their order) to right after another block, or to the top. Use it to reorder or regroup a page. Defaults to the open page.",
+  "description": "Moves blocks of a page, keeping their order, to right after another or to the top.",
   "name": "move_blocks",
   "parameters": {
    "properties": {
     "after": {
-     "description": "The id of the block they go after, or \"top\".",
+     "description": "Id of the block they go after, or \"top\".",
      "type": "string"
     },
     "blocks": {
-     "description": "The ids of the blocks to move.",
+     "description": "Their ids.",
      "items": {
       "type": "string"
      },
@@ -1817,16 +2324,16 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Replaces a word or phrase wherever it appears in a page (ignoring case and accents), keeping the rest of each block and its formatting. An empty replacement deletes the words. Good for fixing a name, a term or a repeated mistake. Defaults to the open page.",
+  "description": "Replaces a word or phrase wherever it appears in a page (ignoring case and accents), keeping the formatting.",
   "name": "replace_text",
   "parameters": {
    "properties": {
     "all": {
-     "description": "Every time it appears (default) or only the first.",
+     "description": "False: only the first.",
      "type": "boolean"
     },
     "find": {
-     "description": "The exact words to find.",
+     "description": "The exact words.",
      "type": "string"
     },
     "page": {
@@ -1834,7 +2341,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "replace": {
-     "description": "The words to put instead; empty to delete them.",
+     "description": "Empty deletes them.",
      "type": "string"
     }
    },
@@ -1851,11 +2358,11 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   "parameters": {
    "properties": {
     "from_line": {
-     "description": "First line to read (1-based).",
+     "description": "From 1.",
      "type": "integer"
     },
     "path": {
-     "description": "The file's path in the project, like Views/ContentView.swift.",
+     "description": "Like Views/ContentView.swift.",
      "type": "string"
     },
     "project": {
@@ -1863,7 +2370,6 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "to_line": {
-     "description": "Last line to read.",
      "type": "integer"
     }
    },
@@ -1874,45 +2380,52 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Writes a file of a code project, whole: creates it (with any folders its path needs) or rewrites it in place. Give the complete file, never a placeholder. A long one (over 150 lines) goes in pieces, in order: the first as usual, each next one with append true, and all but the last with more true. Returns the app's check of the code. The person can undo it from its card.",
+  "description": "Writes a file of a code project, whole: creates it, with the folders its path needs, or rewrites it in place. Never a placeholder. A long one (over 150 lines) goes in pieces, in order: each after the first with append true, and all but the last with more true. A picture file (img/hero.jpg) is made with image or draw instead of content.",
   "name": "write_file",
   "parameters": {
    "properties": {
     "append": {
-     "description": "Adds content at the end of the file instead of replacing it.",
+     "description": "Adds to its end instead of replacing it.",
      "type": "boolean"
     },
     "content": {
-     "description": "The whole file. Markdown files become formatted blocks; code stays as written.",
+     "description": "The whole file.",
+     "type": "string"
+    },
+    "draw": {
+     "description": "Or one to draw for here, described in full, in English.",
+     "type": "string"
+    },
+    "image": {
+     "description": "A picture there is: its image_id, doc id or https address.",
      "type": "string"
     },
     "more": {
-     "description": "There are more pieces of this file to come.",
+     "description": "More pieces of it to come.",
      "type": "boolean"
     },
     "path": {
-     "description": "The file's path, like Sources/Model.swift or README.md.",
+     "description": "Like Sources/Model.swift or README.md.",
      "type": "string"
     },
     "project": {
-     "description": "Project page id; omit for this job's project or the open page's. An empty page works: write_file makes it a project.",
+     "description": "Project page id; omit for this job's project or the open page's. An empty page becomes one.",
      "type": "string"
     }
    },
    "required": [
-    "path",
-    "content"
+    "path"
    ],
    "type": "object"
   }
  },
  {
-  "description": "Opens a web page of a code project in a real browser engine on this device, runs its JavaScript for a moment and answers what happened: errors and console messages with their file and line, the page's title, how many elements it has and the start of its visible text. Call it after writing HTML, CSS or JavaScript, and fix what it reports before saying the page works. A .js file given as the path runs inside an empty page.",
+  "description": "Runs a web page of a code project in a real browser engine and answers what happened: errors and console messages with their file and line, its title, how many elements it has and the start of its text. Call it after writing HTML, CSS or JavaScript, and fix what it reports before saying it works. A .js file runs inside an empty page.",
   "name": "check_web",
   "parameters": {
    "properties": {
     "path": {
-     "description": "The page to open, like index.html or games/snake.html; omit for index.html.",
+     "description": "Like games/snake.html; omit for index.html.",
      "type": "string"
     },
     "project": {
@@ -1924,7 +2437,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Reads the text of a PDF, a Word, PowerPoint or Excel file, a photo or an audio transcript: one attached in this chat, or one in a page (shown as [PDF: … doc id] or [image … doc id]). Long documents come in parts: read on with from. To find where a topic is in a long PDF, use find first, then read those pages whole. Read everything a task needs before writing from it.",
+  "description": "Reads the text of a PDF, a Word, PowerPoint or Excel file, a photo or an audio transcript: one attached in this chat, or one in a page (shown there with its doc id). Long ones come in parts: read on with from. In a long PDF, use find for where a topic is, then read those pages whole. Read all a task needs before writing from it.",
   "name": "read_document",
   "parameters": {
    "properties": {
@@ -1933,15 +2446,15 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "find": {
-     "description": "Words to look for: returns the pages that mention them, with excerpts.",
+     "description": "Words to look for: gives the pages with them, with excerpts.",
      "type": "string"
     },
     "from": {
-     "description": "First page to read (1-based). Default 1.",
+     "description": "First page to read, from 1.",
      "type": "integer"
     },
     "to": {
-     "description": "Last page to read. Default: as far as fits.",
+     "description": "Last page; as far as fits when omitted.",
      "type": "integer"
     }
    },
@@ -1953,6 +2466,10 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   "name": "read_blocks",
   "parameters": {
    "properties": {
+    "find": {
+     "description": "Only what's around these words: for one thing in a long page or a meeting.",
+     "type": "string"
+    },
     "page": {
      "description": "The page id (or exact title).",
      "type": "string"
@@ -1987,26 +2504,26 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   "parameters": {
    "properties": {
     "alarm": {
-     "description": "Ring as an alarm instead of a notification. Needs a reminder time.",
+     "description": "Rings as an alarm. Needs a reminder.",
      "type": "boolean"
     },
     "done": {
      "type": "boolean"
     },
     "due": {
-     "description": "New due day, yyyy-MM-dd; an empty string removes it.",
+     "description": "yyyy-MM-dd; empty removes it.",
      "type": "string"
     },
     "minutes": {
-     "description": "How long it takes, 15 to 1440; 0 removes it. Needs a reminder time.",
+     "description": "How long it takes, 15 to 1440; 0 removes it.",
      "type": "integer"
     },
     "page": {
-     "description": "Optional page id, to tell apart to-dos with the same text.",
+     "description": "Page id, to tell apart to-dos with the same text.",
      "type": "string"
     },
     "past": {
-     "description": "Only when the person wants it moved to a day that has already passed.",
+     "description": "Only when they want a day that has already passed.",
      "type": "boolean"
     },
     "priority": {
@@ -2019,11 +2536,11 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "reminder": {
-     "description": "New reminder time, HH:mm; an empty string removes it.",
+     "description": "HH:mm; empty removes it.",
      "type": "string"
     },
     "repeat": {
-     "description": "daily, weekdays, weekly or monthly; an empty string stops it.",
+     "description": "daily, weekdays, weekly or monthly; empty stops it.",
      "type": "string"
     },
     "task": {
@@ -2042,12 +2559,12 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Puts a picture made with create_image in a page, or across its top as the cover. Use it whenever the person wants the picture in a page; never look for a button to do it. The person can undo it from its card.",
+  "description": "Puts a picture in something there is: a page, a document, a slide, a board, or across a page's top as its cover.",
   "name": "place_image",
   "parameters": {
    "properties": {
     "after": {
-     "description": "The id of the block it goes after, or \"top\". Omit for the end of the page.",
+     "description": "Id of the block it goes after, or \"top\"; in a presentation, the slide's number. Omit for the end.",
      "type": "string"
     },
     "as": {
@@ -2058,32 +2575,37 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      ],
      "type": "string"
     },
+    "draw": {
+     "description": "Or one to draw for here, described in full, in English.",
+     "type": "string"
+    },
     "image": {
-     "description": "The image_id create_image answered with.",
+     "description": "A picture there is: its image_id, doc id or https address.",
      "type": "string"
     },
     "page": {
      "description": "Page id; omit for the open page.",
      "type": "string"
+    },
+    "words": {
+     "description": "What it shows.",
+     "type": "string"
     }
    },
-   "required": [
-    "image"
-   ],
    "type": "object"
   }
  },
  {
-  "description": "Saves a web page into the notes as a new page: the link's card on top, then the page's own text as headings, paragraphs, lists, quotes, code and tables, faithfully. Use it when the person wants to keep, clip or save a page or an article; never retype a page with create_page. Afterwards a short summary can go at the top with insert_blocks.",
+  "description": "Saves a web page into the notes as a new page: its card on top, then its own text, faithfully. For when they want to keep or clip a page or an article: never retype one. A short summary can go at the top afterwards, with insert_blocks.",
   "name": "save_link",
   "parameters": {
    "properties": {
     "parent": {
-     "description": "Optional parent page id; omit for a top-level page.",
+     "description": "Page id; omit for the top level.",
      "type": "string"
     },
     "title": {
-     "description": "Optional title for the new page; the page's own title by default.",
+     "description": "Omit for the page's own.",
      "type": "string"
     },
     "url": {
@@ -2098,12 +2620,12 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "A real browser inside the app, in front of the person, for what read_link can't do: pages behind a sign in, forms, searches inside a site, shops, bookings, dashboards. To read a public article use read_link, which is quicker. Each answer brings the page in lines, and what can be used on it with a number in brackets: use that number as ref. Numbers change with the page: use the ones of the last answer. Actions: open (address; new_tab true keeps the page you're on), search (text: looks it up on the web), read (the page again, another part, or only what it says about something), press (ref, or refs for several of the same), write (ref, text, and send true to press Return after), choose (ref, option, for a choice or to check something), scroll (down or up, to load more), back, tabs (yours, with their numbers), go_tab and close_tab (tab), code (ref: the person writes in the app the code they've been sent, and it goes in that field), hand_over (why: the person does a step only they can do, and you go on after), close. Pictures come with a number too: to show the person products, places or any results, call show_results with those numbers.",
+  "description": "A real browser inside the app, in front of the person, for what read_link can't do: pages behind a sign in, forms, searches inside a site, shops, bookings. For a public article, read_link is quicker. Each answer brings the page in lines, with a number in brackets for what can be used on it: that's its ref. Numbers change with the page: use the last answer's. Actions: open (address), search (text, on the web), read (the page again, another part, or only about something), press (ref, or refs), write (ref, text; send presses Return after), choose (ref, option; it checks things too), scroll (to load more), back, tabs (yours, with their numbers), go_tab and close_tab (tab), code (ref: the person writes in the app the code they've been sent, and it goes in that field), hand_over (why: they do a step only they can do, and you go on after), close. Pictures come with a number too, for show_results.",
   "name": "use_browser",
   "parameters": {
    "properties": {
     "about": {
-     "description": "For read: a few words; brings only the lines about it. For long pages.",
+     "description": "For read, in a long page: brings only the lines about this.",
      "type": "string"
     },
     "action": {
@@ -2126,27 +2648,25 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "address": {
-     "description": "For open.",
      "type": "string"
     },
     "new_tab": {
-     "description": "For open: in another tab, to compare.",
+     "description": "For open: keeps the page you're on.",
      "type": "boolean"
     },
     "option": {
-     "description": "For choose: the option as it's written.",
+     "description": "As it's written.",
      "type": "string"
     },
     "part": {
-     "description": "For read: which part of a long page.",
+     "description": "For read, from 1.",
      "type": "integer"
     },
     "ref": {
-     "description": "The number of what's used.",
      "type": "integer"
     },
     "refs": {
-     "description": "For press: several of the same in one go, like every Delete of a list. Much quicker than one by one.",
+     "description": "Several of the same in one go, like every Delete of a list.",
      "items": {
       "type": "integer"
      },
@@ -2156,11 +2676,9 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "boolean"
     },
     "tab": {
-     "description": "For go_tab and close_tab.",
      "type": "integer"
     },
     "text": {
-     "description": "For write and search.",
      "type": "string"
     },
     "up": {
@@ -2168,7 +2686,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "boolean"
     },
     "why": {
-     "description": "For hand_over: what the person has to do, in a few words in their language.",
+     "description": "What they have to do, in a few words in their language.",
      "type": "string"
     }
    },
@@ -2192,7 +2710,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Shows the person what was found as cards in the thread, with their pictures, prices and links: products, places, homes, recipes, articles, videos… Use it instead of a list in words. Pictures and links go by the numbers use_browser gave in this request, or with the link.",
+  "description": "Shows what was found as cards in the thread, with pictures, prices and links: products, places, homes, recipes, articles, videos… Use it instead of a list in words. Pictures and links go by the numbers use_browser gave in this request, or with the link.",
   "name": "show_results",
   "parameters": {
    "properties": {
@@ -2208,7 +2726,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
         "type": "string"
        },
        "card": {
-        "description": "One a helper found, by its id: then nothing else is needed.",
+        "description": "Id of one a helper found: nothing else is needed.",
         "type": "string"
        },
        "detail": {
@@ -2231,11 +2749,11 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
         "type": "array"
        },
        "link": {
-        "description": "Its address, when there's no ref (from search_web or read_link). Its picture is found by itself.",
+        "description": "Its address, when there's no ref. Its picture is found by itself.",
         "type": "string"
        },
        "picture": {
-        "description": "The number of its picture on the page (picture 12).",
+        "description": "The number of its picture.",
         "type": "integer"
        },
        "price": {
@@ -2243,7 +2761,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
         "type": "string"
        },
        "ref": {
-        "description": "The number of its link on the page.",
+        "description": "The number of its link.",
         "type": "integer"
        },
        "title": {
@@ -2264,7 +2782,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "type": "string"
     },
     "title": {
-     "description": "Optional: a few words over them.",
+     "description": "A few words over them, if any.",
      "type": "string"
     }
    },
@@ -2275,7 +2793,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Calls two to four helpers to work with you at the same time, each on a part of the job that needs looking on the web: compare the same thing in several shops, find flights while another finds hotels, read about several subjects. They're for this job only and aren't in the person's agents. Each browses in its own tab without the person's accounts, can't sign in, buy nor ask, and doesn't see this conversation nor the notes: give each everything it needs in its task, and nothing private. You get their reports and what they found, by card ids for show_results; you do the rest. Each costs as much as an answer: not for one thing, nor for what a single page says.",
+  "description": "Calls two to four helpers to work at the same time, for this job only, each on a part that needs looking on the web: the same thing in several shops, flights while another finds hotels, several subjects. Each browses in its own tab without the person's accounts, can't sign in, buy nor ask, and sees neither this conversation nor the notes: give each all it needs in its task, and nothing private. You get their reports, and card ids for show_results. Each costs as much as an answer: not for one thing, nor for what a single page says.",
   "name": "work_together",
   "parameters": {
    "properties": {
@@ -2283,11 +2801,11 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "items": {
       "properties": {
        "name": {
-        "description": "One or two words for what it does, in the person's language: “Vuelos”, “Hoteles”.",
+        "description": "One or two words, in the person's language: “Vuelos”.",
         "type": "string"
        },
        "task": {
-        "description": "The whole task, with every detail it needs and what to bring back, in the person's language.",
+        "description": "The whole of it, with every detail and what to bring back, in the person's language.",
         "type": "string"
        }
       },

@@ -484,7 +484,7 @@ extension AssistantTools {
                 "properties": [
                     "page": pageSchema,
                     "color": ["type": "string", "description": .string(paints.joined(separator: ", "))],
-                    "icon": iconSchema,
+                    "icon": ["type": "string", "description": "An emoji or an icon's name, as in make_folder."],
                     "pattern": ["type": "string", "description": .string(patterns.map(\.rawValue).joined(separator: ", "))],
                 ],
                 "required": ["page"],
@@ -501,7 +501,7 @@ extension AssistantTools {
         ],
         [
             "name": "place_page",
-            "description": "Puts a page right before or after another one, in that one's folder. To put it at the end of a folder use move_page.",
+            "description": "Puts a page right before or after another one, in that one's folder. For the end of a folder, move_page.",
             "parameters": [
                 "type": "object",
                 "properties": [

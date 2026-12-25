@@ -63,6 +63,7 @@ enum JotScript {
         case "send": "Mándame Ideas en PDF y en Word, y prepárame un correo para Ana"
         case "agenda": "¿Qué tengo hoy? Ponme el dentista mañana a las cinco"
         case "shape": "Junta Ideas con Mi semana, cambia abuela por Rosa en todo, y luego deshazlo"
+        case "watch": "Cada vez que haya una página nueva en Reuniones, apúntala en Ideas. Y si se me atrasa algo, pásalo a hoy"
         case "before": "Vuelve a dejar Ideas como estaba antes, y dime cuándo hablamos de la tarta"
         case "queue": "Mira qué tengo en Mi semana y en Ideas y dime por dónde empiezo"
         case "stuck": "¿Qué lleva la tarta de la página de recetas?"
@@ -339,6 +340,18 @@ enum JotScript {
             [call("replace_everywhere", ["find": "abuela", "replace": "Rosa"]), call("merge_pages", ["pages": ["Mi semana", "Ideas"]])],
             [call("look_back", ["from": day(-7)]), call("read_page", ["page": "Mi semana", "find": "Rosa"])],
             [["text": "Hecho: todo está en **Mi semana**."]],
+        ]
+        // With `-watchPlay`, which does what the person would: then it goes by itself, twice, and the
+        // third time there's nothing to do.
+        case "watch": [
+            [call("watch", ["when": "new_page", "place": "Reuniones", "do": "Apúntala en Ideas, con su día."]), call("watch", ["when": "late_task", "do": "Pásala a hoy."])],
+            [call("watch", [:])],
+            [["text": "Desde ahora lo hago yo: apunto en **Ideas** cada reunión nueva y paso a hoy lo que se te atrase."]],
+            [call("add_blocks", ["page": "Ideas", "blocks": [["type": "bulleted", "text": "Reunión con Marta, 26 de diciembre"]]])],
+            [["text": "Apunté la reunión con Marta en **Ideas**."]],
+            [call("update_task", ["task": "Enviar el acta", "due": day(0)])],
+            [["text": "La pasé a hoy."]],
+            [["text": "—"]],
         ]
         case "before": [
             [call("write_page", ["page": "Ideas", "blocks": [["type": "paragraph", "text": "Todo nuevo"]]])],

@@ -149,7 +149,7 @@ export function declarations(agent: Agent): unknown[] {
     }, ["title", "questions"]),
     fn("finish", "Ends the run, once the task is done and checked. The summary is what the person reads first.", {
       summary: { type: "string", description: "What you did, which pages you made or changed (by title), and anything they should look at. A few sentences." },
-      nothing_new: { type: "boolean", description: "True only on a scheduled run that found nothing new since your last reply: the run stays out of your thread and sends no notice." },
+      nothing_new: { type: "boolean", description: "True only when nobody asked for this run (your schedule, or something they left to you) and there's nothing worth telling: it stays out of your thread and sends no notice." },
     }, ["summary"]),
   ];
   if (agent.can_write) {

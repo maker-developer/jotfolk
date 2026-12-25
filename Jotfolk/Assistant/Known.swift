@@ -40,14 +40,14 @@ final class Known {
     static let declaration: JSONValue = [
         "name": .string(tool),
         "description": """
-        Notes down something lasting about the person, for you and every other agent of theirs, in all their threads: who they are, their people, how they like things done, what they're in the middle of. \
-        Always when they ask you to remember something of them; and by yourself, along with the rest of the work, when they tell you something of that kind or correct you on how they like things. \
-        Not what's passing, nor what their pages already say. Never passwords, codes or cards; nor their health, beliefs or money, nor what's private to others, unless they ask you to. \
-        They see it and erase it in Account, Agents.
+        Notes down something lasting about the person, for you and all their agents: who they are, their people, how they like things done, what they're in the middle of. \
+        Always when they ask you to remember something of them; and by yourself, along with the work, when they tell you something of that kind or correct you on how they like things. \
+        Not what's passing, nor what their pages say. Never passwords, codes or cards; nor their health, beliefs or money, nor what's private to others, unless they ask. \
+        They see and erase it in Account, Agents.
         """,
         "parameters": ["type": "object", "properties": [
-            "add": ["type": "array", "items": ["type": "string"], "description": "One short sentence for each, in their language, that's understood by itself: “Prefiere las reuniones por la mañana”."],
-            "forget": ["type": "array", "items": ["type": "string"], "description": "Those that no longer hold, by their ids in brackets or their words. To correct one, forget it and add it right in the same call."],
+            "add": ["type": "array", "items": ["type": "string"], "description": "One short sentence each, in their language, understood by itself: “Prefiere las reuniones por la mañana”."],
+            "forget": ["type": "array", "items": ["type": "string"], "description": "Those that no longer hold, by id or words. To correct one, forget it and add it right in the same call."],
         ]],
     ]
 

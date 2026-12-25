@@ -13,7 +13,7 @@ import { BASES, pick, type ClaudeClient, type Service } from "../_shared/models.
 import { placeOf } from "../_shared/photos.ts";
 import { draw, markOf, shapeOf } from "../_shared/pictures.ts";
 import { advance, OpenAIError, type Engine } from "./engine.ts";
-import { splitRequest } from "./app.ts";
+import { becauseOf, splitRequest } from "./app.ts";
 import { muse } from "./muse.ts";
 import { spokenOn, stoppedAt, type Agent, type Run, aboutPerson, KNOWN_RECORD } from "./prompt.ts";
 
@@ -164,6 +164,8 @@ const env: Engine = {
     const rows = await must(
       admin.from("agent_runs").select("trigger,request,summary,error,status,created_at,did:state->did")
         .eq("agent_id", run.agent_id).neq("id", run.id).in("status", ["done", "failed", "stopped"])
+        // One that stayed quiet isn't in the thread: it would take the place of what they've said.
+        .eq("quiet", false)
         .order("created_at", { ascending: false }).limit(8),
     );
     // What was said on calls is part of the same conversation, in its place. Without the table yet, there were none.
@@ -172,7 +174,7 @@ const env: Engine = {
     return all.flatMap((past) => {
       if (past.lines) return spokenOn(past.lines);
       const { words, app } = splitRequest(past.request);
-      const asked = words || (app?.photos ? `(They sent ${app.photos.length} photo${app.photos.length === 1 ? "" : "s"}, without words.)` : null)
+      const asked = becauseOf(past.request) || words || (app?.photos ? `(They sent ${app.photos.length} photo${app.photos.length === 1 ? "" : "s"}, without words.)` : null)
         || (past.trigger === "schedule" ? "(Scheduled run) Do your task now." : "Do your task now.");
       const replied = (past.status === "stopped" ? stoppedAt(past.did) : String(past.summary ?? (past.error ? `(I couldn't finish: ${past.error})` : ""))).trim().slice(0, 3000);
       return replied ? [{ role: "user", content: asked }, { role: "assistant", content: replied }] : [];

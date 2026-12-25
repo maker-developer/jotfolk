@@ -17,26 +17,26 @@ enum BrowserTools {
 
     nonisolated static let declarations: [JSONValue] = [
         ["name": "use_browser", "description": """
-        A real browser inside the app, in front of the person, for what read_link can't do: pages behind a sign in, forms, searches inside a site, shops, bookings, dashboards. To read a public article use read_link, which is quicker. \
-        Each answer brings the page in lines, and what can be used on it with a number in brackets: use that number as ref. Numbers change with the page: use the ones of the last answer. \
-        Actions: open (address; new_tab true keeps the page you're on), search (text: looks it up on the web), read (the page again, another part, or only what it says about something), press (ref, or refs for several of the same), write (ref, text, and send true to press Return after), choose (ref, option, for a choice or to check something), scroll (down or up, to load more), back, tabs (yours, with their numbers), go_tab and close_tab (tab), code (ref: the person writes in the app the code they've been sent, and it goes in that field), hand_over (why: the person does a step only they can do, and you go on after), close. \
-        Pictures come with a number too: to show the person products, places or any results, call show_results with those numbers.
+        A real browser inside the app, in front of the person, for what read_link can't do: pages behind a sign in, forms, searches inside a site, shops, bookings. For a public article, read_link is quicker. \
+        Each answer brings the page in lines, with a number in brackets for what can be used on it: that's its ref. Numbers change with the page: use the last answer's. \
+        Actions: open (address), search (text, on the web), read (the page again, another part, or only about something), press (ref, or refs), write (ref, text; send presses Return after), choose (ref, option; it checks things too), scroll (to load more), back, tabs (yours, with their numbers), go_tab and close_tab (tab), code (ref: the person writes in the app the code they've been sent, and it goes in that field), hand_over (why: they do a step only they can do, and you go on after), close. \
+        Pictures come with a number too, for show_results.
         """, "parameters": [
             "type": "object",
             "properties": [
                 "action": ["type": "string", "enum": ["open", "search", "read", "press", "write", "choose", "scroll", "back", "tabs", "go_tab", "close_tab", "code", "hand_over", "close"]],
-                "new_tab": ["type": "boolean", "description": "For open: in another tab, to compare."],
-                "tab": ["type": "integer", "description": "For go_tab and close_tab."],
-                "about": ["type": "string", "description": "For read: a few words; brings only the lines about it. For long pages."],
-                "address": ["type": "string", "description": "For open."],
-                "ref": ["type": "integer", "description": "The number of what's used."],
-                "refs": ["type": "array", "items": ["type": "integer"], "description": "For press: several of the same in one go, like every Delete of a list. Much quicker than one by one."],
-                "text": ["type": "string", "description": "For write and search."],
-                "option": ["type": "string", "description": "For choose: the option as it's written."],
+                "new_tab": ["type": "boolean", "description": "For open: keeps the page you're on."],
+                "tab": ["type": "integer"],
+                "about": ["type": "string", "description": "For read, in a long page: brings only the lines about this."],
+                "address": ["type": "string"],
+                "ref": ["type": "integer"],
+                "refs": ["type": "array", "items": ["type": "integer"], "description": "Several of the same in one go, like every Delete of a list."],
+                "text": ["type": "string"],
+                "option": ["type": "string", "description": "As it's written."],
                 "send": ["type": "boolean"],
                 "up": ["type": "boolean", "description": "For scroll."],
-                "part": ["type": "integer", "description": "For read: which part of a long page."],
-                "why": ["type": "string", "description": "For hand_over: what the person has to do, in a few words in their language."],
+                "part": ["type": "integer", "description": "For read, from 1."],
+                "why": ["type": "string", "description": "What they have to do, in a few words in their language."],
             ],
             "required": ["action"],
         ]],

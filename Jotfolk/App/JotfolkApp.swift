@@ -99,9 +99,11 @@ struct SignInGate: View {
                 Task {
                     await account.renewIfNeeded()
                     spaces.current?.sync.resume()
+                    Watches.shared.wake()
                     await spaces.current?.refreshProfile(account)
                 }
             case .background:
+                Watches.shared.leave()
                 spaces.current?.sync.pause()
                 #if os(iOS)
                 AgentNotices.schedule()

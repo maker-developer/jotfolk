@@ -19,36 +19,39 @@ enum JotAppTools {
     static let readers: Set<String> = [open, "read_comments", "look_at_screen", findPlaces, whereTheyAre]
 
     private static func tool(_ name: String, _ description: String, _ properties: [String: JSONValue], required: [String] = []) -> JSONValue {
-        ["name": .string(name), "description": .string(description),
-         "parameters": ["type": "object", "properties": .object(properties), "required": .array(required.map { .string($0) })]]
+        var parameters: [String: JSONValue] = ["type": "object", "properties": .object(properties)]
+        if !required.isEmpty { parameters["required"] = .array(required.map { .string($0) }) }
+        return ["name": .string(name), "description": .string(description), "parameters": .object(parameters)]
     }
 
     private static func words(_ description: String) -> JSONValue { ["type": "string", "description": .string(description)] }
     private static func one(of values: [String], _ description: String = "") -> JSONValue {
-        ["type": "string", "enum": .array(values.map { .string($0) }), "description": .string(description)]
+        var said: [String: JSONValue] = ["type": "string", "enum": .array(values.map { .string($0) })]
+        if !description.isEmpty { said["description"] = .string(description) }
+        return .object(said)
     }
 
     private static let paints = Gouache.allCases.map(\.rawValue)
 
     static let declarations: [JSONValue] = [
-        tool(open, "Takes the person to a place of the app and leaves them there: a page or folder, Projects, the calendar (in the view and day you say), the Trash, a folder that fills itself, or an agent's thread. Use it when they ask to open, show or go to something, or when what you made is best seen in its place. You don't need it to work: your cursor goes to what you read and write by itself.", [
+        tool(open, "Takes the person to a place of the app and leaves them there: when they ask to open, show or go to something, or when what you made is best seen in its place. You don't need it to work: your cursor goes by itself to what you read and write.", [
             "place": one(of: ["page", "folder", "projects", "calendar", "trash", "smart_folder", "agent"]),
-            "page": words("The id of the page or folder; for smart_folder or agent, its id or name."),
-            "day": words("For the calendar: yyyy-MM-dd."),
-            "view": one(of: CalendarMode.allCases.map(\.rawValue), "For the calendar: how to see it."),
+            "page": words("Its id; for smart_folder or agent, its id or name."),
+            "day": words("For the calendar, yyyy-MM-dd."),
+            "view": one(of: CalendarMode.allCases.map(\.rawValue), "For the calendar."),
         ], required: ["place"]),
         tool("look_at_screen", "What the person has on screen now: where they are and the buttons there, by the names on them. Look before saying you can't do something in the app.", [:]),
-        tool("press_button", "Presses a button of the app as their finger would, and leaves them looking at what it opens: a project's Preview, Run a code note, Export, New Task, History, Comments, Close… Give the name as it's written on it, or as they say it. Its answer says what's on screen after.", [
-            "button": words("Its name."),
-            "page": words("The page or project it's on (id), to open it first when it isn't on screen."),
+        tool("press_button", "Presses a button of the app as their finger would, and leaves them looking at what it opens: a project's Preview, Run, Export, New Task, History, Comments, Close… Its answer says what's on screen after.", [
+            "button": words("Its name, as it's written or as they say it."),
+            "page": words("Id of the page it's on, to open it first."),
         ], required: ["button"]),
-        tool(findPlaces, "Finds real places on the device's map: a shop, a pharmacy, a clinic, a restaurant, an address, how far something is. Around the person, or near a spot you name. It shows them in the thread on a map, with how far each one is and the way there, so don't list them again: say which you'd pick and why. It's free, exact and instant: use it and never a web search for what's near or where something is. It doesn't know prices, stock or opening hours. The first time, iOS asks the person whether the app may know where they are.", [
-            "what": words("What to look for, as one would type it in a map: “Walmart”, “farmacia 24 horas”, “dentista”."),
-            "near": words("A city, postal code or address to look around. Omit it for where the person is."),
-            "most": ["type": "integer", "description": "How many, 1 to 6; 4 when omitted."],
+        tool(findPlaces, "Finds real places on the device's map: a shop, a clinic, a restaurant, an address, how far something is, around the person or near a spot you name. It shows them in the thread on a map, with the way there, so don't list them again: say which you'd pick and why. It's free, exact and instant: never a web search for what's near or where something is. It doesn't know prices, stock or opening hours.", [
+            "what": words("As typed in a map: “Walmart”, “farmacia 24 horas”."),
+            "near": words("A city, postal code or address; omit it for where the person is."),
+            "most": ["type": "integer", "description": "1 to 6; 4 when omitted."],
         ], required: ["what"]),
-        tool(whereTheyAre, "The city, region, postal code and country the person is in now. Only when what they've asked for depends on it and they haven't said it (the weather, local news, rents, a delivery, taxes); for places near them, find_places is enough by itself. Don't keep it with remember unless they ask.", [:]),
-        tool("make_smart_folder", "Makes a folder in Projects that fills itself with the pages that match: words, what they are, and where to look.", [
+        tool(whereTheyAre, "The city, region, postal code and country the person is in now. Only when what they've asked for depends on it and they haven't said it (the weather, local news, rents, a delivery, taxes); for places near them, find_places is enough. Don't note it down unless they ask.", [:]),
+        tool("make_smart_folder", "Makes a folder in Projects that fills itself with the pages that match.", [
             "title": words("Its name."),
             "words": words("Words the pages must have."),
             "filters": ["type": "array", "items": one(of: LibraryFilter.allCases.map(\.rawValue)), "description": "tasks: with to-dos left; late: with overdue ones; week: edited this week."],
@@ -60,8 +63,8 @@ enum JotAppTools {
             "page": words("The page's id."), "on": ["type": "boolean", "description": "False to take it off the web."],
         ], required: ["page"]),
         tool("read_comments", "The comments on a page: who said what, and which threads are resolved.", ["page": words("The page's id.")], required: ["page"]),
-        tool("add_comment", "Leaves a comment on a page, or answers one, in the person's name. On a shared page the others see it; the app asks the person to confirm.", [
-            "page": words("The page's id."), "text": words("The comment, in the person's voice."), "answers": words("The id of the comment it answers."),
+        tool("add_comment", "Leaves a comment on a page, or answers one, in the person's name and voice. The app asks them to confirm.", [
+            "page": words("The page's id."), "text": ["type": "string"], "answers": words("The id of the comment it answers."),
         ], required: ["page", "text"]),
         tool("update_agent", "Changes one of the person's agents: its name, the look of its cursor, its task, its schedule or whether it may write. Give only what changes.", [
             "agent": words("Its id or name."),

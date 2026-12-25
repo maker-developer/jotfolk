@@ -47,6 +47,7 @@ final class AccountSpace {
         try? FileManager.default.removeItem(at: place.folder.appendingPathComponent("Bell.json"))
         Crew.shared.kept.use(userID: id, defaults: defaults)
         Known.shared.kept.use(userID: id, defaults: defaults)
+        Watches.shared.use(userID: id, defaults: defaults, context: container.mainContext)
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-knows") { Known.shared.pretend() }
         #endif
@@ -352,6 +353,7 @@ final class AccountSpaces {
         AgentsStore.shared.forget()
         Crew.shared.kept.use(userID: nil, defaults: nil)
         Known.shared.kept.use(userID: nil, defaults: nil)
+        Watches.shared.use(userID: nil, defaults: nil, context: nil)
         AgentModelStore.shared.forget()
         current = nil
     }

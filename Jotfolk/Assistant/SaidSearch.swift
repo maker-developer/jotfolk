@@ -27,7 +27,7 @@ enum SaidSearch {
             date = message.startedAt ?? message.finishedAt ?? date
             if let call = message.call {
                 if let line = call.lines.lazy.compactMap({ line in SaidMatch.find(words, in: line.text, around: room).map { (line.isPerson, $0) } }).first { found.append(.init(id: message.id, agent: AgentStage.jot, isPerson: line.0, match: line.1, date: date)) }
-            } else if !message.text.isEmpty, let match = SaidMatch.find(words, in: message.role == .person ? message.text : BackgroundAnswer.plainText(of: message.text), around: room) {
+            } else if !message.text.isEmpty, message.news == nil, let match = SaidMatch.find(words, in: message.role == .person ? message.text : BackgroundAnswer.plainText(of: message.text), around: room) {
                 found.append(.init(id: message.id, agent: AgentStage.jot, isPerson: message.role == .person, match: match, date: date))
             }
             if found.count == most { break }

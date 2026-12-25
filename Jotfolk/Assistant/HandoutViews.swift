@@ -19,6 +19,7 @@ struct HandoutList: View {
                 case .picture: HandedPicture(given: one, onOpen: onOpen)
                 case .file: HandedFile(given: one)
                 case .event: HandedEvent(given: one)
+                case .watch: HandedWatch(given: one)
                 case .mail, .message, .whatsapp, .call: HandedMessage(given: one)
                 }
             }
@@ -178,6 +179,32 @@ private struct HandedEvent: View {
             }
         }
         .animation(Theme.Motion.standard, value: isThere)
+    }
+}
+
+/// Something an agent does by itself from then on: when, and what. It can be taken off here.
+private struct HandedWatch: View {
+    let given: Handout
+
+    private var id: UUID? { given.event.flatMap(UUID.init(uuidString:)) }
+    private var watch: WatchNote.Watch? { Watches.shared.kept.note.watches.first { $0.id == id } }
+
+    var body: some View {
+        let watch = watch
+        MadeWell {
+            HandedRow(title: watch?.when ?? given.title, line: given.text, isGone: watch == nil) {
+                GlyphIcon(.eye, size: 19).foregroundStyle(watch == nil ? Theme.graphite : Theme.ink2).frame(width: 25)
+            } trailing: {
+                if let watch {
+                    Button { withAnimation(Theme.Motion.standard) { Watches.shared.kept.change { $0.erase(watch.id) } } } label: {
+                        Text("Remove").font(.jfLabel.weight(.medium)).foregroundStyle(Theme.accent).frame(minHeight: 44).contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .transition(.opacity)
+                }
+            }
+        }
+        .animation(Theme.Motion.standard, value: watch == nil)
     }
 }
 

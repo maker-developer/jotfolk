@@ -147,6 +147,7 @@ struct AgentDetailView: View {
             try? await Task.sleep(for: .milliseconds(900))
             if arguments.contains("-details") { isShowingDetails = true }
             if arguments.contains("-addSheet") { isShowingAdd = true }
+            if arguments.contains("-asked"), store.latest[id] == nil, let agent { send(agent, text: JotScript.question) }
             if let at = arguments.firstIndex(of: "-attached"), at + 1 < arguments.count, let photos = Int(arguments[at + 1]), store.latest[id] == nil || !arguments.contains("-sendAttached") {
                 tray.sample(photos: photos, pdf: !arguments.contains("-noPDF"))
                 while tray.isReading { try? await Task.sleep(for: .milliseconds(100)) }
@@ -676,7 +677,7 @@ struct AgentDetailView: View {
         let fresh: [AgentRun]
         if !whole, isLoaded, let last = runs.last, !last.status.isOver, let now = await store.now(last) {
             // While it works only that changes: what was said before isn't brought again each time.
-            fresh = runs.dropLast() + [now]
+            fresh = runs.dropLast() + (now.quiet && now.status.isOver ? [] : [now])
         } else {
             guard let found = try? await store.runs(of: agent, limit: reach) else { return }
             hasOlder = found.hasOlder
@@ -805,6 +806,10 @@ private struct AgentTurn: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
 
+    private func open(_ id: UUID) {
+        if let page = PageRepository(context: modelContext).page(with: id), !page.isTrashed { appModel.open(page) }
+    }
+
     /// In the app's own browser, over the thread.
     private func openWeb(_ url: URL) {
         #if os(iOS)
@@ -842,7 +847,9 @@ private struct AgentTurn: View {
 
     @ViewBuilder
     private var opening: some View {
-        if !run.request.isEmpty || !run.files.isEmpty {
+        if let news = run.news {
+            NewsLine(news: news, onOpen: open)
+        } else if !run.request.isEmpty || !run.files.isEmpty {
             VStack(alignment: .trailing, spacing: Theme.Space.s) {
                 if !run.files.isEmpty { SentAttachments(attachments: run.files.map { AssistantModel.Attachment($0) }) }
                 if !run.request.isEmpty { PersonBubble(text: run.request, onEdit: onEdit) }
@@ -919,9 +926,7 @@ private struct AgentTurn: View {
     private var handouts: some View {
         let steps = steps ?? [], given = steps.flatMap(\.given)
         if !given.isEmpty {
-            HandoutList(given: HandoutList.loose(given, used: steps.compactMap { $0.args.map(JotBudget.canonical) }.joined(separator: " "))) { id in
-                if let page = PageRepository(context: modelContext).page(with: id), !page.isTrashed { appModel.open(page) }
-            }
+            HandoutList(given: HandoutList.loose(given, used: steps.compactMap { $0.args.map(JotBudget.canonical) }.joined(separator: " ")), onOpen: open)
         }
     }
 

@@ -21,7 +21,7 @@ enum PictureBringer {
                 failed.insert(awaited)
                 continue
             }
-            if repository.bring(data, for: awaited) { try? container.mainContext.save() }
+            if repository.bring(data, for: awaited) { Watches.shared.hushed { try? container.mainContext.save() } }
         }
     }
 

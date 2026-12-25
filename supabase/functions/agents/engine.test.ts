@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { advance, OpenAIError, waitingStep, type Engine } from "./engine.ts";
-import { APP_MARK, splitRequest } from "./app.ts";
+import { APP_MARK, becauseOf, goesByItself, saysNothing, splitRequest } from "./app.ts";
 import { drawMap } from "./map.ts";
 import { muse } from "./muse.ts";
 import { brought, gather, SEARCHES, withinSearches, withoutMarks } from "./searches.ts";
@@ -342,6 +342,39 @@ test("a scheduled run with nothing new stays quiet; one the person asked for nev
   assert.equal(asked.saves.at(-1).quiet, undefined);
 });
 
+test("what goes by itself, because something happened, leaves no trace when there was nothing to do", async () => {
+  const because = { cause: "late_task", things: ["Enviar el acta"], count: 1, ids: [], said: "P\u00e1sala a hoy." };
+  const happened = `(Nobody is saying this to you now\u2026)\n\nP\u00e1sala a hoy.\n${APP_MARK}${JSON.stringify({ because })}`;
+  assert.ok(goesByItself(happened) && !goesByItself("Hola") && !goesByItself(`Hola${APP_MARK}{"device":"d"}`) && !goesByItself(`Hola${APP_MARK}{"because":null}`));
+  assert.match(becauseOf(happened)!, /Enviar el acta.*P\u00e1sala a hoy/);
+  assert.ok(saysNothing("\u2014") && saysNothing("-") && !saysNothing("Hecho.") && !saysNothing("S\u00ed"));
+
+  const nothing = world([[call("c1", "finish", { summary: "\u2014" })]]);
+  await advance(run({ trigger: "chat", request: happened }), nothing.env, 10_000_000);
+  assert.equal(nothing.saves.at(-1).quiet, true);
+  const something = world([[call("c1", "finish", { summary: "La pas\u00e9 a hoy." })]]);
+  await advance(run({ trigger: "chat", request: happened }), something.env, 10_000_000);
+  assert.equal(something.saves.at(-1).status, "done");
+  assert.equal(something.saves.at(-1).quiet, undefined);
+  // What the person asked for gets its reply, whatever it is.
+  const said = world([[call("c1", "finish", { summary: "\u2014" })]]);
+  await advance(run({ trigger: "chat", request: "\u00bfAlgo m\u00e1s?" }), said.env, 10_000_000);
+  assert.equal(said.saves.at(-1).quiet, undefined);
+  assert.match(instructions(agent(), run({ trigger: "chat", request: happened }), null), /This run started by itself, for something they left to you/);
+});
+
+test("a small thing done by itself isn't checked again for how long it's told", async () => {
+  const told = "x".repeat(600);
+  const steps = () => world([[call("c1", "create_page", { title: "Una", content: "Hola" })], [call("c2", "finish", { summary: "La apunt\u00e9." })]]);
+  const own = steps();
+  await advance(run({ trigger: "chat", request: `${told}${APP_MARK}${JSON.stringify({ because: { cause: "new_page", things: ["Una"], said: "Ap\u00fantala" } })}` }), own.env, 10_000_000);
+  assert.equal(own.saves.at(-1).status, "done");
+  // The same length, said by the person, is a job worth holding against what was asked.
+  const asked = steps();
+  await advance(run({ trigger: "chat", request: told }), asked.env, 10_000_000).catch(() => {});
+  assert.notEqual(asked.saves.at(-1).status, "done");
+});
+
 test("agents read the one manual of the app", () => {
   const said = instructions(agent(), run(), null);
   assert.match(said, /Code notes/);
@@ -661,6 +694,11 @@ test("an app that does all that Jot does is offered all of it, and an older one 
   for (const name of ["use_browser", "sign_in", "read_document", "replace_text", "place_image", "write_file", "show_results", "work_together", "delete_agent"]) assert.ok(all.includes(name), name);
   const old = names('{"device":"d","where":"x","map":true}');
   assert.ok(!old.includes("use_browser") && !old.includes("read_document") && old.includes("make_folder"));
+  // What came last goes only to an app that has it, and one that only reads gets what changes nothing.
+  const crafts = ["make_board", "merge_pages", "split_page", "replace_everywhere", "look_back", "export_page", "import_file", "work_out", "draw_chart", "page_versions", "undo_work", "recall", "edit_picture", "make_qr", "their_calendar", "add_event", "prepare_message", "watch"];
+  const before = names('{"device":"d","hands":4}'), now = names('{"device":"d","hands":5}'), looks = names('{"device":"d","hands":5}', { can_write: false });
+  for (const name of crafts) assert.ok(now.includes(name) && !before.includes(name), name);
+  assert.deepEqual(crafts.filter((name) => !looks.includes(name)), ["make_board", "merge_pages", "split_page", "replace_everywhere", "import_file", "undo_work", "add_event"]);
   // One that only reads can look and go on the web, never change a page; without the web, neither.
   assert.ok(!all.includes("remember_person") && names('{"device":"d","hands":4}').includes("remember_person"));
   const reads = names('{"device":"d","hands":2}', { can_write: false });

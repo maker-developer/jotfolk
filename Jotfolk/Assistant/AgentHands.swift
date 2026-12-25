@@ -128,7 +128,7 @@ final class AgentHands {
     /// The person's own words of a run. What Jot or another agent asked of it isn't said by them, so it
     /// can't stand for a yes of theirs.
     private func asked(_ run: UUID, _ agent: UUID) -> String {
-        AgentsStore.shared.latest[agent].flatMap { $0.id == run && $0.trigger == "manual" ? $0.request : nil } ?? ""
+        AgentsStore.shared.latest[agent].flatMap { $0.id == run && $0.trigger == "manual" ? $0.news?.said ?? $0.request : nil } ?? ""
     }
 
     /// The person said yes to something of the browser's, which keeps its own account of it, or to their
@@ -193,6 +193,7 @@ final class AgentHands {
         tools.isShared = { space.sync.share(of: $0) != nil }
         tools.ownPages = Set(work.changes.flatMap(\.createdPageIDs)).union(work.pages)
         tools.ownTasks = Set(work.changes.flatMap(\.createdBlockIDs))
+        tools.given = Set(AgentsStore.shared.latest[agent.id].flatMap { $0.id == run ? $0.news?.ids : nil } ?? [])
         tools.canEdit = { PageRights($0).canEdit }
         tools.canMove = { PageRights($0).canMove }
         tools.knowsIcon = { GlyphCatalog.icon(named: $0) != nil || Glyph(named: $0) != nil }
@@ -202,7 +203,7 @@ final class AgentHands {
         #endif
         /// What it changed, kept so it can be undone.
         func keep(_ change: AssistantChange) {
-            try? context.save()
+            Watches.shared.hushed { try? context.save() }
             if change.reminder != nil { ReminderScheduler.shared.reminderWasSet() }
             if let index = work.changes.firstIndex(where: { $0.id == change.id }) { work.changes[index] = change } else { work.changes.append(change) }
             works[run] = work
@@ -214,7 +215,7 @@ final class AgentHands {
             if !granted, let permission = JotCraft.permission(name, args, alwaysAllowed: work.allowed, tools: tools) { return .asks(permission) }
             stage.say(agent.id, AgentText.line(step) ?? "", JotCraft.looks(name) ? .reading : .writing)
             let done = await JotCraft.perform(name, args, JotCraft.Hand(
-                stage: stage, tools: tools, files: files(of: agent.id).map(AssistantModel.Attachment.init),
+                by: agent.id, stage: stage, tools: tools, files: files(of: agent.id).map(AssistantModel.Attachment.init),
                 picture: { [seen] in await JotPictures.find($0, tools: tools, said: asked, seen: seen, file: { await self.picture($0) }) },
                 takeBack: { try await self.takeBack(agent, now: run) }
             ))
@@ -249,6 +250,7 @@ final class AgentHands {
 
         await stage.will(agent.id, tools.places(before: name, args), isWriting ? .moving : .reading, line: AgentText.line(step), waits: isWriting, makes: AgentText.makes(name))
         guard !Task.isCancelled else { return .answer(["error": "The person stopped this."]) }
+        Watches.shared.settle(context)
         let outcome = tools.run(name, args)
         if let change = outcome.change { keep(change) }
         if outcome.response["error"] == nil {
@@ -361,7 +363,7 @@ final class AgentHands {
         let tools = AssistantTools(repository: PageRepository(context: context), edits: works[run]?.edits ?? EditSession())
         var gone: Set<UUID> = []
         for change in done.changes.compactMap(\.change).reversed() { gone.formUnion(tools.undo(change)) }
-        try? context.save()
+        Watches.shared.hushed { try? context.save() }
         for app in space.allAppModels { app.leave(pageIDs: gone) }
         works[run] = nil
         defaults.set(try? JSONEncoder().encode(kept.filter { $0.run != run }), forKey: Self.keptKey)

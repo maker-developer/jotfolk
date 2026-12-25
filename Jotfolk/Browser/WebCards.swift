@@ -46,26 +46,26 @@ enum WebCardTools {
     nonisolated static let item: JSONValue = [
         "type": "object",
         "properties": [
-            "card": ["type": "string", "description": "One a helper found, by its id: then nothing else is needed."],
+            "card": ["type": "string", "description": "Id of one a helper found: nothing else is needed."],
             "title": ["type": "string"],
             "price": ["type": "string", "description": "As written, with its currency."],
             "before": ["type": "string", "description": "The price it had, if it's reduced."],
             "detail": ["type": "string", "description": "A short line: stars, when it arrives, where it is, why this one."],
             "badge": ["type": "string", "description": "Two or three words to set one apart, like “La más barata”. On one or two at most."],
             "facts": ["type": "array", "items": ["type": "object", "properties": ["name": ["type": "string"], "value": ["type": "string"]]], "description": "For look one: what's worth knowing of it."],
-            "picture": ["type": "integer", "description": "The number of its picture on the page (picture 12)."],
-            "ref": ["type": "integer", "description": "The number of its link on the page."],
-            "link": ["type": "string", "description": "Its address, when there's no ref (from search_web or read_link). Its picture is found by itself."],
+            "picture": ["type": "integer", "description": "The number of its picture."],
+            "ref": ["type": "integer", "description": "The number of its link."],
+            "link": ["type": "string", "description": "Its address, when there's no ref. Its picture is found by itself."],
         ],
     ]
 
     nonisolated static let declaration: JSONValue = [
         "name": "show_results",
-        "description": "Shows the person what was found as cards in the thread, with their pictures, prices and links: products, places, homes, recipes, articles, videos… Use it instead of a list in words. Pictures and links go by the numbers use_browser gave in this request, or with the link.",
+        "description": "Shows what was found as cards in the thread, with pictures, prices and links: products, places, homes, recipes, articles, videos… Use it instead of a list in words. Pictures and links go by the numbers use_browser gave in this request, or with the link.",
         "parameters": [
             "type": "object",
             "properties": [
-                "title": ["type": "string", "description": "Optional: a few words over them."],
+                "title": ["type": "string", "description": "A few words over them, if any."],
                 "look": ["type": "string", "enum": ["cards", "list", "one"], "description": "cards: side by side, for what's chosen by its picture. list: one under another, for articles or places. one: a single thing in full, with its facts."],
                 "items": ["type": "array", "items": item],
             ],

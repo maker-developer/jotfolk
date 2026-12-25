@@ -1475,6 +1475,7 @@ extension AssistantPermissionRequest {
         case .useSite, .webAct, .openAddress, .webHandOver: .globe
         case .webSignIn, .webLogin, .webCode: .lock
         case .seeCalendar: .calendarDays
+        case .watch: .eye
         }
     }
 
@@ -1535,6 +1536,7 @@ extension AssistantPermissionRequest {
         case .webHandOver: return target
         case .openAddress: return String(localized: "Open an address of \(target)")
         case .seeCalendar: return String(localized: "Look at your calendar")
+        case .watch: return String(localized: "Do this by itself each time")
         }
     }
 
@@ -1567,6 +1569,7 @@ extension AssistantPermissionRequest {
         case .webHandOver, .webLogin, .webCode: return [String(localized: "It's your turn. Say when you're done and \(Crew.shared.front.name) goes on.")]
         case .openAddress: return [changes["address"] ?? "", String(localized: "It says something to the site, not only where to go.")]
         case .seeCalendar: return [String(localized: "What's on the days you ask about goes to the AI, so your agents can answer you. You can turn it off in Account, under Agents.")]
+        case .watch: return [place, target, String(localized: "You can take it off in its details.")]
         case .updateTask:
             var lines: [String] = []
             if changes.count > 1, let done = changes["done"] {

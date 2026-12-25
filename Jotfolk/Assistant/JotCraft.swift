@@ -13,6 +13,8 @@ import JotfolkDesign
 enum JotCraft {
     /// Whose hand it is, and what it reaches.
     struct Hand {
+        /// The agent's; none, Jot's.
+        var by: UUID?
         var stage: AgentStage?
         var tools: AssistantTools
         /// The files sent in its thread, the last ones first.
@@ -52,7 +54,7 @@ enum JotCraft {
 
     static let export = "export_page", bring = "import_file", workOut = "work_out", chart = "draw_chart", versions = "page_versions"
     static let takeBack = "undo_work", recall = "recall", picture = "edit_picture", code = "make_qr"
-    static let calendar = "their_calendar", event = "add_event", message = "prepare_message"
+    static let calendar = "their_calendar", event = "add_event", message = "prepare_message", watch = "watch"
 
     private static func words(_ about: String) -> JSONValue { ["type": "string", "description": .string(about)] }
     private static func one(of values: [String], _ about: String = "") -> JSONValue {
@@ -91,6 +93,10 @@ enum JotCraft {
             "by": one(of: ["mail", "message", "whatsapp", "call"]), "to": list(["type": "string"], "Addresses, or numbers with their country; a name when that's all there is."),
             "subject": words("For a mail."), "text": words(""),
         ], required: ["by"], run: prepare),
+        Craft(name: watch, about: "Has an agent do something by itself each time something happens, with the app open: a to-do late or ticked; a row new in a table, or answered in its form; a page new in a folder; a page or a row changed. Only when they ask for each time, not for once. With nothing, it lists what there is.", given: [
+            "when": one(of: WatchNote.Cause.allCases.map(\.rawValue)), "place": words("Id of the table, folder or page; to-dos can go without it, for all."),
+            "do": words("What to do then, whole."), "agent": words("Another's name; omitted, you."), "stop": words("Id of one they want no more."),
+        ], run: lookOut),
     ]
 
     static let names = Set(crafts.map(\.name))
@@ -120,6 +126,10 @@ enum JotCraft {
             guard args["back_to"] != nil, !alwaysAllowed.contains(name), !JotRequest.asksToBringBack(tools.request),
                   let page = tools.findPage(args["page"]?.stringValue), !tools.ownPages.contains(page.uuid) else { return nil }
             return AssistantPermissionRequest(tool: name, action: .editPage, target: page.displayTitle)
+        case watch:
+            // For something to be done from then on, it has to be them who asks.
+            guard let new = try? watching(args, by: nil, tools), !JotRequest.asksToWatch(tools.request) else { return nil }
+            return AssistantPermissionRequest(tool: name, action: .watch, target: new.order, place: new.when)
         default: return nil
         }
     }
@@ -134,7 +144,10 @@ enum JotCraft {
     static func perform(_ name: String, _ args: JSONValue, _ hand: Hand) async -> Done {
         guard let craft = crafts.first(where: { $0.name == name }) else { return Done(response: ["error": "Unknown tool."]) }
         do {
+            Watches.shared.settle(hand.repository.context)
             let done = try await craft.run(args, hand)
+            // What it has made is its own: nobody has to see to it.
+            Watches.shared.hushed { try? hand.repository.context.save() }
             #if DEBUG
             if JotScript.isOn { print("CRAFT \(name) → \((try? done.response.data()).map { String(decoding: $0, as: UTF8.self) } ?? "") | \(done.change.map { "\($0.kind)" } ?? "-") | \(done.given.map { "\($0.kind) \($0.title) \($0.address?.absoluteString ?? $0.file?.prefix(8).description ?? "")" })") }
             #endif
@@ -405,6 +418,41 @@ enum JotCraft {
         return Done(response: .object(answer), given: [Handout(kind: .event, title: title, text: place.isEmpty ? nil : place, event: id, at: begins, until: start.time == nil ? nil : ends)])
     }
 
+    /// What they want done each time, out of a call; nothing when it only looks or stops one.
+    private static func watching(_ args: JSONValue, by agent: UUID?, _ tools: AssistantTools) throws -> WatchNote.Watch? {
+        guard let cause = WatchNote.Cause(rawValue: text(args["when"])) else { return nil }
+        let order = text(args["do"]), place = text(args["place"])
+        guard !order.isEmpty else { throw Refusal("Say in do what to do each time.") }
+        var agent = agent, page: Page?
+        if let name = args["agent"]?.stringValue, !name.isEmpty {
+            if name.localizedCaseInsensitiveCompare(Crew.shared.jotName) == .orderedSame { agent = nil } else if let one = AgentsStore.shared.agent(named: name) { agent = one.id } else { throw Refusal("There's no agent called that.") }
+        }
+        if !place.isEmpty {
+            page = tools.findPage(place)
+            guard page != nil else { throw Refusal("No page matches that id. Find it with search_notes first.") }
+        } else if cause.needsPlace { throw Refusal("Say in place where: the table, the folder or the page, by its id.") }
+        if cause == .row, page?.database == nil { throw Refusal("That page isn't a table: new_page is for what's put in a folder, and change for what's written in a page.") }
+        if cause == .page, page?.database != nil { throw Refusal("That's a table: new_row is for its rows.") }
+        // Their own words say what they let it do; when they've said yes to this, it's this.
+        return WatchNote.Watch(agent: agent, cause: cause, place: page?.uuid, name: page?.displayTitle ?? "", order: order, said: JotRequest.asksToWatch(tools.request) ? tools.request : String(order.prefix(240)))
+    }
+
+    private static func lookOut(_ args: JSONValue, _ hand: Hand) async throws -> Done {
+        let watches = Watches.shared, note = watches.kept.note, old = text(args["stop"])
+        if !old.isEmpty {
+            guard let one = note.watch(old) else { throw Refusal("There's none by that id: call it with nothing to see them.") }
+            watches.kept.change { $0.erase(one.id) }
+        }
+        guard let new = try watching(args, by: hand.by, hand.tools) else {
+            if !old.isEmpty { return Done(response: ["ok": true]) }
+            func who(_ agent: UUID?) -> String { agent == hand.by ? "you" : agent.map { id in AgentsStore.shared.agents.first { $0.id == id }?.name ?? "an agent" } ?? Crew.shared.jotName }
+            return Done(response: ["watching": .array(note.watches.map { .string("[\($0.mark)] \(who($0.agent)), \($0.cause.rawValue)\($0.name.isEmpty ? "" : " in “\($0.name)”"): \($0.order)") })])
+        }
+        guard watches.set(new) else { throw Refusal("There are as many as there can be: they have to take one off first, in an agent's details.") }
+        return Done(response: ["ok": true, "id": .string(new.mark), "note": "It's in the thread and in the agent's details, to take it off. It goes with the app open. A line about it is enough."],
+                    given: [Handout(kind: .watch, title: new.when, text: new.order, event: new.id.uuidString)])
+    }
+
     private static func prepare(_ args: JSONValue, _ hand: Hand) async throws -> Done {
         let to = (args["to"]?.arrayValue ?? [args["to"]].compactMap { $0 }).compactMap(\.stringValue)
         guard let kind = Handout.Kind(rawValue: text(args["by"])), let ready = Handout.message(kind, to: to, subject: text(args["subject"]), text: args["text"]?.stringValue) else {
@@ -433,6 +481,7 @@ extension JotCraft {
         case calendar: return String(localized: "Looking at your calendar")
         case event: return String(localized: "Putting “\(args["title"]?.stringValue ?? "")” in your calendar")
         case message: return String(localized: "Writing a message for you to send")
+        case watch: return args["when"] == nil && args["stop"] == nil ? String(localized: "Seeing what's done by itself") : String(localized: "Setting what's done by itself")
         case AssistantTools.mergeTool: return String(localized: "Joining pages")
         case AssistantTools.splitTool: return title.map { String(localized: "Splitting “\($0)”") } ?? String(localized: "Splitting a page")
         case AssistantTools.replaceAllTool: return String(localized: "Changing “\(args["find"]?.stringValue ?? "")” everywhere")
@@ -457,6 +506,7 @@ extension JotCraft {
         case calendar: String(localized: "Looked at your calendar")
         case event: String(localized: "Put “\(args["title"]?.stringValue ?? "")” in your calendar")
         case message: String(localized: "Left a message ready")
+        case watch: args["when"] == nil && args["stop"] == nil ? String(localized: "Saw what's done by itself") : String(localized: "Set what's done by itself")
         case AssistantTools.mergeTool: String(localized: "Joined pages")
         case AssistantTools.splitTool: String(localized: "Split a page")
         case AssistantTools.replaceAllTool: String(localized: "Changed “\(args["find"]?.stringValue ?? "")” everywhere")
@@ -477,6 +527,7 @@ extension JotCraft {
         case picture, code: .image
         case calendar, event: .calendarDays
         case message: .send
+        case watch: .eye
         case AssistantTools.mergeTool: .stack
         case AssistantTools.splitTool: .scissors
         case AssistantTools.replaceAllTool: .refresh

@@ -242,6 +242,9 @@ public struct AssistantTools {
     public var ownPages: Set<UUID> = []
     /// To-dos the assistant itself wrote in this conversation, wherever they are: the same.
     public var ownTasks: Set<UUID> = []
+    /// What something they've left to it is about, when it goes by itself: that to-do, that row or that
+    /// page it changes without asking. It doesn't throw them away.
+    public var given: Set<UUID> = []
     /// What the person asked for, in their words: a to-do they name there isn't asked about again.
     public var request = ""
     /// They've asked for something to go: what they throw away isn't asked about again.
@@ -448,7 +451,7 @@ public struct AssistantTools {
         }
         // Changing a database asks, unless it is open, shown in the open page or Jot's own.
         if Self.databaseTools.contains(name), name != "create_database" {
-            guard let database = findDatabase(args["database"]?.stringValue), !ownPages.contains(database.uuid), !isNamed(database),
+            guard let database = findDatabase(args["database"]?.stringValue), !ownPages.contains(database.uuid), !given.contains(database.uuid), !isNamed(database),
                   AssistantPermission.needsPermission(tool: name, targetsOpenPage: isInFront(database), alwaysAllowed: alwaysAllowed)
             else { return nil }
             return AssistantPermissionRequest(tool: name, action: .editPage, target: database.title)
@@ -468,12 +471,12 @@ public struct AssistantTools {
             return nil
         case .edit:
             guard let page = findPage(args["page"]?.stringValue) ?? openPage,
-                  !ownPages.contains(page.uuid), !isNamed(page), !(name == "delete_blocks" && wantsGone && !isShared(page)),
+                  !ownPages.contains(page.uuid), !isNamed(page), name == "delete_blocks" ? !wantsGone || isShared(page) : !given.contains(page.uuid),
                   AssistantPermission.needsPermission(tool: name, targetsOpenPage: isOpen(page), alwaysAllowed: alwaysAllowed)
             else { return nil }
             return AssistantPermissionRequest(tool: name, action: .editPage, target: page.title)
         case .add:
-            guard let page = findPage(args["page"]?.stringValue) ?? openPage, !ownPages.contains(page.uuid), !isNamed(page) else { return nil }
+            guard let page = findPage(args["page"]?.stringValue) ?? openPage, !ownPages.contains(page.uuid), !given.contains(page.uuid), !isNamed(page) else { return nil }
             let count = min(args["blocks"]?.arrayValue?.count ?? 0, 200)
             guard count > 0,
                   AssistantPermission.needsPermission(tool: name, targetsOpenPage: isOpen(page), alwaysAllowed: alwaysAllowed)
@@ -490,7 +493,7 @@ public struct AssistantTools {
                 let home = name == "move_page" ? findPage(args["parent"]?.stringValue) : (findPage(args["before"]?.stringValue) ?? findPage(args["after"]?.stringValue))?.parent
                 // Put where others are, they'd see it.
                 let isShown = home.map(isShared) == true && !isShared(page) && !isNamed(home)
-                if !isShown, ownPages.contains(page.uuid) || isNamed(page) || JotRequest.asksToArrange(request) { return nil }
+                if !isShown, ownPages.contains(page.uuid) || given.contains(page.uuid) || isNamed(page) || JotRequest.asksToArrange(request) { return nil }
             }
             guard name == "update_task" else {
                 // A tool this version doesn't know: the person decides, by the page it names or its own name.
@@ -499,7 +502,7 @@ public struct AssistantTools {
             guard case .success(let block) = findTask(args["task"]?.stringValue, page: args["page"]?.stringValue),
                   case .success(let changes) = taskChanges(block, args), !changes.isEmpty
             else { return nil }
-            if ownTasks.contains(block.uuid) || block.page.map({ ownPages.contains($0.uuid) }) == true
+            if ownTasks.contains(block.uuid) || given.contains(block.uuid) || block.page.map({ ownPages.contains($0.uuid) || given.contains($0.uuid) }) == true
                 || JotRequest.names(block.plainText, in: request) || JotRequest.asksToPlan(request) { return nil }
             return AssistantPermissionRequest(
                 tool: name,
@@ -670,12 +673,12 @@ public struct AssistantTools {
         ],
         [
             "name": "create_page",
-            "description": "Creates a new page with blocks. Use for summaries, study questions, plans or notes the person asks for.",
+            "description": "Creates a new page with blocks: summaries, study questions, plans, notes.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "title": ["type": "string"],
-                    "parent": ["type": "string", "description": "Optional parent page id; omit for a top-level page."],
+                    "parent": ["type": "string", "description": "Page id; omit for the top level."],
                     "blocks": blocksSchema,
                 ],
                 "required": ["title", "blocks"],
@@ -683,30 +686,30 @@ public struct AssistantTools {
         ],
         [
             "name": "add_blocks",
-            "description": "Adds blocks at the end of a page. Defaults to the open page.",
+            "description": "Adds blocks at the end of a page.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "page": ["type": "string", "description": "Page id; omit for the open page."],
-                    "blocks": blocksSchema,
+                    "blocks": sameBlocks,
                 ],
                 "required": ["blocks"],
             ],
         ],
         [
             "name": "create_task",
-            "description": "Adds one to-do, optionally with a due day, a reminder time, a repeat and a priority. Without a page it goes to “Tareas”, the person's list, which is right for anything loose: an errand, a call, an appointment. Give a page only when it's about that very thing and holds its to-dos, or when they say so. For something every day or every weekday, make one to-do with repeat, not one per day. A day that has passed is refused unless past is true.",
+            "description": "Adds one to-do. Without a page it goes to “Tareas”, their list: right for anything loose, like an errand, a call or an appointment. Give a page only when it's about that very thing and holds its to-dos, or when they say so. For something every day or weekday, one with repeat, not one per day.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "text": ["type": "string"],
-                    "page": ["type": "string", "description": "Only when a page is about this very thing: its id. Omit it otherwise."],
-                    "due": ["type": "string", "description": "Due day, yyyy-MM-dd."],
-                    "reminder": ["type": "string", "description": "Reminder time on the due day, HH:mm (24-hour)."],
-                    "minutes": ["type": "integer", "description": "How long it takes, 15 to 1440. Needs a reminder time."],
-                    "repeat": ["type": "string", "description": "daily, weekdays (Monday to Friday), weekly or monthly (weekly and monthly keep the due day's weekday or day of the month)."],
-                    "priority": ["type": "string", "enum": ["high", "medium", "low"], "description": "Only when they give it one. It shows as a flag: never write it in the text."],
-                    "past": ["type": "boolean", "description": "Only when the person wants it on a day that has already passed."],
+                    "page": ["type": "string", "description": "Id of the page about this very thing."],
+                    "due": ["type": "string", "description": "yyyy-MM-dd."],
+                    "reminder": ["type": "string", "description": "HH:mm on the due day."],
+                    "minutes": ["type": "integer", "description": "How long it takes, 15 to 1440. Needs a reminder."],
+                    "repeat": ["type": "string", "description": "daily, weekdays, weekly or monthly, from the due day."],
+                    "priority": ["type": "string", "enum": ["high", "medium", "low"], "description": "Only when they give it one; never in the text."],
+                    "past": ["type": "boolean", "description": "Only when they want a day that has already passed."],
                 ],
                 "required": ["text"],
             ],
@@ -718,16 +721,16 @@ public struct AssistantTools {
                 "type": "object",
                 "properties": [
                     "task": ["type": "string", "description": "The to-do's id from list_tasks, or its exact text."],
-                    "page": ["type": "string", "description": "Optional page id, to tell apart to-dos with the same text."],
+                    "page": ["type": "string", "description": "Page id, to tell apart to-dos with the same text."],
                     "done": ["type": "boolean"],
                     "text": ["type": "string", "description": "New text."],
-                    "due": ["type": "string", "description": "New due day, yyyy-MM-dd; an empty string removes it."],
-                    "reminder": ["type": "string", "description": "New reminder time, HH:mm; an empty string removes it."],
-                    "minutes": ["type": "integer", "description": "How long it takes, 15 to 1440; 0 removes it. Needs a reminder time."],
-                    "repeat": ["type": "string", "description": "daily, weekdays, weekly or monthly; an empty string stops it."],
-                    "alarm": ["type": "boolean", "description": "Ring as an alarm instead of a notification. Needs a reminder time."],
+                    "due": ["type": "string", "description": "yyyy-MM-dd; empty removes it."],
+                    "reminder": ["type": "string", "description": "HH:mm; empty removes it."],
+                    "minutes": ["type": "integer", "description": "How long it takes, 15 to 1440; 0 removes it."],
+                    "repeat": ["type": "string", "description": "daily, weekdays, weekly or monthly; empty stops it."],
+                    "alarm": ["type": "boolean", "description": "Rings as an alarm. Needs a reminder."],
                     "priority": ["type": "string", "enum": ["high", "medium", "low", "none"]],
-                    "past": ["type": "boolean", "description": "Only when the person wants it moved to a day that has already passed."],
+                    "past": ["type": "boolean", "description": "Only when they want a day that has already passed."],
                 ],
                 "required": ["task"],
             ],
@@ -743,7 +746,7 @@ public struct AssistantTools {
         ],
         [
             "name": "rename_page",
-            "description": "Gives a page a new title. The person can undo it from its card.",
+            "description": "Gives a page a new title.",
             "parameters": [
                 "type": "object",
                 "properties": [
@@ -755,40 +758,40 @@ public struct AssistantTools {
         ],
         [
             "name": "move_page",
-            "description": "Moves a page (with its subpages) inside another page, or to the top level. Use it to organize pages into a subject or folder page. The person can undo it from its card.",
+            "description": "Moves a page, with its subpages, inside another or to the top level.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "page": ["type": "string", "description": "The page id."],
-                    "parent": ["type": "string", "description": "The id of the page to put it in; omit or leave empty for the top level."],
+                    "parent": ["type": "string", "description": "Id of the page to put it in; omit for the top level."],
                 ],
                 "required": ["page"],
             ],
         ],
         [
             "name": "edit_block",
-            "description": "Changes one existing block of a page: rewrites its words (a code block's code, whole), changes its type, or checks a to-do. Point at it with the id in brackets from the open page or read_page. Text with several lines becomes that block plus new blocks right after it. Defaults to the open page. The person can undo it from its card.",
+            "description": "Changes one block of a page: its words, its type, or a to-do's check. Several lines become that block and new ones right after it.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "page": ["type": "string", "description": "Page id; omit for the open page."],
-                    "block": ["type": "string", "description": "The block's id in brackets, like a3f9c."],
-                    "text": ["type": "string", "description": "The block's new words, whole (not only the changed part). **bold**, *italic* and ==highlight== become formatting. For a table block: the whole table in Markdown."],
+                    "block": ["type": "string", "description": "Its id in brackets, like a3f9c."],
+                    "text": ["type": "string", "description": "Its new words, whole, not only what changes. **bold**, *italic* and ==highlight== become formatting. A table whole, in Markdown."],
                     "type": ["type": "string", "enum": ["paragraph", "heading1", "heading2", "heading3", "bulleted", "numbered", "todo", "toggle", "quote", "callout"]],
-                    "checked": ["type": "boolean", "description": "For a to-do: done or not."],
-                    "language": ["type": "string", "description": "For a code block: its language."],
+                    "checked": ["type": "boolean", "description": "For a to-do."],
+                    "language": ["type": "string", "description": "For a code block."],
                 ],
                 "required": ["block"],
             ],
         ],
         [
             "name": "insert_blocks",
-            "description": "Inserts new blocks right after a given block, or at the top of the page. For the end of a page use add_blocks. Defaults to the open page.",
+            "description": "Puts new blocks in a page, right after one of its blocks or at its top.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "page": ["type": "string", "description": "Page id; omit for the open page."],
-                    "after": ["type": "string", "description": "The id of the block they go after, or \"top\"."],
+                    "after": ["type": "string", "description": "Id of the block they go after, or \"top\"."],
                     "blocks": blocksSchema,
                 ],
                 "required": ["after", "blocks"],
@@ -796,51 +799,51 @@ public struct AssistantTools {
         ],
         [
             "name": "delete_blocks",
-            "description": "Removes blocks from a page: sentences, list items, headings, to-dos, photos. What is indented under a heading or toggle stays unless you list it too. Defaults to the open page. The person can undo it from its card.",
+            "description": "Removes blocks from a page. What is indented under one stays unless you list it too.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "page": ["type": "string", "description": "Page id; omit for the open page."],
-                    "blocks": ["type": "array", "items": ["type": "string"], "description": "The ids of the blocks to remove."],
+                    "blocks": ["type": "array", "items": ["type": "string"], "description": "Their ids."],
                 ],
                 "required": ["blocks"],
             ],
         ],
         [
             "name": "move_blocks",
-            "description": "Moves blocks (keeping their order) to right after another block, or to the top. Use it to reorder or regroup a page. Defaults to the open page.",
+            "description": "Moves blocks of a page, keeping their order, to right after another or to the top.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "page": ["type": "string", "description": "Page id; omit for the open page."],
-                    "blocks": ["type": "array", "items": ["type": "string"], "description": "The ids of the blocks to move."],
-                    "after": ["type": "string", "description": "The id of the block they go after, or \"top\"."],
+                    "blocks": ["type": "array", "items": ["type": "string"], "description": "Their ids."],
+                    "after": ["type": "string", "description": "Id of the block they go after, or \"top\"."],
                 ],
                 "required": ["blocks", "after"],
             ],
         ],
         [
             "name": "write_page",
-            "description": "Rewrites a page's whole content, in place, with the blocks you give. Use it to fix or finish a file or document you wrote: never create a second copy or add a corrected version below. Defaults to the open page. The person can undo it from its card.",
+            "description": "Rewrites a page's whole content in place, to fix or finish what you wrote: never a second copy, nor a corrected version below.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "page": ["type": "string", "description": "Page id; omit for the open page."],
-                    "blocks": blocksSchema,
+                    "blocks": sameBlocks,
                 ],
                 "required": ["blocks"],
             ],
         ],
         [
             "name": "replace_text",
-            "description": "Replaces a word or phrase wherever it appears in a page (ignoring case and accents), keeping the rest of each block and its formatting. An empty replacement deletes the words. Good for fixing a name, a term or a repeated mistake. Defaults to the open page.",
+            "description": "Replaces a word or phrase wherever it appears in a page (ignoring case and accents), keeping the formatting.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "page": ["type": "string", "description": "Page id; omit for the open page."],
-                    "find": ["type": "string", "description": "The exact words to find."],
-                    "replace": ["type": "string", "description": "The words to put instead; empty to delete them."],
-                    "all": ["type": "boolean", "description": "Every time it appears (default) or only the first."],
+                    "find": ["type": "string", "description": "The exact words."],
+                    "replace": ["type": "string", "description": "Empty deletes them."],
+                    "all": ["type": "boolean", "description": "False: only the first."],
                 ],
                 "required": ["find", "replace"],
             ],
@@ -849,23 +852,34 @@ public struct AssistantTools {
 
     nonisolated private static let blocksSchema: JSONValue = [
         "type": "array",
-        "description": "Blocks in order.",
-        "items": [
-            "type": "object",
-            "properties": [
-                "type": [
-                    "type": "string",
-                    "enum": ["paragraph", "heading2", "heading3", "bulleted", "numbered", "todo", "toggle", "quote", "callout", "table", "code", "image"],
-                ],
-                "language": ["type": "string", "description": "For code: swift, python, javascript, json… The text is then the code itself, whole, without ``` fences."],
-                "text": ["type": "string", "description": "One block's words, without a leading \"- \" or \"## \". **bold**, *italic* and ==highlight== become formatting. For table: the whole table in Markdown. For image: what it shows."],
-                "image": imageField,
-                "draw": drawField,
-                "answer": ["type": "string", "description": "For toggle: the text hidden inside (for example the answer to a study question)."],
-                "due": ["type": "string", "description": "For todo: due day, yyyy-MM-dd."],
-            ],
-            "required": ["type"],
+        "items": ["type": "object", "properties": .object(blockFields), "required": ["type"]],
+    ]
+
+    /// The same, without their explanations, which are given once.
+    nonisolated private static let sameBlocks: JSONValue = [
+        "type": "array",
+        "description": "As in create_page.",
+        "items": ["type": "object", "properties": .object(blockFields.mapValues(unexplained)), "required": ["type"]],
+    ]
+
+    /// A field without its explanation, for a tool that shares it with another.
+    nonisolated static func unexplained(_ field: JSONValue) -> JSONValue {
+        guard case .object(var said) = field else { return field }
+        said["description"] = nil
+        return .object(said)
+    }
+
+    nonisolated private static let blockFields: [String: JSONValue] = [
+        "type": [
+            "type": "string",
+            "enum": ["paragraph", "heading2", "heading3", "bulleted", "numbered", "todo", "toggle", "quote", "callout", "table", "code", "image"],
         ],
+        "language": ["type": "string", "description": "For code, like swift or json; its text is then the code itself, whole, without fences."],
+        "text": ["type": "string", "description": "Its words, without a leading \"- \" or \"## \". **bold**, *italic* and ==highlight== become formatting. A table whole, in Markdown. For image: what it shows."],
+        "image": imageField,
+        "draw": drawField,
+        "answer": ["type": "string", "description": "For toggle: what it hides, like an answer."],
+        "due": ["type": "string", "description": "For todo: yyyy-MM-dd."],
     ]
 
     // MARK: - Reading tools

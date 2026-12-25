@@ -403,7 +403,7 @@ extension AssistantTools {
         "header": ["type": "string"],
         "footer": ["type": "string"],
         "page_numbers": ["type": "boolean"],
-        "cover": ["type": "boolean", "description": "The first page goes without header, footer and number."],
+        "cover": ["type": "boolean", "description": "The first page goes without header, footer nor number."],
     ]
 
     nonisolated private static let slideSchema: [String: JSONValue] = [
@@ -433,14 +433,10 @@ extension AssistantTools {
     ]
 
     /// The same fields without their explanations, which are given once.
-    nonisolated private static let slideFields = slideSchema.mapValues { field -> JSONValue in
-        guard case .object(var said) = field else { return field }
-        said["description"] = nil
-        return .object(said)
-    }
+    nonisolated private static let slideFields = slideSchema.mapValues(unexplained).merging(["layout": ["type": "string"], "chart": ["type": "object"]]) { $1 }
 
     nonisolated private static let deckProperties: [String: JSONValue] = [
-        "theme": ["type": "string", "enum": .array(DeckTheme.allCases.map { .string($0.rawValue) }), "description": "paper (warm, everyday), swiss (white and red, bold), night (dark), ocean (blue, business), chalk (green board, classes), clay (earthy, culture), mint (fresh, health), berry (elegant)."],
+        "theme": ["type": "string", "enum": .array(DeckTheme.allCases.map { .string($0.rawValue) }), "description": "paper (warm), swiss (white and red, bold), night (dark), ocean (blue, business), chalk (green board, classes), clay (earthy), mint (fresh, health), berry (elegant)."],
         "accent": ["type": "string", "description": "A color of theirs over the theme's, like #2F5FB3."],
         "transition": ["type": "string", "enum": .array(SlideTransition.allCases.map { .string($0.rawValue) })],
         "slide_numbers": ["type": "boolean"],
@@ -452,7 +448,7 @@ extension AssistantTools {
     nonisolated static let paperDeclarations: [JSONValue] = [
         [
             "name": .string(documentTool),
-            "description": "Makes a document on paper, like Word's (it's saved as .docx or PDF from its menu): letters, reports, essays, résumés, contracts, minutes. For notes and study pages use create_page.",
+            "description": "Makes a document on paper, like Word's: letters, reports, essays, résumés, contracts, minutes. For notes and study pages, create_page.",
             "parameters": [
                 "type": "object",
                 "properties": .object(paperProperties.merging([
@@ -467,12 +463,12 @@ extension AssistantTools {
         ],
         [
             "name": .string(paperTool),
-            "description": "Changes how a document's paper is set up (only what you give), or lays an ordinary page on paper, as a document. Its words are changed with edit_block, insert_blocks and the rest, as any page's.",
-            "parameters": ["type": "object", "properties": .object(paperProperties.merging(["page": deckPageSchema]) { $1 })],
+            "description": "Changes how a document's paper is set up, with make_document's fields, or lays an ordinary page on paper. Its words are changed as any page's.",
+            "parameters": ["type": "object", "properties": .object(paperProperties.mapValues(unexplained).merging(["page": deckPageSchema]) { $1 })],
         ],
         [
             "name": .string(deckTool),
-            "description": "Makes a presentation, like PowerPoint's (it's saved as .pptx or PDF from its menu, and shown with Present). Vary the layouts: a title slide, then one idea per slide, few words, the detail in the notes. When they want pictures, give each slide its own in draw, all in this one call.",
+            "description": "Makes a presentation, like PowerPoint's. Vary the layouts: a title slide, then one idea per slide, few words, the detail in the notes. When they want pictures, give each slide its own in draw, all in this one call.",
             "parameters": [
                 "type": "object",
                 "properties": .object(deckProperties.merging([
@@ -485,17 +481,17 @@ extension AssistantTools {
         ],
         [
             "name": .string(slidesTool),
-            "description": "Changes a presentation: its slides (only the fields you give change), new ones, the order, the theme. read_page numbers its slides. The person can undo it from its card.",
+            "description": "Changes a presentation: its slides (only the fields you give), new ones, their order, the theme. read_page numbers them.",
             "parameters": [
                 "type": "object",
-                "properties": .object(deckProperties.merging([
+                "properties": .object(deckProperties.mapValues(unexplained).merging([
                     "page": deckPageSchema,
                     "slides": ["type": "array", "description": "With make_presentation's fields.", "items": ["type": "object", "properties": .object(slideFields.merging([
-                        "slide": ["type": "integer", "description": "The number of the slide to change. Omit it for a new one."],
-                        "after": ["type": "integer", "description": "For a new one: the slide it goes after, 0 for the start; omit for the end."],
+                        "slide": ["type": "integer", "description": "Its number; omit it for a new one."],
+                        "after": ["type": "integer", "description": "For a new one: the slide it goes after, 0 for the start."],
                     ]) { $1 })]],
-                    "remove": ["type": "array", "items": ["type": "integer"], "description": "Slides to take away, by the number they have now."],
-                    "order": ["type": "array", "items": ["type": "integer"], "description": "The slides in their new order, by the number they have now."],
+                    "remove": ["type": "array", "items": ["type": "integer"], "description": "By the number they have now."],
+                    "order": ["type": "array", "items": ["type": "integer"], "description": "All of them, by the number they have now."],
                 ]) { $1 }),
             ],
         ],

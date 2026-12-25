@@ -61,9 +61,9 @@ enum JotHelpers {
     nonisolated static let declaration: JSONValue = [
         "name": "work_together",
         "description": """
-        Calls two to four helpers to work with you at the same time, each on a part of the job that needs looking on the web: compare the same thing in several shops, find flights while another finds hotels, read about several subjects. \
-        They're for this job only and aren't in the person's agents. Each browses in its own tab without the person's accounts, can't sign in, buy nor ask, and doesn't see this conversation nor the notes: give each everything it needs in its task, and nothing private. \
-        You get their reports and what they found, by card ids for show_results; you do the rest. Each costs as much as an answer: not for one thing, nor for what a single page says.
+        Calls two to four helpers to work at the same time, for this job only, each on a part that needs looking on the web: the same thing in several shops, flights while another finds hotels, several subjects. \
+        Each browses in its own tab without the person's accounts, can't sign in, buy nor ask, and sees neither this conversation nor the notes: give each all it needs in its task, and nothing private. \
+        You get their reports, and card ids for show_results. Each costs as much as an answer: not for one thing, nor for what a single page says.
         """,
         "parameters": [
             "type": "object",
@@ -71,8 +71,8 @@ enum JotHelpers {
                 "helpers": ["type": "array", "items": [
                     "type": "object",
                     "properties": [
-                        "name": ["type": "string", "description": "One or two words for what it does, in the person's language: “Vuelos”, “Hoteles”."],
-                        "task": ["type": "string", "description": "The whole task, with every detail it needs and what to bring back, in the person's language."],
+                        "name": ["type": "string", "description": "One or two words, in the person's language: “Vuelos”."],
+                        "task": ["type": "string", "description": "The whole of it, with every detail and what to bring back, in the person's language."],
                     ],
                     "required": ["name", "task"],
                 ]],

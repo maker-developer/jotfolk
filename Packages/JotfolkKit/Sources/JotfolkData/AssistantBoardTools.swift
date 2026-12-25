@@ -189,6 +189,6 @@ extension AssistantTools {
     ]
 
     /// Wherever a picture fits: one there is, or one to be drawn for it.
-    nonisolated static let imageField: JSONValue = ["type": "string", "description": "A picture there is: its image_id, its doc id or its https address."]
-    nonisolated static let drawField: JSONValue = ["type": "string", "description": "Or one to be drawn for here: describe it fully, in English."]
+    nonisolated static let imageField: JSONValue = ["type": "string", "description": "A picture there is: its image_id, doc id or https address."]
+    nonisolated static let drawField: JSONValue = ["type": "string", "description": "Or one to draw for here, described in full, in English."]
 }

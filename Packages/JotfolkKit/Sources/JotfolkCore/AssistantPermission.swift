@@ -54,6 +54,8 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
         case openAddress
         /// Look at the phone's own calendar, whose events go to the AI.
         case seeCalendar
+        /// Do something by itself (`target`) each time something happens.
+        case watch
     }
 
     /// The tool that waits, so "always allow" covers the same kind of action.
@@ -102,7 +104,7 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
     }
 
     /// True when the person may let this kind of action through for the rest of the conversation.
-    public var canAlwaysAllow: Bool { ![.trashPage, .trashRows, .publishPage, .unpublishPage, .addComment, .deleteAgent, .webAct, .webSignIn, .webLogin, .webCode, .webHandOver, .openAddress, .seeCalendar].contains(action) }
+    public var canAlwaysAllow: Bool { ![.trashPage, .trashRows, .publishPage, .unpublishPage, .addComment, .deleteAgent, .webAct, .webSignIn, .webLogin, .webCode, .webHandOver, .openAddress, .seeCalendar, .watch].contains(action) }
     /// True when one yes can be for all of these in this request.
     public var canCoverAll: Bool { (action == .webAct && kind != nil) || [.trashPage, .trashRows].contains(action) }
 

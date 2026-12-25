@@ -42,7 +42,7 @@ struct Partner {
         return run.summary.map { BackgroundAnswer.plainText(of: AgentText.clean($0)) } ?? (run.status == .failed ? AgentText.trouble(run.error) : "")
     }
     /// The last thing it was asked.
-    var asked: String? { isJot ? assistant.messages.last { $0.role == .person }?.text : store.lastAsked[id] }
+    var asked: String? { isJot ? assistant.messages.last { $0.role == .person && $0.news == nil }?.text : store.lastAsked[id] }
 
     // MARK: Telling it
 

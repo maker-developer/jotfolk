@@ -44,6 +44,7 @@ final class Crew {
             $0.look = nil
             $0.jotDailyTokens = nil
         }
+        Watches.shared.kept.change { $0.eraseAll(of: nil) }
     }
 
     /// The most Jot may use in a day, counted on each device as its details show it.

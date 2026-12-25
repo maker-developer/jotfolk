@@ -102,12 +102,12 @@ extension AssistantTools {
 
     nonisolated static let checkWebDeclaration: JSONValue = [
         "name": "check_web",
-        "description": "Opens a web page of a code project in a real browser engine on this device, runs its JavaScript for a moment and answers what happened: errors and console messages with their file and line, the page's title, how many elements it has and the start of its visible text. Call it after writing HTML, CSS or JavaScript, and fix what it reports before saying the page works. A .js file given as the path runs inside an empty page.",
+        "description": "Runs a web page of a code project in a real browser engine and answers what happened: errors and console messages with their file and line, its title, how many elements it has and the start of its text. Call it after writing HTML, CSS or JavaScript, and fix what it reports before saying it works. A .js file runs inside an empty page.",
         "parameters": [
             "type": "object",
             "properties": [
                 "project": ["type": "string", "description": "Project page id; omit for this job's project or the open page's."],
-                "path": ["type": "string", "description": "The page to open, like index.html or games/snake.html; omit for index.html."],
+                "path": ["type": "string", "description": "Like games/snake.html; omit for index.html."],
             ],
         ],
     ]

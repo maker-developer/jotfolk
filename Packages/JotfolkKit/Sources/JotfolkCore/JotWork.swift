@@ -304,6 +304,14 @@ public enum JotRequest {
     /// They asked for a page to be as it was: “recupera lo que tenía ayer”, “vuelve a la versión de antes”.
     public static func asksToBringBack(_ text: String) -> Bool { asks(text, restoring, restored) }
 
+    /// They asked for something to be done each time something happens: “cuando se atrase una tarea,
+    /// pásala a mañana”, “cada vez que apunte un gasto…”. In a long message it can be pasted text.
+    public static func asksToWatch(_ text: String) -> Bool {
+        guard !isNewJob(text) else { return false }
+        let said = words(text)
+        return said.contains { watching.contains($0) } || zip(said, said.dropFirst()).contains { pair in eachTime.contains { $0 == pair } }
+    }
+
     /// A few words that go on with what was just asked: “todavía queda una”, “esa también”.
     public static func goesOn(_ text: String) -> Bool {
         let words = words(text)
@@ -336,6 +344,8 @@ public enum JotRequest {
     private static let thrown: Set<String> = ["papelera", "quita", "quitala", "quitalo", "quitalas", "quitalos", "quitame", "quites", "quito", "quitar", "tira", "tiro", "tirar", "vacia", "vacio", "vaciar", "remove", "erase", "rid"]
     private static let arranging = ["muev", "mover", "organi", "reorgani", "coloca", "clasifi", "agrupa", "acomod", "move", "moving", "arrange", "sort", "tidy"]
     private static let arranged: Set<String> = ["ordena", "ordename", "ordenala", "ordenalo", "ordenalas", "ordenalos", "ordenar", "ordenes", "pasa", "pasala", "pasalo", "pasalas", "pasalos", "pasame", "pasar", "pases", "pon", "ponla", "ponlo", "ponlas", "ponlos", "poner", "mete", "metela", "metelo", "metelas", "metelos", "meter", "put", "group"]
+    private static let watching: Set<String> = ["cuando", "siempre", "vigila", "vigile", "vigilar", "pendiente", "atento", "atenta", "whenever", "when", "watch", "always"]
+    private static let eachTime = [("cada", "vez"), ("cada", "que"), ("en", "cuanto"), ("a", "medida"), ("every", "time"), ("each", "time"), ("as", "soon"), ("keep", "an"), ("si", "se"), ("if", "a")]
     private static let planning = ["marca", "complet", "cambia", "cambie", "aplaz", "pospon", "reprogram", "reparte", "repart", "adelant", "termina", "tacha", "mark", "check", "finish", "reschedul", "postpon", "spread", "change"]
     private static let planned: Set<String> = ["da", "dalas", "quita", "quitale", "quitales", "set"]
     private static let reshaping = ["junta", "junte", "fusion", "combin", "unific", "divid", "separ", "trocea", "cambi", "reemplaz", "remplaz", "sustitu", "corrig", "corrij", "renombr", "merg", "join", "split", "replac", "chang", "swap", "renam", "substitut", "correct"]

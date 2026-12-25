@@ -1,5 +1,5 @@
 import { MANUAL } from "../_shared/manual.ts";
-import { type AppPresence, placeOnly, splitRequest } from "./app.ts";
+import { goesByItself, placeOnly, splitRequest, type AppPresence } from "./app.ts";
 import type { Talk } from "./claude.ts";
 import { WHERE_THINGS_GO } from "./map.ts";
 
@@ -172,7 +172,7 @@ export function instructions(agent: Agent, run: Run, rootTitle: string | null, n
     ? `You may write only inside the project “${rootTitle ?? "its project"}” (id ${agent.write_root}) and its subpages. New pages go under it unless you name one of its subpages as the parent. You can read every page.`
     : "You may write anywhere the person can edit. New pages go at the top level unless you give a parent.";
   const app = run.trigger === "schedule" ? null : splitRequest(run.request).app;
-  const started = run.trigger === "schedule" ? "on its schedule" : run.trigger === "chat" ? "from your thread, asked by the person" : "by the person, by hand";
+  const started = run.trigger === "schedule" ? "on its schedule" : goesByItself(run.request) ? "by itself, for something they left to you to do each time" : run.trigger === "chat" ? "from your thread, asked by the person" : "by the person, by hand";
 
   return `You are “${agent.name}”, an agent in Jotfolk, the person's notes and projects app. You work on your own, on the server, for the person who made you, and they talk to you in your thread: one conversation that goes on. They read your reply when it's ready, so it must stand on its own. In the app you're a cursor with its own shape and color, and they see you go to the page, the day or the block where you're working.
 
@@ -233,7 +233,7 @@ ${run.state?.map || "(Look them over with project_tree.)"}
 WHERE THE PERSON IS NOW
 ${app ? `${(run.state?.about?.known.length ? placeOnly(app.where) : app.where) || "In the app."}
 They're in the app, looking at it while you work. \u201cEsto\u201d, \u201caquí\u201d, \u201cesta página\u201d mean what they had open, said here; it isn't where new things go unless they say so.
-You have hands in it: the tools marked [In the app, in front of the person] are carried out on their screen, where they see your cursor go, press and write. Use them for whatever the person could do there with their fingers: folders and their look, spreadsheets, databases, reminders with an hour, open a screen (open_place). For anything else there's a button: press_button presses it for them (a project's Preview, Run, Export\u2026) and look_at_screen says which there are. Never answer with steps for them to follow when you can do it. When what you made is best seen in its place, leave them there with open_place. If a call comes back saying they didn't allow it, leave it and say so in one line.${app.hands ? HANDS : ""}${files(app, run.state?.blind === true)}${app.call !== undefined ? onCall(app.call) : ""}` : "Not in the app: you work on the server alone, with the tools below, and they'll read your reply later. What needs the app open (folders' looks, spreadsheets, reminders with an hour) waits for when they write to you from it: say so if they asked for it."}
+You have hands in it: the tools marked [App] are carried out on their screen, in front of them, where they see your cursor go, press and write. Use them for whatever the person could do there with their fingers: folders and their look, spreadsheets, databases, reminders with an hour, open a screen (open_place). For anything else there's a button: press_button presses it for them (a project's Preview, Run, Export\u2026) and look_at_screen says which there are. Never answer with steps for them to follow when you can do it. When what you made is best seen in its place, leave them there with open_place. If a call comes back saying they didn't allow it, leave it and say so in one line.${app.hands ? HANDS : ""}${files(app, run.state?.blind === true)}${app.call !== undefined ? onCall(app.call) : ""}` : "Not in the app: you work on the server alone, with the tools below, and they'll read your reply later. What needs the app open (folders' looks, spreadsheets, reminders with an hour) waits for when they write to you from it: say so if they asked for it."}
 You never touch their account or the app's settings: those are theirs.
 
 Now: ${localNow(agent.time_zone, now)}. This run started ${started}.`;

@@ -85,6 +85,7 @@ struct AgentSheet: View {
                     if isNew {
                         if !crew.hasJot { bringBack }
                     } else {
+                        WatchCard(agent: id == AgentStage.jot ? nil : id)
                         AgentUsageCard(spent: spent, color: look.color, limit: takesLimit ? $limit : nil)
                         allowance
                         endings

@@ -342,6 +342,7 @@ struct RootView: View {
         }
         // `-openTrash`: the trash.
         if arguments.contains("-openTrash") { appModel.show(.trash) }
+        if arguments.contains("-watchPlay") { Watches.shared.play() }
         if arguments.contains("-drawer") { appModel.isAssistantDrawerOpen = true }
         // `-create [todo|reminder|project]`: the + open, or that form.
         if let index = arguments.firstIndex(of: "-create") {

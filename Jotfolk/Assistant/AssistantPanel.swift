@@ -1227,12 +1227,12 @@ private struct MessageView: View, Equatable {
     var body: some View {
         Group {
             switch message.role {
-            case .person: person
+            case .person: if let news = message.news { NewsLine(news: news, onOpen: onOpen) } else { person }
             case .jot: jot.contextMenu { if !showsFooter, !message.isLive { held } }
             }
         }
         // One comfortable column on wide windows (iPad, Mac); the phone is narrower anyway.
-        .frame(maxWidth: ChatInk.readingWidth, alignment: message.role == .person ? .trailing : .leading)
+        .frame(maxWidth: ChatInk.readingWidth, alignment: message.news != nil ? .center : message.role == .person ? .trailing : .leading)
         .frame(maxWidth: .infinity)
     }
 

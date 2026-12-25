@@ -625,13 +625,13 @@ extension AssistantTools {
     nonisolated static let databaseDeclarations: [JSONValue] = [
         [
             "name": "create_database",
-            "description": "Makes a database: a table of rows with properties (a project's tasks with status and dates, a reading list, exams). With in_page it is shown inside that page (make the page first with create_page). Give its properties and, if you know them, its rows. It gets exactly the properties you list, in that order. The rows' titles are its first column, called “Name” (“Nombre” in Spanish): never list that one.",
+            "description": "Makes a database: rows with properties (a project's tasks with status and dates, a reading list, exams), on a page of its own or inside one. It gets exactly the properties you list, in that order. The rows' titles are its first column, called “Name” (“Nombre” in Spanish): never list that one.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "title": ["type": "string"],
-                    "in_page": ["type": "string", "description": "Page id to show it in, at the end. Omit for a page of its own."],
-                    "parent": ["type": "string", "description": "Without in_page: the page to put it under."],
+                    "in_page": ["type": "string", "description": "Page id to show it in, at the end."],
+                    "parent": ["type": "string", "description": "Or the page to put it under."],
                     "properties": [
                         "type": "array",
                         "items": [
@@ -639,7 +639,7 @@ extension AssistantTools {
                             "properties": [
                                 "name": ["type": "string"],
                                 "type": ["type": "string", "enum": ["text", "number", "date", "status", "select", "multi_select", "checkbox", "url", "person"]],
-                                "options": ["type": "array", "items": ["type": "string"], "description": "For select, multi_select and status (status: to do, in progress, done, in that order)."],
+                                "options": ["type": "array", "items": ["type": "string"], "description": "For select, multi_select and status (to do, in progress, done, in that order)."],
                             ],
                             "required": ["name", "type"],
                         ],
@@ -651,19 +651,19 @@ extension AssistantTools {
         ],
         [
             "name": "add_rows",
-            "description": "Adds rows to a database, with their values by property name. Read it first (read_page) to see its properties and options.",
+            "description": "Adds rows to a database. Read it first (read_page) to see its properties and options.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "database": ["type": "string", "description": "Database id or title. Omit for the open one."],
-                    "rows": rowsSchema,
+                    "rows": sameRows,
                 ],
                 "required": ["rows"],
             ],
         ],
         [
             "name": "update_rows",
-            "description": "Changes rows of a database: their title or values by property name. Only the values given change; null clears one.",
+            "description": "Changes rows of a database. Only the values given change; null clears one.",
             "parameters": [
                 "type": "object",
                 "properties": [
@@ -675,7 +675,7 @@ extension AssistantTools {
                             "properties": [
                                 "row": ["type": "string", "description": "The row's id in brackets, or its title."],
                                 "title": ["type": "string"],
-                                "values": valuesSchema,
+                                "values": ["type": "object", "description": "As in create_database."],
                             ],
                             "required": ["row"],
                         ],
@@ -761,7 +761,7 @@ extension AssistantTools {
 
     nonisolated private static let valuesSchema: JSONValue = [
         "type": "object",
-        "description": "Property name → value: text; a number; a day yyyy-MM-dd or a range yyyy-MM-dd/yyyy-MM-dd; true or false; an option's name (select, status) or a list of names (multi_select); for person, names of the people listed in that property (you can't add others: people are added from who the page is shared with).",
+        "description": "Property name → value: text; a number; true or false; a day yyyy-MM-dd or a range yyyy-MM-dd/yyyy-MM-dd; an option's name, or a list of them for multi_select; for person, only names listed in that property.",
     ]
 
     nonisolated private static let rowsSchema: JSONValue = [
@@ -775,6 +775,17 @@ extension AssistantTools {
                 "image": ["type": "string", "description": "Its cover, seen in a gallery: an image_id."],
                 "draw": ["type": "string", "description": "Or what to draw for it."],
             ],
+            "required": ["title"],
+        ],
+    ]
+
+    /// The same, for the tool that adds them to one there is.
+    nonisolated private static let sameRows: JSONValue = [
+        "type": "array",
+        "description": "As in create_database, 100 at most.",
+        "items": [
+            "type": "object",
+            "properties": ["title": ["type": "string"], "values": ["type": "object"], "image": ["type": "string"], "draw": ["type": "string"]],
             "required": ["title"],
         ],
     ]

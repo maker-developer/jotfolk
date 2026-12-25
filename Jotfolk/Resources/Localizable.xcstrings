@@ -27148,6 +27148,406 @@
           }
         }
       }
+    },
+    "Do this by itself each time": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hacer esto por su cuenta cada vez"
+          }
+        }
+      }
+    },
+    "You can take it off in its details.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes quitarlo en sus detalles."
+          }
+        }
+      }
+    },
+    "Seeing what's done by itself": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando lo que se hace solo"
+          }
+        }
+      }
+    },
+    "Setting what's done by itself": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejándolo puesto para cada vez"
+          }
+        }
+      }
+    },
+    "Saw what's done by itself": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miró lo que se hace solo"
+          }
+        }
+      }
+    },
+    "Set what's done by itself": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo dejó puesto para cada vez"
+          }
+        }
+      }
+    },
+    "“%@” is late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarea atrasada: %@"
+          }
+        }
+      }
+    },
+    "You finished “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarea hecha: %@"
+          }
+        }
+      }
+    },
+    "New in “%@”: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nuevo en «%1$@»: %2$@"
+          }
+        }
+      }
+    },
+    "“%@” has changed in “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%1$@» ha cambiado en «%2$@»"
+          }
+        }
+      }
+    },
+    "“%@” has changed": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambios en «%@»"
+          }
+        }
+      }
+    },
+    "When a to-do is late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando una tarea se atrasa"
+          }
+        }
+      }
+    },
+    "When a to-do in “%@” is late": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando se atrasa una tarea de «%@»"
+          }
+        }
+      }
+    },
+    "When you finish a to-do": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando terminas una tarea"
+          }
+        }
+      }
+    },
+    "When you finish a to-do in “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando terminas una tarea de «%@»"
+          }
+        }
+      }
+    },
+    "When there's a new row in “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando hay una fila nueva en «%@»"
+          }
+        }
+      }
+    },
+    "When there's a new page in “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando hay una página nueva en «%@»"
+          }
+        }
+      }
+    },
+    "When “%@” changes": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando cambia «%@»"
+          }
+        }
+      }
+    },
+    "By Itself": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Por su cuenta"
+          }
+        }
+      }
+    },
+    "Don't do this any more": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Que ya no lo haga"
+          }
+        }
+      }
+    },
+    "%lld to-dos are late": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld to-do is late"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld to-dos are late"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tarea atrasada"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tareas atrasadas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "You finished %lld to-dos": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You finished %lld to-do"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "You finished %lld to-dos"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Terminaste %lld tarea"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Terminaste %lld tareas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld new rows in “%@”": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld new row in “%2$@”"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld new rows in “%2$@”"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld fila nueva en «%2$@»"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld filas nuevas en «%2$@»"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld new pages in “%@”": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld new page in “%2$@”"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld new pages in “%2$@”"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld página nueva en «%2$@»"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld páginas nuevas en «%2$@»"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld changes in “%@”": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld change in “%2$@”"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld changes in “%2$@”"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld cambio en «%2$@»"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld cambios en «%2$@»"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "version": "1.0"

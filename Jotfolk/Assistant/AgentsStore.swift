@@ -47,6 +47,8 @@ final class AgentsStore {
     private(set) var doing: [UUID: String] = [:]
     /// What the person has said in each run, and what had been said before it.
     @ObservationIgnored private var theirs: [UUID: [(words: String, before: JotBefore)]] = [:]
+    /// The last run of an agent before the one it went to by itself.
+    @ObservationIgnored private var lastBefore: [UUID: AgentRun] = [:]
     /// How many times the server has said something about a run, as it happens.
     private(set) var beats: [UUID: Int] = [:]
     /// Whether the server gives what came later: asked for until it says no.
@@ -256,6 +258,7 @@ final class AgentsStore {
                 if now.status.isOver {
                     let words = OneLine.of(BackgroundAnswer.plainText(of: now.summary ?? (now.error.map { AgentText.trouble($0) } ?? "")))
                     if now.status != .failed, queued[agent.id] != nil { try? await sendQueued(agent); return }
+                    if now.quiet { stage.forget(agent.id); return }
                     if now.status == .stopped { stage.halt(agent.id) } else { stage.end(agent.id, now.status == .done ? .done : .failed, String(words.prefix(140)), stays: made) }
                     return
                 }
@@ -508,11 +511,11 @@ final class AgentsStore {
     }
 
     /// Where the person is, sent with their words, and the files there are to read.
-    private func located(_ words: String, _ agent: UUID, _ files: [JotDocument], _ call: String?) -> String {
+    private func located(_ words: String, _ agent: UUID, _ files: [JotDocument], _ call: String?, _ news: WatchNews?) -> String {
         guard let app = stage?.app, let context = AccountSpaces.shared.current?.container.mainContext else { return words }
         AgentHands.shared.keep(files, for: agent)
         let new = files.map(AgentFile.init), before = AgentHands.shared.files(of: agent).filter { old in !new.contains { $0.id == old.id } }
-        return AgentApp.request(words, device: AppSense.device, place: place(for: agent, app, context, words), files: new, before: before, call: call)
+        return AgentApp.request(words, device: AppSense.device, place: place(for: agent, app, context, words), news: news, files: new, before: before, call: call)
     }
 
     /// Who they are and where, and then what's known of them, as much as fits.
@@ -566,6 +569,7 @@ final class AgentsStore {
         telling = []
         lastAsked = [:]
         theirs = [:]
+        lastBefore = [:]
         doing = [:]
         calls = [:]
         trouble = [:]
@@ -600,18 +604,35 @@ final class AgentsStore {
         quit(agent.id)
         agents.removeAll { $0.id == agent.id }
         latest[agent.id] = nil
+        Watches.shared.kept.change { $0.eraseAll(of: agent.id) }
+    }
+
+    /// It has used all it may in a day.
+    struct Spent: Error {}
+
+    /// Something it was told to see to has happened: it goes by itself. With the app leaving, it goes
+    /// with what it has on the server.
+    func goByItself(_ agent: Agent, _ words: String, _ news: WatchNews, isAway: Bool) async throws {
+        telling.insert(agent.id)
+        defer { telling.remove(agent.id) }
+        if let most = agent.dailyTokens, let today = await spent(by: agent.id)?[.today()], today >= most { throw Spent() }
+        let run = try await start(agent, request: words, news: news, isAway: isAway)
+        // Nobody is taken to where it works: they're at something else.
+        if !isAway, let stage { lead(agent, run: run, on: stage, isResumed: true) }
     }
 
     /// Starts a run; answers its id.
     @discardableResult
-    func start(_ agent: Agent, request: String = "", attaching files: [JotDocument] = [], call: String? = nil, fromChat: Bool = false) async throws -> UUID {
+    func start(_ agent: Agent, request: String = "", attaching files: [JotDocument] = [], call: String? = nil, news: WatchNews? = nil, isAway: Bool = false, fromChat: Bool = false) async throws -> UUID {
         // The photos it has to look at are given it from the account: they have to be there.
         try await ChatFiles.shared.ready(files.filter(\.isSeen).compactMap { file in file.file.map { (file.id, $0) } })
-        let located = located(request, agent.id, files, call), last = latest[agent.id]
+        let located = if isAway, let news { AgentApp.request(request, news: news) } else { located(request, agent.id, files, call, news) }
+        let last = latest[agent.id]
         let id = try AgentsAPI.startedRun(from: await send { AgentsAPI.start($0, accessToken: $1, agent: agent.id, request: located, fromChat: fromChat) })
+        if news != nil { lastBefore[agent.id] = last }
         if !fromChat {
             let isFresh = (last?.finishedAt?.timeIntervalSinceNow ?? -.infinity) > -1_800
-            theirs = [id: [(request, call.map(JotBefore.init(call:)) ?? (isFresh ? JotBefore(words: last?.request ?? "", answer: last?.summary ?? "") : JotBefore()))]].merging(theirs.filter { leading[$0.key] != nil }) { new, _ in new }
+            theirs = [id: [(news?.said ?? request, news != nil ? JotBefore() : call.map(JotBefore.init(call:)) ?? (isFresh ? JotBefore(words: last?.request ?? "", answer: last?.summary ?? "") : JotBefore()))]].merging(theirs.filter { leading[$0.key] != nil }) { new, _ in new }
         }
         await refreshRun(id)
         return id
@@ -712,7 +733,8 @@ final class AgentsStore {
             return run
         }
         let finished = latest[run.agent]?.status.isOver == false && run.status.isOver
-        latest[run.agent] = run
+        // It went by itself and there was nothing to do: the last thing said is the one before.
+        latest[run.agent] = run.quiet && run.status.isOver && run.news != nil ? lastBefore[run.agent] : run
         if run.status.isOver { asked[run.id] = nil; questions[run.id] = nil }
         // A run that just ended may have renamed the agent, set its schedule or left a card.
         if finished { await refresh() }
@@ -1169,7 +1191,7 @@ enum AgentText {
         case "create_agent": return String(localized: "Made the agent “\(subject)”")
         case "message_agent": return String(localized: "Asked “\(subject)” to work on it")
         case "check_agent": return String(localized: "Checked on “\(subject)”")
-        case "update_task": return String(localized: "Changed the to-do “\(subject)”")
+        case "update_task": return subject.isEmpty ? String(localized: "Changed a to-do") : String(localized: "Changed the to-do “\(subject)”")
         case "move_page":
             let into = step.detail ?? ""
             return into.isEmpty ? String(localized: "Moved “\(subject)” to the top") : String(localized: "Moved “\(subject)” into “\(into)”")

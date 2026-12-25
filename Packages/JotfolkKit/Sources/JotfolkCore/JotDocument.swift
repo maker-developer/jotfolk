@@ -179,14 +179,14 @@ public struct JotDocument: Codable, Hashable, Sendable, Identifiable {
 
     public static let declaration: JSONValue = [
         "name": .string(tool),
-        "description": "Reads the text of a PDF, a Word, PowerPoint or Excel file, a photo or an audio transcript: one attached in this chat, or one in a page (shown as [PDF: … doc id] or [image … doc id]). Long documents come in parts: read on with from. To find where a topic is in a long PDF, use find first, then read those pages whole. Read everything a task needs before writing from it.",
+        "description": "Reads the text of a PDF, a Word, PowerPoint or Excel file, a photo or an audio transcript: one attached in this chat, or one in a page (shown there with its doc id). Long ones come in parts: read on with from. In a long PDF, use find for where a topic is, then read those pages whole. Read all a task needs before writing from it.",
         "parameters": [
             "type": "object",
             "properties": [
                 "document": ["type": "string", "description": "The doc id, or the file's name. Omit when there is only one."],
-                "from": ["type": "integer", "description": "First page to read (1-based). Default 1."],
-                "to": ["type": "integer", "description": "Last page to read. Default: as far as fits."],
-                "find": ["type": "string", "description": "Words to look for: returns the pages that mention them, with excerpts."],
+                "from": ["type": "integer", "description": "First page to read, from 1."],
+                "to": ["type": "integer", "description": "Last page; as far as fits when omitted."],
+                "find": ["type": "string", "description": "Words to look for: gives the pages with them, with excerpts."],
             ],
         ],
     ]

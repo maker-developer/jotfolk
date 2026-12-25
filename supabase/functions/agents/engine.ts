@@ -10,7 +10,7 @@
 // stretches.ts.
 
 import { instructions, NUDGE, type Agent, type Run, type RunState } from "./prompt.ts";
-import { appAnswer, appStep, appTools, hasApp, isAppTool, splitRequest } from "./app.ts";
+import { appAnswer, appStep, appTools, goesByItself, hasApp, isAppTool, saysNothing, splitRequest } from "./app.ts";
 import type { ClaudeClient } from "../_shared/models.ts";
 import { claude } from "./claude.ts";
 import { mapOf } from "./map.ts";
@@ -65,7 +65,9 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
   const rootTitle = agent.write_root ? await env.pageTitle(agent.write_root) : null;
   let state: RunState = { ...(run.state ?? {}) };
   const { words, app } = splitRequest(run.request);
-  const inApp = hasApp(run);
+  const inApp = hasApp(run), byItself = goesByItself(run.request);
+  // What it's told when it goes by itself is long, and it isn't the size of the job.
+  const weighed = byItself ? "" : words;
   // One model for the whole run, even if the person picks another meanwhile. One begun before
   // there was a choice goes on with OpenAI's.
   state.model ??= state.response_id || !env.modelFor ? { service: "openai", model: env.model } : await env.modelFor(agent.owner_id);
@@ -85,8 +87,8 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
   const finish = async (said: string, nothingNew = false) => {
     const summary = cleanText(said).trim() || "Done.";
     await env.addStep(run, { kind: "done", detail: summary.slice(0, 4000), place: THREAD });
-    // Only a run on its schedule may stay quiet: whatever the person asked gets its reply.
-    const quiet = nothingNew && run.trigger === "schedule";
+    // Only a run nobody asked for may stay quiet: whatever the person said gets its reply.
+    const quiet = run.trigger === "schedule" ? nothingNew : byItself && (nothingNew || saysNothing(summary));
     state.found = undefined;
     await save({ status: "done", summary: summary.slice(0, 4000), finished: true, ...(quiet ? { quiet: true } : {}) });
     await env.finishedAgent(agent);
@@ -236,7 +238,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
         }
         // Nothing left: it's done, after its check. Else, on with what's left.
         if (!ended) await goOn(reply);
-        else if (needsCheck(state, agent, words)) await goOn(summary, { checked: true, checking: true });
+        else if (needsCheck(state, agent, weighed)) await goOn(summary, { checked: true, checking: true });
         else {
           await finish(summary || reply);
           return;
@@ -250,7 +252,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
         }
         // When the person wrote something, words without tools are the reply: no need to push for finish.
         if ((state.nudges ?? 0) >= 2 || (reply && (words || photos.length))) {
-          if (needsCheck(state, agent, words)) {
+          if (needsCheck(state, agent, weighed)) {
             if (isFull(run, state)) await goOn(reply, { checked: true, checking: true });
             else await submit([{ role: "user", content: check(state, asked) }], { checked: true });
             continue;
@@ -307,7 +309,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
         await save();
       }
       if (summary !== null && ending !== null) {
-        if (nothingNew || !needsCheck(state, agent, words)) {
+        if (nothingNew || !needsCheck(state, agent, weighed)) {
           state.outputs = undefined;
           await finish(summary, nothingNew);
           return;
