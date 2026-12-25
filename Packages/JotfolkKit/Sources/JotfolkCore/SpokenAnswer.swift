@@ -123,6 +123,30 @@ public enum SpokenAnswer: Equatable, Sendable {
     private static let halting: Set<String> = ["para", "parate", "paralo", "detente", "detenlo", "cancela", "cancelalo", "dejalo", "olvidalo", "stop", "cancel", "basta", "alto", "sigas"]
     private static let around: Set<String> = ["ya", "eso", "esto", "ahi", "por", "favor", "no", "lo", "que", "estas", "haciendo", "ok", "vale", "de", "hacer", "un", "momento", "todo", "trabajar", "el", "trabajo", "oye", "deja", "it", "please", "working", "that", "now"]
 
+    /// What's said while waiting for the work under way, and is about it: how it's going, or only going
+    /// along (“me avisas cuando lo tengas”, “vale, gracias”). None of it is something else to do.
+    public enum Waiting: Equatable, Sendable { case asks, nods }
+
+    public static func waits(_ text: String) -> Waiting? {
+        let said = plain(text), line = said.joined(separator: " ")
+        guard !said.isEmpty, said.count <= 14 else { return nil }
+        if text.contains("?"), said.allSatisfy({ $0 == "ya" || opening.contains($0) }) { return .asks }
+        if line.range(of: "^((\(openings)) )*(\(wondering.joined(separator: "|")))( (ya|ahora|todavia|eso|con eso|en eso|ahi|now|yet|there))*$", options: .regularExpression) != nil { return .asks }
+        // “Avísame cuando lo tengas” is about this; “avísame cuando llegue el tren” isn't, nor what comes with an “y”.
+        if line.range(of: "^((\(openings)) )*(me avisas|avisame|me dices|dime|me cuentas|cuentame|let me know|tell me) (cuando|en cuanto|when|once) (ya |lo |la |los |las |me |you |you re |it s |este |todo )*(termines|acabes|tengas|hayas|encuentres|sepas|puedas|estes|listo|lista|hecho|done|have|find|finish|ready)\\b", options: .regularExpression) != nil,
+           !said.contains("y"), !said.contains("and") { return .nods }
+        return said.allSatisfy { nodding.contains($0) || opening.contains($0) } ? .nods : nil
+    }
+    private static let opening: Set<String> = ["oye", "y", "pero", "bueno", "ok", "okay", "vale", "entonces", "a", "ver", "eh", "hey", "so", "and"]
+    private static let openings = opening.sorted().joined(separator: "|")
+    private static let wondering = ["como vas", "como va", "como va todo", "como va la cosa", "como te va", "que tal vas", "por donde vas", "en que vas", "en que andas", "que estas haciendo", "que haces", "que andas haciendo",
+                                    "cuanto falta", "cuanto te falta", "te falta mucho", "falta mucho", "ya esta", "ya esta listo", "ya esta lista", "esta listo", "ya lo tienes", "ya la tienes", "ya los tienes", "ya las tienes", "lo tienes", "la tienes",
+                                    "ya lo encontraste", "lo encontraste", "lo has encontrado", "ya terminaste", "terminaste", "has terminado", "ya acabaste", "acabaste", "has acabado", "ya casi", "sigues ahi", "estas ahi", "que paso", "que ha pasado",
+                                    "how s it going", "how is it going", "are you done", "is it done", "is it ready", "what are you doing", "how long", "are you there", "did you find it"]
+    private static let nodding: Set<String> = ["si", "claro", "dale", "bien", "muy", "perfecto", "perfecta", "genial", "excelente", "estupendo", "gracias", "muchas", "mil", "listo", "ya", "eso", "esta", "aja", "mhm", "venga", "sigue", "siguele", "continua", "adelante",
+                                               "te", "espero", "aqui", "me", "tranquilo", "tranquila", "sin", "prisa", "tomate", "tu", "tiempo", "date", "apurate", "rapido", "por", "favor", "jot", "quedo", "pendiente", "de", "acuerdo",
+                                               "yes", "yeah", "sure", "great", "perfect", "good", "fine", "cool", "thanks", "thank", "you", "take", "your", "time", "keep", "going", "go", "on", "i", "ll", "wait", "hurry", "up", "please"]
+
     /// What one says back when it's about throwing something away.
     public static let throwing: Set<String> = ["papelera", "elimina", "eliminar", "elimines", "eliminen", "borra", "borrar", "borres", "bota", "botala", "botalo", "tira", "tirala", "tiralo", "trash", "delete", "remove"]
 

@@ -529,6 +529,10 @@ final class AssistantModel {
         var onCall: String?
     }
 
+    /// What it says between one thing and the next, which isn't something it does.
+    static let between = String(localized: "Putting it together")
+    static let pauses: Set<String> = [between, String(localized: "Thinking"), String(localized: "Working"), String(localized: "Writing")]
+
     // MARK: On a call
 
     /// Told with what's asked on a call. “La primera” means nothing without what had been said.
@@ -824,6 +828,7 @@ final class AssistantModel {
         defaults.removeObject(forKey: Self.cutKey)
         var client = JotClient.live(includeThoughts: !noThoughts)
         client.withManual = true
+        client.isOnCall = JotCall.shared.isOn(with: AgentStage.jot)
         // Keeps answering if the person switches apps; if iOS's time runs out first, the answer
         // stops there and then, keeps what it has, and goes on when they're back (`goOnIfCut`).
         background.begin { [weak self] in self?.pauseForSleep() }
@@ -1165,8 +1170,7 @@ final class AssistantModel {
             guard let index = messages.firstIndex(where: { $0.id == replyID }) else { return }
             change(&messages[index])
         }
-        let between = String(localized: "Putting it together")
-        let pauses: Set<String> = [between, String(localized: "Thinking"), String(localized: "Working"), String(localized: "Writing")]
+        let between = Self.between, pauses = Self.pauses
         func begin(_ title: String, _ activity: Step.Activity = .thinking) {
             update { message in
                 // The pause between two things isn't something it did: it leaves no trace.

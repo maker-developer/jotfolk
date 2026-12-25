@@ -5,6 +5,8 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-25
 
+- **Calls that flow** (2026-12-25): the owner heard the voice repeat itself like a machine and tell things late (see “The voice is told facts”). In the
+  app; a part of it, `calls` and `jot`, waits to be published. Not heard yet with the real voice.
 - **A page's sheet in Projects shows the page as it is** (`PagePreview`, 2026-12-25): the owner found them “all plain text”. Slides, cells with
   their charts, the document's sheet, a database's rows, code in its colors, photos, covers and tables (see “Previews”). On the iPhone since
   2026-12-25 (682bae5; cddcb1e left the app black at launch), without the extensions. The iPad is untried.
@@ -516,6 +518,17 @@ calls a day **per account**, not per agent.
   like are also heard by the app itself (`asksToHangUp`). After 45 s without a word it says goodbye and hangs up (`beat`); what
   Jot talks or works doesn't count, waiting for a yes does. If they go on talking during the goodbye, it stays.
   Try it with a pretend server that answers `-callDemo -callHost`.
+- **The voice is told facts, never how to say them** (2026-12-25, asked by the owner: “the more odd rules, the more robotic”). It answers by
+  itself as soon as they stop talking, so what the app adds to its own words goes without `speak` (`JotCall.note`): told “it's noted, nothing has been
+  stopped, say so”, it said just that, every time and right after its own “I'm on it”. Don't add “briefly”, “in a few words” and the like.
+- **What's done and what's heard are the same moment**: `CallNews` (core) passes each thing it does as it begins (`Partner.live`: the web page's
+  line, Jot's step, the agent's), out loud now and then, each once and less often the longer it takes, and otherwise without a word, so
+  “¿cómo vas?” has an answer. `CallAnswer` tells Jot's answer while it's being written, a sentence at a time (`Partner.saying`; an agent's comes
+  whole from the server), stops at about 420 letters, and drops the rest when talked over. “Me avisas cuando lo tengas” and “¿cómo vas?” are
+  never queued as work (`SpokenAnswer.waits`). A result is followed by an instruction (“Tell them.”), since alone it was turned down.
+- In `relay.ts`, **not published**: the instructions cut to a third and 400 ms of silence instead of 600 before it answers; in `jot`, less thinking while on
+  a call (`jot_call`), as agents do already.
+- A pretend voice that hands work over, with the time of each thing: `. .claude/local/talk.sh; talk <name> <seconds> "3|words|its reply|d" -tab jot -jotScript found`.
 - **In its thread** a call is a line (`agent_calls`), and the agent is told of the last ones (`spokenOn`), as of a job it was
   stopped at (`stoppedAt`).
 - Try it without a server: `-agentPlay -openJot agents` with `-jotScript hands|trash|shop|found`, `-sendAttached`,

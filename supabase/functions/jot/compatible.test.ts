@@ -30,6 +30,8 @@ test("Muse always thinks, but only as much as it's worth", () => {
   assert.ok(!("tool_choice" in work));
   // "none" would be turned down.
   assert.equal((prepare({ messages: [], tools, jot_thoughts: false }, ember, "") as any).reasoning_effort, "minimal");
+  // On a call there's somebody waiting.
+  assert.equal((prepare({ messages: [], tools, jot_call: true }, ember, "") as any).reasoning_effort, "low");
 });
 
 test("with Muse what never changes goes first and what changes last, so it's remembered", () => {

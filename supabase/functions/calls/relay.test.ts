@@ -28,6 +28,9 @@ test("the first frame carries the key and the app's agent as the one who works",
   // The app hangs up when it hears these: SpokenAnswer.hangsUp.
   assert.match(frame.session.instructions, /“Cuelgo”.*“Hanging up”/);
   assert.ok(!("preseeded_history" in frame.session));
+  // Who it is and what it can do, and not a manual of how to talk.
+  assert.ok(frame.session.instructions.length < 1_800, String(frame.session.instructions.length));
+  assert.equal(frame.session.audio.input.turn_detection.vad_settings.endpointing_delay_ms, 400);
 });
 
 test("what was said is told in its instructions, never as a history that would hush its results", () => {

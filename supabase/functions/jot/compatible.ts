@@ -10,7 +10,7 @@ const MAX_OUTPUT_TOKENS = 16_000;
 /// Muse thinks inside the same count, so it gets room of its own for it.
 const THINKING_ROOM = 6_000;
 const ALLOWED_FIELDS = new Set(["messages", "tools", "tool_choice", "max_tokens"]);
-// Also read, never sent on: jot_thoughts, jot_manual.
+// Also read, never sent on: jot_thoughts, jot_manual, jot_call.
 
 /// The request as the service gets it: the app's conversation, the server's model, a capped
 /// length, and the settings that keep each service's models on track.
@@ -35,8 +35,9 @@ export function prepare(body: Record<string, unknown>, picked: Model, manual: st
   const hasTools = Array.isArray(clean.tools) && clean.tools.length > 0;
   if (isMeta) {
     // Left alone it thinks as hard as it can, which is slow and dear. With tools it's work, and a
-    // middling amount pays for itself; for words alone, a little. It can't be told not to.
-    clean.reasoning_effort = body.jot_thoughts === false ? "minimal" : hasTools ? "medium" : "low";
+    // middling amount pays for itself; for words alone, or with somebody waiting on the phone, a
+    // little. It can't be told not to.
+    clean.reasoning_effort = body.jot_thoughts === false ? "minimal" : hasTools && body.jot_call !== true ? "medium" : "low";
     // "auto" is the only choice it takes, and it's what it does.
     delete clean.tool_choice;
   } else {

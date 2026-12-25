@@ -20,6 +20,8 @@ nonisolated struct JotClient: Sendable {
     var includeThoughts = true
     /// The server adds the manual of the app that the agents read too (the chat asks for it).
     var withManual = false
+    /// Somebody waits on the phone: it thinks less and answers sooner.
+    var isOnCall = false
     /// The client for this app: the server in `CloudConfig.jotfolk`, with the signed-in session.
     static func live(includeThoughts: Bool) -> JotClient {
         JotClient(
@@ -123,6 +125,7 @@ nonisolated struct JotClient: Sendable {
             "max_tokens": .number(Double(maxTokens)),
             "jot_thoughts": .bool(includeThoughts),
             "jot_manual": .bool(withManual),
+            "jot_call": .bool(isOnCall),
         ]
         if tools.arrayValue?.isEmpty == false {
             body["tools"] = ChatCompletions.tools(tools)

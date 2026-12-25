@@ -107,6 +107,12 @@ final class JotCall {
     @ObservationIgnored private var takenAnswer: (at: Date, isYes: Bool, words: String)?
     /// What they've just said was for another assistant in the room: the voice's answer to it isn't heard.
     @ObservationIgnored private var isForAnother = false
+    /// What it's doing and what it answers, as the voice is told it.
+    @ObservationIgnored private var news = CallNews()
+    @ObservationIgnored private var told = CallAnswer()
+    /// When they last finished saying something, and which line of theirs has come whole.
+    @ObservationIgnored private var saidAt = Date.distantPast
+    @ObservationIgnored private var wholeLine: UUID?
     /// The last line of theirs that was handed over, so the same words aren't seen to twice.
     @ObservationIgnored private var handedLine: UUID?
     /// Where they were in the app when the voice was last told.
@@ -171,6 +177,10 @@ final class JotCall {
         takenAnswer = nil
         isForAnother = false
         handedLine = nil
+        news = CallNews()
+        told = CallAnswer()
+        saidAt = .distantPast
+        wholeLine = nil
         place = ""
         isReplying = false
         replied = .distantPast
@@ -390,7 +400,7 @@ final class JotCall {
         #endif
         beat()
         let isBack = lastEnds[who].map { $0.at.timeIntervalSinceNow > -1_800 } ?? false
-        say(.init(text: isBack ? "They've just called you back. Greet them in three or four words and go on from where you were." : "They've just called you. Greet them in one short, warm sentence, by their name if you know it, in \(Self.isSpanish ? "Spanish" : "their language"), and listen."))
+        say(.init(text: isBack ? "They've called you back." : "They've just called you\(Self.isSpanish ? ", in Spanish" : ""). Say hello."))
     }
 
     private func end(_ why: String?) {
@@ -459,7 +469,7 @@ final class JotCall {
     /// How long they've been talking, as the voice is told it.
     private var clock: String {
         let lasted = Duration.seconds(began.map { max(Int(Date.now.timeIntervalSince($0)), 0) } ?? 0).formatted(.time(pattern: .minuteSecond))
-        return "Clock, right now: it's \(Date.now.formatted(date: .omitted, time: .shortened)), this call has lasted \(lasted) (minutes:seconds) and there are \(max(remaining / 60, 0)) minutes of calls left today, counting this one."
+        return "Clock: it's \(Date.now.formatted(date: .omitted, time: .shortened)), \(lasted) (minutes:seconds) into this call, \(max(remaining / 60, 0)) minutes of calls left today."
     }
 
     /// The voice has no clock of its own, nor sees where they go in the app: it's told without a word, when
@@ -475,7 +485,7 @@ final class JotCall {
                 now += " They've moved in the app: now they're " + here
             }
         }
-        line.send(["type": "tell", "text": .string("\(now) Only for when they ask: don't mention it.")])
+        line.send(["type": "tell", "text": .string("\(now) (Only if they ask.)")])
     }
 
     /// Written in its thread during the call: the voice knows of it, and doesn't ask for it to be done twice.
@@ -506,7 +516,7 @@ final class JotCall {
                 #if DEBUG
                 print("CALL. nobody there")
                 #endif
-                say(Word(text: "Nobody has said a word for \(Int(Self.silence)) seconds: they aren't there any more. Say goodbye in one short, warm sentence, and that they can call you whenever they want. Ask nothing.", ends: true))
+                say(Word(text: "Nobody has said a word for \(Int(Self.silence)) seconds: they aren't there any more. Say goodbye.", ends: true))
                 leave(saying: String(localized: "I hung up because I couldn't hear you."), afterNewReply: true)
             }
         }
@@ -594,19 +604,22 @@ final class JotCall {
             audio?.hush()
             heardTill = .distantPast
             isPersonTalking = true
+            told.cut()
             isForAnother = false
             hearing = nil
             tellTime(after: 3)
         case "input_audio_buffer.speech_stopped":
             isPersonTalking = false
+            saidAt = .now
             // It answers them first.
-            busyUntil = .now.addingTimeInterval(2.5)
-            post(after: 2.6)
+            busyUntil = .now.addingTimeInterval(1.6)
+            post(after: 1.7)
         case "conversation.item.input_audio_transcription.delta":
             write(said["delta"]?.stringValue ?? "", isPerson: true)
             if let hearing, let line = lines.last(where: { $0.id == hearing }), SpokenAnswer.isForAnother(line.text) { ignore() }
         case "conversation.item.input_audio_transcription.completed":
             write(whole: said["transcript"]?.stringValue, isPerson: true)
+            wholeLine = lines.last(where: \.isPerson)?.id
             hear(said["transcript"]?.stringValue ?? "")
         case "conversation.delegation.created":
             if let id = said["delegation_id"]?.stringValue { handOver(id) }
@@ -634,6 +647,9 @@ final class JotCall {
     }
 
     // MARK: Telling the voice
+    //
+    // It's told facts, when they happen, and nothing about how to say them: each “say it briefly”, “say that
+    // it's noted” was said back to them, and made it sound like a machine.
 
     /// Something the voice has to say: the result of what it handed over, or just something to tell.
     private struct Word {
@@ -643,6 +659,10 @@ final class JotCall {
         var asks = false
         /// It's the goodbye of a call with nobody there.
         var ends = false
+        /// It's only what's being done now: worth nothing once it's over.
+        var isNews = false
+        /// Something it needs to know, to be asked.
+        var isQuestion = false
     }
 
     /// The word that's being said now asks for a yes.
@@ -651,8 +671,53 @@ final class JotCall {
     /// It's told when it has the turn. In the middle of its own sentence, or of theirs, it's turned
     /// down, and what was done would never be told.
     private func say(_ word: Word) {
+        outbox.removeAll(where: \.isNews)
         outbox.append(word)
         post(after: 0)
+    }
+
+    /// What it has to know of what they've just asked, without a word: it has answered them by itself
+    /// already, and made to say that it's on it, it says it twice, like a machine. Only when it hasn't
+    /// said anything in a moment is it asked to.
+    private func note(_ delegation: String?, _ text: String) {
+        pass(delegation, text)
+        #if DEBUG
+        print("CALL. \(text.prefix(200))")
+        #endif
+        Task {
+            try? await Task.sleep(for: .seconds(1.8))
+            guard phase == .live, leaving == nil, replied < saidAt, !isPersonTalking, outbox.isEmpty, busyUntil.map({ $0 < .now }) ?? true else { return }
+            say(Word(text: "They're waiting for you to answer."))
+        }
+    }
+
+    /// Something for it to know: what came of what it handed over, if it was on this line, or just told.
+    private func pass(_ delegation: String?, _ text: String) {
+        if let delegation, handedOn[delegation] == crossed { line?.send(["type": "result", "delegation_id": .string(delegation), "text": .string(text)]) } else {
+            line?.send(["type": "tell", "text": .string(text)])
+        }
+    }
+
+    // MARK: Telling what's being done
+
+    /// How long nobody has said anything, when it may speak.
+    private var stillness: Double? {
+        guard isQuiet, leaving == nil, consent == nil, crossing == nil, heardTill < .now else { return nil }
+        return Date.now.timeIntervalSince(max(heardTill, saidAt, replied))
+    }
+
+    /// As it happens and not when it's over: what's on their screen and what they hear are the same moment.
+    private func tellNews(_ partner: Partner) {
+        guard phase == .live, line != nil, consent == nil, let telling = news.hear(partner.live, at: Date.now.timeIntervalSinceReferenceDate, stillness: stillness) else { return }
+        switch telling {
+        case .aloud(let doing):
+            say(Word(text: "You're doing this right now: “\(doing.prefix(160))”. Tell them.", isNews: true))
+        case .quietly(let doing):
+            line?.send(["type": "tell", "text": .string("You're doing this right now: “\(doing.prefix(160))”.")])
+            #if DEBUG
+            print("CALL. now \(doing.prefix(120))")
+            #endif
+        }
     }
 
     private func post(after seconds: Double) {
@@ -675,11 +740,12 @@ final class JotCall {
     private func send(_ word: Word) {
         isAsking = word.asks
         isForAnother = false
-        if let delegation = word.delegation, handedOn[delegation] != crossed {
-            line?.send(["type": "tell", "text": .string("This is what has come of what they'd asked you for a moment ago on this call. Go on from it now, briefly: \(word.text)")])
-        } else if let delegation = word.delegation { line?.send(["type": "result", "delegation_id": .string(delegation), "text": .string(word.text)]) } else {
-            line?.send(["type": "tell", "text": .string(word.text)])
-        }
+        if let delegation = word.delegation, handedOn[delegation] == crossed {
+            pass(delegation, word.text)
+            // The result alone isn't always let to speak after its own words (“An assistant turn needs…”), and
+            // asking again took it a second: with an instruction after it, it is.
+            line?.send(["type": "tell", "text": word.asks || word.isQuestion ? "Ask them." : "Tell them."])
+        } else { pass(nil, word.text) }
         line?.send(["type": "speak"])
         #if DEBUG
         print("CALL> \(word.delegation ?? "-") \(word.asks ? "[asks] " : "")\(word.text.prefix(420))")
@@ -696,7 +762,7 @@ final class JotCall {
         Task {
             try? await Task.sleep(for: .milliseconds(350))
             guard phase == .live, lastWord != nil, !isPersonTalking else { return }
-            send(Word(text: last.word.asks ? last.word.text : "Tell them this now, briefly: \(last.word.text)", asks: last.word.asks))
+            send(Word(text: last.word.text, asks: last.word.asks))
         }
     }
 
@@ -710,17 +776,13 @@ final class JotCall {
         app.partner(who).openThread()
         // What a page says about itself isn't read to them as if Jot said it.
         let details = [.webAct, .openAddress].contains(permission.action) ? "On \(permission.place.isEmpty ? permission.target : permission.place)." : permission.details.joined(separator: " ")
-        let about = who == AgentStage.jot ? app.partner(who).answer : ""
-        var words = "Before going on, the app needs their yes for this: “\(permission.title)”. \(details.prefix(300))"
-        if !about.isEmpty { words += " What you were doing: \(about.suffix(300))." }
         let how = switch permission.spoken {
-        case .hands: " This one can't be said out loud: they have to do it on the screen, in the card that's there. Tell them so in one short sentence."
-        case .done: " It's a step they do themselves on the page. Ask them to do it and to say “listo” when it's done, in one short sentence."
-        case .firm: " It counts, so ask it exactly and briefly, with what will happen, and tell them to say “\(Self.isSpanish ? "confirmo" : "I confirm")” out loud, or no. They can also tap the card on the screen."
-        case .plain: " Ask them out loud in one short question that says what will be done. A yes or a no is enough, or a tap on the card."
+        case .hands: "They have to do it themselves on the screen, in the card that's there. "
+        case .done: "They do it themselves on the page, and say “listo” when it's done. "
+        case .firm: "It counts: it takes hearing “\(Self.isSpanish ? "confirmo" : "I confirm")”. "
+        case .plain: ""
         }
-        words += how + " The app itself hears their answer: never say that it's accepted or done until the result comes."
-        say(Word(delegation: delegation, text: words, asks: true))
+        say(Word(delegation: delegation, text: "To go on you need their yes: “\(permission.title)”. \(details.prefix(300)) \(how)It isn't done until you're told so.", asks: true))
     }
 
     /// They're talking to another assistant in the room: nothing is said to it, and what the voice had
@@ -781,16 +843,16 @@ final class JotCall {
             Task {
                 for _ in 0..<15 where consent != nil { try? await Task.sleep(for: .milliseconds(100)) }
                 if let taken = takenAnswer, taken.at.timeIntervalSinceNow > -8, taken.words == said {
-                    let more = toDo.isEmpty ? "" : " What else they've asked for is noted and is done right after."
-                    say(Word(delegation: delegation, text: taken.isYes ? "The app has heard their yes and it's being done now.\(more) Say in two or three words that you're on it." : "The app has heard their no: it won't be done.\(more) Say so in a few words."))
+                    let more = toDo.isEmpty ? "" : " The rest of what they've said comes right after."
+                    note(delegation, (taken.isYes ? "Their yes was heard, and it's being done." : "Their no was heard: it won't be done.") + more)
                 } else if case .permission(let permission) = partner.request, consent?.isAsked == true, [.plain, .firm].contains(permission.spoken), said.split(separator: " ").count > 3, SpokenAnswer.read(said) == nil {
                     // More than a yes or a no: whoever asked reads it, and does what they say.
                     consent = nil
                     handedLine = lines.last(where: \.isPerson)?.id
                     partner.reply(.typed(said), context: context)
-                    say(Word(delegation: delegation, text: "That wasn't a yes nor a no: it's been passed on as they said it, and nothing has been done about what was asked. What comes of it will be told. Say in a few words that you're on it."))
+                    note(delegation, "It goes on as they've said it now, not as it was asked. Nothing has been done yet.")
                 } else if case .permission(let permission) = partner.request, consent?.isAsked != false || said.split(separator: " ").count <= 3 {
-                    say(Word(delegation: delegation, text: "That wasn't a clear answer, and nothing else can go on before it. The app still waits for “\(permission.title)”: ask them again for \(permission.spoken == .firm ? "“\(Self.isSpanish ? "confirmo" : "I confirm")” or no" : permission.spoken == .hands ? "their tap on the card" : "a yes or a no").", asks: true))
+                    say(Word(delegation: delegation, text: "It still waits for their answer to “\(permission.title)”: \(permission.spoken == .firm ? "“\(Self.isSpanish ? "confirmo" : "I confirm")” or no" : permission.spoken == .hands ? "their tap on the card" : "a yes or a no").", asks: true))
                 } else { work(on: delegation, app, context) }
             }
             return
@@ -808,10 +870,10 @@ final class JotCall {
                 if !words.isEmpty, !isPersonTalking { break }
                 try? await Task.sleep(for: .milliseconds(100))
             }
-            try? await Task.sleep(for: .milliseconds(250))
+            for _ in 0..<5 where wholeLine != lines.last(where: \.isPerson)?.id { try? await Task.sleep(for: .milliseconds(50)) }
             words = lines.last(where: \.isPerson)?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? words
             guard phase == .live, leaving == nil, !SpokenAnswer.asksToHangUp(words) else { return }
-            if words.isEmpty { return say(Word(delegation: delegation, text: "Nothing was understood. Ask them to say it again.")) }
+            if words.isEmpty { return say(Word(delegation: delegation, text: "Nothing was heard clearly.")) }
             if SpokenAnswer.isForAnother(words) {
                 if handedOn[delegation] == crossed { line?.send(["type": "result", "delegation_id": .string(delegation), "text": "That was for another assistant: nothing was done, and nothing has to be said."]) }
                 return
@@ -820,25 +882,27 @@ final class JotCall {
             let id = lines.last(where: \.isPerson)?.id
             if id != nil, id == handedLine {
                 let done = isWorking || partner.isWorking ? "" : String(partner.answer.prefix(700))
-                return say(Word(delegation: delegation, text: done.isEmpty ? "That's already being seen to, and what comes of it will be told. Say in two or three words that you're on it." : "That's been done already. What came of it: \(done)"))
+                return done.isEmpty ? note(delegation, "It's being done already.") : say(Word(delegation: delegation, text: "It's done already. \(done)"))
             }
             handedLine = id
-            // A bare “sí, dale” to someone already at work isn't something else to do: it goes on with it.
-            if isWorking, partner.isWorking, words.split(separator: " ").count <= 3, SpokenAnswer.read(words) == .yes {
-                return say(Word(delegation: delegation, text: "It's still on what they'd already asked, and will tell when it's done. Say in two or three words that you're on it."))
+            // “¿Cómo vas?” and “vale, me avisas” to someone already at work aren't something else to do: one is
+            // answered from what's being done, the other needs nothing.
+            if isWorking, partner.isWorking, consent == nil, let waits = SpokenAnswer.waits(words) {
+                if waits == .nods { return note(delegation, "There's nothing else to do for that.") }
+                return say(Word(delegation: delegation, text: "It isn't finished: \(news.standing)."))
             }
             // At work on something they've asked here, this comes after, and both are told. It only leaves
             // what it's on when that's what they want.
             if isWorking, partner.isWorking || consent != nil {
                 guard let stops = SpokenAnswer.stop(words) else {
                     toDo.append(words)
-                    return say(Word(delegation: delegation, text: "It's noted, and it'll be done as soon as what's under way is finished: nothing has been stopped. Say so in a few words, and don't say it's done."))
+                    return note(delegation, "It comes right after what's being done now.")
                 }
                 if stops == .only {
                     partner.stop()
                     work?.cancel()
                     isWorking = false
-                    say(Word(delegation: delegation, text: "What was under way has been stopped. Say so in a few words."))
+                    say(Word(delegation: delegation, text: "It's stopped."))
                     return goOn(partner, context)
                 }
             }
@@ -860,14 +924,16 @@ final class JotCall {
             // What had been said before it: “la primera” is nothing without the question.
             let before = lines.lastIndex { $0.isPerson && $0.text.contains(words) } ?? lines.endIndex
             partner.ask(words, said: CallNote.told(lines[..<before].suffix(8)), context: context)
+            news = CallNews()
+            told = CallAnswer()
             // The first word goes as the result of what was handed over; the ones after, as something to tell.
             var isTold = delegation == nil
             var asked: AssistantRequest?
             // Until it's done, or it needs the person.
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(250))
+                try? await Task.sleep(for: .milliseconds(120))
                 if let question = partner.question {
-                    say(Word(delegation: isTold ? nil : delegation, text: "To go on, this has to be known: \(question.prefix(600)) Ask them; when they answer, delegate their answer."))
+                    say(Word(delegation: isTold ? nil : delegation, text: "To go on you need to know: \(question.prefix(600)) Delegate what they answer.", isQuestion: true))
                     isWorking = false
                     return
                 }
@@ -876,7 +942,7 @@ final class JotCall {
                     asked = request
                     if case .permission(let permission) = request { ask(permission, isTold ? nil : delegation, in: app) } else {
                         let question = if case .question(let one) = request { one.outLoud } else { String(localized: "I need you for a moment") }
-                        say(Word(delegation: isTold ? nil : delegation, text: "To go on, this has to be known: \(question) Ask them; when they answer, delegate their answer."))
+                        say(Word(delegation: isTold ? nil : delegation, text: "To go on you need to know: \(question) Delegate what they answer.", isQuestion: true))
                         isWorking = false
                         return
                     }
@@ -891,14 +957,20 @@ final class JotCall {
                 }
                 // What it does is worth seeing.
                 if partner.isShowingWork { show(app) }
+                // What it answers is told while it's being written, a sentence at a time.
+                if outbox.isEmpty, busyUntil.map({ $0 < .now }) ?? true, !isPersonTalking, let saying = partner.saying, let piece = told.next(saying, isOver: false) {
+                    say(Word(delegation: isTold ? nil : delegation, text: piece))
+                    isTold = true
+                } else { tellNews(partner) }
             }
             guard !Task.isCancelled else { return }
             // Something else was asked meanwhile, and that one tells it.
             guard partner.asked == words || isTold else { return }
             isWorking = false
             let answer = partner.answer
-            let told = answer.isEmpty ? "It's done." : String(answer.prefix(2_600))
-            say(isTold ? Word(text: "What they were waiting for has ended. Tell them now how it went, briefly: \(told)") : Word(delegation: delegation, text: told))
+            let hadBegun = told.hasBegun, rest = told.next(answer, isOver: true)
+            pass(nil, "It's finished.")
+            if let rest { say(Word(delegation: isTold ? nil : delegation, text: rest)) } else if !hadBegun { say(Word(delegation: isTold ? nil : delegation, text: "It's done.")) }
             goOn(partner, context)
         }
     }

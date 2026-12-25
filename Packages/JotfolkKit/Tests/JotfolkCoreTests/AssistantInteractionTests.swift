@@ -322,6 +322,63 @@ struct TokenUsageTests {
     }
 }
 
+struct WaitingOnACallTests {
+    @Test func whatsSaidWhileWaitingIsntSomethingElseToDo() {
+        for words in ["¿Ya?", "¿Cómo vas?", "Oye, ¿cómo va eso?", "Y qué estás haciendo", "¿Ya lo tienes?", "¿Te falta mucho todavía?", "Bueno, ¿ya está listo?", "How's it going?", "Are you done yet?"] { #expect(SpokenAnswer.waits(words) == .asks, "\(words)") }
+        for words in ["Me avisas cuando ya la hayas encontrado.", "Avísame en cuanto termines", "Vale, gracias", "Ok, perfecto", "Aquí te espero", "Sí", "Let me know when you're done", "Take your time"] { #expect(SpokenAnswer.waits(words) == .nods, "\(words)") }
+        for words in ["", "¿Me muestras la cesta?", "Avísame cuando llegue el tren", "Avísame cuando termines y apunta comprar pan", "Que sean de color azul", "¿Qué hora es?", "Ya que estás, mira el tiempo", "Ponlo en mi lista", "Dime qué tengo mañana"] {
+            #expect(SpokenAnswer.waits(words) == nil, "\(words)")
+        }
+    }
+
+    @Test func whatsBeingDoneIsToldAsItHappensAndOnlyOnce() {
+        var news = CallNews()
+        #expect(news.hear(nil, at: 0, stillness: 9) == nil)
+        // It's still saying it's on it: it only knows.
+        #expect(news.hear("Abriendo tienda.prueba", at: 1, stillness: nil) == .quietly("Abriendo tienda.prueba"))
+        #expect(news.hear("Abriendo tienda.prueba", at: 1.2, stillness: 0.4) == nil)
+        #expect(news.hear("Abriendo tienda.prueba…", at: 3, stillness: 1.3) == .aloud("Abriendo tienda.prueba"))
+        // The same thing again isn't news, however long it lasts.
+        #expect(news.hear("Abriendo tienda.prueba", at: 60, stillness: 50) == nil)
+        // What follows waits a little more to be said, and is known meanwhile.
+        #expect(news.hear("Buscando “cuaderno”", at: 61, stillness: 1.5) == .quietly("Buscando “cuaderno”"))
+        #expect(news.hear("Buscando “cuaderno”", at: 64, stillness: 6) == .aloud("Buscando “cuaderno”"))
+        // Of the same kind as the last, it waits longer than another would.
+        #expect(news.hear("Buscando “cuaderno verde”", at: 69, stillness: 5) == .quietly("Buscando “cuaderno verde”"))
+        #expect(news.standing == "right now, “Buscando “cuaderno verde””; before that, “Abriendo tienda.prueba”, “Buscando “cuaderno””")
+    }
+
+    @Test func aLongJobIsToldLessAndLess() {
+        var news = CallNews(), times: [Double] = [], spoke = 0.0
+        // A new thing every second for two minutes.
+        for second in 1...120 {
+            let words = ["Leyendo", "Abriendo", "Mirando"][second % 3] + " \(second)"
+            if case .aloud = news.hear(words, at: Double(second), stillness: Double(second) - spoke) { times.append(Double(second)); spoke = Double(second) + 2 }
+        }
+        #expect((8...12).contains(times.count), "\(times)")
+        #expect(zip(times, times.dropFirst()).allSatisfy { $1 - $0 >= 4 } && times.suffix(4).first.map { times.last! - $0 >= 40 } == true)
+    }
+
+    @Test func anAnswerIsToldAsItsWritten() {
+        var answer = CallAnswer()
+        #expect(answer.next("Ya está en la", isOver: false) == nil && !answer.hasBegun)
+        #expect(answer.next("Ya está en la cesta. Son 3.5", isOver: false) == "Ya está en la cesta.")
+        #expect(answer.next("Ya está en la cesta. Son 3.50 euros", isOver: false) == nil)
+        #expect(answer.next("Ya está en la cesta. Son 3.50 euros. ¿Lo pido?", isOver: true) == "Son 3.50 euros. ¿Lo pido?")
+        #expect(answer.next("Ya está en la cesta. Son 3.50 euros. ¿Lo pido?", isOver: true) == nil)
+        // Talked over, the rest isn't said; before its first word it is.
+        var other = CallAnswer()
+        other.cut()
+        #expect(other.next("Uno. Dos. Tres", isOver: false) == "Uno. Dos.")
+        other.cut()
+        #expect(other.next("Uno. Dos. Tres.", isOver: true) == nil)
+        // A long one stops being read.
+        var long = CallAnswer()
+        let text = (1...40).map { "Esta es la frase número \($0) de una respuesta larga." }.joined(separator: " ")
+        #expect((long.next(text, isOver: true)?.count ?? 0) < 500 && long.next(text, isOver: true) == nil)
+    }
+}
+
 struct AnswerWordsTests {
     @Test func whatsSaidOnTheWayGivesPlaceToTheAnswer() {
         var words = AnswerWords()

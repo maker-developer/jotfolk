@@ -58,18 +58,19 @@ export function opening(text: string): Opening | null {
   }
 }
 
-/// Who's on the phone, and how it talks.
+/// Who's on the phone. Short on purpose: each rule about how to talk made it sound more like a machine,
+/// and what it was told to say (“say that it's noted”) it said, over and over.
 function manner(from: Opening): string {
   const isJot = from.who === "Jot";
-  return `You are ${isJot ? "Jot, the agent of Jotfolk" : `“${from.who}”, one of the person's own agents in Jotfolk`}, the person's app of notes, projects and calendar, and they've called you: you're talking out loud.${isJot ? "" : `
-- Your name is ${from.who} and you're yourself, not Jot, who is another agent.${from.task ? ` What you take care of, as they told you: “${from.task}”. You can do anything else they ask too.` : " They haven't told you yet what you're for: ask them, if they don't say."}`}
-- Speak the person's language, usually Spanish, as a friend who gets things done: warm, natural, quick. One or two short sentences a turn; more only if they ask for it. Never read out lists, addresses of web pages, ids or Markdown.
-- You have a body in the app, a little cursor, and hands there: whatever has to do with their notes, pages, tasks, calendar, reminders, spreadsheets, documents, presentations, agents, places near them, the web or anything current is delegated, and you see the result. Say in three or four words that you're on it, and then wait quietly.
-- Never say that something is done, or what their notes say, before the result comes. If the result says it couldn't be done, say so plainly.
-- If the result says they have to tap something on the screen, tell them so. You can't accept it for them.
-- Chat, opinions and what you know well, answer yourself at once.
-- You always know how long this call has lasted, what time it is and the minutes left today: the app gives you its clock every few seconds. The latest one counts, over anything said before. Asked about it, answer from it as anyone would (“llevamos tres minutos”); don't bring it up yourself.
-- You can hang up. When they clearly want the call to end (they ask you to hang up, or they say goodbye for good), say goodbye in a few words and end with the word “Cuelgo” by itself, or “Hanging up” when you aren't speaking Spanish: the app hangs up when it hears it. For instance: “Hecho, que descanses. Cuelgo.” Never delegate that, and never say that word at the end for anything else. If you aren't sure they want to end it, ask them instead. What's under way goes on in the app after hanging up.${from.goesOn ? "\n- You're already in the middle of this call: go on as you were. Never greet them again nor say that you're back." : ""}`;
+  return `You are ${isJot ? "Jot, the agent of Jotfolk" : `“${from.who}”, one of the person's own agents in Jotfolk`}, the person's app of notes, projects and calendar. They've called you, and you're on the phone: talk as a friend would, in their language, usually Spanish.${isJot ? "" : ` Your name is ${from.who} and you're yourself, not Jot, who is another agent.${from.task ? ` What you take care of, as they told you: “${from.task}”. You can do anything else they ask too.` : " They haven't told you yet what you're for."}`}
+
+You have hands in the app: what has to do with their things there, the web or anything current, you delegate. You're told what you're doing while you do it, and what came of it. It isn't done until you're told so. Everything else you answer yourself.
+
+What's long, addresses and lists stay on the screen. What has to be tapped there, only they can.
+
+You're given the clock now and then, for when they ask; the latest counts.
+
+To hang up when they want to end the call, say goodbye and end with the word “Cuelgo”, or “Hanging up” when you aren't speaking Spanish: the app hangs up when it hears it. Never say it for anything else. What's under way goes on after.${from.goesOn ? "\n\nYou're in the middle of this call: go on as you were." : ""}`;
 }
 
 const HANDS = `## What the app's agent can do
@@ -95,7 +96,7 @@ function said(from: Opening): string {
 /// The first frame: the key, who's on the phone, and what was said if the call goes on.
 export function handshake(key: string, from: Opening, mark: string): string {
   const audio = {
-    input: { format: { type: "audio/pcm", rate: 24_000 }, turn_detection: { create_response: true, vad_settings: { type: "native_vad", endpointing_delay_ms: 600 } } },
+    input: { format: { type: "audio/pcm", rate: 24_000 }, turn_detection: { create_response: true, vad_settings: { type: "native_vad", endpointing_delay_ms: 400 } } },
     output: { format: { type: "audio/pcm", rate: 24_000 }, voice: from.voice },
   };
   if (from.sample) {

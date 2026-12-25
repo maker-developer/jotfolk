@@ -32,6 +32,22 @@ struct Partner {
         if isJot { return assistant.isThinking ? assistant.messages.last?.steps.last { !$0.isDone }?.title : nil }
         return store.isBusy(id) ? app.stage.strip.flatMap { $0.agent == id && $0.state == .working ? $0.line : nil } : nil
     }
+    /// What it does this very moment, for whoever is only hearing it: on a page, what it does there.
+    /// Nothing between one thing and the next.
+    var live: String? {
+        guard isWorking else { return nil }
+        #if os(iOS)
+        let browser = JotBrowser.shared
+        if let hand = isJot ? browser.jot : browser.agents.first(where: { $0.id == id }), hand.isActing, let line = hand.line { return line }
+        #endif
+        let line = isJot ? assistant.messages.last { $0.isLive }?.steps.last { !$0.isDone }?.title : store.doing[id]
+        return line.flatMap { AssistantModel.pauses.contains($0) ? nil : $0 }
+    }
+    /// What it's answering, as it's being written; only Jot's comes a word at a time.
+    var saying: String? {
+        guard isJot, let message = assistant.messages.last(where: \.isLive), let step = message.steps.last, step.activity == .writing, AssistantModel.pauses.contains(step.title), !message.text.isEmpty else { return nil }
+        return BackgroundAnswer.plainText(of: message.text)
+    }
     /// It's making something, or it's on the web: worth looking at.
     var isShowingWork: Bool { isJot ? assistant.isShowingWork : store.isBusy(id) && app.stage.actors.first { $0.id == id }?.mood == .writing }
     /// The last thing it said, as one would say it.
