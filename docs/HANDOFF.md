@@ -334,7 +334,8 @@ Asked for as a whole: an app of the first rank, not five designers'. Values and 
 - **A page's name** is in the bar once its title has gone; when it was edited is under History in its ⋯ menu.
 - **The + menu** (again on 2026-12-25, asked by the owner): three columns, from what's made most to least. Page, To-do and Meeting large; Checklist, Reminder
   and Drawing; Document, Spreadsheet and Presentation; Database, Code and Import, which has no face. Ask, with its bulb, is gone. Every name is whole on one line:
-  `nameSize` measures the longest and gives all of them the same size. With very large letters it's one list, from the top.
+  `nameSize` measures the longest and gives all of them the same size. With very large letters it's one list, from the top. On the iPhone since
+  2026-12-25 (bc27580).
 - **Gestures** aren't explained in words: the first thing that can be held lifts and drifts back, once per screen (`HoldLesson`).
 - **Jot with nothing said** begins with something of theirs (“3 overdue. Shall I move them to today?”).
 - **Gone, not to come back**: the flowers on pull to refresh (`PullToSync` now), the notes about gestures, the counts under titles,
