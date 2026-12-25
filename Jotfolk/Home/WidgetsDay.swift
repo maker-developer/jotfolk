@@ -38,20 +38,8 @@ struct TodayWidget: View {
             .contentShape(.rect)
             .onTapGesture { actions.calendar() }
         case .medium:
-            HStack(alignment: .top, spacing: 14) {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 2) {
-                        WidgetHeading(name)
-                        plus(24)
-                    }
-                    Spacer(minLength: 4)
-                    ring(62)
-                    Spacer(minLength: 4)
-                    Text("\(data.done) of \(data.total) done").font(.caption).foregroundStyle(ink.soft).lineLimit(1).minimumScaleFactor(0.8)
-                }
-                .frame(width: 84, alignment: .leading)
-                .contentShape(.rect)
-                .onTapGesture { actions.calendar() }
+            VStack(alignment: .leading, spacing: 8) {
+                heading
                 list(limit: isAdding ? 2 : 3)
             }
         case .large:
@@ -79,11 +67,15 @@ struct TodayWidget: View {
 
     private var heading: some View {
         HStack(spacing: 10) {
-            WidgetHeading(name, sign: .listTodo, trailing: data.total > 0 ? Text("\(data.done) of \(data.total) done") : nil)
-                .contentShape(.rect)
-                .onTapGesture { actions.calendar() }
-            plus(28)
+            HStack(spacing: 6) {
+                WidgetHeading(name, trailing: data.total > 0 ? Text("\(data.done) of \(data.total) done") : nil)
+                if data.total > 0 { ring(17, isBare: true) }
+            }
+            .contentShape(.rect)
+            .onTapGesture { actions.calendar() }
+            plus(26)
         }
+        .frame(height: 26)
     }
 
     /// Of a project, its name.
@@ -100,15 +92,17 @@ struct TodayWidget: View {
 
     private func late(_ task: WidgetTask) -> Color? { task.due < data.today && ink.isPaper ? Theme.overdue : nil }
 
-    /// What's left, inside what's done of the day.
-    private func ring(_ size: CGFloat) -> some View {
-        ZStack {
-            Circle().stroke(ink.faint, lineWidth: size * 0.115)
+    /// How much of the day is done and, inside, what's left; bare beside the words that say so.
+    private func ring(_ size: CGFloat, isBare: Bool = false) -> some View {
+        let line = isBare ? 2.6 : size * 0.115
+        return ZStack {
+            Circle().stroke(ink.faint, lineWidth: line)
             Circle()
                 .trim(from: 0, to: fraction)
-                .stroke(ink.accent, style: StrokeStyle(lineWidth: size * 0.115, lineCap: .round))
+                .stroke(ink.accent, style: StrokeStyle(lineWidth: line, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            if data.open == 0 {
+            if isBare {
+            } else if data.open == 0 {
                 GlyphIcon(.check, size: size * 0.5, weight: 2.6).foregroundStyle(ink.accent)
             } else {
                 Text(data.open, format: .number)
@@ -121,6 +115,7 @@ struct TodayWidget: View {
         .animation(Theme.Motion.gentle, value: data.done)
         .accessibilityElement()
         .accessibilityLabel(Text("\(data.open) tasks"))
+        .accessibilityHidden(isBare)
     }
 
     private func list(limit: Int) -> some View {
@@ -151,6 +146,22 @@ struct TodayWidget: View {
     }
 }
 
+/// The box of a task, as on its page: in ink.
+struct WidgetTick: View {
+    let isDone: Bool
+    @Environment(\.widgetInk) private var ink
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous)
+        ZStack {
+            shape.strokeBorder(isDone ? ink.ink : ink.soft, lineWidth: 1.5)
+            shape.fill(ink.ink).scaleEffect(isDone ? 1 : 0.3).opacity(isDone ? 1 : 0)
+            GlyphIcon(.check, size: 13, weight: 3.2).foregroundStyle(ink.isPaper ? Theme.page : ink.onAccent).opacity(isDone ? 1 : 0)
+        }
+        .frame(width: 20, height: 20)
+    }
+}
+
 /// A task small enough for a widget: ticked on the left, opened by its words.
 struct WidgetTaskRow: View {
     let task: WidgetTask
@@ -161,21 +172,7 @@ struct WidgetTaskRow: View {
     var body: some View {
         let isDone = task.block.isChecked
         HStack(alignment: .center, spacing: 9) {
-            Button { actions.toggle(task.block) } label: {
-                ZStack {
-                    RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous)
-                        .strokeBorder(isDone ? ink.accent : ink.soft, lineWidth: 1.7)
-                    RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous)
-                        .fill(ink.accent)
-                        .scaleEffect(isDone ? 1 : 0.3)
-                        .opacity(isDone ? 1 : 0)
-                    GlyphIcon(.check, size: 13, weight: 3.4)
-                        .foregroundStyle(ink.onAccent)
-                        .opacity(isDone ? 1 : 0)
-                }
-                .frame(width: 20, height: 20)
-                .contentShape(.rect.inset(by: -10))
-            }
+            Button { actions.toggle(task.block) } label: { WidgetTick(isDone: isDone).contentShape(.rect.inset(by: -10)) }
             .buttonStyle(.pressable)
             .jfFeedback(.jfDone, trigger: isDone)
             .accessibilityLabel(isDone ? Text("Mark as not done") : Text("Mark as done"))
@@ -323,7 +320,7 @@ struct CalendarWidget: View {
 
     private var monthBar: some View {
         HStack(spacing: 4) {
-            WidgetHeading(month, sign: .calendar).contentShape(.rect).onTapGesture { actions.calendar() }
+            WidgetHeading(month).contentShape(.rect).onTapGesture { actions.calendar() }
             WidgetButton(glyph: .chevronLeft, label: Text("Previous Month"), size: 26) { turn(-1) }
             WidgetButton(glyph: .chevronRight, label: Text("Next Month"), size: 26) { turn(1) }
         }
@@ -575,7 +572,7 @@ struct ProgressWidget: View {
             }
         default:
             VStack(alignment: .leading, spacing: 14) {
-                WidgetHeading(Text("Your Rhythm"), sign: .sun)
+                WidgetHeading(Text("Your Rhythm"))
                 map
                 Spacer(minLength: 0)
                 if picked != nil {
@@ -647,7 +644,7 @@ struct CountdownWidget: View {
         if let day = widget.day {
             let left = data.today.days(to: day)
             VStack(alignment: .leading, spacing: 0) {
-                WidgetHeading(Text(verbatim: widget.title ?? String(localized: "Countdown")), sign: space.size == .small ? nil : .flag)
+                WidgetHeading(Text(verbatim: widget.title ?? String(localized: "Countdown")))
                 Spacer(minLength: 0)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(abs(left), format: .number)
@@ -694,7 +691,7 @@ struct HabitWidget: View {
         let days = days, isDone = days.contains(data.today), streak = HabitTrail.streak(days, today: data.today)
         HStack(alignment: .top, spacing: 18) {
             VStack(alignment: .leading, spacing: 0) {
-                WidgetHeading(Text(verbatim: widget.title ?? String(localized: "A Habit")), sign: space.size == .small ? nil : .sprout)
+                WidgetHeading(Text(verbatim: widget.title ?? String(localized: "A Habit")))
                 Spacer(minLength: 2)
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: -2) {
@@ -811,7 +808,7 @@ struct FocusWidget: View {
                 HStack(spacing: 20) {
                     ring(space.inner.height)
                     VStack(alignment: .leading, spacing: 8) {
-                        WidgetHeading(Text("Focus"), sign: .timer)
+                        WidgetHeading(Text("Focus"))
                         Spacer(minLength: 0)
                         if timer.isOn {
                             Text(timer.isPaused ? "Paused" : "Stay with it").font(.headline)

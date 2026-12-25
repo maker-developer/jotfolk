@@ -45,7 +45,7 @@ struct WidgetGallery: View {
                     ForEach(Array(HomeWidget.Kind.allCases.enumerated()), id: \.element) { index, kind in
                         NavigationLink(value: kind) {
                             VStack(spacing: Theme.Space.s) {
-                                WidgetPreview(widget: HomeWidget(kind: kind, size: .small, paint: kind.showcase), data: data, side: Self.side)
+                                WidgetPreview(widget: HomeWidget(kind: kind, size: .small), data: data, side: Self.side)
                                     .matchedTransitionSource(id: kind, in: zoom) { $0.clipShape(.rect(cornerRadius: WidgetMetrics.radius, style: .continuous)) }
                                 VStack(spacing: 1) {
                                     Text(kind.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
@@ -87,21 +87,6 @@ struct WidgetGallery: View {
     }
 }
 
-extension HomeWidget.Kind {
-    /// The paint it's shown with in the gallery: some look their best painted.
-    var showcase: String? {
-        switch self {
-        case .calendar: Gouache.coral.rawValue
-        case .jot: Gouache.honey.rawValue
-        case .assistant: Gouache.plum.rawValue
-        case .countdown: Gouache.sea.rawValue
-        case .data, .habit: Gouache.leaf.rawValue
-        case .focus: Gouache.brick.rawValue
-        default: nil
-        }
-    }
-}
-
 extension HomeBoard.Ready {
     var title: LocalizedStringResource {
         switch self {
@@ -123,8 +108,8 @@ private struct BoardMiniature: View {
             ForEach(Array(zip(board.widgets, cells)), id: \.0.id) { widget, cell in
                 let paint = widget.gouache
                 RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-                    .fill(paint?.paint ?? widget.kind.accent.paint.opacity(0.16))
-                    .overlay { GlyphIcon(widget.kind.sign, size: 16, weight: 2).foregroundStyle(paint == nil ? widget.kind.accent.paint : PageFormat.cream) }
+                    .fill(paint?.paint ?? Theme.well)
+                    .overlay { GlyphIcon(widget.kind.sign, size: 16, weight: 2).foregroundStyle(paint == nil ? Theme.graphite : PageFormat.cream) }
                     .frame(width: CGFloat(cell.columns) * side + CGFloat(cell.columns - 1) * gap, height: CGFloat(cell.rows) * side + CGFloat(cell.rows - 1) * gap)
                     .offset(x: CGFloat(cell.column) * (side + gap), y: CGFloat(cell.row) * (side + gap))
             }
@@ -165,7 +150,7 @@ private struct WidgetChoice: View {
         self.data = data
         self.add = add
         _size = State(initialValue: kind.sizes.contains(.small) ? .small : kind.sizes[0])
-        _paint = State(initialValue: kind.showcase)
+        _paint = State(initialValue: nil)
     }
 
     var body: some View {

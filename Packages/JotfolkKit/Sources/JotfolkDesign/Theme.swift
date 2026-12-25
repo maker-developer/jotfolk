@@ -53,8 +53,9 @@ public enum Theme {
         public static let xl: CGFloat = 24
         public static let xxl: CGFloat = 32
         public static let xxxl: CGFloat = 48
-        /// Between what's on a screen and its sides: the same on all of them.
-        public static let edge: CGFloat = 20
+        /// Between what's on a screen and its sides, the same on all of them: where the system puts
+        /// the bar's own buttons, so everything starts on one line.
+        public static let edge: CGFloat = 16
         /// Above and below the text of a list row.
         public static let row: CGFloat = 10
         /// Above and below the text of a compact row (menus, tight lists).

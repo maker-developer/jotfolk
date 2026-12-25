@@ -122,6 +122,8 @@ public struct HomeBoard: Codable, Equatable, Sendable {
     public var widgets: [HomeWidget]
     /// The agents that were given their own widget once: one the person removed stays removed.
     public var placedAgents: [UUID] = []
+    /// Which of the looks Home has had it was last put in order for.
+    public private(set) var look = 2
 
     public init(widgets: [HomeWidget], placedAgents: [UUID] = []) {
         self.widgets = widgets
@@ -138,6 +140,19 @@ public struct HomeBoard: Codable, Equatable, Sendable {
         let box = try decoder.container(keyedBy: CodingKeys.self)
         widgets = try box.decode([Lenient].self, forKey: .widgets).compactMap(\.widget)
         placedAgents = try box.decodeIfPresent([UUID].self, forKey: .placedAgents) ?? []
+        if try box.decodeIfPresent(Int.self, forKey: .look) ?? 1 < 2 { calm() }
+    }
+
+    /// Home says the day at its top now, so the painted day it used to start with goes, and with it
+    /// the count of days beside it; its quick note is on white like the rest. Only what Home put
+    /// there by itself and nobody has changed since: the person's own widgets aren't touched.
+    private mutating func calm() {
+        let isBare = { (one: HomeWidget) in one.under == nil && one.target == nil && one.photo == nil && one.lettering == nil && one.size == .small }
+        if let day = widgets.firstIndex(where: { $0.kind == .calendar && $0.paint == "coral" && isBare($0) }) {
+            if widgets.indices.contains(day + 1), widgets[day + 1].kind == .progress, widgets[day + 1].paint == nil, isBare(widgets[day + 1]) { widgets.remove(at: day + 1) }
+            widgets.remove(at: day)
+        }
+        if let note = widgets.firstIndex(where: { $0.kind == .jot && $0.paint == "honey" && isBare($0) }) { widgets[note].paint = nil }
     }
 
     /// Gives each agent with a card its own Agent widget, the first time it has one: it takes
@@ -158,12 +173,10 @@ public struct HomeBoard: Codable, Equatable, Sendable {
     /// What Home starts with.
     public static let start = HomeBoard(widgets: [
         HomeWidget(kind: .today, size: .medium),
-        HomeWidget(kind: .calendar, size: .small, paint: "coral"),
-        HomeWidget(kind: .progress, size: .small),
         HomeWidget(kind: .recent, size: .medium),
-        HomeWidget(kind: .agent, size: .large),
+        HomeWidget(kind: .agent, size: .medium),
         HomeWidget(kind: .favorites, size: .small),
-        HomeWidget(kind: .jot, size: .small, paint: "honey"),
+        HomeWidget(kind: .jot, size: .small),
     ])
 
     /// Boards to start from, for a life of one sort or another.
@@ -174,30 +187,30 @@ public struct HomeBoard: Codable, Equatable, Sendable {
         case .study:
             HomeBoard(widgets: [
                 HomeWidget(kind: .today, size: .medium),
-                HomeWidget(kind: .focus, size: .small, paint: "coral"),
-                HomeWidget(kind: .countdown, size: .small, paint: "sea"),
+                HomeWidget(kind: .focus, size: .small),
+                HomeWidget(kind: .countdown, size: .small),
                 HomeWidget(kind: .recent, size: .medium),
-                HomeWidget(kind: .assistant, size: .medium, paint: "plum"),
+                HomeWidget(kind: .assistant, size: .medium),
                 HomeWidget(kind: .progress, size: .medium),
                 HomeWidget(kind: .calendar, size: .large),
             ])
         case .work:
             HomeBoard(widgets: [
                 HomeWidget(kind: .today, size: .large),
-                HomeWidget(kind: .calendar, size: .medium, paint: "slate"),
-                HomeWidget(kind: .data, size: .small, paint: "leaf"),
+                HomeWidget(kind: .calendar, size: .medium),
+                HomeWidget(kind: .data, size: .small),
                 HomeWidget(kind: .focus, size: .small),
                 HomeWidget(kind: .agent, size: .large),
                 HomeWidget(kind: .recent, size: .medium),
             ])
         case .personal:
             HomeBoard(widgets: [
-                HomeWidget(kind: .calendar, size: .small, paint: "coral"),
-                HomeWidget(kind: .habit, size: .small, paint: "leaf"),
+                HomeWidget(kind: .calendar, size: .small),
+                HomeWidget(kind: .habit, size: .small),
                 HomeWidget(kind: .today, size: .medium),
-                HomeWidget(kind: .jot, size: .medium, paint: "honey"),
+                HomeWidget(kind: .jot, size: .medium),
                 HomeWidget(kind: .favorites, size: .small),
-                HomeWidget(kind: .countdown, size: .small, paint: "rose"),
+                HomeWidget(kind: .countdown, size: .small),
                 HomeWidget(kind: .progress, size: .medium),
             ])
         }

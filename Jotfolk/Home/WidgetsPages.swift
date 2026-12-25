@@ -38,15 +38,7 @@ struct WidgetCheckRow: View {
     var body: some View {
         let isDone = block.isChecked
         HStack(spacing: 9) {
-            Button(action: toggle) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(isDone ? ink.accent : ink.soft, lineWidth: 1.7)
-                    RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(ink.accent).opacity(isDone ? 1 : 0).scaleEffect(isDone ? 1 : 0.3)
-                    GlyphIcon(.check, size: 13, weight: 3.4).foregroundStyle(ink.onAccent).opacity(isDone ? 1 : 0)
-                }
-                .frame(width: 20, height: 20)
-                .contentShape(.rect.inset(by: -6))
-            }
+            Button(action: toggle) { WidgetTick(isDone: isDone).contentShape(.rect.inset(by: -6)) }
             .buttonStyle(.pressable)
             .jfFeedback(.jfDone, trigger: isDone)
             .accessibilityLabel(isDone ? Text("Mark as not done") : Text("Mark as done"))
@@ -54,6 +46,31 @@ struct WidgetCheckRow: View {
             Spacer(minLength: 0)
         }
         .animation(Theme.Motion.quick, value: isDone)
+    }
+}
+
+/// A page seen from Home: the page itself in small, or its sign where small print says nothing.
+struct PageSight: View {
+    let page: Page
+    let size: CGSize
+    var scale: CGFloat = 0.5
+
+    var body: some View {
+        if page.isCodeProject || page.fileType != nil {
+            PageGlyph(page: page, size: min(size.width, size.height) * 0.46)
+                .frame(width: size.width, height: size.height)
+                .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
+        } else {
+            PageMiniature(page: page, size: size, radius: Theme.Radius.control, scale: scale)
+        }
+    }
+}
+
+extension Page {
+    /// "3 files", for a project whose first page says nothing of its own.
+    var madeOf: String? {
+        let count = visibleChildren.count
+        return count == 0 ? nil : String(localized: "\(count) files")
     }
 }
 
@@ -73,7 +90,7 @@ struct RecentWidget: View {
         let pages = data.written
         if pages.isEmpty {
             WidgetNote(sign: .fileText, text: Text("What you write will be here"), size: space.size)
-                .padding(space.size == .small ? WidgetMetrics.padding : 0)
+                .padding(space.size == .small || space.size == .medium ? WidgetMetrics.padding : 0)
         } else {
             switch space.size {
             case .small:
@@ -83,10 +100,13 @@ struct RecentWidget: View {
                     }
                 }
             case .medium:
-                sheets(Array(pages.prefix(3)), height: space.inner.height - 42, across: 3)
+                // One at a time, whole: three in a row were too small to be read.
+                WidgetPager(items: pages.prefix(part == nil ? 5 : 1).map(\.uuid), space: space, front: $front) { _ in ink.ink } one: { id in
+                    if let page = pages.first(where: { $0.uuid == id }) { goOn(page) }
+                }
             case .large:
                 VStack(alignment: .leading, spacing: 12) {
-                    WidgetHeading(Text("Recent"), sign: .history)
+                    WidgetHeading(Text("Recent"))
                     sheets(Array(pages.prefix(3)), height: space.inner.height * 0.36, across: 3)
                     Spacer(minLength: 0)
                     rows(Array(pages.dropFirst(3)), height: space.inner.height * 0.64 - 82)
@@ -94,7 +114,7 @@ struct RecentWidget: View {
             case .extraLarge:
                 HStack(alignment: .top, spacing: 26) {
                     VStack(alignment: .leading, spacing: 12) {
-                        WidgetHeading(Text("Recent"), sign: .history)
+                        WidgetHeading(Text("Recent"))
                         sheets(Array(pages.prefix(4)), height: space.inner.height - 76, across: 4)
                     }
                     .frame(width: space.inner.width * 0.62)
@@ -105,6 +125,29 @@ struct RecentWidget: View {
                 }
             }
         }
+    }
+
+    /// Where it was left: what it's called, how it goes and the page itself.
+    private func goOn(_ page: Page) -> some View {
+        let id = "\(widget.id)-\(page.uuid)", picture = CGSize(width: space.inner.width * 0.36, height: space.inner.height)
+        return HStack(alignment: .top, spacing: WidgetMetrics.padding) {
+            VStack(alignment: .leading, spacing: 3) {
+                WidgetHeading(Text("Pick Up Where You Left Off"))
+                Spacer(minLength: 0)
+                Text(page.displayTitle).font(.title3.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
+                if let words = page.isCodeProject ? page.madeOf : page.homePreview(limit: 120) {
+                    Text(verbatim: words).font(.footnote).foregroundStyle(ink.soft).lineLimit(2)
+                }
+                Text(page.updatedAt, format: .relative(presentation: .named)).font(.caption).foregroundStyle(ink.soft).lineLimit(1).padding(.top, 2)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            PageSight(page: page, size: picture, scale: 0.5).pageZoomSource(id, radius: Theme.Radius.control)
+        }
+        .padding(WidgetMetrics.padding)
+        .contentShape(.rect)
+        .onTapGesture { actions.open(page, id) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 
     private func sheets(_ pages: [Page], height: CGFloat, across: Int) -> some View {
@@ -118,9 +161,8 @@ struct RecentWidget: View {
     private func sheet(_ page: Page, size: CGSize) -> some View {
         let id = "\(widget.id)-\(page.uuid)"
         return VStack(alignment: .leading, spacing: 6) {
-            PageMiniature(page: page, size: size, radius: Theme.Radius.control, scale: min(0.72, max(0.42, size.width / 260)))
+            PageSight(page: page, size: size, scale: min(0.72, max(0.42, size.width / 260)))
                 .pageZoomSource(id, radius: Theme.Radius.control)
-                .jfShadow(.resting)
             HStack(spacing: 6) {
                 if space.size == .small { PageGlyph(page: page, size: 26) }
                 VStack(alignment: .leading, spacing: 0) {
@@ -396,7 +438,7 @@ struct JotWidget: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            WidgetHeading(isKept ? Text("Saved") : makesTask ? Text("Quick Task") : Text("Quick Note"), sign: isKept ? .check : makesTask ? .checkSquare : .pencil)
+            WidgetHeading(isKept ? Text("Saved") : makesTask ? Text("Quick Task") : Text("Quick Note"))
                 .contentTransition(.opacity)
             ZStack(alignment: .topLeading) {
                 if text.isEmpty {
@@ -480,7 +522,7 @@ struct AssistantWidget: View {
     var body: some View {
         let questions = questions
         VStack(alignment: .leading, spacing: 8) {
-            WidgetHeading(Text(verbatim: Crew.shared.front.name), sign: .bulbLit)
+            WidgetHeading(Text(verbatim: Crew.shared.front.name))
             if space.size == .small {
                 Spacer(minLength: 0)
                 Text(verbatim: questions[0]).font(.subheadline.weight(.semibold)).lineLimit(4).minimumScaleFactor(0.85)

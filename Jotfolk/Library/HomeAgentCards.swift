@@ -307,8 +307,14 @@ private struct CardLinkPicture: View {
 /// runs: the agent's own address for it first, then the page's preview picture.
 @MainActor
 enum LinkPictures {
-    private static var known: [URL: UIImage] = [:]
+    /// The ones found, seen by whoever draws over them: words are light on a picture, in ink without.
+    @Observable @MainActor
+    final class Shelf { fileprivate(set) var known: [URL: UIImage] = [:] }
+
+    static let shelf = Shelf()
+    private static var known: [URL: UIImage] { get { shelf.known } set { shelf.known = newValue } }
     private static var missing: Set<URL> = []
+    static func has(_ link: AgentCard.Link) -> Bool { shelf.known[link.url] != nil }
 
     static func picture(for link: AgentCard.Link) async -> UIImage? {
         if let image = known[link.url] { return image }

@@ -100,7 +100,7 @@ struct CreateMenu: View {
         }
         .ignoresSafeArea()
         .opacity(isOut ? 1 : 0)
-        .animation(.easeOut(duration: isOut ? 0.28 : 0.3), value: isOut)
+        .animation(Theme.Motion.standard, value: isOut)
         .contentShape(.rect)
         .onTapGesture { appModel.isCreating = false }
         // The × in the bar is what closes it for VoiceOver.

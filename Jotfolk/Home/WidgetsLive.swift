@@ -45,7 +45,8 @@ extension HomeData {
     /// Whether that part of it is a picture, so what goes over it is light.
     func isPicture(_ part: Int, of widget: HomeWidget) -> Bool {
         let slides = slides(of: widget)
-        return slides.indices.contains(part) && slides[part].isStory
+        guard slides.indices.contains(part), case .story(let index) = slides[part], let links = card(of: widget)?.card.links, links.indices.contains(index) else { return false }
+        return LinkPictures.has(links[index])
     }
 }
 
@@ -62,7 +63,9 @@ struct AgentWidget: View {
         if let shown = data.card(of: widget) {
             let card = shown.card
             let all = AgentSlide.all(card, size: widget.size)
-            WidgetPager(items: part.map { Array(all.dropFirst($0).prefix(1)) } ?? all, space: space, front: $front) { $0.isStory ? .white : ink.ink } one: { slide in
+            WidgetPager(items: part.map { Array(all.dropFirst($0).prefix(1)) } ?? all, space: space, front: $front) { slide in
+                if case .story(let index) = slide, card.links.indices.contains(index), LinkPictures.has(card.links[index]) { .white } else { ink.ink }
+            } one: { slide in
                 switch slide {
                 case .words: written(shown.agent, card)
                 case .figure(let index):
@@ -119,7 +122,7 @@ struct AgentWidget: View {
     private func heading(_ agent: Agent) -> some View {
         HStack(spacing: 7) {
             AgentCursor(agent.look, size: 22, hasShadow: false)
-            Text(verbatim: agent.name).font(.footnote.weight(.semibold)).foregroundStyle(ink.accent).lineLimit(1)
+            Text(verbatim: agent.name).font(.footnote.weight(.medium)).foregroundStyle(ink.soft).lineLimit(1)
         }
         .frame(height: 24)
     }
@@ -168,84 +171,94 @@ private struct AgentPaper: ViewModifier {
 }
 
 /// A story whole: its picture up to the edges of the widget, and its headline over it at the
-/// bottom left. A touch opens it; one on the agent's face, all the agent left.
+/// bottom left; without one, the same words in ink on the widget's own paper, larger. A touch opens
+/// it; one on the agent's face, all the agent left.
 private struct WidgetStory: View {
     let link: AgentCard.Link
     let agent: Agent
     let space: WidgetSpace
     let open: () -> Void
     let about: () -> Void
+    @Environment(\.widgetInk) private var ink
+
+    private var picture: UIImage? { LinkPictures.shelf.known[link.url] }
 
     var body: some View {
-        WidgetPicture(link: link)
-            .overlay {
-                // Dark where the words begin, whatever the picture is: on a white one too.
-                let start = space.size == .small ? 0.36 : space.size == .medium ? 0.5 : 0.66
-                let shade: [(dark: Double, at: Double)] = [(0.03, 0), (0.05, start - 0.36), (0.13, start - 0.25), (0.3, start - 0.13), (0.54, start), (0.68, start + 0.14), (0.84, 1)]
-                LinearGradient(stops: shade.map { .init(color: .black.opacity($0.dark), location: max(0, $0.at)) }, startPoint: .top, endPoint: .bottom)
-            }
+        let picture = picture
+        Color.clear
+            .overlay { if let picture { Image(uiImage: picture).resizable().scaledToFill().overlay { shade }.transition(.opacity) } }
+            .clipped()
             .contentShape(.rect)
             .onTapGesture(perform: open)
-            .overlay(alignment: .bottomLeading) {
-                VStack(alignment: .leading, spacing: space.size == .small ? 3 : 5) {
-                    HStack(spacing: 6) {
-                        AgentCursor(agent.look, size: space.size == .small ? 18 : 22, hasShadow: false)
-                        Text(verbatim: link.source ?? link.host)
-                            .font(space.size == .small ? .caption2.weight(.medium) : .caption.weight(.medium))
-                            .opacity(0.92)
-                            .lineLimit(1)
-                    }
-                    .contentShape(.rect.inset(by: -8))
-                    .onTapGesture(perform: about)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel(Text(verbatim: "\(agent.name), \(link.source ?? link.host)"))
-                    .accessibilityAddTraits(.isButton)
-                    Text(verbatim: link.title)
-                        .font(space.size == .small ? .footnote.weight(.semibold) : space.size == .medium ? .headline : .title3.weight(.semibold))
-                        .lineLimit(space.size == .medium ? 2 : 3)
-                        .allowsHitTesting(false)
-                        .accessibilityAddTraits(.isLink)
-                        .accessibilityAction(.default, open)
-                    if space.size != .small, space.size != .medium, let text = link.text, !text.isEmpty {
-                        Text(verbatim: text).font(.footnote).opacity(0.85).lineLimit(2).allowsHitTesting(false)
-                    }
-                }
-                .foregroundStyle(.white)
-                .padding(space.size == .small ? 14 : WidgetMetrics.padding)
-                // Clear of the dots beside it.
-                .padding(.trailing, space.turns == .vertical ? 6 : 0)
-            }
+            .overlay(alignment: .bottomLeading) { words(over: picture != nil) }
+            .animation(Theme.Motion.standard, value: picture == nil)
+            .task(id: link.url) { _ = await LinkPictures.picture(for: link) }
     }
-}
 
-/// A story's picture; until there is one, a wash of paint of its own.
-private struct WidgetPicture: View {
-    let link: AgentCard.Link
-    @State private var image: UIImage?
+    /// Dark where the words begin, whatever the picture is: on a white one too.
+    private var shade: some View {
+        let start: Double = space.size == .small ? 0.36 : space.size == .medium ? 0.5 : 0.66
+        let dark: [Double] = [0.03, 0.05, 0.13, 0.3, 0.54, 0.68, 0.84]
+        let places: [Double] = [0, start - 0.36, start - 0.25, start - 0.13, start, start + 0.14, 1]
+        let stops: [Gradient.Stop] = zip(dark, places).map { Gradient.Stop(color: .black.opacity($0), location: max(0, $1)) }
+        return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+    }
 
-    var body: some View {
-        let sum = link.host.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
-        let paint = Gouache.born[sum % Gouache.born.count]
-        Color.clear
-            .overlay {
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFill().transition(.opacity)
-                } else {
-                    GeometryReader { room in
-                        Text(verbatim: String((link.source ?? link.host).prefix(1)).uppercased())
-                            .font(.system(size: room.size.height * 0.62, weight: .bold, design: .rounded))
-                            .foregroundStyle(PageFormat.cream.opacity(0.24))
-                            .frame(width: room.size.width - room.size.height * 0.1, height: room.size.height * 0.7, alignment: .trailing)
-                    }
-                    .background(paint.paint)
-                }
-            }
-            .clipped()
-            .task(id: link.url) {
-                let found = await LinkPictures.picture(for: link)
-                withAnimation(Theme.Motion.quick) { image = found }
-            }
-            .accessibilityHidden(true)
+    private func headline(over isPictured: Bool) -> Font {
+        if space.size == .small { return .subheadline.weight(.semibold) }
+        return isPictured && space.size == .medium ? .headline : .title3.weight(.semibold)
+    }
+
+    /// Whose it is and where it's from: a touch shows all the agent left.
+    private func origin(over isPictured: Bool) -> some View {
+        let source = link.source ?? link.host
+        return HStack(spacing: 6) {
+            AgentCursor(agent.look, size: space.size == .small ? 18 : 22, hasShadow: false)
+            Text(verbatim: source)
+                .font(space.size == .small ? .caption2.weight(.medium) : .footnote.weight(.medium))
+                .foregroundStyle(isPictured ? Color.white.opacity(0.92) : ink.soft)
+                .lineLimit(1)
+        }
+        .contentShape(.rect.inset(by: -8))
+        .onTapGesture(perform: about)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: "\(agent.name), \(source)"))
+        .accessibilityAddTraits(.isButton)
+    }
+
+    /// A picture leaves the middle size less room: the headline alone, in two lines.
+    private func words(over isPictured: Bool) -> some View {
+        let isTight = isPictured && space.size == .medium
+        let tint: Color = isPictured ? .white : ink.ink
+        let height: CGFloat? = isPictured ? nil : .infinity
+        return VStack(alignment: .leading, spacing: space.size == .small ? 3 : 5) {
+            origin(over: isPictured)
+            // On paper whose it is stays at the top, where every widget says its name.
+            if !isPictured { Spacer(minLength: 0) }
+            Text(verbatim: link.title)
+                .font(headline(over: isPictured))
+                .lineLimit(isTight ? 2 : 3)
+                .allowsHitTesting(false)
+                .accessibilityAddTraits(.isLink)
+                .accessibilityAction(.default, open)
+            if space.size != .small, !isTight { detail(over: isPictured) }
+        }
+        .foregroundStyle(tint)
+        .padding(WidgetMetrics.padding)
+        // Clear of the dots beside it.
+        .padding(.trailing, space.turns == .vertical ? 6 : 0)
+        .frame(maxWidth: .infinity, maxHeight: height, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func detail(over isPictured: Bool) -> some View {
+        if let text = link.text, !text.isEmpty {
+            Text(verbatim: text)
+                .font(.footnote)
+                .foregroundStyle(isPictured ? Color.white.opacity(0.85) : ink.soft)
+                .lineLimit(2)
+                .allowsHitTesting(false)
+        }
     }
 }
 
@@ -323,7 +336,7 @@ struct DataWidget: View {
         Group {
             if let reading {
                 VStack(alignment: .leading, spacing: 0) {
-                    WidgetHeading(Text(verbatim: reading.name), sign: space.size == .small ? nil : .barChart)
+                    WidgetHeading(Text(verbatim: reading.name))
                     if space.size == .small { Spacer(minLength: 0) }
                     VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -478,7 +491,7 @@ struct ResultWidget: View {
             if let block, let result = block.codeRun?.result {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 4) {
-                        WidgetHeading(Self.name(block), sign: space.size == .small ? nil : .play)
+                        WidgetHeading(Self.name(block))
                         if let runner {
                             Button { runner.run() } label: {
                                 GlyphIcon(.refresh, size: 16, weight: 2.2)

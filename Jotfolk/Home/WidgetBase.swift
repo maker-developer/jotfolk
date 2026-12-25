@@ -9,8 +9,8 @@ import JotfolkDesign
 
 // MARK: - Inks
 
-/// The colors a widget writes with: on paper, the app's ink and the kind's own paint; on a coat
-/// of gouache or over a picture, cream.
+/// The colors a widget writes with: on paper, the app's ink, its grays and its one blue, the same
+/// in all of them; on a color the person chose or over a picture, cream.
 struct WidgetInk {
     let paint: Gouache?
     let isPaper: Bool
@@ -21,20 +21,20 @@ struct WidgetInk {
     /// What reads on a spot of the accent.
     var onAccent: Color
 
-    init(paint: Gouache?, accent: Gouache, hasPhoto: Bool = false) {
+    init(paint: Gouache?, hasPhoto: Bool = false) {
         self.paint = paint
         isPaper = paint == nil && !hasPhoto
         if isPaper {
             ink = Theme.ink
             soft = Theme.graphite
             faint = Theme.line
-            self.accent = accent.paint
-            onAccent = PageFormat.cream
+            accent = Theme.accent
+            onAccent = Theme.onAccent
         } else {
             ink = PageFormat.cream
             soft = PageFormat.cream.opacity(0.82)
             faint = PageFormat.cream.opacity(0.26)
-            self.accent = PageFormat.cream
+            accent = PageFormat.cream
             onAccent = hasPhoto ? Color.black.opacity(0.8) : paint?.under ?? .black
         }
     }
@@ -44,7 +44,7 @@ struct WidgetInk {
 }
 
 extension EnvironmentValues {
-    @Entry var widgetInk = WidgetInk(paint: nil, accent: .sky)
+    @Entry var widgetInk = WidgetInk(paint: nil)
     /// A widget seen in the gallery or while Home is being arranged: nothing in it can be used.
     @Entry var isWidgetStill = false
     @Entry var widgetHidesTitle = false
@@ -70,20 +70,6 @@ extension HomeWidget {
 }
 
 extension HomeWidget.Kind {
-    /// The paint each kind signs with on paper.
-    var accent: Gouache {
-        switch self {
-        case .smart, .assistant: .plum
-        case .today: .sea
-        case .calendar, .countdown, .focus: .coral
-        case .agent, .page: .sky
-        case .recent, .result: .slate
-        case .folder, .jot: .honey
-        case .favorites: .rose
-        case .data, .progress, .habit: .leaf
-        }
-    }
-
     var sign: Glyph {
         switch self {
         case .smart: .sparkle
@@ -162,8 +148,9 @@ extension HomeWidget.Size {
 // MARK: - Measures
 
 enum WidgetMetrics {
-    static let radius: CGFloat = 26
-    static let gap: CGFloat = 14
+    static let radius = Theme.Radius.panel
+    static let gap: CGFloat = 12
+    /// So what's on it, a control's corner, runs along its own.
     static let padding: CGFloat = 16
 
     /// How many squares wide Home is.
@@ -201,7 +188,8 @@ struct WidgetSpace {
 
 // MARK: - The card
 
-/// White paper with a soft shadow, or a coat of gouache with the first one showing under it.
+/// White paper with a soft shadow, a picture, or a plain color: nothing drawn on it, as the words go
+/// over it.
 struct WidgetPaper: View {
     let paint: Gouache?
     var picture: UIImage?
@@ -216,50 +204,33 @@ struct WidgetPaper: View {
                 .clipShape(shape)
                 .jfShadow(.resting)
         } else if let paint {
-            Canvas { context, size in
-                let body = shape.path(in: CGRect(origin: .zero, size: size))
-                let streaks: [Path] = [(0.07, 0.1, 0.62), (0.1, 0.2, 0.44), (0.14, 0.08, 0.3), (0.86, 0.6, 0.94), (0.9, 0.72, 0.9)].map { y, from, to in
-                    var path = Path()
-                    path.move(to: CGPoint(x: from * size.width, y: y * size.height + 1))
-                    path.addQuadCurve(to: CGPoint(x: to * size.width, y: y * size.height - 1.5),
-                                      control: CGPoint(x: (from + to) / 2 * size.width, y: y * size.height - 2))
-                    return path
-                }
-                HandCut.coat(&context, body: body, paint: paint.paint, under: paint.under, isSmall: false, streaks: streaks, lift: 3)
-            }
-            .clipShape(shape)
-            .shadow(color: paint.under.opacity(0.18), radius: 10, y: 4)
+            shape.fill(paint.paint).jfShadow(.resting)
         } else {
             Color.clear.jfCard(radius: WidgetMetrics.radius)
         }
     }
 }
 
-/// A widget's heading: its sign and its name, in its paint.
+/// A widget's heading: its name, small and gray, the same in all of them. What matters is under it.
 struct WidgetHeading: View {
     let title: Text
-    var sign: Glyph?
     var trailing: Text?
     @Environment(\.widgetInk) private var ink
     @Environment(\.widgetHidesTitle) private var isHidden
 
-    init(_ title: Text, sign: Glyph? = nil, trailing: Text? = nil) {
+    init(_ title: Text, trailing: Text? = nil) {
         self.title = title
-        self.sign = sign
         self.trailing = trailing
     }
 
     var body: some View {
         HStack(spacing: 5) {
-            if !isHidden {
-                if let sign { GlyphIcon(sign, size: 15, weight: 2.3) }
-                title.lineLimit(1)
-            }
+            if !isHidden { title.lineLimit(1) }
             Spacer(minLength: 4)
             if let trailing { trailing.fontWeight(.regular).monospacedDigit().foregroundStyle(ink.soft).lineLimit(1) }
         }
-        .font(.system(.footnote, weight: .semibold))
-        .foregroundStyle(ink.accent)
+        .font(.system(.footnote, weight: .medium))
+        .foregroundStyle(ink.soft)
     }
 }
 
@@ -302,11 +273,14 @@ struct HomeData {
     var ahead: [WidgetTask] = []
     /// Open tasks on each day.
     var perDay: [DueDay: Int] = [:]
+    /// Of what there was for today, late ones too: `total` is these and the ones still open.
     var done = 0
     /// The page of each task done today.
     var doneToday: [Page] = []
     var total = 0
     var pages: [Page] = []
+    /// What someone was writing, the last first.
+    var written: [Page] = []
     var favorites: [Page] = []
     var cards: [(card: AgentCard, agent: Agent)] = []
     var activity = AccountActivity.empty
@@ -324,7 +298,8 @@ struct HomeData {
         data.perDay = [:]
         for task in data.tasks + data.ahead where !task.block.isChecked { data.perDay[task.due, default: 0] += 1 }
         data.done = doneToday.count(where: isIn)
-        data.total = data.done + data.tasks.count { $0.due == today && !$0.block.isChecked }
+        data.total = data.done + data.open
+        data.written = written.filter { isIn($0) && $0.uuid != place }
         return data
     }
 
@@ -336,12 +311,10 @@ struct HomeData {
         var data = HomeData(today: today, activity: activity)
         for block in todos {
             guard let page = block.page, page.trashedAt == nil, let due = block.dueDay else { continue }
-            if due == today {
-                data.total += 1
-                if block.isChecked {
-                    data.done += 1
-                    data.doneToday.append(page)
-                }
+            // Today's, and a late one just caught up with.
+            if block.isChecked, due == today || (due < today && justDone.contains(block.uuid)) {
+                data.done += 1
+                data.doneToday.append(page)
             }
             if !block.isChecked { data.perDay[due, default: 0] += 1 }
             guard !block.isChecked || justDone.contains(block.uuid) else { continue }
@@ -354,15 +327,32 @@ struct HomeData {
         }
         data.tasks.sort(by: order)
         data.ahead.sort(by: order)
+        data.total = data.done + data.open
         data.pages = all.filter { $0.kind != .row }
+        data.written = Self.written(in: data.pages)
         data.favorites = data.pages.filter(\.isFavorite).sorted { $0.displayTitle.localizedStandardCompare($1.displayTitle) == .orderedAscending }
         let store = AgentsStore.shared
         data.cards = store.cards.compactMap { card in store.agents.first { $0.id == card.id }.map { (card, $0) } }
         return data
     }
 
-    /// The pages someone writes in: folders are places, not something to go back to.
-    var written: [Page] { pages.filter { !$0.isFolder } }
+    /// The last ones: folders are places, not something to go back to, and the files of a code
+    /// project are that one project.
+    @MainActor
+    private static func written(in pages: [Page]) -> [Page] {
+        var found: [Page] = [], seen: Set<UUID> = [], homes: [UUID: Page?] = [:]
+        for page in pages where found.count < 24 {
+            var one = page
+            if page.fileType != nil, let parent = page.parent {
+                let home = homes[parent.uuid] ?? ([parent] + parent.ancestors.reversed()).last(where: \.isCodeProject)
+                homes[parent.uuid] = .some(home)
+                if let home { one = home }
+            }
+            guard !one.isFolder, seen.insert(one.uuid).inserted else { continue }
+            found.append(one)
+        }
+        return found
+    }
 
     /// What's going on now, for a smart widget to choose by.
     var moment: HomeMoment {
@@ -435,7 +425,7 @@ private struct WidgetCard: View {
 
     var body: some View {
         let picture = widget.picture
-        let ink = WidgetInk(paint: widget.gouache, accent: widget.kind.accent, hasPhoto: picture != nil)
+        let ink = WidgetInk(paint: widget.gouache, hasPhoto: picture != nil)
         content
             .environment(\.widgetInk, ink)
             .environment(\.widgetHidesTitle, widget.hidesTitle == true)
@@ -520,7 +510,7 @@ private struct WidgetPile: View {
         WidgetPager(items: pile.flatMap { WidgetStop.all($0, as: $0.id, in: data) }, space: space, front: $shown) { stop in
             guard let one = pile.first(where: { $0.id == stop.id }) else { return Theme.ink }
             if data.isPicture(stop.part, of: one) { return .white }
-            return WidgetInk(paint: one.gouache, accent: one.kind.accent, hasPhoto: one.photo != nil).ink
+            return WidgetInk(paint: one.gouache, hasPhoto: one.photo != nil).ink
         } one: { stop in
             if let one = pile.first(where: { $0.id == stop.id }) {
                 WidgetCard(widget: one, space: space, data: data, actions: actions).environment(\.widgetPart, stop.part)
@@ -643,7 +633,7 @@ struct WidgetContent: View {
     let actions: HomeActions
 
     /// Those that turn, or that are a picture, take all of the card and leave their own margin.
-    private var goesToEdges: Bool { widget.kind == .agent || (widget.kind == .recent && space.size == .small) }
+    private var goesToEdges: Bool { widget.kind == .agent || (widget.kind == .recent && (space.size == .small || space.size == .medium)) }
 
     var body: some View {
         Group {
@@ -689,7 +679,7 @@ private struct SmartWidget: View {
             data.isPicture(stop.part, of: inner(stop.id)) ? .white : ink.ink
         } one: { stop in
             WidgetContent(widget: inner(stop.id), space: space, data: data, actions: actions)
-                .environment(\.widgetInk, WidgetInk(paint: widget.gouache, accent: stop.id.accent, hasPhoto: widget.photo != nil))
+                .environment(\.widgetInk, WidgetInk(paint: widget.gouache, hasPhoto: widget.photo != nil))
                 .environment(\.widgetPart, stop.part)
         }
         // Something else matters now: it comes to the front.

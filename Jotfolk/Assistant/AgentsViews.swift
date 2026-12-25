@@ -1126,7 +1126,7 @@ private struct TrailRow: View {
         .opacity(arrived ? 1 : 0)
         .onAppear {
             guard !arrived else { return }
-            if reduceMotion { arrived = true } else { withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.7)) { arrived = true } }
+            if reduceMotion { arrived = true } else { withAnimation(Theme.Motion.gentle) { arrived = true } }
         }
     }
 

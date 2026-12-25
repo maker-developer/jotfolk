@@ -27418,6 +27418,16 @@
           }
         }
       }
+    },
+    "Pick Up Where You Left Off": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sigue donde lo dejaste"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

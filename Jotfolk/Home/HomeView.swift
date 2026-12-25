@@ -52,7 +52,7 @@ struct HomeView: View {
                     scroll.scrollTo(y: next + reach.inset)
                 }
             }
-            .padding(.horizontal, Theme.Space.l)
+            .padding(.horizontal, Theme.Space.edge)
             .padding(.top, Theme.Space.m)
             .padding(.bottom, Theme.Space.xxxl)
             .frame(maxWidth: 1320)
@@ -80,9 +80,10 @@ struct HomeView: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.page)
-        .navigationTitle("Home")
+        // What day it is, large: the first thing anyone looks for. The tab already says it's Home.
+        .navigationTitle(Text(verbatim: today.date().formatted(.written.weekday(.wide).day()).localizedCapitalizedFirst))
         #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
         #endif
         .navigationSubtitle(Text(verbatim: HomeGreeting.line(name: accountName)))
         .toolbar { toolbar }
