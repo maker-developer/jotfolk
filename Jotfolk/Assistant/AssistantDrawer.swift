@@ -62,7 +62,9 @@ struct AssistantDrawerHost<Content: View>: View {
                     .offset(x: offset)
                     .accessibilityHidden(isOpen)
             }
-            .background(Theme.paper.ignoresSafeArea())
+            // What the chat leaves in sight as it goes aside. In a column of its own it comes with the
+            // chat's move: at rest it would show above and below as two gray bands.
+            .background { (fullScreen ? Theme.paper : Theme.page).overlay(Theme.paper.opacity(progress)).ignoresSafeArea() }
             // Full screen: edge to edge (the keyboard still lifts the field).
             .ignoresSafeArea(fullScreen ? .container : [], edges: .all)
             .overlay(alignment: .leading) {

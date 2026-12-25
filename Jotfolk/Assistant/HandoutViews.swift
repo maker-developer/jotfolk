@@ -58,13 +58,16 @@ private struct HandedRow<Mark: View, Trailing: View>: View {
     var isGone = false
     @ViewBuilder var mark: Mark
     @ViewBuilder var trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var type
 
     var body: some View {
+        // Very large type takes the lines it needs.
+        let most = type.isAccessibilitySize ? 7 : 2
         HStack(spacing: Theme.Space.m) {
             mark
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: title).font(.jfBody).foregroundStyle(isGone ? Theme.graphite : Theme.ink).lineLimit(2).multilineTextAlignment(.leading).animatedStrikethrough(isGone)
-                if let line, !line.isEmpty { Text(verbatim: line).font(.jfLabel).foregroundStyle(Theme.graphite).lineLimit(2).multilineTextAlignment(.leading) }
+                Text(verbatim: title).font(.jfBody).foregroundStyle(isGone ? Theme.graphite : Theme.ink).lineLimit(most).multilineTextAlignment(.leading).animatedStrikethrough(isGone)
+                if let line, !line.isEmpty { Text(verbatim: line).font(.jfLabel).foregroundStyle(Theme.graphite).lineLimit(most).multilineTextAlignment(.leading) }
             }
             Spacer(minLength: Theme.Space.s)
             trailing

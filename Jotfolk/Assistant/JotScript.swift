@@ -63,7 +63,7 @@ enum JotScript {
         case "send": "Mándame Ideas en PDF y en Word, y prepárame un correo para Ana"
         case "agenda": "¿Qué tengo hoy? Ponme el dentista mañana a las cinco"
         case "shape": "Junta Ideas con Mi semana, cambia abuela por Rosa en todo, y luego deshazlo"
-        case "watch": "Cada vez que haya una página nueva en Reuniones, apúntala en Ideas. Y si se me atrasa algo, pásalo a hoy"
+        case "watch": ProcessInfo.processInfo.arguments.contains("-unasked") ? "¿Qué reuniones he tenido?" : "Cada vez que haya una página nueva en Reuniones, apúntala en Ideas. Y si se me atrasa algo, pásalo a hoy"
         case "before": "Vuelve a dejar Ideas como estaba antes, y dime cuándo hablamos de la tarta"
         case "files": "Haz una página con el informe, separada por temas, y una tabla con las ventas"
         case "queue": "Mira qué tengo en Mi semana y en Ideas y dime por dónde empiezo"

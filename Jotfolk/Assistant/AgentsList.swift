@@ -98,7 +98,8 @@ struct AssistantDrawer: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.immediately)
-        .background(Theme.paper)
+        // Under the keyboard too, whose corners are round.
+        .background { Theme.paper.ignoresSafeArea() }
         .safeAreaBar(edge: .bottom, spacing: 0) { if sought.isEmpty { newButton.transition(.opacity) } }
         #if DEBUG
         .onAppear {

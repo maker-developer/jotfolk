@@ -577,21 +577,23 @@ private struct AppSplitView: View {
                 .toolbar(removing: .sidebarToggle)
         } detail: {
             detail
-            .inspector(isPresented: $appModel.isAssistantPresented) {
-                // Only while it's open: closed, its search field would show up over the page.
-                Group {
-                    if appModel.isAssistantPresented { AssistantDrawerHost {
-                        if let agent = appModel.openAgentID {
-                            AgentDetailView(id: agent, showsMenu: true, isPanel: true).id(agent)
-                        } else if Crew.shared.hasJot {
-                            AssistantPanel(pageID: appModel.visiblePageID)
-                        } else {
-                            NobodyYet()
-                        }
-                    } }
-                }
-                .inspectorColumnWidth(min: 300, ideal: 360, max: 480)
+        }
+        // Beside everything, from top to bottom: in the page's column, the page's bar went over it.
+        .inspector(isPresented: $appModel.isAssistantPresented) {
+            // Only while it's open: closed, its search field would show up over the page.
+            Group {
+                if appModel.isAssistantPresented { AssistantDrawerHost {
+                    if let agent = appModel.openAgentID {
+                        AgentDetailView(id: agent, showsMenu: true, isPanel: true).id(agent)
+                    } else if Crew.shared.hasJot {
+                        AssistantPanel(pageID: appModel.visiblePageID)
+                    } else {
+                        NobodyYet()
+                    }
+                } }
             }
+            .overlay(alignment: .leading) { Rectangle().fill(Theme.line).frame(width: 1).ignoresSafeArea() }
+            .inspectorColumnWidth(min: 300, ideal: 360, max: 480)
         }
     }
 }

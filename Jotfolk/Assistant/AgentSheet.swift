@@ -101,7 +101,11 @@ struct AgentSheet: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(alignment: .top) { glow }
-        .safeAreaBar(edge: .bottom, spacing: 0) { saveButton }
+        // Only while there's something to save: at rest it lay over what's below for nothing.
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            if hasChanged || isSaving { saveButton.transition(AnyTransition.move(edge: .bottom).combined(with: .opacity).jfMotion()) }
+        }
+        .animation(Theme.Motion.standard, value: hasChanged)
         .animation(Theme.Motion.lively, value: look)
         .jfFeedback(.jfSelect, trigger: look)
         .presentationDetents([.large])
@@ -353,7 +357,7 @@ struct AgentSheet: View {
 
     // MARK: Saving
 
-    /// Clear glass until there's something to save.
+    /// Clear glass until it can be: a name is needed.
     private var saveButton: some View {
         Button(action: save) {
             Text(isNew ? "Create" : "Save").font(.body.weight(.semibold)).foregroundStyle(isReady ? Theme.onAccent : Theme.graphite)
