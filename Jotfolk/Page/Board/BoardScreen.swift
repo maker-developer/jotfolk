@@ -111,7 +111,7 @@ private struct BoardWorkspace: View {
             }
         }
         .fullScreenCover(isPresented: $takesPhoto) {
-            CameraPicker { model.addPicture($0) }.ignoresSafeArea()
+            CameraPicker { model.addPicture($0) }
         }
         .sheet(isPresented: $picksPage) { JotPagePicker(current: nil) { model.addCard(of: $0) } }
         #if DEBUG

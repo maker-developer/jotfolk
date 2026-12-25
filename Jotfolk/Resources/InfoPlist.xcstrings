@@ -44,13 +44,13 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Jotfolk uses the camera to add photos of the board, slides or documents to your pages."
+            "value": "Jotfolk uses the camera to take photos for your pages, or to send to Jot and your agents."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jotfolk usa la cámara para añadir a tus páginas fotos de la pizarra, diapositivas o documentos."
+            "value": "Jotfolk usa la cámara para hacer fotos para tus páginas o para enviarlas a Jot y a tus agentes."
           }
         }
       }

@@ -139,6 +139,8 @@ struct AttachmentPickers: ViewModifier {
     var onAdd: () -> Void = {}
     @State private var photos: [PhotosPickerItem] = []
     @State private var isTakingPhoto = false
+    /// What was chosen in the sheet, which opens once the sheet is gone and never while it leaves.
+    @State private var next: (() -> Void)?
 
     func body(content: Content) -> some View {
         content
@@ -155,19 +157,19 @@ struct AttachmentPickers: ViewModifier {
                 onAdd()
             }
             #if os(iOS)
-            .sheet(isPresented: $isShowingAdd) {
+            .sheet(isPresented: $isShowingAdd, onDismiss: { next?(); next = nil }) {
                 ComposerAddSheet(
                     currentPage: currentPage,
                     onCurrentPage: onCurrentPage,
-                    onChoosePage: { isPickingPage = true },
-                    onFiles: { isImporting = true },
-                    onPhotos: { isPickingPhotos = true },
-                    onCamera: { isTakingPhoto = true },
+                    onChoosePage: { next = { isPickingPage = true } },
+                    onFiles: { next = { isImporting = true } },
+                    onPhotos: { next = { isPickingPhotos = true } },
+                    onCamera: { next = { isTakingPhoto = true } },
                     onPhoto: add
                 )
             }
             .fullScreenCover(isPresented: $isTakingPhoto) {
-                CameraPicker { image in if let data = image.jpegData(compressionQuality: 0.85) { add(data) } }.ignoresSafeArea()
+                CameraPicker { image in if let data = image.jpegData(compressionQuality: 0.85) { add(data) } }
             }
             #endif
     }

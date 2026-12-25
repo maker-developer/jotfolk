@@ -5,6 +5,8 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-25
 
+- **A camera of its own** (2026-12-25): the owner said the one in the agents' chat didn't work (see “The camera”). Built, not yet on
+  the iPhone, and **not seen with a real camera**: the simulator has none.
 - **Agents that do far more** (2026-12-25): pictures of their own in anything they make, 21 new things they can do, one memory of the
   person, a search of all that's been said, and going by themselves when something happens (see “What agents can do”). On the iPhone since 2026-12-25 (095b8e4);
   nothing of it seen yet with the real AI. **Jot has it all in the app; the others need the server's part, written and not run** (“To publish”).
@@ -429,6 +431,15 @@ sent (`jfSend`) and what arrives (`jfReceive`) is only felt. `send` and `reply` 
   person's other devices. Everything opens with Quick Look (`SentAttachments`).
 - Not done: starting afresh forgets the thread, but the files stay in the person's private storage until the account is deleted.
 - Try it: `-tab jot -jotScript photo -attached 3 [-noPDF] [-sendAttached] [-noWords]`, and the same with `-agentPlay -openJot agents`.
+
+**The camera** (`Jotfolk/Camera`), the same one in the chats, pages, boards, documents and presentations: `CameraPicker { image in }`.
+- Why not the system's (`UIImagePickerController`): on iPhones with three lenses and iOS 27.0 to 27.3 it's reported to open and give no photo
+  (error -12710, Apple's developer forums, thread 865147), above all inside a `fullScreenCover`, which is how it was used. Likely the owner's
+  case (three lenses, 27.3), not confirmed on their iPhone. So `CameraEngine` uses each lens **on its own**, never the one that joins them.
+- It asks for permission before opening, and says so when it's refused or another app has it; a photo that doesn't come in 8 s is a failure with a way to retry.
+  It leaves the sound alone (`automaticallyConfiguresApplicationAudioSession = false`): a call or a meeting goes on.
+- What the + menu of a chat opens waits for the menu to be gone (`onDismiss` in `AttachmentTray`), not for a time.
+- Try it: `-pretendCamera` in the simulator (a drawn board), `-pretendCamera refused|away`; `-openJot agents -addSheet` opens the + menu.
 - **Order of publishing**: `jot` and `agents` first, then the app. No migration.
 
 ## Every agent is as able as Jot, and can be called — published 2026-12-23

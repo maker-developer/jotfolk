@@ -349,7 +349,7 @@ private struct PaperWorkspace: View {
                     }
                 }
                 .fullScreenCover(isPresented: Binding(get: { model.asks == .camera }, set: { if !$0 { model.asks = nil } })) {
-                    CameraPicker { image in if let data = ImageData.prepared(image) { replacing = nil; put(data) } }.ignoresSafeArea()
+                    CameraPicker { image in if let data = ImageData.prepared(image) { replacing = nil; put(data) } }
                 }
                 .fullScreenCover(item: $opened, onDismiss: { model.follow() }) { block in whole(block) }
         }

@@ -27548,6 +27548,126 @@
           }
         }
       }
+    },
+    "Retake": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repetir"
+          }
+        }
+      }
+    },
+    "Use Photo": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar foto"
+          }
+        }
+      }
+    },
+    "Switch Camera": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar de cámara"
+          }
+        }
+      }
+    },
+    "Automatic Flash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flash automático"
+          }
+        }
+      }
+    },
+    "With Flash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con flash"
+          }
+        }
+      }
+    },
+    "No Flash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sin flash"
+          }
+        }
+      }
+    },
+    "Zoom %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom %@"
+          }
+        }
+      }
+    },
+    "The photo didn't come out": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La foto no ha salido"
+          }
+        }
+      }
+    },
+    "Jotfolk can't use the camera": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jotfolk no puede usar la cámara"
+          }
+        }
+      }
+    },
+    "Allow it in Settings to take photos here.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permítelo en Ajustes para hacer fotos desde aquí."
+          }
+        }
+      }
+    },
+    "The camera isn't available now": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cámara no está disponible ahora"
+          }
+        }
+      }
+    },
+    "Another app may be using it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puede que la esté usando otra app."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

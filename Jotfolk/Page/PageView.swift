@@ -1467,7 +1467,6 @@ private struct EditorSheets: ViewModifier {
                         editor.insertImage(data)
                     }
                 }
-                .ignoresSafeArea()
             }
             #endif
     }

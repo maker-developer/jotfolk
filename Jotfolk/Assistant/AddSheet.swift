@@ -103,13 +103,10 @@ struct ComposerAddSheet: View {
         .buttonStyle(.pressableRow)
     }
 
-    /// Closes the sheet first, so what the action opens comes up over the chat.
-    private func close(then action: @escaping () -> Void) {
+    /// Says what was chosen and closes: whoever opened the sheet opens that when it's gone.
+    private func close(then action: () -> Void) {
+        action()
         dismiss()
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(350))
-            action()
-        }
     }
 }
 

@@ -121,7 +121,7 @@ struct DeckWorkspace: View {
             .onChange(of: model.editor.agentScroll) { _, block in if let block { model.show(block: block) } }
             .photosPicker(isPresented: $picksPhotos, selection: $photos, maxSelectionCount: replaced == nil ? 6 : 1, matching: .images)
             .onChange(of: photos) { bringPhotos() }
-            .fullScreenCover(isPresented: $takesPhoto) { CameraPicker { model.addPicture($0, replacing: replaced); replaced = nil }.ignoresSafeArea() }
+            .fullScreenCover(isPresented: $takesPhoto) { CameraPicker { model.addPicture($0, replacing: replaced); replaced = nil } }
             .sheet(isPresented: $showsSetup) { DeckSetupSheet(model: model) }
             .sheet(item: $editsTable, onDismiss: { model.settle() }) { SlideTableSheet(model: model, id: $0.id) }
             .sheet(item: $editsChart, onDismiss: { model.settle() }) { SlideChartSheet(model: model, id: $0.id) }
