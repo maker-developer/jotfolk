@@ -60,6 +60,7 @@ struct TrashView: View {
             }
         }
         .background(Theme.page)
+        .fadesUnderBar()
         .navigationTitle("Trash")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

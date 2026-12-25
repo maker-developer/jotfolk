@@ -334,7 +334,10 @@ struct CalendarAgenda: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
-            ForEach(index.late.prefix(12)) { DayTaskRow(task: $0, desk: desk, index: index, key: "late-", showsDay: true) }
+            ForEach(index.late.prefix(12)) { task in
+                DayTaskRow(task: task, desk: desk, index: index, key: "late-", showsDay: true)
+                    .showsItCanBeHeld(on: .calendar, isFirst: task.id == index.late.first?.id, hasShadow: false)
+            }
             if index.late.count > 12 { Text("\(index.late.count - 12) more").font(.footnote).foregroundStyle(Theme.graphite) }
             HStack(spacing: 8) {
                 put("Bring to Today", .sun) { desk.move(index.late, to: index.today, modelContext, appModel) }
@@ -364,7 +367,10 @@ struct CalendarAgenda: View {
         return VStack(alignment: .leading, spacing: 2) {
             DayTitle(day: day, today: index.today, count: tasks.count { !$0.isDone })
             ForEach(events[day] ?? []) { EventRow(event: $0) }
-            ForEach(tasks + (echoes[day] ?? [])) { DayTaskRow(task: $0, desk: desk, index: index, key: "agenda-") }
+            ForEach(tasks + (echoes[day] ?? [])) { task in
+                DayTaskRow(task: task, desk: desk, index: index, key: "agenda-")
+                    .showsItCanBeHeld(on: .calendar, isFirst: index.late.isEmpty && day == index.today && task.id == tasks.first?.id, hasShadow: false)
+            }
             if tasks.isEmpty, events[day] == nil, echoes[day] == nil {
                 Text("A free day. Hold here to add something").font(.subheadline).foregroundStyle(Theme.graphite).padding(.vertical, 6)
             }

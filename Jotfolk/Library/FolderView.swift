@@ -254,6 +254,7 @@ struct FolderView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         }
         .background(Theme.page)
+        .fadesUnderBar()
         .task(id: folder.mark.pattern == .photo ? folder.coverAssetUUID : nil) { photo = await FolderPhotos.read(folder) }
         .heroBar(title: folder.displayTitle, isPassed: isPassed)
         .toolbar {
@@ -442,6 +443,7 @@ struct SmartFolderView: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             }
             .background(Theme.page)
+            .fadesUnderBar()
             .heroBar(title: saved.name, isPassed: isPassed)
             .toolbar {
                 if desk.isChoosing {
@@ -467,6 +469,7 @@ struct SmartFolderView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.page)
+            .fadesUnderBar()
             .overlay(alignment: .bottom) { UndoPill(offer: appModel.undo) }
         }
     }

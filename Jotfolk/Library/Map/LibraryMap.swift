@@ -84,6 +84,7 @@ struct LibraryMap: View {
         // Once it's where it will be seen.
         try? await Task.sleep(for: .milliseconds(60))
         withAnimation(reduceMotion ? nil : Theme.Motion.lively) { arrival = 1 }
+        Task { await teach() }
         #if DEBUG
         // Screenshots: `-mapChoose <title>` lights a page; `-mapZoom <scale>` looks from nearer.
         let arguments = ProcessInfo.processInfo.arguments
@@ -94,6 +95,25 @@ struct LibraryMap: View {
         }
         if let at = arguments.firstIndex(of: "-mapChoose"), at + 1 < arguments.count { choose(scene.order.first { $0.title.hasPrefix(arguments[at + 1]) }?.id) }
         #endif
+    }
+
+    /// Shows, once, that a page can be carried to another: a thread goes from one to the next and back.
+    private func teach() async {
+        let key = "lesson.hold.\(HoldLesson.Screen.map.rawValue)"
+        guard !reduceMotion, !UserDefaults.standard.bool(forKey: key) else { return }
+        try? await Task.sleep(for: .seconds(1.3))
+        let seen = scene.order.filter { $0.depth == nil && camera.room.insetBy(dx: 40, dy: 60).contains(camera.screen($0.point)) }
+        guard !Task.isCancelled, chosen == nil, thread == nil, pressed == nil, let from = seen.first,
+              let to = seen.dropFirst().min(by: { hypot($0.place.x - from.place.x, $0.place.y - from.place.y) < hypot($1.place.x - from.place.x, $1.place.y - from.place.y) }) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        let steps = 48
+        for step in 1..<steps {
+            guard chosen == nil, pressed == nil, step == 1 || thread?.from == from.id, !Task.isCancelled else { return }
+            let a = camera.screen(from.point), b = camera.screen(to.point), way = sin(Double(step) / Double(steps) * .pi)
+            thread = MapThread(from: from.id, to: CGPoint(x: a.x + (b.x - a.x) * way, y: a.y + (b.y - a.y) * way))
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        if thread?.from == from.id, pressed == nil { thread = nil }
     }
 
     // MARK: What's under it

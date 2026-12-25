@@ -41,6 +41,9 @@ enum AssistantSuggestions {
 
         var pages: [PageLine] = []
         var todos: [TodoLine] = []
+        /// All that's late and all that's for today, the same numbers Home shows.
+        var late = 0
+        var today = 0
 
         /// Too little to read anything into: the general suggestions fit better.
         var isNew: Bool {
@@ -101,18 +104,31 @@ enum AssistantSuggestions {
         ]
     }
 
+    /// What comes first, always: something of theirs, as it is now, that it can take care of.
+    static func lead(from snapshot: Snapshot) -> AssistantSuggestion? {
+        let late = snapshot.late, today = snapshot.today
+        if late > 0 {
+            return .init(title: late == 1 ? String(localized: "You have 1 task overdue. Shall I move it to today?") : String(localized: "You have \(late) tasks overdue. Shall I move them to today?"),
+                         prompt: String(localized: "Move my overdue tasks to today."), symbol: "checklist")
+        }
+        if today > 1 {
+            return .init(title: String(localized: "You have \(today) things today. Shall I put them in order?"),
+                         prompt: String(localized: "Put what I have today in order: what first and why, in a few words."), symbol: "calendar")
+        }
+        return nil
+    }
+
+    /// The first one and the rest, without asking the same in two ways.
+    static func led(_ rest: [AssistantSuggestion], by snapshot: Snapshot) -> [AssistantSuggestion] {
+        guard let lead = lead(from: snapshot) else { return rest }
+        let today = String(localized: "What do I have today?")
+        return [lead] + rest.filter { $0.title != today }.prefix(3)
+    }
+
     /// Made right here from the snapshot, with no call: what shows until the first study.
     static func local(from snapshot: Snapshot) -> [AssistantSuggestion] {
         guard !snapshot.isNew else { return general }
         var result: [AssistantSuggestion] = []
-        let late = snapshot.todos.filter { ($0.dueIn ?? 1) < 0 }.count
-        let today = snapshot.todos.filter { $0.dueIn == 0 }.count
-        if late > 0 {
-            result.append(.init(title: String(localized: "Catch up on what's late"),
-                                prompt: String(localized: "Help me catch up: what's late, and a plan to get it done."), symbol: "checklist"))
-        } else if today > 0 {
-            result.append(.init(title: String(localized: "What do I have today?"), prompt: String(localized: "What do I have today?"), symbol: "calendar"))
-        }
         let written = snapshot.pages.filter { !$0.isDatabase && $0.words >= 60 }
         if let page = written.first {
             result.append(.init(title: String(localized: "Summarize “\(page.title)”"),
@@ -153,8 +169,11 @@ enum AssistantSuggestions {
             ))
         }
         let todoFetch = FetchDescriptor<Block>(predicate: #Predicate { $0.typeRaw == "todo" && $0.isChecked == false })
-        let todos = ((try? context.fetch(todoFetch)) ?? []).filter { block in
-            guard let page = block.page, page.trashedAt == nil, !isSample(page) else { return false }
+        let open = ((try? context.fetch(todoFetch)) ?? []).filter { $0.page.map { $0.trashedAt == nil } ?? false }
+        snapshot.late = open.count { $0.dueDay.map { $0 < today } ?? false }
+        snapshot.today = open.count { $0.dueDay == today }
+        let todos = open.filter { block in
+            guard let page = block.page, !isSample(page) else { return false }
             return !block.plainText.trimmingCharacters(in: .whitespaces).isEmpty
         }
         let lines = todos.compactMap { block -> Snapshot.TodoLine? in
@@ -254,13 +273,8 @@ extension AssistantModel {
     func refreshSuggestions(context: ModelContext) {
         let snapshot = AssistantSuggestions.snapshot(in: context)
         let kept = keptSuggestions
-        if snapshot.isNew {
-            suggestions = AssistantSuggestions.general
-        } else if let kept, !kept.suggestions.isEmpty {
-            suggestions = kept.suggestions
-        } else {
-            suggestions = AssistantSuggestions.local(from: snapshot)
-        }
+        let rest = snapshot.isNew ? AssistantSuggestions.general : kept.map(\.suggestions).flatMap { $0.isEmpty ? nil : $0 } ?? AssistantSuggestions.local(from: snapshot)
+        suggestions = AssistantSuggestions.led(rest, by: snapshot)
         guard suggestionStudy == nil, AssistantSuggestions.needsStudy(kept, snapshot: snapshot) else { return }
         let client = JotClient.live(includeThoughts: false)
         suggestionStudy = Task { [weak self] in
@@ -271,7 +285,7 @@ extension AssistantModel {
             let kept = AssistantSuggestions.Kept(suggestions: found, fingerprint: snapshot.fingerprint, studiedAt: .now)
             keptSuggestions = kept
             // Only swapped in while nobody is reading them: never under the person's finger.
-            if messages.isEmpty { suggestions = found }
+            if messages.isEmpty { suggestions = AssistantSuggestions.led(found, by: snapshot) }
         }
     }
 

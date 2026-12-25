@@ -185,7 +185,7 @@ struct WidgetTaskRow: View {
                 HStack(spacing: 4) {
                     if task.due != today {
                         Text(DueFormat.label(for: task.due, today: today))
-                            .foregroundStyle(task.due < today && ink.isPaper ? Theme.overdue : ink.soft)
+                            .foregroundStyle(task.due < today && !isDone && ink.isPaper ? Theme.overdue : ink.soft)
                         Text(verbatim: "·")
                     } else if let time = task.block.reminderTime {
                         Text(verbatim: ReminderFormat.label(for: time))

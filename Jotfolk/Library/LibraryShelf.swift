@@ -42,6 +42,7 @@ struct LibraryShelf: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap, alignment: .top), count: columns), alignment: .leading, spacing: isWide ? 28 : 22) {
                         ForEach(Array(folders.enumerated()), id: \.element.uuid) { place, folder in
                             FolderCard(folder: folder, fact: index[folder], today: index.today, desk: desk, width: item, isSmall: view.size == .small, isSideways: type.isAccessibilitySize)
+                                .showsItCanBeHeld(on: .projects, isFirst: place == 0 && !desk.isChoosing, hasShadow: false)
                                 .jfArrival(place, rise: 12, blur: false)
                         }
                         ForEach(saved) { SavedFolderCard(saved: $0, index: index, desk: desk, width: item, isSmall: view.size == .small, isSideways: type.isAccessibilitySize) }

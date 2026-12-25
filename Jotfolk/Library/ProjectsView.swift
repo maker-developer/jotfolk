@@ -123,8 +123,8 @@ struct ProjectsView: View {
             }
         }
         .navigationTitle("Projects")
-        // At the left and large, as Home's day and the calendar's month.
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(removing: .title)
         // Titles and text of every page, always at hand under the title.
         .searchable(text: $searchText, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search pages"))
         .onSubmit(of: .search) { LibraryStore.shared.kept.remember(query) }
@@ -142,6 +142,11 @@ struct ProjectsView: View {
         .animation(Theme.Motion.standard, value: looksForSomething)
         .animation(Theme.Motion.standard, value: look)
         .toolbar {
+            // Large and at the left, as Home's day and the calendar's month, on the bar's own line.
+            ToolbarItem(placement: .topBarLeading) {
+                Text("Projects").font(.title.weight(.bold)).foregroundStyle(Theme.ink).fixedSize().accessibilityAddTraits(.isHeader)
+            }
+            .sharedBackgroundVisibility(.hidden)
             if desk.isChoosing {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { withAnimation(Theme.Motion.standard) { desk.chosen = nil } } }
             } else {

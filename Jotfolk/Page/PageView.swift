@@ -456,7 +456,7 @@ struct PageView: View {
             }
             content(place)
                 .codeFileSheet(place.isCode)
-                .padding(.top, place.fileMode != nil ? Theme.Space.s : (place.isFolder ? Theme.Space.l : Theme.Space.xl))
+                .padding(.top, place.fileMode != nil ? Theme.Space.s : (place.isFolder ? Theme.Space.l : Theme.Space.m))
                 .jfArrival(entrance(3), rise: 12, blur: false)
             // A project's files are its panel; a file has no subpages.
             if page.kind == .document, !place.isFolder, place.fileMode == nil {

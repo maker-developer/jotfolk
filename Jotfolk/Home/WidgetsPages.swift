@@ -59,7 +59,7 @@ struct PageSight: View {
         if page.isCodeProject || page.fileType != nil {
             PageGlyph(page: page, size: min(size.width, size.height) * 0.46)
                 .frame(width: size.width, height: size.height)
-                .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
+                .background(Theme.well, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
         } else {
             PageMiniature(page: page, size: size, radius: Theme.Radius.control, scale: scale)
         }
@@ -67,9 +67,13 @@ struct PageSight: View {
 }
 
 extension Page {
-    /// "3 files", for a project whose first page says nothing of its own.
+    /// "3 files", for a code project: all of them, in its folders too, as the project itself counts.
     var madeOf: String? {
-        let count = visibleChildren.count
+        func files(in page: Page, depth: Int) -> Int {
+            guard depth < 12 else { return 0 }
+            return page.visibleChildren.reduce(0) { $0 + ($1.fileType == nil ? 0 : 1) + files(in: $1, depth: depth + 1) }
+        }
+        let count = files(in: self, depth: 0)
         return count == 0 ? nil : String(localized: "\(count) files")
     }
 }

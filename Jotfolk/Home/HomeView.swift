@@ -389,6 +389,7 @@ private struct WidgetBoard: View {
                     let place = CGPoint(x: CGFloat(cell.column) * (side + WidgetMetrics.gap), y: CGFloat(cell.row) * (side + WidgetMetrics.gap))
                     let isHeld = held == widget.id
                     item(widget, size: size, index: index, side: side, columns: columns)
+                        .showsItCanBeHeld(on: .home, isFirst: index == 0 && !isEditing)
                         .scaleEffect(isHeld ? (joining == nil ? 1.05 : 0.86) : joining == widget.id ? 0.94 : 1)
                         .overlay {
                             if joining == widget.id {

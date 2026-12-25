@@ -3,8 +3,10 @@
 For anyone, person or agent, who picks this up. What the app is today, how it holds together and
 what has to stay true. History is in git, not here.
 
-## Where it is now — 2026-12-24, evening
+## Where it is now — 2026-12-25
 
+- **Built, tested and waiting to be installed**: the whole app calmed and put on one design system (see “The calm look”). The owner
+  asked for all of it on 2026-12-25; Jotfolk was running on the iPhone, so installing waits for their yes.
 - **On the iPhone** (f1c98f9): meetings and the map of Projects
   (see “Meetings and the map”).
 - **Asked by the owner on 2026-12-24, in this order**: a spending cap per agent (written, not deployed: “The daily limit” in “Who an
@@ -314,6 +316,20 @@ Resting opens the way: a button of the bar (420 ms), a folder (900), a page or a
 - The layer that draws what's carried has no transition: one cut short by a quick finger left it unseen.
 - Try: `-guest photo|pdf|link|words|text|docx` with `-tab …` or `-openPage <title>`, as if dropped from outside.
 - **Not done**: starting from Home or a thread; iPad's sidebar as a way. **Not tried**: a real drag from another app.
+
+## The calm look — 2026-12-25
+
+Asked for as a whole: an app of the first rank, not five designers'. Values and rules in `BRAND.md`; `DesignRulesTests` keeps them.
+- **Home** begins with the day in large letters, then the tasks across the width, one page at a time to pick up, the agents' news.
+  `HomeBoard.look` 2 takes away once the orange day and the small “Your rhythm” that came by default, only if untouched.
+- **Calendar**: the seasons take a fifth of the screen and give way on scroll (`CalendarBanner`); the year opens at its month.
+- **Bar**: only the open tab says its name (`NamedTab`); what scrolls fades before it (`fadesUnderBar()`, for any screen with the bar).
+- **A page's name** is in the bar once its title has gone; when it was edited is in its ⋯ menu.
+- **The + menu**: Page, Task and Meeting large, the other eight in a grid, Import and Ask below; with very large letters it's one list.
+- **Gestures** aren't explained in words: the first thing that can be held lifts and drifts back, once per screen (`HoldLesson`).
+- **Jot with nothing said** begins with something of theirs (“3 overdue. Shall I move them to today?”).
+- **Gone, not to come back**: the flowers on pull to refresh (`PullToSync` now), the notes about gestures, the counts under titles,
+  painted cards on Home, the edited line under a page's title.
 
 ## Meetings and the map — 2026-12-24
 

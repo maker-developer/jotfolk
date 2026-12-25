@@ -245,6 +245,7 @@ struct DayAgenda: View {
                 ForEach(events) { EventRow(event: $0) }
                 ForEach(tasks + echoes) { task in
                     DayTaskRow(task: task, desk: desk, index: index, key: "day-")
+                        .showsItCanBeHeld(on: .calendar, isFirst: task.id == tasks.first?.id, hasShadow: false)
                 }
             }
         }

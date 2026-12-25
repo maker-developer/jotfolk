@@ -56,18 +56,18 @@ Toda la app usa **iconos de Glyphfolk en estilo de línea** (fino y limpio): 24 
 
 | Nombre | Uso | Claro | Oscuro |
 |---|---|---|---|
-| Página | Fondo de todas las pantallas y hojas (blanco, igual en toda la app) | `#FFFFFF` | `#121212` |
-| Papel | Filas de listas agrupadas, paneles, bloques destacados | `#F5F5F5` | `#1C1C1C` |
-| Pozo | Hover y fila seleccionada neutra | `#EBEBEB` | `#262626` |
-| Línea | Separadores y bordes de 1 px | `#E5E5E5` | `#2E2E2E` |
-| Tinta | Texto principal | `#111111` | `#EDEDED` |
-| Tinta 2 | Texto de cuerpo secundario | `#3A3A3A` | `#CFCFCF` |
-| Grafito | Texto apagado, iconos en reposo | `#737373` | `#9A9A9A` |
+| Página | Fondo de todas las pantallas y hojas (blanco roto, igual en toda la app; las tarjetas van en `#FFFFFF` encima) | `#FCFCFC` | `#121212` |
+| Papel | Filas de listas agrupadas, paneles, bloques destacados | `#F4F4F4` | `#1C1C1C` |
+| Pozo | Hover y fila seleccionada neutra | `#EAEAEA` | `#262626` |
+| Línea | Separadores y bordes de 1 px | `#E4E6EB` | `#2E2F33` |
+| Tinta | Texto principal | `#111217` | `#E4E6EB` |
+| Tinta 2 | Texto de cuerpo secundario | `#3A3B40` | `#CFD1D6` |
+| Grafito | Texto apagado, iconos en reposo | `#676A71` | `#B0B3B8` |
 | **Azul** | Acento de la app: acción, interruptores y selección (un azul claro tipo red social) | `#2962CD` | `#3D82F0` |
 | **Azul claro** | Tus mensajes en el chat y selección fuerte | `#C0DAFD` | `#24406B` |
 | **Azul lavado** | La fila actual de una lista y avisos suaves | `#EDF4FE` | `#18253A` |
 | **Carmesí** | Fechas vencidas y lo que no se puede deshacer (solo eso, para que no pierda significado) | `#B93A45` | `#F0858F` |
-| **Marcador** | Resaltado de texto | `#F6E36B` | `#6B5F1C` |
+| **Marcador** | Resaltado de texto | `#F8E7A2` | `#5C5222` |
 
 Etiquetas (fondo claro / oscuro; el texto siempre en Tinta):
 
@@ -88,14 +88,21 @@ Colores de tinta del lápiz por defecto: tinta `#0E0E0C`, azul `#2B3BFF`, rojo `
 | Estilo de página «Serif» | **New York** (sistema) |
 | Código y estilo «Mono» | **SF Mono** (sistema) |
 
-Escala en la página (pt): título 34 · H1 28 · H2 22 · texto 17 · secundario 15 · etiqueta 13. Interlineado del texto 1,55.
+Siete letras y ninguna más (`Font.jf…`, crecen con el ajuste de la persona): título 34 · H1 28 · H2 22 · H3 20 · texto 17 ·
+secundario 15 · etiqueta 13. Dentro de algo de tamaño fijo (una celda, una insignia), `Theme.Size`: 10, 12, 14, 16, 18, 32 y 64.
+Interlineado del texto 1,55. Las fechas, en el orden del idioma («23 dic»), con `Written`.
 
 ## Forma y espacio
 
 - Retícula de 4 pt. Columna de lectura de ~720 pt.
-- Radios: 6 (etiquetas), 8–10 (botones y campos), 12–14 (tarjetas y lienzos), 22 (paneles grandes).
-- Bordes de 1 px en Línea en lugar de sombras. Solo los elementos flotantes llevan sombra suave:
-  menús, paleta del lápiz y tarjeta que se arrastra.
+- Un solo margen lateral: 16 (`Theme.Space.edge`).
+- Cinco esquinas concéntricas (`Theme.Radius`): 3 (marcas), 6 (casillas y etiquetas), 10 (botones y campos), 16 (tarjetas),
+  26 (paneles y widgets). La de dentro sigue la curva de la de fuera.
+- Dos sombras (`Elevation`): `resting`, lo que se apoya en la página, y `lifted`, lo que se lleva en la mano o flota.
+- Doce tonos (`Hue`), todos con la misma fuerza, para que ninguna carpeta pese más que otra. Cada uno tiene su cara, su borde, su
+  lavado y su tinta.
+- La pintura es solo de las carpetas y las estaciones del Calendario. La firma de Jotfolk son los agentes, no los adornos.
+- `DesignRulesTests` lee el código de la app y falla si aparece una medida que no es de aquí.
 - Papeles del lienzo: liso, rayado, cuadrícula y puntos (puntos en Grafito al 45 %).
 - Barras flotantes con material translúcido, como el sistema en iOS 26.
 

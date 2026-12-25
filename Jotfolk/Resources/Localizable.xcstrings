@@ -1533,16 +1533,6 @@
         }
       }
     },
-    "Hold a task to change it, keep moving to carry it to another day, pinch to see more days": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantén pulsada una tarea para cambiarla, sigue moviendo para llevarla a otro día y pellizca para ver más días"
-          }
-        }
-      }
-    },
     "Everything": {
       "localizations": {
         "es": {
@@ -2089,16 +2079,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mostrar título"
-          }
-        }
-      }
-    },
-    "Hold an empty spot to arrange Home": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantén pulsado un hueco para ordenar Inicio"
           }
         }
       }
@@ -20663,16 +20643,6 @@
         }
       }
     },
-    "Hold a folder to look inside, keep moving to carry it, pinch to change the size": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantén pulsada una carpeta para ver dentro, sigue moviendo para llevártela y pellizca para cambiar el tamaño"
-          }
-        }
-      }
-    },
     "Recent Searches": {
       "localizations": {
         "es": {
@@ -27319,16 +27289,6 @@
         }
       }
     },
-    "Touch a page to see what it has to do with. Hold it and carry it to another to tie them": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toca una página para ver con qué se relaciona. Mantenla pulsada y llévala a otra para unirlas"
-          }
-        }
-      }
-    },
     "Two databases are tied with a relation column in one of them": {
       "localizations": {
         "es": {
@@ -27425,6 +27385,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sigue donde lo dejaste"
+          }
+        }
+      }
+    },
+    "You have 1 task overdue. Shall I move it to today?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tienes 1 tarea atrasada. ¿La paso a hoy?"
+          }
+        }
+      }
+    },
+    "You have %lld tasks overdue. Shall I move them to today?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tienes %lld tareas atrasadas. ¿Las paso a hoy?"
+          }
+        }
+      }
+    },
+    "Move my overdue tasks to today.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasa a hoy mis tareas atrasadas."
+          }
+        }
+      }
+    },
+    "You have %lld things today. Shall I put them in order?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tienes %lld cosas hoy. ¿Las ordeno?"
+          }
+        }
+      }
+    },
+    "Put what I have today in order: what first and why, in a few words.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordena lo que tengo hoy: qué va primero y por qué, en pocas palabras."
+          }
+        }
+      }
+    },
+    "Ask": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preguntar"
           }
         }
       }
