@@ -46,6 +46,8 @@ final class AccountSync {
     @ObservationIgnored private var saveObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var isStopped = false
     @ObservationIgnored private var claimedInvites = false
+    /// Whether the pictures still to come have been looked for since the app came to the front.
+    @ObservationIgnored private var hasLookedForPictures = false
     /// When the list of shared pages was last asked for, and whether it must be asked again
     /// at the next sync (the server said it changed, or this device changed it).
     @ObservationIgnored private var sharesLoadedAt: Date?
@@ -139,6 +141,8 @@ final class AccountSync {
     /// The app came to the front: sync now, then every half minute.
     func resume() {
         guard !isStopped else { return }
+        PictureBringer.tryAgain()
+        hasLookedForPictures = false
         syncNow()
         Task { [comments, published, forms] in
             await comments.refreshCounts()
@@ -213,6 +217,10 @@ final class AccountSync {
             let report = try await engine.sync()
             lastSynced = await engine.lastSynced
             if report.sent > 0 { savedCount += 1 }
+            if report.received > 0 || !hasLookedForPictures {
+                hasLookedForPictures = true
+                Task { [userID, container] in await PictureBringer.bring(for: userID, into: container) }
+            }
             status = .idle
         } catch SyncFailure.offline {
             status = .offline

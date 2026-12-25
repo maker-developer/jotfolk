@@ -28,6 +28,19 @@ struct ThreadGreeting: View {
     }
 }
 
+/// In the middle of an empty thread, a little up; with very large type, from the top down, as long as it is.
+struct ThreadMiddle: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var type
+
+    func body(content: Content) -> some View {
+        if type.isAccessibilitySize {
+            content.padding(.top, Theme.Space.l)
+        } else {
+            content.containerRelativeFrame(.vertical, alignment: .center) { length, _ in length * 0.82 }
+        }
+    }
+}
+
 /// What to say to it, as quiet rows.
 struct SuggestionRows: View {
     struct Row: Hashable {
@@ -59,8 +72,9 @@ struct SuggestionRows: View {
                         Text(row.title)
                             .font(.jfBody)
                             .foregroundStyle(Theme.ink)
-                            .lineLimit(2)
+                            .lineLimit(3)
                             .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: Theme.Space.s)
                     }
                     .padding(.vertical, Theme.Space.s + 2)

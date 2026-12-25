@@ -6,6 +6,7 @@ import { markdownBlocks, taskBlock } from "./markdownBlocks.js";
 import { pageMarkdown } from "./pageMarkdown.js";
 import { onDay, placeOf, PROJECTS, written, type Place } from "./places.ts";
 import { documentBlocks, officeTools, presentationBlocks } from "./office.ts";
+import { drawn, withPictures } from "./drawings.ts";
 import type { Agent, Run } from "./prompt.ts";
 
 /// What the tools need from the database, kept apart so tests can stand in for it.
@@ -67,7 +68,7 @@ function fn(name: string, description: string, properties: Record<string, unknow
 /// and running code for calculations and tables.
 export function declarations(agent: Agent): unknown[] {
   const page = { type: "string", description: "The page's id (from search_pages, recent_pages or read_page)." };
-  const content = { type: "string", description: "Markdown: # headings, paragraphs, - lists, 1. lists, - [ ] to-dos, > quotes, ``` code, | tables |." };
+  const content = { type: "string", description: "Markdown: # headings, paragraphs, - lists, 1. lists, - [ ] to-dos, > quotes, ``` code, | tables |, and pictures: ![what it shows](draw: its full description in English)." };
   const tools: unknown[] = [
     fn("search_pages", "Finds the person's pages whose title or text has every word of the query. Answers ids, titles and a snippet.", {
       query: { type: "string", description: "A few words to look for." },
@@ -182,7 +183,7 @@ export function declarations(agent: Agent): unknown[] {
       }, []),
     );
   }
-  tools.push(fn("create_image", "Makes a real picture from a description and shows it in your thread, where the person can add it to a page, make it a page's cover or share it. Use it whenever they ask for an image, drawing, illustration, cover or icon; never draw with text characters. Describe it fully in English: subject, style, colors, composition, any text word for word. One picture per call; it takes up to a minute.", {
+  tools.push(fn("create_image", "Makes a real picture from a description and shows it in your thread, where the person can add it to a page, make it a page's cover or share it. For an image, drawing, illustration or icon by itself: one inside a page, a document or slides is said in that same call. Never draw with text characters. Describe it fully in English: subject, style, colors, composition, any text word for word. One picture per call; it takes up to a minute.", {
     prompt: { type: "string", description: "The full description of the picture." },
     shape: { type: "string", enum: ["square", "portrait", "landscape"], description: "square by default; landscape suits a page cover." },
   }, ["prompt"]));
@@ -285,14 +286,15 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       }
       const twin = await sameTitle(pageTitle, parent, agent, store);
       if (twin) throw new Error(`There's already a page called \u201c${pageTitle}\u201d there (id ${twin}): add to it, or give this one a title that tells them apart.`);
-      const blocks = markdownBlocks(content(args.content));
+      const { args: said, told } = await drawn({ content: content(args.content) }, owner, store.makeImage);
+      const blocks = withPictures(said.content as string, markdownBlocks);
       const made = await store.rpc("page_create_as", { p_owner: owner, p_title: pageTitle, p_blocks: blocks, p_parent: parent });
       const user = (await store.recordUser("page", made.id)) ?? owner;
       await store.addChange(run, { kind: "created_page", record_user: user, page: made.id, data: {} });
       step.subject = pageTitle;
       step.detail = String(blocks.length);
       step.place = written(made.id, made.blocks);
-      return { ok: true, id: made.id, title: made.title, blocks: blocks.length };
+      return { ok: true, id: made.id, title: made.title, blocks: blocks.length, ...(told ? { pictures: told } : {}) };
     }
     case "write_document": case "write_presentation": {
       const pageTitle = text(args.title, 200);
@@ -304,40 +306,45 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       }
       const twin = await sameTitle(pageTitle, parent, agent, store);
       if (twin) throw new Error(`There's already a page called \u201c${pageTitle}\u201d there (id ${twin}): give this one a title that tells them apart.`);
-      const deck = name === "write_presentation" ? presentationBlocks(args) : null, blocks = deck?.blocks ?? documentBlocks({ ...args, content: content(args.content) });
-      if (blocks.length > 300) throw new Error("That's too long for one call: write the first part, and add the rest with append_to_page.");
+      const whole = name === "write_presentation" ? args : { ...args, content: content(args.content) };
+      const blocksOf = (from: Record<string, unknown>) => name === "write_presentation" ? presentationBlocks(from) : { blocks: documentBlocks(from), mend: [] };
+      // Read once without its pictures: what's wrong with it is said before any is drawn.
+      if (blocksOf(whole).blocks.length > 300) throw new Error("That's too long for one call: write the first part, and add the rest with append_to_page.");
+      const { args: said, told } = await drawn(whole, owner, store.makeImage), { blocks, mend } = blocksOf(said), isDeck = name === "write_presentation";
       const made = await store.rpc("page_create_as", { p_owner: owner, p_title: pageTitle, p_blocks: blocks, p_parent: parent });
       const user = (await store.recordUser("page", made.id)) ?? owner;
       await store.addChange(run, { kind: "created_page", record_user: user, page: made.id, data: {} });
       step.subject = pageTitle;
       step.detail = String(blocks.length - 1);
       step.place = written(made.id, made.blocks);
-      return { ok: true, id: made.id, title: made.title, ...(deck ? { slides: blocks.length - 1 } : { blocks: blocks.length - 1 }), ...(deck?.mend.length ? { to_mend: deck.mend } : {}) };
+      return { ok: true, id: made.id, title: made.title, ...(isDeck ? { slides: blocks.length - 1 } : { blocks: blocks.length - 1 }), ...(told ? { pictures: told } : {}), ...(mend.length ? { to_mend: mend } : {}) };
     }
     case "append_to_page": {
       const id = pageID(args.page);
       await mayWrite(id, agent, store);
-      const blocks = markdownBlocks(content(args.content));
-      if (!blocks.length) throw new Error("Write something to add.");
+      const { args: said, told } = await drawn({ content: content(args.content) }, owner, store.makeImage);
+      const blocks = withPictures(said.content as string, markdownBlocks);
+      if (!blocks.length) throw new Error(told?.missing?.join(" ") ?? "Write something to add.");
       const added = await store.rpc("page_append_as", { p_owner: owner, p_page: id, p_blocks: blocks });
       const user = (await store.recordUser("page", id)) ?? owner;
       await store.addChange(run, { kind: "added_blocks", record_user: user, page: id, data: { blocks: added.blocks } });
       step.subject = title(added.title);
       step.detail = String(added.blocks.length);
       step.place = written(id, added.blocks);
-      return { ok: true, page: id, title: title(added.title), added: added.blocks.length };
+      return { ok: true, page: id, title: title(added.title), added: added.blocks.length, ...(told ? { pictures: told } : {}) };
     }
     case "replace_page_content": {
       const id = pageID(args.page);
       await mayWrite(id, agent, store);
-      const blocks = markdownBlocks(content(args.content));
+      const { args: said, told } = await drawn({ content: content(args.content) }, owner, store.makeImage);
+      const blocks = withPictures(said.content as string, markdownBlocks);
       if (!blocks.length) throw new Error("Write the page's new content.");
       const changed = await store.rpc("page_replace_as", { p_owner: owner, p_page: id, p_blocks: blocks });
       await store.addChange(run, { kind: "replaced_blocks", record_user: changed.user, page: id, data: { removed: changed.removed, added: changed.added } });
       step.subject = title(changed.title);
       step.detail = String(changed.added.length);
       step.place = written(id, changed.added);
-      return { ok: true, page: id, title: title(changed.title), blocks: changed.added.length };
+      return { ok: true, page: id, title: title(changed.title), blocks: changed.added.length, ...(told ? { pictures: told } : {}) };
     }
     case "rename_page": {
       const id = pageID(args.page);
@@ -462,7 +469,7 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       const made = await store.makeImage(owner, prompt, shape);
       step.subject = made.prompt.slice(0, 300);
       step.detail = JSON.stringify({ file: made.file, shape });
-      return { ok: true, image: made.file, note: "The picture is in your thread now. If they want it in a page or as its cover, put it there with place_image and this image, when you have that tool; if not, the person can from the thread. Say a word about it." };
+      return { ok: true, image: made.file, note: "The picture is in your thread now. To have it in something too, give this image there: as a slide's image, in a text as ![what it shows](this image), or with place_image when you have it. Say a word about it." };
     }
     case "list_agents": {
       const desk = deskOf(store);

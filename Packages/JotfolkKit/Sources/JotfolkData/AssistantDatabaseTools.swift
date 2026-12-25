@@ -351,6 +351,7 @@ extension AssistantTools {
             let row = repository.addRow(to: database, title: title)
             edit.addedRows.append(row.uuid)
             warnings += setValues(spec["values"], of: row, in: database, edit: &edit)
+            if let data = picture(spec["image"]) { repository.setCover(row, imageData: data) }
         }
         return warnings
     }
@@ -771,6 +772,8 @@ extension AssistantTools {
             "properties": [
                 "title": ["type": "string"],
                 "values": valuesSchema,
+                "image": ["type": "string", "description": "Its cover, seen in a gallery: an image_id."],
+                "draw": ["type": "string", "description": "Or what to draw for it."],
             ],
             "required": ["title"],
         ],

@@ -25,7 +25,7 @@ extension AssistantTools {
                 let words = (args[key]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 if !words.isEmpty { parts.append(.paragraph(PaperParagraph(.paragraph, words, look: ParagraphLook(role: role)))) }
             }
-            parts += PaperMarkdown.parts(args["content"]?.stringValue ?? "")
+            parts += paperParts(args["content"]?.stringValue ?? "")
             guard parts.count <= 3000 else { throw ToolFailure("That's too long for one call: write the first part, and the rest with add_blocks.") }
             let page = repository.makePaper(title: String(title.prefix(200)), parent: parent, setup: setup, parts: parts)
             let blocks = page.orderedBlocks.filter { $0.type != .paper }
@@ -126,10 +126,11 @@ extension AssistantTools {
             guard specs.count <= Self.maxSlides else { throw ToolFailure("At most \(Self.maxSlides) slides at a time.") }
             let setup = try deckSetup(args, over: DeckSetup(theme: .paper, showsNumbers: specs.count > 6))
             // Read whole first, so nothing is made halfway.
-            let slides = try specs.enumerated().map { try slide($1, over: nil, number: $0 + 1, setup: setup) }
-            let page = repository.makeDeck(title: String(title.prefix(200)), parent: parent, setup: setup, slides: slides.map(\.slide))
-            for (block, made) in zip(page.slideBlocks, slides) { place(made.image, on: block) }
-            var response = deckAnswer(page, touched: Set(page.slideBlocks.map(\.uuid)))
+            let said = try specs.enumerated().map { try slide($1, over: nil, number: $0 + 1, setup: setup) }
+            let slides = said.flatMap { one in one.isApart ? [(one.slide, nil), (Self.pictureAlone, one.image)] : [(one.slide, one.image)] }
+            let page = repository.makeDeck(title: String(title.prefix(200)), parent: parent, setup: setup, slides: slides.map(\.0))
+            for (block, made) in zip(page.slideBlocks, slides) { place(made.1, on: block) }
+            var response = deckAnswer(page, touched: Set(page.slideBlocks.map(\.uuid)), fitted: said.compactMap(\.fitted))
             response["created_page_id"] = .string(page.uuid.uuidString)
             response["path"] = .string(path(of: page))
             return Outcome(response: .object(response), change: AssistantChange(
@@ -157,30 +158,30 @@ extension AssistantTools {
             guard blocks.count + specs.count <= 300 else { throw ToolFailure("That would be too many slides.") }
             // Read whole first: a mistake in the last one doesn't leave the rest changed. New ones that
             // follow the same slide keep their order.
-            let changes = try specs.enumerated().map { index, spec -> (at: Block?, isNew: Bool, slide: Slide, image: UUID?) in
+            let changes = try specs.enumerated().map { index, spec -> (at: Block?, isNew: Bool, said: SaidSlide) in
                 if let number = spec["slide"], number != .null {
-                    let block = try at(number, "slide"), made = try slide(spec, over: block.slide, number: index + 1, setup: setup)
-                    return (block, false, made.slide, made.image)
+                    let block = try at(number, "slide")
+                    return (block, false, try slide(spec, over: block.slide, number: number.intValue ?? index + 1, setup: setup))
                 }
                 let after = spec["after"]
                 let made = try slide(spec, over: nil, number: index + 1, setup: setup)
                 let isFirst = after?.intValue == 0 || after?.stringValue == "0"
-                return (isFirst ? page.deckBlock : after == nil || after == .null ? blocks.last : try at(after, "after"), true, made.slide, made.image)
+                return (isFirst ? page.deckBlock : after == nil || after == .null ? blocks.last : try at(after, "after"), true, made)
             }
             repository.setDeck(deck, setup)
             var touched: Set<UUID> = [], tails: [UUID: Block] = [:]
             for change in changes {
                 guard let anchor = change.at else { continue }
-                if change.isNew {
-                    let block = repository.insertSlide(in: page, after: tails[anchor.uuid] ?? anchor, change.slide)
+                var block = anchor
+                @MainActor func add(_ slide: Slide) {
+                    block = repository.insertSlide(in: page, after: tails[anchor.uuid] ?? anchor, slide)
                     tails[anchor.uuid] = block
-                    place(change.image, on: block)
-                    touched.insert(block.uuid)
-                } else {
-                    repository.setSlide(anchor, change.slide)
-                    place(change.image, on: anchor)
-                    touched.insert(anchor.uuid)
                 }
+                if change.isNew { add(change.said.slide) } else { repository.setSlide(anchor, change.said.slide) }
+                touched.insert(block.uuid)
+                if change.said.isApart { add(Self.pictureAlone) }
+                place(change.said.image, on: block)
+                touched.insert(block.uuid)
             }
             if !order.isEmpty {
                 // The ones named first, in that order; the rest follow as they were.
@@ -188,7 +189,7 @@ extension AssistantTools {
                 for (index, block) in (order + page.slideBlocks.filter { !named.contains($0.uuid) }).enumerated() { repository.moveSlide(block, to: index) }
             }
             for block in removed { repository.deleteBlock(block) }
-            return deckAnswer(page, touched: touched)
+            return deckAnswer(page, touched: touched, fitted: changes.compactMap(\.said.fitted))
         }
     }
 
@@ -214,10 +215,32 @@ extension AssistantTools {
         ("number", .number), ("caption", .caption), ("quote", .quote), ("author", .author),
     ]
 
+    /// A slide as it was said, with its picture.
+    private struct SaidSlide {
+        var slide: Slide
+        var image: UUID?
+        /// Its layout has no place for the picture, which gets a slide of its own right after.
+        var isApart = false
+        /// What was changed to fit it, for the model to know.
+        var fitted: String?
+    }
+
+    private static var pictureAlone: Slide { Slide(layout: .pictureFull, items: [.place(.picture)]) }
+
+    /// The layout most like this one that has a place for a picture; none for those full of something else.
+    nonisolated static func withPicture(_ layout: SlideLayout, hasWords: Bool) -> SlideLayout? {
+        switch layout {
+        case _ where layout.roles.contains(.picture): layout
+        case .content, .title, .section, .closing: hasWords ? .pictureRight : .pictureFull
+        case .titleOnly, .blank: .pictureFull
+        default: nil
+        }
+    }
+
     /// A slide as the model describes it, new or over the one there was: only what it names changes.
-    private func slide(_ spec: JSONValue, over old: Slide?, number: Int, setup: DeckSetup) throws -> (slide: Slide, image: UUID?) {
+    private func slide(_ spec: JSONValue, over old: Slide?, number: Int, setup: DeckSetup) throws -> SaidSlide {
         func has(_ key: String) -> Bool { !(spec[key]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        let layout: SlideLayout
+        var layout: SlideLayout
         if let name = spec["layout"]?.stringValue, !name.isEmpty {
             guard let known = SlideLayout.allCases.first(where: { $0.rawValue.lowercased() == name.replacingOccurrences(of: "_", with: "").lowercased() }) else {
                 throw ToolFailure("Slide \(number): layout must be one of: \(SlideLayout.allCases.map(\.rawValue).joined(separator: ", ")).")
@@ -225,8 +248,25 @@ extension AssistantTools {
             layout = known
         } else if let old { layout = old.layout } else {
             // Said by what it brings.
-            layout = spec["chart"]?.objectValue != nil ? .chart : has("table") ? .table : has("quote") ? .quote : has("number") ? .number : has("image") ? .pictureRight
+            layout = spec["chart"]?.objectValue != nil ? .chart : has("table") ? .table : has("quote") ? .quote : has("number") ? .number : has("image") && !has("left") && !has("right") ? (has("text") ? .pictureRight : .pictureFull)
                 : has("left_title") || has("right_title") ? .comparison : has("left") || has("right") ? .twoColumns : has("text") ? .content : number == 1 && old == nil ? .title : .titleOnly
+        }
+        let image = spec["image"]?.stringValue.flatMap(UUID.init(uuidString:)).flatMap { GeneratedImageStore.data($0) == nil ? nil : $0 }
+        guard image != nil || !has("image") else { throw ToolFailure("Slide \(number): there's no such picture on this device. Say in draw what it should show, or use another.") }
+        var isApart = false, fitted: String?
+        if layout == .pictureFull, has("text") || has("subtitle") {
+            fitted = "Slide \(number) is pictureRight now: pictureFull has no place for words but the title."
+            layout = .pictureRight
+        }
+        if image != nil, !layout.roles.contains(.picture) {
+            let hasWords = has("text") || has("subtitle") || old?.items.contains { [.body, .subtitle].contains($0.role) && !$0.isEmpty } == true
+            if let fit = Self.withPicture(layout, hasWords: hasWords) {
+                fitted = "Slide \(number) is \(fit.rawValue) now: \(layout.rawValue) has no place for a picture."
+                layout = fit
+            } else {
+                fitted = "The picture of slide \(number) has a slide of its own after it: \(layout.rawValue) has no place for one."
+                isApart = true
+            }
         }
         var slide = old ?? Slide(layout: layout)
         slide.relayout(layout, setup.shape)
@@ -239,13 +279,21 @@ extension AssistantTools {
             change(&item)
             slide.items.append(item)
         }
+        // What's under the title, in a layout that has words but no subtitle, goes over them.
+        var lead: [SlideParagraph] = []
         for (key, role) in Self.slideWords {
             guard let text = spec[key]?.stringValue else { continue }
-            let lines = Self.paragraphs(text, in: role)
+            var lines = Self.paragraphs(text, in: role)
+            if role == .subtitle, !lines.isEmpty, !layout.roles.contains(.subtitle), layout.roles.contains(.body) {
+                lead = lines
+                if has("text") { continue }
+            }
+            if role == .body { lines = lead + lines }
             // A field left empty for a place this layout doesn't have isn't a mistake.
             if lines.isEmpty, slide[role] == nil { continue }
             // `text` is wherever this layout keeps its words.
-            let place = role == .body && !layout.roles.contains(.body) ? layout.roles.first { [.left, .caption, .subtitle, .author].contains($0) } ?? role : role
+            let place = role == .body && !layout.roles.contains(.body) ? layout.roles.first { [.left, .caption, .subtitle, .author].contains($0) } ?? role
+                : role == .subtitle && !lead.isEmpty ? .body : role
             try put(place) { $0.paragraphs = lines }
         }
         if let text = spec["table"]?.stringValue, !text.isEmpty {
@@ -255,12 +303,6 @@ extension AssistantTools {
         if let chart = spec["chart"], chart != .null {
             let drawn = try Self.chart(chart, slide: number)
             try put(.chart) { $0.chart = drawn }
-        }
-        var image: UUID?
-        if let id = spec["image"]?.stringValue, !id.isEmpty {
-            guard let known = UUID(uuidString: id), GeneratedImageStore.data(known) != nil else { throw ToolFailure("Slide \(number): no picture has that image_id on this device. Use the one create_image answered with.") }
-            guard layout.roles.contains(.picture) else { throw ToolFailure("Slide \(number): a picture needs the layout pictureRight, pictureLeft or pictureFull.") }
-            image = known
         }
         if let notes = spec["notes"]?.stringValue { slide.notes = notes }
         if let hidden = spec["hidden"]?.boolValue { slide.isHidden = hidden }
@@ -272,13 +314,13 @@ extension AssistantTools {
                 step += max(slide.items[index].paragraphs.count, 1)
             }
         }
-        return (slide, image)
+        return SaidSlide(slide: slide, image: image, isApart: isApart, fitted: fitted)
     }
 
     private func place(_ image: UUID?, on block: Block) {
         guard let image, let data = GeneratedImageStore.data(image) else { return }
         var slide = block.slide
-        guard let index = slide.items.firstIndex(where: { $0.role == .picture }) ?? nil else { return }
+        guard let index = slide.items.firstIndex(where: { $0.role == .picture }) else { return }
         slide.items[index].picture = repository.addSlidePicture(data, to: block)
         repository.setSlide(block, slide)
     }
@@ -325,7 +367,7 @@ extension AssistantTools {
     }
 
     /// The slides as they are, and what a good presenter would mend in the ones just written.
-    private func deckAnswer(_ page: Page, touched: Set<UUID>) -> [String: JSONValue] {
+    private func deckAnswer(_ page: Page, touched: Set<UUID>, fitted: [String] = []) -> [String: JSONValue] {
         let blocks = page.slideBlocks
         var mend: [String] = []
         for (index, block) in blocks.enumerated() where touched.contains(block.uuid) {
@@ -334,8 +376,8 @@ extension AssistantTools {
             let lines = slide.items.filter { [.body, .left, .right].contains($0.role) }.map(\.paragraphs.count).max() ?? 0
             if count > 75 || lines > 7 { mend.append("\(name) has too much to read (\(count) words, \(lines) lines): split it, or move the detail to its notes.") }
             if let title = slide[.title]?.text, title.count > (slide.layout.isCover ? 80 : 70) { mend.append("\(name): the title is long (\(title.count) letters).") }
-            for item in slide.items where item.isEmpty && item.role != nil && item.role != .subtitle && item.role != .author && !(slide.layout == .number && item.role == .title) {
-                mend.append(item.role == .picture ? "\(name) waits for a picture: create_image and give its image_id, or use another layout." : "\(name): its \(item.role!.rawValue) is empty.")
+            for item in slide.items where item.isEmpty && item.role != nil && item.role != .subtitle && item.role != .author && !([.number, .pictureFull].contains(slide.layout) && item.role == .title) {
+                mend.append(item.role == .picture ? "\(name) waits for a picture: say in draw what it should show, or use another layout." : "\(name): its \(item.role!.rawValue) is empty.")
             }
         }
         var response: [String: JSONValue] = [
@@ -343,6 +385,7 @@ extension AssistantTools {
             "theme": .string(page.deckBlock?.deckSetup.theme.rawValue ?? ""),
         ]
         if !mend.isEmpty { response["to_mend"] = .array(mend.prefix(12).map(JSONValue.string)) }
+        if !fitted.isEmpty { response["fitted"] = .array(fitted.prefix(12).map(JSONValue.string)) }
         return response
     }
 
@@ -382,11 +425,19 @@ extension AssistantTools {
             ],
             "required": ["kind", "labels", "series"],
         ],
-        "image": ["type": "string", "description": "The image_id create_image answered with."],
+        "image": imageField,
+        "draw": drawField,
         "notes": ["type": "string", "description": "What to say with it, for whoever presents."],
         "one_by_one": ["type": "boolean", "description": "Its lines come in one at a time."],
         "hidden": ["type": "boolean"],
     ]
+
+    /// The same fields without their explanations, which are given once.
+    nonisolated private static let slideFields = slideSchema.mapValues { field -> JSONValue in
+        guard case .object(var said) = field else { return field }
+        said["description"] = nil
+        return .object(said)
+    }
 
     nonisolated private static let deckProperties: [String: JSONValue] = [
         "theme": ["type": "string", "enum": .array(DeckTheme.allCases.map { .string($0.rawValue) }), "description": "paper (warm, everyday), swiss (white and red, bold), night (dark), ocean (blue, business), chalk (green board, classes), clay (earthy, culture), mint (fresh, health), berry (elegant)."],
@@ -409,7 +460,7 @@ extension AssistantTools {
                     "parent": ["type": "string", "description": "Page id; omit for the top level."],
                     "heading": ["type": "string", "description": "The big title on the first page; omit in a letter."],
                     "subtitle": ["type": "string"],
-                    "content": ["type": "string", "description": "The whole text in Markdown: #, ## and ### headings, lists, - [ ] boxes, > quotes, tables, **bold**. A line that is only [toc] lists the headings, [page] starts a new page, --- draws a rule. {center}, {right} or {caption} at the start of a line place it."],
+                    "content": ["type": "string", "description": "The whole text in Markdown: #, ## and ### headings, lists, - [ ] boxes, > quotes, tables, **bold**. A line that is only [toc] lists the headings, [page] starts a new page, --- draws a rule. {center}, {right} or {caption} at the start of a line place it. A picture on a line of its own: ![what it shows](its image_id), or ![what it shows](draw: what to draw, in full)."],
                 ]) { $1 }),
                 "required": ["title", "content"],
             ],
@@ -421,7 +472,7 @@ extension AssistantTools {
         ],
         [
             "name": .string(deckTool),
-            "description": "Makes a presentation, like PowerPoint's (it's saved as .pptx or PDF from its menu, and shown with Present). Vary the layouts: a title slide, then one idea per slide, few words, the detail in the notes.",
+            "description": "Makes a presentation, like PowerPoint's (it's saved as .pptx or PDF from its menu, and shown with Present). Vary the layouts: a title slide, then one idea per slide, few words, the detail in the notes. When they want pictures, give each slide its own in draw, all in this one call.",
             "parameters": [
                 "type": "object",
                 "properties": .object(deckProperties.merging([
@@ -439,7 +490,7 @@ extension AssistantTools {
                 "type": "object",
                 "properties": .object(deckProperties.merging([
                     "page": deckPageSchema,
-                    "slides": ["type": "array", "items": ["type": "object", "properties": .object(slideSchema.merging([
+                    "slides": ["type": "array", "description": "With make_presentation's fields.", "items": ["type": "object", "properties": .object(slideFields.merging([
                         "slide": ["type": "integer", "description": "The number of the slide to change. Omit it for a new one."],
                         "after": ["type": "integer", "description": "For a new one: the slide it goes after, 0 for the start; omit for the end."],
                     ]) { $1 })]],

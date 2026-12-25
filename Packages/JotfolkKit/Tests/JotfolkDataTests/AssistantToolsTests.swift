@@ -352,8 +352,6 @@ struct AssistantToolsTests {
 
         let cover = jot.run("place_image", ["image": image, "page": target, "as": "cover"])
         #expect(repository.cover(of: page)?.data == Data([1, 2, 3]))
-        // A cover that is already there isn't lost.
-        #expect(jot.run("place_image", ["image": image, "page": target, "as": "cover"]).response["error"] != nil)
         _ = jot.undo(try #require(cover.change))
         #expect(page.coverAssetUUID == nil)
 

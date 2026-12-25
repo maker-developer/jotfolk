@@ -300,7 +300,7 @@ struct AgentDetailView: View {
             .frame(maxWidth: ChatInk.readingWidth)
         }
         .frame(maxWidth: .infinity)
-        .containerRelativeFrame(.vertical, alignment: .center) { length, _ in length * 0.82 }
+        .modifier(ThreadMiddle())
         .onAppear { appModel.assistant.refreshSuggestions(context: modelContext) }
     }
 
@@ -917,7 +917,7 @@ private struct AgentTurn: View {
     @ViewBuilder
     private var made: some View {
         let refused = Set(zip(steps ?? [], (steps ?? []).dropFirst()).compactMap { $1.kind == .refused ? $0.id : nil })
-        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && !refused.contains($0.id) && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page", "create_agent", "message_agent", "create_task", "make_folder", "make_smart_folder", "make_spreadsheet", "create_database", "make_document", "make_presentation", "write_document", "write_presentation", "edit_slides", "write_file", "save_link"].contains($0.tool ?? "") }
+        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && !refused.contains($0.id) && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page", "create_agent", "message_agent", "create_task", "make_folder", "make_smart_folder", "make_spreadsheet", "create_database", "make_document", "make_presentation", "make_board", "write_document", "write_presentation", "edit_slides", "write_file", "save_link"].contains($0.tool ?? "") }
         let isUndone = (steps ?? []).contains { $0.kind == .undone }
         if !cards.isEmpty {
             MadeWell {
@@ -1050,6 +1050,7 @@ private struct AgentMadeRow: View {
         case "move_page", "make_folder", "make_smart_folder": .folder
         case "make_document", "write_document": .paperSheet
         case "make_presentation", "write_presentation", "edit_slides": .slides
+        case "make_board": .penNib
         case "make_spreadsheet", "create_database": .filePlus
         case "trash_page": .trash
         case "create_agent": .users
@@ -1236,6 +1237,9 @@ private struct TrailRow: View {
         case "work_together", "update_agent", "stop_agent", "delete_agent": return .users
         case "read_project", "read_file", "write_file", "check_web": return .code
         case "place_image": return .image
+        case "make_board": return .penNib
+        case "make_document", "write_document", "set_paper": return .paperSheet
+        case "make_presentation", "write_presentation", "edit_slides": return .slides
         case "read_blocks": return .fileText
         case "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text": return .pencil
         case "create_page": return .filePlus
@@ -1335,6 +1339,7 @@ struct AgentPicture: View {
             try? GeneratedImageStore.save(data, id: id)
         }
         image = made
+        JotPictures.remember(made, file: file.folder + "/" + file.hash, at: step.createdAt ?? .now)
     }
 
     static func uuid(from hash: String) -> String {

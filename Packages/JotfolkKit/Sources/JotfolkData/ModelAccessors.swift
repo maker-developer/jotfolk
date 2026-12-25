@@ -297,12 +297,14 @@ extension Block {
         var toggle: Bool?
         var view: String?
         var run: CodeRunState?
+        /// Where the account keeps a picture that's still to be put here (see `AwaitedPicture`).
+        var file: String?
         /// Set on a block a sync kept as the other version of a conflict (see `SyncConflict`).
         var syncConflict: ConflictMark?
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             // Every field of the payload, by hand: one left out here is silently never saved.
-            case page, due, remind, minutes, priority, alarm, lang, table, sheet, board, paper, para, deck, slide, meeting, bookmark, toggle, view, run, syncConflict
+            case page, due, remind, minutes, priority, alarm, lang, table, sheet, board, paper, para, deck, slide, meeting, bookmark, toggle, view, run, file, syncConflict
             case repeatRule = "repeat"
         }
     }

@@ -475,7 +475,9 @@ final class FolderPapers {
             guard var paper = kept[page.uuid]?.paper, paper.image == nil, paper.kind == .draw || paper.kind == .photo else { continue }
             let data: Data?
             if paper.kind == .draw {
-                data = page.orderedBlocks.first { $0.type == .canvas }?.canvas?.thumbnail
+                // The first photo on it, if it has any.
+                let block = page.orderedBlocks.first { $0.type == .canvas }, photos = block?.canvas?.pictures ?? [:]
+                data = photos.isEmpty ? nil : block?.board.items.lazy.compactMap { $0.picture.flatMap { photos[$0] } }.first
             } else {
                 data = page.modelContext.flatMap { PageRepository(context: $0).cover(of: page) }.flatMap { $0.thumbnail ?? $0.data }
             }

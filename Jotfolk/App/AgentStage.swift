@@ -762,6 +762,7 @@ final class AgentStage {
         actor.mood = .writing
         // However long, it's written in a few seconds.
         let began = Date.now
+        var hasWords = false
         for (index, block) in blocks.enumerated() {
             guard !Task.isCancelled, isFollowing || isShown(page), unwritten.contains(block) else { break }
             guard Date.now.timeIntervalSince(began) < 6 else { break }
@@ -774,6 +775,7 @@ final class AgentStage {
                 await arrive(actor, within: 0.3 / haste)
                 continue
             }
+            hasWords = true
             let speed = 95 * Double(haste) * (1 + Double(index) * 0.12), length = Double(input.wordCount)
             let time = min(max(length / speed, 0.16), 1.3)
             actor.place = .block(block, in: page)
@@ -791,6 +793,12 @@ final class AgentStage {
             unwritten.remove(block)
         }
         uncoverAll(in: page)
+        // Slides, seen one by one: it's left on the first, where they begin.
+        if !hasWords, blocks.count > 1, let first = blocks.first, isShown(page), !Task.isCancelled {
+            await bring(first, of: page)
+            stand(actor, at: .block(first, in: page))
+            return
+        }
         if let last = blocks.last { stand(actor, at: .block(last, in: page)) }
     }
 

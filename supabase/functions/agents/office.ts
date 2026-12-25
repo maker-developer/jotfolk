@@ -1,11 +1,12 @@
 // Documents like Word's and presentations like PowerPoint's, written on the server: what an agent
 // makes at night, with the app closed, is a real document in the morning. The same as the app's
-// PaperMarkdown.swift and AssistantPaperTools.swift, whose words describe the tools (appTools.ts);
-// with the app open its own are used, which can also put pictures in.
+// PaperMarkdown.swift and AssistantPaperTools.swift, whose words describe the tools (appTools.ts).
+// Its pictures are drawn first (drawings.ts): here they're already files of the person's.
 
 import { APP_TOOLS } from "./appTools.ts";
 // @ts-ignore: plain JavaScript, shared with the MCP server.
 import { inline, markdownBlocks } from "./markdownBlocks.js";
+import { withPictures } from "./drawings.ts";
 
 export type NewBlock = { type: string; text: string; rich: string; indent: number; checked: boolean; payload: string };
 
@@ -49,14 +50,12 @@ function choice(args: Record<string, unknown>, key: string, all: string[]): stri
   return said;
 }
 
-/// The tools as the app words them, without what only the app can do.
+/// The tools as the app words them.
 export function officeTools(): { name: string; description: string; parameters: any }[] {
   return ["make_document", "make_presentation"].flatMap((name) => {
     const tool: any = APP_TOOLS.find((one: any) => one.name === name);
     if (!tool) return [];
-    const parameters = structuredClone(tool.parameters);
-    delete parameters.properties?.slides?.items?.properties?.image;
-    return [{ name: name.replace("make_", "write_"), description: tool.description, parameters }];
+    return [{ name: name.replace("make_", "write_"), description: tool.description, parameters: structuredClone(tool.parameters) }];
   });
 }
 
@@ -74,7 +73,7 @@ export function documentBlocks(args: Record<string, unknown>): NewBlock[] {
   if (args.cover === true) paper.cover = true;
   const blocks = [block("paper", { paper })];
   for (const [key, role] of [["heading", "title"], ["subtitle", "subtitle"]]) if (words(args[key], 500)) blocks.push(block("paragraph", { para: { role } }, words(args[key], 500)));
-  return [...blocks, ...paperMarkdown(String(args.content ?? ""))];
+  return [...blocks, ...withPictures(String(args.content ?? ""), paperMarkdown)];
 }
 
 /// Markdown with the few marks only paper has: [toc], [page], ---, {center}…
@@ -161,20 +160,50 @@ export function presentationBlocks(args: Record<string, unknown>): { blocks: New
   };
   if (color(args.accent) !== undefined) deck.accent = color(args.accent);
   const mend: string[] = [];
-  return { blocks: [block("deck", { deck }), ...specs.map((spec, index) => slideBlock(spec ?? {}, index + 1, mend))], mend: mend.slice(0, 12) };
+  const slides = specs.flatMap((spec, index) => slideBlocks(spec ?? {}, index + 1, mend));
+  return { blocks: [block("deck", { deck }), ...slides], mend: mend.slice(0, 12) };
 }
 
-function slideBlock(spec: any, number: number, mend: string[]): NewBlock {
+/// The layout most like this one that has a place for a picture; none for those full of something else.
+function layoutWithPicture(layout: string, hasWords: boolean): string | null {
+  if (LAYOUTS[layout].includes("picture")) return layout;
+  if (["content", "title", "section", "closing"].includes(layout)) return hasWords ? "pictureRight" : "pictureFull";
+  return ["titleOnly", "blank"].includes(layout) ? "pictureFull" : null;
+}
+
+/// A slide, and one more after it when its layout is full of something else and it brings a picture.
+function slideBlocks(spec: any, number: number, mend: string[]): NewBlock[] {
   const has = (key: string) => Boolean(words(spec[key], 10));
+  // Before they're drawn, only whether there'll be one.
+  const picture = words(spec.image, 200), hasPicture = Boolean(picture) || has("draw"), hasWords = has("text") || has("subtitle");
   const named = words(spec.layout, 40).replace(/_/g, "").toLowerCase();
-  const layout = named ? Object.keys(LAYOUTS).find((one) => one.toLowerCase() === named)
+  let layout = named ? Object.keys(LAYOUTS).find((one) => one.toLowerCase() === named)
     : spec.chart ? "chart" : has("table") ? "table" : has("quote") ? "quote" : has("number") ? "number" : has("left_title") || has("right_title") ? "comparison"
     : has("left") || has("right") ? "twoColumns" : has("text") ? "content" : number === 1 ? "title" : "titleOnly";
   if (!layout) throw new Error(`Slide ${number}: layout must be one of: ${Object.keys(LAYOUTS).join(", ")}.`);
+  let isApart = false;
+  if (layout === "pictureFull" && hasWords) layout = "pictureRight";
+  if (hasPicture) {
+    const fit = layoutWithPicture(layout, hasWords);
+    if (fit) layout = fit; else isApart = true;
+  }
+  const own = slideBlock(spec, layout, number, mend, isApart ? "" : picture);
+  return isApart && picture ? [own, slideBlock({}, "pictureFull", number, [], picture)] : [own];
+}
+
+function slideBlock(spec: any, layout: string, number: number, mend: string[], picture: string): NewBlock {
+  const has = (key: string) => Boolean(words(spec[key], 10));
   const roles = LAYOUTS[layout], items = new Map<string, any>();
   for (const role of roles) items.set(role, { id: crypto.randomUUID().toUpperCase(), k: ["picture", "table", "chart"].includes(role) ? role : "text", role });
+  if (picture && items.has("picture")) items.get("picture").picture = picture;
+  // What's under the title, in a layout that has words but no subtitle, goes over them.
+  const lead = roles.includes("body") && !roles.includes("subtitle") ? slideLines(String(spec.subtitle ?? ""), "subtitle") : [];
   for (const [key, role] of WORDS) {
-    const lines = slideLines(String(spec[key] ?? ""), role);
+    if (key === "subtitle" && lead.length) {
+      if (!has("text")) items.get("body").p = lead;
+      continue;
+    }
+    const lines = [...(key === "text" ? lead : []), ...slideLines(String(spec[key] ?? ""), role)];
     if (!lines.length) continue;
     const place = role === "body" && !roles.includes("body") ? roles.find((one) => ["left", "caption", "subtitle", "author"].includes(one)) ?? role : role;
     if (!items.has(place)) throw new Error(`Slide ${number}: the layout ${layout} has no place for ${key}. It has: ${roles.map((one) => WORDS.find((w) => w[1] === one)?.[0] ?? one).join(", ") || "none"}.`);
@@ -208,8 +237,8 @@ function slideBlock(spec: any, number: number, mend: string[]): NewBlock {
   const count = reading.flatMap((line: any) => line.t.split(/\s+/)).filter(Boolean).length;
   if (count > 75 || reading.length > 14 || slide.items.some((item: any) => (item.p ?? []).length > 7)) mend.push(`Slide ${number} has too much to read (${count} words): split it, or move the detail to its notes.`);
   for (const item of slide.items) {
-    if (item.p || item.table || item.chart || ["subtitle", "author"].includes(item.role) || (layout === "number" && item.role === "title")) continue;
-    mend.push(item.role === "picture" ? `Slide ${number} waits for a picture, which can't be put in with the app closed: use another layout.` : `Slide ${number}: its ${item.role} is empty.`);
+    if (item.p || item.table || item.chart || item.picture || ["subtitle", "author"].includes(item.role) || (["number", "pictureFull"].includes(layout) && item.role === "title")) continue;
+    mend.push(item.role === "picture" ? `Slide ${number} waits for a picture: say in draw what it shows.` : `Slide ${number}: its ${item.role} is empty.`);
   }
   const table = items.get("table")?.table?.rows?.map((row: string[]) => row.filter(Boolean).join(" · ")) ?? [];
   return block("slide", { slide }, [...said, ...table, ...(items.get("chart")?.chart?.labels ?? []), ...(notes ? [notes] : [])].join("\n").slice(0, 20_000));

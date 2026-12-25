@@ -512,13 +512,14 @@ final class AgentsStore {
         guard let app = stage?.app, let context = AccountSpaces.shared.current?.container.mainContext else { return words }
         AgentHands.shared.keep(files, for: agent)
         let new = files.map(AgentFile.init), before = AgentHands.shared.files(of: agent).filter { old in !new.contains { $0.id == old.id } }
-        return AgentApp.request(words, device: AppSense.device, place: place(for: agent, app, context), files: new, before: before, call: call)
+        return AgentApp.request(words, device: AppSense.device, place: place(for: agent, app, context, words), files: new, before: before, call: call)
     }
 
     /// Who they are and where, and then what's known of them, as much as fits.
-    private func place(for agent: UUID, _ app: AppModel, _ context: ModelContext) -> String {
-        let here = String((AppSense.person + cleared(agent) + AppSense.describe(app, PageRepository(context: context))).prefix(1_200))
-        let known = Known.shared.inWords(within: 700)
+    private func place(for agent: UUID, _ app: AppModel, _ context: ModelContext, _ words: String) -> String {
+        var here = String((AppSense.person + cleared(agent) + AppSense.describe(app, PageRepository(context: context))).prefix(1_200))
+        if let pictures = JotPictures.lately(for: words, most: 3) { here += " " + pictures }
+        let known = Known.shared.inWords(within: max(0, min(700, 1_950 - here.count)))
         return known.isEmpty ? here : here + " " + known
     }
 
@@ -1061,7 +1062,7 @@ enum AgentText {
 
     /// Whether a tool makes something new, as the + does.
     static func makes(_ tool: String?) -> Bool {
-        ["create_page", "add_task", "create_task", "make_folder", "make_spreadsheet", "create_database", "make_smart_folder", "save_link", "make_document", "make_presentation", "write_document", "write_presentation"].contains(tool ?? "")
+        ["create_page", "add_task", "create_task", "make_folder", "make_spreadsheet", "create_database", "make_smart_folder", "save_link", "make_document", "make_presentation", "make_board", "write_document", "write_presentation"].contains(tool ?? "")
     }
 
     /// What it's doing, short, for its cursor.
@@ -1102,6 +1103,7 @@ enum AgentText {
         case "create_task": return String(localized: "Adding a to-do…")
         case "make_folder", "make_smart_folder", "make_spreadsheet", "create_database", "make_presentation", "write_presentation": return String(localized: "Making “\(subject)”…")
         case "make_document", "write_document": return String(localized: "Writing “\(subject)”…")
+        case "make_board": return String(localized: "Drawing on a board…")
         case "set_paper": return String(localized: "Setting the paper of a document…")
         case "edit_slides": return String(localized: "Changing slides…")
         case "set_look", "set_favorite", "place_page", "duplicate_page", "restore_page", "remove_smart_folder", "list_library", "list_trash": return String(localized: "Putting your pages in order…")
@@ -1176,6 +1178,7 @@ enum AgentText {
         case "set_my_schedule": return subject == "never" ? String(localized: "Works only when you ask") : String(localized: "Set itself to work on its own")
         case "create_task": return String(localized: "Added the to-do “\(subject)”")
         case "make_folder", "make_smart_folder", "make_spreadsheet", "create_database", "make_document", "make_presentation", "write_document", "write_presentation": return String(localized: "Created “\(subject)”")
+        case "make_board": return subject.isEmpty ? String(localized: "Drew on a board") : String(localized: "Drew “\(subject)”")
         case "set_paper": return String(localized: "Set the paper of a document")
         case "edit_slides": return String(localized: "Changed a presentation")
         case "list_library", "list_trash": return String(localized: "Looked over your pages")

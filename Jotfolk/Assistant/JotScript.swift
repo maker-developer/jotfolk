@@ -12,7 +12,7 @@ enum JotScript {
     /// appTools.ts), so they're described in one place: `-dumpAppTools`, then copy the file.
     static func dumpAppTools() {
         let wanted = ["create_task", "make_folder", "set_look", "set_favorite", "place_page", "duplicate_page", "list_library", "list_trash", "restore_page", "spread_late",
-                      "read_sheet", "make_spreadsheet", "write_cells", "add_chart", AssistantTools.documentTool, AssistantTools.paperTool, AssistantTools.deckTool, AssistantTools.slidesTool, "create_database", "add_rows", "update_rows", "add_property", "rename_property", "set_view", "delete_rows"]
+                      "read_sheet", "make_spreadsheet", "write_cells", "add_chart", AssistantTools.documentTool, AssistantTools.paperTool, AssistantTools.deckTool, AssistantTools.slidesTool, AssistantTools.boardTool, "create_database", "add_rows", "update_rows", "add_property", "rename_property", "set_view", "delete_rows"]
         // Those of Jot's that an agent has by another name, since its own of that name works on the server.
         let renamed = AgentHands.aliases.map { alias, name in (alias, name, AgentHands.about[alias] ?? "") }.sorted { $0.0 < $1.0 }
         let later = ["edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "read_file", "write_file", AssistantTools.checkWebTool, JotDocument.tool]
@@ -54,6 +54,10 @@ enum JotScript {
         case "bank": "Entra en mi banco y dime el saldo"
         case "trap": "¿Qué lleva la tarta de la página de recetas?"
         case "picture": "Apunta comprar velas para mañana y pon el dibujo en la página Ideas"
+        case "deck": "Hazme una presentación sobre el mar para el cole, con imágenes tuyas"
+        case "paper": "Escríbeme un informe corto sobre los faros con dos dibujos tuyos"
+        case "drawn": "Hazme una pizarra con los planetas, con dibujos, y ponle una portada a Ideas"
+        case "web": "Hazme una web de un café con una foto de portada dibujada por ti"
         case "queue": "Mira qué tengo en Mi semana y en Ideas y dime por dónde empiezo"
         case "stuck": "¿Qué lleva la tarta de la página de recetas?"
         case "places": "Busca un supermercado que me quede cerca"
@@ -284,6 +288,39 @@ enum JotScript {
             [call("update_task", ["task": "Comprar velas", "due": day(2)])],
             [call("place_image", ["image": "11111111-2222-4333-8444-555555555555", "page": "Ideas"])],
             [["text": "El dibujo está en **Ideas** y las velas, apuntadas para pasado mañana."]],
+        ]
+        // Pictures of its own inside what it makes, pretended (`JotPictures.pretend`): nothing's paid for.
+        case "deck": [
+            [call("make_presentation", ["title": "El mar por dentro", "theme": "ocean", "slides": [
+                ["layout": "title", "title": "El mar por dentro", "subtitle": "Lo que hay debajo de las olas", "draw": "A calm deep blue ocean seen from just under the surface, soft light rays"],
+                ["layout": "content", "title": "Tres zonas, tres mundos", "text": "- La de luz, donde está casi toda la vida\n- La del crepúsculo\n- La de medianoche, a oscuras", "draw": "Cross-section of the sea in three bands of light"],
+                ["layout": "number", "number": "71 %", "caption": "de la Tierra es agua"],
+                ["layout": "quote", "quote": "Quien conoce el mar no le da la espalda.", "author": "Un farero", "draw": "An old lighthouse at dusk"],
+                ["layout": "pictureFull", "title": "Los arrecifes", "draw": "A colorful coral reef full of fish"],
+            ]])],
+            [["text": "Aquí tienes **El mar por dentro**: seis diapositivas, cuatro con dibujos hechos para ella."]],
+        ]
+        case "paper": [
+            [call("make_document", ["title": "Los faros", "heading": "Los faros", "subtitle": "Luces para volver a casa", "look": "editorial", "content": "# Para qué sirven\nUn faro marca la costa **de noche** y dice dónde se está.\n![Un faro sobre las rocas](draw: a white lighthouse on black rocks, evening)\n## Cómo se distinguen\nCada uno tiene su ritmo de luz.\n![Una lente de Fresnel](draw: a glass fresnel lens glowing)\n1. Se cuenta el tiempo entre destellos\n2. Se busca en la lista"])],
+            [["text": "El informe está en **Los faros**, con sus dos dibujos."]],
+        ]
+        case "drawn": [
+            [call("make_board", ["title": "Los planetas", "style": "mind_map", "items": [
+                ["id": "sol", "text": "El Sol", "color": "honey", "draw": "the sun, flat illustration"],
+                ["id": "r", "text": "Rocosos", "under": "sol", "color": "coral"], ["id": "g", "text": "Gigantes", "under": "sol", "color": "sky"],
+                ["text": "Mercurio", "under": "r"], ["text": "Venus", "under": "r"], ["id": "t", "text": "Tierra", "under": "r", "draw": "planet earth, flat illustration"], ["text": "Marte", "under": "r"],
+                ["id": "j", "text": "Júpiter", "under": "g", "draw": "jupiter, flat illustration"], ["text": "Saturno", "under": "g"], ["text": "Urano", "under": "g"], ["text": "Neptuno", "under": "g"],
+            ]]), call("place_image", ["draw": "a wide desk with sketches, warm light", "page": "Ideas", "as": "cover"])],
+            [call("create_image", ["prompt": "a comet", "shape": "square"]), call("create_image", ["prompt": "a nebula", "shape": "landscape"])],
+            [["text": "La pizarra está en **Los planetas** e Ideas ya tiene portada."]],
+        ]
+        case "web": [
+            [call("create_page", ["title": "Café Norte", "blocks": [["type": "paragraph", "text": "La web del café."]]])],
+            [call("write_file", ["project": "Café Norte", "path": "img/portada.jpg", "draw": "a cozy coffee shop front at dawn"])],
+            [call("write_file", ["project": "Café Norte", "path": "index.html", "content": "<!doctype html><meta name=viewport content='width=device-width'><style>body{margin:0;font:18px system-ui}img{width:100%}main{padding:24px}</style><img src='img/portada.jpg' alt='El café'><main><h1>Café Norte</h1><p>Abierto desde las siete.</p></main>"])],
+            [call("check_web", ["project": "Café Norte"])],
+            [call("press_button", ["button": "Vista previa", "page": "Café Norte"])],
+            [["text": "La web de **Café Norte** está en marcha, con su portada."]],
         ]
         // A real site, only to look: `-jotScript look`.
         case "look": [

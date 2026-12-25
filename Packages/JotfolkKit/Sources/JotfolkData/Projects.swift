@@ -328,11 +328,11 @@ extension PageRepository {
 
     /// Adds a picture file (from an import) at a path.
     @discardableResult
-    func writeImage(at path: String, data: Data, in root: Page) throws -> Page {
+    func writeImage(at path: String, data: Data, in root: Page) throws -> (page: Page, created: [Page]) {
         let made = try writeFile(at: path, text: "", in: root)
         for block in made.page.orderedBlocks { deleteBlock(block) }
         insertImage(in: made.page, after: nil, data: data, filename: made.page.title)
-        return made.page
+        return made
     }
 
     // MARK: - Map

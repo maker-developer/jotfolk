@@ -159,8 +159,10 @@ public struct ChangeMemory: Codable, Hashable, Sendable {
         public var look: Look?
         public var isFavorite: Bool?
         public var trash: Trash?
-        /// It had no cover and was given one.
+        /// It was given a cover.
         public var gotCover: Bool?
+        /// The one it had: one of the app's own by its name, or a picture kept on this device by its id.
+        public var oldCover: String?
     }
 
     public struct TaskBefore: Codable, Hashable, Sendable {
@@ -239,7 +241,7 @@ public struct AssistantTools {
     /// else is made for it.
     public var isInRoom = false
     /// What would make something of its own beside the project's files.
-    static let makesApart: Set<String> = ["create_page", "make_folder", "make_smart_folder", "create_database", "make_spreadsheet", documentTool, deckTool, "duplicate_page", "save_link"]
+    static let makesApart: Set<String> = ["create_page", "make_folder", "make_smart_folder", "create_database", "make_spreadsheet", documentTool, deckTool, boardTool, "duplicate_page", "save_link"]
     /// Whether a page may be written in: someone else's, shared only to look at, may not.
     public var canEdit: (Page) -> Bool = { _ in true }
     /// Whether a page may be moved or deleted: the top of what someone else shared may not.
@@ -313,15 +315,7 @@ public struct AssistantTools {
 
     public func run(_ name: String, _ args: JSONValue) -> Outcome {
         let args = settled(name, args)
-        if isInRoom, let projectPage, Self.makesApart.contains(name) {
-            return Outcome(response: ["error": .string("The person is inside “\(projectPage.title)” and wants it done there, not in something new. Write its files: write_file with a path (add content to the ones it has, or new ones).")])
-        }
-        if let projectPage, let refusal = scopeRefusal(name, args, project: projectPage) {
-            return Outcome(response: ["error": .string(refusal)])
-        }
-        if let refusal = rightsRefusal(name, args) {
-            return Outcome(response: ["error": .string(refusal)])
-        }
+        if let refusal = refusal(name, args) { return Outcome(response: ["error": .string(refusal)]) }
         return switch name {
         case "search_notes": Outcome(response: searchNotes(args["query"]?.stringValue ?? ""))
         case "read_page": readPage(args["page"]?.stringValue, part: args["part"]?.intValue ?? 1)
@@ -365,6 +359,7 @@ public struct AssistantTools {
         case Self.paperTool: setPaper(args)
         case Self.deckTool: makePresentation(args)
         case Self.slidesTool: editSlides(args)
+        case Self.boardTool: makeBoard(args)
         case "set_view": setView(args)
         case "delete_rows": deleteRows(args)
         case "rename_property": renamePropertyTool(args)
@@ -372,14 +367,28 @@ public struct AssistantTools {
         }
     }
 
+    /// Why a call isn't done at all, by where it would do it.
+    func refusal(_ name: String, _ args: JSONValue) -> String? {
+        if isInRoom, let projectPage, Self.makesApart.contains(name), !growsBoard(name, args) {
+            return "The person is inside “\(projectPage.title)” and wants it done there, not in something new. Write its files: write_file with a path (add content to the ones it has, or new ones)."
+        }
+        if let projectPage, let refusal = scopeRefusal(name, args, project: projectPage) { return refusal }
+        return rightsRefusal(name, args)
+    }
+
     /// The call with its place filled in: in a job's project, new pages go into the project
     /// unless the call names a place.
     func settled(_ name: String, _ args: JSONValue) -> JSONValue {
-        let makesPages: Set<String> = ["create_page", "make_folder", "make_spreadsheet", "create_database", Self.documentTool, Self.deckTool]
-        guard let projectPage, makesPages.contains(name), case .object(var object) = args,
+        let makesPages: Set<String> = ["create_page", "make_folder", "make_spreadsheet", "create_database", Self.documentTool, Self.deckTool, Self.boardTool]
+        guard let projectPage, makesPages.contains(name), !growsBoard(name, args), case .object(var object) = args,
               (args["parent"]?.stringValue ?? "").isEmpty, (args["in_page"]?.stringValue ?? "").isEmpty else { return args }
         object["parent"] = .string(projectPage.uuid.uuidString)
         return .object(object)
+    }
+
+    /// It adds to a board there is, instead of making one.
+    public func growsBoard(_ name: String, _ args: JSONValue) -> Bool {
+        name == Self.boardTool && !(args["page"]?.stringValue ?? "").isEmpty
     }
 
     /// The page in front of the person, or a file of the project they have open: asked from there,
@@ -435,6 +444,9 @@ public struct AssistantTools {
         }
         switch AssistantPermission.effect(ofTool: name) {
         case .read, .ask, .create, .arrange:
+            return nil
+        // A new board is something new, wherever they are.
+        case .edit where name == Self.boardTool && !growsBoard(name, args):
             return nil
         case .edit:
             guard let page = findPage(args["page"]?.stringValue) ?? openPage,
@@ -600,7 +612,7 @@ public struct AssistantTools {
     /// The function declarations sent to the model, in the Gemini `functionDeclarations` form:
     /// the note tools, then Jot's questions.
     nonisolated public static let declarations: JSONValue = .array(
-        (noteDeclarations.arrayValue ?? []) + projectDeclarations + [checkWebDeclaration] + databaseDeclarations + libraryDeclarations + sheetDeclarations + paperDeclarations + [JotDocument.declaration, EditReview.declaration, JotPlan.declaration] + AssistantQuestion.declarations
+        (noteDeclarations.arrayValue ?? []) + projectDeclarations + [checkWebDeclaration] + databaseDeclarations + libraryDeclarations + sheetDeclarations + paperDeclarations + boardDeclarations + [JotDocument.declaration, EditReview.declaration, JotPlan.declaration] + AssistantQuestion.declarations
     )
 
     nonisolated private static let noteDeclarations: JSONValue = [
@@ -824,14 +836,16 @@ public struct AssistantTools {
             "properties": [
                 "type": [
                     "type": "string",
-                    "enum": ["paragraph", "heading2", "heading3", "bulleted", "numbered", "todo", "toggle", "quote", "callout", "table", "code"],
+                    "enum": ["paragraph", "heading2", "heading3", "bulleted", "numbered", "todo", "toggle", "quote", "callout", "table", "code", "image"],
                 ],
-                "language": ["type": "string", "description": "For code: swift, python, javascript, json, shell… The text is then the code itself, whole, without ``` fences."],
-                "text": ["type": "string", "description": "One block's words, without a leading \"- \" or \"## \" (the type says that). **bold**, *italic* and ==highlight== become formatting. For table: the whole table in Markdown, one `| a | b |` line per row, the first row the header, then a `|---|---|` line."],
+                "language": ["type": "string", "description": "For code: swift, python, javascript, json… The text is then the code itself, whole, without ``` fences."],
+                "text": ["type": "string", "description": "One block's words, without a leading \"- \" or \"## \". **bold**, *italic* and ==highlight== become formatting. For table: the whole table in Markdown. For image: what it shows."],
+                "image": imageField,
+                "draw": drawField,
                 "answer": ["type": "string", "description": "For toggle: the text hidden inside (for example the answer to a study question)."],
                 "due": ["type": "string", "description": "For todo: due day, yyyy-MM-dd."],
             ],
-            "required": ["type", "text"],
+            "required": ["type"],
         ],
     ]
 
@@ -1011,7 +1025,7 @@ public struct AssistantTools {
     }
 
     /// What's written among a presentation's slides would never be seen.
-    static let notWords: JSONValue = ["error": "That's a presentation: change its slides with edit_slides (a picture too: give the slide its image_id)."]
+    static let notWords: JSONValue = ["error": "That's a presentation: change its slides with edit_slides (their pictures too)."]
 
     func addBlocks(_ args: JSONValue) -> Outcome {
         guard let page = findPage(args["page"]?.stringValue) ?? openPage else {
@@ -1810,7 +1824,7 @@ public struct AssistantTools {
         "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
         "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file",
         "make_folder", "set_look", "set_favorite", "place_page", "duplicate_page", "restore_page", "spread_late",
-        "make_spreadsheet", "write_cells", "add_chart", placeImageTool, documentTool, paperTool, deckTool, slidesTool,
+        "make_spreadsheet", "write_cells", "add_chart", placeImageTool, documentTool, paperTool, deckTool, slidesTool, boardTool,
     ]).union(databaseTools)
 
     var projectPage: Page? {
@@ -1829,6 +1843,8 @@ public struct AssistantTools {
         switch name {
         case "create_page", "make_folder", "make_spreadsheet", Self.documentTool, Self.deckTool:
             return findPage(args["parent"]?.stringValue)
+        case Self.boardTool:
+            return findPage(args[growsBoard(name, args) ? "page" : "parent"]?.stringValue)
         case "create_database":
             if let host = args["in_page"]?.stringValue, !host.isEmpty { return databaseHost(host) }
             return findPage(args["parent"]?.stringValue)
@@ -1993,10 +2009,13 @@ public struct AssistantTools {
             case .callout: return "\(indent)[note] \(text)"
             case .code: return "\(indent)```\(block.effectiveCodeLanguage.fenceName)\n\(text)\n```"
             case .divider: return "\(indent)---"
-            case .canvas: return "\(indent)[handwriting canvas]"
+            case .canvas:
+                let board = block.board
+                if board.items.isEmpty { return "\(indent)[handwriting canvas]" }
+                return withRefs ? "\(indent)[a board · add to it or change it with make_board]\n" + board.outline() : board.plainText
             case .image:
                 guard let asset = block.asset else { return "\(indent)[image]" }
-                return "\(indent)[image · doc \(JotDocument.ref(for: asset.uuid))]"
+                return "\(indent)[image\(text.isEmpty ? "" : ": " + text) · doc \(JotDocument.ref(for: asset.uuid))]"
             case .pdf:
                 guard let asset = block.asset else { return "\(indent)[PDF]" }
                 return "\(indent)[PDF: \(asset.filename) · \(asset.pageCount) pages · doc \(JotDocument.ref(for: asset.uuid))]"
@@ -2071,10 +2090,21 @@ public struct AssistantTools {
             return block
         }
         let allowed: Set<BlockType> = [.paragraph, .heading2, .heading3, .bulleted, .numbered, .todo, .toggle, .quote, .callout, .code]
+        func addPicture(_ data: Data, _ words: String, indent: Int = 0) {
+            cursor = put(data, in: page, after: cursor, words: words, indent: indent)
+            created.append(cursor!)
+        }
         let isOnPaper = page.paperBlock != nil
-        for spec in specs.prefix(200) {
+        for spec in specs.prefix(200).flatMap(Self.apart) {
             let text = spec["text"]?.stringValue ?? ""
             let typeName = spec["type"]?.stringValue ?? "paragraph"
+            // Its picture is after its words, if it has any of its own.
+            let shown = picture(spec["image"])
+            if typeName == BlockType.image.rawValue {
+                if let shown { addPicture(shown, text) }
+                continue
+            }
+            defer { if let shown { addPicture(shown, "") } }
             // On paper, Markdown says more: headings of every size, sheets, what's centered.
             if isOnPaper, !["table", "code", "todo", "toggle"].contains(typeName) {
                 let type = BlockType(rawValue: typeName).flatMap { $0.hasText ? $0 : nil } ?? .paragraph
@@ -2119,11 +2149,17 @@ public struct AssistantTools {
                 repository.setDue(block, due)
             }
             if type == .toggle, let block = specBlock, let answer = spec["answer"]?.stringValue, !answer.isEmpty {
-                for line in MarkdownBlocks.lines(answer).prefix(50) where line.type != .table {
-                    let lineType = allowed.contains(line.type) && line.type != .toggle ? line.type : .paragraph
-                    let child = add(lineType, line.text, indent: 1 + line.indent, isChecked: line.isChecked)
-                    if !line.rich.isEmpty { repository.setText(child, line.text, rich: line.rich) }
-                    created.append(child)
+                for piece in PictureLines.pieces(answer) {
+                    guard case .words(let words) = piece else {
+                        if case .picture(let one) = piece, let data = picture(.string(one.source)) { addPicture(data, one.words, indent: 1) }
+                        continue
+                    }
+                    for line in MarkdownBlocks.lines(words).prefix(50) where line.type != .table {
+                        let lineType = allowed.contains(line.type) && line.type != .toggle ? line.type : .paragraph
+                        let child = add(lineType, line.text, indent: 1 + line.indent, isChecked: line.isChecked)
+                        if !line.rich.isEmpty { repository.setText(child, line.text, rich: line.rich) }
+                        created.append(child)
+                    }
                 }
                 repository.setCollapsed(block, true)
             }

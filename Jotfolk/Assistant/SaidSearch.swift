@@ -57,6 +57,7 @@ struct SaidResults: View {
     let words: String
     let onOpen: (SaidResult) -> Void
     @Environment(AppModel.self) private var appModel
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var remote: (words: String, results: [SaidResult]) = ("", [])
     @State private var isLooking = false
 
@@ -93,7 +94,7 @@ struct SaidResults: View {
                     (Text(verbatim: match.before) + Text(verbatim: match.words).fontWeight(.semibold) + Text(verbatim: match.after))
                         .font(.jfSecondary).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
                     Text(verbatim: [result.isPerson ? String(localized: "You") : partner.name, result.date.map(DayMark.words)].compactMap { $0 }.joined(separator: " · "))
-                        .font(.jfLabel).foregroundStyle(Theme.graphite).lineLimit(1)
+                        .font(.jfLabel).foregroundStyle(Theme.graphite).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
             }

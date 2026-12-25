@@ -44,6 +44,7 @@ extension AssistantModel {
 struct AssistantDrawer: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.drawerProgress) private var progress
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var store = AgentsStore.shared
     @State private var isMaking = false
@@ -128,9 +129,9 @@ struct AssistantDrawer: View {
             HStack(spacing: 13) {
                 AgentFace(look, mood: mood, size: 42)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: name).font(.jfBody.weight(isUnread ? .semibold : .medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(verbatim: name).font(.jfBody.weight(isUnread ? .semibold : .medium)).foregroundStyle(Theme.ink).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).multilineTextAlignment(.leading)
                     // What they haven't read is in ink: nothing else marks it.
-                    Text(verbatim: line).font(.jfSecondary).foregroundStyle(isUnread || isWaiting ? Theme.ink : Theme.graphite).lineLimit(1).contentTransition(.opacity)
+                    Text(verbatim: line).font(.jfSecondary).foregroundStyle(isUnread || isWaiting ? Theme.ink : Theme.graphite).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).multilineTextAlignment(.leading).contentTransition(.opacity)
                         .animation(Theme.Motion.quick, value: line)
                 }
                 Spacer(minLength: 0)

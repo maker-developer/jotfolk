@@ -108,6 +108,13 @@ nonisolated enum AssistantWeb {
     static func createImage(prompt: String, shape: Shape, id: UUID = UUID()) async -> Picture {
         let prompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty else { return Picture(response: ["error": "The picture needs a description."]) }
+        #if DEBUG
+        if JotScript.isOn {
+            try? await Task.sleep(for: .milliseconds(Int.random(in: 900...2_400)))
+            guard let made = await JotPictures.pretend(prompt, shape), (try? GeneratedImageStore.save(made, id: id)) != nil else { return Picture(response: ["error": "It couldn't be pretended."]) }
+            return await done(GeneratedImage(id: id, prompt: prompt, model: "pretend"))
+        }
+        #endif
         let json: JSONValue?, status: Int
         do {
             let request = AgentModels.draw(prompt, shape: shape.rawValue, .jotfolk, accessToken: try await CloudAccount.shared.accessToken())
@@ -129,9 +136,15 @@ nonisolated enum AssistantWeb {
         } catch {
             return Picture(response: ["error": "The picture was made but couldn't be kept on the device."])
         }
+        return await done(image)
+    }
+
+    @MainActor
+    private static func done(_ image: GeneratedImage) -> Picture {
+        JotPictures.remember(image)
         return Picture(response: [
             "image_id": .string(image.id.uuidString),
-            "shown": "The picture shows in the chat under your answer. To put it in a page or make it a cover, call place_image with this image_id. Describe it in a line; don't repeat the prompt.",
+            "shown": "The picture shows in the chat under your answer. It goes in anything you make or change by this id: the image of a slide, a board, a page or a file. Describe it in a line; don't repeat the prompt.",
         ], image: image)
     }
 

@@ -201,14 +201,6 @@ final class AgentHands {
         }
         let isWriting = AssistantTools.writingTools.contains(name) || name == AssistantTools.saveLinkTool
         if isWriting, !agent.canWrite { return .answer(["error": "You may only read: you can't change pages."]) }
-        if name == AssistantTools.placeImageTool, let image = await picture(args["image"]?.stringValue ?? "") { args = args.with("image", .string(image.uuidString)) }
-        if [AssistantTools.deckTool, AssistantTools.slidesTool].contains(name), case .array(var slides)? = args["slides"] {
-            // Its pictures were made on the server: they come here first.
-            for index in slides.indices {
-                if let id = slides[index]["image"]?.stringValue, !id.isEmpty, let image = await picture(id) { slides[index] = slides[index].with("image", .string(image.uuidString)) }
-            }
-            args = args.with("slides", .array(slides))
-        }
         if !granted, let permission = tools.permission(for: name, args, alwaysAllowed: work.allowed) { return .asks(permission) }
         if name == AssistantTools.saveLinkTool {
             // The page's own words, read here: the agent never copies them.
@@ -217,6 +209,17 @@ final class AgentHands {
             case .failure(let failure): return .answer(["error": .string(failure.message)])
             }
         }
+
+        // Its pictures first, which take a while. Those it made before are on the server: they come here.
+        var seen: [Int: String] = [:]
+        #if os(iOS)
+        seen = JotBrowser.shared.agents.first { $0.id == agent.id }?.pictures ?? [:]
+        #endif
+        let ready = await JotPictures.ready(name, args, tools: tools, said: asked, seen: seen, file: { await picture($0) }, progress: { done, total in
+            guard done < total else { return }
+            stage.say(agent.id, total == 1 ? String(localized: "Drawing its picture") : String(localized: "Drawing its pictures: \(done) of \(total)"), .writing)
+        })
+        args = ready.args
 
         await stage.will(agent.id, tools.places(before: name, args), isWriting ? .moving : .reading, line: AgentText.line(step), waits: isWriting, makes: AgentText.makes(name))
         guard !Task.isCancelled else { return .answer(["error": "The person stopped this."]) }
@@ -235,7 +238,7 @@ final class AgentHands {
             } ?? outcome.change?.pageID, isWriting ? .writing : .reading)
         }
         if outcome.change != nil { await space.sync.refresh() }
-        return .answer(outcome.response)
+        return .answer(JotPictures.telling(ready, in: outcome.response))
     }
 
     // MARK: What isn't in the pages
@@ -272,7 +275,7 @@ final class AgentHands {
     }
 
     /// A picture it made, which the server keeps by its file: brought to the device, by the id it has here.
-    private func picture(_ file: String) async -> UUID? {
+    func picture(_ file: String) async -> UUID? {
         // One they've sent, by its file; or one it has made, with the folder it's in.
         if let sent = AgentsStore.shared.agents.lazy.flatMap({ self.files(of: $0.id) }).first(where: { $0.file == file }), await ChatFiles.shared.file(AssistantModel.Attachment(sent)) != nil { return sent.id }
         let parts = file.split(separator: "/").map(String.init)

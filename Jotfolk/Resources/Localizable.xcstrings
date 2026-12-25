@@ -26348,6 +26348,86 @@
           }
         }
       }
+    },
+    "Drawing on “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibujando en «%@»"
+          }
+        }
+      }
+    },
+    "the board": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "la pizarra"
+          }
+        }
+      }
+    },
+    "Drawing the board “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibujando la pizarra «%@»"
+          }
+        }
+      }
+    },
+    "Drawing on a board…": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibujando en una pizarra…"
+          }
+        }
+      }
+    },
+    "Drew on a board": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibujó en una pizarra"
+          }
+        }
+      }
+    },
+    "Drew “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibujó «%@»"
+          }
+        }
+      }
+    },
+    "Drawing its picture": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibujando su imagen"
+          }
+        }
+      }
+    },
+    "Drawing its pictures: %lld of %lld": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibujando sus imágenes: %lld de %lld"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

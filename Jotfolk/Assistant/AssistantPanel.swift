@@ -115,7 +115,7 @@ struct AssistantPanel: View {
                         suggestions
                     }
                     .frame(maxWidth: .infinity)
-                    .containerRelativeFrame(.vertical, alignment: .center) { length, _ in length * 0.82 }
+                    .modifier(ThreadMiddle())
                     .transition(.opacity)
                     .onAppear {
                         assistant.refreshSuggestions(context: modelContext)

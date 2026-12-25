@@ -84,63 +84,32 @@ extension AssistantTools {
     nonisolated public static let imageDeclarations: [JSONValue] = [
         [
             "name": "create_image",
-            "description": "Makes a picture from a description and shows it in the chat, where the person can also share it. To put it in a page, call place_image with the image_id it answers. Use it when the person asks for an image, an illustration, a cover, an icon idea or a diagram-like drawing. Describe it fully in English: subject, style, colors, composition, and any text it must show, word for word. One picture per call; it takes up to a minute.",
+            "description": "Makes a picture from a description, shown in the chat. Use it when the person asks for an image by itself. For one inside something you're making (slides, a document, a page, a board, a web project) don't: say it there, in that tool's draw. Its image_id goes in any tool's image. Never for charts or diagrams of data. Write the prompt in English, complete: subject, setting, style, light and framing, and any words that must appear, in quotes.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "prompt": ["type": "string", "description": "The full description of the picture."],
-                    "shape": ["type": "string", "enum": ["square", "portrait", "landscape"], "description": "square by default; landscape suits a page cover."],
+                    "shape": ["type": "string", "enum": ["square", "portrait", "landscape"], "description": "square by default."],
                 ],
                 "required": ["prompt"],
             ],
         ],
         [
             "name": "place_image",
-            "description": "Puts a picture made with create_image in a page, or across its top as the cover. Use it whenever the person wants the picture in a page; never look for a button to do it. The person can undo it from its card.",
+            "description": "Puts a picture in something there is: a page, a document, a slide, a board, or across a page's top as its cover. The person can undo it from its card.",
             "parameters": [
                 "type": "object",
                 "properties": [
-                    "image": ["type": "string", "description": "The image_id create_image answered with."],
+                    "image": imageField,
+                    "draw": drawField,
                     "page": ["type": "string", "description": "Page id; omit for the open page."],
-                    "after": ["type": "string", "description": "The id of the block it goes after, or \"top\". Omit for the end of the page."],
+                    "after": ["type": "string", "description": "The id of the block it goes after, or \"top\"; in a presentation, the slide's number. Omit for the end."],
                     "as": ["type": "string", "enum": ["block", "cover"], "description": "block by default."],
+                    "words": ["type": "string", "description": "What it shows."],
                 ],
-                "required": ["image"],
             ],
         ],
     ]
-
-    func placeImage(_ args: JSONValue) -> Outcome {
-        guard let id = UUID(uuidString: args["image"]?.stringValue ?? ""), let data = GeneratedImageStore.data(id) else {
-            return Outcome(response: ["error": "No picture with that image_id is on this device: use the one create_image answered with."])
-        }
-        if args["as"]?.stringValue == "cover" { return placeCover(data, args) }
-        return editing(args) { page in
-            let place = args["after"]?.stringValue ?? ""
-            let previous = place.isEmpty ? page.orderedBlocks.last : try anchor(place, in: page)
-            let block = repository.insertImage(in: page, after: previous, data: data, filename: "picture.jpg")
-            // Under a list or a to-do it stays a picture of the page, not a part of that item.
-            if place.isEmpty { block.indent = 0 }
-            return ["placed": true]
-        }
-    }
-
-    private func placeCover(_ data: Data, _ args: JSONValue) -> Outcome {
-        trying {
-            let reference = args["page"]?.stringValue ?? ""
-            guard let page = reference.isEmpty ? openPage : findPage(reference) else { throw ToolFailure("No page matches that id or title.") }
-            // Replacing a cover loses the old one for good, so that stays in the person's hands.
-            guard page.coverAssetUUID == nil else {
-                throw ToolFailure("“\(page.title)” already has a cover, and replacing it can't be undone. Say so: the person can do it from the picture's own button.")
-            }
-            repository.setCover(page, imageData: data)
-            var memory = ChangeMemory(action: .look)
-            memory.pages = [.init(id: page.uuid, gotCover: true)]
-            return Outcome(response: ["page_id": .string(page.uuid.uuidString), "title": .string(page.title), "cover": true], change: AssistantChange(
-                kind: .arrangedPages, pageID: page.uuid, pageTitle: page.title, memory: memory
-            ))
-        }
-    }
 }
 
 // MARK: - Links

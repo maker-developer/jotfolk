@@ -303,6 +303,11 @@ public enum JotRequest {
         return !words.isEmpty && words.count <= 14 && words.contains { following.contains($0) }
     }
 
+    /// They speak of pictures: the ones made before may be what they mean.
+    public static func speaksOfPictures(_ text: String) -> Bool {
+        words(text).contains { word in pictures.contains { word.hasPrefix($0) } }
+    }
+
     private static func words(_ text: String) -> [String] {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).replacingOccurrences(of: "\u{2019}", with: "'")
             .split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
@@ -317,6 +322,7 @@ public enum JotRequest {
         }
     }
 
+    private static let pictures = ["imagen", "foto", "dibuj", "ilustra", "portada", "image", "photo", "pictur", "drawing", "drawn", "illustrat", "cover"]
     private static let throwing = ["borra", "borre", "borro", "elimin", "bota", "botes", "tirala", "tiralo", "deshazte", "deshacerte", "descarta", "delete", "deleting", "trash", "discard", "throw"]
     private static let thrown: Set<String> = ["papelera", "quita", "quitala", "quitalo", "quitalas", "quitalos", "quitame", "quites", "quito", "quitar", "tira", "tiro", "tirar", "vacia", "vacio", "vaciar", "remove", "erase", "rid"]
     private static let arranging = ["muev", "mover", "organi", "reorgani", "coloca", "clasifi", "agrupa", "acomod", "move", "moving", "arrange", "sort", "tidy"]

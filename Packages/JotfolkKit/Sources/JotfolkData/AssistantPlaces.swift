@@ -25,6 +25,8 @@ extension AssistantTools {
             return [page, beside].compactMap { $0 }.map(place(of:))
         case "create_page", "make_folder", "make_spreadsheet", Self.documentTool, Self.deckTool:
             return parentPlaces(args)
+        case Self.boardTool:
+            return growsBoard(name, args) ? page.map { [place(of: $0)] } ?? [] : parentPlaces(args)
         case "save_link":
             return webPlaces(args) + parentPlaces(args)
         case "create_database":
@@ -142,6 +144,11 @@ extension AssistantTools {
         switch change.kind {
         case .createdPage:
             guard let page else { return [] }
+            // A look over the slides, and back to the first: that's where they'll begin.
+            if page.deckBlock != nil {
+                let slides = page.slideBlocks.map { AgentPlace.block($0.uuid, in: page.uuid) }
+                return [place(of: page)] + slides.dropFirst().prefix(2) + slides.prefix(1)
+            }
             // A database shown in a page is where that page shows it.
             let shown = change.createdBlockIDs.compactMap(place(ofBlock:))
             let rows = (change.database?.addedRows ?? []).map { AgentPlace.row($0, in: page.uuid) }

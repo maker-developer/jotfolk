@@ -51,8 +51,32 @@ test("a slide that can't be is said, not half made", () => {
   assert.throws(() => presentationBlocks({ theme: "neon", slides: [{ title: "x" }] }), /theme must be one of/);
 });
 
-test("its tools are the app's own, without pictures", () => {
+test("its tools are the app's own, pictures and all", () => {
   const tools = officeTools();
   assert.deepEqual(tools.map((t) => t.name), ["write_document", "write_presentation"]);
-  assert.ok(!("image" in tools[1].parameters.properties.slides.items.properties));
+  assert.ok("image" in tools[1].parameters.properties.slides.items.properties);
+});
+
+const PICTURE = `11111111-1111-4111-8111-111111111111/${"a".repeat(64)}`;
+
+test("a slide keeps its picture, in the layout that has room for it", () => {
+  const { blocks, mend } = presentationBlocks({ slides: [
+    { layout: "title", title: "Mar", subtitle: "Un viaje", image: PICTURE },
+    { layout: "content", title: "Olas", text: "- Una", image: PICTURE },
+    { title: "Sola", image: PICTURE },
+    { layout: "quote", quote: "Agua", author: "Nadie", image: PICTURE },
+    { layout: "pictureFull", title: "Sin nada" },
+  ] });
+  const slides = blocks.slice(1).map((one) => read(one.payload).slide);
+  const pictures = slides.map((slide) => slide.items.find((item: any) => item.role === "picture")?.picture ?? null);
+  assert.deepEqual(slides.map((slide) => slide.layout), ["pictureRight", "pictureRight", "pictureFull", "quote", "pictureFull", "pictureFull"]);
+  assert.deepEqual(pictures, [PICTURE, PICTURE, PICTURE, null, PICTURE, null]);
+  assert.equal(slides[0].items.find((item: any) => item.role === "body").p[0].t, "Un viaje");
+  assert.deepEqual(mend, ["Slide 5 waits for a picture: say in draw what it shows."]);
+});
+
+test("a document's pictures are among its words", () => {
+  const blocks = documentBlocks({ content: `# Mar\n![Olas al sol](${PICTURE})\nTexto\n![Otra](draw: nunca hecha)` });
+  assert.deepEqual(blocks.map((b) => b.type), ["paper", "heading1", "image", "paragraph"]);
+  assert.deepEqual([blocks[2].text, read(blocks[2].payload)], ["Olas al sol", { file: PICTURE }]);
 });
