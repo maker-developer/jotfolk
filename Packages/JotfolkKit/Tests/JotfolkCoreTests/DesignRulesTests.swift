@@ -64,6 +64,15 @@ import Testing
         #expect(try found(#"tint\(Theme\.(page|paper)"#, except: []) == [])
     }
 
+    /// The tools at a page's foot float on glass (`PageFoot`), never on a strip of their own.
+    @Test func toolsAtTheFootFloatOnGlass() {
+        for file in ["SheetScreen.swift", "DatabaseScreen.swift", "DeckScreen.swift", "PaperTools.swift"] {
+            #expect(Self.lines.contains { $0.file.hasSuffix("/" + file) && $0.text.contains("PageFoot") }, "\(file)")
+        }
+        let strips = Self.lines.filter { $0.file.hasSuffix("/DatabaseBars.swift") && $0.text.contains(/background\(Theme\.(page|paper)/) }
+        #expect(strips.isEmpty)
+    }
+
     @Test func datesFollowTheLanguage() throws {
         #expect(try found(#"\.dateTime\b"#, except: []) == [])
     }

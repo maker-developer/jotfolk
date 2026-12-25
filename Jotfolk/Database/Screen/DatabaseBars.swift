@@ -37,15 +37,14 @@ struct CellWritingBar: View {
                     .onSubmit { next(down: true) }
                     .padding(.horizontal, Theme.Space.m)
                     .frame(height: 44)
-                    .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card))
+                    .background(Theme.inGlass, in: .rect(cornerRadius: Theme.Radius.inside(Theme.Radius.panel, by: Theme.Space.m)))
                 arrow(.arrowRight, "Next Column") { next(down: false) }
                 arrow(.arrowDown, "Next Row") { next(down: true) }
             }
         }
         .buttonStyle(.pressable)
-        .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, Theme.Space.m)
-        .background(Theme.page)
+        .padding(Theme.Space.m)
+        .footPanel()
         .onAppear { isFocused = true }
         .onChange(of: model.spot) { if model.spot != nil { isFocused = true } }
     }
@@ -57,7 +56,7 @@ struct CellWritingBar: View {
 
     private func arrow(_ glyph: Glyph, _ name: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            GlyphIcon(glyph, size: 18, weight: GlyphStroke.control).foregroundStyle(Theme.onAccent).frame(width: 42, height: 44).background(Theme.accent, in: .rect(cornerRadius: Theme.Radius.card))
+            GlyphIcon(glyph, size: 18, weight: GlyphStroke.control).foregroundStyle(Theme.onAccent).frame(width: 42, height: 44).background(Theme.accent, in: .rect(cornerRadius: Theme.Radius.inside(Theme.Radius.panel, by: Theme.Space.m)))
         }
         .accessibilityLabel(Text(name))
     }
@@ -109,25 +108,24 @@ struct CaptureBar: View {
                     .onSubmit { add(); isFocused = true }
                     .padding(.horizontal, Theme.Space.m)
                     .frame(height: 46)
-                    .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card))
+                    .background(Theme.inGlass, in: .rect(cornerRadius: Theme.Radius.inside(Theme.Radius.panel, by: Theme.Space.m)))
                 if line.isEmpty {
                     // A list copied elsewhere becomes a row per line.
                     PasteButton(payloadType: String.self) { texts in paste(texts.joined(separator: "\n")) }
                         .labelStyle(.iconOnly)
-                        .buttonBorderShape(.roundedRectangle(radius: Theme.Radius.card))
+                        .buttonBorderShape(.roundedRectangle(radius: Theme.Radius.inside(Theme.Radius.panel, by: Theme.Space.m)))
                         .tint(Theme.graphite)
                 } else {
                     Button(action: add) {
-                        GlyphIcon(.arrowUp, size: 19, weight: 2.2).foregroundStyle(Theme.onAccent).frame(width: 46, height: 46).background(Theme.accent, in: .rect(cornerRadius: Theme.Radius.card))
+                        GlyphIcon(.arrowUp, size: 19, weight: 2.2).foregroundStyle(Theme.onAccent).frame(width: 46, height: 46).background(Theme.accent, in: .rect(cornerRadius: Theme.Radius.inside(Theme.Radius.panel, by: Theme.Space.m)))
                     }
                     .accessibilityLabel(Text("Add"))
                 }
             }
         }
         .buttonStyle(.pressable)
-        .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, Theme.Space.m)
-        .background(Theme.page)
+        .padding(Theme.Space.m)
+        .footPanel()
         .animation(Theme.Motion.quick, value: row.found)
         .jfFeedback(.jfSelect, trigger: added)
         .onAppear { isFocused = true }
@@ -253,9 +251,8 @@ struct PickedBar: View {
             .opacity(picked.isEmpty ? 0.45 : 1)
         }
         .buttonStyle(.pressable)
-        .padding(.horizontal, Theme.Space.l)
-        .padding(.vertical, Theme.Space.m)
-        .background(Theme.page)
+        .padding(Theme.Space.m)
+        .footPanel()
         .alert(Text(verbatim: typing?.name ?? ""), isPresented: Binding(get: { typing != nil }, set: { if !$0 { typing = nil } })) {
             TextField("Value", text: $words)
             Button("Cancel", role: .cancel) {}
@@ -283,7 +280,7 @@ struct PickedBar: View {
         }
         .foregroundStyle(color)
         .frame(maxWidth: .infinity, minHeight: 44)
-        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card))
+        .background(Theme.inGlass, in: .rect(cornerRadius: Theme.Radius.inside(Theme.Radius.panel, by: Theme.Space.m)))
         .contentShape(.rect)
     }
 }

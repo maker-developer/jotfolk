@@ -5,6 +5,10 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-25
 
+- **The tools at every page's foot are Liquid Glass** (`GlassFoot.swift`, 2026-12-25): the owner saw that the database's, the spreadsheet's and
+  the presentation's were still an opaque strip with a line over it. Now capsules of glass there and in the document's row over the keyboard, with
+  what the page holds going on behind to the edge of the screen; a table's totals have their own. The spreadsheet draws itself, so it's told how much
+  is covered (`SheetGrid.foot`) to keep the cell in hand in sight. Seen in the simulator, light, dark, writing and lying down. The iPad is untried.
 - **Calls that flow** (2026-12-25): the owner heard the voice repeat itself like a machine and tell things late (see “The voice is told facts”). On the
   iPhone since 2026-12-25 (22046e3); a part of it, `calls` and `jot`, waits to be published. Not heard yet with the real voice.
 - **A page's sheet in Projects shows the page as it is** (`PagePreview`, 2026-12-25): the owner found them “all plain text”. Slides, cells with

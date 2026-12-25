@@ -59,19 +59,25 @@ private struct SheetWorkspace: View {
         VStack(spacing: 0) {
             if model.isFinding { findBar } else { formulaBar }
             Theme.line.frame(height: 0.5)
-            SheetGrid(model: model, canEdit: canEdit, scale: $scale) { chartShown = ChartShown(id: $0.id) }
-                .overlay(alignment: .bottom) {
-                    if canEdit, model.isEmpty, !model.isWriting {
-                        SheetStartersCard(onPick: start) { isImporting = true }
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-                }
-                .clipped()
-            Theme.line.frame(height: 0.5)
-            if canEdit {
-                if model.isWriting { writingKeys } else { tools }
+            // The cells go on behind the glass, to the edge of the screen.
+            GeometryReader { room in
+                SheetGrid(model: model, canEdit: canEdit, foot: room.safeAreaInsets.bottom, scale: $scale) { chartShown = ChartShown(id: $0.id) }
+                    .ignoresSafeArea(edges: .bottom)
             }
-            if !model.isWriting { footer }
+            .overlay(alignment: .bottom) {
+                if canEdit, model.isEmpty, !model.isWriting {
+                    SheetStartersCard(onPick: start) { isImporting = true }
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                PageFoot {
+                    if canEdit {
+                        if model.isWriting { writingKeys } else { tools }
+                    }
+                    if !model.isWriting { footer }
+                }
+            }
         }
         .background(Theme.page)
         .animation(reduceMotion ? nil : Theme.Motion.standard, value: model.isEmpty)
@@ -215,12 +221,12 @@ private struct SheetWorkspace: View {
                                 }
                                 .padding(.horizontal, 12)
                                 .frame(height: 42)
-                                .background(Theme.accentWash, in: .rect(cornerRadius: Theme.Radius.control))
+                                .background(Theme.accentWash, in: .rect(cornerRadius: Theme.Radius.inside(Theme.Radius.panel, by: Theme.Space.s)))
                             }
                             .buttonStyle(.pressable)
                         }
                     }
-                    .padding(.horizontal, Theme.Space.m)
+                    .padding(.horizontal, Theme.Space.s)
                     .padding(.top, Theme.Space.s)
                 }
                 .scrollIndicators(.hidden)
@@ -241,10 +247,10 @@ private struct SheetWorkspace: View {
                         .font(.system(size: Theme.Size.label, weight: .semibold, design: .rounded))
                         .foregroundStyle(Theme.ink)
                         .frame(width: 46, height: 36)
-                        .background(Theme.paper, in: .capsule)
+                        .background(Theme.inGlass, in: .capsule)
                 }
                 .buttonStyle(.pressable)
-                .padding(.leading, Theme.Space.m)
+                .padding(.leading, 7)
                 .accessibilityLabel(model.usesNumberPad ? Text("Letters") : Text("Numbers"))
                 ScrollView(.horizontal) {
                     HStack(spacing: 2) {
@@ -264,11 +270,11 @@ private struct SheetWorkspace: View {
                 .scrollIndicators(.hidden)
                 nextButton(.arrowRight, "Next Column") { model.next(columns: 1, rows: 0) }
                 nextButton(.arrowDown, "Next Row") { model.next(columns: 0, rows: 1) }
-                    .padding(.trailing, Theme.Space.m)
+                    .padding(.trailing, 7)
             }
             .frame(height: 50)
         }
-        .background(Theme.page)
+        .footPanel()
     }
 
     private func nextButton(_ glyph: Glyph, _ name: LocalizedStringKey, action: @escaping () -> Void) -> some View {
@@ -287,43 +293,36 @@ private struct SheetWorkspace: View {
 
     private var tools: some View {
         let cell = model.cell
-        return ScrollView(.horizontal) {
-            HStack(spacing: 2) {
-                tool(.undo, "Undo") { model.undo() }
-                tool(.redo, "Redo") { model.redo() }
-                divider
-                tool(.bold, "Bold", isOn: cell.bold) { model.edit { $0.bold = !cell.bold } }
-                colorTool(cell)
-                formatTool(cell)
-                alignTool(cell)
-                divider
-                totalTool
-                tool(.barChart, "Chart") { addChart() }
-                rulesTool
-                divider
-                copyTool
-                linesTool
-                sortTool
-                divider
-                tool(.italic, "Italic", isOn: cell.italic) { model.edit { $0.italic = !cell.italic } }
-                tool(.strikethrough, "Strikethrough", isOn: cell.strike) { model.edit { $0.strike = !cell.strike } }
-                tool(.eraser, "Clear Format") {
-                    model.edit { $0 = SheetCell(input: $0.input) }
-                }
+        return GlassRow {
+            tool(.undo, "Undo") { model.undo() }
+            tool(.redo, "Redo") { model.redo() }
+            GlassRowLine()
+            tool(.bold, "Bold", isOn: cell.bold) { model.edit { $0.bold = !cell.bold } }
+            colorTool(cell)
+            formatTool(cell)
+            alignTool(cell)
+            GlassRowLine()
+            totalTool
+            tool(.barChart, "Chart") { addChart() }
+            rulesTool
+            GlassRowLine()
+            copyTool
+            linesTool
+            sortTool
+            GlassRowLine()
+            tool(.italic, "Italic", isOn: cell.italic) { model.edit { $0.italic = !cell.italic } }
+            tool(.strikethrough, "Strikethrough", isOn: cell.strike) { model.edit { $0.strike = !cell.strike } }
+            tool(.eraser, "Clear Format") {
+                model.edit { $0 = SheetCell(input: $0.input) }
             }
-            .padding(.horizontal, Theme.Space.s)
         }
-        .scrollIndicators(.hidden)
-        .frame(height: 48)
     }
-
-    private var divider: some View { Theme.line.frame(width: 1, height: 20).padding(.horizontal, 5) }
 
     private func face(_ glyph: Glyph, isOn: Bool = false) -> some View {
         GlyphIcon(glyph, size: 20, weight: GlyphStroke.control)
             .foregroundStyle(isOn ? Theme.accent : Theme.ink2)
-            .frame(width: 42, height: 40)
-            .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
+            .frame(width: 42, height: 38)
+            .background(isOn ? Theme.accentWash : .clear, in: .capsule)
             .contentShape(.rect)
     }
 
@@ -556,29 +555,25 @@ private struct SheetWorkspace: View {
     // MARK: - Sheets and the sum
 
     private var footer: some View {
-        HStack(spacing: 0) {
-            ScrollView(.horizontal) {
-                HStack(spacing: Theme.Space.xs) {
-                    ForEach(Array(model.workbook.sheets.enumerated()), id: \.element.id) { index, sheet in
-                        tab(index, sheet)
-                    }
-                    if canEdit {
-                        Button(action: addSheet) {
-                            GlyphIcon(.plus, size: 17, weight: GlyphStroke.control)
-                                .foregroundStyle(Theme.graphite)
-                                .frame(width: 36, height: 34)
-                                .contentShape(.rect)
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel(Text("Add Sheet"))
-                    }
+        HStack(spacing: Theme.Space.s) {
+            GlassRow(height: 44) {
+                ForEach(Array(model.workbook.sheets.enumerated()), id: \.element.id) { index, sheet in
+                    tab(index, sheet)
                 }
-                .padding(.horizontal, Theme.Space.s)
+                if canEdit {
+                    Button(action: addSheet) {
+                        GlyphIcon(.plus, size: 18, weight: GlyphStroke.control)
+                            .foregroundStyle(Theme.ink2)
+                            .frame(width: 38, height: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(Text("Add Sheet"))
+                }
             }
-            .scrollIndicators(.hidden)
+            Spacer(minLength: 0)
             summary
         }
-        .frame(height: 42)
         .animation(reduceMotion ? nil : Theme.Motion.quick, value: model.workbook.sheets.map(\.id))
     }
 
@@ -594,10 +589,10 @@ private struct SheetWorkspace: View {
         } label: {
             Text(verbatim: sheet.name)
                 .font(.system(size: Theme.Size.label, weight: isCurrent ? .semibold : .regular))
-                .foregroundStyle(isCurrent ? Theme.ink : Theme.graphite)
-                .padding(.horizontal, 13)
-                .frame(height: 32)
-                .background(isCurrent ? Theme.paper : .clear, in: .capsule)
+                .foregroundStyle(isCurrent ? Theme.ink : Theme.ink2)
+                .padding(.horizontal, 14)
+                .frame(height: 34)
+                .background(isCurrent ? Theme.inGlass : .clear, in: .capsule)
                 .contentShape(.capsule)
         }
         .buttonStyle(.plain)
@@ -642,12 +637,12 @@ private struct SheetWorkspace: View {
                 .font(.system(size: Theme.Size.label))
                 .lineLimit(1)
                 .fixedSize()
-                .padding(.horizontal, 12)
-                .frame(height: 30)
-                .background(Theme.accentWash, in: .capsule)
+                .padding(.horizontal, 16)
+                .frame(height: 44)
+                .contentShape(.capsule)
             }
-            .buttonStyle(.pressable)
-            .padding(.trailing, Theme.Space.m)
+            .buttonStyle(.plain)
+            .glassEffect(.regular.interactive(), in: .capsule)
             .transition(.scale(scale: 0.9, anchor: .trailing).combined(with: .opacity))
         }
     }

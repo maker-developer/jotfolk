@@ -59,6 +59,8 @@ struct SheetGrid: View {
     var canEdit = true
     /// A picture of its first cells, that takes no touches (a sheet inside a page).
     var isStill = false
+    /// How much of its lower part is under the tools, and the keyboard: seen through them, not worked on.
+    var foot: CGFloat = 0
     @Binding var scale: CGFloat
     var onChart: (SheetChart) -> Void = { _ in }
     /// Told where the view is, in the sheet's own points.
@@ -118,7 +120,7 @@ struct SheetGrid: View {
             show(cell, layout)
         }
         // The keyboard coming up can cover the cell being written.
-        .onChange(of: viewport.height) { if model.isWriting { show(model.active, layout) } }
+        .onChange(of: viewport.height - foot) { if model.isWriting { show(model.active, layout) } }
         .onChange(of: model.index) { position.scrollTo(point: .zero) }
         .task(id: push) { await keepPushing() }
     }
@@ -135,7 +137,7 @@ struct SheetGrid: View {
     private func scroller(_ layout: SheetLayout) -> some View {
         ScrollView([.horizontal, .vertical]) {
             Color.clear
-                .frame(width: layout.width + SheetLayout.gutter + 60, height: layout.height + SheetLayout.header + 90)
+                .frame(width: layout.width + SheetLayout.gutter + 60, height: layout.height + SheetLayout.header + max(90, foot + Theme.Space.l))
                 .contentShape(.rect)
                 .gesture(SpatialTapGesture(coordinateSpace: .named(Self.space)).onEnded { tapped($0.location, layout) })
         }
@@ -207,7 +209,8 @@ struct SheetGrid: View {
 
     /// Scrolls just enough for the cell to show whole.
     private func show(_ cell: CellAddress, _ layout: SheetLayout) {
-        guard viewport.height > 0 else { return }
+        let height = viewport.height - foot
+        guard height > 0 else { return }
         let rect = layout.rect(SheetRange(cell))
         let left = layout.lefts[min(frozenColumns, layout.columns)], top = CGFloat(frozenRows) * layout.rowHeight
         var to = offset
@@ -215,7 +218,7 @@ struct SheetGrid: View {
             to.x = min(max(offset.x, rect.maxX + SheetLayout.gutter + 16 - viewport.width), rect.minX - left)
         }
         if cell.row >= frozenRows {
-            to.y = min(max(offset.y, rect.maxY + SheetLayout.header + 16 - viewport.height), rect.minY - top)
+            to.y = min(max(offset.y, rect.maxY + SheetLayout.header + 16 - height), rect.minY - top)
         }
         to = CGPoint(x: max(to.x, 0), y: max(to.y, 0))
         guard to != offset else { return }
@@ -296,7 +299,7 @@ struct SheetGrid: View {
                 let edge: CGFloat = 34
                 let next = CGVector(
                     dx: value.location.x > viewport.width - edge ? 1 : value.location.x < SheetLayout.gutter + edge && offset.x > 0 ? -1 : 0,
-                    dy: value.location.y > viewport.height - edge ? 1 : value.location.y < SheetLayout.header + edge && offset.y > 0 ? -1 : 0
+                    dy: value.location.y > viewport.height - foot - edge ? 1 : value.location.y < SheetLayout.header + edge && offset.y > 0 ? -1 : 0
                 )
                 if next != push { push = next }
             }
@@ -326,7 +329,7 @@ struct SheetGrid: View {
     private func keepPushing() async {
         while !Task.isCancelled, push != .zero, let drag {
             let layout = layout
-            position.scrollTo(point: CGPoint(x: min(max(offset.x + push.dx * 9, 0), layout.width), y: min(max(offset.y + push.dy * 9, 0), layout.height)))
+            position.scrollTo(point: CGPoint(x: min(max(offset.x + push.dx * 9, 0), layout.width), y: min(max(offset.y + push.dy * 9, 0), max(layout.height + SheetLayout.header + foot + 16 - viewport.height, 0))))
             follow(drag, layout)
             try? await Task.sleep(for: .milliseconds(16))
         }

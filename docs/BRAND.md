@@ -109,6 +109,9 @@ Interlineado del texto 1,55. Las fechas, en el orden del idioma («23 dic»), co
 - **Las barras que flotan son Liquid Glass del sistema, tal cual:** sin teñirlas del color de la página y sin nada opaco justo debajo,
   o no tienen qué doblar y parecen una tira blanca. Lo que pasa por detrás se ve dentro del cristal y se desvanece antes de su borde
   de abajo (`FieldFade`). Un círculo dentro del cristal es translúcido, no macizo.
+- **Las herramientas de abajo de una página son cápsulas de cristal** (`PageFoot` y `GlassRow`, en `GlassFoot.swift`), en todos los
+  formatos: sin franja ni línea encima, y con las celdas, las filas o las notas siguiendo por detrás hasta el borde de la pantalla. Lo que
+  no cabe se desliza y se desvanece en la orilla; lo elegido es una cápsula translúcida (`Theme.inGlass`). Lo último se alcanza siempre.
 
 ## Voz
 

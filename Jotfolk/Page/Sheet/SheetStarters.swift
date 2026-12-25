@@ -184,7 +184,7 @@ struct StarterTile: View {
                 .font(.system(size: Theme.Size.note, weight: .medium))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
-                .minimumScaleFactor(0.9)
+                .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
         .contentShape(.rect)

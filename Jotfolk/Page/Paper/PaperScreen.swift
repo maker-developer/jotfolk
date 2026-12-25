@@ -165,7 +165,7 @@ private struct PaperWorkspace: View {
         if model.isFinding {
             PaperFindBar(model: model)
         } else if isWide, model.canEdit {
-            PaperTools(model: model, panel: $panel, isOnTop: true, onLook: { isSettingUp = true })
+            PaperTools(model: model, panel: $panel, isOnTop: true, ground: desk, onLook: { isSettingUp = true })
                 .transition(.opacity)
         }
     }
@@ -175,7 +175,7 @@ private struct PaperWorkspace: View {
         if model.isFinding, hasKeyboard {
             Color.clear.frame(height: 0)
         } else if !isWide, model.canEdit, model.isWriting || model.picked != nil {
-            PaperTools(model: model, panel: $panel, isOnTop: false, onLook: { model.view?.resignFirstResponder(); isSettingUp = true })
+            PaperTools(model: model, panel: $panel, isOnTop: false, ground: desk, onLook: { model.view?.resignFirstResponder(); isSettingUp = true })
                 .transition(.move(edge: .bottom).combined(with: .opacity))
         } else if !hasKeyboard {
             pills

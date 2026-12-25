@@ -152,18 +152,19 @@ struct DeckWorkspace: View {
                 canvas.frame(height: min(room.size.height * 0.62, (room.size.width - 24) * model.setup.shape.height / model.setup.shape.width + 24))
                 if model.isDrawing {
                     Spacer(minLength: 0)
-                    DeckInkRow(model: model)
+                    PageFoot { DeckInkRow(model: model) }
                 } else if isWriting {
                     Spacer(minLength: 0)
-                    DeckKeys(model: model)
+                    PageFoot { DeckKeys(model: model) }
                 } else {
                     strip(isAcross: true).frame(height: 92)
                     Theme.line.frame(height: 0.5)
-                    under.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).clipped()
-                    if model.canEdit {
-                        Theme.line.frame(height: 0.5)
-                        DeckTools(model: model, panel: $panel, onSetup: { showsSetup = true }, onEdit: ask, onReplace: { replaced = $0; picksPhotos = true })
-                    }
+                    under.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .safeAreaInset(edge: .bottom, spacing: 0) {
+                            if model.canEdit {
+                                PageFoot { DeckTools(model: model, panel: $panel, onSetup: { showsSetup = true }, onEdit: ask, onReplace: { replaced = $0; picksPhotos = true }) }
+                            }
+                        }
                 }
             }
         }
@@ -187,13 +188,14 @@ struct DeckWorkspace: View {
                 canvas.overlay(alignment: .bottom) {
                     if model.canEdit, model.isEmpty, !isWriting, panel == nil, height != .compact { starters.padding(.bottom, Theme.Space.m) }
                 }
-                if model.isDrawing { DeckInkRow(model: model) } else if isWriting { DeckKeys(model: model) } else {
-                    if height != .compact, keepsNotes || !model.canEdit {
-                        Theme.line.frame(height: 0.5)
-                        DeckNotes(model: model).frame(height: 120)
-                    }
-                    if model.canEdit {
-                        Theme.line.frame(height: 0.5)
+                if !model.isDrawing, !isWriting, height != .compact, keepsNotes || !model.canEdit {
+                    Theme.line.frame(height: 0.5)
+                    DeckNotes(model: model).frame(height: 120)
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if model.isDrawing { PageFoot { DeckInkRow(model: model) } } else if isWriting { PageFoot { DeckKeys(model: model) } } else if model.canEdit {
+                    PageFoot {
                         DeckTools(model: model, panel: $panel, notesShown: height == .compact ? nil : $keepsNotes, opensNotes: height == .compact, onSetup: { showsSetup = true }, onEdit: ask, onReplace: { replaced = $0; picksPhotos = true })
                     }
                 }
@@ -389,51 +391,43 @@ struct DeckKeys: View {
 
     var body: some View {
         let pen = model.pen, align = model.writing.flatMap { model.slide[$0] }.map { model.setup.style(of: $0, in: model.slide.layout).align } ?? .left
-        HStack(spacing: 0) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 2) {
-                    if showsColors {
-                        key(.chevronLeft, "Back") { showsColors = false }
-                        color(nil, isOn: pen.marks.color == nil)
-                        ForEach(OptionColor.allCases, id: \.self) { color($0, isOn: pen.marks.color == $0) }
-                    } else {
-                        key(.bold, "Bold", isOn: pen.marks.contains(.bold)) { field?.toggle(.bold) }
-                        key(.italic, "Italic", isOn: pen.marks.contains(.italic)) { field?.toggle(.italic) }
-                        symbol("underline", "Underline", isOn: pen.marks.contains(.underline)) { field?.toggle(.underline) }
-                        Button { showsColors = true } label: {
-                            InkBlob(variant: 2).fill(ink(pen.marks.color)).frame(width: 22, height: 21).frame(width: 40, height: 44).contentShape(.rect)
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel(Text("Color"))
-                        divider
-                        key(.minus, "Smaller") { field?.resize(by: -2) }
-                        Text(verbatim: "\(Int(pen.size.rounded()))").font(.system(size: Theme.Size.label, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(Theme.ink).frame(minWidth: 26)
-                        key(.plus, "Bigger") { field?.resize(by: 2) }
-                        divider
-                        key(.list, "Bullets", isOn: pen.marker == .bullet) { field?.mark(pen.marker == .bullet ? .none : .bullet) }
-                        key(.listOrdered, "Numbers", isOn: pen.marker == .number) { field?.mark(pen.marker == .number ? .none : .number) }
-                        key(.outdent, "Less Indent", isEnabled: pen.level > 0) { field?.indent(-1) }
-                        key(.indent, "More Indent", isEnabled: pen.level < 4) { field?.indent(1) }
-                        divider
-                        ForEach([PaperAlign.left, .center, .right], id: \.self) { one in
-                            key(one == .left ? .alignLeft : one == .center ? .alignCenter : .alignRight, one == .left ? "Left" : one == .center ? "Center" : "Right", isOn: align == one) {
-                                if let id = model.writing { model.live { $0[id]?.align = one } }
-                            }
-                        }
+        GlassRow {
+            if showsColors {
+                key(.chevronLeft, "Back") { showsColors = false }
+                color(nil, isOn: pen.marks.color == nil)
+                ForEach(OptionColor.allCases, id: \.self) { color($0, isOn: pen.marks.color == $0) }
+            } else {
+                key(.bold, "Bold", isOn: pen.marks.contains(.bold)) { field?.toggle(.bold) }
+                key(.italic, "Italic", isOn: pen.marks.contains(.italic)) { field?.toggle(.italic) }
+                symbol("underline", "Underline", isOn: pen.marks.contains(.underline)) { field?.toggle(.underline) }
+                Button { showsColors = true } label: {
+                    InkBlob(variant: 2).fill(ink(pen.marks.color)).frame(width: 22, height: 21).frame(width: 40, height: 44).contentShape(.rect)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(Text("Color"))
+                divider
+                key(.minus, "Smaller") { field?.resize(by: -2) }
+                Text(verbatim: "\(Int(pen.size.rounded()))").font(.system(size: Theme.Size.label, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(Theme.ink).frame(minWidth: 26)
+                key(.plus, "Bigger") { field?.resize(by: 2) }
+                divider
+                key(.list, "Bullets", isOn: pen.marker == .bullet) { field?.mark(pen.marker == .bullet ? .none : .bullet) }
+                key(.listOrdered, "Numbers", isOn: pen.marker == .number) { field?.mark(pen.marker == .number ? .none : .number) }
+                key(.outdent, "Less Indent", isEnabled: pen.level > 0) { field?.indent(-1) }
+                key(.indent, "More Indent", isEnabled: pen.level < 4) { field?.indent(1) }
+                divider
+                ForEach([PaperAlign.left, .center, .right], id: \.self) { one in
+                    key(one == .left ? .alignLeft : one == .center ? .alignCenter : .alignRight, one == .left ? "Left" : one == .center ? "Center" : "Right", isOn: align == one) {
+                        if let id = model.writing { model.live { $0[id]?.align = one } }
                     }
                 }
-                .padding(.horizontal, Theme.Space.s)
             }
-            .scrollIndicators(.hidden)
+        } pinned: {
             Button { model.stopWriting() } label: {
-                GlyphIcon(.check, size: 19, weight: 2).foregroundStyle(Theme.onAccent).frame(width: 44, height: 34).background(Theme.accent, in: .capsule).padding(.horizontal, Theme.Space.s).contentShape(.rect)
+                GlyphIcon(.check, size: 19, weight: 2).foregroundStyle(Theme.onAccent).frame(width: 46, height: 36).background(Theme.accent, in: .capsule).padding(.trailing, 6).padding(.leading, Theme.Space.xs).contentShape(.rect)
             }
             .buttonStyle(.pressable)
             .accessibilityLabel(Text("Done"))
         }
-        .frame(height: 50)
-        .background(Theme.page)
-        .overlay(alignment: .top) { Theme.line.frame(height: 0.5) }
         .animation(Theme.Motion.quick, value: showsColors)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
@@ -443,7 +437,7 @@ struct DeckKeys: View {
         return Color(uiColor: UIColor(slide: SlideInk.words(color, onDark: false)))
     }
 
-    private var divider: some View { Theme.line.frame(width: 1, height: 20).padding(.horizontal, 4) }
+    private var divider: some View { GlassRowLine() }
 
     private func color(_ color: OptionColor?, isOn: Bool) -> some View {
         Button { field?.color(color); showsColors = false } label: {
@@ -480,7 +474,7 @@ struct DeckToolFace<Mark: View>: View {
         mark
             .foregroundStyle(isOn ? Theme.accent : Theme.ink2)
             .frame(width: 42, height: 40)
-            .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
+            .background(isOn ? Theme.accentWash : .clear, in: .capsule)
             .frame(height: 44)
             .contentShape(.rect)
     }

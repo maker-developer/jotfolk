@@ -32,7 +32,7 @@ struct DatabaseFullBoard: View {
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: Theme.Space.m) {
                         ForEach(groups, id: \.option?.id) { group in
-                            column(group.option, group.rows, property, columns, width: width, height: room.size.height)
+                            column(group.option, group.rows, property, columns, width: width, height: room.size.height, foot: room.safeAreaInsets.bottom)
                                 .id(group.option?.id ?? Self.none)
                         }
                         if canEdit, property.type != .person {
@@ -54,6 +54,8 @@ struct DatabaseFullBoard: View {
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition($position)
                 .scrollIndicators(.hidden)
+                // The columns go on behind the glass, to the edge of the screen.
+                .ignoresSafeArea(.container, edges: .bottom)
             }
             .jfFeedback(.jfSelect, trigger: over)
             // A column held over long enough comes to the middle, so the next ones can be reached.
@@ -77,7 +79,7 @@ struct DatabaseFullBoard: View {
         }
     }
 
-    private func column(_ option: PropertyOption?, _ rows: [Page], _ property: PropertyDefinition, _ columns: [DatabaseColumn], width: CGFloat, height: CGFloat) -> some View {
+    private func column(_ option: PropertyOption?, _ rows: [Page], _ property: PropertyDefinition, _ columns: [DatabaseColumn], width: CGFloat, height: CGFloat, foot: CGFloat) -> some View {
         let id = option?.id ?? Self.none
         let start = option.map { [property.uuid: CellValue(optionIDs: [$0.id])] } ?? [:]
         let paint = option?.color.chart ?? Theme.graphite
@@ -126,9 +128,10 @@ struct DatabaseFullBoard: View {
                 .padding(.bottom, Theme.Space.s)
                 .frame(minHeight: max(height - 46 - Theme.Space.xl, 0), alignment: .top)
             }
+            .contentMargins(.bottom, foot, for: .scrollContent)
             .scrollIndicators(.hidden)
         }
-        .frame(width: width, height: max(height - Theme.Space.xl, 0))
+        .frame(width: width, height: max(height + foot - Theme.Space.xl, 0))
         .background(option?.color.fill.opacity(0.42) ?? Theme.paper, in: .rect(cornerRadius: Theme.Radius.card))
         .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(over == id ? Theme.accent : .clear, lineWidth: 2) }
         .clipShape(.rect(cornerRadius: Theme.Radius.card))

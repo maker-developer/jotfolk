@@ -17,17 +17,12 @@ struct DeckTools: View {
     let onReplace: (UUID) -> Void
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 2) {
-                tool(.undo, "Undo", isEnabled: model.canUndo) { model.undo() }
-                tool(.redo, "Redo", isEnabled: model.canRedo) { model.redo() }
-                divider
-                if model.selection.isEmpty { ofSlide } else { ofItems }
-            }
-            .padding(.horizontal, Theme.Space.s)
+        GlassRow {
+            tool(.undo, "Undo", isEnabled: model.canUndo) { model.undo() }
+            tool(.redo, "Redo", isEnabled: model.canRedo) { model.redo() }
+            GlassRowLine()
+            if model.selection.isEmpty { ofSlide } else { ofItems }
         }
-        .scrollIndicators(.hidden)
-        .frame(height: 48)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
@@ -63,7 +58,7 @@ struct DeckTools: View {
         open(.frame, symbol: "square.dashed", "Border and Opacity")
         open(.arrange, symbol: "square.3.layers.3d", "Arrange")
         open(.entrance, symbol: "cursorarrow.rays", "Entrance")
-        divider
+        GlassRowLine()
         tool(.copy, "Duplicate") { model.duplicatePicked() }
         tool(.trash, "Delete") { model.deletePicked() }
     }
@@ -80,8 +75,6 @@ struct DeckTools: View {
         .accessibilityLabel(Text("Color"))
         .accessibilityAddTraits(panel == .color ? .isSelected : [])
     }
-
-    private var divider: some View { Theme.line.frame(width: 1, height: 20).padding(.horizontal, 5) }
 
     private func toggle(_ one: DeckPanel) { panel = panel == one ? nil : one }
 
@@ -635,39 +628,32 @@ struct DeckInkRow: View {
 
     var body: some View {
         let palette = model.painter(density: 1).palette
-        HStack(spacing: 0) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 2) {
-                    tool("pencil.tip", "Pen", pen == .pen) { pen = .pen }
-                    tool("highlighter", "Marker", pen == .marker) { pen = .marker }
-                    tool("eraser", "Eraser", pen == .eraser) { pen = .eraser }
-                    Theme.line.frame(width: 1, height: 20).padding(.horizontal, 5)
-                    ForEach([SlidePaint.Slot.accent, .second, .third, .fourth, .ink], id: \.self) { slot in
-                        Button { color = slot; if pen == .eraser { pen = .pen } } label: {
-                            Circle().fill(Color(uiColor: UIColor(slide: palette[slot]))).overlay { Circle().strokeBorder(Theme.ink.opacity(0.14), lineWidth: 1) }.frame(width: 26, height: 26).padding(4)
-                                .overlay { if color == slot, pen != .eraser { Circle().strokeBorder(Theme.accent, lineWidth: 2) } }.frame(width: 40, height: 44).contentShape(.rect)
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel(Text(slot.name))
-                    }
-                    Theme.line.frame(width: 1, height: 20).padding(.horizontal, 5)
-                    ForEach(0..<3) { one in
-                        Button { size = one } label: {
-                            Circle().fill(Theme.ink.opacity(size == one ? 1 : 0.3)).frame(width: [6, 10, 16][one], height: [6, 10, 16][one]).frame(width: 34, height: 44).contentShape(.rect)
-                        }
-                        .buttonStyle(.pressable)
-                        .accessibilityLabel(Text("Size \(one + 1)"))
-                    }
-                    Theme.line.frame(width: 1, height: 20).padding(.horizontal, 5)
-                    Button { model.undo() } label: { DeckToolFace { GlyphIcon(.undo, size: 20, weight: GlyphStroke.control) } }.buttonStyle(.pressable).disabled(!model.canUndo).opacity(model.canUndo ? 1 : 0.32).accessibilityLabel(Text("Undo"))
+        GlassRow {
+            tool("pencil.tip", "Pen", pen == .pen) { pen = .pen }
+            tool("highlighter", "Marker", pen == .marker) { pen = .marker }
+            tool("eraser", "Eraser", pen == .eraser) { pen = .eraser }
+            GlassRowLine()
+            ForEach([SlidePaint.Slot.accent, .second, .third, .fourth, .ink], id: \.self) { slot in
+                Button { color = slot; if pen == .eraser { pen = .pen } } label: {
+                    Circle().fill(Color(uiColor: UIColor(slide: palette[slot]))).overlay { Circle().strokeBorder(Theme.ink.opacity(0.14), lineWidth: 1) }.frame(width: 26, height: 26).padding(4)
+                        .overlay { if color == slot, pen != .eraser { Circle().strokeBorder(Theme.accent, lineWidth: 2) } }.frame(width: 40, height: 44).contentShape(.rect)
                 }
-                .padding(.horizontal, Theme.Space.s)
+                .buttonStyle(.pressable)
+                .accessibilityLabel(Text(slot.name))
             }
-            .scrollIndicators(.hidden)
-            Button("Done") { model.isDrawing = false }.font(.callout.weight(.semibold)).foregroundStyle(Theme.accent).buttonStyle(.pressable).padding(.horizontal, Theme.Space.l).frame(minHeight: 48)
+            GlassRowLine()
+            ForEach(0..<3) { one in
+                Button { size = one } label: {
+                    Circle().fill(Theme.ink.opacity(size == one ? 1 : 0.3)).frame(width: [6, 10, 16][one], height: [6, 10, 16][one]).frame(width: 34, height: 44).contentShape(.rect)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(Text("Size \(one + 1)"))
+            }
+            GlassRowLine()
+            Button { model.undo() } label: { DeckToolFace { GlyphIcon(.undo, size: 20, weight: GlyphStroke.control) } }.buttonStyle(.pressable).disabled(!model.canUndo).opacity(model.canUndo ? 1 : 0.32).accessibilityLabel(Text("Undo"))
+        } pinned: {
+            Button("Done") { model.isDrawing = false }.font(.callout.weight(.semibold)).foregroundStyle(Theme.accent).buttonStyle(.pressable).padding(.leading, Theme.Space.s).padding(.trailing, 18).frame(minHeight: 48)
         }
-        .frame(height: 50)
-        .overlay(alignment: .top) { Theme.line.frame(height: 0.5) }
         .onAppear { take(palette) }
         .onChange(of: pen) { take(palette) }
         .onChange(of: color) { take(palette) }

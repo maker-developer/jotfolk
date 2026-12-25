@@ -12,34 +12,49 @@ struct PaperTools: View {
     @Bindable var model: PaperModel
     @Binding var panel: PaperPanel?
     let isOnTop: Bool
+    /// What the sheet lies on, for the words to go into under the row.
+    let ground: Color
     let onLook: () -> Void
 
     private var caret: PaperCaret { model.caret }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if !isOnTop { Theme.line.frame(height: 0.5); opened }
-            HStack(spacing: 0) {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 2) {
-                        if let cell = model.cell, let table = model.table { tableTools(cell, table) } else if let picked { pickedTools(picked) } else { writingTools }
-                    }
-                    .padding(.horizontal, Theme.Space.s)
-                    .frame(maxWidth: isOnTop ? .infinity : nil)
-                }
-                .scrollIndicators(.hidden)
-                if !isOnTop {
-                    divider
-                    tool(.undo, "Undo") { model.undo.undo() }.disabled(!model.canUndo).opacity(model.canUndo ? 1 : 0.35)
-                    if model.isWriting { tool(.keyboard, "Hide Keyboard") { hide() }.padding(.trailing, Theme.Space.xs) }
-                }
+        Group { if isOnTop { onTop } else { atFoot } }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .jfFeedback(.jfSelect, trigger: caret.marks)
+    }
+
+    /// Over the keyboard, on glass: the words go on behind it.
+    private var atFoot: some View {
+        PageFoot(ground: ground) {
+            opened
+            GlassRow { inHand } pinned: {
+                GlassRowLine()
+                tool(.undo, "Undo") { model.undo.undo() }.disabled(!model.canUndo).opacity(model.canUndo ? 1 : 0.35)
+                if model.isWriting { tool(.keyboard, "Hide Keyboard") { hide() } }
+                Color.clear.frame(width: 5)
             }
+        }
+    }
+
+    private var onTop: some View {
+        VStack(spacing: 0) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 2) { inHand }
+                    .padding(.horizontal, Theme.Space.s)
+                    .frame(maxWidth: .infinity)
+            }
+            .scrollIndicators(.hidden)
             .frame(height: 48)
-            if isOnTop { opened; Theme.line.frame(height: 0.5) }
+            opened
+            Theme.line.frame(height: 0.5)
         }
         .background(Theme.page)
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .jfFeedback(.jfSelect, trigger: caret.marks)
+    }
+
+    @ViewBuilder
+    private var inHand: some View {
+        if let cell = model.cell, let table = model.table { tableTools(cell, table) } else if let picked { pickedTools(picked) } else { writingTools }
     }
 
     private var picked: PaperLine? { model.picked.flatMap { id in model.lines.first { $0.id == id } } }
@@ -51,14 +66,17 @@ struct PaperTools: View {
 
     // MARK: - Its pieces
 
-    private var divider: some View { Theme.line.frame(width: 1, height: 20).padding(.horizontal, 5) }
+    /// What's chosen is a capsule in the capsule of glass; on top, where the row is flat, a square one.
+    private var corner: CGFloat { isOnTop ? Theme.Radius.control : 20 }
+
+    private var divider: some View { GlassRowLine() }
 
     private func face(_ glyph: Glyph, isOn: Bool = false) -> some View {
         // Three dots are points, not lines: at the fine line they'd be specks.
         GlyphIcon(glyph, size: 20, weight: glyph == .moreHorizontal ? 3.2 : GlyphStroke.control)
             .foregroundStyle(isOn ? Theme.accent : Theme.ink2)
             .frame(width: 42, height: 40)
-            .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
+            .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: corner))
             .contentShape(.rect)
     }
 
@@ -120,9 +138,9 @@ struct PaperTools: View {
                 GlyphIcon(.chevronDown, size: 12, weight: 2.2).rotationEffect(.degrees(panel == .styles ? 180 : 0))
             }
             .foregroundStyle(panel == .styles ? Theme.accent : Theme.ink)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, isOnTop ? 10 : 14)
             .frame(height: 36)
-            .background(panel == .styles ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
+            .background(panel == .styles ? Theme.accentWash : isOnTop ? Theme.paper : Theme.inGlass, in: .rect(cornerRadius: corner))
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -136,7 +154,7 @@ struct PaperTools: View {
             Text(verbatim: "U").font(.system(size: Theme.Size.title, weight: .medium, design: .rounded)).underline()
                 .foregroundStyle(isOn ? Theme.accent : Theme.ink2)
                 .frame(width: 42, height: 40)
-                .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
+                .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: corner))
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -151,7 +169,7 @@ struct PaperTools: View {
                 GlyphIcon(.highlighter, size: 19, weight: GlyphStroke.control).foregroundStyle(caret.marks.color?.ink ?? Theme.ink2)
             }
             .frame(width: 42, height: 40)
-            .background(panel == .colors ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
+            .background(panel == .colors ? Theme.accentWash : .clear, in: .rect(cornerRadius: corner))
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -231,7 +249,7 @@ struct PaperTools: View {
                 .font(Font(PaperInk.font(caret.face, 18, bold: false, italic: false)))
                 .foregroundStyle(panel == .faces ? Theme.accent : Theme.ink2)
                 .frame(width: 42, height: 40)
-                .background(panel == .faces ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
+                .background(panel == .faces ? Theme.accentWash : .clear, in: .rect(cornerRadius: corner))
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -315,14 +333,15 @@ struct PaperTools: View {
         .accessibilityLabel(Text(name))
     }
 
+    @ViewBuilder
     private func strip(@ViewBuilder _ content: () -> some View) -> some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: Theme.Space.s) { content() }
-                .padding(.horizontal, Theme.Space.m)
-                .frame(maxWidth: isOnTop ? .infinity : nil)
-        }
-        .scrollIndicators(.hidden)
-        .frame(height: 54)
+        if isOnTop {
+            ScrollView(.horizontal) {
+                HStack(spacing: Theme.Space.s) { content() }.padding(.horizontal, Theme.Space.m).frame(maxWidth: .infinity)
+            }
+            .scrollIndicators(.hidden)
+            .frame(height: 54)
+        } else { GlassRow(height: 50) { content() } }
     }
 
     private func chip(isOn: Bool, action: @escaping () -> Void, @ViewBuilder label: () -> some View) -> some View {
@@ -332,7 +351,7 @@ struct PaperTools: View {
                 .fixedSize()
                 .padding(.horizontal, 12)
                 .frame(height: 40)
-                .background(isOn ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
+                .background(isOn ? Theme.accentWash : isOnTop ? Theme.paper : .clear, in: .rect(cornerRadius: corner))
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)

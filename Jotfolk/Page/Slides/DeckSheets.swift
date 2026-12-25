@@ -192,11 +192,12 @@ struct SlideTableSheet: View {
                 .padding(Theme.Space.l)
             }
             .safeAreaInset(edge: .bottom) {
-                HStack(spacing: Theme.Space.s) {
-                    DeckChip(name: Text("Heading Row"), isOn: table.hasHeaderRow) { change { $0.hasHeaderRow.toggle() } }
-                    DeckChip(name: Text("Heading Column"), isOn: table.hasHeaderColumn) { change { $0.hasHeaderColumn.toggle() } }
+                PageFoot {
+                    HStack(spacing: Theme.Space.s) {
+                        heading("Heading Row", isOn: table.hasHeaderRow) { change { $0.hasHeaderRow.toggle() } }
+                        heading("Heading Column", isOn: table.hasHeaderColumn) { change { $0.hasHeaderColumn.toggle() } }
+                    }
                 }
-                .padding(.horizontal, Theme.Space.l).padding(.vertical, Theme.Space.s).background(Theme.page)
             }
             .background(Theme.page)
             .navigationTitle(Text("Table"))
@@ -206,6 +207,19 @@ struct SlideTableSheet: View {
         .onAppear { if let now = model.slide[id]?.table { table = now } }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    private func heading(_ name: LocalizedStringKey, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(name).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                .foregroundStyle(isOn ? Theme.accent : Theme.ink)
+                .padding(.horizontal, Theme.Space.m)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     private func change(_ edit: (inout TableContent) -> Void) {

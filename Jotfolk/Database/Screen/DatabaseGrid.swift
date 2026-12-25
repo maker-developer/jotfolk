@@ -20,6 +20,7 @@ struct DatabaseGrid: View {
     @State private var widening: (id: UUID, width: CGFloat)?
 
     static let headerHeight: CGFloat = 38
+    static let totalsHeight: CGFloat = 38
     static let titleWidth: CGFloat = 154
     static let titleID = DatabaseField.title
 
@@ -67,12 +68,29 @@ struct DatabaseGrid: View {
                         }
                     }
                     .frame(width: max(total, room.size.width), alignment: .leading)
-                    .frame(minHeight: room.size.height, alignment: .top)
+                    .frame(minHeight: max(room.size.height - (config.calculations == nil ? 0 : Self.totalsHeight), 0), alignment: .top)
+                }
+                // What each column comes to stays in sight, on glass of its own over the tools.
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if config.calculations != nil {
+                        totals(columns, titleWidth: titleWidth, rows: rows, slides: true)
+                            .frame(width: room.size.width, height: Self.totalsHeight)
+                            .padding(.horizontal, -Theme.Space.m)
+                            .mask {
+                                HStack(spacing: 0) {
+                                    LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: 14)
+                                    Color.black
+                                    LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 14)
+                                }
+                            }
+                            .glassEffect(.regular.interactive(), in: .capsule)
+                            .padding(.horizontal, Theme.Space.m)
+                    }
                 }
                 .scrollPosition($position)
                 .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                 .scrollDismissesKeyboard(.never)
-                .onScrollGeometryChange(for: CGRect.self) { CGRect(origin: $0.contentOffset, size: $0.containerSize) } action: { _, new in place.shown = new }
+                .onScrollGeometryChange(for: CGRect.self) { CGRect(x: $0.contentOffset.x, y: $0.contentOffset.y, width: $0.containerSize.width, height: $0.containerSize.height - $0.contentInsets.bottom) } action: { _, new in place.shown = new }
                 // A row just written comes into sight.
                 .onChange(of: rows.count) { old, new in
                     guard model.isCapturing, new > old, grouping == nil else { return }
@@ -82,12 +100,9 @@ struct DatabaseGrid: View {
                     if let spot { reveal(spot, columns, titleWidth: titleWidth, height: rowHeight, isGrouped: grouping != nil) }
                 }
             }
-            if config.calculations != nil {
-                Theme.line.frame(height: 0.5)
-                totals(columns, titleWidth: titleWidth, rows: rows, slides: true)
-                    .background(Theme.paper)
-            }
         }
+        // The rows are as tall as they are: a tag can't outgrow them.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .jfFeedback(.jfSelect, trigger: model.picked)
     }
 
@@ -284,7 +299,7 @@ struct DatabaseGrid: View {
         }
         return HStack(spacing: 0) {
             CalculationCell(database: model.database, view: view, column: Self.titleID, type: nil, rows: rows, width: titleWidth)
-                .background(slides ? Theme.paper : Theme.page)
+                .background(slides ? .clear : Theme.page)
                 .staysLeft(slides ? false : true)
                 .zIndex(1)
             if slides { Sliding(place: place) { cells } } else { cells }
