@@ -126,6 +126,15 @@ struct JotBudgetCountingTests {
         #expect(whole.count == 1 && whole[0]["functionCall"]?["args"]?.objectValue?.isEmpty == true)
     }
 
+    /// Asking the numbers, the calendar or what was said isn't doing something twice, up to a point.
+    @Test func whatOnlyLooksCanLookAgain() {
+        for name in ["work_out", "recall", "their_calendar", "look_back"] {
+            var budget = JotBudget()
+            #expect(budget.admit(name, args: ["x": 1], target: nil) == nil && budget.admit(name, args: ["x": 1], target: nil) == nil, "\(name)")
+            #expect(budget.admit(name, args: ["x": 1], target: nil) != nil && budget.admit(name, args: ["x": 2], target: nil) == nil, "\(name)")
+        }
+    }
+
     @Test func theJobBudgetGrowsWithThePlanUpToACap() {
         #expect(JotPlan.jobSteps(for: 2) == JotPlan.jobSteps)
         #expect(JotPlan.jobSteps(for: 8) == 68)

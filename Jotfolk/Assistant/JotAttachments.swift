@@ -149,6 +149,7 @@ enum AttachmentLabels {
         case "docx", "docm", "dotx": "Word"
         case "pptx", "pptm", "potx", "ppsx": "PowerPoint"
         case "xlsx", "xlsm": "Excel"
+        case "md", "markdown": "Markdown"
         case let other: other.isEmpty ? String(localized: "File") : other.uppercased()
         }
     }

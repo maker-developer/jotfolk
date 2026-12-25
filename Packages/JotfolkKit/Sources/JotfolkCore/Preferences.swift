@@ -16,6 +16,8 @@ public enum Preferences {
         // Device
         public static let appearance = "settings.appearance"
         public static let sounds = "sounds.enabled"
+        /// The agents may look at this phone's own calendar.
+        public static let agentsSeeCalendar = "settings.agents.seeCalendar"
         public static let haptics = "haptics.enabled"
         // Account
         public static let weekStart = "settings.weekStart"

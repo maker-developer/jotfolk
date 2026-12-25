@@ -85,6 +85,11 @@ public struct DeckPalette: Hashable, Sendable {
     public var third: UInt32
     public var fourth: UInt32
 
+    public init(background: UInt32, ink: UInt32, soft: UInt32, surface: UInt32, accent: UInt32, second: UInt32, third: UInt32, fourth: UInt32) {
+        self.background = background; self.ink = ink; self.soft = soft; self.surface = surface
+        self.accent = accent; self.second = second; self.third = third; self.fourth = fourth
+    }
+
     public subscript(slot: SlidePaint.Slot) -> UInt32 {
         switch slot {
         case .background: background
@@ -100,6 +105,10 @@ public struct DeckPalette: Hashable, Sendable {
 
     /// The colors of a chart's lines and bars, in order.
     public var series: [UInt32] { [accent, second, third, fourth, soft, ink] }
+
+    /// For a chart that isn't in a deck, on white: told apart by everyone, checked side by side for each
+    /// way of not seeing color.
+    public static let chart = DeckPalette(background: 0xFFFFFF, ink: 0x1C1F24, soft: 0x6A707A, surface: 0xF2F3F5, accent: 0x2F6FED, second: 0xD9691E, third: 0x2C9C8A, fourth: 0x9B4DCA)
 }
 
 /// A color on a slide: one of the theme's, which changes with it, or one of its own. Kept as text:

@@ -93,7 +93,7 @@ enum JotPictures {
 
     // MARK: The ones there are
 
-    private static func find(_ source: String, tools: AssistantTools, said: String, seen: [Int: String], file: (String) async -> UUID?) async -> UUID? {
+    static func find(_ source: String, tools: AssistantTools, said: String, seen: [Int: String], file: (String) async -> UUID?) async -> UUID? {
         if let id = UUID(uuidString: source), GeneratedImageStore.data(id) != nil { return id }
         if let kept = await file(source) { return kept }
         // One of the web page in front, by its number.

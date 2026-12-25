@@ -93,6 +93,8 @@ final class AssistantModel {
         var call: CallNote?
         /// Who worked with Jot on it, and the agents it made.
         var helpers: [HelperNote] = []
+        /// What it leaves for the person to take: files, messages ready to go, events.
+        var given: [Handout] = []
         /// Pictures the assistant made in this answer.
         var images: [GeneratedImage] = []
         /// Pictures being made right now, each shown as a waiting card where it will appear.
@@ -1075,6 +1077,23 @@ final class AssistantModel {
         return removed
     }
 
+    /// Takes back all of the last answer that changed something in the pages, and says what it was. The
+    /// model is told by what the call answers.
+    private func takeBackLast(context: ModelContext) -> [String] {
+        guard let last = messages.last(where: { $0.changes.contains { !undone.contains($0.id) } }) else { return [] }
+        let tools = AssistantTools(repository: PageRepository(context: context), edits: editSession)
+        var said: [String] = [], gone: Set<UUID> = []
+        for change in last.changes.reversed() where !undone.contains(change.id) {
+            gone.formUnion(tools.undo(change))
+            undone.insert(change.id)
+            said.append(JotCraft.said(change))
+        }
+        try? context.save()
+        if !gone.isEmpty { trashedPages = gone }
+        hasUnsavedChanges = true
+        return said
+    }
+
     private func answer(_ start: Start, id: UUID, openPageID: UUID?, context: ModelContext, client: JotClient) async {
         // Where the history goes back to if the answer fails or is stopped: always a point
         // where every call has its result.
@@ -1229,6 +1248,8 @@ final class AssistantModel {
                     message.changes.removeAll { $0.kind == .editedPage && ($0.edit?.isEmpty ?? true) }
                     message.changes.removeAll { $0.kind == .editedDatabase && ($0.database?.isEmpty ?? true) }
                 }
+                // A picture that went on to be in something is seen there, not apart too.
+                if !message.given.isEmpty, outcome.response["error"] == nil { message.given = HandoutList.loose(message.given, used: JotBudget.canonical(call["args"] ?? [:])) }
                 if name == "read_page", let id = outcome.response["id"]?.stringValue.flatMap(UUID.init(uuidString:)), !message.sources.contains(id) {
                     message.sources.append(id)
                 }
@@ -1432,16 +1453,35 @@ final class AssistantModel {
             for (index, wish) in wished { outside[index] = drawn[wish]?.response ?? ["error": "Too many pictures at once: ask for this one again."] }
         }
 
+        /// A picture sent here, or one another agent made, by the name it was given.
+        func picture(_ name: String) async -> UUID? {
+            if let photo = messages.reversed().lazy.flatMap(\.attachments).first(where: { $0.kind == .photo && ($0.id.uuidString == name || $0.name == name) }), await ChatFiles.shared.file(photo) != nil { return photo.id }
+            return await AgentHands.shared.picture(name)
+        }
+
+        /// What it knows how to do besides writing: files, sums, pictures, the calendar, messages.
+        func performCraft(_ call: JSONValue, tools: AssistantTools, stepID: UUID?) async -> JSONValue {
+            let name = call["name"]?.stringValue ?? "", args = call["args"] ?? [:]
+            if let refusal = budget.admit(name, args: args, target: nil) { return show(.init(response: ["error": .string(refusal)]), of: call, stepID: stepID) }
+            let said = messages.filter { $0.role == .person }.suffix(8).map(\.text).joined(separator: "\n")
+            let hand = JotCraft.Hand(
+                stage: stage, tools: tools, files: messages.reversed().flatMap(\.attachments),
+                picture: { await JotPictures.find($0, tools: tools, said: said, seen: JotBrowser.shared.jot.pictures, file: picture) },
+                takeBack: { [weak self] in self?.takeBackLast(context: context) ?? [] }
+            )
+            let done = await JotCraft.perform(name, args, hand)
+            if Task.isCancelled { return Self.result(of: call, ["error": "The person stopped this."]) }
+            if !done.given.isEmpty { update { $0.given += done.given } }
+            return show(.init(response: done.response, change: done.change), of: call, stepID: stepID)
+        }
+
         /// Does a call once it may: first its pictures, which take a while, and then the call itself.
         func carryOut(_ call: JSONValue, tools: AssistantTools, stepID: UUID?) async -> JSONValue {
-            let hand = JotBrowser.shared.jot, sent = messages.flatMap { $0.attachments ?? [] }
+            let hand = JotBrowser.shared.jot
             let ready = await JotPictures.ready(
                 call["name"]?.stringValue ?? "", call["args"] ?? [:], tools: tools,
                 said: messages.filter { $0.role == .person }.suffix(8).map(\.text).joined(separator: "\n"), seen: hand.pictures,
-                file: { name in
-                    if let photo = sent.last(where: { $0.kind == .photo && ($0.id.uuidString == name || $0.name == name) }), await ChatFiles.shared.file(photo) != nil { return photo.id }
-                    return await AgentHands.shared.picture(name)
-                },
+                file: picture,
                 progress: { [weak self] in self?.showDrawing($0, of: $1, message: replyID, step: stepID) }
             )
             if Task.isCancelled { return Self.result(of: call, ["error": "The person stopped this."]) }
@@ -1554,6 +1594,15 @@ final class AssistantModel {
                         return false
                     }
                     turn.results[index] = await performInApp(call, stepID: steps[index])
+                    continue
+                }
+                if JotCraft.names.contains(name) {
+                    if let permission = JotCraft.permission(name, args, alwaysAllowed: alwaysAllowed, tools: tools) {
+                        turn.waiting = index
+                        turn.request = .permission(permission)
+                        return false
+                    }
+                    turn.results[index] = await performCraft(call, tools: tools, stepID: steps[index])
                     continue
                 }
                 if name == JotDocument.tool {
@@ -1740,8 +1789,13 @@ final class AssistantModel {
                     else if always, permission.canCoverAll { alwaysAllowed.formUnion(AssistantTools.throwingTools) }
                     begin(label(for: call, tools: tools), stepActivity(for: call))
                     let stepID = messages.first(where: { $0.id == replyID })?.steps.last?.id
-                    turn.results[index] = JotAppTools.names.contains(permission.tool) || BrowserTools.names.contains(permission.tool)
-                        ? await performInApp(call, stepID: stepID) : await carryOut(call, tools: tools, stepID: stepID)
+                    if JotCraft.names.contains(permission.tool) {
+                        JotCraft.granted(permission)
+                        turn.results[index] = await performCraft(call, tools: tools, stepID: stepID)
+                    } else {
+                        turn.results[index] = JotAppTools.names.contains(permission.tool) || BrowserTools.names.contains(permission.tool)
+                            ? await performInApp(call, stepID: stepID) : await carryOut(call, tools: tools, stepID: stepID)
+                    }
                 case (.permission, .typed(let text)):
                     turn.results[index] = Self.result(of: call, AssistantPermission.declined(reply: text))
                 case (.review(let review), .reviewed(let accepted)):
@@ -2142,6 +2196,7 @@ final class AssistantModel {
         case "list_agents": .reading
         case let name where BrowserTools.names.contains(name): ["open", "search", "read", "scroll", "back"].contains(call["args"]?["action"]?.stringValue ?? "") ? .reading : .creating
         case let name where JotAppTools.names.contains(name): JotAppTools.readers.contains(name) ? .reading : .creating
+        case let name where JotCraft.glyph(name) != nil: JotCraft.looks(name) ? .reading : .creating
         case let name where AssistantTools.writingTools.contains(name): .creating
         case "create_page", "add_blocks", "create_task", "update_task", "trash_page", "rename_page", "move_page",
              "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file",
@@ -2158,6 +2213,7 @@ final class AssistantModel {
             return tools.findPage(reference)?.displayTitle ?? (UUID(uuidString: reference) == nil ? reference : nil)
         }
         var openTitle: String? { tools.openPageID.flatMap { tools.findPage($0.uuidString)?.displayTitle } }
+        if let line = JotCraft.doing(name, args, title(args["page"]) ?? openTitle) { return line }
         switch name {
         case "search_notes":
             let query = args["query"]?.stringValue ?? ""
@@ -2387,7 +2443,7 @@ final class AssistantModel {
         guard case .array(let base) = AssistantTools.declarations else { return AssistantTools.declarations }
         // Links and searches need only the network; pictures, the server's key.
         return .array(base + AssistantTools.linkDeclarations + AssistantTools.searchDeclarations + (AssistantWeb.draws ? AssistantTools.imageDeclarations : [])
-                      + AgentChatTools.declarations + JotAppTools.declarations + BrowserTools.declarations + [WebCardTools.declaration, JotHelpers.declaration])
+                      + AgentChatTools.declarations + JotAppTools.declarations + JotCraft.declarations + BrowserTools.declarations + [WebCardTools.declaration, JotHelpers.declaration])
     }
 
     private static let lastWordDeclarations: JSONValue = .array(
@@ -2448,8 +2504,8 @@ final class AssistantModel {
     to-dos, spreadsheets and databases, you take them to any screen (open_place), make folders \
     that fill themselves, publish pages and take them off the web, read and leave comments, and \
     make, change, start, stop and delete agents. For anything else there is a button: press_button \
-    presses it for them ("ábreme la vista previa", "ejecútalo", "expórtalo"), and look_at_screen \
-    says which ones there are. For what's near them, where a place is or how far, find_places: \
+    presses it for them ("ábreme la vista previa", "ejecútalo"), and look_at_screen says which ones \
+    there are. For what's near them, where a place is or how far, find_places: \
     never a web search. The app has four places, Projects, Calendar, the agents and their account, \
     and a + that makes things. If anything speaks of Home, its widgets or a notifications screen, \
     it's from before: they're gone. The one place you never enter is the person's account and the \
@@ -2510,8 +2566,9 @@ final class AssistantModel {
     the last step as good as the first.
     - Figures: a total, an average or a count comes from the rows themselves, never from a page, a \
     summary or what someone said before (even you, even them). A database read with its rows \
-    brings each number column's exact sum, worked out by the app: use it. When what's written \
-    doesn't match the rows, the rows are right: say so, and correct it wherever it's repeated.
+    brings each number column's exact sum, worked out by the app: use it; for any other sum, \
+    average, count or comparison, work_out, never your head. When what's written doesn't match \
+    the rows, the rows are right: say so, and correct it wherever it's repeated.
     - Work that makes several pages (a code project, a course, a report) lives in one project \
     page: create it first, then call update_plan with its id as project; every write must land \
     inside it. Once a piece's page exists, pass its id as its step's page.
@@ -2622,7 +2679,7 @@ final class AssistantModel {
     with edit_slides before you end. Pictures only when they add something or are asked for, few \
     and in one style.
     - Change what's there with edit_slides, by the slide's number, and only what was asked.
-    - They save them as Word, PowerPoint or PDF from the page's menu, or you press Export.
+    - As a file to send or keep (Word, PowerPoint, PDF, Excel), export_page leaves it in the thread.
 
     PDFs, photos and study:
     - Photos sent in the chat you see yourself. One may come with no words, theirs or in it: look \

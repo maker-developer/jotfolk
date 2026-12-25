@@ -185,6 +185,10 @@ extension AssistantTools {
         case .favorite, .unfavorite: return "\(title) is \(page.isFavorite ? "" : "not ")a favorite."
         case .order: return "\(title) moved to another place in “\(page.parent?.title ?? "the top level")”."
         case .restore: return "\(title) is back from the Trash."
+        case .merged: return "\(change.detail) pages joined into \(title)."
+        case .split: return "\(title) split into \(change.detail) pages inside it."
+        case .replaced: return "“\(change.pageTitle)” in \(change.detail) pages."
+        case .version: return "\(title) is back as it was."
         default: return nil
         }
     }

@@ -149,6 +149,15 @@ struct AssistantPermissionTests {
         #expect(!trash.canAlwaysAllow && trash.canCoverAll)
         #expect(!AssistantPermission.needsPermission(tool: "trash_page", targetsOpenPage: false, alwaysAllowed: ["trash_page"]))
         #expect(AssistantPermissionRequest(tool: "update_task", action: .updateTask, target: "Repasar").canAlwaysAllow)
+        // Their calendar has a yes of its own, kept until they turn it off.
+        #expect(!AssistantPermissionRequest(tool: "their_calendar", action: .seeCalendar, target: "").canAlwaysAllow)
+    }
+
+    @Test func askingForHowItWasIsLeaveEnough() {
+        for text in ["recupera lo que tenía ayer", "Vuelve a la versión de antes", "deshaz lo que hiciste", "restore the previous version"] { #expect(JotRequest.asksToBringBack(text), "\(text)") }
+        for text in ["escribe el resumen", "¿qué hay en esta página?", "no la recuperes"] { #expect(!JotRequest.asksToBringBack(text), "\(text)") }
+        for text in ["junta estas dos notas", "divídela por capítulos", "cambia Ana por Rosa en todo"] { #expect(JotRequest.asksToReshape(text), "\(text)") }
+        #expect(!JotRequest.asksToReshape("hazme una lista de la compra"))
     }
 
     @Test func declinedSaysNothingChanged() {

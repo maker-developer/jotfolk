@@ -686,15 +686,15 @@ final class AgentsStore {
     }
 
     /// What's been said with any of them where some words are.
-    func search(_ words: String) async -> [SaidResult] {
+    func search(_ words: String, around room: Int = 60) async -> [SaidResult] {
         guard let key = SaidMatch.key(words) else { return [] }
-        if Self.isSample { return SaidSearch.agents(words, runs: agents.flatMap { [latest[$0.id]].compactMap { $0 } + Self.sampleConversation($0) }, calls: []) }
+        if Self.isSample { return SaidSearch.agents(words, runs: agents.flatMap { [latest[$0.id]].compactMap { $0 } + Self.sampleConversation($0) }, calls: [], around: room) }
         async let said = readRuns { config, token, _ in AgentsAPI.search(config, accessToken: token, word: key) }
         async let spoken = AgentsAPI.calls(from: Self.wire { AgentsAPI.recentCalls($0, accessToken: $1) })
         let known = Set(agents.map(\.id))
         let runs = ((try? await said) ?? []).filter { known.contains($0.agent) }
         let calls = ((try? await spoken) ?? []).filter { known.contains($0.agent) && !Crew.shared.isForgotten($0.agent, $0.createdAt) }
-        return SaidSearch.agents(words, runs: runs, calls: calls)
+        return SaidSearch.agents(words, runs: runs, calls: calls, around: room)
     }
 
     /// It said something while they were elsewhere.
@@ -1129,7 +1129,7 @@ enum AgentText {
         case "press_button": return String(localized: "Pressing “\(step.args?["button"]?.stringValue ?? subject)”…")
         case "publish_page": return String(localized: "Publishing a page…")
         case "read_comments", "add_comment": return String(localized: "Looking at the comments…")
-        default: return String(localized: "Working…")
+        case let name: return JotCraft.doing(name, step.args ?? [:], nil).map { $0 + "…" } ?? String(localized: "Working…")
         }
     }
 
@@ -1215,7 +1215,7 @@ enum AgentText {
         case "publish_page": return String(localized: "Published a page")
         case "read_comments": return String(localized: "Read the comments")
         case "add_comment": return String(localized: "Left a comment")
-        default: return String(localized: "Worked on it")
+        case let name: return JotCraft.done(name, step.args ?? [:]) ?? String(localized: "Worked on it")
         }
     }
 }

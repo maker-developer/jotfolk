@@ -132,8 +132,8 @@ final class CalendarReader {
 
 // MARK: - The phone's own events
 
-/// Something in the phone's calendar. It's only looked at: Jotfolk never writes there, and it
-/// never leaves the device.
+/// Something in the phone's calendar. The app only shows it. Its agents look at the days they're asked
+/// about, once the person has let them, and put one there only when they're told to.
 struct PhoneEvent: Identifiable, Equatable {
     let id: String
     let title: String
@@ -159,12 +159,17 @@ final class PhoneEvents {
     @ObservationIgnored private let store = EKEventStore()
     @ObservationIgnored private var middle: DueDay?
     @ObservationIgnored private var observer: (any NSObjectProtocol)?
+    /// Goes up when what's in it may be another: the phone's own store can't be observed.
+    private var changed = 0
     private static let key = "calendar.showsPhoneEvents"
 
     private init() {
         isOn = UserDefaults.standard.bool(forKey: Self.key) && EKEventStore.authorizationStatus(for: .event) == .fullAccess
         observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { _ in
-            MainActor.assumeIsolated { PhoneEvents.shared.read(again: true) }
+            MainActor.assumeIsolated {
+                PhoneEvents.shared.changed += 1
+                PhoneEvents.shared.read(again: true)
+            }
         }
     }
 
@@ -186,18 +191,23 @@ final class PhoneEvents {
         guard isOn, let day = day ?? middle else { return }
         if !again, let middle, abs(CalendarDays.months(from: middle, to: day)) < 1 { return }
         middle = day
-        let calendar = Calendar.current
-        let from = calendar.startOfDay(for: CalendarDays.month(of: day, adding: -1).date()), to = calendar.startOfDay(for: CalendarDays.month(of: day, adding: 3).date())
+        let found = events(from: CalendarDays.month(of: day, adding: -1), before: CalendarDays.month(of: day, adding: 3))
+        if found != days { days = found }
+    }
+
+    /// What's on each day from one to another, that one apart.
+    private func events(from first: DueDay, before last: DueDay) -> [DueDay: [PhoneEvent]] {
+        let calendar = Calendar.current, from = calendar.startOfDay(for: first.date()), to = calendar.startOfDay(for: last.date())
         var found: [DueDay: [PhoneEvent]] = [:]
         for event in store.events(matching: store.predicateForEvents(withStart: from, end: to, calendars: nil)) {
-            guard let start = event.startDate, let end = event.endDate else { continue }
+            guard let start = event.startDate, let finish = event.endDate else { continue }
             // One that lasts several days is on each of them.
             var on = DueDay(max(start, from))
-            let last = DueDay(max(start, end.addingTimeInterval(-1)))
+            let last = DueDay(max(start, finish.addingTimeInterval(-1)))
             var steps = 0
-            while on <= last, steps < 62 {
+            while on <= last, on.date() < to, steps < 62 {
                 let midnight = calendar.startOfDay(for: on.date())
-                let from = max(0, Int(start.timeIntervalSince(midnight) / 60)), to = min(24 * 60, Int(end.timeIntervalSince(midnight) / 60))
+                let from = max(0, Int(start.timeIntervalSince(midnight) / 60)), to = min(24 * 60, Int(finish.timeIntervalSince(midnight) / 60))
                 found[on, default: []].append(PhoneEvent(
                     id: (event.eventIdentifier ?? event.title ?? "") + on.string + String(from), title: event.title ?? String(localized: "Event"), place: event.location.flatMap { $0.isEmpty ? nil : $0 },
                     calendar: event.calendar?.title ?? "", color: (event.calendar?.cgColor).map { Color(cgColor: $0) } ?? Theme.graphite, date: start,
@@ -207,21 +217,111 @@ final class PhoneEvents {
             }
         }
         for day in found.keys { found[day]?.sort { ($0.isAllDay ? 0 : 1, $0.start, $0.title) < ($1.isAllDay ? 0 : 1, $1.start, $1.title) } }
-        if found != days { days = found }
+        return found
+    }
+
+    // MARK: For the agents
+
+    /// Whether the person lets their agents look at it, which takes what's on those days to the AI.
+    var agentsMayLook: Bool {
+        get { UserDefaults.standard.bool(forKey: Preferences.Key.agentsSeeCalendar) }
+        set { UserDefaults.standard.set(newValue, forKey: Preferences.Key.agentsSeeCalendar) }
+    }
+
+    /// The phone's own leave, asked for the first time.
+    private func isLetIn() async -> Bool {
+        #if DEBUG
+        if isPretend { return true }
+        #endif
+        if EKEventStore.authorizationStatus(for: .event) == .fullAccess { return true }
+        guard (try? await store.requestFullAccessToEvents()) == true else { return false }
+        store.reset()
+        return true
+    }
+
+    /// What there is from one day to another, both of them in; `nil` when the phone doesn't let it.
+    func look(from: DueDay, to: DueDay) async -> [DueDay: [PhoneEvent]]? {
+        guard await isLetIn() else { return nil }
+        #if DEBUG
+        if isPretend { return days.filter { $0.key >= from && $0.key <= to } }
+        #endif
+        return events(from: from, before: to.adding(days: 1))
+    }
+
+    /// Something to put there.
+    struct New {
+        var title: String
+        var start: Date
+        var end: Date
+        var isAllDay = false
+        var place: String?
+        var notes: String?
+        var repeats: EKRecurrenceFrequency?
+        /// Minutes before it to be told.
+        var alert: Int?
+    }
+
+    /// Puts it where the phone puts new ones, and answers the name it has there; `nil` when the phone
+    /// doesn't let it.
+    func add(_ new: New) async throws -> String? {
+        guard await isLetIn() else { return nil }
+        #if DEBUG
+        if isPretend { pretended.insert(new.title); return new.title }
+        #endif
+        let event = EKEvent(eventStore: store)
+        event.calendar = store.defaultCalendarForNewEvents
+        event.title = new.title
+        event.startDate = new.start
+        event.endDate = new.end
+        event.isAllDay = new.isAllDay
+        event.location = new.place
+        event.notes = new.notes
+        if let every = new.repeats { event.recurrenceRules = [EKRecurrenceRule(recurrenceWith: every, interval: 1, end: nil)] }
+        if let alert = new.alert { event.alarms = [EKAlarm(relativeOffset: -Double(alert) * 60)] }
+        try store.save(event, span: .thisEvent, commit: true)
+        changed += 1
+        read(again: true)
+        return event.eventIdentifier
+    }
+
+    /// Whether one put there is still there.
+    func has(_ id: String) -> Bool {
+        #if DEBUG
+        if isPretend { return pretended.contains(id) }
+        #endif
+        return changed >= 0 && EKEventStore.authorizationStatus(for: .event) == .fullAccess && store.event(withIdentifier: id) != nil
+    }
+
+    /// Takes away one the agents put, with those it repeats as.
+    func remove(_ id: String) {
+        #if DEBUG
+        if isPretend { pretended.remove(id); return }
+        #endif
+        guard let event = store.event(withIdentifier: id) else { return }
+        try? store.remove(event, span: .futureEvents, commit: true)
+        changed += 1
+        read(again: true)
+    }
+
+    /// The phone's own Calendar, at a moment.
+    func open(at date: Date) {
+        if let url = URL(string: "calshow:\(Int(date.timeIntervalSinceReferenceDate))") { UIApplication.shared.open(url) }
     }
 
     /// In the phone's own Calendar, on its day.
-    func open(_ event: PhoneEvent) {
-        if let url = URL(string: "calshow:\(Int(event.date.timeIntervalSinceReferenceDate))") { UIApplication.shared.open(url) }
-    }
+    func open(_ event: PhoneEvent) { open(at: event.date) }
 
     #if DEBUG
+    @ObservationIgnored private var isPretend = false
+    private var pretended: Set<String> = []
+
     /// Screenshots: a few events nobody has.
     func pretend(today: DueDay) {
         func event(_ title: String, _ color: Color, _ start: Int, _ end: Int, allDay: Bool = false) -> PhoneEvent {
             PhoneEvent(id: title, title: title, place: nil, calendar: "Personal", color: color, date: .now, isAllDay: allDay, start: start, end: end)
         }
         isOn = true
+        isPretend = true
         days = [today: [event("Cumpleaños de Marta", .orange, 0, 1440, allDay: true), event("Comida con Luis", .blue, 14 * 60, 15 * 60 + 30)],
                 today.adding(days: 2): [event("Vuelo a Madrid", .purple, 9 * 60 + 20, 11 * 60)], today.adding(days: 4): [event("Navidad", .red, 0, 1440, allDay: true)]]
         middle = today

@@ -1,5 +1,6 @@
 import SwiftUI
 import JotfolkCore
+import JotfolkData
 import JotfolkDesign
 
 // MARK: - Where the person types
@@ -1473,12 +1474,14 @@ extension AssistantPermissionRequest {
         case .deleteAgent, .trashRows: .trash
         case .useSite, .webAct, .openAddress, .webHandOver: .globe
         case .webSignIn, .webLogin, .webCode: .lock
+        case .seeCalendar: .calendarDays
         }
     }
 
     /// The word of its yes.
     var answer: LocalizedStringKey {
         switch action {
+        case .trashPage where tool == AssistantTools.mergeTool: "Join Them"
         case .trashPage: list == nil ? "Trash Page" : "Trash Them"
         case .deleteAgent: "Delete"
         case .trashRows: "Trash Them"
@@ -1493,6 +1496,15 @@ extension AssistantPermissionRequest {
     /// What Jot wants to do, in one line.
     var title: String {
         let target = target.isEmpty ? String(localized: "Untitled") : target
+        switch tool {
+        case AssistantTools.mergeTool:
+            let place = place.isEmpty ? String(localized: "Untitled") : place
+            return list.map { String(localized: "Join \($0.count) pages to “\(place)”") } ?? String(localized: "Join “\(target)” to “\(place)”")
+        case AssistantTools.splitTool: return String(localized: "Split “\(target)”")
+        case AssistantTools.replaceAllTool: return String(localized: "Change “\(changes["find"] ?? "")” to “\(changes["replace"] ?? "")”")
+        case JotCraft.versions: return String(localized: "Put “\(target)” back as it was")
+        default: break
+        }
         switch action {
         case .addToPage:
             return count == 1
@@ -1522,11 +1534,19 @@ extension AssistantPermissionRequest {
         case .webCode: return String(localized: "The code from \(place)")
         case .webHandOver: return target
         case .openAddress: return String(localized: "Open an address of \(target)")
+        case .seeCalendar: return String(localized: "Look at your calendar")
         }
     }
 
     /// The details under the title: each change, and where it happens.
     var details: [String] {
+        switch tool {
+        case AssistantTools.mergeTool: return (list.map(Self.names) ?? []) + [String(localized: "What's in them goes under it, and they go to the Trash. You can undo it.")]
+        case AssistantTools.splitTool: return [String(localized: "Each part becomes a page inside it. You can undo it.")]
+        case AssistantTools.replaceAllTool: return Self.names(list ?? [target]) + [String(localized: "You can undo it.")]
+        case JotCraft.versions: return [String(localized: "How it is now is kept in its History.")]
+        default: break
+        }
         switch action {
         case .addToPage, .editPage:
             return [String(localized: "It's not the page you have open.")]
@@ -1546,6 +1566,7 @@ extension AssistantPermissionRequest {
         case .webSignIn: return [String(localized: "As \(target). Your password goes straight to the page: \(Crew.shared.front.name) doesn't see it.")]
         case .webHandOver, .webLogin, .webCode: return [String(localized: "It's your turn. Say when you're done and \(Crew.shared.front.name) goes on.")]
         case .openAddress: return [changes["address"] ?? "", String(localized: "It says something to the site, not only where to go.")]
+        case .seeCalendar: return [String(localized: "What's on the days you ask about goes to the AI, so your agents can answer you. You can turn it off in Account, under Agents.")]
         case .updateTask:
             var lines: [String] = []
             if changes.count > 1, let done = changes["done"] {

@@ -131,8 +131,10 @@ final class AgentHands {
         AgentsStore.shared.latest[agent].flatMap { $0.id == run && $0.trigger == "manual" ? $0.request : nil } ?? ""
     }
 
-    /// The person said yes to something of the browser's, which keeps its own account of it.
+    /// The person said yes to something of the browser's, which keeps its own account of it, or to their
+    /// calendar, which is for good.
     func granted(_ request: AssistantPermissionRequest, always: Bool, _ step: AgentStep, of agent: Agent) {
+        JotCraft.granted(request)
         #if os(iOS)
         guard let name = step.tool, BrowserTools.names.contains(name) else { return }
         BrowserTools.granted(request, always: always, call: ["name": .string(name), "args": step.args ?? [:]], by: agent.id)
@@ -194,6 +196,34 @@ final class AgentHands {
         tools.canEdit = { PageRights($0).canEdit }
         tools.canMove = { PageRights($0).canMove }
         tools.knowsIcon = { GlyphCatalog.icon(named: $0) != nil || Glyph(named: $0) != nil }
+        var seen: [Int: String] = [:]
+        #if os(iOS)
+        seen = JotBrowser.shared.agents.first { $0.id == agent.id }?.pictures ?? [:]
+        #endif
+        /// What it changed, kept so it can be undone.
+        func keep(_ change: AssistantChange) {
+            try? context.save()
+            if change.reminder != nil { ReminderScheduler.shared.reminderWasSet() }
+            if let index = work.changes.firstIndex(where: { $0.id == change.id }) { work.changes[index] = change } else { work.changes.append(change) }
+            works[run] = work
+            self.keep(run, work.changes)
+        }
+
+        if JotCraft.names.contains(name) {
+            if JotCraft.changes(name, args), !agent.canWrite { return .answer(["error": "You may only read: you can't change anything of theirs."]) }
+            if !granted, let permission = JotCraft.permission(name, args, alwaysAllowed: work.allowed, tools: tools) { return .asks(permission) }
+            stage.say(agent.id, AgentText.line(step) ?? "", JotCraft.looks(name) ? .reading : .writing)
+            let done = await JotCraft.perform(name, args, JotCraft.Hand(
+                stage: stage, tools: tools, files: files(of: agent.id).map(AssistantModel.Attachment.init),
+                picture: { [seen] in await JotPictures.find($0, tools: tools, said: asked, seen: seen, file: { await self.picture($0) }) },
+                takeBack: { try await self.takeBack(agent, now: run) }
+            ))
+            if let change = done.change {
+                keep(change)
+                await space.sync.refresh()
+            }
+            return .answer(Handout.put(done.given, in: done.response))
+        }
         if name == JotDocument.tool { return .answer(await read(args, agent.id, tools)) }
         if name == AssistantTools.checkWebTool {
             guard let target = tools.webTarget(args) else { return .answer(["error": "No web page to open: the project needs an .html file (or give a .js file as the path). Pass the project id."]) }
@@ -211,10 +241,6 @@ final class AgentHands {
         }
 
         // Its pictures first, which take a while. Those it made before are on the server: they come here.
-        var seen: [Int: String] = [:]
-        #if os(iOS)
-        seen = JotBrowser.shared.agents.first { $0.id == agent.id }?.pictures ?? [:]
-        #endif
         let ready = await JotPictures.ready(name, args, tools: tools, said: asked, seen: seen, file: { await picture($0) }, progress: { done, total in
             guard done < total else { return }
             stage.say(agent.id, total == 1 ? String(localized: "Drawing its picture") : String(localized: "Drawing its pictures: \(done) of \(total)"), .writing)
@@ -224,13 +250,7 @@ final class AgentHands {
         await stage.will(agent.id, tools.places(before: name, args), isWriting ? .moving : .reading, line: AgentText.line(step), waits: isWriting, makes: AgentText.makes(name))
         guard !Task.isCancelled else { return .answer(["error": "The person stopped this."]) }
         let outcome = tools.run(name, args)
-        if let change = outcome.change {
-            try? context.save()
-            if change.reminder != nil { ReminderScheduler.shared.reminderWasSet() }
-            if let index = work.changes.firstIndex(where: { $0.id == change.id }) { work.changes[index] = change } else { work.changes.append(change) }
-            works[run] = work
-            keep(run, work.changes)
-        }
+        if let change = outcome.change { keep(change) }
         if outcome.response["error"] == nil {
             let places = tools.places(after: outcome, of: name, args)
             stage.did(agent.id, places, written: outcome.written, page: outcome.written.first.flatMap { id in
@@ -315,6 +335,23 @@ final class AgentHands {
     private func keep(_ run: UUID, _ changes: [AssistantChange]) {
         let all = [Kept(run: run, changes: changes.map(SavedChange.init))] + kept.filter { $0.run != run }.prefix(19)
         defaults.set(try? JSONEncoder().encode(Array(all)), forKey: Self.keptKey)
+    }
+
+    /// Takes back the last thing an agent did in the pages, when it's asked to in words: what it has done
+    /// in this very request, or else all of the last one that changed something.
+    private func takeBack(_ agent: Agent, now run: UUID) async throws -> [String] {
+        if let changes = works[run]?.changes, !changes.isEmpty {
+            undo(run)
+            return changes.map(JotCraft.said)
+        }
+        let store = AgentsStore.shared
+        for past in try await store.runs(of: agent, limit: 8).runs where past.id != run && past.status.isOver {
+            let steps = try await store.steps(of: past.id, after: 0), changes = steps.filter(\.changesPages)
+            guard !changes.isEmpty, !steps.contains(where: { $0.kind == .undone }) else { continue }
+            try await store.undo(past.id)
+            return changes.map(AgentText.tool)
+        }
+        return []
     }
 
     /// Undoes what a run did here, the last thing first.

@@ -873,6 +873,7 @@ private struct AgentTurn: View {
                 places
                 results
                 pictures
+                handouts
                 made
             }
         case .failed:
@@ -913,11 +914,22 @@ private struct AgentTurn: View {
         ForEach(made) { step in AgentPicture(step: step) }
     }
 
+    /// What it leaves for the person: files, messages ready to go, events.
+    @ViewBuilder
+    private var handouts: some View {
+        let steps = steps ?? [], given = steps.flatMap(\.given)
+        if !given.isEmpty {
+            HandoutList(given: HandoutList.loose(given, used: steps.compactMap { $0.args.map(JotBudget.canonical) }.joined(separator: " "))) { id in
+                if let page = PageRepository(context: modelContext).page(with: id), !page.isTrashed { appModel.open(page) }
+            }
+        }
+    }
+
     /// The pages it made or changed, as small painted cards that bloom in one after another.
     @ViewBuilder
     private var made: some View {
         let refused = Set(zip(steps ?? [], (steps ?? []).dropFirst()).compactMap { $1.kind == .refused ? $0.id : nil })
-        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && !refused.contains($0.id) && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page", "create_agent", "message_agent", "create_task", "make_folder", "make_smart_folder", "make_spreadsheet", "create_database", "make_document", "make_presentation", "make_board", "write_document", "write_presentation", "edit_slides", "write_file", "save_link"].contains($0.tool ?? "") }
+        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && !refused.contains($0.id) && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page", "create_agent", "message_agent", "create_task", "make_folder", "make_smart_folder", "make_spreadsheet", "create_database", "make_document", "make_presentation", "make_board", "write_document", "write_presentation", "edit_slides", "write_file", "save_link", JotCraft.bring, AssistantTools.mergeTool, AssistantTools.splitTool, AssistantTools.replaceAllTool].contains($0.tool ?? "") }
         let isUndone = (steps ?? []).contains { $0.kind == .undone }
         if !cards.isEmpty {
             MadeWell {
@@ -1055,7 +1067,7 @@ private struct AgentMadeRow: View {
         case "trash_page": .trash
         case "create_agent": .users
         case "message_agent": .send
-        default: .pencil
+        case let name: JotCraft.glyph(name) ?? .pencil
         }
     }
 }
@@ -1217,6 +1229,7 @@ private struct TrailRow: View {
     private var glyph: Glyph {
         if step.kind == .thinking { return .brain }
         if step.kind == .answer { return .reply }
+        if let glyph = JotCraft.glyph(step.tool ?? "") { return glyph }
         switch step.tool ?? "" {
         case "search_pages", "recent_pages": return .searchSoft
         case "project_tree", "move_page": return .folder
@@ -1252,7 +1265,7 @@ private struct TrailRow: View {
     }
 }
 
-private extension AgentStep {
+extension AgentStep {
     var changesPages: Bool {
         kind == .tool && !failed && tool != "set_home_card" && AgentText.writes(tool)
     }

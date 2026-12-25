@@ -1125,7 +1125,7 @@ private struct ThreadRow: Identifiable {
     }
 
     private static func isSettled(_ message: AssistantModel.Message) -> Bool {
-        guard message.role == .jot, !message.isLive, message.outcome == .allowed, message.text.isEmpty, message.changes.isEmpty, message.images.isEmpty, message.projectReviews.isEmpty, message.plan == nil, message.cards.isEmpty, message.places.isEmpty, message.helpers.isEmpty,
+        guard message.role == .jot, !message.isLive, message.outcome == .allowed, message.text.isEmpty, message.changes.isEmpty, message.images.isEmpty, message.projectReviews.isEmpty, message.plan == nil, message.cards.isEmpty, message.places.isEmpty, message.helpers.isEmpty, message.given.isEmpty,
               case .permission(let permission) = message.request else { return false }
         return BrowserTools.names.contains(permission.tool)
     }
@@ -1306,6 +1306,10 @@ private struct MessageView: View, Equatable {
             ForEach(message.places) { group in
                 PlacesCard(group: group).transition(AnyTransition.opacity.combined(with: .offset(y: 8)).jfMotion())
             }
+            if !message.given.isEmpty {
+                HandoutList(given: message.given, onOpen: onOpen)
+                    .transition(AnyTransition.opacity.combined(with: .offset(y: 8)).jfMotion())
+            }
             if message.isError, Self.isNoConnection(message.text) {
                 // No way through to the assistant: the unplugged cable, sparking now and then.
                 InkSceneDrawIn(scene: .unplugged, width: 150, accent: .sparks)
@@ -1364,6 +1368,7 @@ private struct MessageView: View, Equatable {
         .animation(Theme.Motion.standard, value: message.makingImages.count)
         .animation(Theme.Motion.standard, value: message.cards.count)
         .animation(Theme.Motion.standard, value: message.places.count)
+        .animation(Theme.Motion.standard, value: message.given.count)
         .animation(Theme.Motion.standard, value: message.helpers.count)
         .animation(Theme.Motion.standard, value: message.isLive)
         // Its steps were open while it worked: done, they fold with everything else.

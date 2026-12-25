@@ -58,6 +58,7 @@ struct AgentSettings: View {
     @State private var store = AgentModelStore.shared
     @State private var agents = AgentsStore.shared
     @AppStorage(Preferences.Key.agentNotices) private var agentNotices = true
+    @AppStorage(Preferences.Key.agentsSeeCalendar) private var seesCalendar = false
 
     var body: some View {
         SettingsPage("Agents") {
@@ -83,6 +84,7 @@ struct AgentSettings: View {
                 }
                 .buttonStyle(.pressableRow)
                 SettingsToggle(Text("Notices from Your Agents"), subtitle: Text("When they finish or need you, with the app closed."), isOn: $agentNotices)
+                SettingsToggle(Text("Your Calendar"), subtitle: Text("They look at the days you ask about on this device. What's on them goes to the AI."), isOn: $seesCalendar)
             }
             if agentNotices { NoticePermissionRow("Your agents can't reach you") }
 

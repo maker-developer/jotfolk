@@ -26,13 +26,13 @@
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Jotfolk shows the events of your calendar next to your tasks. It only reads them, and they never leave your device."
+            "value": "Jotfolk shows the events of your calendar next to your tasks. If you ask them, your agents read those days or add an event; otherwise nothing leaves your device."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jotfolk muestra los eventos de tu calendario junto a tus tareas. Solo los lee y nunca salen de tu dispositivo."
+            "value": "Jotfolk muestra los eventos de tu calendario junto a tus tareas. Si se lo pides, tus agentes leen esos días o añaden un evento; si no, nada sale de tu dispositivo."
           }
         }
       }

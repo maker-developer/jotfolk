@@ -134,6 +134,9 @@ public struct ChangeMemory: Codable, Hashable, Sendable {
         case view, newView
         case spread
         case sheet
+        /// Pages joined into one, one made into several, words changed wherever they were, and a page
+        /// put back as an earlier version has it.
+        case merged, split, replaced, version
     }
 
     public struct Place: Codable, Hashable, Sendable {
@@ -155,6 +158,7 @@ public struct ChangeMemory: Codable, Hashable, Sendable {
     /// A page as it was, in only what changed.
     public struct PageBefore: Codable, Hashable, Sendable {
         public var id: UUID
+        public var title: String?
         public var place: Place?
         public var look: Look?
         public var isFavorite: Bool?
@@ -163,6 +167,12 @@ public struct ChangeMemory: Codable, Hashable, Sendable {
         public var gotCover: Bool?
         /// The one it had: one of the app's own by its name, or a picture kept on this device by its id.
         public var oldCover: String?
+    }
+
+    /// What a page said, in only what changed.
+    public struct EditBefore: Codable, Hashable, Sendable {
+        public var id: UUID
+        public var edit: PageEdit
     }
 
     public struct TaskBefore: Codable, Hashable, Sendable {
@@ -199,6 +209,9 @@ public struct ChangeMemory: Codable, Hashable, Sendable {
     /// Pages beside those, whose place in the line had to be written again to make room.
     public var siblings: [PageBefore] = []
     public var tasks: [TaskBefore] = []
+    /// The pages whose words changed, and those that went to the Trash.
+    public var edits: [EditBefore]?
+    public var trashed: [UUID]?
     public var view: ViewBefore?
     public var sheet: SheetBefore?
 
@@ -318,7 +331,7 @@ public struct AssistantTools {
         if let refusal = refusal(name, args) { return Outcome(response: ["error": .string(refusal)]) }
         return switch name {
         case "search_notes": Outcome(response: searchNotes(args["query"]?.stringValue ?? ""))
-        case "read_page": readPage(args["page"]?.stringValue, part: args["part"]?.intValue ?? 1)
+        case "read_page": readPage(args["page"]?.stringValue, part: args["part"]?.intValue ?? 1, find: args["find"]?.stringValue)
         case "list_tasks": Outcome(response: listTasks(args))
         case "create_page": createPage(args)
         case "save_link": saveLink(args)
@@ -360,6 +373,10 @@ public struct AssistantTools {
         case Self.deckTool: makePresentation(args)
         case Self.slidesTool: editSlides(args)
         case Self.boardTool: makeBoard(args)
+        case Self.mergeTool: mergePages(args)
+        case Self.splitTool: splitPage(args)
+        case Self.replaceAllTool: replaceEverywhere(args)
+        case Self.lookBackTool: lookBack(args)
         case "set_view": setView(args)
         case "delete_rows": deleteRows(args)
         case "rename_property": renamePropertyTool(args)
@@ -401,7 +418,7 @@ public struct AssistantTools {
     }
 
     /// The page is one they named in what they asked: “añádelo a Recetas” is already the yes.
-    private func isNamed(_ page: Page?) -> Bool { page.map { JotRequest.names($0.title, in: request) } ?? false }
+    func isNamed(_ page: Page?) -> Bool { page.map { JotRequest.names($0.title, in: request) } ?? false }
 
     /// They've asked for it to go, or it's something it has just made: it goes to the Trash, where it
     /// waits thirty days, and its card brings it back. What others see is always asked.
@@ -422,6 +439,7 @@ public struct AssistantTools {
     /// see. A call that would fail anyway doesn't ask: it runs and returns its error.
     public func permission(for name: String, _ args: JSONValue, alwaysAllowed: Set<String> = []) -> AssistantPermissionRequest? {
         if rightsRefusal(name, args) != nil { return nil }
+        if Self.shapingTools.contains(name) { return shapingPermission(name, args, alwaysAllowed: alwaysAllowed) }
         if name == "delete_rows" {
             guard let page = findDatabase(args["database"]?.stringValue), let database = page.database, !mayGo([page]), !alwaysAllowed.contains(name) else { return nil }
             let rows = pageList(args["rows"]).compactMap { findRow($0, in: database) }
@@ -612,7 +630,7 @@ public struct AssistantTools {
     /// The function declarations sent to the model, in the Gemini `functionDeclarations` form:
     /// the note tools, then Jot's questions.
     nonisolated public static let declarations: JSONValue = .array(
-        (noteDeclarations.arrayValue ?? []) + projectDeclarations + [checkWebDeclaration] + databaseDeclarations + libraryDeclarations + sheetDeclarations + paperDeclarations + boardDeclarations + [JotDocument.declaration, EditReview.declaration, JotPlan.declaration] + AssistantQuestion.declarations
+        (noteDeclarations.arrayValue ?? []) + projectDeclarations + [checkWebDeclaration] + databaseDeclarations + libraryDeclarations + sheetDeclarations + paperDeclarations + boardDeclarations + shapingDeclarations + [JotDocument.declaration, EditReview.declaration, JotPlan.declaration] + AssistantQuestion.declarations
     )
 
     nonisolated private static let noteDeclarations: JSONValue = [
@@ -633,6 +651,7 @@ public struct AssistantTools {
                 "properties": [
                     "page": ["type": "string", "description": "The page id (or exact title)."],
                     "part": ["type": "integer", "description": "Which part of a long page, from 1."],
+                    "find": ["type": "string", "description": "Only what's around these words: for one thing in a long page or a meeting."],
                 ],
                 "required": ["page"],
             ],
@@ -906,7 +925,7 @@ public struct AssistantTools {
     /// How much of a page is read at a time.
     private static let pagePart = 16_000
 
-    func readPage(_ reference: String?, part: Int = 1) -> Outcome {
+    func readPage(_ reference: String?, part: Int = 1, find: String? = nil) -> Outcome {
         guard let page = findPage(reference) else {
             return Outcome(response: ["error": "No page matches that id or title."])
         }
@@ -914,6 +933,12 @@ public struct AssistantTools {
         // Last, so the notes made of it always come first.
         for block in page.orderedBlocks where block.type == .meeting && !block.meeting.lines.isEmpty {
             content += "\n\nWhat was said in the meeting:\n" + block.meeting.timedText
+        }
+        // Only where some words are, with what's around them: a meeting of an hour isn't read whole for a line.
+        if let find, !find.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let near = LineFind.around(find, in: content, most: Self.pagePart / 2)
+            guard near.count > 0 else { return Outcome(response: ["id": .string(page.uuid.uuidString), "path": .string(path(of: page)), "note": "Those words aren't in it. Try others, or read it without find."]) }
+            return Outcome(response: ["id": .string(page.uuid.uuidString), "path": .string(path(of: page)), "found": .number(Double(near.count)), "content": .string(near.text)])
         }
         let parts = max(1, (content.count + Self.pagePart - 1) / Self.pagePart), part = min(max(part, 1), parts)
         let subpages: [JSONValue] = page.visibleChildren.map { child in
@@ -1825,7 +1850,7 @@ public struct AssistantTools {
         "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file",
         "make_folder", "set_look", "set_favorite", "place_page", "duplicate_page", "restore_page", "spread_late",
         "make_spreadsheet", "write_cells", "add_chart", placeImageTool, documentTool, paperTool, deckTool, slidesTool, boardTool,
-    ]).union(databaseTools)
+    ]).union(databaseTools).union(shapingTools)
 
     var projectPage: Page? {
         guard let project, let page = repository.page(with: project), !page.isTrashed else { return nil }
@@ -1850,8 +1875,10 @@ public struct AssistantTools {
             return findPage(args["parent"]?.stringValue)
         case "create_task":
             return taskPage(args)
-        case "spread_late":
+        case "spread_late", Self.replaceAllTool:
             return nil
+        case Self.mergeTool:
+            return shapes(name, args).first
         case "restore_page":
             if case .success(let page) = findTrashed(args["page"]?.stringValue) { return page }
             return nil
@@ -1885,6 +1912,7 @@ public struct AssistantTools {
         if name == "make_folder", let page = pageList(args["pages"]).lazy.compactMap({ findPage($0) }).first(where: { !isInProject($0, project: project) }) {
             return "“\(page.title)” " + outside
         }
+        if let page = shapes(name, args).first(where: { !isInProject($0, project: project) }) { return "“\(page.title)” " + outside }
         if name == "create_page", project.uuid.uuidString != args["parent"]?.stringValue, findPage(args["parent"]?.stringValue) == nil {
             return "The parent page doesn't exist. Use the project's id or one of its pages."
         }
@@ -1919,6 +1947,8 @@ public struct AssistantTools {
             changing.append(findPage(args["page"]?.stringValue)?.parent)
         case "make_folder":
             moving = pageList(args["pages"]).map { findPage($0) }
+        case Self.mergeTool:
+            moving = Array(shapes(name, args).dropFirst())
         default:
             break
         }
@@ -1953,7 +1983,10 @@ public struct AssistantTools {
     func block(with uuid: UUID) -> Block? {
         var descriptor = FetchDescriptor<Block>(predicate: #Predicate { $0.uuid == uuid })
         descriptor.fetchLimit = 1
-        return try? repository.context.fetch(descriptor).first
+        if let block = try? repository.context.fetch(descriptor).first { return block }
+        // One that was taken away and came back goes by another id.
+        let heir = BlockHeirs.now(uuid)
+        return heir == uuid ? nil : block(with: heir)
     }
 
     /// A page by id, else by exact title (ignoring case and accents).
@@ -1977,7 +2010,7 @@ public struct AssistantTools {
     }
 
     /// The page's blocks as plain lines, the way a person would write them in a text file.
-    private func outline(of page: Page, withRefs: Bool = false) -> String {
+    func outline(of page: Page, withRefs: Bool = false) -> String {
         if page.kind == .database, let database = page.database {
             if withRefs { return databaseOutline(page) }
             let rows = repository.outline(of: database)

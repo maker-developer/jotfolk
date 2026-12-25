@@ -20,14 +20,14 @@ enum SaidSearch {
     static let most = 40
 
     /// In Jot's thread, which is all on the device, the newest first.
-    static func jot(_ words: String, in assistant: AssistantModel) -> [SaidResult] {
+    static func jot(_ words: String, in assistant: AssistantModel, around room: Int = 60) -> [SaidResult] {
         guard Crew.shared.hasJot else { return [] }
         var date = Date.now, found: [SaidResult] = []
         for message in assistant.messages.reversed() {
             date = message.startedAt ?? message.finishedAt ?? date
             if let call = message.call {
-                if let line = call.lines.lazy.compactMap({ line in SaidMatch.find(words, in: line.text).map { (line.isPerson, $0) } }).first { found.append(.init(id: message.id, agent: AgentStage.jot, isPerson: line.0, match: line.1, date: date)) }
-            } else if !message.text.isEmpty, let match = SaidMatch.find(words, in: message.role == .person ? message.text : BackgroundAnswer.plainText(of: message.text)) {
+                if let line = call.lines.lazy.compactMap({ line in SaidMatch.find(words, in: line.text, around: room).map { (line.isPerson, $0) } }).first { found.append(.init(id: message.id, agent: AgentStage.jot, isPerson: line.0, match: line.1, date: date)) }
+            } else if !message.text.isEmpty, let match = SaidMatch.find(words, in: message.role == .person ? message.text : BackgroundAnswer.plainText(of: message.text), around: room) {
                 found.append(.init(id: message.id, agent: AgentStage.jot, isPerson: message.role == .person, match: match, date: date))
             }
             if found.count == most { break }
@@ -36,13 +36,13 @@ enum SaidSearch {
     }
 
     /// In what's been said with an agent: one for each thing asked, where the answer counts first.
-    static func agents(_ words: String, runs: [AgentRun], calls: [AgentCall]) -> [SaidResult] {
+    static func agents(_ words: String, runs: [AgentRun], calls: [AgentCall], around room: Int = 60) -> [SaidResult] {
         let said = runs.compactMap { run -> SaidResult? in
-            if let summary = run.summary, let match = SaidMatch.find(words, in: BackgroundAnswer.plainText(of: AgentText.clean(summary))) { return .init(id: run.id, agent: run.agent, isPerson: false, match: match, date: run.createdAt) }
-            return SaidMatch.find(words, in: run.request).map { .init(id: run.id, agent: run.agent, isPerson: true, match: $0, date: run.createdAt) }
+            if let summary = run.summary, let match = SaidMatch.find(words, in: BackgroundAnswer.plainText(of: AgentText.clean(summary)), around: room) { return .init(id: run.id, agent: run.agent, isPerson: false, match: match, date: run.createdAt) }
+            return SaidMatch.find(words, in: run.request, around: room).map { .init(id: run.id, agent: run.agent, isPerson: true, match: $0, date: run.createdAt) }
         }
         let spoken = calls.compactMap { call -> SaidResult? in
-            call.lines.lazy.compactMap { line in SaidMatch.find(words, in: line.text).map { .init(id: call.id, agent: call.agent, isPerson: line.isPerson, match: $0, date: call.createdAt) } }.first
+            call.lines.lazy.compactMap { line in SaidMatch.find(words, in: line.text, around: room).map { .init(id: call.id, agent: call.agent, isPerson: line.isPerson, match: $0, date: call.createdAt) } }.first
         }
         return said + spoken
     }

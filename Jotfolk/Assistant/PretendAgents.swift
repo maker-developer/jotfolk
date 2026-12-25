@@ -51,6 +51,7 @@ final class PretendAgents {
             guard let at, runs[at]["status"] == "waiting" else { throw SyncFailure.server(400, "This run isn't waiting for an answer.") }
             let text = body["p_text"]?.stringValue ?? ""
             print("PLAY answer \(text.count): \(text.prefix(400))")
+            JotScript.told += text
             step(run, ["kind": "answer", "detail": .string(text)])
             runs[at]["status"] = "running"
             Task { try? await Task.sleep(for: .milliseconds(600)); await go(run) }

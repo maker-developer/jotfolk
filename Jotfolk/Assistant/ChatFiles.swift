@@ -45,9 +45,12 @@ final class ChatFiles {
             try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
             try? data.write(to: Self.place(id, kind, name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         }
-        upload(data, hash, kind == .photo ? "image/jpeg" : UTType(filenameExtension: Self.ending(kind, name))?.preferredMIMEType ?? "application/octet-stream")
+        upload(data, hash, kind == .photo ? Self.pictureType(data) : UTType(filenameExtension: Self.ending(kind, name))?.preferredMIMEType ?? "application/octet-stream")
         return hash
     }
+
+    /// A picture cut out of its background is a PNG; the rest are JPEG.
+    nonisolated private static func pictureType(_ data: Data) -> String { data.prefix(2) == Data([0x89, 0x50]) ? "image/png" : "image/jpeg" }
 
     private static var folder: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Chat Files", isDirectory: true) }
     /// Photos are with the pictures Jot makes, so either can be put in a page.
@@ -79,7 +82,7 @@ final class ChatFiles {
             if let going = uploads[photo.hash], (try? await going.value) != nil { continue }
             // One from another device is there already; one from this one can be sent again.
             guard let data = GeneratedImageStore.data(photo.id) else { continue }
-            upload(data, photo.hash, "image/jpeg")
+            upload(data, photo.hash, Self.pictureType(data))
             try await uploads[photo.hash]?.value
         }
     }

@@ -12,7 +12,7 @@ enum JotScript {
     /// appTools.ts), so they're described in one place: `-dumpAppTools`, then copy the file.
     static func dumpAppTools() {
         let wanted = ["create_task", "make_folder", "set_look", "set_favorite", "place_page", "duplicate_page", "list_library", "list_trash", "restore_page", "spread_late",
-                      "read_sheet", "make_spreadsheet", "write_cells", "add_chart", AssistantTools.documentTool, AssistantTools.paperTool, AssistantTools.deckTool, AssistantTools.slidesTool, AssistantTools.boardTool, "create_database", "add_rows", "update_rows", "add_property", "rename_property", "set_view", "delete_rows"]
+                      "read_sheet", "make_spreadsheet", "write_cells", "add_chart", AssistantTools.documentTool, AssistantTools.paperTool, AssistantTools.deckTool, AssistantTools.slidesTool, AssistantTools.boardTool, AssistantTools.mergeTool, AssistantTools.splitTool, AssistantTools.replaceAllTool, AssistantTools.lookBackTool, "create_database", "add_rows", "update_rows", "add_property", "rename_property", "set_view", "delete_rows"]
         // Those of Jot's that an agent has by another name, since its own of that name works on the server.
         let renamed = AgentHands.aliases.map { alias, name in (alias, name, AgentHands.about[alias] ?? "") }.sorted { $0.0 < $1.0 }
         let later = ["edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "read_file", "write_file", AssistantTools.checkWebTool, JotDocument.tool]
@@ -27,7 +27,7 @@ enum JotScript {
             + AssistantTools.linkDeclarations.filter { $0["name"]?.stringValue == AssistantTools.saveLinkTool }
             + BrowserTools.declarations + [WebCardTools.declaration, JotHelpers.declaration]
         let own = ["update_agent", "stop_agent", "delete_agent", "open_place", "make_smart_folder", "remove_smart_folder", "publish_page", "read_comments", "add_comment", "look_at_screen", "press_button", JotAppTools.findPlaces, JotAppTools.whereTheyAre, Known.tool]
-        let all = (AssistantTools.declarations.arrayValue ?? []).filter { wanted.contains($0["name"]?.stringValue ?? "") } + JotAppTools.declarations.filter { own.contains($0["name"]?.stringValue ?? "") } + others
+        let all = (AssistantTools.declarations.arrayValue ?? []).filter { wanted.contains($0["name"]?.stringValue ?? "") } + JotAppTools.declarations.filter { own.contains($0["name"]?.stringValue ?? "") } + JotCraft.declarations + others
         guard let data = try? JSONValue.array(all).data() else { return }
         try? data.write(to: URL.documentsDirectory.appendingPathComponent("appTools.json"))
     }
@@ -58,6 +58,12 @@ enum JotScript {
         case "paper": "Escríbeme un informe corto sobre los faros con dos dibujos tuyos"
         case "drawn": "Hazme una pizarra con los planetas, con dibujos, y ponle una portada a Ideas"
         case "web": "Hazme una web de un café con una foto de portada dibujada por ti"
+        case "sums": "¿Cuánto he vendido cada mes? Hazme un gráfico"
+        case "retouch": "Dibújame un faro, ponlo en blanco y negro con su nombre, y hazme un QR de mi web"
+        case "send": "Mándame Ideas en PDF y en Word, y prepárame un correo para Ana"
+        case "agenda": "¿Qué tengo hoy? Ponme el dentista mañana a las cinco"
+        case "shape": "Junta Ideas con Mi semana, cambia abuela por Rosa en todo, y luego deshazlo"
+        case "before": "Vuelve a dejar Ideas como estaba antes, y dime cuándo hablamos de la tarta"
         case "queue": "Mira qué tengo en Mi semana y en Ideas y dime por dónde empiezo"
         case "stuck": "¿Qué lleva la tarta de la página de recetas?"
         case "places": "Busca un supermercado que me quede cerca"
@@ -304,6 +310,43 @@ enum JotScript {
             [call("make_document", ["title": "Los faros", "heading": "Los faros", "subtitle": "Luces para volver a casa", "look": "editorial", "content": "# Para qué sirven\nUn faro marca la costa **de noche** y dice dónde se está.\n![Un faro sobre las rocas](draw: a white lighthouse on black rocks, evening)\n## Cómo se distinguen\nCada uno tiene su ritmo de luz.\n![Una lente de Fresnel](draw: a glass fresnel lens glowing)\n1. Se cuenta el tiempo entre destellos\n2. Se busca en la lista"])],
             [["text": "El informe está en **Los faros**, con sus dos dibujos."]],
         ]
+        // What they know how to do besides writing (`JotCraft`).
+        case "sums": [
+            [call("work_out", [:])],
+            [call("work_out", ["sql": "SELECT Estado, SUM(Horas) AS Horas, COUNT(*) AS Temas FROM Temas GROUP BY Estado ORDER BY Horas DESC"]), call("work_out", ["js": "show(average(data(\"Temas\").map(r => r.Horas)))"]), call("work_out", ["sql": "SELECT Nada FROM Temas"])],
+            [call("draw_chart", ["kind": "columns", "title": "Ventas por mes y tienda", "labels": ["Enero", "Febrero", "Marzo"], "series": [["name": "Centro", "values": [.number(1200.5), 1510, 1725]], ["name": "Playa", "values": [840, .number(990.25), 1330]]]]),
+             call("draw_chart", ["kind": "bars", "title": "Total de cada mes", "labels": ["Enero", "Febrero", "Marzo"], "series": [["values": [.number(2040.5), .number(2500.25), 3055]]]])],
+            [["text": "Marzo fue el mejor mes, con **3.055 €**. La media por venta es de 1.265,96 €."]],
+        ]
+        case "retouch": [
+            [call("create_image", ["prompt": "a lighthouse on a cliff", "shape": "landscape"])],
+            [call("edit_picture", ["image": "$image", "do": ["black_and_white", "caption"], "text": "El faro de Punta Norte"]), call("edit_picture", ["image": "$image", "do": ["round"]])],
+            [call("edit_picture", ["image": "$image", "do": ["join"], "others": ["$image2"]]), call("make_qr", ["text": "https://ejemplo.com"])],
+            [["text": "Aquí tienes el faro en blanco y negro, y el código para tu web."]],
+        ]
+        case "send": [
+            [call("export_page", ["page": "Ideas", "as": "pdf"]), call("export_page", ["page": "Mi semana", "as": "word"])],
+            [call("prepare_message", ["by": "mail", "to": ["ana@ejemplo.com"], "subject": "Las ideas de esta semana", "text": "Hola, Ana:\n\nTe paso las ideas que hemos ido apuntando. Cuando puedas, dime cuál te gusta más y la empezamos el lunes.\n\nUn abrazo"]),
+             call("prepare_message", ["by": "whatsapp", "to": ["Mamá"], "text": "¡Feliz cumpleaños! ¿Te llamo a las ocho?"]), call("prepare_message", ["by": "call", "to": ["+34 600 000 000"]])],
+            [["text": "Los dos archivos están listos y el correo para Ana, escrito."]],
+        ]
+        case "agenda": [
+            [call("their_calendar", ["from": day(0), "to": day(2)])],
+            [call("add_event", ["title": "Dentista", "from": .string(DueDay.today().adding(days: 1).string + " 17:00"), "place": "Calle Mayor, 4", "alert": 60])],
+            [["text": "Hoy tienes libre desde las siete. El dentista está puesto mañana a las cinco."]],
+        ]
+        case "shape": [
+            [call("replace_everywhere", ["find": "abuela", "replace": "Rosa"]), call("merge_pages", ["pages": ["Mi semana", "Ideas"]])],
+            [call("look_back", ["from": day(-7)]), call("read_page", ["page": "Mi semana", "find": "Rosa"])],
+            [["text": "Hecho: todo está en **Mi semana**."]],
+        ]
+        case "before": [
+            [call("write_page", ["page": "Ideas", "blocks": [["type": "paragraph", "text": "Todo nuevo"]]])],
+            [call("page_versions", ["page": "Ideas"])],
+            [call("page_versions", ["page": "Ideas", "back_to": 1])],
+            [call("undo_work", [:]), call("recall", ["words": "tarta"])],
+            [["text": "Listo."]],
+        ]
         case "drawn": [
             [call("make_board", ["title": "Los planetas", "style": "mind_map", "items": [
                 ["id": "sol", "text": "El Sol", "color": "honey", "draw": "the sun, flat illustration"],
@@ -362,8 +405,21 @@ enum JotScript {
         }
     }
 
+    /// What the calls before have answered: a picture's id isn't known until it's made.
+    @MainActor static var told = ""
+
+    @MainActor private static func filled(_ part: JSONValue) -> JSONValue {
+        guard let data = try? part.data() else { return part }
+        var text = String(decoding: data, as: UTF8.self)
+        guard text.contains("$image") else { return part }
+        let ids = told.matches(of: /image_id\W+([0-9A-Fa-f-]{36})/).map { String($0.1) }
+        text = text.replacingOccurrences(of: "$image2", with: ids.dropLast().last ?? "?").replacingOccurrences(of: "$image", with: ids.last ?? "?")
+        return (try? JSONValue(data: Data(text.utf8))) ?? part
+    }
+
     /// What's used on a page, by its name here and by its number for the tool.
     @MainActor static func named(_ parts: [JSONValue], of system: String = "", hand given: BrowserHand? = nil) -> [JSONValue] {
+        let parts = parts.map(filled)
         #if os(iOS)
         let hand = given ?? JotBrowser.shared.helpers.first { helper in system.contains("“\(JotHelpers.names[helper.id] ?? "?")”") } ?? JotBrowser.shared.jot
         // The things to show, with the numbers of the page's pictures and links.

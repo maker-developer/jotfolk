@@ -41,23 +41,30 @@ enum OfficeFiles {
             defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
             return try Self.content(Data(contentsOf: url), name: name)
         }.value
-        let repository = PageRepository(context: context), title = url.deletingPathExtension().lastPathComponent
-        let page: Page
-        switch content {
-        case .document(let document):
-            page = repository.createPage(title: title, icon: PageRepository.paperIcon)
-            repository.bring(document, into: page)
-        case .presentation(let presentation):
-            page = repository.createPage(title: title, icon: PageRepository.deckIcon)
-            repository.bring(presentation, into: page)
-        case .workbook(let book):
-            page = repository.createPage(title: title, icon: Glyph.spreadsheet.rawValue)
-            repository.setWorkbook(repository.insertSheet(in: page, after: nil), book)
-        }
+        let page = page(of: content, title: url.deletingPathExtension().lastPathComponent, in: PageRepository(context: context))
         try? context.save()
         // What another app handed over is copied to the inbox: once it's a page, the copy is left over.
         if url.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: url) }
         return page
+    }
+
+    /// A page that is what the file was.
+    @MainActor
+    static func page(of content: Content, title: String, parent: Page? = nil, in repository: PageRepository) -> Page {
+        switch content {
+        case .document(let document):
+            let page = repository.createPage(title: title, icon: PageRepository.paperIcon, parent: parent)
+            repository.bring(document, into: page)
+            return page
+        case .presentation(let presentation):
+            let page = repository.createPage(title: title, icon: PageRepository.deckIcon, parent: parent)
+            repository.bring(presentation, into: page)
+            return page
+        case .workbook(let book):
+            let page = repository.createPage(title: title, icon: Glyph.spreadsheet.rawValue, parent: parent)
+            repository.setWorkbook(repository.insertSheet(in: page, after: nil), book)
+            return page
+        }
     }
 
     /// The words of a file, in parts: a presentation's slides, a workbook's sheets, a document's stretches.

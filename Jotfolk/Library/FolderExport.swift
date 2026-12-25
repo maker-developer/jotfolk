@@ -57,8 +57,7 @@ final class FolderExport {
                 guard !Task.isCancelled else { return }
                 url = made
             } catch is CancellationError {
-            } catch let error as TooLarge { _ = error; problem = String(localized: "Too large to export at once") }
-            catch { problem = error.localizedDescription }
+            } catch { problem = error.localizedDescription }
             isWorking = false
         }
     }
@@ -69,7 +68,14 @@ final class FolderExport {
         isWorking = false
     }
 
-    private struct TooLarge: Error {}
+    private struct TooLarge: LocalizedError {
+        var errorDescription: String? { String(localized: "Too large to export at once") }
+    }
+
+    /// The same without a screen that follows it.
+    static func file(_ pages: [Page], as format: PageExport.Format, repository: PageRepository) async throws -> URL {
+        try await FolderExport().make(repository.topmost(pages), format, repository)
+    }
 
     private func make(_ pages: [Page], _ format: PageExport.Format, _ repository: PageRepository) async throws -> URL {
         let name = ProjectPath.safeName(pages.count == 1 ? pages[0].displayTitle : String(localized: "Pages"), fallback: String(localized: "Untitled"))

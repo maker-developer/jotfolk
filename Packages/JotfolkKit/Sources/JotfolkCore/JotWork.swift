@@ -297,6 +297,13 @@ public enum JotRequest {
         asks(text, arranging + planning, arranged.union(planned)) && words(text).contains { word in tasks.contains { word.hasPrefix($0) } }
     }
 
+    /// They asked for pages to be joined or split, or for a word to be another: “junta estas tres”,
+    /// “cambia Pepa por Marta en todo”.
+    public static func asksToReshape(_ text: String) -> Bool { asks(text, reshaping, reshaped) }
+
+    /// They asked for a page to be as it was: “recupera lo que tenía ayer”, “vuelve a la versión de antes”.
+    public static func asksToBringBack(_ text: String) -> Bool { asks(text, restoring, restored) }
+
     /// A few words that go on with what was just asked: “todavía queda una”, “esa también”.
     public static func goesOn(_ text: String) -> Bool {
         let words = words(text)
@@ -323,12 +330,16 @@ public enum JotRequest {
     }
 
     private static let pictures = ["imagen", "foto", "dibuj", "ilustra", "portada", "image", "photo", "pictur", "drawing", "drawn", "illustrat", "cover"]
+    private static let restoring = ["recuper", "restaur", "restabl", "revier", "revert", "deshac", "deshaz", "devuelv", "version", "restor", "undo", "roll", "recover"]
+    private static let restored: Set<String> = ["vuelve", "vuelva", "volver", "regresa", "regresar", "antes", "ayer", "before", "yesterday", "back"]
     private static let throwing = ["borra", "borre", "borro", "elimin", "bota", "botes", "tirala", "tiralo", "deshazte", "deshacerte", "descarta", "delete", "deleting", "trash", "discard", "throw"]
     private static let thrown: Set<String> = ["papelera", "quita", "quitala", "quitalo", "quitalas", "quitalos", "quitame", "quites", "quito", "quitar", "tira", "tiro", "tirar", "vacia", "vacio", "vaciar", "remove", "erase", "rid"]
     private static let arranging = ["muev", "mover", "organi", "reorgani", "coloca", "clasifi", "agrupa", "acomod", "move", "moving", "arrange", "sort", "tidy"]
     private static let arranged: Set<String> = ["ordena", "ordename", "ordenala", "ordenalo", "ordenalas", "ordenalos", "ordenar", "ordenes", "pasa", "pasala", "pasalo", "pasalas", "pasalos", "pasame", "pasar", "pases", "pon", "ponla", "ponlo", "ponlas", "ponlos", "poner", "mete", "metela", "metelo", "metelas", "metelos", "meter", "put", "group"]
     private static let planning = ["marca", "complet", "cambia", "cambie", "aplaz", "pospon", "reprogram", "reparte", "repart", "adelant", "termina", "tacha", "mark", "check", "finish", "reschedul", "postpon", "spread", "change"]
     private static let planned: Set<String> = ["da", "dalas", "quita", "quitale", "quitales", "set"]
+    private static let reshaping = ["junta", "junte", "fusion", "combin", "unific", "divid", "separ", "trocea", "cambi", "reemplaz", "remplaz", "sustitu", "corrig", "corrij", "renombr", "merg", "join", "split", "replac", "chang", "swap", "renam", "substitut", "correct"]
+    private static let reshaped: Set<String> = ["une", "unelas", "unelos", "unir", "unas", "partela", "partelo", "partir"]
     private static let tasks = ["tarea", "pendiente", "recordatorio", "atrasad", "vencid", "task", "todo", "to-do", "reminder", "overdue"]
     private static let unwanted: Set<String> = ["no", "sin", "nunca", "ni", "don't", "dont", "not", "never", "without"]
     private static let following: Set<String> = ["queda", "quedan", "quedo", "quedaron", "falta", "faltan", "falto", "tambien", "otra", "otro", "otras", "otros", "demas", "esa", "ese", "esas", "esos", "esta", "este", "estas", "estos", "todas", "todos",
@@ -406,7 +417,7 @@ public struct JotBudget: Sendable {
 
     /// Tools that only look: what they say can have changed, and checking is doing it again.
     static func onlyLooks(_ name: String) -> Bool {
-        name == "project_tree" || ["read_", "list_", "search_", "find_", "look_"].contains { name.hasPrefix($0) }
+        ["project_tree", "work_out", "recall", "their_calendar"].contains(name) || ["read_", "list_", "search_", "find_", "look_"].contains { name.hasPrefix($0) }
     }
     /// What a hand does over again: go back to a place, press the same button twice.
     static let handTools: Set<String> = ["open_place", "press_button", "use_browser", "sign_in"]

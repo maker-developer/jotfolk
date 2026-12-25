@@ -284,8 +284,16 @@ extension AssistantTools {
             guard let page = repository.page(with: before.id), let place = before.place, page.parent?.uuid == place.parent else { continue }
             page.sortKey = place.sortKey
         }
+        // What went to the Trash comes back first: something of it can have been put elsewhere.
+        for page in (memory.trashed ?? []).compactMap({ repository.page(with: $0) }) where page.isTrashed { repository.restore(page) }
+        for before in memory.edits ?? [] {
+            guard let page = repository.page(with: before.id) else { continue }
+            repository.revert(before.edit, in: page)
+            edits.forget(page.uuid)
+        }
         for before in memory.pages {
             guard let page = repository.page(with: before.id) else { continue }
+            if let title = before.title { repository.rename(page, to: title) }
             if let look = before.look { page.icon = look.icon }
             if before.gotCover == true { takeBackCover(page, before) }
             if let isFavorite = before.isFavorite { page.isFavorite = isFavorite }
@@ -299,7 +307,8 @@ extension AssistantTools {
             if let place = before.place { putBack(page, in: place) }
         }
         if let view = memory.view { undoView(view) }
-        for page in change.createdPageIDs.prefix(1).compactMap(repository.page(with:)) {
+        // A copy goes with all that's under it; the parts of a page are each one of them.
+        for page in change.createdPageIDs.prefix(memory.action == .split ? .max : 1).compactMap(repository.page(with:)) {
             if memory.action == .folder, !(page.children ?? []).isEmpty || !repository.hasNoContent(page) { continue }
             gone.formUnion(subtree(page).map(\.uuid))
             repository.deletePermanently(page)

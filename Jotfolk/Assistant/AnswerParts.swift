@@ -269,6 +269,14 @@ struct MadeRow: View {
             if edit.changedRows > 0 { return String(localized: "\(edit.changedRows) rows changed") }
             return change.kind.actionTitle
         case .trashedPage: return change.otherPageIDs.isEmpty ? String(localized: "Trash") : String(localized: "\(change.otherPageIDs.count + 1) in the Trash")
+        case .arrangedPages:
+            let count = Int(change.detail) ?? 0
+            return switch change.memory?.action {
+            case .merged: String(localized: "\(count) in one")
+            case .split, .replaced: String(localized: "\(count) pages")
+            case .version: String(localized: "As it was")
+            default: change.kind.actionTitle
+            }
         default: return change.kind.actionTitle
         }
     }
@@ -300,6 +308,10 @@ struct MadeRow: View {
         case .duplicate: String(localized: "Copied “\(title)”")
         case .restore: String(localized: "“\(title)” back from the Trash")
         case .view, .newView: String(localized: "New view of “\(title)”")
+        case .merged: String(localized: "Joined pages in “\(title)”")
+        case .split: String(localized: "“\(title)” in several pages")
+        case .replaced: String(localized: "Changed \(title)")
+        case .version: String(localized: "“\(title)” as it was")
         default: String(localized: "“\(title)” in its place")
         }
     }

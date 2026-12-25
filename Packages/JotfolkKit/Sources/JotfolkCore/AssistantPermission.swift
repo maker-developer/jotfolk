@@ -52,6 +52,8 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
         case webHandOver
         /// Open an address that carries words out (`changes["address"]`).
         case openAddress
+        /// Look at the phone's own calendar, whose events go to the AI.
+        case seeCalendar
     }
 
     /// The tool that waits, so "always allow" covers the same kind of action.
@@ -100,7 +102,7 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
     }
 
     /// True when the person may let this kind of action through for the rest of the conversation.
-    public var canAlwaysAllow: Bool { ![.trashPage, .trashRows, .publishPage, .unpublishPage, .addComment, .deleteAgent, .webAct, .webSignIn, .webLogin, .webCode, .webHandOver, .openAddress].contains(action) }
+    public var canAlwaysAllow: Bool { ![.trashPage, .trashRows, .publishPage, .unpublishPage, .addComment, .deleteAgent, .webAct, .webSignIn, .webLogin, .webCode, .webHandOver, .openAddress, .seeCalendar].contains(action) }
     /// True when one yes can be for all of these in this request.
     public var canCoverAll: Bool { (action == .webAct && kind != nil) || [.trashPage, .trashRows].contains(action) }
 
@@ -159,14 +161,14 @@ public enum AssistantPermission {
 
     public static func effect(ofTool name: String) -> Effect {
         switch name {
-        case "search_notes", "read_page", "list_tasks", "project_tree", "read_file", "check_web", "search_web", "read_link", "list_library", "list_trash", "read_sheet", JotDocument.tool: .read
+        case "search_notes", "read_page", "list_tasks", "project_tree", "read_file", "check_web", "search_web", "read_link", "list_library", "list_trash", "read_sheet", "look_back", JotDocument.tool: .read
         case AssistantQuestion.choiceTool, AssistantQuestion.formTool, StudyQuiz.tool, EditReview.tool, JotPlan.tool: .ask
         case "create_page", "create_task", "create_database", "create_image", "save_link", "make_spreadsheet", "make_document", "make_presentation": .create
         // Not `move_page` nor `place_page`: another folder can be one that others see.
         case "rename_page", "make_folder", "set_look", "set_favorite", "duplicate_page", "restore_page": .arrange
         case "add_rows", "update_rows", "add_property", "set_view", "rename_property": .edit
         case "add_blocks": .add
-        case "place_image", "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file", "write_cells", "add_chart", "set_paper", "edit_slides", "make_board": .edit
+        case "place_image", "edit_block", "insert_blocks", "delete_blocks", "move_blocks", "replace_text", "write_page", "write_file", "write_cells", "add_chart", "set_paper", "edit_slides", "make_board", "merge_pages", "split_page", "replace_everywhere": .edit
         case "trash_page", "delete_rows": .remove
         // `update_task`, `spread_late` and whatever this version doesn't know.
         default: .change

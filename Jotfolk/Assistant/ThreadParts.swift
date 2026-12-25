@@ -117,7 +117,7 @@ struct DayMark: View {
         if calendar.isDateInYesterday(day) { return String(localized: "Yesterday") }
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: day), to: calendar.startOfDay(for: .now)).day ?? 0
         let words = (0..<7).contains(days) ? day.formatted(.written.weekday(.wide)) : day.formatted(.written.weekday(.abbreviated).day().month(.abbreviated))
-        return words.prefix(1).uppercased() + words.dropFirst()
+        return words.capitalizedFirst
     }
 
     /// Those that start a day: the first of each one, but not today's when it's all there is.
@@ -177,9 +177,9 @@ struct FoundLight: ViewModifier {
 
 /// An answer as a page of its own.
 enum AnswerPage {
-    @MainActor
-    static func make(_ text: String, title: String, in context: ModelContext) -> Page? {
-        let blocks: [JSONValue] = AnswerBlock.parse(text).compactMap { block in
+    /// Written words as what goes in a page.
+    static func blocks(_ text: String) -> [JSONValue] {
+        AnswerBlock.parse(text).compactMap { block in
             switch block {
             case .paragraph(let words): return ["type": "paragraph", "text": .string(words)]
             case .heading(let words): return ["type": "heading2", "text": .string(words)]
@@ -194,6 +194,11 @@ enum AnswerPage {
             case .rule: return nil
             }
         }
+    }
+
+    @MainActor
+    static func make(_ text: String, title: String, in context: ModelContext) -> Page? {
+        let blocks = blocks(text)
         guard !blocks.isEmpty else { return nil }
         let repository = PageRepository(context: context)
         let outcome = AssistantTools(repository: repository, edits: EditSession()).run("create_page", ["title": .string(title), "blocks": .array(blocks)])

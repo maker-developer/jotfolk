@@ -361,6 +361,8 @@ public struct AgentStep: Identifiable, Equatable, Sendable {
     public var found: PlaceGroup?
     /// What it found on the web, as the cards the app shows (`show_results`).
     public var shown: JSONValue?
+    /// What it left for the person to take: files, pictures, messages ready to go, events.
+    public var given: [Handout] = []
     public var createdAt: Date?
 
     /// It's for the app to carry out.
@@ -370,16 +372,17 @@ public struct AgentStep: Identifiable, Equatable, Sendable {
         guard let id = row["id"]?.intValue, let kind = row["kind"]?.stringValue.flatMap(Kind.init(rawValue:)) else { return nil }
         // What the app answered by itself isn't something the person said.
         if kind == .answer, let detail = row["detail"]?.stringValue, detail.hasPrefix(AgentApp.mark) {
-            // Only what it found, on the map or on the web, is something to see; and what came to nothing
-            // isn't told as done.
-            guard ["\"places\"", "\"cards\"", "\"error\"", "\"declined\""].contains(where: detail.contains), let said = try? JSONValue(data: Data(detail.dropFirst(AgentApp.mark.count).utf8)) else { return nil }
-            let group = PlaceGroup(response: said), cards = said["cards"], isRefused = said["error"] != nil || said["declined"]?.boolValue == true
-            guard group != nil || cards?["cards"]?.arrayValue?.isEmpty == false || isRefused else { return nil }
+            // Only what it found, on the map or on the web, and what it leaves for them is something to see;
+            // and what came to nothing isn't told as done.
+            guard ["\"places\"", "\"cards\"", "\"given\"", "\"error\"", "\"declined\""].contains(where: detail.contains), let said = try? JSONValue(data: Data(detail.dropFirst(AgentApp.mark.count).utf8)) else { return nil }
+            let group = PlaceGroup(response: said), cards = said["cards"], given = Handout.read(said), isRefused = said["error"] != nil || said["declined"]?.boolValue == true
+            guard group != nil || cards?["cards"]?.arrayValue?.isEmpty == false || !given.isEmpty || isRefused else { return nil }
             self.id = id
             self.kind = isRefused ? .refused : .found
             self.failed = false
             self.found = group
             self.shown = cards
+            self.given = given
             self.createdAt = row["created_at"]?.stringValue.flatMap(SyncDates.date)
             return
         }

@@ -4,6 +4,22 @@ import JotfolkCore
 
 // Versions of a page: taking a snapshot of it, and putting one back.
 
+/// A block that's been deleted comes back as a new one. This remembers which one each became, so what was
+/// done to it before can still be undone once what came later has been.
+@MainActor
+enum BlockHeirs {
+    private static var next: [UUID: UUID] = [:]
+
+    static func now(_ id: UUID) -> UUID {
+        var id = id
+        while let heir = next[id] { id = heir }
+        return id
+    }
+
+    /// - Parameter heir: a block just made: never one that has left its place to another.
+    static func leave(_ id: UUID, to heir: UUID) { next[now(id)] = heir }
+}
+
 extension PageRepository {
     /// The page as it is now.
     public func snapshot(of page: Page, date: Date = .now) -> PageSnapshot {
@@ -43,12 +59,13 @@ extension PageRepository {
                 continue
             }
             let block: Block
-            if let found = existing[item.id] {
+            if let found = existing[item.id] ?? existing[BlockHeirs.now(item.id)], !kept.contains(found.uuid) {
                 block = found
             } else {
                 block = Block(type: type)
                 context.insert(block)
                 block.page = page
+                BlockHeirs.leave(item.id, to: block.uuid)
             }
             kept.insert(block.uuid)
             if index < keys.count { block.sortKey = keys[index] }
@@ -100,7 +117,7 @@ extension PageRepository {
     /// were, those it changed get their words back, those it added go, and those it moved
     /// return to their place. Changes made since to other blocks stay.
     public func revert(_ edit: PageEdit, in page: Page) {
-        let added = Set(edit.added)
+        let added = Set(edit.added).union(edit.added.map(BlockHeirs.now))
         for block in page.orderedBlocks where added.contains(block.uuid) {
             deleteBlock(block)
         }
@@ -108,12 +125,13 @@ extension PageRepository {
         var current = Dictionary(page.orderedBlocks.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
         var previous: Block?
         for id in edit.order {
-            var block = current[id]
+            var block = current[id] ?? current[BlockHeirs.now(id)]
             if let item = before[id] {
                 if block == nil {
                     let type = BlockType(rawValue: item.type) ?? .paragraph
                     if [.image, .pdf, .file, .audio, .meeting].contains(type), let asset = item.asset, self.asset(with: asset) == nil { continue }
                     let made = insertBlock(in: page, after: previous, type: type)
+                    BlockHeirs.leave(id, to: made.uuid)
                     current[id] = made
                     block = made
                 }

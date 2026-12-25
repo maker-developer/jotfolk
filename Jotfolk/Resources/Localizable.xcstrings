@@ -11985,10 +11985,40 @@
     },
     "PDF · %lld pages": {
       "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "PDF · %lld page"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "PDF · %lld pages"
+                }
+              }
+            }
+          }
+        },
         "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PDF · %lld páginas"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "PDF · %lld página"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "PDF · %lld páginas"
+                }
+              }
+            }
           }
         }
       }
@@ -22714,7 +22744,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escribió “%@”"
+            "value": "Escribió «%@»"
           }
         }
       }
@@ -23084,7 +23114,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escribiendo el documento “%@”"
+            "value": "Escribiendo el documento «%@»"
           }
         }
       }
@@ -23094,7 +23124,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ajustando el papel de “%@”"
+            "value": "Ajustando el papel de «%@»"
           }
         }
       }
@@ -23104,7 +23134,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Haciendo la presentación “%@”"
+            "value": "Haciendo la presentación «%@»"
           }
         }
       }
@@ -23114,7 +23144,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cambiando diapositivas de “%@”"
+            "value": "Cambiando diapositivas de «%@»"
           }
         }
       }
@@ -26425,6 +26455,696 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dibujando sus imágenes: %lld de %lld"
+          }
+        }
+      }
+    },
+    "Your Calendar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tu calendario"
+          }
+        }
+      }
+    },
+    "They look at the days you ask about on this device. What's on them goes to the AI.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miran los días por los que preguntas, en este dispositivo. Lo que hay en ellos llega a la IA."
+          }
+        }
+      }
+    },
+    "%lld in one": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld en una"
+          }
+        }
+      }
+    },
+    "As it was": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como estaba"
+          }
+        }
+      }
+    },
+    "Joined pages in “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Páginas unidas en «%@»"
+          }
+        }
+      }
+    },
+    "“%@” in several pages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» en varias páginas"
+          }
+        }
+      }
+    },
+    "Changed %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiado %@"
+          }
+        }
+      }
+    },
+    "“%@” as it was": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» como estaba"
+          }
+        }
+      }
+    },
+    "Change “%@” to “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar «%@» por «%@»"
+          }
+        }
+      }
+    },
+    "Put “%@” back as it was": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejar «%@» como estaba"
+          }
+        }
+      }
+    },
+    "Look at your calendar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirar tu calendario"
+          }
+        }
+      }
+    },
+    "What's in them goes under it, and they go to the Trash. You can undo it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que tienen pasa debajo, y ellas van a la papelera. Puedes deshacerlo."
+          }
+        }
+      }
+    },
+    "Each part becomes a page inside it. You can undo it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada parte pasa a ser una página dentro de ella. Puedes deshacerlo."
+          }
+        }
+      }
+    },
+    "You can undo it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puedes deshacerlo."
+          }
+        }
+      }
+    },
+    "How it is now is kept in its History.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cómo está ahora se guarda en su historial."
+          }
+        }
+      }
+    },
+    "What's on the days you ask about goes to the AI, so your agents can answer you. You can turn it off in Account, under Agents.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que haya en los días por los que preguntes llega a la IA, para que tus agentes puedan responderte. Puedes desactivarlo en Cuenta, en Agentes."
+          }
+        }
+      }
+    },
+    "Join Them": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unirlas"
+          }
+        }
+      }
+    },
+    "Join %lld pages to “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unir %lld páginas a «%@»"
+          }
+        }
+      }
+    },
+    "Join “%@” to “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unir «%@» a «%@»"
+          }
+        }
+      }
+    },
+    "Split “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dividir «%@»"
+          }
+        }
+      }
+    },
+    "It isn't here any more": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya no está aquí"
+          }
+        }
+      }
+    },
+    "Open in Mail": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir en Mail"
+          }
+        }
+      }
+    },
+    "Open in WhatsApp": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir en WhatsApp"
+          }
+        }
+      }
+    },
+    "Open in Messages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir en Mensajes"
+          }
+        }
+      }
+    },
+    "There's no app here to open it with. You can copy it.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquí no hay ninguna app para abrirlo. Puedes copiarlo."
+          }
+        }
+      }
+    },
+    "Shows less": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra menos"
+          }
+        }
+      }
+    },
+    "Shows all of it": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo muestra entero"
+          }
+        }
+      }
+    },
+    "Message": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mensaje"
+          }
+        }
+      }
+    },
+    "Picture": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imagen"
+          }
+        }
+      }
+    },
+    "QR: %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR: %@"
+          }
+        }
+      }
+    },
+    "Working out the numbers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haciendo las cuentas"
+          }
+        }
+      }
+    },
+    "Drawing a chart": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibujando un gráfico"
+          }
+        }
+      }
+    },
+    "Seeing how it was before": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando cómo estaba antes"
+          }
+        }
+      }
+    },
+    "Taking back what it did": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deshaciendo lo que hizo"
+          }
+        }
+      }
+    },
+    "Looking for “%@” in what's been said": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando «%@» en lo hablado"
+          }
+        }
+      }
+    },
+    "Working on a picture": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retocando una imagen"
+          }
+        }
+      }
+    },
+    "Making a QR code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haciendo un código QR"
+          }
+        }
+      }
+    },
+    "Looking at your calendar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mirando tu calendario"
+          }
+        }
+      }
+    },
+    "Putting “%@” in your calendar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poniendo «%@» en tu calendario"
+          }
+        }
+      }
+    },
+    "Writing a message for you to send": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escribiendo un mensaje para que lo envíes"
+          }
+        }
+      }
+    },
+    "Joining pages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uniendo páginas"
+          }
+        }
+      }
+    },
+    "Changing “%@” everywhere": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiando «%@» en todas partes"
+          }
+        }
+      }
+    },
+    "Going over your days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repasando tus días"
+          }
+        }
+      }
+    },
+    "Making a file of “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creando un archivo de «%@»"
+          }
+        }
+      }
+    },
+    "Making a file of a page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creando un archivo de una página"
+          }
+        }
+      }
+    },
+    "Bringing in “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trayendo «%@»"
+          }
+        }
+      }
+    },
+    "Bringing in a file": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trayendo un archivo"
+          }
+        }
+      }
+    },
+    "Putting “%@” back as it was": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejando «%@» como estaba"
+          }
+        }
+      }
+    },
+    "Putting a page back as it was": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejando una página como estaba"
+          }
+        }
+      }
+    },
+    "Splitting “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dividiendo «%@»"
+          }
+        }
+      }
+    },
+    "Splitting a page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dividiendo una página"
+          }
+        }
+      }
+    },
+    "Made a file of a page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creó un archivo de una página"
+          }
+        }
+      }
+    },
+    "Worked out the numbers": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hizo las cuentas"
+          }
+        }
+      }
+    },
+    "Drew a chart": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibujó un gráfico"
+          }
+        }
+      }
+    },
+    "Put a page back as it was": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejó una página como estaba"
+          }
+        }
+      }
+    },
+    "Saw how it was before": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miró cómo estaba antes"
+          }
+        }
+      }
+    },
+    "Took back what it had done": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deshizo lo que había hecho"
+          }
+        }
+      }
+    },
+    "Looked for “%@” in what's been said": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscó «%@» en lo hablado"
+          }
+        }
+      }
+    },
+    "Worked on a picture": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retocó una imagen"
+          }
+        }
+      }
+    },
+    "Made a QR code": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hizo un código QR"
+          }
+        }
+      }
+    },
+    "Looked at your calendar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miró tu calendario"
+          }
+        }
+      }
+    },
+    "Put “%@” in your calendar": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Puso «%@» en tu calendario"
+          }
+        }
+      }
+    },
+    "Left a message ready": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dejó un mensaje listo"
+          }
+        }
+      }
+    },
+    "Joined pages": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unió páginas"
+          }
+        }
+      }
+    },
+    "Split a page": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dividió una página"
+          }
+        }
+      }
+    },
+    "Changed “%@” everywhere": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambió «%@» en todas partes"
+          }
+        }
+      }
+    },
+    "Went over your days": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repasó tus días"
+          }
+        }
+      }
+    },
+    "Brought in “%@”": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trajo «%@»"
+          }
+        }
+      }
+    },
+    "Brought in a file": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trajo un archivo"
           }
         }
       }

@@ -166,6 +166,7 @@ struct SavedMessage: Codable {
     var projectReviews: [ProjectReview]?
     var webSources: [WebSource]?
     var images: [GeneratedImage]?
+    var given: [Handout]?
     var cards: [WebCardGroup]?
     var places: [PlaceGroup]?
     var call: CallNote?
@@ -245,6 +246,7 @@ extension SavedMessage {
         projectReviews = message.projectReviews.isEmpty ? nil : message.projectReviews
         webSources = message.webSources.isEmpty ? nil : message.webSources
         images = message.images.isEmpty ? nil : message.images
+        given = message.given.isEmpty ? nil : message.given
         cards = message.cards.isEmpty ? nil : message.cards
         places = message.places.isEmpty ? nil : message.places
         call = message.call
@@ -286,6 +288,7 @@ extension SavedMessage {
             return helper
         }
         message.images = images ?? []
+        message.given = given ?? []
         return message
     }
 }

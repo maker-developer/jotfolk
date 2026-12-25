@@ -40,6 +40,7 @@ nonisolated struct JotClient: Sendable {
                     if JotScript.isOn {
                         if let last = contents.last, let data = try? last.data() { print("SCRIPT \(String(decoding: data, as: UTF8.self).prefix(900))") }
                         try await Task.sleep(for: .milliseconds(900))
+                        await MainActor.run { JotScript.told = contents.compactMap { try? $0.data() }.map { String(decoding: $0, as: UTF8.self) }.joined() }
                         // The brief of an old thread isn't one of the script's turns.
                         for part in system.contains("a helper of Jot") ? await JotScript.named(JotScript.helper(contents), of: system) : tools.arrayValue?.isEmpty == true ? [["text": "Hablaron de un curso de fotografía."]] : await JotScript.named(JotScript.next()) {
                             // Words come a few at a time, as they do.

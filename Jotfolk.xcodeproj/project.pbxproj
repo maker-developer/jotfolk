@@ -198,7 +198,7 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Jotfolk;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Jotfolk shows the events of your calendar next to your tasks. It only reads them, and they never leave your device.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Jotfolk shows the events of your calendar next to your tasks. If you ask them, your agents read those days or add an event; otherwise nothing leaves your device.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Jotfolk uses the camera to add photos of the board, slides or documents to your pages.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Jotfolk asks for your face before it uses or shows a password you keep in it.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Jotfolk";
@@ -281,7 +281,7 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Jotfolk;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Jotfolk shows the events of your calendar next to your tasks. It only reads them, and they never leave your device.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Jotfolk shows the events of your calendar next to your tasks. If you ask them, your agents read those days or add an event; otherwise nothing leaves your device.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Jotfolk uses the camera to add photos of the board, slides or documents to your pages.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Jotfolk asks for your face before it uses or shows a password you keep in it.";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Jotfolk";
