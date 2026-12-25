@@ -918,9 +918,7 @@ struct PageView: View {
 
     @ViewBuilder
     private var pageMenu: some View {
-        // When it was edited; what's reached for most, side by side; then writing, the page itself,
-        // and where it goes.
-        Section("Edited \(Text(page.updatedAt, format: .relative(presentation: .named)))") {
+        // What's reached for most, side by side; then writing, the page itself, and where it goes.
         ControlGroup {
             Button { isSharing = true } label: { Label("Share", glyph: .users) }
             Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
@@ -930,7 +928,6 @@ struct PageView: View {
                 }
                 .accessibilityLabel(Text(page.isFavorite ? "Remove from Favorites" : "Add to Favorites"))
             }
-        }
         }
         Section {
             if canEdit {
@@ -963,8 +960,15 @@ struct PageView: View {
             if canEdit, page.kind == .document, isBlank {
                 Button { isShowingTemplates = true } label: { Label("Use a Template…", glyph: .layout) }
             }
+            // When it was edited goes with its history: the system drops a title over buttons in a row.
+            let edited = Text("Edited \(page.updatedAt, format: .relative(presentation: .named))")
             if canEdit {
-                Button { isShowingHistory = true } label: { Label("History", glyph: .clock) }
+                Button { isShowingHistory = true } label: {
+                    Label("History", glyph: .clock)
+                    edited
+                }
+            } else {
+                edited
             }
         }
         Section {
