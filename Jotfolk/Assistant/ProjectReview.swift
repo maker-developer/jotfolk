@@ -44,7 +44,8 @@ struct ProjectReviewCard: View {
         // Always a view, even before the changes are counted: an empty group would never
         // appear, and its task would never count them.
         VStack(alignment: .leading, spacing: 0) {
-            if let changes, !changes.isEmpty || review.state != .pending {
+            // A project in the trash, or gone, has nothing to look over.
+            if let changes, !changes.isEmpty || review.state != .pending, repository.page(with: review.root)?.isTrashed == false {
                 row(changes)
                     .transition(AnyTransition.opacity.combined(with: .scale(scale: 0.97, anchor: .top)).combined(with: .offset(y: 6)).jfMotion())
             }

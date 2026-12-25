@@ -415,8 +415,10 @@ private struct SidebarInkIcon<Icon: View>: View {
 
 /// The sidebar's search field, with the Glyphfolk magnifier (the system's search field
 /// brings its own icons).
-private struct SidebarSearchField: View {
+struct SidebarSearchField: View {
     @Binding var text: String
+    /// On paper, where a well wouldn't be seen, it's a slip of white.
+    var isOnPaper = false
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -430,10 +432,16 @@ private struct SidebarSearchField: View {
                 #if os(iOS)
                 .autocorrectionDisabled()
                 #endif
+            if !text.isEmpty {
+                Button { text = "" } label: { GlyphIcon(.close, size: 14).foregroundStyle(Theme.graphite).frame(width: 28, height: 36).contentShape(.rect) }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(Text("Clear"))
+            }
         }
-        .padding(.horizontal, Theme.Space.m)
-        .frame(height: 36)
-        .jfWell(radius: Theme.Radius.control)
+        .padding(.leading, Theme.Space.m)
+        .padding(.trailing, text.isEmpty ? Theme.Space.m : Theme.Space.xs)
+        .frame(height: isOnPaper ? 40 : 36)
+        .background { if isOnPaper { Capsule().fill(Theme.page) } else { Color.clear.jfWell(radius: Theme.Radius.control) } }
         #if os(macOS)
         .onExitCommand { text = "" }
         #endif

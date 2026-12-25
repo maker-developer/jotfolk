@@ -26248,6 +26248,106 @@
           }
         }
       }
+    },
+    "What do I take care of?": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿De qué me encargo?"
+          }
+        }
+      }
+    },
+    "Tell me once, and I'll go on by myself.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dímelo una vez y sigo por mi cuenta."
+          }
+        }
+      }
+    },
+    "Every morning, tell me what I have today": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada mañana, dime qué tengo hoy"
+          }
+        }
+      }
+    },
+    "Every morning at 8, tell me what I have that day and what's overdue.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada mañana a las 8, dime qué tengo ese día y qué va atrasado."
+          }
+        }
+      }
+    },
+    "Follow a subject and tell me what's new": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sigue un tema y cuéntame lo nuevo"
+          }
+        }
+      }
+    },
+    "Follow this subject and tell me what's new every morning: ": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sigue este tema y cuéntame lo nuevo cada mañana: "
+          }
+        }
+      }
+    },
+    "Look after a project": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuida un proyecto"
+          }
+        }
+      }
+    },
+    "Look after this project, tell me what's missing and move it forward: ": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuida este proyecto, dime qué le falta y hazlo avanzar: "
+          }
+        }
+      }
+    },
+    "Tidy my pages every week": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordena mis páginas cada semana"
+          }
+        }
+      }
+    },
+    "Every Sunday at 6 PM, look over my new pages, put each one where it goes and tell me what you moved.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cada domingo a las 6 de la tarde, mira mis páginas nuevas, pon cada una en su sitio y dime qué moviste."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

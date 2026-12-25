@@ -51,6 +51,8 @@ final class AgentsStore {
     private(set) var beats: [UUID: Int] = [:]
     /// Whether the server gives what came later: asked for until it says no.
     @ObservationIgnored private var givesQuiet = true
+    /// Everybody's last run has been read once.
+    @ObservationIgnored private var hasRuns = false
     @ObservationIgnored private var givesPlaces = true
 
     /// Sample agents, for screenshots without an account.
@@ -94,11 +96,18 @@ final class AgentsStore {
             self.agents = agents
             isLoaded = true
             Task { await readJotVoice() }
-            // Who they are doesn't wait for how their work goes.
-            if let runs = try? await readRuns({ AgentsAPI.runs($0, accessToken: $1, limit: 100, withQuiet: $2) }) {
+            // Who they are doesn't wait for how their work goes. Many the first time, so that everybody's
+            // last is among them; then only the newest, over what's known.
+            let limit = hasRuns ? 25 : 100
+            if let runs = try? await readRuns({ AgentsAPI.runs($0, accessToken: $1, limit: limit, withQuiet: $2) }) {
                 var latest: [UUID: AgentRun] = [:]
                 for run in runs where !run.quiet && latest[run.agent] == nil { latest[run.agent] = run }
+                for agent in agents where latest[agent.id] == nil {
+                    if let known = self.latest[agent.id], !Crew.shared.isForgotten(agent.id, known.createdAt) { latest[agent.id] = known }
+                }
                 self.latest = latest
+                hasRuns = true
+                ThreadsRead.shared.begin(latest.values.filter(\.status.isOver).map { ($0.agent, $0.id.uuidString) })
                 resume()
                 await AgentNotices.tell(about: runs, agents: agents)
             }
@@ -545,6 +554,7 @@ final class AgentsStore {
     /// Signed out: nothing of this account's agents stays for the next one.
     func forget() {
         for agent in agents { quit(agent.id) }
+        hasRuns = false
         agents = []
         latest = [:]
         asked = [:]
@@ -647,11 +657,49 @@ final class AgentsStore {
         await refreshRun(run)
     }
 
-    func runs(of agent: Agent) async throws -> [AgentRun] {
-        if Self.isSample { return (latest[agent.id].map { [$0] } ?? []) + Self.sampleConversation(agent) }
+    /// The newest first, and whether there are older ones.
+    func runs(of agent: Agent, limit: Int = 30) async throws -> (runs: [AgentRun], hasOlder: Bool) {
+        if Self.isSample {
+            let all = (latest[agent.id].map { [$0] } ?? []) + Self.sampleConversation(agent)
+            return (Array(all.prefix(limit)), all.count > limit)
+        }
         // A run that found nothing new isn't a message in the chat.
         let id = agent.id
-        return try await readRuns { AgentsAPI.runs($0, accessToken: $1, agent: id, withQuiet: $2) }.filter { !$0.quiet }
+        let read = try await readRuns { AgentsAPI.runs($0, accessToken: $1, agent: id, limit: limit, withQuiet: $2) }
+        return (read.filter { !$0.quiet }, read.count >= limit)
+    }
+
+    /// The one that's going, as it is now, without asking again for what's followed from here; nothing when
+    /// it isn't the agent's last any more.
+    func now(_ run: AgentRun) async -> AgentRun? {
+        if let newest = latest[run.agent], newest.id != run.id, (newest.createdAt ?? .now) > (run.createdAt ?? .distantPast) { return nil }
+        if leading[run.id] != nil, let known = latest[run.agent], known.id == run.id { return known }
+        return await refreshRun(run.id)
+    }
+
+    /// Whether an agent's last run is another, or stands otherwise: asked without reading its thread again.
+    func hasNews(of agent: UUID, since last: AgentRun?) async -> Bool {
+        if Self.isSample { return false }
+        guard let newest = try? await readRuns({ AgentsAPI.runs($0, accessToken: $1, agent: agent, limit: 1, withQuiet: $2) }).first else { return false }
+        return !newest.quiet && (newest.id != last?.id || newest.status != last?.status)
+    }
+
+    /// What's been said with any of them where some words are.
+    func search(_ words: String) async -> [SaidResult] {
+        guard let key = SaidMatch.key(words) else { return [] }
+        if Self.isSample { return SaidSearch.agents(words, runs: agents.flatMap { [latest[$0.id]].compactMap { $0 } + Self.sampleConversation($0) }, calls: []) }
+        async let said = readRuns { config, token, _ in AgentsAPI.search(config, accessToken: token, word: key) }
+        async let spoken = AgentsAPI.calls(from: Self.wire { AgentsAPI.recentCalls($0, accessToken: $1) })
+        let known = Set(agents.map(\.id))
+        let runs = ((try? await said) ?? []).filter { known.contains($0.agent) }
+        let calls = ((try? await spoken) ?? []).filter { known.contains($0.agent) && !Crew.shared.isForgotten($0.agent, $0.createdAt) }
+        return SaidSearch.agents(words, runs: runs, calls: calls)
+    }
+
+    /// It said something while they were elsewhere.
+    func isUnread(_ agent: UUID) -> Bool {
+        guard let run = latest[agent], run.status.isOver, run.status != .stopped else { return false }
+        return ThreadsRead.shared.isUnread(agent, run.id.uuidString)
     }
 
     /// A run as it is now, kept as its agent's latest when it is.
@@ -776,11 +824,15 @@ final class AgentsStore {
     }
 
     /// Earlier turns for the sample agent, newest first like the server's.
+    private static let conversation = makeConversation()
     private static func sampleConversation(_ agent: Agent) -> [AgentRun] {
-        guard agent.name == "Escritor del libro" else { return [] }
+        agent.name == "Escritor del libro" ? conversation.map { var run = $0; run.agent = agent.id; return run } : []
+    }
+
+    private static func makeConversation() -> [AgentRun] {
         func run(_ trigger: String, _ request: String, _ summary: String, ago: Double) -> AgentRun? {
             let row: JSONValue = [
-                "id": .string(UUID().uuidString), "agent_id": .string(agent.id.uuidString), "trigger": .string(trigger),
+                "id": .string(UUID().uuidString), "agent_id": .string(UUID().uuidString), "trigger": .string(trigger),
                 "request": .string(request), "status": "done", "steps": 7, "input_tokens": 40000, "output_tokens": 4000,
                 "summary": .string(summary), "created_at": .string(SyncDates.string(.now.addingTimeInterval(-ago))),
                 "finished_at": .string(SyncDates.string(.now.addingTimeInterval(-ago + 140))),

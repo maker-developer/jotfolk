@@ -464,6 +464,20 @@ public enum AgentsAPI {
         return select(config, accessToken: accessToken, "agent_runs", query)
     }
 
+    /// Runs where a word was said by either, the newest first. The server minds accents and this doesn't, so what
+    /// may carry one is left open: what comes has to be looked at again.
+    public static func search(_ config: CloudConfig, accessToken: String, word: String, limit: Int = 100) -> URLRequest {
+        let open = word.lowercased().map { "aeiou".contains($0) || !$0.isASCII ? "_" : String($0) }.joined()
+        let pattern = "*\(open)*".addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "*_"))) ?? ""
+        return select(config, accessToken: accessToken, "agent_runs",
+                      "select=\(runColumns(false))&or=(request.ilike.\(pattern),summary.ilike.\(pattern))&order=created_at.desc&limit=\(limit)")
+    }
+
+    /// The last calls with any of them.
+    public static func recentCalls(_ config: CloudConfig, accessToken: String, limit: Int = 60) -> URLRequest {
+        select(config, accessToken: accessToken, "agent_calls", "select=id,agent_id,seconds,lines,created_at&order=created_at.desc&limit=\(limit)")
+    }
+
     /// What its runs have read and written since a day, without anything they said.
     public static func spent(_ config: CloudConfig, accessToken: String, agent: UUID, since: Date) -> URLRequest {
         select(config, accessToken: accessToken, "agent_runs",

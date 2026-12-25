@@ -49,6 +49,9 @@ struct AssistantDrawer: View {
     @State private var isMaking = false
     @State private var deleting: UUID?
     @State private var failure: String?
+    /// Words said with any of them, to go back to.
+    @State private var words = ""
+    private var sought: String { words.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     static var rowHeight: CGFloat { 64 }
 
@@ -64,7 +67,9 @@ struct AssistantDrawer: View {
             }
         }
         .task { await store.refresh() }
-        .onChange(of: appModel.isAssistantDrawerOpen) { _, isOpen in if isOpen { Task { await store.refresh() } } }
+        .onChange(of: appModel.isAssistantDrawerOpen) { _, isOpen in
+            if isOpen { Task { await store.refresh() } } else { Task { try? await Task.sleep(for: .milliseconds(350)); words = "" } }
+        }
         .sheet(isPresented: $isMaking) {
             AgentSheet(.new) { open($0) }
         }
@@ -80,35 +85,53 @@ struct AssistantDrawer: View {
     private var list: some View {
         ScrollView {
             VStack(spacing: 2) {
-                if Crew.shared.hasJot {
-                    row(look: Crew.shared.jotLook, name: Crew.shared.jotName, line: jotLine, mood: appModel.assistant.mood, isOpen: appModel.openAgentID == nil, order: 0) { open(nil) }
-                        .contextMenu { Button(role: .destructive) { deleting = AgentStage.jot } label: { Label("Delete", glyph: .trash) } }
-                        .transition(.opacity)
-                }
-                ForEach(Array(store.agents.enumerated()), id: \.element.id) { place, agent in
-                    let run = store.latest[agent.id]
-                    row(look: agent.look, name: agent.name, line: line(agent, run), mood: agent.mood(run), isOpen: appModel.openAgentID == agent.id, isWaiting: run?.status == .waiting, order: place + 1) { open(agent.id) }
-                        .contextMenu { Button(role: .destructive) { deleting = agent.id } label: { Label("Delete", glyph: .trash) } }
-                }
+                SidebarSearchField(text: $words, isOnPaper: true).padding(.horizontal, Theme.Space.s).padding(.bottom, Theme.Space.s)
+                if !sought.isEmpty { SaidResults(words: sought, onOpen: open) } else { everyone }
             }
             .padding(.horizontal, Theme.Space.s)
             .padding(.top, Theme.Space.s)
             .padding(.bottom, Theme.Space.xxl)
             .animation(Theme.Motion.standard, value: store.agents.map(\.id))
             .animation(Theme.Motion.standard, value: Crew.shared.hasJot)
+            .animation(Theme.Motion.quick, value: sought.isEmpty)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.immediately)
         .background(Theme.paper)
-        .safeAreaBar(edge: .bottom, spacing: 0) { newButton }
+        .safeAreaBar(edge: .bottom, spacing: 0) { if sought.isEmpty { newButton.transition(.opacity) } }
+        #if DEBUG
+        .onAppear {
+            // Screenshots: `-drawer -said <text>`.
+            let arguments = ProcessInfo.processInfo.arguments
+            if let at = arguments.firstIndex(of: "-said"), at + 1 < arguments.count { words = arguments[at + 1] }
+        }
+        #endif
     }
 
-    private func row(look: CursorLook, name: String, line: String, mood: CursorMood, isOpen: Bool, isWaiting: Bool = false, order: Int, action: @escaping () -> Void) -> some View {
+    @ViewBuilder
+    private var everyone: some View {
+                if Crew.shared.hasJot {
+                    row(look: Crew.shared.jotLook, name: Crew.shared.jotName, line: jotLine, mood: appModel.assistant.mood, isOpen: appModel.openAgentID == nil, isWaiting: appModel.assistant.openRequest != nil,
+                        isUnread: ThreadsRead.shared.isUnread(AgentStage.jot, appModel.assistant.lastWord), order: 0) { open(nil) }
+                        .contextMenu { Button(role: .destructive) { deleting = AgentStage.jot } label: { Label("Delete", glyph: .trash) } }
+                        .transition(.opacity)
+                }
+                ForEach(Array(store.agents.enumerated()), id: \.element.id) { place, agent in
+                    let run = store.latest[agent.id]
+                    row(look: agent.look, name: agent.name, line: line(agent, run), mood: agent.mood(run), isOpen: appModel.openAgentID == agent.id, isWaiting: run.map(store.asksPerson) ?? false, isUnread: store.isUnread(agent.id), order: place + 1) { open(agent.id) }
+                        .contextMenu { Button(role: .destructive) { deleting = agent.id } label: { Label("Delete", glyph: .trash) } }
+                }
+    }
+
+    private func row(look: CursorLook, name: String, line: String, mood: CursorMood, isOpen: Bool, isWaiting: Bool = false, isUnread: Bool = false, order: Int, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 13) {
                 AgentFace(look, mood: mood, size: 42)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: name).font(.jfBody.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(1)
-                    Text(verbatim: line).font(.jfSecondary).foregroundStyle(Theme.graphite).lineLimit(1).contentTransition(.opacity)
+                    Text(verbatim: name).font(.jfBody.weight(isUnread ? .semibold : .medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                    // What they haven't read is in ink: nothing else marks it.
+                    Text(verbatim: line).font(.jfSecondary).foregroundStyle(isUnread || isWaiting ? Theme.ink : Theme.graphite).lineLimit(1).contentTransition(.opacity)
+                        .animation(Theme.Motion.quick, value: line)
                 }
                 Spacer(minLength: 0)
                 if isWaiting { Circle().fill(Theme.accent).frame(width: 8, height: 8).accessibilityLabel(Text("Waiting for your answer")) }
@@ -155,9 +178,17 @@ struct AssistantDrawer: View {
     }
 
     private func line(_ agent: Agent, _ run: AgentRun?) -> String {
+        // As it happens, while it's followed from here.
+        if let doing = store.doing[agent.id], store.isBusy(agent.id) { return doing }
         if agent.isNew && run == nil { return String(localized: "Tell it what to do") }
         if let run, !(run.status == .done && agent.schedule != nil) { return AgentText.status(run) }
         return AgentText.schedule(agent.schedule)
+    }
+
+    /// The thread it was said in, there.
+    private func open(_ result: SaidResult) {
+        open(result.agent == AgentStage.jot ? nil : result.agent)
+        appModel.threadSpot = result.spot
     }
 
     private func open(_ id: UUID?) {
@@ -197,5 +228,51 @@ extension CursorColor {
         case .night: "Night"
         case .pearl: "Pearl"
         }
+    }
+}
+
+/// A swipe across the name goes to the agent beside, in the order of their list.
+struct AgentSwipe: ViewModifier {
+    @Environment(AppModel.self) private var appModel
+    @State private var pull: CGFloat = 0
+
+    private var everyone: [UUID?] { (Crew.shared.hasJot ? [nil] : []) + AgentsStore.shared.agents.map(\.id) }
+
+    /// The one on a side of the thread that's open.
+    private func beside(_ side: CGFloat) -> UUID?? {
+        let everyone = everyone
+        guard let at = everyone.firstIndex(of: appModel.openAgentID) else { return nil }
+        let next = at + (side > 0 ? 1 : -1)
+        return everyone.indices.contains(next) ? .some(everyone[next]) : nil
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: pull)
+            .highPriorityGesture(DragGesture(minimumDistance: 12)
+                .onChanged { value in
+                    let side: CGFloat = value.translation.width < 0 ? 1 : -1
+                    // Told before it changes, for the thread that goes to know where to.
+                    if appModel.threadSide != side { appModel.threadSide = side }
+                    // With nobody there it gives a little, and that's all.
+                    pull = value.translation.width * (beside(side) == nil ? 0.12 : 0.35)
+                }
+                .onEnded { value in
+                    let side: CGFloat = value.translation.width < 0 ? 1 : -1
+                    withAnimation(Theme.Motion.lively) { pull = 0 }
+                    if abs(value.predictedEndTranslation.width) > 70, let next = beside(side) { appModel.openAgentID = next }
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(500))
+                        appModel.threadSide = 0
+                    }
+                })
+    }
+}
+
+extension AnyTransition {
+    /// From one thread to another: beside each other when they went with a swipe on the name.
+    static func thread(from side: CGFloat) -> AnyTransition {
+        guard side != 0 else { return .opacity }
+        return .asymmetric(insertion: .move(edge: side > 0 ? .trailing : .leading), removal: .move(edge: side > 0 ? .leading : .trailing)).combined(with: .opacity).jfMotion()
     }
 }

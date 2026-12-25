@@ -53,7 +53,9 @@ struct AssistantPanel: View {
     /// button grows out of the field's glass.
     @Namespace private var composerSpace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var scrollPosition = ScrollPosition()
+    @State private var scrollPosition = ScrollPosition(idType: UUID.self)
+    /// What they came back to, in light for a moment.
+    @State private var lit: UUID?
     /// True while the conversation keeps its newest words in view. Scrolling up to read
     /// stops it; scrolling back down, sending or the jump button starts it again.
     @State private var isFollowing = true
@@ -76,7 +78,6 @@ struct AssistantPanel: View {
     private func turn(_ message: AssistantModel.Message) -> some View {
         let isLast = message.id == assistant.messages.last?.id
         let canAnswerAgain = isLast && message.role == .jot && !message.isError && assistant.openRequest == nil && assistant.revisableQuestionID != nil
-        let arrival = message.role == .person ? Self.personTransition : Self.jotTransition
         return MessageView(
             message: message,
             canRetry: isLast && assistant.canRetry,
@@ -99,8 +100,6 @@ struct AssistantPanel: View {
         // Only the answer that changed is drawn again while Jot writes, not every
         // message above it: that kept long conversations from scrolling smoothly.
         .equatable()
-        .id(message.id)
-        .transition(arrival.jfMotion())
     }
 
     /// What's been said, or how to start.
@@ -111,7 +110,7 @@ struct AssistantPanel: View {
                 if assistant.messages.isEmpty {
                     // Who it is, and what it could start with: nothing else.
                     VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                        JotGreeting()
+                        ThreadGreeting(look: Crew.shared.jotLook, line: String(localized: "Ask for it, and watch me do it in its place."))
                             .jfArrival(0)
                         suggestions
                     }
@@ -128,13 +127,18 @@ struct AssistantPanel: View {
                     }
                 } else {
                     ForEach(ThreadRow.rows(assistant.messages)) { row in
-                        if let call = row.messages[0].call {
-                            CallRow(note: call).id(row.messages[0].id).transition(.opacity)
-                        } else if row.messages.count > 1 {
-                            SettledRow(messages: row.messages).transition(.opacity)
-                        } else {
-                            turn(row.messages[0])
+                        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                            if let day = row.day { DayMark(day: day) }
+                            if let call = row.messages[0].call {
+                                CallRow(note: call, name: Crew.shared.jotName, look: Crew.shared.jotLook)
+                            } else if row.messages.count > 1 {
+                                SettledRow(messages: row.messages)
+                            } else {
+                                turn(row.messages[0])
+                            }
                         }
+                        .modifier(FoundLight(isOn: lit == row.id))
+                        .transition(row.isSaid ? (row.messages[0].role == .person ? Self.personTransition : Self.jotTransition).jfMotion() : .opacity)
                     }
                     ForEach(assistant.queued) { queued in
                         let isNext = queued.id == assistant.queued.first?.id
@@ -147,6 +151,7 @@ struct AssistantPanel: View {
                     }
                 }
             }
+            .scrollTargetLayout()
             .padding(.horizontal, Theme.Space.l)
             .padding(.top, Theme.Space.s)
             .padding(.bottom, Theme.Space.l)
@@ -203,6 +208,7 @@ struct AssistantPanel: View {
                             .modifier(CallBubble())
                     }
                     .buttonStyle(.plain)
+                    .modifier(AgentSwipe())
                     .accessibilityElement(children: .combine)
                     .accessibilityHint(Text("Details"))
                 }
@@ -337,6 +343,24 @@ struct AssistantPanel: View {
                 isShowingDetails = true
             }
         }
+        // Back to something that was said.
+        .onChange(of: appModel.threadSpot, initial: true) { _, spot in
+            guard let spot, spot.agent == AgentStage.jot, let row = ThreadRow.rows(assistant.messages).first(where: { $0.messages.contains { $0.id == spot.id } }) else { return }
+            appModel.threadSpot = nil
+            Task {
+                // Once it's there, whatever it was opened from has gone.
+                try? await Task.sleep(for: .milliseconds(120))
+                isFollowing = false
+                scrollPosition.scrollTo(id: row.id, anchor: .center)
+                try? await Task.sleep(for: .milliseconds(260))
+                lit = row.id
+                try? await Task.sleep(for: .seconds(1.4))
+                lit = nil
+            }
+        }
+        .onChange(of: [assistant.lastWord ?? "", "\(appModel.stage.showsThread(of: AgentStage.jot))"], initial: true) {
+            if appModel.stage.showsThread(of: AgentStage.jot), let last = assistant.lastWord { ThreadsRead.shared.saw(AgentStage.jot, last) }
+        }
         // Presented from the panel itself, not from inside the bar, so they always open.
         // Pages brought in the hand: one is what it reads; several are named.
         .onChange(of: appModel.handedPages, initial: true) { _, pages in
@@ -464,6 +488,7 @@ struct AssistantPanel: View {
                 nameCapsule.modifier(CallBubble())
             }
             .buttonStyle(.pressable)
+            .modifier(AgentSwipe())
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text("Details"))
             Spacer(minLength: 0)
@@ -579,16 +604,7 @@ struct AssistantPanel: View {
         .padding(.top, Theme.Space.s)
         .padding(.bottom, style == .screen ? Theme.Space.s : Theme.Space.m)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { appModel.stage.threadFloor = $0 }
-        // The words end above the field: nothing half shows behind it, nor behind the tabs.
-        .background {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom).frame(height: 30)
-                Theme.page
-            }
-            .padding(.top, -16)
-            .ignoresSafeArea(edges: .bottom)
-            .allowsHitTesting(false)
-        }
+        .modifier(FieldGround())
     }
 
     private var glassBar: some View {
@@ -1062,31 +1078,8 @@ struct AssistantPanel: View {
 
     /// The answer as a new page, its headings, lists, tables and code as blocks, then opens it.
     private func saveAsPage(_ message: AssistantModel.Message) {
-        let text = FollowUps.without(message.text)
-        var blocks: [JSONValue] = []
-        for block in AnswerBlock.parse(text) {
-            switch block {
-            case .paragraph(let words): blocks.append(["type": "paragraph", "text": .string(words)])
-            case .heading(let words): blocks.append(["type": "heading2", "text": .string(words)])
-            case .bullet(let words, _): blocks.append(["type": "bulleted", "text": .string(words)])
-            case .numbered(_, let words): blocks.append(["type": "numbered", "text": .string(words)])
-            case .quote(let words): blocks.append(["type": "quote", "text": .string(words)])
-            case .table(let table): blocks.append(["type": "table", "text": .string(table.markdown)])
-            case .code(let code, let language):
-                var item: [String: JSONValue] = ["type": "code", "text": .string(code)]
-                if let language { item["language"] = .string(language) }
-                blocks.append(.object(item))
-            case .rule: break
-            }
-        }
-        guard !blocks.isEmpty else { return }
         let title = assistant.messages.last { $0.role == .person }.map { String(OneLine.of($0.text).prefix(60)) } ?? String(localized: "From \(Crew.shared.jotName)")
-        let tools = AssistantTools(repository: PageRepository(context: modelContext), edits: EditSession())
-        let outcome = tools.run("create_page", ["title": .string(title), "blocks": .array(blocks)])
-        try? modelContext.save()
-        guard let id = outcome.response["created_page_id"]?.stringValue.flatMap(UUID.init(uuidString:)) else { return }
-        Sounds.play(.create)
-        open(id)
+        if let page = AnswerPage.make(FollowUps.without(message.text), title: title, in: modelContext) { open(page.uuid) }
     }
 
     private func open(_ pageID: UUID) {
@@ -1110,13 +1103,25 @@ struct AssistantPanel: View {
 private struct ThreadRow: Identifiable {
     let id: UUID
     var messages: [AssistantModel.Message]
+    /// The day it was, when it's the first thing said on it.
+    var day: Date?
+    var isSaid: Bool { messages.count == 1 && messages[0].call == nil }
 
     static func rows(_ messages: [AssistantModel.Message]) -> [ThreadRow] {
         var rows: [ThreadRow] = []
-        for message in messages {
-            if isSettled(message), let last = rows.last?.messages.last, isSettled(last) { rows[rows.count - 1].messages.append(message) } else { rows.append(ThreadRow(id: message.id, messages: [message])) }
+        for (message, day) in zip(messages, DayMark.days(dates(of: messages))) {
+            if day == nil, isSettled(message), let last = rows.last?.messages.last, isSettled(last) { rows[rows.count - 1].messages.append(message) } else { rows.append(ThreadRow(id: message.id, messages: [message], day: day)) }
         }
         return rows
+    }
+
+    /// When each was said. What the person says has no date of its own: it's the one of what was answered.
+    private static func dates(of messages: [AssistantModel.Message]) -> [Date?] {
+        var next: Date?
+        return messages.reversed().map { message in
+            next = message.startedAt ?? message.finishedAt ?? next
+            return next
+        }.reversed()
     }
 
     private static func isSettled(_ message: AssistantModel.Message) -> Bool {
@@ -2379,58 +2384,6 @@ private struct SourceLinks: View {
     }
 }
 
-// MARK: - Samples
-
-/// Things to ask, a line each: its symbol and its words, on nothing. What they're about (a page,
-/// a document) is said over them; the general ones need no heading.
-private struct SuggestionRows: View {
-    struct Row: Hashable {
-        let title: String
-        let symbol: String
-        let prompt: String
-    }
-
-    var heading: String?
-    let rows: [Row]
-    let onSend: (String) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let heading {
-                Text(verbatim: heading)
-                    .font(.jfSecondary)
-                    .foregroundStyle(Theme.graphite)
-                    .lineLimit(1)
-                    .padding(.bottom, Theme.Space.xs)
-                    .contentTransition(.opacity)
-            }
-            ForEach(Array(rows.enumerated()), id: \.element) { index, row in
-                Button { onSend(row.prompt) } label: {
-                    HStack(spacing: Theme.Space.m) {
-                        ChatSymbol(row.symbol, size: 20, weight: .regular)
-                            .foregroundStyle(Theme.graphite)
-                            .frame(width: 24)
-                        Text(row.title)
-                            .font(.jfBody)
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                        Spacer(minLength: Theme.Space.s)
-                    }
-                    .padding(.vertical, Theme.Space.s + 2)
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.pressableRow)
-                .accessibilityHint(Text(row.prompt))
-                // One after another, under the greeting.
-                .jfArrival(index + 1)
-                .transition(.opacity)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 /// The side panel keeps its own header on top; full screen the system's bar does that, and
 /// no empty bar is added under it (an empty one drew a hard line across the top).
 struct PanelHeaderBar<Header: View>: ViewModifier {
@@ -2443,18 +2396,6 @@ struct PanelHeaderBar<Header: View>: ViewModifier {
         } else {
             content
         }
-    }
-}
-
-private struct JotGreeting: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.s) {
-            AgentFace(Crew.shared.jotLook, size: 76).padding(.leading, -6).padding(.bottom, Theme.Space.xs)
-            Text("What shall we do?").font(.jfPageTitle).foregroundStyle(Theme.ink)
-            Text("Ask for it, and watch me do it in its place.").font(.jfBody).foregroundStyle(Theme.graphite)
-        }
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: ChatInk.readingWidth, alignment: .leading)
     }
 }
 

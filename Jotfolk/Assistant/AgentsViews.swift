@@ -37,6 +37,12 @@ struct AgentDetailView: View {
     /// Within a couple of lines of the end.
     @State private var isNearEnd = true
     @State private var isPersonScrolling = false
+    /// How far back it's been read, whether there's more, and whether more is on its way.
+    @State private var reach = 30
+    @State private var hasOlder = false
+    @State private var isReachingBack = false
+    /// What they came back to, in light for a moment.
+    @State private var lit: UUID?
     @State private var draft = ""
     @State private var undoing: AgentRun?
     @State private var failure: String?
@@ -150,6 +156,9 @@ struct AgentDetailView: View {
         #endif
         // What iOS had told about it has been seen.
         .onAppear { AgentNotices.clear(id) }
+        .onChange(of: [latest?.id.uuidString ?? "", latest?.status.rawValue ?? "", "\(appModel.stage.showsThread(of: id))"], initial: true) {
+            if appModel.stage.showsThread(of: id), let latest, latest.status.isOver { ThreadsRead.shared.saw(id, latest.id.uuidString) }
+        }
         // Words left for its field from elsewhere.
         .onChange(of: appModel.composerFocusRequest) {
             guard let words = appModel.composerDraft else { return }
@@ -193,13 +202,14 @@ struct AgentDetailView: View {
     private func nameButton(_ agent: Agent) -> some View {
         Button { isShowingDetails = true } label: { nameCapsule(agent).modifier(CallBubble(id: agent.id)) }
             .buttonStyle(.plain)
+            .modifier(AgentSwipe())
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text("Details"))
     }
 
     private func nameCapsule(_ agent: Agent) -> some View {
-        HStack(spacing: 7) {
-            AgentCursor(agent.look, size: 24, hasShadow: false)
+        HStack(spacing: 8) {
+            AgentFace(agent.look, mood: agent.mood(latest), size: 26)
             let name = Text(verbatim: agent.name)
                 .font(.jfSecondary.weight(.semibold))
                 .foregroundStyle(Theme.ink)
@@ -247,6 +257,12 @@ struct AgentDetailView: View {
         return (runs.map(Entry.run) + calls.filter { runs.count < 30 || ($0.createdAt ?? .now) > first }.map(Entry.call)).sorted { $0.date < $1.date }
     }
 
+    /// Each with its day, when it's the first thing on it.
+    private var rows: [(entry: Entry, day: Date?)] {
+        let entries = entries
+        return Array(zip(entries, DayMark.days(entries.map(\.date)))).map { (entry: $0, day: $1) }
+    }
+
     private func isOpen(_ run: AgentRun) -> Bool { open.contains(run.id) }
 
     private func turn(_ agent: Agent, _ run: AgentRun) -> some View {
@@ -259,29 +275,55 @@ struct AgentDetailView: View {
             isFresh: justFinished.contains(run.id),
             isLast: run.id == runs.last?.id,
             onToggle: { toggle(run) },
-            onUndo: { undoing = run }
+            onUndo: { undoing = run },
+            onEdit: {
+                draft = run.request
+                isFocused = true
+            }
         )
-        .id(run.id)
-        .transition(AnyTransition.opacity.combined(with: .offset(y: 16)).combined(with: .scale(scale: 0.98, anchor: .bottom)).jfMotion())
+    }
+
+    private static let arrival = AnyTransition.opacity.combined(with: .offset(y: 16)).combined(with: .scale(scale: 0.98, anchor: .bottom)).jfMotion()
+
+    /// One with nothing to take care of yet says what it could; the others start like Jot.
+    private func beginning(_ agent: Agent) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+            ThreadGreeting(look: agent.look, mood: agent.mood(latest), title: agent.isNew ? "What do I take care of?" : "What shall we do?",
+                           line: agent.isNew ? String(localized: "Tell me once, and I'll go on by myself.") : agent.instructions)
+                .jfArrival(0)
+            SuggestionRows(rows: agent.isNew ? SuggestionRows.Row.jobs : appModel.assistant.suggestions.map { .init(title: $0.title, symbol: $0.symbol, prompt: $0.prompt) }) { words in
+                if words.hasSuffix(" ") {
+                    draft = words
+                    isFocused = true
+                } else { send(agent, text: words) }
+            }
+            .frame(maxWidth: ChatInk.readingWidth)
+        }
+        .frame(maxWidth: .infinity)
+        .containerRelativeFrame(.vertical, alignment: .center) { length, _ in length * 0.82 }
+        .onAppear { appModel.assistant.refreshSuggestions(context: modelContext) }
     }
 
     private func thread(_ agent: Agent) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.xl) {
-                    // Before the first message, as a new chat greets: who it is and what to say.
+                    // Before the first message: who it is and what to say, as Jot's begins.
                     if runs.isEmpty && isLoaded && store.calls[agent.id]?.isEmpty != false {
-                        AgentIntro(agent: agent, run: latest, finishes: finishes)
-                            .padding(.top, Theme.Space.xxxl)
-                            .transition(.opacity)
+                        beginning(agent).transition(.opacity)
                     }
-                    ForEach(entries) { entry in
-                        switch entry {
-                        case .run(let run): turn(agent, run)
-                        case .call(let call):
-                            CallRow(note: CallNote(seconds: call.seconds, lines: call.lines.map { CallNote.Line(isPerson: $0.isPerson, text: $0.text) }), name: agent.name, look: agent.look)
-                                .transition(.opacity)
+                    if isReachingBack { ProgressView().controlSize(.small).frame(maxWidth: .infinity).transition(.opacity) }
+                    ForEach(rows, id: \.entry.id) { row in
+                        VStack(alignment: .leading, spacing: Theme.Space.xl) {
+                            if let day = row.day { DayMark(day: day) }
+                            switch row.entry {
+                            case .run(let run): turn(agent, run)
+                            case .call(let call):
+                                CallRow(note: CallNote(seconds: call.seconds, lines: call.lines.map { CallNote.Line(isPerson: $0.isPerson, text: $0.text) }), name: agent.name, look: agent.look)
+                            }
                         }
+                        .modifier(FoundLight(isOn: lit == row.entry.id))
+                        .transition(Self.arrival)
                     }
                     if let words = store.queued[agent.id] {
                         QueuedBubble(text: words, files: store.filesQueued(for: agent.id).map { AssistantModel.Attachment($0) }, isHeld: !isWorking && !isWaiting, onEdit: {
@@ -301,9 +343,9 @@ struct AgentDetailView: View {
                 .animation(Theme.Motion.standard, value: entries.map(\.id))
                 .animation(Theme.Motion.standard, value: store.queued[agent.id])
             }
-            .defaultScrollAnchor(.bottom, for: .initialOffset)
-            .defaultScrollAnchor(.bottom, for: .alignment)
-            .defaultScrollAnchor(isFollowing ? .bottom : nil, for: .sizeChanges)
+            .defaultScrollAnchor(runs.isEmpty ? .top : .bottom, for: .initialOffset)
+            // What comes before is added over what's being read, which stays where it is.
+            .defaultScrollAnchor(isFollowing || isReachingBack ? .bottom : nil, for: .sizeChanges)
             .scrollDismissesKeyboard(.interactively)
             .onScrollPhaseChange { old, new in
                 isPersonScrolling = new.isPersons
@@ -312,6 +354,12 @@ struct AgentDetailView: View {
                 if new == .idle, isNearEnd, !isFollowing, isWorking { goToEnd(proxy) }
             }
             .onScrollGeometryChange(for: Bool.self) { $0.distanceFromEnd <= 130 } action: { _, isNear in isNearEnd = isNear }
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top < 240 } action: { _, isNear in
+                if isNear, isPersonScrolling || !isFollowing { Task { await reachBack() } }
+            }
+            .onChange(of: appModel.threadSpot, initial: true) { _, spot in
+                if let spot, spot.agent == id { Task { await goBack(to: spot, proxy) } }
+            }
             .onScrollGeometryChange(for: Bool.self) { $0.distanceFromEnd <= 24 } action: { _, isEnd in
                 isAtEnd = isEnd
                 // Only the person's own scrolling stops it; new words arriving don't.
@@ -371,6 +419,7 @@ struct AgentDetailView: View {
             } }
             // Where its cursor rests in its own thread, over the field or its question.
             .overlay(alignment: .topLeading) { Color.clear.frame(width: 12, height: 12).agentPlace(.chat).offset(x: 34, y: -40) }
+            .modifier(FieldGround())
         }
         .animation(Theme.Motion.standard, value: pendingRequest)
         // The words soften under the bars, the system's own way, as in a chat: no band.
@@ -617,15 +666,23 @@ struct AgentDetailView: View {
         if steps[run.id] == nil { Task { await loadSteps(run.id) } }
     }
 
-    private func refresh() async {
+    private func refresh(whole: Bool = false) async {
         if agent == nil {
             // Opened before the list was read, or deleted elsewhere: then back to Jot.
             await store.refresh()
             if agent == nil, store.isLoaded { if showsMenu { appModel.openAgentID = nil } else { dismiss() } }
         }
-        guard let agent, let found = try? await store.runs(of: agent) else { return }
+        guard let agent else { return }
+        let fresh: [AgentRun]
+        if !whole, isLoaded, let last = runs.last, !last.status.isOver, let now = await store.now(last) {
+            // While it works only that changes: what was said before isn't brought again each time.
+            fresh = runs.dropLast() + [now]
+        } else {
+            guard let found = try? await store.runs(of: agent, limit: reach) else { return }
+            hasOlder = found.hasOlder
+            fresh = found.runs.reversed()
+        }
         let before = Dictionary(runs.map { ($0.id, $0.status) }, uniquingKeysWith: { a, _ in a })
-        let fresh = Array(found.reversed())
         // A run that was working a moment ago and is over now: its reply writes itself in.
         let ended = fresh.filter { run in run.status.isOver && before[run.id].map { $0.isActive || $0 == .waiting } == true }
         // Found waiting, with nobody here who followed it: for the person, or for the app?
@@ -636,7 +693,7 @@ struct AgentDetailView: View {
             await loadSteps(run.id)
         }
         // A run started while watched animates every step from its first.
-        for run in fresh where before[run.id] == nil && isLoaded { baseline[run.id] = 0 }
+        for run in fresh where before[run.id] == nil && isLoaded && !isReachingBack { baseline[run.id] = 0 }
         // What was said while it worked goes now, unless something went wrong.
         if let last = fresh.last, last.status == .done || last.status == .stopped, store.queued[agent.id] != nil {
             try? await store.sendQueued(agent)
@@ -646,6 +703,37 @@ struct AgentDetailView: View {
             finishes += 1
         }
         isLoaded = true
+    }
+
+    /// What was said before, as they get to it.
+    private func reachBack() async {
+        guard hasOlder, isLoaded, !isReachingBack, reach < 300 else { return }
+        withAnimation(Theme.Motion.quick) { isReachingBack = true }
+        reach += 30
+        await refresh(whole: true)
+        withAnimation(Theme.Motion.quick) { isReachingBack = false }
+    }
+
+    /// Back to something that was said, however long ago.
+    private func goBack(to spot: ThreadSpot, _ proxy: ScrollViewProxy) async {
+        for _ in 0..<100 where !isLoaded { try? await Task.sleep(for: .milliseconds(60)) }
+        while !entries.contains(where: { $0.id == spot.id }), hasOlder, reach < 300 {
+            isFollowing = false
+            reach += 90
+            isReachingBack = true
+            await refresh(whole: true)
+            isReachingBack = false
+        }
+        appModel.threadSpot = nil
+        guard entries.contains(where: { $0.id == spot.id }) else { return }
+        // After the thread has gone to its end, as it does when it opens.
+        try? await Task.sleep(for: .milliseconds(180))
+        isFollowing = false
+        proxy.scrollTo(spot.id, anchor: .center)
+        try? await Task.sleep(for: .milliseconds(260))
+        lit = spot.id
+        try? await Task.sleep(for: .seconds(1.4))
+        lit = nil
     }
 
     private func loadSteps(_ run: UUID, fresh: Bool = false) async {
@@ -660,7 +748,10 @@ struct AgentDetailView: View {
     /// answer, every half minute otherwise (a scheduled run may start).
     private func follow() async {
         while !Task.isCancelled {
-            await refresh()
+            // At rest, only whether something new began.
+            if isLoaded, !isWorking, !isWaiting {
+                if await store.hasNews(of: id, since: runs.last) { await refresh(whole: true) }
+            } else { await refresh() }
             if AgentsStore.isSample {
                 await playSample()
                 return
@@ -691,35 +782,6 @@ struct AgentDetailView: View {
     }
 }
 
-/// The top of the conversation: the portrait, the name, what it's doing (or when it works), its
-/// task as a note, and what it can use as small painted marks.
-private struct AgentIntro: View {
-    let agent: Agent
-    let run: AgentRun?
-    let finishes: Int
-
-    private var isNew: Bool { agent.isNew }
-
-    var body: some View {
-        VStack(spacing: Theme.Space.m) {
-            AgentFace(agent.look, mood: agent.mood(run), size: 96)
-            Text(verbatim: agent.name)
-                .font(.jfHeading2)
-                .foregroundStyle(Theme.ink)
-                .multilineTextAlignment(.center)
-            Text(verbatim: isNew
-                 ? String(localized: "Tell it what you want it to take care of. It works on its own from then on.")
-                 : agent.instructions)
-                .font(.jfSecondary)
-                .foregroundStyle(Theme.graphite)
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .padding(.horizontal, Theme.Space.xl)
-        }
-        .frame(maxWidth: .infinity)
-    }
-}
-
 // MARK: - A turn
 
 /// One run in the conversation: what started it, and what the agent said. Working, one line of
@@ -738,6 +800,7 @@ private struct AgentTurn: View {
     let isLast: Bool
     let onToggle: () -> Void
     let onUndo: () -> Void
+    let onEdit: () -> Void
     @Environment(AppModel.self) private var appModel
     @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
@@ -782,7 +845,7 @@ private struct AgentTurn: View {
         if !run.request.isEmpty || !run.files.isEmpty {
             VStack(alignment: .trailing, spacing: Theme.Space.s) {
                 if !run.files.isEmpty { SentAttachments(attachments: run.files.map { AssistantModel.Attachment($0) }) }
-                if !run.request.isEmpty { PersonBubble(text: run.request) }
+                if !run.request.isEmpty { PersonBubble(text: run.request, onEdit: onEdit) }
             }
         } else {
             Text(verbatim: run.trigger == "schedule"
@@ -794,12 +857,8 @@ private struct AgentTurn: View {
         }
     }
 
-    private var when: String {
-        let date = run.createdAt ?? .now
-        return Calendar.current.isDateInToday(date)
-            ? date.formatted(date: .omitted, time: .shortened)
-            : date.formatted(.written.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
-    }
+    /// The day is said over the first thing on it.
+    private var when: String { (run.createdAt ?? .now).formatted(date: .omitted, time: .shortened) }
 
     @ViewBuilder
     private var reply: some View {
@@ -894,6 +953,7 @@ private struct AgentTurn: View {
             AnswerMenu(date: run.finishedAt) {
                 if let words = run.summary, !words.isEmpty {
                     ShareLink(item: BackgroundAnswer.plainText(of: AgentText.clean(words))) { Label("Share", glyph: .upload) }
+                    saveButton(words)
                 }
                 stepsButton
             }
@@ -909,9 +969,17 @@ private struct AgentTurn: View {
         if let words = run.summary, !words.isEmpty {
             Button { Clipboard.copy(BackgroundAnswer.plainText(of: AgentText.clean(words))) } label: { Label("Copy", glyph: .copy) }
             ShareLink(item: BackgroundAnswer.plainText(of: AgentText.clean(words))) { Label("Share", glyph: .upload) }
+            saveButton(words)
         }
         stepsButton
         if canUndo { Button(role: .destructive, action: onUndo) { Label("Undo", glyph: .undo) } }
+    }
+
+    private func saveButton(_ words: String) -> some View {
+        Button {
+            let title = run.request.isEmpty ? agent.name : String(OneLine.of(run.request).prefix(60))
+            if let page = AnswerPage.make(AgentText.clean(words), title: title, in: modelContext) { appModel.open(page) }
+        } label: { Label("Save as Page", glyph: .fileText) }
     }
 
     private var stepsButton: some View {

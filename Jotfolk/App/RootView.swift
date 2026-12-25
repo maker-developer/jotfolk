@@ -666,10 +666,10 @@ private struct AppTabs: View {
                             if let agent = appModel.openAgentID {
                                 AgentDetailView(id: agent, showsMenu: true)
                                     .id(agent)
-                                    .transition(.opacity)
+                                    .transition(.thread(from: appModel.threadSide))
                             } else if Crew.shared.hasJot {
                                 AssistantPanel(pageID: appModel.lastPageID, style: .screen)
-                                    .transition(.opacity)
+                                    .transition(.thread(from: appModel.threadSide))
                             } else {
                                 NobodyYet().transition(.opacity)
                             }

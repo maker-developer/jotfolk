@@ -131,6 +131,10 @@ final class AppModel {
     var isAssistantDrawerOpen = false
     /// The agent whose thread is open instead of Jot's.
     var openAgentID: UUID?
+    /// Something said that they want to go back to: its thread takes them there.
+    var threadSpot: ThreadSpot?
+    /// Which side the next thread comes from, when it's the one beside: 1 from the right, -1 from the left.
+    var threadSide: CGFloat = 0
 
     /// Opens an agent's thread: Jot's tab on the phone, the side panel elsewhere.
     func openAgent(_ id: UUID) {
