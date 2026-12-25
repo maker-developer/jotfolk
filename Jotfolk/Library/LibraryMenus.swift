@@ -69,7 +69,7 @@ struct PageLift: View {
     var body: some View {
         let isOpen = floating.isOpen, size = CGSize(width: 214, height: 250)
         ZStack(alignment: .topLeading) {
-            PageMiniature(page: page, size: size, radius: Theme.Radius.panel, scale: 0.66)
+            PageMiniature(page: page, size: size, radius: Theme.Radius.panel)
                 .opacity(isOpen ? 1 : 0)
                 .scaleEffect(isOpen ? 1 : 0.5, anchor: .topLeading)
             HStack(spacing: Theme.Space.m) {

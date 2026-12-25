@@ -205,6 +205,9 @@ struct ProjectsView: View {
                         appModel.floating.show(UUID(), at: CGRect(x: 200, y: 200, width: 1, height: 1), lifted: Color.clear.frame(width: 1, height: 1), menu: ShelfMenuPanel(place: nil, desk: desk))
                     }
                 case "map": look = .map
+                case "formats":
+                    PreviewDemo.fill(modelContext)
+                    LibraryStore.shared.change(nil) { $0.showsSheets = true }
                 case "sheets": LibraryStore.shared.change(nil) { $0.showsSheets = true }
                 case "small": LibraryStore.shared.change(nil) { $0.size = .small }
                 case "large": LibraryStore.shared.change(nil) { $0.size = .large }

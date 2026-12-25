@@ -5,6 +5,9 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-25
 
+- **A page's sheet in Projects shows the page as it is** (`PagePreview`, 2026-12-25): the owner found them “all plain text”. Slides, cells with
+  their charts, the document's sheet, a database's rows, code in its colors, photos, covers and tables (see “Previews”). Built and waiting to be
+  installed. The iPad is untried.
 - **Jotfolk outside its icon** (2026-12-25): pages in the iPhone's own search, sharing to Jotfolk from any app, and calls and meetings in the Dynamic
   Island and on the Lock Screen (see “Outside the app”). All three allowed by a free Apple account. The last two are extensions and need Xcode to be
   signed in to sign them for the iPhone; until then the iPhone gets the build without them: on it since 2026-12-25 (6a70c59), with the search only.
@@ -356,6 +359,16 @@ Asked for as a whole: an app of the first rank, not five designers'. Values and 
   deleted on opening.
 - **On the server, written and not run**: `20270110120000_no_home_no_bell` drops `agent_cards` and `activity` for good, with
   `assign_notify` and `activity_read`. It goes last (“To publish”, at the top), since the `agents` that's live still writes cards.
+
+## Previews — 2026-12-25
+- `PageMiniature` is the sheet (gallery in Projects, and what lifts on a long press); `PreviewKind` tells what a page is seen as; `PagePreviews` draws it once
+  per version with `ImageRenderer` and keeps it in memory (90 MB at most). A drawing alone is still `BoardThumbnail`, and an empty page its face.
+- **Its key counts what changes without the page knowing**: blocks, drawings, a database's rows, a project's files. A new kind of content that's kept
+  apart needs its date in `changed(_:)`, or its preview goes stale.
+- One at a time, with room between them. A spreadsheet takes 50 to 85 ms, so it waits until the list rests (`rest()`); the others take 1 to 40.
+- Nothing inside a face may load by itself (`.task`, async pictures): `ImageRenderer` draws once. Pictures are gathered before and passed in.
+- A web project shows its code, not its page: showing it would run its scripts.
+- Letters keep their own size whatever the person's (`BlockStyle.stillFont`). To see one of each: `-tab projects -projects formats`.
 
 ## Outside the app — 2026-12-25
 - **The iPhone's search** (`PhoneSearch`): each page with its name, words, place and face, kept on the device for the account that's open. It's written again

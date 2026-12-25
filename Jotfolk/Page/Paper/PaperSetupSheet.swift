@@ -290,36 +290,38 @@ struct PaperMiniature: View {
         }
         .frame(width: width, height: width * 1.36, alignment: .top)
         .clipped()
-        .task(id: setup) { image = Self.draw(lines, setup, pictures, width) }
+        .task(id: setup) { image = Self.draw(Self.filled(lines), setup, pictures, CGSize(width: width, height: width * 1.36)) }
         .accessibilityHidden(true)
     }
 
     /// What there's little of is filled in, for a look to be seen.
-    private static func draw(_ lines: [PaperLine], _ setup: PaperSetup, _ pictures: PaperPictures, _ width: CGFloat) -> UIImage {
-        var first = Array(lines.prefix(16)).filter { !$0.isEmpty }
-        if first.count < 3 {
-            first += [.words(.paragraph, String(localized: "Title"), role: .title), .words(.paragraph, String(localized: "Subtitle"), role: .subtitle), .words(.heading1, String(localized: "Heading 1")),
-                      .words(.paragraph, String(localized: "This is how a paragraph of your document will look, with its letters, its colors and the space between its lines.")),
-                      .words(.heading2, String(localized: "Heading 2")),
-                      .words(.paragraph, String(localized: "This is how a paragraph of your document will look, with its letters, its colors and the space between its lines."))]
-        }
+    private static func filled(_ lines: [PaperLine]) -> [PaperLine] {
+        let first = Array(lines.prefix(16)).filter { !$0.isEmpty }
+        guard first.count < 3 else { return first }
+        let words = String(localized: "This is how a paragraph of your document will look, with its letters, its colors and the space between its lines.")
+        return first + [.words(.paragraph, String(localized: "Title"), role: .title), .words(.paragraph, String(localized: "Subtitle"), role: .subtitle), .words(.heading1, String(localized: "Heading 1")),
+                        .words(.paragraph, words), .words(.heading2, String(localized: "Heading 2")), .words(.paragraph, words)]
+    }
+
+    /// The first sheet of a document, from its top down to where `size` ends.
+    static func draw(_ lines: [PaperLine], _ setup: PaperSetup, _ pictures: PaperPictures, _ size: CGSize, scale density: CGFloat = 3) -> UIImage {
         var small = setup
         // Narrower margins than it has: at this size what counts is the text.
         small.margins = PaperMargins(top: 44, bottom: 20, left: 40, right: 40)
         small.isLandscape = false
         // Twice its size on paper, or nothing could be told.
-        let paper = CGSize(width: 420, height: 420 * 1.36), scale = width / paper.width
+        let scale = size.width / 420
         small.size = .a5
         let galley = PaperGalley(ink: PaperInk(sheets: small, scale: scale), pictures: pictures)
         galley.isPrinting = true
-        galley.hold(at: width * 1.6)
-        galley.set(first)
+        galley.hold(at: size.height * 1.2)
+        galley.set(lines)
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 3
+        format.scale = density
         format.opaque = true
-        return UIGraphicsImageRenderer(size: CGSize(width: width, height: width * 1.36), format: format).image { context in
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
             UIColor.white.setFill()
-            context.fill(CGRect(x: 0, y: 0, width: width, height: width * 1.36))
+            context.fill(CGRect(origin: .zero, size: size))
             let glyphs = galley.manager.glyphRange(forBoundingRectWithoutAdditionalLayout: CGRect(x: 0, y: 0, width: galley.ink.width, height: galley.room), in: galley.container)
             let origin = CGPoint(x: 40 * scale, y: 44 * scale)
             galley.manager.drawBackground(forGlyphRange: glyphs, at: origin)

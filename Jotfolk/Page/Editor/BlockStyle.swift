@@ -41,6 +41,12 @@ enum BlockStyle {
         Font(platformFont(type))
     }
 
+    /// The same at its own size, whatever the person's: for a page seen small.
+    static func stillFont(_ type: BlockType) -> Font {
+        let m = metrics(type)
+        return Font((type == .code ? PlatformFont.monospacedSystemFont(ofSize: m.size, weight: m.weight) : .systemFont(ofSize: m.size, weight: m.weight)) as CTFont)
+    }
+
     /// Height of one line of text, used to center markers (bullets, checkboxes) on the first line.
     static func lineHeight(_ type: BlockType) -> CGFloat {
         let font = platformFont(type)

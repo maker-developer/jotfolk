@@ -328,7 +328,7 @@ struct MeetingPlayerRow: View {
     }
 }
 
-private struct MeetingWave: View {
+struct MeetingWave: View {
     let wave: [Int]
     /// How much of it has been heard, 0 to 1.
     let part: Double

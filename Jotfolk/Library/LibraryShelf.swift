@@ -482,7 +482,7 @@ struct PageSheetCard: View {
             if desk.chosen != nil { withAnimation(Theme.Motion.quick) { desk.toggle(page) } } else { appModel.open(page, from: "sheet-\(page.uuid)") }
         } label: {
             VStack(alignment: .leading, spacing: 9) {
-                PageMiniature(page: page, size: CGSize(width: width, height: width * 1.2), radius: Theme.Radius.card, scale: min(0.66, width / 300))
+                PageMiniature(page: page, size: CGSize(width: width, height: width * 1.2), radius: Theme.Radius.card)
                     .jfShadow(.resting)
                     .overlay(alignment: .topTrailing) { if let isChosen { ChoiceMark(isOn: isChosen).padding(9) } }
                     .pageZoomSource("sheet-\(page.uuid)", radius: Theme.Radius.card)
