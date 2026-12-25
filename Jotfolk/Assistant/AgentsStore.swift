@@ -43,6 +43,10 @@ final class AgentsStore {
     private(set) var calls: [UUID: [AgentCall]] = [:]
     /// Jot's voice on a call, when the person has picked it.
     private(set) var jotVoice: CallVoice?
+    /// What each is on right now, while it's followed from here.
+    private(set) var doing: [UUID: String] = [:]
+    /// What the person has said in each run, and what had been said before it.
+    @ObservationIgnored private var theirs: [UUID: [(words: String, before: JotBefore)]] = [:]
     /// How many times the server has said something about a run, as it happens.
     private(set) var beats: [UUID: Int] = [:]
     /// Whether the server gives what came later: asked for until it says no.
@@ -153,15 +157,17 @@ final class AgentsStore {
     }
 
     /// Follows a run step by step and takes the agent's cursor to where each one happens.
-    /// - Parameter isResumed: it was going when the app opened: it's shown without taking the
-    ///   person anywhere.
-    func lead(_ agent: Agent, run: UUID, on stage: AgentStage, isResumed: Bool = false) {
+    /// - Parameters:
+    ///   - isResumed: it was going when the app opened: it's shown without taking the person anywhere.
+    ///   - isBeside: another put it to work, and it's seen in that one's thread.
+    func lead(_ agent: Agent, run: UUID, on stage: AgentStage, isResumed: Bool = false, isBeside: Bool = false) {
         guard leading[run] == nil else { return }
         self.stage = stage
         asking.remove(run)
         let task = Task {
             defer {
                 leading[run] = nil
+                doing[agent.id] = nil
                 AgentHands.shared.rest(agent.id, isOver: latest[agent.id].map { $0.id == run && $0.status.isOver } ?? true)
             }
             var last = 0, made = false, misses = 0
@@ -178,7 +184,11 @@ final class AgentsStore {
                     return
                 }
             }
-            stage.begin(agent.id, name: agent.name, look: agent.look, line: String(localized: "Thinking"), follows: !isResumed)
+            @MainActor func say(_ line: String, _ mood: CursorMood? = nil) {
+                if !line.isEmpty, doing[agent.id] != line { doing[agent.id] = line }
+                stage.say(agent.id, line, mood)
+            }
+            if isBeside { stage.beginBeside(agent.id) } else { stage.begin(agent.id, name: agent.name, look: agent.look, line: String(localized: "Thinking"), follows: !isResumed) }
             @MainActor func read() async {
                 for step in (try? await steps(of: run, after: last)) ?? [] {
                     last = max(last, step.id)
@@ -187,7 +197,7 @@ final class AgentsStore {
                     let isWriting = AgentText.writes(step.tool)
                     if step.kind == .tool, isWriting, !step.failed { made = true }
                     if step.kind == .tool, step.tool == "create_page", !step.failed, let page = step.place?.page { AgentHands.shared.own(page, in: run) }
-                    if step.kind == .tool || step.kind == .going, let words = AgentText.line(step) { stage.say(agent.id, words, isWriting ? .writing : .reading) }
+                    if step.kind == .tool || step.kind == .going, let words = AgentText.line(step) { say(words, isWriting ? .writing : .reading) }
                     guard let place = step.place else { continue }
                     if step.kind == .going { await stage.will(agent.id, [place], isWriting ? .moving : .reading, line: nil, waits: false, makes: AgentText.makes(step.tool)) } else { stage.did(agent.id, [place], written: [], page: nil, isWriting ? .writing : .reading) }
                 }
@@ -209,7 +219,7 @@ final class AgentsStore {
                     await read()
                     if let step = call, !carried.contains(step.id), now.device == AppSense.device {
                         carried.insert(step.id)
-                        stage.say(agent.id, AgentText.line(step) ?? "", AgentText.writes(step.tool) ? .writing : .reading)
+                        say(AgentText.line(step) ?? "", AgentText.writes(step.tool) ? .writing : .reading)
                         switch await AgentHands.shared.perform(step, of: agent, run: run, granted: false, stage: stage) {
                         case .answer(let response):
                             guard !Task.isCancelled else { return }
@@ -328,7 +338,8 @@ final class AgentsStore {
             do {
                 if let run = latest[agent.id], !run.status.isOver {
                     if asksPerson(run) {
-                        if asked[run.id] != nil { return try await reply(false, words: words, to: run.id, of: agent, on: stage) }
+                        if asked[run.id] != nil { return try await reply(words, isWritten: said == nil, to: run.id, of: agent, on: stage) }
+                        heed(words, in: run, after: JotBefore(words: run.request, answer: questions[run.id]?.detail ?? ""))
                         try await answer(run.id, words)
                         return lead(agent, run: run.id, on: stage)
                     }
@@ -359,7 +370,7 @@ final class AgentsStore {
             #endif
             switch reply {
             case .allow(let always): try await self.reply(true, always: always, to: run.id, of: agent, on: stage)
-            case .typed(let text): try await self.reply(false, words: text, to: run.id, of: agent, on: stage)
+            case .typed(let text): try await self.reply(text, isWritten: true, to: run.id, of: agent, on: stage)
             default: try await self.reply(false, to: run.id, of: agent, on: stage)
             }
             return
@@ -371,6 +382,7 @@ final class AgentsStore {
         case (.quiz(let quiz), .quizFinished(let result)): AgentAsk.results(result, of: quiz)
         default: String(localized: "(Skipped)")
         }
+        heed(words, in: run, after: JotBefore(words: run.request, answer: questions[run.id]?.detail ?? ""))
         try await answer(run.id, words)
         lead(agent, run: run.id, on: stage)
     }
@@ -423,13 +435,25 @@ final class AgentsStore {
         if calls[agent] != all { calls[agent] = all }
     }
 
+    /// What they've answered in words to something it wanted to do: a yes is a yes, however it's said,
+    /// and what came with it goes next.
+    private func reply(_ words: String, isWritten: Bool, to run: UUID, of agent: Agent, on stage: AgentStage) async throws {
+        guard let request = asked[run]?.request else { return }
+        guard let answer = request.answer(in: words, isWritten: isWritten), answer != .no else { return try await reply(false, words: words, to: run, of: agent, on: stage) }
+        if let rest = request.rest(of: words) { queue(rest, for: agent.id) }
+        try await reply(true, always: request.covers(answer), to: run, of: agent, on: stage)
+    }
+
     /// What the person said to something an agent wanted to do in the app.
     func reply(_ allowed: Bool, always: Bool = false, words: String? = nil, to run: UUID, of agent: Agent, on stage: AgentStage) async throws {
         guard let (step, request) = asked[run] else { return }
         asked[run] = nil
         var response = AssistantPermission.declined(reply: words)
         if allowed {
-            if always, request.canAlwaysAllow { AgentHands.shared.allow(request.tool, in: run) }
+            if always, request.canAlwaysAllow { AgentHands.shared.allow(request.tool, in: run) } else if always, request.canCoverAll {
+                // For all that has to go in this request.
+                for tool in AssistantTools.throwingTools { AgentHands.shared.allow(tool, in: run) }
+            }
             AgentHands.shared.granted(request, always: always, step, of: agent)
             stage.begin(agent.id, name: agent.name, look: agent.look, line: AgentText.line(step) ?? "")
             if case .answer(let done) = await AgentHands.shared.perform(step, of: agent, run: run, granted: true, stage: stage) { response = done }
@@ -446,6 +470,32 @@ final class AgentsStore {
             resumed.insert(run.id)
             lead(agent, run: run.id, on: stage, isResumed: true)
         }
+    }
+
+    /// Whether something has to go by what they've said in a run, in one go or in two.
+    func wantsGone(in run: UUID) -> Bool { theirs[run]?.contains { JotRequest.asksToThrowAway($0.words, after: $0.before) } ?? false }
+
+    private func heed(_ words: String, in run: AgentRun, after before: JotBefore) { theirs[run.id, default: []].append((words, before)) }
+
+    /// How a run ends, whoever follows it, or as it is when the time's up. Nothing if it isn't there any
+    /// more; without word from the server it goes on asking, less and less often.
+    func end(of run: UUID, by agent: UUID, within seconds: Double = .infinity, heard: (AgentRun) -> Void = { _ in }) async -> AgentRun? {
+        let start = Date.now
+        var misses = 0, last: AgentRun?
+        while !Task.isCancelled, Date.now.timeIntervalSince(start) < seconds {
+            let isLed = leading[run] != nil
+            if let now = isLed ? latest[agent].flatMap({ $0.id == run ? $0 : nil }) : await refreshRun(run) {
+                misses = 0
+                if last?.status != now.status { heard(now) }
+                last = now
+                if now.status.isOver { return now }
+            } else if !isLed {
+                if let runs = try? await readRuns({ AgentsAPI.run($0, accessToken: $1, id: run, withQuiet: $2) }), runs.isEmpty { return nil }
+                misses += 1
+            }
+            await rest(run, isLed ? 0.6 : min(3 * Double(misses + 1), 60))
+        }
+        return last
     }
 
     /// Where the person is, sent with their words, and the files there are to read.
@@ -497,6 +547,8 @@ final class AgentsStore {
         questions = [:]
         telling = []
         lastAsked = [:]
+        theirs = [:]
+        doing = [:]
         calls = [:]
         trouble = [:]
         jotVoice = nil
@@ -537,8 +589,12 @@ final class AgentsStore {
     func start(_ agent: Agent, request: String = "", attaching files: [JotDocument] = [], call: String? = nil, fromChat: Bool = false) async throws -> UUID {
         // The photos it has to look at are given it from the account: they have to be there.
         try await ChatFiles.shared.ready(files.filter(\.isSeen).compactMap { file in file.file.map { (file.id, $0) } })
-        let located = located(request, agent.id, files, call)
+        let located = located(request, agent.id, files, call), last = latest[agent.id]
         let id = try AgentsAPI.startedRun(from: await send { AgentsAPI.start($0, accessToken: $1, agent: agent.id, request: located, fromChat: fromChat) })
+        if !fromChat {
+            let isFresh = (last?.finishedAt?.timeIntervalSinceNow ?? -.infinity) > -1_800
+            theirs = [id: [(request, call.map(JotBefore.init(call:)) ?? (isFresh ? JotBefore(words: last?.request ?? "", answer: last?.summary ?? "") : JotBefore()))]].merging(theirs.filter { leading[$0.key] != nil }) { new, _ in new }
+        }
         await refreshRun(id)
         return id
     }
@@ -792,25 +848,40 @@ enum AgentChatTools {
         ],
         [
             "name": .string(list),
-            "description": "The person's agents: their ids, names, tasks, schedules and how their last run went (with its summary).",
-            "parameters": ["type": "object", "properties": [:]],
+            "description": "The person's agents: their ids, names, what each is for, schedules and how their last run went.",
+            "parameters": ["type": "object", "properties": ["agent": ["type": "string", "description": "Only this one, by its id or name, with its whole brief and all that it said last."]]],
         ],
         [
             "name": .string(run),
-            "description": "Starts one of the person's agents now, optionally with something extra for this run. It works in the background on the server; the person follows it from the list of agents.",
+            "description": "Puts one of the person's agents to work now, at its usual task or at what you ask of it. It remembers its own thread with the person, but doesn't see this one: give it what it needs. Its answer comes to this thread by itself when it ends, and you'll have it with their next message; with wait you get it now, to go on with it.",
             "parameters": [
                 "type": "object",
                 "properties": [
                     "agent": ["type": "string", "description": "The agent's id or name."],
-                    "request": ["type": "string", "description": "Optional: what to do this time, besides its usual task."],
+                    "request": ["type": "string", "description": "What to do this time, whole and clear, in the person's language. Without it, its usual task."],
+                    "wait": ["type": "boolean", "description": "Only when the rest of this request needs what it brings."],
                 ],
                 "required": ["agent"],
             ],
         ],
     ]
 
+    /// How long its answer is waited for, when the work goes on with it.
+    static let patience = 180.0
+
+    /// An agent's answer, for whoever put it to work.
+    static func told(_ run: AgentRun?, of agent: Agent) -> JSONValue {
+        guard let run else { return ["error": .string("Nothing is known of “\(agent.name)”: it couldn't be followed.")] }
+        switch run.status {
+        case .done: return ["agent": .string(agent.name), "answer": .string(String(AgentText.clean(run.summary ?? "").prefix(6_000))), "note": "Its answer isn't in this thread: tell the person what matters of it."]
+        case .failed, .stopped: return ["agent": .string(agent.name), "error": .string(run.status == .stopped ? "It was stopped." : AgentText.trouble(run.error))]
+        case .waiting where !run.isWithApp: return ["agent": .string(agent.name), "note": "It has asked the person something and waits for their answer in its own thread: tell them so in a line. What it brings will come to this thread."]
+        case .queued, .running, .waiting: return ["agent": .string(agent.name), "note": "It's still at it: tell the person so in a line. What it brings will come to this thread by itself."]
+        }
+    }
+
     @MainActor
-    static func perform(_ name: String, _ args: JSONValue) async -> JSONValue {
+    static func perform(_ name: String, _ args: JSONValue, on stage: AgentStage?) async -> JSONValue {
         let store = AgentsStore.shared
         do {
             switch name {
@@ -838,22 +909,24 @@ enum AgentChatTools {
                 var answer: [String: JSONValue] = ["ok": true, "id": .string(saved.id.uuidString), "name": .string(saved.name)]
                 if let next = saved.nextRunAt { answer["next_run"] = .string(next.formatted(date: .abbreviated, time: .shortened)) }
                 if args["run_now"]?.boolValue == true {
-                    try await store.start(saved, fromChat: true)
-                    answer["started"] = true
+                    let run = try await store.start(saved, fromChat: true)
+                    if let stage { store.lead(saved, run: run, on: stage, isBeside: true) }
+                    answer["run"] = .string(run.uuidString)
                 }
-                answer["note"] = "Tell the person it's ready and that they'll find it in the list of agents, where they can follow its work, answer its questions and undo a run."
+                answer["note"] = "The person has it in front, a tap away: say in a line that it's ready and what it will do, and when."
                 return .object(answer)
             case list:
                 await store.refresh()
-                return .object(["agents": .array(store.agents.map { agent in
+                let one = args["agent"]?.stringValue.flatMap { $0.isEmpty ? nil : store.agent(named: $0) }
+                return .object(["agents": .array((one.map { [$0] } ?? store.agents).map { agent in
                     var row: [String: JSONValue] = [
                         "id": .string(agent.id.uuidString), "name": .string(agent.name),
-                        "instructions": .string(String(agent.instructions.prefix(600))),
+                        "instructions": .string(agent.isNew ? "(None yet: what it's first told is what it's for.)" : String(agent.instructions.prefix(one == nil ? 220 : 8_000))),
                         "schedule": .string(AgentText.schedule(agent.schedule)),
                     ]
                     if let run = store.latest[agent.id] {
                         row["last_run"] = .string(run.status.rawValue)
-                        if let summary = run.summary { row["last_summary"] = .string(summary) }
+                        if let summary = run.summary { row["last_summary"] = .string(String(AgentText.clean(summary).prefix(one == nil ? 300 : 6_000))) }
                         if let error = run.error { row["last_error"] = .string(error) }
                     }
                     return .object(row)
@@ -863,8 +936,9 @@ enum AgentChatTools {
                 guard let agent = store.agent(named: args["agent"]?.stringValue ?? "") else {
                     return ["error": "There's no agent by that name. Call list_agents to see them."]
                 }
-                try await store.start(agent, request: args["request"]?.stringValue ?? "", fromChat: true)
-                return ["ok": true, "note": .string("“\(agent.name)” is working on the server. Tell the person they can follow it from the list of agents.")]
+                let run = try await store.start(agent, request: args["request"]?.stringValue ?? "", fromChat: true)
+                if let stage { store.lead(agent, run: run, on: stage, isBeside: true) }
+                return ["ok": true, "id": .string(agent.id.uuidString), "run": .string(run.uuidString), "note": .string("“\(agent.name)” is at it. What it brings will come to this thread by itself: say in a line that it's on its way, without making it up.")]
             default:
                 return ["error": "Unknown tool."]
             }

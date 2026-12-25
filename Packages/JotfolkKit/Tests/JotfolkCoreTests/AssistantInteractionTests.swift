@@ -139,12 +139,15 @@ struct AssistantPermissionTests {
         #expect(AssistantPermission.needsPermission(tool: "add_blocks", targetsOpenPage: false, alwaysAllowed: []))
     }
 
-    @Test func alwaysAllowCoversChangesButNeverTheTrash() {
-        let allowed: Set<String> = ["update_task", "add_blocks", "trash_page"]
+    @Test func alwaysAllowCoversWhatItsGivenFor() {
+        let allowed: Set<String> = ["update_task", "add_blocks"]
         #expect(!AssistantPermission.needsPermission(tool: "update_task", targetsOpenPage: false, alwaysAllowed: allowed))
         #expect(!AssistantPermission.needsPermission(tool: "add_blocks", targetsOpenPage: false, alwaysAllowed: allowed))
         #expect(AssistantPermission.needsPermission(tool: "trash_page", targetsOpenPage: false, alwaysAllowed: allowed))
-        #expect(!AssistantPermissionRequest(tool: "trash_page", action: .trashPage, target: "Notas").canAlwaysAllow)
+        // The Trash isn't let through for good, only for what's left of one request.
+        let trash = AssistantPermissionRequest(tool: "trash_page", action: .trashPage, target: "Notas")
+        #expect(!trash.canAlwaysAllow && trash.canCoverAll)
+        #expect(!AssistantPermission.needsPermission(tool: "trash_page", targetsOpenPage: false, alwaysAllowed: ["trash_page"]))
         #expect(AssistantPermissionRequest(tool: "update_task", action: .updateTask, target: "Repasar").canAlwaysAllow)
     }
 
@@ -212,10 +215,64 @@ struct TokenUsageTests {
         #expect(ledger.days.keys.sorted() == [later.string])
     }
 
+    /// What the service had already read costs a tenth and counts a tenth, as on the server.
+    @Test func whatItRemembersCountsATenth() throws {
+        let meta = try #require(TokenUsage(chatCompletions: ["prompt_tokens": 28_600, "completion_tokens": 100, "prompt_tokens_details": ["cached_tokens": 28_000]]))
+        #expect(meta == TokenUsage(input: 28_600, output: 100, remembered: 28_000) && meta.total == 3_500 && meta.whole == 28_700)
+        let claude = try #require(TokenUsage(chatCompletions: ["prompt_tokens": 10_000, "completion_tokens": 50, "jot_counted_input": 1_900]))
+        #expect(claude.total == 1_950)
+        #expect(TokenUsage(part: meta.part) == meta)
+        // Kept before there was such a thing.
+        #expect(try JSONDecoder().decode(TokenUsage.self, from: Data(#"{"input":5,"output":2}"#.utf8)).total == 7)
+        #expect((meta + claude).remembered == meta.remembered + claude.remembered)
+    }
+
     @Test func aYesSaidOutLoudIsAYes() {
         for text in ["Sí.", "Sí, dale", "Vale, hazlo", "Te o sea te apruebo.", "Claro que sí", "Ok", "No hay problema, hazlo", "Yes, go ahead", "¡Adelante!"] { #expect(SpokenAnswer.read(text) == .yes, "\(text)") }
-        for text in ["No.", "Mejor no", "Espera", "Cancélalo", "Todavía no", "Don\u{2019}t"] { #expect(SpokenAnswer.read(text) == .no, "\(text)") }
+        for text in ["No.", "Mejor no", "Para", "Para ya", "Espera", "Cancélalo", "Todavía no", "Don\u{2019}t"] { #expect(SpokenAnswer.read(text) == .no, "\(text)") }
         #expect(SpokenAnswer.read("Sí, elimínalos todos") == .all)
+    }
+
+    /// Ways of giving leave that aren't a bare yes.
+    @Test func givingLeaveInOtherWordsIsAYes() {
+        for text in ["Claro, te lo doy. Te doy mi permiso.", "Te doy permiso", "Tienes mi permiso, dale", "Te autorizo", "You have my permission"] {
+            #expect(SpokenAnswer.read(text, isFirm: true) == .yes, "\(text)")
+        }
+        for text in ["Sí a todas, no me preguntes más, bórralas", "Ya te dije que sí, hazlo siempre", "Tienes permiso para tirarlas, no preguntes", "Don\u{2019}t ask me, do it"] {
+            #expect(SpokenAnswer.read(text, echo: SpokenAnswer.throwing) == .all, "\(text)")
+        }
+        #expect(SpokenAnswer.read("No te doy permiso", isFirm: true) == nil)
+        #expect(SpokenAnswer.read("No, no me preguntes más") == nil)
+        // With a condition it's neither.
+        for text in ["Sí, pero solo la primera", "No, solo la de ayer", "Yes, except the last one"] { #expect(SpokenAnswer.read(text) == nil, "\(text)") }
+    }
+
+    @Test func aWrittenYesCountsLikeTheButton() {
+        let trash = AssistantPermissionRequest(tool: "trash_page", action: .trashPage, target: ""), post = AssistantPermissionRequest(tool: "add_comment", action: .addComment, target: "Plan")
+        #expect(trash.answer(in: "si", isWritten: true) == .yes && trash.answer(in: "Bórralas todas", isWritten: false) == .all && trash.answer(in: "no", isWritten: true) == .no)
+        #expect(trash.answer(in: "¿Cuál es?", isWritten: true) == nil)
+        // Others will see it: out loud it takes more than a yes; written in front of its card, a yes.
+        #expect(post.answer(in: "sí", isWritten: false) == nil && post.answer(in: "sí", isWritten: true) == .yes)
+        #expect(AssistantPermissionRequest(tool: "use_browser", action: .openAddress, target: "x.com").answer(in: "Sí", isWritten: false) == .yes)
+        #expect(AssistantPermissionRequest(tool: "use_browser", action: .webCode, target: "x.com").answer(in: "Sí", isWritten: true) == nil)
+    }
+
+    /// “Sí, y además…”: the answer is one thing and what follows another, which isn't lost.
+    @Test func whatGoesWithAYesIsntLost() {
+        #expect(SpokenAnswer.parts("Sí, y apúntame llamar a Ana mañana") == ("Sí,", "apúntame llamar a Ana mañana"))
+        #expect(SpokenAnswer.parts("Vale, te doy el permiso, y cuando acabes mírame también qué tren sale antes para Toledo").rest == "cuando acabes mírame también qué tren sale antes para Toledo")
+        for text in ["Sí", "Sí, bórralas todas y no me preguntes más", "Sí, tira la página y la carpeta", "Sí, y la otra no la toques", "Sí, y muchas gracias por todo", "Compra pan y leche para mañana"] {
+            #expect(SpokenAnswer.parts(text, echo: SpokenAnswer.throwing).rest == nil, "\(text)")
+        }
+        let trash = AssistantPermissionRequest(tool: "trash_page", action: .trashPage, target: "Ideas")
+        #expect(trash.answer(in: "Sí, bórrala, y luego busca el tren que sale antes para Toledo y dime cuánto cuesta el billete", isWritten: false) == .yes)
+        #expect(trash.rest(of: "Que la tires a la papelera y apunta comprar pan") == "apunta comprar pan")
+        #expect(trash.answer(in: "Sí, y la otra no la toques", isWritten: true) == nil)
+    }
+
+    @Test func wordsForAnotherAssistantArentForThisOne() {
+        for text in ["Oye Siri, apaga la tele", "Hey Siri sube el volumen", "Siri, pon música", "Alexa, para", "Ok Google, ¿qué hora es?"] { #expect(SpokenAnswer.isForAnother(text), "\(text)") }
+        for text in ["Busca en Google un hotel", "Apunta comprar un Alexa", "Oye, apaga el ordenador a las diez", ""] { #expect(!SpokenAnswer.isForAnother(text), "\(text)") }
     }
 
     @Test func whatIsntClearIsNeither() {
@@ -253,5 +310,39 @@ struct TokenUsageTests {
         for words in ["Para", "Detente ya, por favor", "para eso", "No sigas", "Cancela lo que estás haciendo", "Stop it please"] { #expect(SpokenAnswer.stop(words) == .only, "\(words)") }
         for words in ["Para, mejor hazlo en azul", "No, para y busca otro hotel", "Olvídalo, haz la lista", "Cancela eso, y dime la hora"] { #expect(SpokenAnswer.stop(words) == .forThis, "\(words)") }
         for words in ["", "Para mañana compra pan", "para el informe usa azul", "Cancela la cita del martes", "Ponle un título mejor", "Y luego añade una foto", "Vale, gracias", "Deja la ropa en la lavandería"] { #expect(SpokenAnswer.stop(words) == nil, "\(words)") }
+    }
+}
+
+struct AnswerWordsTests {
+    @Test func whatsSaidOnTheWayGivesPlaceToTheAnswer() {
+        var words = AnswerWords()
+        words.goOn("Voy a mirar tus notas.")
+        #expect(words.live() == "Voy a mirar tus notas." && words.live("Ahora") == "Ahora")
+        words.goOn("Encontré dos páginas. Las leo.")
+        #expect(words.live() == "Encontré dos páginas. Las leo.")
+        #expect(words.ended(with: "Tienes el examen el martes.") == "Tienes el examen el martes.")
+        // It ended without a word more: what it said last is what there is.
+        #expect(words.ended() == "Encontré dos páginas. Las leo." && AnswerWords().ended() == "")
+    }
+
+    @Test func whatIsPartOfTheAnswerStays() {
+        var words = AnswerWords()
+        let list = "Esto hay:\n- Pan\n- Leche\n- Huevos"
+        words.goOn(list)
+        words.goOn("Lo apunto.")
+        #expect(words.live() == list + "\n\nLo apunto.")
+        #expect(words.ended(with: "Apuntado en Compras.") == list + "\n\nApuntado en Compras.")
+        // Said whole again, it isn't there twice.
+        #expect(words.ended(with: list + "\n\nApuntado.") == list + "\n\nApuntado." && words.ended(with: "- Leche") == list)
+        for text in ["# Título", "1. Uno", "| a | b |", String(repeating: "Largo. ", count: 60), "Uno\nDos\nTres"] { #expect(!AnswerWords.isPassing(text), "\(text.prefix(12))") }
+        #expect(AnswerWords.isPassing("Listo.\n\nAhora la segunda."))
+    }
+
+    @Test func whatWasCutGoesOnFromThere() {
+        var words = AnswerWords()
+        words.keep("Las causas son tres, y la última", isCut: true)
+        #expect(words.live("es la") == "Las causas son tres, y la última es la")
+        #expect(words.ended(with: "es la más rara.") == "Las causas son tres, y la última es la más rara.")
+        #expect(words.ended(with: "Y ya está.") == "Las causas son tres, y la última\n\nY ya está.")
     }
 }

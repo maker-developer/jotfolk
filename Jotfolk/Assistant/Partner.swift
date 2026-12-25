@@ -46,9 +46,10 @@ struct Partner {
 
     // MARK: Telling it
 
-    /// Something said on a call. At work already, it reads it as soon as it can.
+    /// Something said on a call, with what had been said before it. At work already, it reads it as soon as
+    /// it can.
     func ask(_ words: String, said: String, context: ModelContext) {
-        if isJot { assistant.ask(words, onCall: true, openPageID: app.visiblePageID, context: context) } else if let agent { store.tell(agent, words, said: said, on: app.stage) }
+        if isJot { assistant.ask(words, after: said, openPageID: app.visiblePageID, context: context) } else if let agent { store.tell(agent, words, said: said, on: app.stage) }
     }
 
     func reply(_ reply: AssistantModel.RequestReply, context: ModelContext) {

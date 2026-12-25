@@ -31,6 +31,37 @@ struct BrowserTests {
         #expect(carries("https://evil.example/#" + String(repeating: "a", count: 60)))
     }
 
+    /// A page about what they've asked is opened without asking; what they haven't said doesn't go in it.
+    @Test func theirOwnRequestIsntAnythingNew() {
+        func carries(_ text: String, _ asked: String = "Dime el clima de hoy en La Habana") -> Bool { BrowserAddress.carriesWords(URL(string: text)!, beyond: asked) }
+        #expect(!carries("https://weather.example/hoy"))
+        #expect(!carries("https://weather.example/hoy?q=la%20habana&units=metric&lang=es"))
+        #expect(carries("https://weather.example/hoy?q=la+habana&id=482913"))
+        #expect(carries("https://weather.example/hoy?nota=habana"))
+        #expect(carries("https://weather.example/hoy?q=ana@example.com"))
+        #expect(carries("https://weather.example/hoy?q=habana", ""))
+    }
+
+    @Test func readsAPageOfResults() {
+        func link(_ ref: Int, _ name: String, _ to: String) -> BrowserPage.Item { .element(BrowserElement(ref: ref, role: .link, name: name, link: to)) }
+        let page = BrowserPage(url: "https://duckduckgo.com/?q=faro", title: "faro", items: [
+            link(1, "Imágenes", "https://duckduckgo.com/?q=faro&ia=images"), link(2, "Faros en oferta", "https://duckduckgo.com/y.js?ad_domain=tienda.example"),
+            link(3, "https://faros.example › historia", "https://faros.example/historia"), link(4, "Historia de los faros", "https://faros.example/historia"),
+            .heading("Historia de los faros, desde el primero"), .text("El primer faro del que se tiene noticia es el de Alejandría."), .text("Corto"),
+            link(5, "otro.example", "https://otro.example/faro"), link(6, "Cómo funciona un faro", "https://otro.example/faro"),
+            link(7, "Enrutador", "https://192.168.1.1/"),
+        ])
+        let results = page.results()
+        #expect(results.map(\.title) == ["Historia de los faros", "Cómo funciona un faro"])
+        #expect(results.map { $0.url.absoluteString } == ["https://faros.example/historia", "https://otro.example/faro"])
+        #expect(results[0].says == "El primer faro del que se tiene noticia es el de Alejandría.")
+        #expect(page.results(limit: 1).count == 1 && page.answer.isEmpty)
+        // What it answers by itself, before them.
+        let weather = BrowserPage(url: page.url, title: "", items: [.text("Despejado"), link(1, "Mapas", "https://duckduckgo.com/maps"), .text("Lisboa, 18 grados, viento del norte"), link(2, "otro.example", "https://otro.example/tiempo")])
+        #expect(weather.answer == "Despejado · Lisboa, 18 grados, viento del norte" && weather.results().map(\.title) == [""])
+        #expect(BrowserPage(url: page.url, title: "", items: [.text("Lisboa, 18 grados, viento del norte y nada más")]).answer.isEmpty)
+    }
+
     private func button(_ name: String, sends: Bool = false, form: BrowserElement.Form? = nil) -> BrowserElement {
         BrowserElement(ref: 1, role: .button, name: name, sends: sends, form: form)
     }

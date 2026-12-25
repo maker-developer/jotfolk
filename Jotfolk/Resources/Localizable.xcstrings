@@ -26058,6 +26058,46 @@
           }
         }
       }
+    },
+    "Move %lld pages to the Trash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mover %lld páginas a la papelera"
+          }
+        }
+      }
+    },
+    "Moving %lld pages to the Trash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moviendo %lld páginas a la papelera"
+          }
+        }
+      }
+    },
+    "Moved %lld pages to the Trash": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld páginas movidas a la papelera"
+          }
+        }
+      }
+    },
+    "Trash Them": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tirarlas"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

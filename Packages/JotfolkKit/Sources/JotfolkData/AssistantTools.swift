@@ -58,6 +58,8 @@ public struct AssistantChange: Hashable, Sendable, Identifiable {
     public var database: DatabaseEdit?
     /// For `arrangedPages`, `plannedTasks` and `editedSheet`: what was done and how it was before.
     public var memory: ChangeMemory?
+    /// For `trashedPage`: the ones that went with it in the same go.
+    public var otherPageIDs: [UUID] = []
 
     public init(
         id: UUID = UUID(),
@@ -227,6 +229,12 @@ public struct AssistantTools {
     public var ownTasks: Set<UUID> = []
     /// What the person asked for, in their words: a to-do they name there isn't asked about again.
     public var request = ""
+    /// They've asked for something to go: what they throw away isn't asked about again.
+    public var wantsGone = false
+    /// Pages made in the work under way: it can take back what it has just made.
+    public var newPages: Set<UUID> = []
+    /// Whether others see a page: what happens there is theirs too.
+    public var isShared: (Page) -> Bool = { _ in false }
     /// The person asked from inside the project, a code one: the work is in its files, and nothing
     /// else is made for it.
     public var isInRoom = false
@@ -383,22 +391,37 @@ public struct AssistantTools {
         return page.ancestors.contains { $0.uuid == open.uuid }
     }
 
-    /// What the person is asked before a call runs, or `nil` when it can go ahead: reading,
-    /// creating, arranging and adding to the open page don't ask; changing a to-do, adding to
-    /// another page, moving a page to the Trash and any tool it doesn't know do. A call that
-    /// would fail anyway doesn't ask: it runs and returns its error.
+    /// The page is one they named in what they asked: “añádelo a Recetas” is already the yes.
+    private func isNamed(_ page: Page?) -> Bool { page.map { JotRequest.names($0.title, in: request) } ?? false }
+
+    /// They've asked for it to go, or it's something it has just made: it goes to the Trash, where it
+    /// waits thirty days, and its card brings it back. What others see is always asked.
+    private func mayGo(_ pages: [Page]) -> Bool {
+        !pages.contains(where: isShared) && (wantsGone || pages.allSatisfy { newPages.contains($0.uuid) })
+    }
+
+    /// The pages a call throws away. The ones inside another of them go with it.
+    public func pagesToTrash(_ args: JSONValue) -> [Page] {
+        var seen: Set<UUID> = []
+        let pages = (pageList(args["pages"]) + pageList(args["page"])).compactMap { findPage($0) }.filter { $0.kind != .row && seen.insert($0.uuid).inserted }
+        return pages.filter { page in !page.ancestors.contains { seen.contains($0.uuid) } }
+    }
+
+    /// What the person is asked before a call runs, or `nil` when it can go ahead. What they've asked
+    /// for is just done, and so is reading, creating, arranging and adding to the open page: it asks
+    /// for what would be its own idea, by changing or throwing away what's theirs, and for what others
+    /// see. A call that would fail anyway doesn't ask: it runs and returns its error.
     public func permission(for name: String, _ args: JSONValue, alwaysAllowed: Set<String> = []) -> AssistantPermissionRequest? {
         if rightsRefusal(name, args) != nil { return nil }
-        // Taking rows away asks always, wherever they are.
         if name == "delete_rows" {
-            guard let page = findDatabase(args["database"]?.stringValue), let database = page.database else { return nil }
+            guard let page = findDatabase(args["database"]?.stringValue), let database = page.database, !mayGo([page]), !alwaysAllowed.contains(name) else { return nil }
             let rows = pageList(args["rows"]).compactMap { findRow($0, in: database) }
             guard !rows.isEmpty else { return nil }
             return AssistantPermissionRequest(tool: name, action: .trashRows, target: page.title, count: rows.count)
         }
         // Changing a database asks, unless it is open, shown in the open page or Jot's own.
         if Self.databaseTools.contains(name), name != "create_database" {
-            guard let database = findDatabase(args["database"]?.stringValue), !ownPages.contains(database.uuid),
+            guard let database = findDatabase(args["database"]?.stringValue), !ownPages.contains(database.uuid), !isNamed(database),
                   AssistantPermission.needsPermission(tool: name, targetsOpenPage: isInFront(database), alwaysAllowed: alwaysAllowed)
             else { return nil }
             return AssistantPermissionRequest(tool: name, action: .editPage, target: database.title)
@@ -415,14 +438,12 @@ public struct AssistantTools {
             return nil
         case .edit:
             guard let page = findPage(args["page"]?.stringValue) ?? openPage,
-                  !ownPages.contains(page.uuid),
-                  // “Put it in Ideas” is already the yes.
-                  !(name == Self.placeImageTool && JotRequest.names(page.title, in: request)),
+                  !ownPages.contains(page.uuid), !isNamed(page), !(name == "delete_blocks" && wantsGone && !isShared(page)),
                   AssistantPermission.needsPermission(tool: name, targetsOpenPage: isOpen(page), alwaysAllowed: alwaysAllowed)
             else { return nil }
             return AssistantPermissionRequest(tool: name, action: .editPage, target: page.title)
         case .add:
-            guard let page = findPage(args["page"]?.stringValue) ?? openPage, !ownPages.contains(page.uuid) else { return nil }
+            guard let page = findPage(args["page"]?.stringValue) ?? openPage, !ownPages.contains(page.uuid), !isNamed(page) else { return nil }
             let count = min(args["blocks"]?.arrayValue?.count ?? 0, 200)
             guard count > 0,
                   AssistantPermission.needsPermission(tool: name, targetsOpenPage: isOpen(page), alwaysAllowed: alwaysAllowed)
@@ -432,10 +453,15 @@ public struct AssistantTools {
             guard AssistantPermission.needsPermission(tool: name, targetsOpenPage: false, alwaysAllowed: alwaysAllowed) else { return nil }
             if name == "spread_late" {
                 let late = lateTasks().map(\.plainText)
-                guard !late.isEmpty else { return nil }
+                guard !late.isEmpty, !JotRequest.asksToPlan(request) else { return nil }
                 return AssistantPermissionRequest(tool: name, action: .updateTask, target: late.prefix(3).joined(separator: ", "), count: late.count)
             }
-            if name == "move_page" || name == "place_page", let page = findPage(args["page"]?.stringValue), ownPages.contains(page.uuid) { return nil }
+            if name == "move_page" || name == "place_page", let page = findPage(args["page"]?.stringValue) {
+                let home = name == "move_page" ? findPage(args["parent"]?.stringValue) : (findPage(args["before"]?.stringValue) ?? findPage(args["after"]?.stringValue))?.parent
+                // Put where others are, they'd see it.
+                let isShown = home.map(isShared) == true && !isShared(page) && !isNamed(home)
+                if !isShown, ownPages.contains(page.uuid) || isNamed(page) || JotRequest.asksToArrange(request) { return nil }
+            }
             guard name == "update_task" else {
                 // A tool this version doesn't know: the person decides, by the page it names or its own name.
                 return AssistantPermissionRequest(tool: name, action: .editPage, target: findPage(args["page"]?.stringValue)?.title ?? name)
@@ -444,7 +470,7 @@ public struct AssistantTools {
                   case .success(let changes) = taskChanges(block, args), !changes.isEmpty
             else { return nil }
             if ownTasks.contains(block.uuid) || block.page.map({ ownPages.contains($0.uuid) }) == true
-                || JotRequest.names(block.plainText, in: request) { return nil }
+                || JotRequest.names(block.plainText, in: request) || JotRequest.asksToPlan(request) { return nil }
             return AssistantPermissionRequest(
                 tool: name,
                 action: .updateTask,
@@ -453,7 +479,8 @@ public struct AssistantTools {
                 changes: changes
             )
         case .remove:
-            guard let page = findPage(args["page"]?.stringValue), page.kind != .row else { return nil }
+            let pages = pagesToTrash(args)
+            guard let page = pages.first, !mayGo(pages), !alwaysAllowed.contains(name) else { return nil }
             var subpages = 0
             func count(_ page: Page) {
                 for child in page.visibleChildren {
@@ -461,8 +488,10 @@ public struct AssistantTools {
                     count(child)
                 }
             }
-            count(page)
-            return AssistantPermissionRequest(tool: name, action: .trashPage, target: page.title, count: subpages)
+            pages.forEach(count)
+            var asked = AssistantPermissionRequest(tool: name, action: .trashPage, target: page.title, count: subpages)
+            if pages.count > 1 { asked.list = pages.map(\.title) }
+            return asked
         }
     }
 
@@ -477,9 +506,7 @@ public struct AssistantTools {
             }
             return []
         case .trashedPage:
-            if let page = repository.page(with: change.pageID), page.isTrashed {
-                repository.restore(page)
-            }
+            for page in ([change.pageID] + change.otherPageIDs).compactMap({ repository.page(with: $0) }) where page.isTrashed { repository.restore(page) }
             return []
         case .renamedPage:
             if let page = repository.page(with: change.pageID), let title = change.previousTitle {
@@ -676,11 +703,11 @@ public struct AssistantTools {
         ],
         [
             "name": "trash_page",
-            "description": "Moves a page and its subpages to the Trash, where they can be restored for 30 days. Only when the person asks to delete or remove a page. The app asks the person first.",
+            "description": "Moves pages, with their subpages, to the Trash, where they can be restored for 30 days. Only when the person asks for something to go. Then do it at once, all of them in one call, without asking them: the app asks when it has to.",
             "parameters": [
                 "type": "object",
-                "properties": ["page": ["type": "string", "description": "The page id."]],
-                "required": ["page"],
+                "properties": ["pages": ["type": "array", "items": ["type": "string"], "description": "The ids of all the pages to throw away."]],
+                "required": ["pages"],
             ],
         ],
         [
@@ -1162,15 +1189,19 @@ public struct AssistantTools {
     }
 
     func trashPage(_ args: JSONValue) -> Outcome {
-        guard let page = findPage(args["page"]?.stringValue) else {
-            return Outcome(response: ["error": "No page matches that id or title."])
+        let asked = pageList(args["pages"]) + pageList(args["page"]), pages = pagesToTrash(args)
+        guard let first = pages.first else {
+            let isRow = asked.contains { findPage($0)?.kind == .row }
+            return Outcome(response: ["error": .string(isRow ? "That's a row of a database: use delete_rows." : "No page matches that id or title. It may be in the Trash already.")])
         }
-        guard page.kind != .row else {
-            return Outcome(response: ["error": "That is a database row; it can't be trashed from here."])
-        }
-        repository.trash(page)
-        let change = AssistantChange(kind: .trashedPage, pageID: page.uuid, pageTitle: page.title)
-        return Outcome(response: ["trashed_page_id": .string(page.uuid.uuidString), "restorable_days": 30], change: change)
+        let missing = asked.filter { findPage($0) == nil }
+        pages.forEach(repository.trash)
+        var change = AssistantChange(kind: .trashedPage, pageID: first.uuid, pageTitle: first.title)
+        change.otherPageIDs = pages.dropFirst().map(\.uuid)
+        if pages.count > 1 { change.detail = pages.map(\.title).filter { !$0.isEmpty }.joined(separator: ", ") }
+        var response: [String: JSONValue] = ["trashed": .array(pages.map { .string($0.title.isEmpty ? "Untitled" : $0.title) }), "trashed_page_ids": .array(pages.map { .string($0.uuid.uuidString) }), "restorable_days": 30]
+        if !missing.isEmpty { response["not_found"] = .array(missing.map { .string($0) }) }
+        return Outcome(response: .object(response), change: change)
     }
 
     func renamePage(_ args: JSONValue) -> Outcome {
@@ -1861,7 +1892,7 @@ public struct AssistantTools {
         var moving: [Page?] = []
         switch name {
         case "trash_page":
-            moving = [findPage(args["page"]?.stringValue)]
+            moving = pagesToTrash(args)
         case "move_page":
             moving = [findPage(args["page"]?.stringValue)]
             changing.append(findPage(args["parent"]?.stringValue))
@@ -1880,6 +1911,14 @@ public struct AssistantTools {
     }
 
     /// Page ids or titles given as a list, or as one alone.
+    /// What takes something of theirs away: let through together for what's left of a request.
+    nonisolated public static let throwingTools: Set<String> = ["trash_page", "delete_rows"]
+
+    /// Several calls to throw pages away, as one.
+    nonisolated public static func trashedTogether(_ calls: [JSONValue]) -> JSONValue {
+        ["pages": .array(calls.flatMap { args in [args["pages"], args["page"]].compactMap { $0 }.flatMap { $0.arrayValue ?? [$0] } })]
+    }
+
     func pageList(_ value: JSONValue?) -> [String] {
         (value?.arrayValue?.compactMap(\.stringValue) ?? [value?.stringValue].compactMap { $0 }).filter { !$0.isEmpty }
     }

@@ -186,6 +186,9 @@ final class AgentHands {
         var work = works[run] ?? Work()
         var tools = AssistantTools(repository: repository, openPageID: app.visiblePageID, edits: work.edits, databaseNames: .localized, project: agent.writeRoot)
         tools.request = asked
+        tools.wantsGone = JotRequest.asksToThrowAway(asked) || AgentsStore.shared.wantsGone(in: run)
+        tools.newPages = Set(work.changes.flatMap(\.createdPageIDs)).union(work.pages)
+        tools.isShared = { space.sync.share(of: $0) != nil }
         tools.ownPages = Set(work.changes.flatMap(\.createdPageIDs)).union(work.pages)
         tools.ownTasks = Set(work.changes.flatMap(\.createdBlockIDs))
         tools.canEdit = { PageRights($0).canEdit }

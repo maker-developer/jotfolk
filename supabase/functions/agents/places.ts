@@ -61,8 +61,12 @@ export function placeOf(name: string, args: Record<string, unknown>, agent: Agen
       return PROJECTS;
     case "project_tree":
       return page ? onPage(page) : PROJECTS;
-    case "read_page": case "replace_page_content": case "rename_page": case "move_page": case "trash_page":
+    case "read_page": case "replace_page_content": case "rename_page": case "move_page":
       return page ? onPage(page) : null;
+    case "trash_page": {
+      const first = page ?? (Array.isArray(args.pages) ? id(args.pages[0]) : null);
+      return first ? onPage(first) : null;
+    }
     case "append_to_page":
       return page ? { ...onPage(page), end: true } : null;
     case "create_page": case "write_document": case "write_presentation": {

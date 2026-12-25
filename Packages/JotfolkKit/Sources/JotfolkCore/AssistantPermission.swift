@@ -72,7 +72,7 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
     public var kind: String?
     /// They asked for all of it, so the yes that's offered first is for all.
     public var isWide: Bool?
-    /// For `webAct`: the names of the buttons, when they're several.
+    /// When they're several of the same in one go: the names of the buttons, or of the pages.
     public var list: [String]?
     /// For `webAct`: what the page itself asks, when it's the answer to a dialog of its own.
     public var question: String?
@@ -99,11 +99,44 @@ public struct AssistantPermissionRequest: Codable, Hashable, Sendable {
         self.changes = changes
     }
 
-    /// True when the person may let this kind of action through for the rest of the
-    /// conversation. Moving pages to the Trash always asks.
+    /// True when the person may let this kind of action through for the rest of the conversation.
     public var canAlwaysAllow: Bool { ![.trashPage, .trashRows, .publishPage, .unpublishPage, .addComment, .deleteAgent, .webAct, .webSignIn, .webLogin, .webCode, .webHandOver, .openAddress].contains(action) }
     /// True when one yes can be for all of these in this request.
-    public var canCoverAll: Bool { action == .webAct && kind != nil }
+    public var canCoverAll: Bool { (action == .webAct && kind != nil) || [.trashPage, .trashRows].contains(action) }
+
+    /// Something goes with it.
+    public var takesAway: Bool { [.trashPage, .trashRows, .deleteAgent].contains(action) }
+
+    /// How a yes to it can be given in words, out loud or written where they type.
+    public enum Spoken: Sendable { case plain, firm, done, hands }
+    public var spoken: Spoken {
+        switch action {
+        // Something has to be written that isn't said out loud, or anyone near would hear it.
+        case .webLogin, .webCode: .hands
+        case .webHandOver: .done
+        // It can't be undone, others will see it, or it counts on a site.
+        case .deleteAgent, .publishPage, .addComment, .webAct: .firm
+        default: .plain
+        }
+    }
+
+    /// Whether these words of theirs answer it, and how. Written in front of its card a plain yes is
+    /// enough; said on a call, what can't be taken back takes a firm one.
+    public func answer(in words: String, isWritten: Bool) -> SpokenAnswer? {
+        let echo = takesAway ? SpokenAnswer.throwing : [], words = SpokenAnswer.parts(words, echo: echo).answer
+        return switch spoken {
+        case .hands: SpokenAnswer.read(words) == .no ? .no : nil
+        case .done: SpokenAnswer.saysDone(words) ? .yes : SpokenAnswer.read(words) == .no ? .no : nil
+        case .firm: SpokenAnswer.read(words, isFirm: !isWritten)
+        case .plain: SpokenAnswer.read(words, echo: echo)
+        }
+    }
+
+    /// Whether a yes said in words is for all of these: they said so, or had asked for all of it.
+    public func covers(_ answer: SpokenAnswer) -> Bool { answer == .all && (canCoverAll || canAlwaysAllow) || answer == .yes && canCoverAll && isWide == true }
+
+    /// What goes with their answer and is something else to do.
+    public func rest(of words: String) -> String? { SpokenAnswer.parts(words, echo: takesAway ? SpokenAnswer.throwing : []).rest }
 }
 
 /// When Jot must ask first. Reading, asking and creating new things don't ask (everything Jot
@@ -147,7 +180,8 @@ public enum AssistantPermission {
         case .read, .ask, .create, .arrange: return false
         case .add, .edit: return !targetsOpenPage && !alwaysAllowed.contains(name)
         case .change: return !alwaysAllowed.contains(name)
-        case .remove: return true
+        // Let through only for what's left of what they're asking, or when it's what they asked for.
+        case .remove: return !alwaysAllowed.contains(name)
         }
     }
 
@@ -159,7 +193,7 @@ public enum AssistantPermission {
         ]
         if let reply, !reply.isEmpty {
             object["reply"] = .string(reply)
-            object["note"] = "The person didn't allow this and wrote the reply instead. Nothing was changed."
+            object["note"] = "The person didn't say yes: they answered with the reply. Nothing was changed. Do what the reply says. If this is still needed after that, call it again and the app will ask them."
         }
         return .object(object)
     }

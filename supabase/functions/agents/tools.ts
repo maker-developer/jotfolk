@@ -177,7 +177,9 @@ export function declarations(agent: Agent): unknown[] {
       fn("move_page", "Puts a page under another page, or at the top level with no parent.", {
         page, parent: { type: "string", description: "The id of the page it goes under. Omit for the top level." },
       }, ["page"]),
-      fn("trash_page", "Moves a page, with what's under it, to the trash (the person can bring it back, and undoing the run does). Only when the task asks for it.", { page }, ["page"]),
+      fn("trash_page", "Moves pages, with what's under them, to the trash (the person can bring them back, and undoing the run does). Only when the task asks for it, and then at once, all of them in one call.", {
+        page, pages: { type: "array", items: { type: "string" }, description: "Several at once, by their ids." },
+      }, []),
     );
   }
   tools.push(fn("create_image", "Makes a real picture from a description and shows it in your thread, where the person can add it to a page, make it a page's cover or share it. Use it whenever they ask for an image, drawing, illustration, cover or icon; never draw with text characters. Describe it fully in English: subject, style, colors, composition, any text word for word. One picture per call; it takes up to a minute.", {
@@ -426,15 +428,31 @@ async function carry(name: string, args: Record<string, unknown>, agent: Agent, 
       return { ok: true, page: id, title: title(moved.title), parent };
     }
     case "trash_page": {
-      const id = pageID(args.page);
-      await mayWrite(id, agent, store);
-      if (id === agent.write_root) throw new Error("Your project itself can't go to the trash.");
-      const trashed = await store.rpc("page_trash_as", { p_owner: owner, p_page: id });
-      await store.addChange(run, { kind: "trashed_page", record_user: trashed.user, page: id, data: {} });
-      step.subject = title(trashed.title);
+      const asked = [args.page, ...(Array.isArray(args.pages) ? args.pages : [])].filter((one) => String(one ?? "").trim());
+      const ids = [...new Set((asked.length ? asked : [args.page]).map(pageID))].slice(0, 50);
+      // All or none is asked for before anything goes.
+      for (const id of ids) {
+        await mayWrite(id, agent, store);
+        if (id === agent.write_root) throw new Error("Your project itself can't go to the trash.");
+      }
+      const gone: { page: string; title: string }[] = [], failed: string[] = [];
+      for (const id of ids) {
+        try {
+          const trashed = await store.rpc("page_trash_as", { p_owner: owner, p_page: id });
+          await store.addChange(run, { kind: "trashed_page", record_user: trashed.user, page: id, data: {} });
+          gone.push({ page: id, title: title(trashed.title) });
+        } catch (error) {
+          // One that went with the page it was in, or was there already: the rest still go.
+          if (ids.length === 1) throw error;
+          failed.push(`${id}: ${error instanceof Error ? error.message : String(error)}`.slice(0, 200));
+        }
+      }
+      if (!gone.length) throw new Error(failed.join("; "));
+      step.subject = gone[0].title;
+      if (gone.length > 1) step.detail = String(gone.length);
       // The page is gone from its place: the agent is back among the rest.
       step.place = PROJECTS;
-      return { ok: true, page: id, title: title(trashed.title), trashed: true };
+      return gone.length === 1 && !failed.length ? { ok: true, ...gone[0], trashed: true } : { ok: true, trashed: gone, ...(failed.length ? { not_trashed: failed } : {}) };
     }
     case "create_image": {
       if (!store.makeImage) throw new Error("Pictures can't be made here.");

@@ -44,7 +44,8 @@ final class PretendAgents {
             let id = UUID().uuidString.lowercased(), agent = body["p_agent"]?.stringValue?.lowercased() ?? ""
             runs.append(["id": .string(id), "agent_id": .string(agent), "trigger": body["p_trigger"] ?? "manual", "request": body["p_request"] ?? "", "status": "running", "created_at": .string(SyncDates.string(.now))])
             print("PLAY run \(body["p_request"]?.stringValue?.replacingOccurrences(of: "\n", with: " ").suffix(700) ?? "")")
-            Task { try? await Task.sleep(for: .seconds(1)); await go(id) }
+            // Put to work by Jot, it does a thing of its own, the first one asked for taking longer.
+            if body["p_trigger"] == "chat" { let first = runs.count == 1; Task { await help(id, first) } } else { Task { try? await Task.sleep(for: .seconds(1)); await go(id) } }
             return try (["id": .string(id)] as JSONValue).data()
         case "agent_answer":
             guard let at, runs[at]["status"] == "waiting" else { throw SyncFailure.server(400, "This run isn't waiting for an answer.") }
@@ -69,6 +70,18 @@ final class PretendAgents {
 
     private func step(_ run: String, _ row: [String: JSONValue]) {
         steps.append((run, .object(row.merging(["id": .number(Double(steps.count + 1)), "created_at": .string(SyncDates.string(.now))]) { a, _ in a })))
+    }
+
+    private func help(_ run: String, _ isSlow: Bool) async {
+        try? await Task.sleep(for: .seconds(1.5))
+        step(run, ["kind": "tool", "tool": "search_pages", "subject": .string(isSlow ? "mudanza" : "compra"), "detail": "2"])
+        try? await Task.sleep(for: .seconds(isSlow ? 11 : 4))
+        guard let at = runs.firstIndex(where: { $0["id"]?.stringValue == run }), runs[at]["status"] == "running" else { return }
+        let text = isSlow ? "Para la mudanza falta reservar la **furgoneta** y pedir cajas. Lo demás ya está en tus notas." : "Leche, pan, huevos y tomates."
+        runs[at]["status"] = "done"
+        runs[at]["summary"] = .string(text)
+        runs[at]["finished_at"] = .string(SyncDates.string(.now))
+        print("PLAY helped \(text)")
     }
 
     /// Its next turn: what it asks of the app, or its last words.

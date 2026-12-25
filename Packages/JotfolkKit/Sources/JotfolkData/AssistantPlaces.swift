@@ -14,7 +14,8 @@ extension AssistantTools {
         let args = settled(name, args)
         let page = findPage(args["page"]?.stringValue)
         switch name {
-        case "read_page", "rename_page", "trash_page", "set_look", "set_favorite", "duplicate_page":
+        case "trash_page": return pagesToTrash(args).prefix(6).map(place(of:))
+        case "read_page", "rename_page", "set_look", "set_favorite", "duplicate_page":
             return page.map { [place(of: $0)] } ?? []
         case "move_page":
             guard let page else { return [] }

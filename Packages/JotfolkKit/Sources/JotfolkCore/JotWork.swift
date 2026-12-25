@@ -241,6 +241,27 @@ public struct JotPlan: Codable, Hashable, Sendable {
     ]
 }
 
+/// What had been said just before a request, for those that mean little by themselves.
+public struct JotBefore: Equatable, Sendable {
+    /// The last thing they'd said.
+    public var words: String
+    /// What they'd been asked, when the answer to that ended in a question.
+    public var question: String?
+
+    public init(words: String = "", answer: String = "") {
+        self.words = words
+        let last = answer.split(whereSeparator: \.isNewline).last { !$0.allSatisfy(\.isWhitespace) }.map(String.init) ?? ""
+        question = last.contains("?") ? String(last.suffix(300)) : nil
+    }
+
+    /// From what has been said on a call, a line each: “They: …” and “You: …”.
+    public init(call said: String) {
+        let lines = said.split(separator: "\n").map(String.init)
+        func last(_ who: String) -> String { lines.last { $0.hasPrefix(who) }.map { String($0.dropFirst(who.count)) } ?? "" }
+        self.init(words: last("They: "), answer: last("You: "))
+    }
+}
+
 /// What the person's own words say about how to work.
 public enum JotRequest {
     /// Long enough to be a job of its own, not a word on the one under way.
@@ -252,6 +273,60 @@ public enum JotRequest {
         return ["no me pidas", "no me preguntes", "no preguntes", "sin preguntar", "sin pedirme", "no pares", "no te detengas", "hasta terminar",
                 "don't ask", "don\u{2019}t ask", "do not ask", "without asking", "don't stop", "don\u{2019}t stop", "do not stop"].contains { words.contains($0) }
     }
+
+    /// They asked, in so many words, for something to be thrown away: “bórrala”, “quita las páginas
+    /// vacías”. It goes to the Trash, where it's kept thirty days, so there's nothing left to ask. In a
+    /// long message it can be about anything, or be pasted text: then it's asked.
+    public static func asksToThrowAway(_ text: String) -> Bool { asks(text, throwing, thrown) }
+
+    /// The same said in two goes: “elimina” — “¿qué?” — “lo del clima”, “todavía queda una”, or a yes to
+    /// “¿la borro?”.
+    public static func asksToThrowAway(_ text: String, after before: JotBefore) -> Bool {
+        if asksToThrowAway(text) { return true }
+        let answer = SpokenAnswer.read(text)
+        guard answer != .no else { return false }
+        if answer != nil, let question = before.question, asksToThrowAway(question) { return true }
+        return asksToThrowAway(before.words) && (before.question != nil || goesOn(text))
+    }
+
+    /// They asked for pages to be put somewhere: “mueve las recetas a Cocina”, “organízame esto”.
+    public static func asksToArrange(_ text: String) -> Bool { asks(text, arranging, arranged) }
+
+    /// They asked for their to-dos to be changed, without saying each: “pasa las atrasadas a hoy”.
+    public static func asksToPlan(_ text: String) -> Bool {
+        asks(text, arranging + planning, arranged.union(planned)) && words(text).contains { word in tasks.contains { word.hasPrefix($0) } }
+    }
+
+    /// A few words that go on with what was just asked: “todavía queda una”, “esa también”.
+    public static func goesOn(_ text: String) -> Bool {
+        let words = words(text)
+        return !words.isEmpty && words.count <= 14 && words.contains { following.contains($0) }
+    }
+
+    private static func words(_ text: String) -> [String] {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).replacingOccurrences(of: "\u{2019}", with: "'")
+            .split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
+    }
+
+    /// One of these verbs, and not to say no to it: “no la borres”, “sin mover nada”.
+    private static func asks(_ text: String, _ stems: [String], _ whole: Set<String>) -> Bool {
+        guard !isNewJob(text) else { return false }
+        let words = words(text)
+        return words.indices.contains { index in
+            (whole.contains(words[index]) || stems.contains { words[index].hasPrefix($0) }) && words[..<index].suffix(3).allSatisfy { !unwanted.contains($0) }
+        }
+    }
+
+    private static let throwing = ["borra", "borre", "borro", "elimin", "bota", "botes", "tirala", "tiralo", "deshazte", "deshacerte", "descarta", "delete", "deleting", "trash", "discard", "throw"]
+    private static let thrown: Set<String> = ["papelera", "quita", "quitala", "quitalo", "quitalas", "quitalos", "quitame", "quites", "quito", "quitar", "tira", "tiro", "tirar", "vacia", "vacio", "vaciar", "remove", "erase", "rid"]
+    private static let arranging = ["muev", "mover", "organi", "reorgani", "coloca", "clasifi", "agrupa", "acomod", "move", "moving", "arrange", "sort", "tidy"]
+    private static let arranged: Set<String> = ["ordena", "ordename", "ordenala", "ordenalo", "ordenalas", "ordenalos", "ordenar", "ordenes", "pasa", "pasala", "pasalo", "pasalas", "pasalos", "pasame", "pasar", "pases", "pon", "ponla", "ponlo", "ponlas", "ponlos", "poner", "mete", "metela", "metelo", "metelas", "metelos", "meter", "put", "group"]
+    private static let planning = ["marca", "complet", "cambia", "cambie", "aplaz", "pospon", "reprogram", "reparte", "repart", "adelant", "termina", "tacha", "mark", "check", "finish", "reschedul", "postpon", "spread", "change"]
+    private static let planned: Set<String> = ["da", "dalas", "quita", "quitale", "quitales", "set"]
+    private static let tasks = ["tarea", "pendiente", "recordatorio", "atrasad", "vencid", "task", "todo", "to-do", "reminder", "overdue"]
+    private static let unwanted: Set<String> = ["no", "sin", "nunca", "ni", "don't", "dont", "not", "never", "without"]
+    private static let following: Set<String> = ["queda", "quedan", "quedo", "quedaron", "falta", "faltan", "falto", "tambien", "otra", "otro", "otras", "otros", "demas", "esa", "ese", "esas", "esos", "esta", "este", "estas", "estos", "todas", "todos",
+                                                 "left", "also", "too", "that", "those", "these", "this", "other", "others", "rest", "all"]
 
     /// Whether they named this to-do in what they asked: every word of it is in their message.
     /// Long messages don't count, since they can carry pasted text.
@@ -306,7 +381,7 @@ public struct JotBudget: Sendable {
         let new = Self.newTokens(usage, after: lastInput)
         lastInput = usage.input
         tokens += new
-        totalTokens += max(0, usage.total)
+        totalTokens += max(0, usage.whole)
         return new
     }
 

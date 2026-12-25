@@ -455,6 +455,28 @@ test("to-dos are worked on in their day, or on their page", async () => {
   assert.deepEqual(await place("trash_page", { page: PAGE }), { in: "projects" });
 });
 
+test("several pages go to the trash in one call, and one that can't doesn't keep the rest", async () => {
+  const OTHER = "0a1b2c3d-0000-4000-8000-00000000000b", LOST = "0a1b2c3d-0000-4000-8000-00000000000c";
+  const went: string[] = [];
+  const store: Store = {
+    rpc: async (name: string, args: any) => {
+      if (name === "page_can_edit_as") return true;
+      if (name !== "page_trash_as") throw new Error("unexpected " + name);
+      if (args.p_page === LOST) throw new Error("There's no such page.");
+      went.push(args.p_page);
+      return { page: args.p_page, user: OWNER, title: args.p_page === OTHER ? "Otra" : "Vieja" };
+    },
+    recordUser: async () => OWNER, pageTitle: async () => null, blockPage: async () => PAGE, addChange: async () => {}, saveMemory: async () => {},
+  };
+  const { result, step } = await runTool("trash_page", { pages: [PAGE, OTHER, PAGE, LOST] }, agent(), run(), store);
+  assert.deepEqual(went, [PAGE, OTHER]);
+  assert.equal(step.detail, "2");
+  assert.equal((result as any).trashed.length, 2);
+  assert.match((result as any).not_trashed[0], /no such page/);
+  const one = await runTool("trash_page", { page: LOST }, agent(), run(), store);
+  assert.equal(one.step.failed, true);
+});
+
 // MARK: - The app, the map and where things go
 
 const inApp = (words: string) => `${words}\n${APP_MARK}${JSON.stringify({ device: "phone-1", where: "On the calendar, at 2026-12-23." })}`;

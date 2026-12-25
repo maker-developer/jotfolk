@@ -183,7 +183,7 @@ struct AssistantToolsTests {
         #expect(jot.permission(for: "update_task", ["task": "Nada", "done": true]) == nil)
         #expect(jot.permission(for: "update_task", ["task": "Repasar Krebs", "done": true], alwaysAllowed: ["update_task"]) == nil)
 
-        let trash = jot.permission(for: "trash_page", ["page": .string(other.uuid.uuidString)], alwaysAllowed: ["trash_page"])
+        let trash = jot.permission(for: "trash_page", ["page": .string(other.uuid.uuidString)], alwaysAllowed: ["update_task"])
         #expect(trash?.action == .trashPage)
         #expect(task.isChecked == false)
     }
@@ -275,6 +275,57 @@ struct AssistantToolsTests {
         jot.ownTasks = []
         jot.ownPages = [page.uuid]
         #expect(jot.permission(for: "update_task", change) == nil)
+    }
+
+    /// “Bórralas todas”: they go in one call, without asking, and come back in one Undo.
+    @Test func whatTheyAskToThrowAwayGoesAtOnce() throws {
+        let folder = repository.createPage(title: "Viejo"), inside = repository.createPage(title: "Dentro", parent: folder), loose = repository.createPage(title: ""), kept = repository.createPage(title: "Ideas")
+        let args: JSONValue = ["pages": .array([folder, inside, loose].map { .string($0.uuid.uuidString) })]
+        var jot = tools()
+        // Its own idea is asked once, for all of them.
+        let asked = try #require(jot.permission(for: "trash_page", args))
+        #expect(asked.list == ["Viejo", ""] && asked.count == 1)
+        #expect(jot.permission(for: "trash_page", args, alwaysAllowed: ["trash_page"]) == nil)
+        jot.wantsGone = true
+        #expect(jot.permission(for: "trash_page", args) == nil)
+        // What others see is theirs too.
+        jot.isShared = { $0.uuid == loose.uuid }
+        #expect(jot.permission(for: "trash_page", args) != nil)
+        jot.isShared = { _ in false }
+        jot.wantsGone = false
+        jot.newPages = [folder.uuid, loose.uuid]
+        #expect(jot.permission(for: "trash_page", args) == nil)
+        #expect(jot.permission(for: "trash_page", ["page": .string(kept.uuid.uuidString)]) != nil)
+
+        let outcome = jot.run("trash_page", args), change = try #require(outcome.change)
+        #expect(folder.isTrashed && inside.isTrashed && loose.isTrashed && !kept.isTrashed)
+        #expect(outcome.response["trashed"]?.arrayValue?.count == 2)
+        #expect(change.pageID == folder.uuid && change.otherPageIDs == [loose.uuid] && change.detail == "Viejo")
+        _ = jot.undo(change)
+        #expect(!folder.isTrashed && !inside.isTrashed && !loose.isTrashed)
+        #expect(jot.run("trash_page", ["pages": ["nada"]]).change == nil)
+    }
+
+    /// Naming the page, or asking for the kind of change, is already the yes.
+    @Test func whatTheyAskForIsntAskedAgain() {
+        let notes = repository.createPage(title: "Recetas"), folder = repository.createPage(title: "Cocina"), shared = repository.createPage(title: "Equipo")
+        let task = repository.appendBlock(to: notes, type: .todo, text: "Comprar sal")
+        let id: JSONValue = .string(notes.uuid.uuidString), add: JSONValue = ["page": id, "blocks": [["type": "paragraph", "text": "Flan"]]]
+        let move: JSONValue = ["page": id, "parent": .string(folder.uuid.uuidString)], out: JSONValue = ["page": id, "parent": .string(shared.uuid.uuidString)], done: JSONValue = ["task": .string(task.uuid.uuidString), "done": true]
+        var jot = tools()
+        jot.isShared = { $0.uuid == shared.uuid }
+        for (name, args) in [("add_blocks", add), ("move_page", move), ("update_task", done)] { #expect(jot.permission(for: name, args) != nil, "\(name)") }
+        jot.request = "Añade un flan a mis recetas"
+        #expect(jot.permission(for: "add_blocks", add) == nil)
+        jot.request = "Organízame las páginas"
+        #expect(jot.permission(for: "move_page", move) == nil)
+        #expect(jot.permission(for: "move_page", out) != nil)
+        jot.request = "Mueve las recetas a Equipo"
+        #expect(jot.permission(for: "move_page", out) == nil)
+        jot.request = "Marca todas las tareas como hechas"
+        #expect(jot.permission(for: "update_task", done) == nil)
+        jot.request = "No cambies ninguna tarea"
+        #expect(jot.permission(for: "update_task", done) != nil)
     }
 
     @Test func putsItsPictureInAPageAndTakesItBack() throws {

@@ -77,6 +77,28 @@ struct JotBudgetCountingTests {
         #expect(JotRequest.isNewJob(String(repeating: "Quiero una prueba. ", count: 20)))
     }
 
+    @Test func knowsWhenTheyAskForSomethingToGo() {
+        for text in ["Bórrala", "Elimina las páginas sueltas", "quítame esa nota", "Tira lo que está vacío", "Mándala a la papelera", "Throw them away", "Delete the old ones"] { #expect(JotRequest.asksToThrowAway(text), "\(text)") }
+        for text in ["No la borres", "Ordena las notas sin eliminar nada", "Resume la página", "Don\u{2019}t delete anything", "", "Escribe esto en Ideas: " + String(repeating: "borra ", count: 60)] { #expect(!JotRequest.asksToThrowAway(text), "\(text)") }
+        // Said in two goes.
+        let asked = JotBefore(words: "Elimina", answer: "Tienes dos.\n\n¿Cuál elimino?"), told = JotBefore(words: "Borra las vacías", answer: "Hecho: eran tres.")
+        #expect(asked.question == "¿Cuál elimino?" && told.question == nil)
+        #expect(JotRequest.asksToThrowAway("La del viaje", after: asked) && !JotRequest.asksToThrowAway("No", after: asked))
+        #expect(!JotRequest.asksToThrowAway("La del viaje", after: told) && JotRequest.asksToThrowAway("Todavía queda una", after: told) && !JotRequest.asksToThrowAway("Ahora hazme un resumen", after: told))
+        // A yes to a question about it is as good as asking for it.
+        #expect(JotRequest.asksToThrowAway("Sí", after: JotBefore(words: "¿Qué páginas están vacías?", answer: "Solo una. ¿Quieres que la borre?")))
+        #expect(!JotRequest.asksToThrowAway("Sí", after: JotBefore(words: "¿Qué páginas están vacías?", answer: "Solo una. ¿La abro?")))
+        // As it was said on a call.
+        #expect(JotBefore(call: "They: Hola\nYou: Dime.\nThey: Elimina\nYou: ¿Qué quieres eliminar?") == JotBefore(words: "Elimina", answer: "¿Qué quieres eliminar?"))
+    }
+
+    @Test func knowsWhenTheyAskForThingsToBeMoved() {
+        for text in ["Organízame las páginas", "Mueve esto a Cocina", "Pon las recetas en su carpeta", "Tidy up my notes"] { #expect(JotRequest.asksToArrange(text), "\(text)") }
+        for text in ["¿Qué hay en Cocina?", "No muevas nada", "Apunta comprar un ordenador"] { #expect(!JotRequest.asksToArrange(text), "\(text)") }
+        for text in ["Pasa las tareas atrasadas a hoy", "Marca todos los pendientes", "Move my overdue tasks to Monday"] { #expect(JotRequest.asksToPlan(text), "\(text)") }
+        for text in ["¿Qué tareas tengo?", "Mueve la página a Cocina", "No cambies las tareas"] { #expect(!JotRequest.asksToPlan(text), "\(text)") }
+    }
+
     @Test func aToDoNamedInTheRequestIsRecognized() {
         #expect(JotRequest.names("Llamar a la abuela", in: "Marca llamar a la abuela como hecha"))
         #expect(JotRequest.names("Repasar fisiología", in: "pasa repasar fisiologia al lunes"))

@@ -130,8 +130,11 @@ struct AssistantDatabaseTests {
     @Test func trashesRowsOnlyWithAYesAndPutsThemBack() throws {
         let page = makeDatabase()
         let database = try #require(page.database)
-        // Even in the open page, and even when everything was allowed.
-        let asked = tools.permission(for: "delete_rows", ["rows": ["Reservar sala"]], alwaysAllowed: ["delete_rows"])
+        // Even in the open page, unless they've asked for it or said yes to all.
+        let asked = tools.permission(for: "delete_rows", ["rows": ["Reservar sala"]], alwaysAllowed: ["update_rows"])
+        var told = tools
+        told.wantsGone = true
+        #expect(told.permission(for: "delete_rows", ["rows": ["Reservar sala"]]) == nil && tools.permission(for: "delete_rows", ["rows": ["Reservar sala"]], alwaysAllowed: ["delete_rows"]) == nil)
         #expect(asked?.action == .trashRows)
         #expect(asked?.count == 1)
         #expect(asked?.canAlwaysAllow == false)

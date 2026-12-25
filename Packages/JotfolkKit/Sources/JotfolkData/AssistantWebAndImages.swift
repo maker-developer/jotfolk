@@ -65,15 +65,15 @@ extension AssistantTools {
     /// Puts a picture made with `create_image` in a page. `run` answers it.
     public static let placeImageTool = "place_image"
 
-    /// Offered only when the device can search.
+    /// The app answers it: it goes out to the network.
     nonisolated public static let searchDeclarations: [JSONValue] = [
         [
             "name": "search_web",
-            "description": "Searches the web now and answers with what current pages say, with their links. Use it for anything recent, changing or outside the person's notes: news, prices, schedules, versions, facts to check, sources to cite. Ask one precise question per call, in the person's language; make a second call only for a different question. Cite the sites you use by name in your answer; the links show under it.",
+            "description": "Searches the web now and brings what the best pages say about it, with their links. For anything recent, changing or outside the notes: weather, news, prices, schedules, versions, facts to check, sources to cite. One thing per call; several calls in the same turn for several things.",
             "parameters": [
                 "type": "object",
                 "properties": [
-                    "query": ["type": "string", "description": "What to find out, as a precise question or search."],
+                    "query": ["type": "string", "description": "In the few words one would write in a search box, with the place and the date when they matter."],
                 ],
                 "required": ["query"],
             ],

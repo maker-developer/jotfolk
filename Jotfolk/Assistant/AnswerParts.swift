@@ -238,6 +238,8 @@ struct MadeRow: View {
             Text(verbatim: change.detail).foregroundStyle(isUndone ? Theme.graphite : Theme.ink)
         case .plannedTasks:
             Text("Overdue, spread out").foregroundStyle(isUndone ? Theme.graphite : Theme.ink)
+        case .trashedPage where !change.otherPageIDs.isEmpty:
+            Text(verbatim: change.detail.isEmpty ? String(localized: "Untitled") : change.detail).foregroundStyle(isUndone ? Theme.graphite : Theme.ink)
         default:
             let title = change.pageTitle.isEmpty ? String(localized: "Untitled") : change.pageTitle
             if !isUndone, let type = FileType(fileName: title) {
@@ -266,7 +268,7 @@ struct MadeRow: View {
             if let rows = edit.trashedRows, !rows.isEmpty { return String(localized: "\(rows.count) rows in the Trash") }
             if edit.changedRows > 0 { return String(localized: "\(edit.changedRows) rows changed") }
             return change.kind.actionTitle
-        case .trashedPage: return String(localized: "Trash")
+        case .trashedPage: return change.otherPageIDs.isEmpty ? String(localized: "Trash") : String(localized: "\(change.otherPageIDs.count + 1) in the Trash")
         default: return change.kind.actionTitle
         }
     }
@@ -276,6 +278,7 @@ struct MadeRow: View {
         case .createdPage: String(localized: "Created “\(change.pageTitle)”")
         case .addedBlocks: String(localized: "Added to “\(change.pageTitle)”")
         case .addedTask, .updatedTask: change.detail
+        case .trashedPage where !change.otherPageIDs.isEmpty: String(localized: "Moved \(change.otherPageIDs.count + 1) pages to the Trash")
         case .trashedPage: String(localized: "Moved “\(change.pageTitle)” to the Trash")
         case .renamedPage: String(localized: "Renamed “\(change.pageTitle)”")
         case .movedPage: String(localized: "Moved “\(change.pageTitle)”")

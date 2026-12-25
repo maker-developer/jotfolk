@@ -157,6 +157,16 @@ struct RootView: View {
                 }
             }
         }
+        // Searches the web and prints what the assistant would get: `-search "<words>" ["<words>"…]`.
+        if let index = arguments.firstIndex(of: "-search") {
+            let queries = arguments[(index + 1)...].prefix { !$0.hasPrefix("-") }
+            Task {
+                for query in queries {
+                    let start = Date.now, search = await AssistantWeb.search(query), text = String(decoding: (try? search.response.data()) ?? Data(), as: UTF8.self)
+                    print("SEARCH \(query) · \(String(format: "%.1f", Date.now.timeIntervalSince(start))) s · \(text.count) letters · \(search.sources.map(\.title))\n\(text)\n=====")
+                }
+            }
+        }
         if let index = arguments.firstIndex(of: "-openJot") {
             let assistant = appModel.assistant
             switch index + 1 < arguments.count ? arguments[index + 1] : "" {

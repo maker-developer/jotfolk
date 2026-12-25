@@ -152,7 +152,7 @@ extension AssistantTools {
             case .updatedTask:
                 if let block = change.blockID.flatMap(liveBlock) { noteTask(block, isNew: false) }
             case .trashedPage:
-                record.trashed.append(change.pageTitle)
+                record.trashed.append(change.otherPageIDs.isEmpty ? change.pageTitle : change.detail)
             case .plannedTasks:
                 for task in change.memory?.tasks ?? [] {
                     if let block = liveBlock(task.id) { noteTask(block, isNew: false) }

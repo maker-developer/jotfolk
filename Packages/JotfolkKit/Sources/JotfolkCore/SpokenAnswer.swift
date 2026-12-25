@@ -18,19 +18,57 @@ public enum SpokenAnswer: Equatable, Sendable {
         // A long speech isn't an answer, even with a yes in it.
         let count = said.split(separator: " ").count
         guard count > 0, count <= 14 else { return nil }
-        var isEager = false
+        var isEager = false, isForAll = false, isGiven = false
+        // “No me preguntes” is the opposite of a no, and for all that's left.
+        for phrase in unasked where said.contains(" \(phrase) ") {
+            said = said.replacingOccurrences(of: " \(phrase) ", with: " ")
+            isEager = true
+            isForAll = true
+        }
         for phrase in agreeing where said.contains(" \(phrase) ") {
             said = said.replacingOccurrences(of: " \(phrase) ", with: " ")
             isEager = true
         }
+        // “Sí, te doy el permiso” is as firm as it gets, whatever words it's said with.
+        for phrase in granting where said.contains(" \(phrase) ") {
+            said = said.replacingOccurrences(of: " \(phrase) ", with: " ")
+            isGiven = true
+        }
         func has(_ words: Set<String>, _ phrases: [String]) -> Bool {
             !words.isDisjoint(with: said.split(separator: " ").map(String.init)) || phrases.contains { said.contains(" \($0) ") }
         }
-        let isNo = has(refusals, refusing), isFirmYes = has(firm, []), isYes = isEager || isFirmYes || has(yeses, accepting) || has(echo, [])
+        // “Para” stops it when it's an order; “tienes permiso para tirarlas” isn't one.
+        let words = said.split(separator: " "), halts = words.indices.contains { words[$0] == "para" && ($0 == words.count - 1 || ["ya", "por", "eso"].contains(words[$0 + 1])) }
+        let isNo = halts || has(refusals, refusing), isFirmYes = isGiven || has(firm, []), isYes = isEager || isFirmYes || has(yeses, accepting) || has(echo, [])
+        // “Sí, pero solo la primera” is neither: it's for whoever asked to understand.
+        if has(limiting, []) { return nil }
         if isNo { return isYes ? nil : .no }
         guard isFirm ? isFirmYes : isYes else { return nil }
-        return has(["todo", "todos", "todas", "all", "everything"], []) ? .all : .yes
+        return isForAll || has(["todo", "todos", "todas", "siempre", "all", "everything", "always"], []) ? .all : .yes
     }
+
+    /// An answer with something else behind it: “sí, y apúntame llamar a Ana”. What's behind is another
+    /// thing to do, and nothing when it's only more of the answer.
+    public static func parts(_ text: String, echo: Set<String> = []) -> (answer: String, rest: String?) {
+        let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        for at in words.indices.dropFirst() where joints.contains(plain(words[at]).joined()) {
+            let first = words[..<at].joined(separator: " "), rest = words[(at + 1)...].joined(separator: " "), after = plain(rest)
+            guard read(first, echo: echo) != nil else { continue }
+            guard after.count >= 3, read(rest, echo: echo) == nil, refusals.isDisjoint(with: after), !after.allSatisfy({ passing.contains($0) || parting.contains($0) }) else { break }
+            return (first, rest)
+        }
+        return (text, nil)
+    }
+    private static let joints: Set<String> = ["y", "e", "and", "ademas", "tambien", "also"]
+
+    /// Words for someone else in the room: “Oye Siri, apaga la tele”. They aren't for whoever's on the call.
+    public static func isForAnother(_ text: String) -> Bool {
+        let said = plain(text)
+        guard let name = said.firstIndex(where: others.contains), name <= 2 else { return false }
+        return said[..<name].allSatisfy { calling.contains($0) }
+    }
+    private static let others: Set<String> = ["siri", "alexa", "cortana", "bixby", "google"]
+    private static let calling: Set<String> = ["oye", "hey", "ey", "hola", "ok", "okay", "okey", "a", "ver", "oiga", "eh"]
 
     /// It's done: said when the step was the person's own.
     public static func saysDone(_ text: String) -> Bool {
@@ -89,11 +127,16 @@ public enum SpokenAnswer: Equatable, Sendable {
     public static let throwing: Set<String> = ["papelera", "elimina", "eliminar", "elimines", "eliminen", "borra", "borrar", "borres", "bota", "botala", "botalo", "tira", "tirala", "tiralo", "trash", "delete", "remove"]
 
     // Without accents nor capitals.
+    private static let unasked = ["no me preguntes mas", "no me preguntes", "no preguntes mas", "no preguntes", "sin preguntarme", "sin preguntar", "no me tienes que preguntar", "no tienes que preguntarme", "no tienes que preguntar",
+                                  "no hace falta que me preguntes", "no hace falta que preguntes", "deja de preguntarme", "deja de preguntar", "don't ask me", "don't ask", "stop asking me", "stop asking", "without asking"]
+    private static let granting = ["te doy el permiso", "te doy mi permiso", "te doy permiso", "te lo doy", "te lo permito", "te doy la autorizacion", "te doy autorizacion", "te autorizo", "tienes mi permiso", "tienes permiso", "tienes la autorizacion",
+                                   "tienes autorizacion", "tienes mi autorizacion", "you have my permission", "you have permission", "i give you permission", "i allow it", "i allow you"]
     private static let agreeing = ["no hay problema", "no pasa nada", "como no", "por que no", "no problem", "why not"]
     private static let yeses: Set<String> = ["si", "sip", "claro", "dale", "vale", "ok", "okay", "okey", "hazlo", "hagale", "adelante", "acepto", "aceptado", "permito", "permitelo", "permite", "correcto", "exacto",
                                              "eliminalo", "eliminala", "eliminalos", "eliminalas", "borralo", "borrala", "borralos", "borralas", "yes", "yeah", "yep", "yup", "sure", "allow", "accept"]
     private static let accepting = ["por supuesto", "de acuerdo", "esta bien", "go ahead", "do it", "of course"]
     private static let firm: Set<String> = ["confirmo", "confirmado", "confirmalo", "confirmar", "apruebo", "aprobado", "autorizo", "autorizado", "confirm", "confirmed", "approve", "approved", "authorize"]
-    private static let refusals: Set<String> = ["no", "nop", "nope", "nunca", "cancela", "cancelalo", "cancelar", "cancel", "para", "detente", "espera", "esperate", "dejalo", "dejala", "negativo", "don't", "dont", "stop", "wait", "never"]
+    private static let refusals: Set<String> = ["no", "nop", "nope", "nunca", "cancela", "cancelalo", "cancelar", "cancel", "detente", "espera", "esperate", "dejalo", "dejala", "negativo", "don't", "dont", "stop", "wait", "never"]
     private static let refusing = ["mejor luego", "todavia no", "not yet"]
+    private static let limiting: Set<String> = ["pero", "solo", "solamente", "menos", "excepto", "salvo", "but", "only", "except", "unless"]
 }

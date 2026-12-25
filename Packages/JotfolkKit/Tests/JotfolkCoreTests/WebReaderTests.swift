@@ -158,4 +158,17 @@ struct WebReaderTests {
         #expect(article.title == "App")
         #expect(article.isThin)
     }
+
+    /// A long page in little: how it begins and what it says of the question, in its order.
+    @Test func bringsWhatAPageSaysOfAQuestion() {
+        let article = WebArticle(url: URL(string: "https://faros.example/")!, title: "Faros", elements: [
+            .paragraph("Portada"), .paragraph("Una guía de los faros de la costa."), .paragraph("Se fundó un club de amigos."), .paragraph("Se venden postales."), .paragraph("Los domingos hay café."),
+            .heading(level: 2, text: "Alturas"), .paragraph("El faro de Chipiona mide 69 metros y es el más alto de España."), .paragraph(String(repeating: "Sin relación. ", count: 200)),
+        ])
+        let said = article.passages(about: "¿Cuál es el faro más alto de España?", limit: 300)
+        #expect(said == "Una guía de los faros de la costa.\n## Alturas\nEl faro de Chipiona mide 69 metros y es el más alto de España.")
+        // It isn't about that at all.
+        #expect(article.passages(about: "volcanes") == "")
+        #expect(WebArticle(url: article.url, title: "", elements: []).passages(about: "x") == "")
+    }
 }

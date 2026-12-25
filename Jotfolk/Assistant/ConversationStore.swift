@@ -196,6 +196,8 @@ struct SavedChange: Codable {
     var edit: PageEdit?
     var database: DatabaseEdit?
     var memory: ChangeMemory?
+    /// The pages that went to the Trash with that one.
+    var others: [UUID]?
 }
 
 enum OneLine {
@@ -280,7 +282,7 @@ extension SavedMessage {
         // One that was at it when the app closed isn't any more.
         message.helpers = (helpers ?? []).map { helper in
             var helper = helper
-            if helper.state == .working { helper.state = .stopped }
+            if helper.state == .working, helper.run == nil { helper.state = .stopped }
             return helper
         }
         message.images = images ?? []
@@ -307,11 +309,12 @@ extension SavedChange {
         edit = change.edit
         memory = change.memory
         database = change.database
+        others = change.otherPageIDs.isEmpty ? nil : change.otherPageIDs
     }
 
     var change: AssistantChange? {
         guard let kind = AssistantChange.Kind(rawValue: kind) else { return nil }
-        return AssistantChange(
+        var change = AssistantChange(
             id: id,
             kind: kind,
             pageID: pageID,
@@ -330,6 +333,8 @@ extension SavedChange {
             database: database,
             memory: memory
         )
+        change.otherPageIDs = others ?? []
+        return change
     }
 }
 

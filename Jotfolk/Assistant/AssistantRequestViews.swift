@@ -1476,14 +1476,12 @@ extension AssistantPermissionRequest {
         }
     }
 
-    var takesAway: Bool { [.trashPage, .trashRows, .deleteAgent].contains(action) }
-
     /// The word of its yes.
     var answer: LocalizedStringKey {
         switch action {
-        case .trashPage: "Trash Page"
+        case .trashPage: list == nil ? "Trash Page" : "Trash Them"
         case .deleteAgent: "Delete"
-        case .trashRows: "Move to Trash"
+        case .trashRows: "Trash Them"
         case .publishPage: "Publish"
         case .webSignIn: "Sign In"
         case .webHandOver, .webLogin, .webCode: "Done"
@@ -1506,7 +1504,7 @@ extension AssistantPermissionRequest {
             }
             return String(localized: "Change the to-do “\(target)”")
         case .trashPage:
-            return String(localized: "Move “\(target)” to the Trash")
+            return list.map { String(localized: "Move \($0.count) pages to the Trash") } ?? String(localized: "Move “\(target)” to the Trash")
         case .editPage:
             return String(localized: "Edit “\(target)”")
         case .publishPage: return String(localized: "Publish “\(target)” on the web")
@@ -1543,10 +1541,7 @@ extension AssistantPermissionRequest {
             return changes["others"].map { [what, String(localized: "It has also been on \($0).")] } ?? [what]
         case .webAct:
             var lines = [String(localized: "On \(place)")] + (question.map { ["«\($0)»"] } ?? []) + changes.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }
-            if let list, Set(list).count > 1 {
-                lines += list.prefix(4).map { "· " + ($0.count > 44 ? $0.prefix(42) + "…" : $0) }
-                if list.count > 4 { lines.append(String(localized: "and \(list.count - 4) more")) }
-            }
+            if let list, Set(list).count > 1 { lines += Self.names(list) }
             return lines
         case .webSignIn: return [String(localized: "As \(target). Your password goes straight to the page: \(Crew.shared.front.name) doesn't see it.")]
         case .webHandOver, .webLogin, .webCode: return [String(localized: "It's your turn. Say when you're done and \(Crew.shared.front.name) goes on.")]
@@ -1577,15 +1572,20 @@ extension AssistantPermissionRequest {
             if !place.isEmpty { lines.append(String(localized: "In “\(place)”")) }
             return lines
         case .trashPage:
-            var lines: [String] = []
+            var lines = list.map(Self.names) ?? []
             if count == 1 {
                 lines.append(String(localized: "With its subpage."))
             } else if count > 1 {
                 lines.append(String(localized: "With its \(count) subpages."))
             }
-            lines.append(String(localized: "You can restore it from the Trash for 30 days."))
+            lines.append(list == nil ? String(localized: "You can restore it from the Trash for 30 days.") : String(localized: "You can restore them from the Trash for 30 days."))
             return lines
         }
+    }
+
+    /// The first of them by name, and how many more there are.
+    private static func names(_ list: [String]) -> [String] {
+        list.prefix(4).map { "· " + ($0.isEmpty ? String(localized: "Untitled") : $0.count > 44 ? $0.prefix(42) + "…" : $0) } + (list.count > 4 ? [String(localized: "and \(list.count - 4) more")] : [])
     }
 }
 

@@ -216,6 +216,17 @@ final class AgentStage {
 
     // MARK: Called by who does the work
 
+    /// Those put to work by another: what they do is seen in the thread they were asked from, and they
+    /// take nobody anywhere.
+    @ObservationIgnored private var beside: Set<UUID> = []
+
+    /// Someone starts on something for another.
+    func beginBeside(_ id: UUID) {
+        guard strip?.agent != id || strip?.state != .working else { return }
+        queues[id] = []
+        beside.insert(id)
+    }
+
     /// Someone starts on something.
     func begin(_ id: UUID, name: String, look: CursorLook, line: String, follows: Bool = true) {
         let actor = actor(id) ?? {
@@ -224,6 +235,7 @@ final class AgentStage {
             return new
         }()
         queues[id] = []
+        beside.remove(id)
         isFollowing = follows
         isResumed = !follows
         resting?.cancel()
@@ -249,7 +261,7 @@ final class AgentStage {
     /// It's about to act there. A change waits for it to be there, so what's seen is what happens;
     /// with more to do behind, or nobody looking, the work doesn't wait.
     func will(_ id: UUID, _ places: [AgentPlace], _ mood: CursorMood, line: String?, waits: Bool, makes: Bool = false) async {
-        guard actor(id) != nil, !places.isEmpty else { return }
+        guard actor(id) != nil, !beside.contains(id), !places.isEmpty else { return }
         // Back in the notes: the web page steps aside, for that to be seen.
         if id == Self.jot { JotBrowser.shared.stepAside() }
         let isFree = queues[id]?.isEmpty ?? true
@@ -264,7 +276,7 @@ final class AgentStage {
 
     /// It acted: where, and which blocks have new words.
     func did(_ id: UUID, _ places: [AgentPlace], written: [UUID], page: UUID?, _ mood: CursorMood) {
-        guard actor(id) != nil else { return }
+        guard actor(id) != nil, !beside.contains(id) else { return }
         // A to-do put on a day is seen on that day, not in the page that keeps it.
         let isOnDay = if case .task = places.first { true } else { false }
         if !isOnDay, !written.isEmpty, let page {
@@ -284,12 +296,18 @@ final class AgentStage {
     /// It's done, or waits for an answer.
     /// - Parameter stays: it made something, so the person is left with it in front.
     func end(_ id: UUID, _ state: Strip.State, _ line: String, stays: Bool) {
+        if beside.contains(id) {
+            // It needs the person, and nobody else is saying anything: it does say so.
+            if state == .asking { if strip?.state != .working { withAnimation(Theme.Motion.lively) { strip = Strip(agent: id, state: state, line: line) } } } else { beside.remove(id) }
+            return
+        }
         guard actor(id) != nil else { return }
         add(id, .end(state, line, stays: stays))
     }
 
     /// Stopped: everything as it is, at once.
     func halt(_ id: UUID) {
+        guard beside.remove(id) == nil else { return }
         queues[id] = []
         runners[id]?.cancel()
         runners[id] = nil
@@ -303,6 +321,7 @@ final class AgentStage {
 
     /// Off the app for good, wherever it was: deleted, or nobody knows of it any more.
     func forget(_ id: UUID) {
+        beside.remove(id)
         queues[id] = nil
         runners[id]?.cancel()
         runners[id] = nil

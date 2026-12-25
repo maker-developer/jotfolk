@@ -70,7 +70,7 @@ enum BrowserTools {
         switch args["action"]?.stringValue ?? "" {
         case "open":
             guard let address = BrowserAddress.url(args["address"]?.stringValue ?? ""), isOpenWeb(address),
-                  BrowserAddress.carriesWords(address), !asked.contains(args["address"]?.stringValue ?? "\u{0}"), !isOnPage(address) else { return nil }
+                  BrowserAddress.carriesWords(address, beyond: asked), !asked.contains(args["address"]?.stringValue ?? "\u{0}"), !isOnPage(address) else { return nil }
             return AssistantPermissionRequest(tool: name, action: .openAddress, target: BrowserAddress.site(address), changes: ["address": address.absoluteString])
         case "code":
             guard browser.size != .closed, let element = args["ref"]?.intValue.flatMap({ hand.page?.element($0) }), element.secret == .code || element.role == .field else { return nil }
@@ -305,7 +305,7 @@ enum BrowserTools {
     private static func open(_ args: JSONValue, _ asked: String) async throws -> JSONValue {
         let said = args["address"]?.stringValue ?? ""
         guard let address = BrowserAddress.url(said), isOpenWeb(address) else { throw BrowserHand.Trouble(words: "“\(said)” isn't an address of the open web. To look for something, use search.") }
-        if BrowserAddress.carriesWords(address), !asked.contains(said), !isOnPage(address), !hand.isApart {
+        if BrowserAddress.carriesWords(address, beyond: asked), !asked.contains(said), !isOnPage(address), !hand.isApart {
             guard hand.spend(grant(.openAddress, args, site: BrowserAddress.site(address), name: BrowserAddress.site(address))) else { throw BrowserHand.Trouble(words: "That address carries more than where to go. Open the site itself and look for it there.") }
         }
         try await hand.arrive(at: address, inNewTab: args["new_tab"]?.boolValue == true)

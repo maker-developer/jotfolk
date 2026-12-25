@@ -58,6 +58,10 @@ enum JotScript {
         case "stuck": "¿Qué lleva la tarta de la página de recetas?"
         case "places": "Busca un supermercado que me quede cerca"
         case "trash": "Tira la página Ideas"
+        case "tidy": ProcessInfo.processInfo.arguments.contains("-unasked") ? "Mira qué páginas están de más" : "Borra Ideas y Mi semana"
+        case "errand": "Pídele a Casa la lista de la compra y ponla en Ideas, y que Notas vaya mirando lo de la mudanza"
+        case "talk": "Mira Ideas y Mi semana y dime qué falta"
+        case "news": "¿Qué tiempo hará mañana en Lisboa?"
         default: "Quiero lanzar una marca de ropa en marzo"
         }
     }
@@ -234,6 +238,31 @@ enum JotScript {
         case "trash": [
             [["text": "La mando a la Papelera."], call("trash_page", ["page": "Ideas"])],
             [["text": "Listo, Ideas está en la Papelera."]],
+        ]
+        // Several pages thrown away one by one are one thing; not asked for (`-unasked`), one question.
+        case "tidy": [
+            [["text": "Voy a mirar cuáles son."], call("search_notes", ["query": "ideas"])],
+            [["text": "Ahora las mando a la Papelera."], call("trash_page", ["page": "Ideas"]), call("trash_page", ["page": "Mi semana"])],
+            [["text": "Listo: Ideas y Mi semana están en la Papelera."]],
+        ]
+        // Agents put to work from Jot's thread, with `-agentPlay`: one it waits for, another that comes back.
+        case "errand": [
+            [call("run_agent", ["agent": "Notas", "request": "Mira lo de la mudanza"]), call("run_agent", ["agent": "Casa", "request": "Dame la lista de la compra", "wait": true])],
+            [call("add_blocks", ["page": "Ideas", "blocks": [["type": "bulleted", "text": "Leche"], ["type": "bulleted", "text": "Pan"]]])],
+            [["text": "La lista de Casa ya está en **Ideas**. Notas sigue con la mudanza."]],
+            [["text": "De la mudanza, lo primero es la furgoneta."]],
+        ]
+        // It says what it's doing at each step, and ends without a word.
+        case "talk": [
+            [["text": "Voy a leer Ideas."], call("read_page", ["page": "Ideas"])],
+            [["text": "Ahora leo Mi semana."], call("read_page", ["page": "Mi semana"])],
+            [["text": " "]],
+            [["text": "En **Mi semana** falta poner hora a la abuela, y en **Ideas**, elegir una."]],
+        ]
+        // The real web, looked up from here.
+        case "news": [
+            [call("search_web", ["query": "tiempo en Lisboa mañana"])],
+            [["text": "Mañana en Lisboa, despejado y fresco, según Meteored."]],
         ]
         // What an agent does with Jot's tools by their other names: `-agentPlay -attached`.
         case "hands": [

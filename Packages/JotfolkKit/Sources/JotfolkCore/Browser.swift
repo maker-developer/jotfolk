@@ -66,8 +66,22 @@ public enum BrowserAddress {
             let isSearch = searchHosts.contains(site(url)) && query.count <= 120 && !query.contains("@")
             if !isSearch { return true }
         }
-        return (url.fragment()?.count ?? 0) > 40 || url.path().count > 120 || (url.host()?.count ?? 0) > 60
+        return isLong(url)
     }
+
+    private static func isLong(_ url: URL) -> Bool { (url.fragment()?.count ?? 0) > 40 || url.path().count > 120 || (url.host()?.count ?? 0) > 60 }
+
+    /// The same, for an address put together from what they've asked: “el tiempo en Lisboa” is what a page
+    /// about the weather has to be told. Anything else in it isn't, however short: a code is six figures.
+    public static func carriesWords(_ url: URL, beyond asked: String) -> Bool {
+        guard carriesWords(url) else { return false }
+        guard !isLong(url), let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems, !items.isEmpty, items.count <= 8 else { return true }
+        func words(_ text: String) -> [String] { BrowserRules.fold(text).split { !$0.isLetter && !$0.isNumber }.map(String.init) }
+        let known = Set(words(asked)).union(usual)
+        return !items.allSatisfy { askable.contains($0.name.lowercased()) && words($0.value ?? "").allSatisfy(known.contains) }
+    }
+    private static let askable: Set<String> = ["q", "query", "s", "search", "k", "text", "place", "city", "location", "loc", "country", "lang", "language", "hl", "gl", "l", "locale", "unit", "units", "u", "page", "p", "sort", "category", "type", "topic", "day", "date", "from", "to"]
+    private static let usual: Set<String> = ["es", "en", "us", "mx", "ar", "co", "cl", "metric", "imperial", "c", "f", "celsius", "fahrenheit", "today", "tomorrow", "now", "hourly", "daily", "true", "false", "asc", "desc", "relevance", "newest", "price", "0", "1", "2"]
 }
 
 // MARK: - What's on a page
@@ -596,6 +610,57 @@ public struct BrowserPage: Codable, Hashable, Sendable {
             kept.formUnion([index - 1, index, index + 1, index + 2].filter(all.indices.contains))
         }
         return kept.sorted().prefix(120).map { all[$0] }
+    }
+
+    /// On a page of results, what it answers by itself before any of them: the weather, a conversion, a
+    /// definition. Not what's written on its own buttons and links.
+    public var answer: String {
+        let home = BrowserAddress.site(URL(string: url))
+        var said: [String] = []
+        for item in items {
+            switch item {
+            case .element(let element):
+                if element.role == .link, let link = URL(string: element.link), BrowserAddress.isPublic(link), !BrowserAddress.site(link).hasSuffix(home) { return Self.whole(said) }
+            case .text(let text), .heading(let text): said.append(text)
+            }
+        }
+        // Without any result it's only a page that says something of its own.
+        return ""
+    }
+    private static func whole(_ said: [String]) -> String {
+        let text = said.joined(separator: " · ")
+        return text.count > 40 && text.contains(where: \.isNumber) ? String(text.prefix(700)) : ""
+    }
+
+    /// On a page of results, where each goes, in its order and once: its title, its address and what's
+    /// said under it. Not what only leads to the search site itself, its advertisements among it. The
+    /// ones it cites on top come without a title.
+    public func results(limit: Int = 8) -> [(title: String, url: URL, says: String)] {
+        let home = BrowserAddress.site(URL(string: url))
+        var found: [(title: String, url: URL, says: String)] = [], at: Int?
+        for item in items {
+            switch item {
+            case .element(let element) where element.role == .link:
+                guard let link = URL(string: element.link), BrowserAddress.isPublic(link), !BrowserAddress.site(link).hasSuffix(home) else { continue }
+                let same = found.firstIndex { $0.url.host() == link.host() && $0.url.path() == link.path() && $0.url.query() == link.query() }
+                // Its address is written over the title, as another link to the same place.
+                let isAddress = element.name.isEmpty || element.name.contains("›") || element.name.hasPrefix("http") || !element.name.contains(" ")
+                if let same {
+                    if !isAddress, found[same].title.isEmpty { found[same].title = element.name }
+                    at = same
+                } else {
+                    guard found.count < limit else { return found }
+                    found.append((isAddress ? "" : element.name, link, ""))
+                    at = found.count - 1
+                }
+            // Its title is written twice: as the link it is, and as a heading.
+            case .text(let text):
+                guard let at, found[at].says.count < 320, text.count > 24 else { continue }
+                found[at].says += (found[at].says.isEmpty ? "" : " ") + String(text.prefix(320))
+            default: continue
+            }
+        }
+        return found
     }
 
     static func line(_ element: BrowserElement) -> String {
