@@ -7,6 +7,10 @@ import JotfolkDesign
 @main
 struct JotfolkApp: App {
     init() {
+        #if os(iOS)
+        // First of all: nothing may draw words before it.
+        TextEngine.prepare()
+        #endif
         Sounds.prepare()
         DatabaseFormulas.connect()
         #if os(iOS)

@@ -366,6 +366,10 @@ Asked for as a whole: an app of the first rank, not five designers'. Values and 
 - **Its key counts what changes without the page knowing**: blocks, drawings, a database's rows, a project's files. A new kind of content that's kept
   apart needs its date in `changed(_:)`, or its preview goes stale.
 - One at a time, with room between them. A spreadsheet takes 50 to 85 ms, so it waits until the list rests (`rest()`); the others take 1 to 40.
+- **The first use of the system's text engine must be on the main thread** (`TextEngine.prepare`, the first line of the app's start). On 2026-12-25 the
+  previews left the owner's app black at every launch: a slide was drawn away from the main thread while the main one drew the folders, the two used
+  the text engine for the first time at once, and each waited for the other until the system closed the app (0x8BADF00D, “scene-create”). The simulator
+  never showed it, as there something had used it before. Anything new drawn at launch away from the main thread: try it on the iPhone.
 - Nothing inside a face may load by itself (`.task`, async pictures): `ImageRenderer` draws once. Pictures are gathered before and passed in.
 - A web project shows its code, not its page: showing it would run its scripts.
 - Letters keep their own size whatever the person's (`BlockStyle.stillFont`). To see one of each: `-tab projects -projects formats`.
