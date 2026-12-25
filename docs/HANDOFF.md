@@ -7,7 +7,7 @@ what has to stay true. History is in git, not here.
 
 - **A page's sheet in Projects shows the page as it is** (`PagePreview`, 2026-12-25): the owner found them “all plain text”. Slides, cells with
   their charts, the document's sheet, a database's rows, code in its colors, photos, covers and tables (see “Previews”). On the iPhone since
-  2026-12-25 (cddcb1e), without the extensions. The iPad is untried.
+  2026-12-25 (682bae5; cddcb1e left the app black at launch), without the extensions. The iPad is untried.
 - **Jotfolk outside its icon** (2026-12-25): pages in the iPhone's own search, sharing to Jotfolk from any app, and calls and meetings in the Dynamic
   Island and on the Lock Screen (see “Outside the app”). All three allowed by a free Apple account. The last two are extensions and need Xcode to be
   signed in to sign them for the iPhone; until then the iPhone gets the build without them: on it since 2026-12-25 (6a70c59), with the search only.
