@@ -6,7 +6,7 @@ what has to stay true. History is in git, not here.
 ## Where it is now — 2026-12-25
 
 - **Four places** (2026-12-25): Projects, Calendar, Agents, Account, and the +. Home, the widgets and the bell are gone for good,
-  asked by the owner to have fewer screens (see “Four places”). Built, waiting to be installed.
+  asked by the owner to have fewer screens (see “Four places”). On the iPhone since 2026-12-25 (d9cd33d).
   The server's part is written and **not run**.
 - **On the iPhone before it** (047568f, installed 2026-12-25): the whole app calmed and put on one design system (see “The calm look”). Not
   looked at yet: the sign-in, the inside of tables, the lesson on Calendar and the map. Some dates in tables
