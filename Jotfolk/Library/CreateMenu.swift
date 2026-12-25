@@ -7,10 +7,11 @@ import JotfolkDesign
 import UIKit
 
 /// What + offers (iPhone): the screen goes soft and a tile of Liquid Glass for each format comes out
-/// of the +, which turns into a ×. The three made most are large and on top, the rest in a grid under
-/// them, all with the format's own face; the two things that aren't formats, importing and asking,
-/// are a line at the foot. It lies over the tab's screen and under the bar, so the bar stays crisp; a
-/// tap anywhere else, the × or another tab puts it away.
+/// of the +, which turns into a ×. Three columns, from what's made most to what's made least: the
+/// three of every day, large; what's jotted down; what goes to an office; what's built, and importing,
+/// which isn't a format and so has no face. Every name is whole and on one line. It lies over the
+/// tab's screen and under the bar, so the bar stays crisp; a tap anywhere else, the × or another tab
+/// puts it away.
 struct CreateMenu: View {
     /// A form to fill in first (a to-do, a reminder, a project), or the importer.
     let onForm: (CreateSheet.Step) -> Void
@@ -28,11 +29,28 @@ struct CreateMenu: View {
     @State private var width: CGFloat = 370
     @Environment(\.dynamicTypeSize) private var type
 
-    static let main: [PageFormat] = [.document, .todo, .meeting]
-    static let rest: [PageFormat] = [.checklist, .reminder, .project, .database, .paper, .sheet, .deck, .drawing]
+    /// Something to make, or something to bring in.
+    private enum Option: Hashable {
+        case make(PageFormat), bring
+
+        var title: LocalizedStringResource {
+            switch self {
+            // Beside its face, the one word says it.
+            case .make(.project): "Code"
+            case .make(let format): format.title
+            case .bring: "Import"
+            }
+        }
+    }
+
+    private static let main: [Option] = [.make(.document), .make(.todo), .make(.meeting)]
+    private static let rest: [Option] = [
+        .make(.checklist), .make(.reminder), .make(.drawing),
+        .make(.paper), .make(.sheet), .make(.deck),
+        .make(.database), .make(.project), .bring,
+    ]
 
     private static let gap: CGFloat = 10
-    private static let foot: CGFloat = 46
 
     var body: some View {
         ZStack {
@@ -96,34 +114,31 @@ struct CreateMenu: View {
     }
 
     private var drops: some View {
-        // Large letters go two by two, with room for the names.
+        // With very large letters each is a line of its own, with all the width for its name.
         let isLarge = type.isAccessibilitySize, room = min(width, 460) - 2 * Theme.Space.edge
-        let main = isLarge ? 1 : 3, rest = isLarge ? 2 : 4
-        let tall: CGFloat = isLarge ? 64 : 112, low: CGFloat = isLarge ? 98 : 92
-        let lines = (Self.main.count + main - 1) / main, rows = (Self.rest.count + rest - 1) / rest
-        let height = CGFloat(lines) * (tall + Self.gap) + CGFloat(rows) * (low + Self.gap) + Self.foot
-        func wide(_ columns: Int) -> CGFloat { (room - CGFloat(columns - 1) * Self.gap) / CGFloat(columns) }
+        let columns = isLarge ? 1 : 3, tall: CGFloat = isLarge ? 64 : 112, low: CGFloat = isLarge ? 64 : 84
+        let wide = (room - CGFloat(columns - 1) * Self.gap) / CGFloat(columns)
+        let lines = (Self.main.count + columns - 1) / columns, rows = (Self.rest.count + columns - 1) / columns
+        let height = CGFloat(lines) * (tall + Self.gap) + CGFloat(rows) * (low + Self.gap) - Self.gap
+        let space = isLarge ? wide - 46 - Theme.Space.m - 2 * Theme.Space.l : wide - 2 * Theme.Space.s
+        let mainName = nameSize(.callout, .semibold, of: isLarge ? Self.main + Self.rest : Self.main, in: space)
+        let restName = isLarge ? mainName : nameSize(.footnote, .medium, of: Self.rest, in: space)
         /// From its place to the +, at the bar's end.
         func way(_ x: CGFloat, _ y: CGFloat) -> CGSize { CGSize(width: room - 22 - x, height: height + 52 - y) }
+        func place(_ index: Int, _ tile: CGFloat) -> CGPoint { CGPoint(x: CGFloat(index % columns) * (wide + Self.gap), y: CGFloat(index / columns) * (tile + Self.gap)) }
         return ScrollView {
             GlassEffectContainer(spacing: Self.gap * 0.6) {
                 ZStack(alignment: .topLeading) {
-                    ForEach(Array(Self.main.enumerated()), id: \.element) { index, format in
-                        let size = CGSize(width: wide(main), height: tall), x = CGFloat(index % main) * (size.width + Self.gap), y = CGFloat(index / main) * (tall + Self.gap)
-                        tile(format, size: size, face: 46, way: way(x + size.width / 2, y + tall / 2), of: height).offset(x: x, y: y)
+                    ForEach(Array(Self.main.enumerated()), id: \.element) { index, option in
+                        let at = place(index, tall)
+                        tile(option, size: CGSize(width: wide, height: tall), face: 46, font: .system(size: mainName, weight: .semibold), way: way(at.x + wide / 2, at.y + tall / 2), of: height)
+                            .offset(x: at.x, y: at.y)
                     }
-                    ForEach(Array(Self.rest.enumerated()), id: \.element) { index, format in
-                        let size = CGSize(width: wide(rest), height: low), x = CGFloat(index % rest) * (size.width + Self.gap), y = CGFloat(lines) * (tall + Self.gap) + CGFloat(index / rest) * (low + Self.gap)
-                        tile(format, size: size, face: 36, way: way(x + size.width / 2, y + low / 2), of: height).offset(x: x, y: y)
+                    ForEach(Array(Self.rest.enumerated()), id: \.element) { index, option in
+                        let at = place(index, low), y = CGFloat(lines) * (tall + Self.gap) + at.y
+                        tile(option, size: CGSize(width: wide, height: low), face: 36, font: .system(size: restName, weight: .medium), way: way(at.x + wide / 2, y + low / 2), of: height)
+                            .offset(x: at.x, y: y)
                     }
-                    let half = wide(2), y = height - Self.foot
-                    line("Import", way: way(half / 2, y), of: height) { Image(systemName: "square.and.arrow.down").font(.system(size: Theme.Size.control, weight: .medium)) } action: {
-                        appModel.isCreating = false
-                        onImport()
-                    }
-                    .frame(width: half).offset(y: y)
-                    line("Ask", way: way(half * 1.5, y), of: height) { GlyphIcon(.bulb, size: 19, weight: GlyphStroke.control) } action: { ask() }
-                        .frame(width: half).offset(x: half + Self.gap, y: y)
                 }
                 .frame(width: room, height: height, alignment: .topLeading)
                 .padding(.horizontal, Theme.Space.edge)
@@ -131,8 +146,9 @@ struct CreateMenu: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
-        // Large text or a short screen scrolls; otherwise it simply sits at the foot.
-        .defaultScrollAnchor(.bottom)
+        // It sits at the foot. Large text or a short screen scrolls, from what's made most.
+        .defaultScrollAnchor(.bottom, for: .alignment)
+        .defaultScrollAnchor(.top, for: .initialOffset)
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
@@ -145,51 +161,44 @@ struct CreateMenu: View {
         .allowsHitTesting(isOut)
     }
 
-    /// A format: its face and its name under it.
-    private func tile(_ format: PageFormat, size: CGSize, face: CGFloat, way: CGSize, of height: CGFloat) -> some View {
-        let isMain = face > 40, isLine = size.width > 240
-        let layout = isLine ? AnyLayout(HStackLayout(spacing: Theme.Space.m)) : AnyLayout(VStackLayout(spacing: isMain ? 9 : 6))
-        return Button {
-            chosen = format
-            make(format)
-        } label: {
+    /// The size at which the longest of these names is whole on its line: the same for all of them, so
+    /// none is cut, split in two or smaller than its neighbors, whatever the language or the iPhone.
+    private func nameSize(_ style: UIFont.TextStyle, _ weight: UIFont.Weight, of options: [Option], in room: CGFloat) -> CGFloat {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(min(type, .accessibility2)))
+        let size = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits).pointSize, font = UIFont.systemFont(ofSize: size, weight: weight)
+        let widest = options.map { (String(localized: $0.title) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        return widest > room ? size * room / widest : size
+    }
+
+    /// Its face and its name under it, or beside it with very large letters.
+    private func tile(_ option: Option, size: CGSize, face: CGFloat, font: Font, way: CGSize, of height: CGFloat) -> some View {
+        let isLine = type.isAccessibilitySize
+        let layout = isLine ? AnyLayout(HStackLayout(spacing: Theme.Space.m)) : AnyLayout(VStackLayout(spacing: face > 40 ? 9 : 7))
+        return Button { choose(option) } label: {
             layout {
-                FormatFace(format: format, size: face)
-                Text(format.title)
-                    .font(isMain ? .callout.weight(.semibold) : .caption.weight(.medium))
-                    .foregroundStyle(Theme.ink)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(isMain ? 1 : 2)
-                    .minimumScaleFactor(0.75)
-                    // The faces stay on one line, whether the names take one or two.
-                    .frame(maxWidth: isLine ? nil : .infinity, minHeight: isMain || type.isAccessibilitySize ? nil : 30, alignment: .top)
+                Group {
+                    if case .make(let format) = option {
+                        FormatFace(format: format, size: face)
+                    } else {
+                        Image(systemName: "square.and.arrow.down").font(.system(size: face * 0.62, weight: .medium)).foregroundStyle(Theme.graphite).accessibilityHidden(true)
+                    }
+                }
+                .frame(width: isLine ? 46 : face, height: face)
+                Text(option.title).font(font).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, 5)
-            .padding(.top, isMain ? 0 : 4)
-            .frame(width: size.width, height: size.height)
+            .padding(.horizontal, isLine ? Theme.Space.l : Theme.Space.xs)
+            .frame(width: size.width, height: size.height, alignment: isLine ? .leading : .center)
             .contentShape(.rect(cornerRadius: Theme.Radius.panel, style: .continuous))
         }
         .buttonStyle(.plain)
         .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
         .modifier(Leaving(isOut: isOut, travel: way, animation: motion(way.height / (height + 60)), isStill: reduceMotion))
-        .accessibilityLabel(Text(format.title))
-        .accessibilityHint(Text(format.detail))
+        .accessibilityLabel(Text(option.title))
+        .accessibilityHint(hint(option))
     }
 
-    private func line(_ title: LocalizedStringKey, way: CGSize, of height: CGFloat, @ViewBuilder sign: () -> some View, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: Theme.Space.s) {
-                sign()
-                Text(title).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7)
-            }
-            .foregroundStyle(Theme.ink)
-            .padding(.horizontal, Theme.Space.m)
-            .frame(maxWidth: .infinity, minHeight: Self.foot, maxHeight: Self.foot)
-            .contentShape(.capsule)
-        }
-        .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .capsule)
-        .modifier(Leaving(isOut: isOut, travel: way, animation: motion(way.height / (height + 60)), isStill: reduceMotion))
+    private func hint(_ option: Option) -> Text {
+        if case .make(let format) = option { Text(format.detail) } else { Text(verbatim: "") }
     }
 
     /// Behind the +, no larger than it, until it's let out.
@@ -210,10 +219,15 @@ struct CreateMenu: View {
 
     // MARK: - Making
 
-    private func ask() {
-        appModel.isCreating = false
-        appModel.openJot()
-        appModel.composerFocusRequest += 1
+    private func choose(_ option: Option) {
+        switch option {
+        case .make(let format):
+            chosen = format
+            make(format)
+        case .bring:
+            appModel.isCreating = false
+            onImport()
+        }
     }
 
     private func make(_ format: PageFormat) {

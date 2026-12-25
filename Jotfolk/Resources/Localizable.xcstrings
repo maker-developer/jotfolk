@@ -25699,16 +25699,6 @@
         }
       }
     },
-    "Ask": {
-      "localizations": {
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preguntar"
-          }
-        }
-      }
-    },
     "Your agents can't reach you": {
       "localizations": {
         "es": {
