@@ -19,6 +19,8 @@ struct PageView: View {
     @State private var isPickingIcon = false
     /// The status bar and the bar's height, measured: a cover runs up under both.
     @State private var topInset: CGFloat = 0
+    /// The title has scrolled out of sight.
+    @State private var isTitlePast = false
     /// True once the cover has scrolled away under the bar.
     @State private var isPastCover = false
     @State private var moving: Page?
@@ -158,6 +160,9 @@ struct PageView: View {
     }
 
     /// A spreadsheet, a database, a drawing, a file of code, a list or a project: it takes the whole screen, and is named from the bar.
+    /// The bar says the page's name: it has no title in sight.
+    private var showsName: Bool { isWhole || isTitlePast }
+
     private var isWhole: Bool { page.kind == .database || spreadsheet != nil || wholeDrawing != nil || wholeCode != nil || isList || project != nil || paper != nil || deck != nil }
 
     var body: some View {
@@ -406,11 +411,12 @@ struct PageView: View {
         VStack(alignment: .leading, spacing: 0) {
             breadcrumb
             #if os(iOS)
-            // The mark lives in the bar, beside the name; the title stays here to write in.
+            // Once it has gone up, the bar says it, with the page's mark.
             titleField
                 .padding(.top, page.coverAssetUUID == nil ? Theme.Space.l : Theme.Space.m)
                 .jfArrival(entrance(1), rise: 8, blur: false)
                 .disabled(!canEdit)
+                .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY < topInset + 6 } action: { isTitlePast = $0 }
             #else
             iconButton
                 .padding(.top, page.coverAssetUUID == nil ? Theme.Space.xl : Theme.Space.l)
@@ -465,7 +471,7 @@ struct PageView: View {
             }
         }
         .frame(maxWidth: Theme.readingWidth, alignment: .leading)
-        .padding(.horizontal, Theme.Space.xl)
+        .padding(.horizontal, Theme.Space.edge)
         .padding(.bottom, Theme.Space.xxxl)
         .frame(maxWidth: .infinity)
         }
@@ -575,10 +581,10 @@ struct PageView: View {
         }
     }
 
-    /// When it was edited, who else has it open, comments, the web mark and saving.
+    /// Who else has it open, comments, the web mark and saving; nothing of it, no line. When it was
+    /// edited is in its menu.
     private var metaLine: some View {
         HStack(spacing: Theme.Space.s) {
-            Text("Edited \(page.updatedAt, format: .relative(presentation: .named))")
             if let live, let share, case let people = live.people(on: page.uuid, share: share.id, me: myUserID), !people.isEmpty {
                 HereNow(people: people)
                     .transition(.opacity)
@@ -912,7 +918,9 @@ struct PageView: View {
 
     @ViewBuilder
     private var pageMenu: some View {
-        // What's reached for most, side by side; then writing, the page itself, and where it goes.
+        // When it was edited; what's reached for most, side by side; then writing, the page itself,
+        // and where it goes.
+        Section("Edited \(Text(page.updatedAt, format: .relative(presentation: .named)))") {
         ControlGroup {
             Button { isSharing = true } label: { Label("Share", glyph: .users) }
             Button { editor.commentRequest = .init() } label: { Label("Comments", glyph: .message) }
@@ -922,6 +930,7 @@ struct PageView: View {
                 }
                 .accessibilityLabel(Text(page.isFavorite ? "Remove from Favorites" : "Add to Favorites"))
             }
+        }
         }
         Section {
             if canEdit {
@@ -1313,8 +1322,8 @@ struct PageView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         #if os(iOS)
-        // The project's mark and name on glass, always there, like the assistant's name; a tap
-        // on it chooses another icon.
+        // The page's mark and name on glass, once its title has gone up, so it's never said twice; a
+        // tap on it chooses another icon.
         ToolbarItem(placement: .principal) {
             Button {
                 // A spreadsheet has no title to write in below, so its name is changed here.
@@ -1336,6 +1345,11 @@ struct PageView: View {
             }
             .buttonStyle(.plain)
             .disabled(!canEdit)
+            .opacity(showsName ? 1 : 0)
+            .offset(y: showsName ? 0 : 8)
+            .allowsHitTesting(showsName)
+            .accessibilityHidden(!showsName)
+            .animation(Theme.Motion.quick, value: showsName)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             .accessibilityHint(canEdit ? (isWhole ? Text("Rename") : Text("Change Icon")) : Text(verbatim: ""))

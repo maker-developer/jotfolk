@@ -125,8 +125,8 @@ struct SeasonFlecks: View {
 
     /// Around the words, the bar's title and the tear-off calendar, never behind them.
     private static let places: [(CGFloat, CGFloat, CGFloat, Double)] = [
-        (0.09, 0.34, 0.95, 12), (0.24, 0.27, 0.55, 60), (0.3, 0.1, 0.5, -10), (0.68, 0.14, 0.6, 35), (0.655, 0.4, 0.55, -20),
-        (0.53, 0.455, 0.8, 25), (0.62, 0.66, 0.5, 80), (0.6, 0.905, 0.75, -40), (0.96, 0.47, 0.7, 15), (0.42, 0.45, 0.45, 50), (0.975, 0.86, 0.55, -30),
+        (0.06, 0.13, 0.85, 12), (0.245, 0.09, 0.5, 60), (0.76, 0.08, 0.55, 50), (0.94, 0.09, 0.75, -30), (0.655, 0.43, 0.6, 35),
+        (0.615, 0.63, 0.95, -20), (0.7, 0.8, 0.5, 80), (0.52, 0.83, 0.65, 25), (0.36, 0.86, 0.5, -40), (0.985, 0.36, 0.5, 15),
     ]
 
     var body: some View {
@@ -198,8 +198,15 @@ struct SeasonFlecks: View {
 
 // MARK: - The painted top
 
-/// What's being looked at, over a field of the month's paint that goes up behind the bar and the
-/// clock, with the season falling on it and the tear-off calendar: touched, it goes back to today.
+/// How far the days have gone up under the painted top, as far as it gives.
+@MainActor @Observable
+final class CalendarSlide {
+    var y: CGFloat = 0
+}
+
+/// The painted top of the calendar: the season of the month looked at, over which its name stands in
+/// the bar's own line, with the day on its tear-off calendar and the way to the next ones. It's a
+/// fifth of the screen at rest; as the days go up it gives way, and only the name and the day stay.
 struct CalendarBanner<Foot: View>: View {
     let title: String
     let line: Text
@@ -207,49 +214,68 @@ struct CalendarBanner<Foot: View>: View {
     let today: DueDay
     let isForward: Bool
     let isDone: Bool
-    let isWide: Bool
     let margin: CGFloat
     /// What an iPhone lying down keeps free at each side: the paint goes over it.
     let side: CGFloat
+    /// The bar's height, when the name can stand in it: where its first place is taken, zero.
+    let bar: CGFloat
+    let slide: CalendarSlide
     let backToToday: () -> Void
     @ViewBuilder let foot: Foot
-    @Environment(\.dynamicTypeSize) private var type
-    @ScaledMetric(relativeTo: .title) private var letters: CGFloat = 1
 
-    /// The paint goes on this far over the top, so pulling down never shows the page.
-    private static var over: CGFloat { 900 }
-    /// What the bar and the clock take of it.
-    private static var bar: CGFloat { 112 }
+    /// How much of it is under the bar at rest, and how much of that it gives.
+    static func height(bar: CGFloat) -> CGFloat { bar > 0 ? 52 : 104 }
+    static func give(bar: CGFloat) -> CGFloat { 40 }
+
+    private static var pad: CGFloat { 64 }
+    /// The paint goes on this far over the top.
+    private static var over: CGFloat { 220 }
 
     var body: some View {
-        let paint = day.monthPaint, size: CGFloat = isWide ? 118 : type.isAccessibilitySize ? 84 : 102
-        HStack(alignment: .center, spacing: Theme.Space.m) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: title)
-                    .font(.system(size: (isWide ? 34 : 28) * letters, weight: .bold))
-                    .tracking(-0.5)
-                    // On one line, so the days under it don't move from one week to the next.
-                    .lineLimit(type.isAccessibilitySize ? 2 : 1)
-                    .minimumScaleFactor(0.55)
-                    .contentTransition(.numericText())
-                line.font(.subheadline).foregroundStyle(PageFormat.cream.opacity(0.9)).lineLimit(2).contentTransition(.numericText())
-                foot.padding(.top, 6)
-            }
-            .foregroundStyle(PageFormat.cream)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: backToToday) { TearOff(day: day, width: size, behind: paint, isForward: isForward, isDone: isDone) }
+        let give = Self.give(bar: bar), height = Self.height(bar: bar), gone = min(1, max(0, slide.y / give))
+        let paint = day.monthPaint, pad = Self.pad, small: CGFloat = 0.56
+        // The middle of the bar's buttons.
+        let middle: CGFloat = bar > 0 ? 23 - bar : 27
+        ZStack(alignment: .topLeading) {
+            Button(action: backToToday) { TearOff(day: day, width: pad, behind: paint, isForward: isForward, isDone: isDone) }
                 .buttonStyle(.pressable)
                 .accessibilityHint(day == today ? Text(verbatim: "") : Text("Go to Today"))
+                .scaleEffect(1 - (1 - small) * gone, anchor: .topLeading)
+                .offset(y: middle - 16 - 4 * gone)
+            Text(verbatim: title)
+                .font(.system(.title, weight: .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.55)
+                .contentTransition(.numericText())
+                .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36, alignment: .leading)
+                // Clear of the bar's buttons, on its line.
+                .padding(.trailing, bar > 0 ? 116 : 0)
+                .scaleEffect(1 - 0.24 * gone, anchor: .leading)
+                .offset(x: (pad + Theme.Space.m) * (1 - (1 - small) * gone), y: middle - 18)
+                .accessibilityAddTraits(.isHeader)
+            HStack(alignment: .center, spacing: Theme.Space.s) {
+                line.font(.subheadline).foregroundStyle(PageFormat.cream.opacity(0.9)).lineLimit(1).contentTransition(.numericText())
+                    .offset(y: -8)
+                Spacer(minLength: 0)
+                foot.offset(y: 4)
+            }
+            .frame(height: 36)
+            .padding(.leading, pad + Theme.Space.m)
+            .offset(y: middle + 24 - 12 * gone)
+            .opacity(1 - Double(gone) * 1.8)
+            .allowsHitTesting(gone < 0.4)
         }
+        .foregroundStyle(PageFormat.cream)
         .padding(.horizontal, margin)
-        .padding(.top, Theme.Space.s)
-        .padding(.bottom, 32)
-        .frame(maxWidth: 1240)
+        .frame(maxWidth: 1240, alignment: .topLeading)
         .frame(maxWidth: .infinity)
-        .background {
+        .frame(height: height, alignment: .top)
+        // The bar's own things are of one size: this shares its line.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .background(alignment: .top) {
             GeometryReader { proxy in
-                field(paint, CGSize(width: proxy.size.width + side * 2, height: proxy.size.height + Self.over), seen: proxy.size.height + Self.bar)
-                    .offset(x: -side, y: -Self.over)
+                field(paint, CGSize(width: proxy.size.width + side * 2, height: height + Self.over), seen: height + 62 + max(bar, 54))
+                    .offset(x: -side, y: -Self.over - give * gone)
             }
         }
         .accessibilityElement(children: .contain)
@@ -265,7 +291,6 @@ struct CalendarBanner<Foot: View>: View {
                     Color.black.opacity(0.16)
                     LinearGradient(colors: [.black.opacity(0.16), .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: seen)
                 }
-                HeroStrokes().frame(height: seen)
                 SeasonFlecks(month: day.month)
                     .frame(height: seen)
                     .id(day.month)
@@ -273,7 +298,7 @@ struct CalendarBanner<Foot: View>: View {
             }
             .frame(width: size.width, height: size.height)
             .clipShape(Swoop())
-            .offset(y: -4)
+            .offset(y: -3)
         }
         .frame(width: size.width, height: size.height)
         .animation(Theme.Motion.gentle, value: day.month)
@@ -301,25 +326,6 @@ struct BannerChip: View {
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(Text(label))
-    }
-}
-
-/// How much of it is done.
-struct BannerBar: View {
-    let done: Int
-    let total: Int
-
-    var body: some View {
-        HStack(spacing: 9) {
-            Capsule().fill(PageFormat.cream.opacity(0.24)).frame(height: 7)
-                .overlay(alignment: .leading) {
-                    GeometryReader { proxy in Capsule().fill(PageFormat.cream).frame(width: done == 0 ? 0 : max(7, proxy.size.width * CGFloat(done) / CGFloat(max(total, 1)))) }
-                }
-                .frame(maxWidth: 170)
-            Text("\(done) of \(total) done").font(.footnote).monospacedDigit().foregroundStyle(PageFormat.cream.opacity(0.92)).lineLimit(1).fixedSize().contentTransition(.numericText(value: Double(done)))
-        }
-        .animation(Theme.Motion.gentle, value: done)
-        .accessibilityElement(children: .combine)
     }
 }
 

@@ -80,6 +80,7 @@ struct HomeView: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .background(Theme.page)
+        .fadesUnderBar()
         // What day it is, large: the first thing anyone looks for. The tab already says it's Home.
         .navigationTitle(Text(verbatim: today.date().formatted(.written.weekday(.wide).day()).localizedCapitalizedFirst))
         #if os(iOS)

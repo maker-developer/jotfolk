@@ -43,6 +43,24 @@ struct DaysScroll<Content: View>: View {
     private static var space: String { "days" }
 
     var body: some View {
+        ScrollViewReader { reader in
+            days
+                // Another way of seeing starts from its top; the year, from the month looked at.
+                .onChange(of: desk.mode) { settleTop(reader) }
+                .onAppear { if desk.mode == .year { settleTop(reader) } }
+        }
+    }
+
+    private func settleTop(_ reader: ScrollViewProxy) {
+        guard desk.mode == .year else { return scroll.scrollTo(edge: .top) }
+        Task { @MainActor in
+            // Once the months are there.
+            try? await Task.sleep(for: .milliseconds(60))
+            reader.scrollTo(CalendarYear.place(of: desk.day.month), anchor: .center)
+        }
+    }
+
+    private var days: some View {
         ScrollView {
             content
                 .frame(maxWidth: .infinity, minHeight: tall, alignment: .top)
@@ -128,8 +146,6 @@ struct DaysScroll<Content: View>: View {
             carry.tasks = []
             carry.isLeaving = false
         }
-        // Another way of seeing starts from its top.
-        .onChange(of: desk.mode) { scroll.scrollTo(edge: .top) }
     }
 
     /// Something brought from another menu.

@@ -24,10 +24,12 @@ struct CalendarView: View {
     @AppStorage(Preferences.Key.showDoneInToday) private var showsDone = true
     @State private var assigned: [AssignedRow] = []
     @State private var width: CGFloat = 0
-    /// How tall the painted top is, and whether it has gone under the bar.
-    @State private var top: CGFloat = 0
-    @State private var isPassed = false
+    /// How far the days have gone up, for the painted top to give way.
+    @State private var slide = CalendarSlide()
     @State private var side: CGFloat = 0
+    /// The bar's height, without the clock's.
+    @State private var bar: CGFloat = 54
+    @Environment(\.horizontalSizeClass) private var widthClass
 
     init() {
         let todo = BlockType.todo.rawValue
@@ -40,16 +42,13 @@ struct CalendarView: View {
         @Bindable var desk = desk
         let index = desk.reader.read(todos: shownTodos, only: desk.only, showsDone: showsDone, today: today)
         let margin: CGFloat = width > 640 ? 32 : Theme.Space.l, room = min(width, 1240) - 2 * margin
+        // Where there's a sidebar its button is in the bar, where the name would go.
+        let line = widthClass == .regular ? 0 : bar
         DaysScroll(desk: desk, index: index, scrolled: { y in
-            let passed = top > 0 && y > top - 30
-            if passed != isPassed { isPassed = passed }
+            let given = min(max(0, y), CalendarBanner<EmptyView>.give(bar: line))
+            if given != slide.y { slide.y = given }
         }) {
-            VStack(spacing: Theme.Space.l) {
-            if width > 0 {
-                banner(index, isWide: room > 640, margin: margin)
-                    .busyOnDays("banner", in: desk)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { top = $0 }
-            }
+            VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: Theme.Space.l) {
                 if width > 0 {
                     ModeChips(desk: desk, current: desk.mode)
@@ -73,6 +72,7 @@ struct CalendarView: View {
                 }
             }
             .padding(.horizontal, margin)
+            .padding(.top, Theme.Space.m)
             .padding(.bottom, Theme.Space.xxxl)
             .frame(maxWidth: 1240)
             }
@@ -80,16 +80,23 @@ struct CalendarView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .agentPlace(.calendar)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { side = $0 }
+        // Over the days, not among them: they go under it, and what's pulled down comes from below it.
+        .safeAreaInset(edge: .top, spacing: 0) { if width > 0 { banner(index, margin: margin, bar: line) } }
+        .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { insets in
+            side = insets.trailing
+            let clock = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.safeAreaInsets.top ?? 0
+            if insets.top - clock > 30 { bar = min(insets.top - clock, 64) }
+        }
         .background(Theme.page)
+        .fadesUnderBar()
         .pullToSync()
+        // The month is the title, on the paint: this one is for VoiceOver and the way back.
         .navigationTitle("Calendar")
         .navigationBarTitleDisplayMode(.inline)
-        // Nothing is veiled while the paint is behind the bar.
-        .scrollEdgeEffectHidden(!isPassed, for: .top)
-        // Light over the paint, like the clock.
-        .toolbarColorScheme(isPassed ? nil : .dark, for: .navigationBar)
-        .animation(Theme.Motion.quick, value: isPassed)
+        .toolbar(removing: .title)
+        // Nothing is veiled: the paint is always behind the bar, and light over it, like the clock.
+        .scrollEdgeEffectHidden(true, for: .top)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button { desk.draft = TaskDraft(day: desk.mode == .agenda ? today : desk.day) } label: { Label("New Task", glyph: .plus) }
@@ -148,7 +155,7 @@ struct CalendarView: View {
 
     // MARK: The top
 
-    private func banner(_ index: CalendarIndex, isWide: Bool, margin: CGFloat) -> some View {
+    private func banner(_ index: CalendarIndex, margin: CGFloat, bar: CGFloat) -> some View {
         let day = desk.mode == .agenda ? today : desk.day
         let days: [DueDay] = switch desk.mode {
         case .agenda: [today]
@@ -162,15 +169,15 @@ struct CalendarView: View {
         case .month: day.date().formatted(.written.month(.wide)).localizedCapitalizedFirst + (day.year == today.year ? "" : " \(day.year)")
         case .year: String(day.year)
         }
-        let progress = index.progress(days), mine = index.progress([day])
-        let line = desk.mode == .agenda ? Text(verbatim: day.date().formatted(.written.weekday(.wide).day().month(.wide)).localizedCapitalizedFirst)
-            : progress.total == 0 ? Text("Nothing planned") : Text("\(progress.done) of \(progress.total) done")
-        return CalendarBanner(title: title, line: line, day: day, today: today, isForward: desk.isForward, isDone: mine.total > 0 && mine.done == mine.total, isWide: isWide, margin: margin, side: side) {
+        var progress = index.progress(days)
+        // What's late is for today too, as Home counts it.
+        if desk.mode == .agenda { progress.total += index.late.count }
+        let mine = index.progress([day])
+        let line = progress.total > 0 ? Text("\(progress.done) of \(progress.total) done") : desk.mode == .agenda ? Text("Nothing due today") : Text("Nothing planned")
+        return CalendarBanner(title: title, line: line, day: day, today: today, isForward: desk.isForward, isDone: mine.total > 0 && mine.done == mine.total, margin: margin, side: side, bar: bar, slide: slide) {
             if !appModel.handsFull { desk.go(to: today) }
         } foot: {
-            if desk.mode == .agenda {
-                if progress.total > 0 { BannerBar(done: progress.done, total: progress.total) } else { Text("Nothing due today").font(.footnote).foregroundStyle(PageFormat.cream.opacity(0.9)) }
-            } else {
+            if desk.mode != .agenda {
                 HStack(spacing: 7) {
                     BannerChip(glyph: .chevronLeft, label: "Previous") { if !appModel.handsFull { desk.turn(-1, today: today) } }
                     BannerChip(glyph: .chevronRight, label: "Next") { if !appModel.handsFull { desk.turn(1, today: today) } }
@@ -478,6 +485,9 @@ struct CalendarYear: View {
     let width: CGFloat
     @Environment(AppModel.self) private var appModel
 
+    /// What the scroll knows a month by.
+    static func place(of month: Int) -> String { "month-\(month)" }
+
     var body: some View {
         let year = desk.day.year, columns = width > 900 ? 6 : width > 560 ? 4 : 3, gap: CGFloat = width > 560 ? 28 : 18, side: CGFloat = width > 560 ? 28 : 14
         let item = ((width - CGFloat(columns - 1) * side) / CGFloat(columns)).rounded(.down)
@@ -490,6 +500,7 @@ struct CalendarYear: View {
                     desk.go(to: number == index.today.month && year == index.today.year ? index.today : month)
                     desk.see(.month)
                 } label: { MonthInDrops(month: month, index: index, echoes: echoes, width: item).contentShape(.rect) }
+                    .id(CalendarYear.place(of: number))
                     .buttonStyle(.pressable)
                     .accessibilityLabel(Text(month.date(), format: .written.month(.wide).year()))
             }

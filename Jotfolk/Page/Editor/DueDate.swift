@@ -198,13 +198,11 @@ struct DueChip: View {
             }
         } label: {
             HStack(spacing: Theme.Space.xs) {
-                if let label {
-                    ChatSymbol("calendar", size: 13.125, weight: .medium)
-                    Text(label)
-                }
+                // A day says by itself that it's one: only what isn't one has a sign.
+                if let label { Text(label) }
                 if let reminder {
                     ChatSymbol(ReminderFormat.symbol(for: block), size: 13.125, weight: .medium)
-                        .padding(.leading, Theme.Space.xs)
+                        .padding(.leading, label == nil ? 0 : Theme.Space.xs)
                     Text(verbatim: reminder)
                 }
                 if repeats != nil {

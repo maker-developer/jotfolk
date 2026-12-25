@@ -114,6 +114,7 @@ struct ProjectsView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Theme.page)
+        .fadesUnderBar()
         .pullToSync()
         // Laid over the list, so the picture sits where the other tabs' do.
         .overlay {
@@ -122,9 +123,10 @@ struct ProjectsView: View {
             }
         }
         .navigationTitle("Projects")
-        .navigationBarTitleDisplayMode(.inline)
+        // At the left and large, as Home's day and the calendar's month.
+        .navigationBarTitleDisplayMode(.large)
         // Titles and text of every page, always at hand under the title.
-        .searchable(text: $searchText, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text("Search pages"))
+        .searchable(text: $searchText, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search pages"))
         .onSubmit(of: .search) { LibraryStore.shared.kept.remember(query) }
         .onChange(of: isSearching) { if !isSearching { withAnimation(Theme.Motion.standard) { filters = [] } } }
         // Off the main thread, once the typing rests, keeping what was found until there's more.
@@ -508,7 +510,9 @@ private struct FavoriteStrip: View {
                             index[page].isFolder ? appModel.openFolder(page, from: "fav-\(page.uuid)") : appModel.open(page, from: "fav-\(page.uuid)")
                         } label: {
                             VStack(spacing: 6) {
-                                PageGlyph(page: page, size: 58)
+                                // A folder is drawn lower than it's wide: a little larger, it's as tall as the rest.
+                                PageGlyph(page: page, size: index[page].isFolder ? 64 : 58)
+                                    .frame(width: 64, height: 58, alignment: .bottom)
                                     .pageZoomSource("fav-\(page.uuid)", radius: Theme.Radius.card)
                                 Text(page.displayTitle).font(.caption.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.center)
                             }

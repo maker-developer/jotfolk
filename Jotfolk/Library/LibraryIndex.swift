@@ -25,8 +25,9 @@ struct PageFact {
 
     var open: Int { tasks.count }
 
-    func line(today: DueDay) -> FolderLine {
-        FolderLine(late: late, next: next.map { (CalendarTaskRow.text(of: $0.block), $0.day) }, open: open, pages: inside.count, last: last, today: today)
+    /// `saysLate` for whoever hears it: on screen a red dot says there's something overdue.
+    func line(today: DueDay, saysLate: Bool = true) -> FolderLine {
+        FolderLine(late: saysLate ? late : 0, next: next.map { (CalendarTaskRow.text(of: $0.block), $0.day) }, open: open, pages: inside.count, last: last, today: today)
     }
 
     /// Its line, aloud, with how many pages it has.

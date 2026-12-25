@@ -586,7 +586,7 @@ private struct AppSplitView: View {
 #if os(iOS)
 /// The bar along the bottom: Home, Calendar, Projects and Jot together, and + (a new page)
 /// apart at its end. Each place has its own stack. The icons are open line drawings, the same
-/// family and weight as the chat's, in outline even when open.
+/// family and weight as the chat's, in outline even when open; the one in front says its name.
 private struct AppTabs: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -631,8 +631,9 @@ private struct AppTabs: View {
                 .overlay { createMenu(over: .home) }
             } label: {
                 // Apple Music's house, in outline (HomeTabIcon), at the other icons' line.
-                HomeTabIcon.image(size: OutlineTabLabel.size, weight: OutlineTabLabel.size * OutlineTabLabel.stroke / 24)
-                    .accessibilityLabel(Text("Home"))
+                NamedTab(Text("Home"), isOn: appModel.tab == .home) {
+                    HomeTabIcon.image(size: NamedTab.size, weight: NamedTab.size * NamedTab.stroke / 24)
+                }
             }
 
             Tab(value: AppTab.projects) {
@@ -643,7 +644,7 @@ private struct AppTabs: View {
                 .accessibilityHidden(appModel.isCreating)
                 .overlay { createMenu(over: .projects) }
             } label: {
-                OutlineTabLabel("Projects", glyph: .notebook)
+                NamedTab(Text("Projects"), isOn: appModel.tab == .projects) { Glyph.notebook.image(size: NamedTab.size, weight: NamedTab.stroke) }
             }
 
             Tab(value: AppTab.calendar) {
@@ -653,7 +654,7 @@ private struct AppTabs: View {
                 .accessibilityHidden(appModel.isCreating)
                 .overlay { createMenu(over: .calendar) }
             } label: {
-                OutlineTabLabel("Calendar", glyph: .calendar)
+                NamedTab(Text("Calendar"), isOn: appModel.tab == .calendar) { Glyph.calendar.image(size: NamedTab.size, weight: NamedTab.stroke) }
             }
 
             Tab(value: AppTab.jot) {
@@ -684,16 +685,17 @@ private struct AppTabs: View {
                 .accessibilityHidden(appModel.isCreating)
                 .overlay { createMenu(over: .jot) }
             } label: {
-                JotTabIcon.image(Crew.shared.front.look.shape).accessibilityLabel(Text(verbatim: Crew.shared.front.name))
+                NamedTab(Text(verbatim: Crew.shared.front.name), isOn: appModel.tab == .jot) { JotTabIcon.image(Crew.shared.front.look.shape) }
             }
 
             Tab(value: AppTab.create, role: createRole) {
                 Color.clear
             } label: {
-                PlusTabIcon.image(step: turn, size: OutlineTabLabel.size, weight: OutlineTabLabel.stroke)
+                PlusTabIcon.image(step: turn, size: NamedTab.size, weight: NamedTab.stroke)
                     .accessibilityLabel(appModel.isCreating ? Text("Close") : Text("Create"))
             }
         }
+        .environment(\.hasTabBar, true)
         // The bar tucks to the sides on scroll everywhere but the assistant: there the field
         // sits right above it, and a tucked bar would leave an empty strip under the field.
         .tabBarMinimizeBehavior(appModel.tab == .jot || appModel.carry.isOn ? .never : .onScrollDown)
@@ -723,25 +725,31 @@ private struct AppTabs: View {
     }
 }
 
-/// A tab's icon, a Glyphfolk outline, with its name for VoiceOver. The icon goes in as a plain
-/// template image, so the bar keeps it in outline instead of filling it when its tab is open.
-private struct OutlineTabLabel: View {
-    let title: LocalizedStringKey
-    let glyph: Glyph
+/// A tab's icon, a Glyphfolk outline, and under it its name while it's the one in front: where one
+/// is gets said, and the rest stays quiet. The icon goes in as a plain template image, so the bar
+/// keeps it in outline instead of filling it when its tab is open.
+private struct NamedTab: View {
+    let name: Text
+    let isOn: Bool
+    let icon: Image
 
     /// The bar's icons: a touch larger than the chat's, at the same fine line on the 24 grid.
     static let size: CGFloat = 26
     static let stroke: CGFloat = 1.55
 
-    init(_ title: LocalizedStringKey, glyph: Glyph) {
-        self.title = title
-        self.glyph = glyph
+    init(_ name: Text, isOn: Bool, icon: () -> Image) {
+        self.name = name
+        self.isOn = isOn
+        self.icon = icon()
     }
 
-    // Icons only: the name is for VoiceOver, not shown under the icon.
     var body: some View {
-        glyph.image(size: Self.size, weight: Self.stroke)
-            .accessibilityLabel(Text(title))
+        if isOn {
+            Label { name } icon: { icon }
+        } else {
+            // With no words rather than none, or the bar keeps the ones it had.
+            Label { Text(verbatim: "") } icon: { icon }.accessibilityLabel(name)
+        }
     }
 }
 #endif

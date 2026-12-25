@@ -201,9 +201,10 @@ struct FolderWords: View {
             if appModel.carry.drop == .into(fact.page.uuid) {
                 Text("Drop here").foregroundStyle(Theme.accent)
             } else {
-                switch fact.line(today: today) {
-                case .late(let count):
-                    Text("\(count) overdue").foregroundStyle(Theme.overdue)
+                HStack(spacing: 6) {
+                if fact.late > 0 { Circle().fill(Theme.overdue).frame(width: 6, height: 6) }
+                switch fact.line(today: today, saysLate: false) {
+                case .late: EmptyView()
                 case .next(let title, let day):
                     let date = Text(DueFormat.label(for: day, today: today))
                     ViewThatFits(in: .horizontal) {
@@ -222,6 +223,7 @@ struct FolderWords: View {
                     } else {
                         Text("\(count) pages")
                     }
+                }
                 }
             }
         }
