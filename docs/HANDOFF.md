@@ -7,8 +7,9 @@ what has to stay true. History is in git, not here.
 
 - **On the iPhone** (f1c98f9): meetings and the map of Projects
   (see “Meetings and the map”).
-- **Next, asked by the owner on 2026-12-24, in this order**: a spending cap per agent, then agents that react by themselves (overdue
-  to-do, new row, new note), then one shared memory about the person that they see and can delete. All three need the server.
+- **Asked by the owner on 2026-12-24, in this order**: a spending cap per agent (written, not deployed: “The daily limit” in “Who an
+  agent is”), then agents that react by themselves (overdue to-do, new row, new note), then one shared memory about the person that
+  they see and can delete. All three need the server.
 - **Before that** (b631876): the way back to the newest line in every thread (`JumpToLatest`; an agent's thread
   no longer pulls down whoever is reading further up), one details screen for every agent (see “Who an agent is”), one way to hang up at
   a time (thrown to a side, the drop takes the bar's with it: `CallButton.isTaken`), and up to the Calendar's full-width top (`CalendarBanner`, the same cut as `ShelfHero`),
@@ -45,7 +46,13 @@ what has to stay true. History is in git, not here.
 - **Start Afresh on an agent** hides its thread by date on every device, and the app tells it not to go by what's before. The server
   still keeps those runs and hands it the last eight, also on its schedule: to really erase them it needs a function there
   (`agent_forget`), with the owner's yes.
-- Jot's usage is this device's; an agent's comes from its runs. `-details` opens the sheet, `-nobody` starts with everyone deleted,
+- **The daily limit** (in the usage card, none until picked): tokens read and written in the person's day, the same figure the bars
+  show. At it a run gets its last word (`LAST_OF_THE_DAY` in `stretches.ts`: what's done, what's left), its schedule lets the time go
+  by, and `agent_run` and other agents are refused. `agents.daily_tokens`, `agent_set_limit`, `agent_spent`, `agent_is_spent`. Raised
+  meanwhile, the next wake sees it. It may go over by one request. Jot's is in `CrewNote.jotDailyTokens`, held by the app, by this
+  device's count. The app hides the row for agents while the server doesn't know of limits (`Agent.takesLimit`).
+  **Not deployed**: migration `20270109120000_agent_daily_limit` first, then `agents`. The SQL hasn't been run anywhere yet.
+- Jot's usage is this device's; an agent's comes from its runs. `-atLimit` has both at their limit. `-details` opens the sheet, `-nobody` starts with everyone deleted,
   `-openJot agents -oldThread -scrolledUp` opens an agent's long thread away from its end;
   with `-screenshots` the voices are pretended.
 

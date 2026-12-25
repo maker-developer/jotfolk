@@ -8,6 +8,8 @@ public struct CrewNote: Codable, Equatable, Sendable {
     public var name: String?
     public var look: String?
     public var isJotGone = false
+    /// The most tokens Jot may use in a day; `nil`, no limit.
+    public var jotDailyTokens: Int?
     /// The last thing said in each thread when it was emptied, by the agent.
     public var cleared: [String: Date] = [:]
     public var changedAt = Date.distantPast

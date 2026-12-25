@@ -178,6 +178,9 @@ const env: Engine = {
       return replied ? [{ role: "user", content: asked }, { role: "assistant", content: replied }] : [];
     });
   },
+  async spentToday(run) {
+    return Number(await must(admin.rpc("agent_spent", { p_agent: run.agent_id, p_except: run.id }))) || 0;
+  },
   async makeImage(owner, prompt, shape) {
     const { base64, prompt: drawn } = await draw(prompt, shapeOf(shape), keys, await markOf(owner));
     const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
@@ -214,6 +217,7 @@ const env: Engine = {
       const busy = await must(admin.from("agent_runs").select("agent_id").eq("owner_id", owner).in("status", ["queued", "running", "waiting"]));
       if ((busy as any[]).some((r) => r.agent_id === agent)) throw new Error("That agent is already working. Check it later with check_agent.");
       if ((busy as any[]).length >= 4) throw new Error("Too many of the person's agents are working now. Try again when one finishes.");
+      if (await must(admin.rpc("agent_is_spent", { p_agent: agent }))) throw new Error("That agent has reached the most the person lets it use in a day. It can work again tomorrow, or if they raise its limit in its details.");
       const rows = await must(admin.from("agent_runs").insert({ agent_id: agent, owner_id: owner, trigger: "chat", request: request.slice(0, 4000) }).select("id"));
       return (rows as any[])[0];
     },

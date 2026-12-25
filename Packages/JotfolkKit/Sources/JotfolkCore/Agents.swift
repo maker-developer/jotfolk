@@ -73,6 +73,10 @@ public struct Agent: Identifiable, Equatable, Sendable {
     public var createdAt: Date?
     /// How it sounds on a call, when the person has picked it.
     public var voice: CallVoice?
+    /// The most tokens it may use in a day; `nil`, no limit.
+    public var dailyTokens: Int?
+    /// The server knows of limits.
+    public var takesLimit = true
 
     public init(
         id: UUID = UUID(), name: String, icon: String? = nil, instructions: String, schedule: AgentSchedule? = nil,
@@ -116,6 +120,8 @@ public struct Agent: Identifiable, Equatable, Sendable {
             createdAt: row["created_at"]?.stringValue.flatMap(SyncDates.date),
             voice: row["voice"]?.stringValue.flatMap(CallVoice.init(rawValue:))
         )
+        dailyTokens = row["daily_tokens"]?.intValue
+        takesLimit = row["daily_tokens"] != nil
     }
 }
 
@@ -604,6 +610,11 @@ public enum AgentsAPI {
 
     public static func setVoice(_ config: CloudConfig, accessToken: String, agent: UUID, voice: CallVoice) -> URLRequest {
         SharingAPI.rpc(config, accessToken: accessToken, "agent_set_voice", ["p_id": SyncFields.uuid(agent), "p_voice": .string(voice.rawValue)])
+    }
+
+    /// The most it may use in a day, in tokens; `nil` takes the limit off.
+    public static func setLimit(_ config: CloudConfig, accessToken: String, agent: UUID, tokens: Int?) -> URLRequest {
+        SharingAPI.rpc(config, accessToken: accessToken, "agent_set_limit", ["p_id": SyncFields.uuid(agent), "p_tokens": tokens.map { .number(Double($0)) } ?? .null])
     }
 
     /// Jot's own voice, which the account keeps.

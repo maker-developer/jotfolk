@@ -48,8 +48,18 @@ final class Crew {
             $0.isJotGone = true
             $0.name = nil
             $0.look = nil
+            $0.jotDailyTokens = nil
         }
     }
+
+    /// The most Jot may use in a day, counted on each device as its details show it.
+    var jotLimit: Int? {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-atLimit") { return note.jotDailyTokens ?? 0 }
+        #endif
+        return note.jotDailyTokens
+    }
+    func limitJot(to tokens: Int?) { change { $0.jotDailyTokens = tokens } }
 
     func bringJotBack() { change { $0.isJotGone = false } }
 

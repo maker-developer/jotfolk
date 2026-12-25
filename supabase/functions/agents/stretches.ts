@@ -61,12 +61,18 @@ export function needsCheck(state: RunState, agent: Agent, words: string): boolea
 }
 
 /// What the next request has to be: one more of this stretch, the note that ends it, or the
-/// last word of the run.
-export function turning(run: Run, state: RunState): "note" | "last" | undefined {
+/// last word of the run. `room` is what's left of its agent's day for this run, in tokens.
+export function turning(run: Run, state: RunState, room = Infinity): "note" | "last" | undefined {
+  if (isSpent(run, room)) return "last";
   if (run.steps >= LIMITS.steps || run.input_tokens >= LIMITS.inputTokens) return "last";
   if (!isFull(run, state)) return undefined;
   const moved = (state.made ?? 0) > (state.stretch?.made ?? 0);
   return !moved && (state.stretch?.idle ?? 0) + 1 >= LIMITS.idle ? "last" : "note";
+}
+
+/// The run has used up what the person lets its agent use in a day.
+export function isSpent(run: Run, room: number): boolean {
+  return run.input_tokens + run.output_tokens >= room;
 }
 
 export function isFull(run: Run, state: RunState): boolean {
@@ -95,6 +101,13 @@ export const NOTE_TO_SELF = `[Jotfolk] This stretch of the work ends here. You g
 If nothing at all is left, call finish instead.`;
 
 export const LAST_WORD = `[Jotfolk] This work has used all the room one run has. Call no more tools. Write your reply to the person now, in their language: what's done, by the pages' titles, and what's left, plainly and without calling it finished. They can tell you to go on from there.`;
+
+/// The same, when it's the day's limit: the person put it there, and can raise it.
+export const LAST_OF_THE_DAY = `[Jotfolk] You've reached the most the person lets you use in a day. Call no more tools. Write your reply to them now, in their language: what's done, by the pages' titles, and what's left, plainly and without calling it finished. Say in one short sentence that you've reached today's limit, and that you can go on tomorrow, or now if they raise it in your details.`;
+
+/// What it says when it ends without words of its own.
+export const CUT_SHORT = "I couldn't finish all of it in one go. Tell me to go on and I'll pick it up from here.";
+export const CUT_BY_THE_DAY = "I've reached my limit for today, so this isn't finished. I can go on tomorrow, or now if you raise it in my details.";
 
 /// How a new stretch opens, after the request.
 export function goingOn(state: RunState): string {

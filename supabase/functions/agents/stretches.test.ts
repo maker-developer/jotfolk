@@ -197,3 +197,38 @@ test("a bad moment of the service is waited out; one that lasts ends the run and
   assert.match(last.error, /Overloaded/);
   assert.ok([1, 2, 3, 4, 5].reduce((sum, n) => sum + pause(n), 0) >= 10 * 60_000);
 });
+
+const isDayEnd = (body: any) => /most the person lets you use in a day/.test(lastWords(body));
+
+test("at its limit for the day it stops, and says what's done and what's left", async () => {
+  let chapter = 0;
+  const w = world((_n, body) => isDayEnd(body) ? [says("Hechos dos; faltan dieciocho.")] : [page(chapter += 1)], { ...theAgent, daily_tokens: 5_000 });
+  // The morning's run used three thousand: two requests of a thousand and ten fit, and the third is the last.
+  w.env.spentToday = async () => 3_000;
+  const last = await w.live(run());
+  assert.equal(last.status, "done");
+  assert.equal(last.summary, "Hechos dos; faltan dieciocho.");
+  assert.deepEqual(w.made, ["Capítulo 1", "Capítulo 2"]);
+  assert.equal(w.posts.length, 3);
+  assert.deepEqual(w.posts[2].input.filter((i: any) => i.call_id).map((i: any) => i.call_id), ["p2"], "what it had just done goes with it");
+});
+
+test("without words of its own at the limit, it says so for it", async () => {
+  const w = world((_n, body) => isDayEnd(body) ? [] : [page(1)], { ...theAgent, daily_tokens: 1_000 });
+  w.env.spentToday = async () => 0;
+  assert.match((await w.live(run())).summary, /limit for today/);
+});
+
+test("raised meanwhile, it goes on; with no limit, the day isn't even asked for", async () => {
+  const limited: Agent = { ...theAgent, daily_tokens: 1_500 };
+  const w = world((n) => n <= 2 ? [page(n)] : [end("Hechos.")], limited);
+  w.env.spentToday = async () => { limited.daily_tokens = 1_000_000; return 0; };
+  // Asked with the old limit in this wake, with the new one in the next.
+  const r = run();
+  await advance(r, w.env, w.env.now() + 10_001);
+  assert.equal((await w.live(r)).summary, "Hechos.");
+
+  const free = world((n) => n === 1 ? [page(1)] : [end("Hecho.")]);
+  free.env.spentToday = async () => { throw new Error("Not needed."); };
+  assert.equal((await free.live(run())).status, "done");
+});

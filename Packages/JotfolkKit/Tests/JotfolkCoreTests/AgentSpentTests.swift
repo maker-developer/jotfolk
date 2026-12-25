@@ -11,6 +11,22 @@ struct AgentSpentTests {
         #expect(spent[0].date > spent[1].date)
     }
 
+    @Test func readsAndSetsItsLimit() throws {
+        let id = UUID()
+        func agent(_ more: String) throws -> Agent {
+            try #require(Agent(row: JSONValue(data: Data(#"{"id":"\#(id.uuidString)","name":"A","instructions":"B"\#(more)}"#.utf8))))
+        }
+        // A server from before limits doesn't say; one that knows them says there's none.
+        #expect(try agent("").takesLimit == false)
+        let free = try agent(#","daily_tokens":null"#)
+        #expect(free.takesLimit && free.dailyTokens == nil)
+        #expect(try agent(#","daily_tokens":500000"#).dailyTokens == 500_000)
+        let sent = AgentsAPI.setLimit(.jotfolk, accessToken: "x", agent: id, tokens: 250_000), off = AgentsAPI.setLimit(.jotfolk, accessToken: "x", agent: id, tokens: nil)
+        #expect(sent.url?.path.hasSuffix("rpc/agent_set_limit") == true)
+        #expect(try JSONValue(data: #require(sent.httpBody))["p_tokens"]?.intValue == 250_000)
+        #expect(try JSONValue(data: #require(off.httpBody))["p_tokens"] == .null)
+    }
+
     @Test func asksOnlyForTheFigures() throws {
         let agent = UUID()
         let url = try #require(AgentsAPI.spent(.jotfolk, accessToken: "x", agent: agent, since: Date(timeIntervalSince1970: 1_800_000_000)).url?.absoluteString)

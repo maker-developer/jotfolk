@@ -10,6 +10,8 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
     case offline
     /// Today's allowance is used up.
     case allowanceUsed
+    /// The limit the person gave it for a day is reached.
+    case limitReached
     /// Jotfolk's server, or the AI service behind it, is busy or down.
     case unavailable
     /// The conversation is longer than the server takes.
@@ -27,6 +29,8 @@ nonisolated enum AssistantFailure: LocalizedError, Equatable {
             String(localized: "The assistant needs an internet connection.")
         case .allowanceUsed:
             String(localized: "You've used today's assistant allowance. It renews at \(Self.nextUTCMidnight).")
+        case .limitReached:
+            String(localized: "This agent has reached its limit for today. Raise it in its details, or wait until tomorrow.")
         case .unavailable:
             String(localized: "The assistant isn't available right now. Try again in a minute.")
         case .tooLong:

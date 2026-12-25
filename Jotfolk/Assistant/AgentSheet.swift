@@ -12,11 +12,12 @@ struct AgentSheet: View {
     private let who: Who
     private let made: (UUID) -> Void
     /// As it was when this opened.
-    private let before: (name: String, look: CursorLook, voice: CallVoice)
+    private let before: (name: String, look: CursorLook, voice: CallVoice, limit: Int?)
     @State private var name: String
     @State private var look: CursorLook
     @State private var voice: CallVoice
     @State private var samples = VoiceSamples.shared
+    @State private var limit: Int?
     @State private var spent: [DueDay: Int]?
     @State private var motion = CursorMotion()
     @State private var pad = CGSize.zero
@@ -45,18 +46,19 @@ struct AgentSheet: View {
         let inSpanish = CallVoice.isSpanish, agents = AgentsStore.shared.agents, crew = Crew.shared
         let jotVoice = AgentsStore.shared.jotVoice ?? .jot(inSpanish: inSpanish)
         switch who {
-        case .jot: before = (crew.jotName, crew.jotLook, jotVoice)
-        case .agent(let agent): before = (agent.name, agent.look, agent.voice ?? .of(agent.id, inSpanish: inSpanish))
+        case .jot: before = (crew.jotName, crew.jotLook, jotVoice, crew.jotLimit)
+        case .agent(let agent): before = (agent.name, agent.look, agent.voice ?? .of(agent.id, inSpanish: inSpanish), agent.dailyTokens)
         case .new:
             // A color and a voice nobody has yet, when there are.
             let taken = Set(agents.map(\.look.color) + (crew.hasJot ? [crew.jotLook.color] : []))
             let heard = Set(agents.map { $0.voice ?? .of($0.id, inSpanish: inSpanish) } + (crew.hasJot ? [jotVoice] : []))
             let voices = CallVoice.offered(inSpanish: inSpanish).filter { ($0.accent != .english) == inSpanish }
-            before = ("", CursorLook(.drop, CursorColor.allCases.first { !taken.contains($0) } ?? .violet), voices.first { !heard.contains($0) } ?? .of(UUID(), inSpanish: inSpanish))
+            before = ("", CursorLook(.drop, CursorColor.allCases.first { !taken.contains($0) } ?? .violet), voices.first { !heard.contains($0) } ?? .of(UUID(), inSpanish: inSpanish), nil)
         }
         _name = State(initialValue: before.name)
         _look = State(initialValue: before.look)
         _voice = State(initialValue: before.voice)
+        _limit = State(initialValue: before.limit)
     }
 
     private var isNew: Bool { if case .new = who { true } else { false } }
@@ -68,7 +70,7 @@ struct AgentSheet: View {
         }
     }
     private var cleanName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var hasChanged: Bool { isNew || cleanName != before.name || look != before.look || voice != before.voice }
+    private var hasChanged: Bool { isNew || cleanName != before.name || look != before.look || voice != before.voice || limit != before.limit }
     private var isReady: Bool { !cleanName.isEmpty && hasChanged && !isSaving }
 
     var body: some View {
@@ -83,7 +85,7 @@ struct AgentSheet: View {
                     if isNew {
                         if !crew.hasJot { bringBack }
                     } else {
-                        AgentUsageCard(spent: spent, color: look.color)
+                        AgentUsageCard(spent: spent, color: look.color, limit: takesLimit ? $limit : nil)
                         allowance
                         endings
                     }
@@ -247,6 +249,9 @@ struct AgentSheet: View {
 
     // MARK: What it has used
 
+    /// Jot always; the others, when the server knows of limits.
+    private var takesLimit: Bool { if case .agent(let agent) = who { agent.takesLimit } else { true } }
+
     private func readUsage() async {
         guard let id else { return }
         if id == AgentStage.jot, !AgentsStore.isSample {
@@ -372,6 +377,7 @@ struct AgentSheet: View {
                 switch who {
                 case .jot:
                     crew.dress(name: cleanName, look: look)
+                    if limit != before.limit { crew.limitJot(to: limit) }
                     if voice != before.voice { try await store.setJotVoice(voice) }
                 case .agent(let agent):
                     // As it is now: it may have changed its own task since this opened.
@@ -382,6 +388,7 @@ struct AgentSheet: View {
                         try await store.save(changed, isNew: false)
                     }
                     if voice != before.voice { try await store.setVoice(voice, of: agent.id) }
+                    if limit != before.limit { try await store.setLimit(limit, of: agent.id) }
                 case .new:
                     let new = try await store.make(name: cleanName, look: look, voice: voice)
                     Sounds.play(.create)

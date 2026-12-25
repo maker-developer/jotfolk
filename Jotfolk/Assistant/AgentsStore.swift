@@ -395,6 +395,11 @@ final class AgentsStore {
         if let index = agents.firstIndex(where: { $0.id == agent }) { agents[index].voice = voice }
     }
 
+    func setLimit(_ tokens: Int?, of agent: UUID) async throws {
+        if !Self.isSample { _ = try await send { AgentsAPI.setLimit($0, accessToken: $1, agent: agent, tokens: tokens) } }
+        if let index = agents.firstIndex(where: { $0.id == agent }) { agents[index].dailyTokens = tokens }
+    }
+
     func setJotVoice(_ voice: CallVoice) async throws {
         let before = jotVoice
         jotVoice = voice
@@ -675,6 +680,7 @@ final class AgentsStore {
         "This agent is already working. Wait for it to finish, or stop it.": String(localized: "This agent is already working. Wait for it to finish, or stop it."),
         "This run isn't waiting for an answer.": String(localized: "This run isn't waiting for an answer."),
         "Three of your agents are working already. Try again when one finishes.": String(localized: "Three of your agents are working already. Try again when one finishes."),
+        "This agent has reached its limit for today. Raise it in its details, or wait until tomorrow.": String(localized: "This agent has reached its limit for today. Raise it in its details, or wait until tomorrow."),
         "Write an answer.": String(localized: "Write an answer."),
         "You have 30 agents, the most there can be. Remove one to make another.": String(localized: "You have 30 agents, the most there can be. Remove one to make another."),
     ]
@@ -691,8 +697,10 @@ final class AgentsStore {
             isLoaded = true
             return
         }
-        let writer = Agent(name: "Escritor del libro", icon: "book", instructions: "Escribe el libro capítulo a capítulo en el proyecto Libro.",
+        var writer = Agent(name: "Escritor del libro", icon: "book", instructions: "Escribe el libro capítulo a capítulo en el proyecto Libro.",
                            schedule: AgentSchedule(every: .day, at: "07:00"), nextRunAt: .now.addingTimeInterval(3600 * 9))
+        // `-atLimit`: it has used up its day.
+        if ProcessInfo.processInfo.arguments.contains("-atLimit") { writer.dailyTokens = 60_000 }
         let news = Agent(name: "Resumen de noticias", icon: "globe", instructions: "Cada mañana, un resumen de las noticias de tecnología.",
                          schedule: AgentSchedule(every: .week, at: "08:30", days: [1, 3, 5]))
         let tasks = Agent(name: "Revisor de tareas", icon: "list-todo", instructions: "Revisa mis tareas abiertas y propón un plan para la semana.", canWrite: false)

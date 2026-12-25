@@ -15,7 +15,7 @@ import type { ClaudeClient } from "../_shared/models.ts";
 import { claude } from "./claude.ts";
 import { mapOf } from "./map.ts";
 import { onWeb, THREAD, type Place } from "./places.ts";
-import { check, goingOn, isFull, LAST_WORD, LIMITS, needsCheck, nextStretch, note, NOTE_TO_SELF, pause, turning } from "./stretches.ts";
+import { check, CUT_BY_THE_DAY, CUT_SHORT, goingOn, isFull, isSpent, LAST_OF_THE_DAY, LAST_WORD, LIMITS, needsCheck, nextStretch, note, NOTE_TO_SELF, pause, turning } from "./stretches.ts";
 import { brought, gather, withinSearches, withoutMarks } from "./searches.ts";
 import { declarations, destination, runTool, type Store, type ToolStep } from "./tools.ts";
 
@@ -30,6 +30,8 @@ export interface Engine extends Store {
   photos?(owner: string, hashes: string[]): Promise<string[]>;
   /** The agent's earlier runs, oldest first, as the conversation they make with the person. */
   history?(run: Run): Promise<unknown[]>;
+  /** What the agent's other runs of the day have used, in tokens: asked only when it has a limit. */
+  spentToday?(run: Run): Promise<number>;
   now(): number;
   sleep(ms: number): Promise<void>;
   model: string;
@@ -56,6 +58,8 @@ export class OpenAIError extends Error {
 export async function advance(run: Run, env: Engine, deadline: number): Promise<void> {
   const agent = await env.loadAgent(run.agent_id);
   if (!agent) return;
+  // What this run may use of the agent's day: the person may raise it meanwhile, and the next wake sees it.
+  const room = agent.daily_tokens && env.spentToday ? agent.daily_tokens - await env.spentToday(run) : Infinity;
   const rootTitle = agent.write_root ? await env.pageTitle(agent.write_root) : null;
   let state: RunState = { ...(run.state ?? {}) };
   const { words, app } = splitRequest(run.request);
@@ -99,7 +103,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
   /// Asks OpenAI for the next response. What it means for the run (`then`) is kept only once the
   /// service has the request: one that didn't arrive is made again, the same.
   const submit = async (input: unknown[], then: Partial<RunState> = {}): Promise<void> => {
-    const turn = state.response_id ? state.turning ?? turning(run, state) : undefined;
+    const turn = state.response_id ? state.turning ?? turning(run, state, room) : undefined;
     // Meta forgets what its searches found: it's told again, once.
     const known = isMeta && state.response_id ? brought(state) : null;
     // On a call there's someone waiting on the phone: it thinks less and answers sooner.
@@ -109,7 +113,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
     const body: Record<string, unknown> = {
       model: thinker.model,
       instructions: instructions(agent, run, rootTitle, new Date(state.clock)),
-      input: [...input, ...(known ? [{ role: "user", content: known }] : []), ...(turn ? [{ role: "user", content: turn === "note" ? NOTE_TO_SELF : LAST_WORD }] : [])],
+      input: [...input, ...(known ? [{ role: "user", content: known }] : []), ...(turn ? [{ role: "user", content: turn === "note" ? NOTE_TO_SELF : isSpent(run, room) ? LAST_OF_THE_DAY : LAST_WORD }] : [])],
       tools: withinSearches(tools, state),
       ...(isMeta && agent.web ? { include: ["web_search_call.results"] } : {}),
       background: true,
@@ -223,7 +227,7 @@ export async function advance(run: Run, env: Engine, deadline: number): Promise<
         const ended = calls.find((call) => call.name === "finish");
         const summary = ended ? String(parse(ended.arguments).summary ?? "").trim() : "";
         if (state.turning === "last") {
-          await finish(summary || reply || "I couldn't finish all of it in one go. Tell me to go on and I'll pick it up from here.");
+          await finish(summary || reply || (isSpent(run, room) ? CUT_BY_THE_DAY : CUT_SHORT));
           return;
         }
         // Nothing left: it's done, after its check. Else, on with what's left.

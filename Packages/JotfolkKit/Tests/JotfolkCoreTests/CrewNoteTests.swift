@@ -9,6 +9,7 @@ struct CrewNoteTests {
         note.name = "Luna"
         note.look = "cursor/gem/violet"
         note.isJotGone = true
+        note.jotDailyTokens = 500_000
         note.changedAt = Date(timeIntervalSince1970: seconds)
         return note
     }

@@ -18,6 +18,8 @@ export type Agent = {
   web: boolean;
   time_zone: string;
   memory: string[];
+  /** The most tokens it may use in a day; none, no limit. */
+  daily_tokens?: number | null;
 };
 
 export type Run = {

@@ -27388,6 +27388,36 @@
           }
         }
       }
+    },
+    "Daily Limit": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tope al día"
+          }
+        }
+      }
+    },
+    "This agent has reached its limit for today. Raise it in its details, or wait until tomorrow.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este agente ha llegado a su tope de hoy. Súbelo en sus detalles o espera a mañana."
+          }
+        }
+      }
+    },
+    "Reached until tomorrow": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alcanzado hasta mañana"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -1662,7 +1662,10 @@ final class AssistantModel {
                 // Spent: one last round to say what is done and what is left. Only a question or a
                 // quiz stays possible then: they wait for the person and cost no step.
                 budget.isJob = activePlan != nil
-                let isLastWord = budget.isSpent || jobIsSpent()
+                // The day's limit too: nothing begins past it, and what was going ends the same way.
+                let isOverDay = Crew.shared.jotLimit.map { usageToday.total >= $0 } ?? false
+                if isOverDay, round == 0, !resumed { throw AssistantFailure.limitReached }
+                let isLastWord = isOverDay || budget.isSpent || jobIsSpent()
                 try Task.checkCancellation()
                 let tools = makeTools()
                 var system = Self.instructions + "\n\n" + BrowserTools.instructions + "\n\n" + JotHelpers.instructions + "\n\n" + tools.context()
@@ -1697,7 +1700,9 @@ final class AssistantModel {
                 }
                 if languageRetried { system += "\n\n" + Self.languageReminder }
                 if isLastWord {
-                    if let plan = activePlan?.plan, plan.isSpent {
+                    if isOverDay {
+                        system += "\n\nYou've reached the most the person lets you use in a day: no tools now. In two or three short sentences, say what is done and what is left, going by the app's record above, that you've reached today's limit, and that you can go on tomorrow, or now if they raise it in your details."
+                    } else if let plan = activePlan?.plan, plan.isSpent {
                         let more = (plan.extensions ?? 0) < JotPlan.maxExtensions
                             ? "and that the person can say “continue” once more" : "and that the job has used all its room, so what is left needs a new request"
                         system += "\n\nThis job's budget is used up (\(plan.spendLine)): no tools now but a question or a quiz the person asked for. In two or three short sentences, say what is done and what is left, going by the app's record above, \(more)."
