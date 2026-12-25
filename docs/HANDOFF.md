@@ -5,8 +5,8 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-25
 
-- **A camera of its own** (2026-12-25): the owner said the one in the agents' chat didn't work (see “The camera”). Built, not yet on
-  the iPhone, and **not seen with a real camera**: the simulator has none.
+- **A camera of its own** (2026-12-25): the owner said the one in the agents' chat didn't work (see “The camera”). On the iPhone since
+  2026-12-25 (1ae81ab), and **not seen with a real camera** yet: the simulator has none.
 - **Agents that do far more** (2026-12-25): pictures of their own in anything they make, 21 new things they can do, one memory of the
   person, a search of all that's been said, and going by themselves when something happens (see “What agents can do”). On the iPhone since 2026-12-25 (095b8e4);
   nothing of it seen yet with the real AI. **Jot has it all in the app; the others need the server's part, written and not run** (“To publish”).
