@@ -75,7 +75,7 @@ public enum Theme {
         public static let control: CGFloat = 10
         /// What sits on a panel or a page: a block, a miniature, a menu's row.
         public static let card: CGFloat = 16
-        /// Widgets, floating menus, glass panels.
+        /// Floating menus, glass panels.
         public static let panel: CGFloat = 26
 
         /// The corner of something this far inside another, so both curves run together.

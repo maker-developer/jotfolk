@@ -4,7 +4,7 @@ import JotfolkCore
 import JotfolkData
 
 /// Jot working without the AI, to see its cursor at work: the same turns a model would send, run
-/// by the real tools on the sample pages. `-jotScript folder|read|write|ask|home` and `-openJot run`.
+/// by the real tools on the sample pages. `-jotScript folder|read|write|ask` and `-openJot run`.
 enum JotScript {
     nonisolated(unsafe) private static var round = 0
 
@@ -26,7 +26,7 @@ enum JotScript {
         } + AssistantTools.imageDeclarations.filter { $0["name"]?.stringValue == AssistantTools.placeImageTool }
             + AssistantTools.linkDeclarations.filter { $0["name"]?.stringValue == AssistantTools.saveLinkTool }
             + BrowserTools.declarations + [WebCardTools.declaration, JotHelpers.declaration]
-        let own = ["update_agent", "stop_agent", "delete_agent", "open_place", "read_home", "change_home", "make_smart_folder", "remove_smart_folder", "publish_page", "read_comments", "add_comment", "look_at_screen", "press_button", JotAppTools.findPlaces, JotAppTools.whereTheyAre]
+        let own = ["update_agent", "stop_agent", "delete_agent", "open_place", "make_smart_folder", "remove_smart_folder", "publish_page", "read_comments", "add_comment", "look_at_screen", "press_button", JotAppTools.findPlaces, JotAppTools.whereTheyAre]
         let all = (AssistantTools.declarations.arrayValue ?? []).filter { wanted.contains($0["name"]?.stringValue ?? "") } + JotAppTools.declarations.filter { own.contains($0["name"]?.stringValue ?? "") } + others
         guard let data = try? JSONValue.array(all).data() else { return }
         try? data.write(to: URL.documentsDirectory.appendingPathComponent("appTools.json"))
@@ -39,7 +39,7 @@ enum JotScript {
         case "read": "¿Qué me queda esta semana?"
         case "write": "Apúntame tres ideas para el lanzamiento"
         case "ask": "Hazme un plan de repaso"
-        case "clean": "Haz la base Contactos limpios, una tarea por cada deuda grande y pon el total en Inicio."
+        case "clean": "Haz la base Contactos limpios, una tarea por cada deuda grande."
         case "long": "Quiero que me hagas una web pequeña llamada Atlas dentro de la carpeta Trabajo, con su index.html y sus estilos, y tres tareas para pulirla. Trabaja hasta terminar y no me preguntes nada: decide tú lo que falte, reintenta lo que falle y al final dime qué hiciste, qué comprobaste y qué quedó sin hacer, contando los archivos y las tareas de verdad."
         case "preview": "Ábreme la vista previa de Acuarela"
         case "darker": "Hazla más oscura"
@@ -58,7 +58,6 @@ enum JotScript {
         case "stuck": "¿Qué lleva la tarta de la página de recetas?"
         case "places": "Busca un supermercado que me quede cerca"
         case "trash": "Tira la página Ideas"
-        case "home": "Ponme en Inicio una cuenta atrás para el examen"
         default: "Quiero lanzar una marca de ropa en marzo"
         }
     }
@@ -99,9 +98,6 @@ enum JotScript {
             [call("create_task", ["text": "Cobrar a Luis Gómez ($300)", "due": day(0), "priority": "high"])],
             [call("create_task", ["text": "Cobrar a Ana Ruiz ($200)", "due": day(0), "priority": "medium"])],
             [call("open_place", ["place": "page", "page": "Tareas"])],
-            [call("change_home", ["action": "add", "kind": "data", "size": "medium", "source": "Contactos sucios"])],
-            [call("change_home", ["action": "add", "kind": "data", "size": "medium", "source": "contactos limpios", "column": "Teléfono"])],
-            [call("change_home", ["action": "add", "kind": "data", "size": "medium", "source": "contactos limpios", "column": "deuda", "measure": "sum"])],
             [["text": "Hecho."]],
         ]
         case "long": [
@@ -261,12 +257,6 @@ enum JotScript {
             [call("use_browser", ["action": "scroll"])],
             [call("use_browser", ["action": "write", "on": "Buscar", "text": "gazpacho", "send": true])],
             [["text": "Aquí está."]],
-        ]
-        case "home": [
-            [call("read_home", [:])],
-            [call("change_home", ["action": "add", "kind": "countdown", "size": "small", "color": "coral", "title": "Examen de Anatomía", "day": day(12)])],
-            [call("change_home", ["action": "add", "kind": "focus", "size": "small", "color": "leaf", "minutes": 25])],
-            [["text": "Ya tienes la cuenta atrás en Inicio, y a su lado un temporizador para estudiar."]],
         ]
         default: [
             [call("make_folder", ["title": "Marca de ropa", "color": "coral", "icon": "bag"])],

@@ -264,7 +264,7 @@ public enum SampleContent {
         let workPages = seedWork(work, repository)
         seedGuide(start, links: (medicine, work), repository)
 
-        // Order the home screen: the richest pages show first in Recent.
+        // The richest pages are the latest edited.
         let recent = [medicinePages.cardiac, start, workPages.launch, medicinePages.neuron, workPages.weekly, medicine, work]
         let now = Date.now
         for (index, page) in recent.enumerated() {

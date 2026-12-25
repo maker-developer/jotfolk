@@ -4,7 +4,7 @@ import JotfolkData
 import JotfolkDesign
 
 // The face of each thing Jotfolk makes, the way a Word or an Excel file has one, the same everywhere
-// (the + menu, Home, Pages, the bar, search). All are one family: a clean sheet with its corner
+// (the + menu, Projects, the bar, search). All are one family: a clean sheet with its corner
 // turned, in the color the whole world knows that kind of file by, and one white sign that says what
 // is in it. What isn't a file (a to-do, a reminder) is a disc. Drawn on a 48-point grid, everything
 // even about its middle: what has two sides is one side and its reflection.

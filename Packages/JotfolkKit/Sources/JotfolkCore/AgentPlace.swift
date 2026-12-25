@@ -5,7 +5,6 @@ import Foundation
 public enum AgentPlace: Hashable, Sendable {
     /// Its own thread.
     case chat
-    case home
     case projects
     case calendar
     /// A folder, open.
@@ -50,7 +49,6 @@ extension AgentPlace {
         let day = json["day"]?.stringValue.flatMap(DueDay.init(string:))
         switch kind {
         case "chat": self = .chat
-        case "home": self = .home
         case "projects": self = .projects
         case "calendar":
             if let day { self = id("block").map { .task($0, on: day) } ?? .day(day) } else { self = .calendar }

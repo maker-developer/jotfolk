@@ -86,7 +86,7 @@ extension ShareRole {
 }
 
 /// Who a page is shared with, and how: invite by email, a link, change roles, stop sharing.
-/// The people it's shared with see it under "Shared with Me".
+/// The people it's shared with see it in Projects, among their own.
 struct SharePageSheet: View {
     let page: Page
     @Environment(\.dismiss) private var dismiss

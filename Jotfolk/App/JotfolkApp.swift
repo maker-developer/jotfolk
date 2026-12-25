@@ -137,10 +137,10 @@ private struct SpaceFailure: View {
 }
 
 /// What a window opens on (Mac and iPad). The first window has none and shows the account's
-/// own navigation; one opened later gets its own, starting on a page or on Home.
+/// own navigation; one opened later gets its own, starting on a page or on Projects.
 struct WindowTarget: Hashable, Codable {
     var pageID: UUID?
-    /// Tells two windows on Home apart.
+    /// Tells two windows on Projects apart.
     var id = UUID()
 }
 
@@ -209,13 +209,13 @@ struct AppCommands: Commands {
                 .keyboardShortcut("]", modifiers: .command)
                 .disabled(appModel?.canGoForward != true)
             Divider()
-            Button("Home") { appModel?.go(to: .home) }
+            Button("Projects") { appModel?.go(to: .library) }
                 .keyboardShortcut("1", modifiers: .command)
                 .disabled(!isOpen)
             Button("Calendar") { appModel?.go(to: .calendar) }
                 .keyboardShortcut("2", modifiers: .command)
                 .disabled(!isOpen)
-            Button("Jot") { appModel?.toggleJot() }
+            Button("Agents") { appModel?.toggleJot() }
                 .keyboardShortcut("j", modifiers: .command)
                 .disabled(!isOpen)
             Button("Trash") { appModel?.go(to: .trash) }

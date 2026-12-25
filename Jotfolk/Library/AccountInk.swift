@@ -8,7 +8,7 @@ import JotfolkDesign
 
 // MARK: - Colors
 
-/// The paint: the menus' soft colors (Account's badges, Home's tiles, Jot's topics), made deep
+/// The paint: the menus' soft colors (Account's badges, Jot's topics), made deep
 /// enough to read as paint. Deeper in dark mode, so they hold on the dark page.
 enum AccountInk {
     case honey, sage, sky, peach, rose, lavender, mist

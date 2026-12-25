@@ -5,7 +5,7 @@ import BackgroundTasks
 import JotfolkCore
 
 /// Agents tell the person when they bring something new. The server can't reach the phone
-/// itself (a Personal Team has no push), so the app looks: when it opens, when Home refreshes,
+/// itself (a Personal Team has no push), so the app looks: when it opens, when a screen refreshes,
 /// and now and then in the background when iOS lets it. A run on its schedule that found
 /// nothing new is quiet and never told. One that stops to ask is told too: until it's answered
 /// its next hour doesn't come.
@@ -23,7 +23,7 @@ enum AgentNotices {
     private static var defaults: UserDefaults { AccountSpaces.shared.current?.defaults ?? .standard }
 
     /// Posts a notice for each run that ended or asked something since the last one told. While the
-    /// app is open nothing is posted: the bell on Home says it.
+    /// app is open nothing is posted: the agents' list says it.
     static func tell(about runs: [AgentRun], agents: [Agent]) async {
         guard !AgentsStore.isSample else { return }
         let told = defaults.object(forKey: toldKey) as? Date

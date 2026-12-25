@@ -12,7 +12,6 @@ import JotfolkDesign
 
 /// What's on screen, as somewhere to leave things.
 enum Landing: Equatable {
-    case home
     /// A folder, or Projects.
     case shelf(UUID?)
     case days
@@ -31,16 +30,14 @@ extension AppModel {
             case nil: break
             }
             return switch tab {
-            case .home: .home
             case .projects: .shelf(nil)
             case .calendar: .days
             case .jot: isAssistantDrawerOpen ? nil : .thread
-            case .create: nil
+            case .account, .create: nil
             }
         }
         if isAssistantPresented, carry.threadPlace.contains(point) { return .thread }
         return switch selection {
-        case .home: .home
         case .library: .shelf(nil)
         case .folder(let id): .shelf(id)
         case .calendar: .days
@@ -133,8 +130,9 @@ final class Traveller {
             }
         }
         look(bar)
-        let menus: [AppTab] = [.home, .projects, .calendar, .jot]
-        if places.count >= menus.count {
+        // Nothing can be left in Account, the fourth.
+        let menus: [AppTab] = [.projects, .calendar, .jot]
+        if places.count > menus.count {
             let sorted = places.sorted { $0.midX < $1.midX }
             return zip(menus, sorted).first { $1.minX...$1.maxX ~= point.x }?.0
         }
@@ -178,7 +176,6 @@ final class Traveller {
         let landing = door == nil ? appModel.landing(at: point) : nil
         var line: CarryLine?, words: String?
         switch landing {
-        case .home: words = String(localized: "Add to Home")
         case .thread: words = String(localized: "Give it to \(appModel.partner(appModel.openAgentID).name)")
         case .days:
             if let drop = appModel.dayLanding { words = drop.taskWords }
@@ -327,10 +324,6 @@ extension AppModel {
 
     func give(_ pages: [Page], at place: Traveller.Place, _ context: ModelContext) {
         switch place.landing {
-        case .home:
-            for page in pages.reversed() where !home.board.widgets.contains(where: { $0.target == page.uuid }) {
-                withAnimation(Theme.Motion.lively) { home.add(HomeWidget(kind: page.isFolder ? .folder : .page, size: .small, target: page.uuid)) }
-            }
         case .thread: handedPages = pages.map(\.uuid)
         case .days: if let drop = place.drop { calendar.plan(pages, on: drop, context, self) }
         case .page(let id): if let page = PageRepository(context: context).page(with: id) { link(pages, in: page, after: place.line?.after, context) }

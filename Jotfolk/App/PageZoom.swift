@@ -1,7 +1,7 @@
 import SwiftUI
 import JotfolkDesign
 
-/// On iPhone, a page opened from a card on Home grows out of that card, and shrinks back into
+/// On iPhone, a page opened from a card in Projects grows out of that card, and shrinks back into
 /// it when you go back (or pull the page down). Elsewhere pages open as before.
 
 extension EnvironmentValues {

@@ -41,7 +41,7 @@ enum AssistantSuggestions {
 
         var pages: [PageLine] = []
         var todos: [TodoLine] = []
-        /// All that's late and all that's for today, the same numbers Home shows.
+        /// All that's late and all that's for today, the same numbers the calendar shows.
         var late = 0
         var today = 0
 

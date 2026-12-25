@@ -17,8 +17,6 @@ final class AgentsStore {
     private(set) var agents: [Agent] = []
     /// Each agent's latest run.
     private(set) var latest: [UUID: AgentRun] = [:]
-    /// The agents' cards on Home, the newest first.
-    private(set) var cards: [AgentCard] = []
     private(set) var isLoaded = false
     /// The runs whose agent is led over the app, by the run.
     @ObservationIgnored private var leading: [UUID: (agent: UUID, task: Task<Void, Never>)] = [:]
@@ -83,7 +81,6 @@ final class AgentsStore {
             asked = [:]
             agents = []
             latest = [:]
-            cards = []
             return
         }
         // Offline, or the server doesn't have agents yet: the list stays as it was.
@@ -102,7 +99,6 @@ final class AgentsStore {
                 await AgentNotices.tell(about: runs, agents: agents)
             }
         }
-        await refreshCards()
     }
 
     /// Runs, without what this server doesn't give.
@@ -127,15 +123,6 @@ final class AgentsStore {
             run.status = .running
             return run
         }
-    }
-
-    /// The cards alone, after a run that may have changed one.
-    func refreshCards() async {
-        guard !Self.isSample, Self.isIn else { return }
-        // A server without cards yet answers an error: Home shows none.
-        guard let cards = try? AgentsAPI.cards(from: await Self.wire { AgentsAPI.cards($0, accessToken: $1) }) else { return }
-        let known = Set(agents.map(\.id))
-        self.cards = cards.filter { known.isEmpty || known.contains($0.id) }
     }
 
     @discardableResult
@@ -477,11 +464,11 @@ final class AgentsStore {
 
     func heard(_ run: UUID) { beats[run, default: 0] += 1 }
 
-    /// One this app isn't following stopped to ask, or ended: Home and the bell show it at once.
+    /// One this app isn't following stopped to ask, or ended: the list of agents shows it at once.
     /// Those it follows it reads itself, and they wait for the app at every step.
     func changed(_ run: UUID, to status: AgentRun.Status) {
         guard leading[run] == nil else { return }
-        // A whole look when it ended: whether it was quiet, its card and what's been told go with it.
+        // A whole look when it ended: whether it was quiet and what's been told go with it.
         if status.isOver { Task { await refresh() } } else if status == .waiting { Task { await refreshRun(run) } }
     }
 
@@ -503,7 +490,6 @@ final class AgentsStore {
         for agent in agents { quit(agent.id) }
         agents = []
         latest = [:]
-        cards = []
         asked = [:]
         queued = [:]
         queuedFiles = [:]
@@ -544,7 +530,6 @@ final class AgentsStore {
         quit(agent.id)
         agents.removeAll { $0.id == agent.id }
         latest[agent.id] = nil
-        cards.removeAll { $0.id == agent.id }
     }
 
     /// Starts a run; answers its id.
@@ -724,46 +709,8 @@ final class AgentsStore {
         for (agent, text) in pairs {
             if let value = try? JSONValue(data: Data(text.utf8)), let parsed = AgentRun(row: value) { latest[agent.id] = parsed }
         }
-        cards = [
-            AgentCard(id: news.id, title: "Tecnología hoy",
-                      body: "Tres noticias que importan esta mañana: la IA en Europa, Apple y el precio de los modelos.",
-                      links: Self.sampleLinks,
-                      updatedAt: .now.addingTimeInterval(-7000)),
-            AgentCard(id: writer.id, title: "Capítulo 4 escrito",
-                      body: "Terminé **«El viaje»** (3.200 palabras). Mañana sigo con el capítulo 5, donde Marta vuelve al pueblo y descubre la carta de su abuela. Dejé dos notas al final del capítulo con dudas sobre el tono del diálogo, por si quieres revisarlas antes. El libro va por 14.800 palabras de las 40.000 previstas, a buen ritmo para terminar en febrero.",
-                      figures: [AgentCard.Figure(label: "Capítulos", value: "4", note: "de 12"),
-                                AgentCard.Figure(label: "Palabras", value: "14.800")],
-                      links: [AgentCard.Link(url: URL(string: "https://es.wikipedia.org/wiki/Novela")!,
-                                             title: "Cómo se estructura una novela", text: "La referencia que usé para el ritmo de los capítulos.",
-                                             source: "Wikipedia")],
-                      updatedAt: .now.addingTimeInterval(-3600)),
-            AgentCard(id: tasks.id, title: "Tu semana",
-                      figures: [AgentCard.Figure(label: "Pendientes", value: "7", note: "+2"),
-                                AgentCard.Figure(label: "Hechas", value: "12"),
-                                AgentCard.Figure(label: "Atrasadas", value: "1")],
-                      items: [AgentCard.Item(text: "Enviar el presupuesto", detail: "lunes"),
-                              AgentCard.Item(text: "Renovar el pasaporte", detail: "jueves"),
-                              AgentCard.Item(text: "Llamar al banco", done: true)],
-                      updatedAt: .now.addingTimeInterval(-1800)),
-        ]
         isLoaded = true
     }
-
-    /// The sample news card's stories, real pages so their pictures load.
-    private static let sampleLinks: [AgentCard.Link] = [
-        AgentCard.Link(url: URL(string: "https://es.wikipedia.org/wiki/Ley_de_Inteligencia_Artificial_de_la_Uni%C3%B3n_Europea")!,
-                       title: "Europa aplica la ley de IA: qué cambia para las apps",
-                       text: "Las obligaciones para los modelos de uso general ya están en vigor y afectan a quien los ofrece en la UE.",
-                       source: "Wikipedia"),
-        AgentCard.Link(url: URL(string: "https://www.apple.com/newsroom/")!,
-                       title: "Apple presenta sus novedades de primavera",
-                       text: "Nuevos equipos y funciones de IA en el sistema, según su sala de prensa.",
-                       source: "Apple Newsroom"),
-        AgentCard.Link(url: URL(string: "https://openai.com/news/")!,
-                       title: "Los modelos pequeños bajan de precio otra vez",
-                       text: "Usar IA en una app cuesta menos cada mes: la carrera ahora es por modelos rápidos y baratos.",
-                       source: "OpenAI"),
-    ]
 
     /// Earlier turns for the sample agent, newest first like the server's.
     private static func sampleConversation(_ agent: Agent) -> [AgentRun] {
@@ -975,7 +922,7 @@ enum AgentText {
 
     /// Whether a tool changes something.
     static func writes(_ tool: String?) -> Bool {
-        ["append_to_page", "replace_page_content", "write_document", "write_presentation", "add_task", "complete_task", "set_home_card", "change_home", "make_smart_folder", "set_reminder", "save_link"].contains(tool ?? "")
+        ["append_to_page", "replace_page_content", "write_document", "write_presentation", "add_task", "complete_task", "make_smart_folder", "set_reminder", "save_link"].contains(tool ?? "")
             || AssistantTools.writingTools.contains(tool ?? "")
     }
 
@@ -1017,11 +964,9 @@ enum AgentText {
         case "update_task": return String(localized: "Changing a to-do…")
         case "move_page": return String(localized: "Moving a page…")
         case "trash_page": return String(localized: "Moving a page to the trash…")
-        case "set_home_card", "clear_home_card": return String(localized: "Updating its card on Home…")
         case "update_myself": return String(localized: "Getting ready for the job…")
         case "set_my_schedule": return String(localized: "Setting when it works…")
         case "create_task": return String(localized: "Adding a to-do…")
-        case "read_home", "change_home": return String(localized: "Arranging your Home…")
         case "make_folder", "make_smart_folder", "make_spreadsheet", "create_database", "make_presentation", "write_presentation": return String(localized: "Making “\(subject)”…")
         case "make_document", "write_document": return String(localized: "Writing “\(subject)”…")
         case "set_paper": return String(localized: "Setting the paper of a document…")
@@ -1093,13 +1038,9 @@ enum AgentText {
             let into = step.detail ?? ""
             return into.isEmpty ? String(localized: "Moved “\(subject)” to the top") : String(localized: "Moved “\(subject)” into “\(into)”")
         case "trash_page": return String(localized: "Moved “\(subject)” to the trash")
-        case "set_home_card": return String(localized: "Updated its card on Home: “\(subject)”")
-        case "clear_home_card": return String(localized: "Took its card off Home")
         case "update_myself": return String(localized: "Became “\(subject)”")
         case "set_my_schedule": return subject == "never" ? String(localized: "Works only when you ask") : String(localized: "Set itself to work on its own")
         case "create_task": return String(localized: "Added the to-do “\(subject)”")
-        case "read_home": return String(localized: "Looked at your Home")
-        case "change_home": return String(localized: "Arranged your Home")
         case "make_folder", "make_smart_folder", "make_spreadsheet", "create_database", "make_document", "make_presentation", "write_document", "write_presentation": return String(localized: "Created “\(subject)”")
         case "set_paper": return String(localized: "Set the paper of a document")
         case "edit_slides": return String(localized: "Changed a presentation")

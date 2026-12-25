@@ -44,19 +44,19 @@ struct ProjectsView: View {
     private var sort: ProjectsSort { LibraryStore.shared.view(nil).order }
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
-    /// The pages others shared with this account, shown apart from its own.
+    /// The pages others shared with this account, among its own.
     private var sharedRoots: Set<UUID> { AccountSpaces.shared.current?.sync.sharedWithMeRoots ?? [] }
 
-    private var rootPages: [Page] {
-        let shared = sharedRoots
-        return sort.sorted(roots.filter { $0.kind != .row && !shared.contains($0.uuid) })
+    /// Everything at the top. In the order they were dragged, what others shared comes after: its
+    /// place among the owner's pages is the owner's.
+    private func ordered(_ sort: ([Page]) -> [Page]) -> [Page] {
+        let shared = sharedRoots, mine = roots.filter { $0.kind != .row && !shared.contains($0.uuid) }
+        guard !shared.isEmpty else { return sort(mine) }
+        let theirs = livePages.filter { shared.contains($0.uuid) }
+        return self.sort == .manual ? sort(mine) + ProjectsSort.title.sorted(theirs) : sort(mine + theirs)
     }
 
-    private var sharedPages: [Page] {
-        let shared = sharedRoots
-        guard !shared.isEmpty else { return [] }
-        return livePages.filter { shared.contains($0.uuid) }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
-    }
+    private var rootPages: [Page] { ordered { sort.sorted($0) } }
 
     private var favoritePages: [Page] {
         favorites.filter { $0.kind != .row }
@@ -83,7 +83,7 @@ struct ProjectsView: View {
             case .folder(let id): appModel.zoomSources[id] = nil; appModel.show(.folder(id))
             case .smart(let id): appModel.show(.smart(id))
             case .trash: appModel.show(.trash)
-            case .home, .calendar, .library, nil: break
+            case .calendar, .library, nil: break
             }
         })
     }
@@ -94,7 +94,7 @@ struct ProjectsView: View {
             if !looksForSomething, look == .folders {
                 shelves(index)
             } else if !looksForSomething, look == .map {
-                LibraryMap(roots: rootPages + sharedPages, index: index, desk: desk)
+                LibraryMap(roots: rootPages, index: index, desk: desk)
             } else {
                 List(selection: selection) {
                     if looksForSomething {
@@ -118,7 +118,7 @@ struct ProjectsView: View {
         .pullToSync()
         // Laid over the list, so the picture sits where the other tabs' do.
         .overlay {
-            if !looksForSomething && rootPages.isEmpty && sharedPages.isEmpty {
+            if !looksForSomething && rootPages.isEmpty {
                 ProjectsEmptyState { createPage(parent: nil) }
             }
         }
@@ -142,9 +142,11 @@ struct ProjectsView: View {
         .animation(Theme.Motion.standard, value: looksForSomething)
         .animation(Theme.Motion.standard, value: look)
         .toolbar {
-            // Large and at the left, as Home's day and the calendar's month, on the bar's own line.
+            // Large and at the left, as the calendar's month, on the bar's own line.
             ToolbarItem(placement: .topBarLeading) {
                 Text("Projects").font(.title.weight(.bold)).foregroundStyle(Theme.ink).fixedSize().accessibilityAddTraits(.isHeader)
+                    // On iPad the bar begins nearer the edge than what's under it.
+                    .padding(.leading, appModel.usesTabs ? 0 : width > 640 ? 22 : 6)
             }
             .sharedBackgroundVisibility(.hidden)
             if desk.isChoosing {
@@ -220,21 +222,18 @@ struct ProjectsView: View {
     /// What's on the shelf, in the order it's seen.
     private func shelfItems(_ index: LibraryIndex) -> [Page] {
         let view = LibraryStore.shared.view(nil)
-        let mine = view.sorted(rootPages, index), theirs = sharedPages
-        return mine.filter { index[$0].isFolder } + mine.filter { !index[$0].isFolder } + theirs.filter { index[$0].isFolder } + theirs.filter { !index[$0].isFolder }
+        let pages = ordered { view.sorted($0, index) }
+        return pages.filter { index[$0].isFolder } + pages.filter { !index[$0].isFolder }
     }
 
     private func shelves(_ index: LibraryIndex) -> some View {
-        let view = LibraryStore.shared.view(nil), pages = view.sorted(rootPages, index), shared = sharedPages
+        let view = LibraryStore.shared.view(nil), pages = ordered { view.sorted($0, index) }
         let margin: CGFloat = width > 640 ? 32 : Theme.Space.l, room = min(width, 1160) - 2 * margin
         return ShelfScroll(place: nil, desk: desk, index: index, items: shelfItems(index)) {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 if width > 0 {
                     if !favoritePages.isEmpty { FavoriteStrip(pages: favoritePages, index: index, desk: desk, margin: margin) }
                     LibraryShelf(folders: pages.filter { index[$0].isFolder }, pages: pages.filter { !index[$0].isFolder }, index: index, desk: desk, view: view, width: room, saved: LibraryStore.shared.kept.saved)
-                    if !shared.isEmpty {
-                        LibraryShelf(folders: shared.filter { index[$0].isFolder }, pages: shared.filter { !index[$0].isFolder }, index: index, desk: desk, view: view, width: room, pagesTitle: "Shared with Me")
-                    }
                 }
             }
             .padding(.horizontal, margin)
@@ -252,7 +251,6 @@ struct ProjectsView: View {
     @ViewBuilder
     private var library: some View {
         let rootPages = rootPages
-        let sharedPages = sharedPages
         let favoritePages = favoritePages
 
         if !favoritePages.isEmpty {
@@ -281,18 +279,9 @@ struct ProjectsView: View {
 
         if !rootPages.isEmpty {
             Section {
-                ProjectsTree(pages: rootPages, actions: actions, sort: sort, arrival: favoritePages.count)
+                ProjectsTree(pages: rootPages, actions: actions, sort: sort, showsOwner: true, arrival: favoritePages.count)
             } header: {
                 ProjectsSectionLabel("All Pages")
-            }
-            .listSectionSeparator(.hidden)
-        }
-
-        if !sharedPages.isEmpty {
-            Section {
-                ProjectsTree(pages: sharedPages, actions: actions, sort: sort, showsOwner: true)
-            } header: {
-                ProjectsSectionLabel("Shared with Me")
             }
             .listSectionSeparator(.hidden)
         }

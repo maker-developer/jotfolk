@@ -217,8 +217,7 @@ struct PageView: View {
         }
         // A list, a project or a page: the same thing seen another way.
         .animation(reduceMotion ? nil : Theme.Motion.standard, value: showsAsPage)
-        // Asked for with the page already on screen (the bell beside it on iPad, a reminder's banner).
-        .onChange(of: appModel.pendingCommentsPageID) { takePending() }
+        // Asked for with the page already on screen (a reminder's banner).
         .onChange(of: appModel.pendingBlock) { takePending() }
         // What was just done and can be taken back: a list and a project show it themselves.
         .overlay(alignment: .bottom) { if !isList, project == nil { UndoPill(offer: appModel.undo) } }
@@ -497,18 +496,14 @@ struct PageView: View {
         }
     }
 
-    /// What the bell or a reminder came here for: the page's comments, or one of its to-dos. Once
-    /// the page is in place, so one movement ends before the next begins.
+    /// The to-do a reminder came here for. Once the page is in place, so one movement ends before
+    /// the next begins.
     private func takePending() {
-        let wantsComments = appModel.pendingCommentsPageID == page.uuid
-        let block = appModel.pendingBlock.flatMap { $0.page == page.uuid ? $0.block : nil }
-        guard wantsComments || block != nil else { return }
-        if wantsComments { appModel.pendingCommentsPageID = nil }
-        if block != nil { appModel.pendingBlock = nil }
+        guard let pending = appModel.pendingBlock, pending.page == page.uuid else { return }
+        appModel.pendingBlock = nil
         Task {
             try? await Task.sleep(for: .milliseconds(450))
-            if wantsComments { editor.commentRequest = .init() }
-            if let block { editor.agentScroll = block }
+            editor.agentScroll = pending.block
         }
     }
 

@@ -170,7 +170,7 @@ struct CalendarView: View {
         case .year: String(day.year)
         }
         var progress = index.progress(days)
-        // What's late is for today too, as Home counts it.
+        // What's late is for today too.
         if desk.mode == .agenda { progress.total += index.late.count }
         let mine = index.progress([day])
         let line = progress.total > 0 ? Text("\(progress.done) of \(progress.total) done") : desk.mode == .agenda ? Text("Nothing due today") : Text("Nothing planned")
@@ -346,7 +346,7 @@ struct CalendarAgenda: View {
             .padding(.top, 8)
         }
         .padding(16)
-        .background(Theme.overdue.opacity(0.07), in: .rect(cornerRadius: WidgetMetrics.radius, style: .continuous))
+        .background(Theme.overdue.opacity(0.07), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
     }
 

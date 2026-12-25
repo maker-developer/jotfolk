@@ -6,7 +6,7 @@ import JotfolkDesign
 
 /// The page library: favorites, the page tree and the trash.
 ///
-/// As the iPad and Mac sidebar it also holds Home and search, and selecting a row changes the
+/// As the iPad and Mac sidebar it also holds the places and search, and selecting a row changes the
 /// detail column. As the iPhone Pages tab, selecting a row pushes it.
 struct SidebarView: View {
     enum Mode {
@@ -36,8 +36,6 @@ struct SidebarView: View {
     /// A project shared with this account, about to be left.
     @State private var leaving: Page?
     @State private var showsAccount = false
-    @State private var showsBell = false
-    @Query(filter: #Predicate<Block> { $0.typeRaw == "todo" && !$0.isChecked }) private var todos: [Block]
     @AppStorage("account.name") private var accountName = ""
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
@@ -51,18 +49,11 @@ struct SidebarView: View {
         InkSectionLabel(title, paint: .sky)
     }
 
-    /// The pages others shared with this account, shown apart from its own.
-    private var sharedRoots: Set<UUID> { AccountSpaces.shared.current?.sync.sharedWithMeRoots ?? [] }
-
+    /// Everything at the top; what others shared comes after one's own, whose order it is.
     private var rootPages: [Page] {
-        let shared = sharedRoots
-        return roots.filter { $0.kind != .row && !shared.contains($0.uuid) }.sorted(by: Page.siblingOrder)
-    }
-
-    private var sharedPages: [Page] {
-        let shared = sharedRoots
-        guard !shared.isEmpty else { return [] }
-        return livePages.filter { shared.contains($0.uuid) }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        let shared = AccountSpaces.shared.current?.sync.sharedWithMeRoots ?? []
+        let mine = roots.filter { $0.kind != .row && !shared.contains($0.uuid) }.sorted(by: Page.siblingOrder)
+        return shared.isEmpty ? mine : mine + ProjectsSort.title.sorted(livePages.filter { shared.contains($0.uuid) })
     }
 
     private var searchResults: [Page] {
@@ -84,7 +75,7 @@ struct SidebarView: View {
                 case .page(let id): appModel.show(.page(id))
                 case .folder(let id): appModel.show(.folder(id))
                 case .trash: appModel.show(.trash)
-                case .home, .calendar, .library, .smart, nil: break
+                case .calendar, .library, .smart, nil: break
                 }
             })
         }
@@ -103,7 +94,7 @@ struct SidebarView: View {
                 }
                 // The account, at the foot of the sidebar.
                 .safeAreaInset(edge: .bottom, spacing: 0) {
-                    accountButton
+                    accountRow
                         .background {
                             LinearGradient(stops: [.init(color: Theme.page.opacity(0), location: 0), .init(color: Theme.page, location: 0.24)], startPoint: .top, endPoint: .bottom)
                                 .padding(.top, -16)
@@ -113,29 +104,18 @@ struct SidebarView: View {
                 .sheet(isPresented: $showsAccount) {
                     AccountView().presentationBackground(Theme.page)
                 }
-                .sheet(isPresented: $showsBell) { NotificationsView().presentationBackground(Theme.page) }
-                .onChange(of: appModel.selection) { showsAccount = false; showsBell = false }
+                .onChange(of: appModel.selection) { showsAccount = false }
+                #if DEBUG
+                .onAppear { if appModel.tab == .account { showsAccount = true } }
+                #endif
                 .navigationTitle("Jotfolk")
         case .tab:
-            // The iPhone Projects tab has its own screen, in Home's style (`ProjectsView`).
+            // The iPhone Projects tab has its own screen (`ProjectsView`).
             ProjectsView()
         }
     }
 
-    /// Who's in, and what's new for them, whatever the screen beside shows.
-    private var accountButton: some View {
-        HStack(spacing: 0) {
-            accountRow
-            InkBellButton(hasNews: Bell.shared.hasNews(todos: todos)) { showsBell = true }
-                .font(.system(size: Theme.Size.title))
-                .foregroundStyle(Theme.ink)
-                .buttonStyle(.plain)
-                .frame(width: Theme.Control.touch, height: Theme.Control.touch)
-                .contentShape(.rect)
-                .padding(.trailing, Theme.Space.s)
-        }
-    }
-
+    /// Who's in, whatever the screen beside shows.
     private var accountRow: some View {
         Button {
             showsAccount = true
@@ -165,14 +145,6 @@ struct SidebarView: View {
                     Section {
                         // The open place shows its icon painted, like the open tab on iPhone.
                         Label {
-                            Text("Home")
-                        } icon: {
-                            SidebarInkIcon(paint: .honey, isOpen: appModel.selection == .home) {
-                                GlyphIcon(.home, size: Theme.Icon.m)
-                            }
-                        }
-                        .tag(SidebarItem.home)
-                        Label {
                             Text("Projects")
                         } icon: {
                             SidebarInkIcon(paint: .sky, isOpen: appModel.selection == .library) {
@@ -188,13 +160,13 @@ struct SidebarView: View {
                             }
                         }
                         .tag(SidebarItem.calendar)
-                        // Jot opens beside whatever is selected, so it doesn't take the selection.
+                        // The agents open beside whatever is selected, so they don't take the selection.
                         Button {
                             withAnimation(Theme.Motion.standard) { appModel.toggleJot() }
                         } label: {
                             Label {
                                 HStack {
-                                    Text(verbatim: Crew.shared.front.name)
+                                    Text("Agents")
                                     Spacer(minLength: Theme.Space.s)
                                     Text(verbatim: "⌘J")
                                         .font(.jfLabel)
@@ -241,15 +213,6 @@ struct SidebarView: View {
                         .help(Text("New Project"))
                         .accessibilityLabel(Text("New Project"))
                         }
-                    }
-                }
-
-                if !sharedPages.isEmpty {
-                    Section {
-                        PageTree(pages: sharedPages, actions: actions)
-                            .listRowBackground(rowBackground)
-                    } header: {
-                        sectionTitle("Shared with Me")
                     }
                 }
 

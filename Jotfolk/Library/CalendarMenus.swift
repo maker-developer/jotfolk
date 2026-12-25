@@ -33,7 +33,7 @@ struct TaskLift: View {
         }
         .padding(18)
         .frame(width: 300, alignment: .leading)
-        .background { WidgetPaper(paint: task.paint) }
+        .background { RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous).fill(task.paint.paint).jfShadow(.resting) }
         .scaleEffect(isOpen ? 1 : min(1, max(0.3, start.width / 300)), anchor: .topLeading)
         .opacity(isOpen ? 1 : 0)
         .frame(width: isOpen ? 300 : start.width, height: isOpen ? nil : start.height, alignment: .topLeading)

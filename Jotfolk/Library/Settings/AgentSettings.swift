@@ -52,11 +52,12 @@ final class AgentModelStore {
 }
 
 /// Account › Settings › Agents: what Jot and the agents think with, the same for all of them, and
-/// what they've read and written.
+/// what they've read and written, and whether they may tell the person with the app closed.
 struct AgentSettings: View {
     @Environment(AppModel.self) private var appModel
     @State private var store = AgentModelStore.shared
     @State private var agents = AgentsStore.shared
+    @AppStorage(Preferences.Key.agentNotices) private var agentNotices = true
 
     var body: some View {
         SettingsPage("Agents") {
@@ -75,6 +76,11 @@ struct AgentSettings: View {
                 }
             }
             .jfFeedback(.jfSelect, trigger: store.models?.picked)
+
+            SettingsGroup {
+                SettingsToggle(Text("Notices from Your Agents"), subtitle: Text("When they finish or need you, with the app closed."), isOn: $agentNotices)
+            }
+            if agentNotices { NoticePermissionRow("Your agents can't reach you") }
 
             SettingsGroup("Used") {
                 if let allowance = CloudAccount.shared.allowance, !allowance.isUnlimited {

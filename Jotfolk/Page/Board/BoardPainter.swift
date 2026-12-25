@@ -7,7 +7,7 @@ import SwiftUI
 import UIKit
 
 // How everything on a drawing's board is painted: cut paper and gouache, like the app's faces.
-// The same code draws the board on screen, its picture on Home and the file it's shared as.
+// The same code draws the board on screen, its picture in Projects and the file it's shared as.
 
 extension BoardPoint {
     var cg: CGPoint { CGPoint(x: x, y: y) }
@@ -620,7 +620,7 @@ extension UIEdgeInsets {
     var negated: UIEdgeInsets { UIEdgeInsets(top: -top, left: -left, bottom: -bottom, right: -right) }
 }
 
-/// A drawing seen small (Home, a page, its history): drawn once for each version of it.
+/// A drawing seen small (Projects, a page, its history): drawn once for each version of it.
 struct BoardThumbnail: View {
     let block: Block
     var fills = false

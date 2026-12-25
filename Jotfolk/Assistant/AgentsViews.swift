@@ -148,13 +148,8 @@ struct AgentDetailView: View {
             }
         }
         #endif
-        // What it says with its thread on screen isn't news for the bell.
-        .onAppear {
-            Bell.shared.sawAgent(id)
-            AgentNotices.clear(id)
-        }
-        .onDisappear { Bell.shared.sawAgent(id) }
-        .onChange(of: latest?.status) { if isInSight { Bell.shared.sawAgent(id) } }
+        // What iOS had told about it has been seen.
+        .onAppear { AgentNotices.clear(id) }
         // Words left for its field from elsewhere.
         .onChange(of: appModel.composerFocusRequest) {
             guard let words = appModel.composerDraft else { return }
@@ -166,10 +161,6 @@ struct AgentDetailView: View {
         .onChange(of: latestBeat) { Task { await refresh() } }
         // What it's asked from elsewhere, on a call or over a web page, is part of its thread at once.
         .onChange(of: store.latest[id].map { [$0.id.uuidString, $0.status.rawValue] }) { Task { await refresh() } }
-    }
-
-    private var isInSight: Bool {
-        UIApplication.shared.applicationState == .active && (isPanel || isCover || !appModel.usesTabs || appModel.tab == .jot)
     }
 
     @ToolbarContentBuilder
@@ -867,7 +858,7 @@ private struct AgentTurn: View {
     @ViewBuilder
     private var made: some View {
         let refused = Set(zip(steps ?? [], (steps ?? []).dropFirst()).compactMap { $1.kind == .refused ? $0.id : nil })
-        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && !refused.contains($0.id) && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page", "create_agent", "message_agent", "create_task", "change_home", "make_folder", "make_smart_folder", "make_spreadsheet", "create_database", "make_document", "make_presentation", "write_document", "write_presentation", "edit_slides", "write_file", "save_link"].contains($0.tool ?? "") }
+        let cards = (steps ?? []).filter { $0.kind == .tool && !$0.failed && !refused.contains($0.id) && ["create_page", "append_to_page", "replace_page_content", "rename_page", "add_task", "update_task", "move_page", "trash_page", "create_agent", "message_agent", "create_task", "make_folder", "make_smart_folder", "make_spreadsheet", "create_database", "make_document", "make_presentation", "write_document", "write_presentation", "edit_slides", "write_file", "save_link"].contains($0.tool ?? "") }
         let isUndone = (steps ?? []).contains { $0.kind == .undone }
         if !cards.isEmpty {
             MadeWell {
@@ -989,7 +980,6 @@ private struct AgentMadeRow: View {
         case "add_task", "create_task": .listTodo
         case "create_page": .filePlus
         case "move_page", "make_folder", "make_smart_folder": .folder
-        case "change_home": .home
         case "make_document", "write_document": .paperSheet
         case "make_presentation", "write_presentation", "edit_slides": .slides
         case "make_spreadsheet", "create_database": .filePlus
@@ -1167,7 +1157,6 @@ private struct TrailRow: View {
         case "message_agent": return .send
         case "update_task": return .pencil
         case "trash_page": return .trash
-        case "set_home_card", "clear_home_card", "read_home", "change_home": return .home
         case "create_task", "spread_late": return .listTodo
         case "make_folder", "make_smart_folder", "set_look", "set_favorite", "place_page", "duplicate_page", "list_library", "list_trash", "restore_page": return .folder
         case "read_comments", "add_comment": return .message

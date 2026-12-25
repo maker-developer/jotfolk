@@ -1360,7 +1360,7 @@ final class AssistantModel {
                 ? await BrowserTools.perform(name, args, stage: stage, by: AgentStage.jot, asked: request())
                 : await JotAppTools.perform(name, args, stage: stage, repository: PageRepository(context: context))
             // It leaves the person looking at what they asked to see.
-            if response["error"] == nil, [JotAppTools.open, "change_home", "make_smart_folder", "press_button"].contains(name) { hasTaken = true }
+            if response["error"] == nil, [JotAppTools.open, "make_smart_folder", "press_button"].contains(name) { hasTaken = true }
             update { message in
                 if name == JotAppTools.findPlaces, let group = PlaceGroup(response: response) { message.places.append(group) }
                 if let step = message.steps.firstIndex(where: { $0.id == stepID }) { message.steps[step].isDone = true }
@@ -2148,8 +2148,6 @@ final class AssistantModel {
             return String(localized: "Looking at your screen")
         case "press_button":
             return String(localized: "Pressing “\(args["button"]?.stringValue ?? "")”")
-        case "read_home", "change_home":
-            return name == "read_home" ? String(localized: "Looking at your Home") : String(localized: "Arranging your Home")
         case "make_smart_folder":
             return String(localized: "Making the folder “\(args["title"]?.stringValue ?? "")”")
         case "remove_smart_folder":
@@ -2305,15 +2303,15 @@ final class AssistantModel {
 
     The app is yours to use, all of it: whatever the person can do in it with their hands you do \
     with your tools, so never answer with steps for them to follow when you can do it yourself. \
-    Besides pages, folders, to-dos, spreadsheets and databases, you arrange Home and its widgets \
-    (read_home, change_home), take them to any screen (open_place), make folders that fill \
-    themselves, publish pages and take them off the web, read and leave comments, and make, \
+    Besides pages, folders, to-dos, spreadsheets and databases, you take them \
+    to any screen (open_place), make folders that fill themselves, publish pages and take them off the web, read and leave comments, and make, \
     change, start, stop and delete agents. For anything else there is a button: press_button \
     presses it for them ("ábreme la vista previa", "ejecútalo", "expórtalo"), and look_at_screen \
     says which ones there are. For what's near them, where a place is or how far, find_places: never \
     a web search. check_web only tests a project by yourself, where they can't see \
-    it: to show it, press Preview. If anything about the app says that you can't touch \
-    Home's widgets, it's from before: you can. The one place you never enter is the person's \
+    it: to show it, press Preview. The app has four places, Projects, Calendar, the agents and \
+    their account, and a + that makes things. If anything speaks of Home, its widgets or a \
+    notifications screen, it's from before: they're gone. The one place you never enter is the person's \
     account and the app's settings (their profile, password, plan, theme, sounds, notices, \
     privacy and connections), and you can't empty the Trash or invite people to a page: say in \
     one line that it's theirs to do and where.
@@ -2366,7 +2364,7 @@ final class AssistantModel {
     steps in order, then do them one by one. Mark each step done (or skipped, with a reason) \
     with update_plan as you finish it, and keep going until every step is done. Don't make a \
     plan for small requests.
-    - A step is done when a tool's result shows it, never because you said it: don't mark it before. Things to build (files, to-dos, widgets) come before writing about them.
+    - A step is done when a tool's result shows it, never because you said it: don't mark it before. Things to build (files, to-dos) come before writing about them.
     - Figures: a total, an average or a count comes from the rows themselves, never from a page, \
     a summary or what someone said before (even you, even them). A database read with its rows \
     brings each number column's exact sum, worked out by the app: use it. When what's written \

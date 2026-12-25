@@ -19,7 +19,6 @@ struct LibraryShelf: View {
     let desk: LibraryDesk
     let view: LibraryView
     let width: CGFloat
-    var pagesTitle: LocalizedStringKey = "Pages"
     /// After the folders, what fills itself.
     var saved: [SavedFolder] = []
     @Environment(\.dynamicTypeSize) private var type
@@ -51,7 +50,7 @@ struct LibraryShelf: View {
             }
             if !pages.isEmpty {
                 VStack(alignment: .leading, spacing: view.showsSheets ? Theme.Space.m : Theme.Space.xs) {
-                    ShelfTitle(folders.isEmpty ? pagesTitle : "Pages", count: pages.count)
+                    ShelfTitle("Pages", count: pages.count)
                     if view.showsSheets {
                         let gap: CGFloat = isWide ? 22 : 16
                         let columns = ShelfGrid.columns(width: width, least: isWide ? 170 : 150, gap: gap), item = ShelfGrid.item(width: width, columns: columns, gap: gap)

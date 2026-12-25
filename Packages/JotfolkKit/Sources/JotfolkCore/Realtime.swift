@@ -112,8 +112,6 @@ public enum LiveChannel {
         case sharesChanged
         /// A page's comments changed.
         case comments(page: UUID?)
-        /// The account has new activity (named in a comment, answered...).
-        case activity
         /// One of the account's agents is doing something, somewhere in the app.
         case agent(AgentSignal)
         /// The list of devices here.
@@ -139,7 +137,6 @@ public enum LiveChannel {
             case "changed": return .changed(device: message.payload["payload"]?["device"]?.stringValue ?? "")
             case "shares": return .sharesChanged
             case "comments": return .comments(page: message.payload["payload"]?["page"]?.stringValue.flatMap(UUID.init(uuidString:)))
-            case "activity": return .activity
             case "agent": return AgentSignal(json: message.payload["payload"]).map(Signal.agent) ?? .other
             default: return .other
             }

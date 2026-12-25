@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import JotfolkCore
 
-/// The comments of the pages this account has, and its activity (mentions, answers): read from
+/// The comments of the pages this account has: read from
 /// the server when shown and when the live channel says they changed, and kept in a small file
 /// so they show without a connection too.
 @MainActor
@@ -12,13 +12,10 @@ final class CommentStore {
     private(set) var byPage: [UUID: [PageComment]] = [:]
     /// Open threads by page, for the count shown on a page.
     private(set) var openCounts: [UUID: Int] = [:]
-    /// The account's latest activity, newest first.
-    private(set) var activity: [ActivityItem] = []
 
     @ObservationIgnored let userID: String
     @ObservationIgnored private let cacheURL: URL
     @ObservationIgnored private var countsLoadedAt: Date?
-    @ObservationIgnored private var activityLoadedAt: Date?
 
     /// The file that keeps them, in the account's folder.
     static let cacheName = "Comments.json"
@@ -26,7 +23,6 @@ final class CommentStore {
     private struct Cache: Codable {
         var byPage: [UUID: [PageComment]]
         var openCounts: [UUID: Int]
-        var activity: [ActivityItem]
     }
 
     init(userID: String, folder: URL) {
@@ -35,7 +31,6 @@ final class CommentStore {
         if let cache = try? JSONDecoder().decode(Cache.self, from: Data(contentsOf: cacheURL)) {
             byPage = cache.byPage
             openCounts = cache.openCounts
-            activity = cache.activity
         }
     }
 
@@ -84,16 +79,6 @@ final class CommentStore {
         save()
     }
 
-    func refreshActivity(force: Bool = false) async {
-        if !force, let activityLoadedAt, Date.now.timeIntervalSince(activityLoadedAt) < 60 { return }
-        guard let data = try? await SharingClient.send({ CommentsAPI.activity($0, accessToken: $1) }),
-              let items = try? CommentsAPI.activity(from: data)
-        else { return }
-        activityLoadedAt = .now
-        if items != activity { activity = items }
-        save()
-    }
-
     // MARK: - Writing
 
     func add(page: UUID, pageTitle: String, share: UUID?, block: UUID?, quote: String, parent: UUID?, body: String,
@@ -120,20 +105,8 @@ final class CommentStore {
         await refresh(page: comment.page)
     }
 
-    /// Marks activity seen: on a page (when its comments are opened), or all of it.
-    func markRead(page: UUID? = nil) async {
-        let unread = activity.filter { $0.isUnread && (page == nil || $0.page == page) }
-        guard !unread.isEmpty else { return }
-        for index in activity.indices where unread.contains(where: { $0.id == activity[index].id }) {
-            activity[index].readAt = .now
-        }
-        save()
-        let ids = page == nil ? nil : unread.map(\.id)
-        _ = try? await SharingClient.send { CommentsAPI.markRead($0, accessToken: $1, ids: ids) }
-    }
-
     private func save() {
-        let cache = Cache(byPage: byPage, openCounts: openCounts, activity: activity)
+        let cache = Cache(byPage: byPage, openCounts: openCounts)
         guard let data = try? JSONEncoder().encode(cache) else { return }
         try? data.write(to: cacheURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }

@@ -64,7 +64,7 @@ export function hasApp(run: Run): boolean {
 }
 
 /// The ones that only look: an agent that may not write has only these.
-const LOOKING = new Set(["open_place", "read_home", "read_comments", "list_library", "list_trash", "read_sheet", "look_at_screen", "find_places", "where_they_are",
+const LOOKING = new Set(["open_place", "read_comments", "list_library", "list_trash", "read_sheet", "look_at_screen", "find_places", "where_they_are",
   "read_blocks", "read_project", "read_file", "check_web", "read_document", "show_results", "work_together"]);
 /// On websites, where the person is asked by the app: they change no page of theirs.
 const ON_THE_WEB = new Set(["use_browser", "sign_in", "work_together", "save_link"]);
@@ -85,7 +85,7 @@ export function appTools(agent: Agent, run?: Run): unknown[] {
     .filter((tool) => hands >= 3 || !NEWEST.has(tool.name))
     .filter((tool) => agent.web || !ON_THE_WEB.has(tool.name))
     // Kept to one project, it doesn't arrange the rest of the app.
-    .filter((tool) => LOOKING.has(tool.name) || tool.name === "use_browser" || tool.name === "sign_in" || (agent.can_write && !(agent.write_root && ["change_home", "make_smart_folder", "remove_smart_folder"].includes(tool.name))))
+    .filter((tool) => LOOKING.has(tool.name) || tool.name === "use_browser" || tool.name === "sign_in" || (agent.can_write && !(agent.write_root && ["make_smart_folder", "remove_smart_folder"].includes(tool.name))))
     .map((tool) => ({ type: "function", name: tool.name, description: `[In the app, in front of the person] ${tool.description}`, parameters: tool.parameters, strict: false }));
 }
 

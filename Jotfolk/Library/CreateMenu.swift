@@ -225,8 +225,8 @@ struct CreateMenu: View {
         case .project: return form(.project)
         case .document:
             appModel.isCreating = false
-            // A page doesn't open over the assistant's chat: it goes to Home.
-            if appModel.tab == .jot { appModel.tab = .home }
+            // A page doesn't open over the assistant's chat: it goes to Projects.
+            if appModel.tab == .jot { appModel.tab = .projects }
             appModel.newPageRequest += 1
             return
         case .checklist:
@@ -246,7 +246,7 @@ struct CreateMenu: View {
         }
         try? modelContext.save()
         appModel.isCreating = false
-        if appModel.tab == .jot { appModel.tab = .home }
+        if appModel.tab == .jot { appModel.tab = .projects }
         Sounds.play(.create)
         appModel.open(page)
     }

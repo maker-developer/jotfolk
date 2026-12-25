@@ -28,7 +28,7 @@ struct CommentsTests {
         #expect(threads[2].isResolved)
     }
 
-    @Test func readsCommentsAndActivity() throws {
+    @Test func readsComments() throws {
         let rows = """
         [{"id":"6a0f0c1e-0000-4000-8000-000000000c01","page":"6a0f0c1e-0000-4000-8000-0000000005a2","block":null,"quote":"",
           "parent":null,"author_id":"AAAA","author_name":"Lucía","body":"Hola @Ana","mentions":["BBBB"],
@@ -37,33 +37,6 @@ struct CommentsTests {
         let comments = try CommentsAPI.comments(from: Data(rows.utf8))
         #expect(comments.count == 1)
         #expect(comments[0].authorID == "aaaa" && comments[0].mentions == ["bbbb"] && comments[0].body == "Hola @Ana")
-        let activity = """
-        [{"id":"6a0f0c1e-0000-4000-8000-000000000a01","kind":"mention","comment_id":"6a0f0c1e-0000-4000-8000-000000000c01",
-          "page":"6a0f0c1e-0000-4000-8000-0000000005a2","page_title":"Anatomía","actor_name":"Lucía","excerpt":"Hola",
-          "created_at":"2026-12-14T10:00:00+00:00","read_at":null},
-         {"id":"x","kind":"mention"}]
-        """
-        let items = try CommentsAPI.activity(from: Data(activity.utf8))
-        #expect(items.count == 1 && items[0].kind == .mention && items[0].isUnread && items[0].pageTitle == "Anatomía")
-    }
-
-    /// An assignment has no comment; any other kind without one is skipped.
-    @Test func readsAssignments() throws {
-        let activity = """
-        [{"id":"6a0f0c1e-0000-4000-8000-000000000a02","kind":"assigned","comment_id":null,
-          "page":"6a0f0c1e-0000-4000-8000-0000000005a3","page_title":"Logo cliente","actor_name":"Luis","excerpt":"Encargos",
-          "created_at":"2026-12-14T10:00:00+00:00","read_at":null},
-         {"id":"6a0f0c1e-0000-4000-8000-000000000a03","kind":"reply","comment_id":null,
-          "page":"6a0f0c1e-0000-4000-8000-0000000005a3","created_at":"2026-12-14T10:00:00+00:00"}]
-        """
-        let items = try CommentsAPI.activity(from: Data(activity.utf8))
-        #expect(items.count == 1)
-        #expect(items[0].kind == .assigned && items[0].comment == nil && items[0].excerpt == "Encargos")
-        let request = CommentsAPI.assign(.jotfolk, accessToken: "t", share: page, row: page, rowTitle: "Logo",
-                                         databaseTitle: "Encargos", people: ["ABC"])
-        #expect(request.url?.path == "/rest/v1/rpc/assign_notify")
-        let body = try JSONValue(data: try #require(request.httpBody))
-        #expect(body["p_people"] == ["abc"] && body["p_row_title"] == "Logo" && body["p_database_title"] == "Encargos")
     }
 
     @Test func addsWithMentions() throws {
@@ -72,7 +45,6 @@ struct CommentsTests {
         #expect(request.url?.path == "/rest/v1/rpc/comment_add")
         let body = try JSONValue(data: try #require(request.httpBody))
         #expect(body["p_share"] == .null && body["p_mentions"] == ["abc"] && body["p_body"] == "Hola")
-        #expect(try JSONValue(data: try #require(CommentsAPI.markRead(.jotfolk, accessToken: "t", ids: nil).httpBody))["p_ids"] == .null)
     }
 
     @Test func countsOpenThreadsByPage() {
@@ -100,11 +72,12 @@ struct CommentsTests {
         #expect(Mentions.matches("", in: people, name: { $0 }).count == 3)
     }
 
-    @Test func hearsCommentsAndActivity() {
+    @Test func hearsComments() {
         let changed = RealtimeMessage(topic: "realtime:share:x", event: "broadcast",
                                       payload: ["event": "comments", "payload": ["page": .string(page.uuidString.lowercased())]])
         #expect(LiveChannel.signal(of: changed, joinRef: nil) == .comments(page: page))
-        let activity = RealtimeMessage(topic: "realtime:user:x", event: "broadcast", payload: ["event": "activity", "payload": [:]])
-        #expect(LiveChannel.signal(of: activity, joinRef: nil) == .activity)
+        // A server from before still says when the bell had something.
+        let old = RealtimeMessage(topic: "realtime:user:x", event: "broadcast", payload: ["event": "activity", "payload": [:]])
+        #expect(LiveChannel.signal(of: old, joinRef: nil) == .other)
     }
 }

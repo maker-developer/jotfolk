@@ -233,15 +233,6 @@ const env: Engine = {
       return { status: run.status, summary: run.summary, error: run.error, question, finished_at: run.finished_at };
     },
   },
-  async saveCard(agent, run, card) {
-    if (!card) {
-      await must(admin.from("agent_cards").delete().eq("agent_id", agent.id));
-      return;
-    }
-    await must(admin.from("agent_cards").upsert({
-      agent_id: agent.id, owner_id: agent.owner_id, ...card, run_id: run.id, updated_at: new Date().toISOString(),
-    }));
-  },
   async finishedAgent(agent) {
     await must(admin.from("agents").update({ last_run_at: new Date().toISOString() }).eq("id", agent.id));
   },

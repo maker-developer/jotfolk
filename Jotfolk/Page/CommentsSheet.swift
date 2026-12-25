@@ -68,7 +68,6 @@ struct CommentsSheet: View {
             quote = start?.quote ?? ""
             if start?.blockID != nil, canComment { isWriting = true }
             await store?.refresh(page: page.uuid)
-            await store?.markRead(page: page.uuid)
             if let share, let data = try? await SharingClient.send({ SharingAPI.people($0, accessToken: $1, share: share.id) }) {
                 people = (try? SharingAPI.people(from: data)) ?? []
             }
@@ -81,7 +80,7 @@ struct CommentsSheet: View {
     private var content: some View {
         if threads.isEmpty {
             InkVignette(scene: .noComments, width: 190, title: Text("No comments yet"),
-                        detail: canComment && share != nil ? Text("Type @ to name someone. They'll see it in their bell.") : Text("Notes about the page, apart from its words."))
+                        detail: canComment && share != nil ? Text("Type @ to name someone.") : Text("Notes about the page, apart from its words."))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {

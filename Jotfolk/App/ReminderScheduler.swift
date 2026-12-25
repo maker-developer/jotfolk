@@ -226,8 +226,7 @@ final class ReminderScheduler: NSObject, UNUserNotificationCenterDelegate {
     /// Shows reminders as banners even while Jotfolk is open.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        // The focus timer already plays its own.
-        completionHandler(notification.request.identifier == FocusTimer.notice ? [.banner, .list] : [.banner, .list, .sound])
+        completionHandler([.banner, .list, .sound])
     }
 
     /// A tap on a reminder opens its page; a tap on the assistant's answer opens the assistant.

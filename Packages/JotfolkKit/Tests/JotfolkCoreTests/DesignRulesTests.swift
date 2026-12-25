@@ -51,8 +51,8 @@ import Testing
     }
 
     @Test func shadowsAreOneOfTwo() throws {
-        // The two left are light, not height: words over a photograph, and a drawer's edge as it's pulled.
-        #expect(try found(#"\)\.shadow\(|^\s*\.shadow\("#, except: Self.drawn + ["WidgetBase.swift", "AssistantDrawer.swift"]) == [])
+        // The one left is light, not height: a drawer's edge as it's pulled.
+        #expect(try found(#"\)\.shadow\(|^\s*\.shadow\("#, except: Self.drawn + ["AssistantDrawer.swift"]) == [])
     }
 
     @Test func colorsComeFromTheTheme() throws {

@@ -330,7 +330,7 @@ extension Block {
         set { payload = PayloadMemory.written(newValue, over: payload) }
     }
 
-    /// What was read stays read: Home, the calendar and the reminders ask every to-do its day,
+    /// What was read stays read: the folders, the calendar and the reminders ask every to-do its day,
     /// over and over, and nearly all of them say it in the same few words.
     private enum PayloadMemory {
         private static let known = Mutex<[Data: Payload]>([:])

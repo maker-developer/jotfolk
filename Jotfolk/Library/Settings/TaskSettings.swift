@@ -3,17 +3,21 @@ import JotfolkCore
 import JotfolkDesign
 
 /// Account › Settings › Tasks and Reminders: the time reminders take unless another is picked,
-/// alarms, and what Calendar keeps.
+/// alarms, whether they ring, and what Calendar keeps.
 struct TaskSettings: View {
     @AppStorage(Preferences.Key.reminderTime) private var reminderTime = ReminderTime.morning.string
     @AppStorage(Preferences.Key.alarmByDefault) private var alarmByDefault = false
     @AppStorage(Preferences.Key.showDoneInToday) private var showDoneInToday = true
+    @AppStorage(Preferences.Key.reminders) private var reminders = true
 
     private var time: ReminderTime { ReminderTime(string: reminderTime) ?? .morning }
 
     var body: some View {
         SettingsPage("Tasks and Reminders") {
+            if reminders { NoticePermissionRow("Reminders can't reach you") }
+
             SettingsGroup {
+                SettingsToggle(Text("Task Reminders"), isOn: $reminders)
                 SettingsRow(Text("Usual Time"), subtitle: Text("When you don't say another.")) {
                     HStack(spacing: Theme.Space.m) {
                         // The sky at that hour.
@@ -41,6 +45,8 @@ struct TaskSettings: View {
                 SettingsToggle(Text("Keep Done Tasks"), subtitle: Text("Today's stay in Calendar, crossed out."), isOn: $showDoneInToday)
             }
         }
+        // Reminders come and go with the switch, at once.
+        .onChange(of: reminders) { ReminderScheduler.shared.refreshSoon(after: .zero) }
     }
 }
 

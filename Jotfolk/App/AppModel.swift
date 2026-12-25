@@ -4,7 +4,6 @@ import JotfolkData
 
 /// What the sidebar has selected; drives the detail column on iPad and Mac.
 enum SidebarItem: Hashable {
-    case home
     case calendar
     /// Every folder and page, to look through and put in order.
     case library
@@ -18,10 +17,11 @@ enum SidebarItem: Hashable {
 /// The iPhone tabs. `create` is the + at the bar's end: it makes a page and is never the
 /// open tab.
 enum AppTab: Hashable {
-    case home
     case projects
     case calendar
+    /// The agents, on the thread of whoever answers.
     case jot
+    case account
     case create
 }
 
@@ -50,7 +50,7 @@ final class AppModel {
     /// Set by the root view: `true` when the tab layout is showing.
     var usesTabs = false
 
-    var selection: SidebarItem? = .home {
+    var selection: SidebarItem? = .library {
         didSet {
             // Every place the sidebar leaves joins the way back (⌘[), as in a browser.
             guard selection != oldValue, !isTravelling, let oldValue else { return }
@@ -72,10 +72,7 @@ final class AppModel {
     var newPageRequest = 0
     /// A page to open as soon as the layout is ready (set when a reminder is tapped).
     var pendingPageID: UUID?
-    /// A page whose comments should open as soon as it shows (from the bell).
-    var pendingCommentsPageID: UUID?
-
-    /// A to-do to go to in its page (from the bell or a reminder).
+    /// A to-do to go to in its page (from a reminder).
     var pendingBlock: PendingBlock?
     struct PendingBlock: Equatable {
         let page: UUID
@@ -114,23 +111,19 @@ final class AppModel {
     let calendar = CalendarDesk()
     let dayCarry = DayCarry()
     @ObservationIgnored let library = LibraryReader()
-    /// Home's widgets, for its screen and for Jot, who arranges them too.
-    @ObservationIgnored private(set) lazy var home = HomeStore()
 
-    var tab: AppTab = .home {
+    var tab: AppTab = .projects {
         didSet { if tab == .jot, oldValue != .jot { cameFrom = oldValue } }
     }
     /// The tab they were on before going to the thread, which is what they mean by "here".
-    private(set) var cameFrom: AppTab = .home
+    private(set) var cameFrom: AppTab = .projects
     func path(of tab: AppTab) -> [Route] {
         switch tab {
-        case .home: homePath
         case .projects: projectsPath
         case .calendar: calendarPath
         default: []
         }
     }
-    var homePath: [Route] = []
     var calendarPath: [Route] = []
     var projectsPath: [Route] = []
     var jotPath: [Route] = []
@@ -148,7 +141,6 @@ final class AppModel {
     func sawThread() {
         guard usesTabs ? tab == .jot : isAssistantPresented else { return }
         if let openAgentID {
-            Bell.shared.sawAgent(openAgentID)
             AgentNotices.clear(openAgentID)
         } else {
             BackgroundAnswer.clearNotice()
@@ -232,11 +224,10 @@ final class AppModel {
         }
     }
 
-    /// Goes to Home, Today, the trash or a page: a tab on iPhone, the sidebar elsewhere.
+    /// Goes to Projects, the calendar, the trash or a page: a tab on iPhone, the sidebar elsewhere.
     func go(to item: SidebarItem) {
         if usesTabs {
             switch item {
-            case .home: tab = .home
             case .calendar: tab = .calendar
             case .library: tab = .projects
             case .folder(let id): show(.folder(id))
@@ -293,6 +284,8 @@ final class AppModel {
 
     func show(_ route: Route) {
         if usesTabs {
+            // Account holds no pages: they open where they live.
+            if tab == .account { tab = .projects }
             var path = currentPath
             if path.last != route { path.append(route) }
             currentPath = path
@@ -306,15 +299,15 @@ final class AppModel {
         }
     }
 
-    /// Leaves a page that is going away (trashed): pops it on iPhone, returns home elsewhere.
     /// Whether a page is still on screen, or in a navigation stack to go back to.
     func isShowing(pageID id: UUID) -> Bool {
         if usesTabs {
-            return [homePath, calendarPath, projectsPath, jotPath].contains { $0.contains(.page(id)) }
+            return [calendarPath, projectsPath, jotPath].contains { $0.contains(.page(id)) }
         }
         return selection == .page(id)
     }
 
+    /// Leaves a page that is going away (trashed): pops it on iPhone, returns to Projects elsewhere.
     func leave(pageIDs ids: Set<UUID>) {
         let isGone: (Route) -> Bool = { route in
             switch route {
@@ -322,14 +315,13 @@ final class AppModel {
             default: false
             }
         }
-        if let index = homePath.firstIndex(where: isGone) { homePath.removeSubrange(index...) }
         if let index = calendarPath.firstIndex(where: isGone) { calendarPath.removeSubrange(index...) }
         if let index = projectsPath.firstIndex(where: isGone) { projectsPath.removeSubrange(index...) }
         if let index = jotPath.firstIndex(where: isGone) { jotPath.removeSubrange(index...) }
         backStack.removeAll(where: isGoneItem(ids))
         forwardStack.removeAll(where: isGoneItem(ids))
         if let selected = selectedPageID, ids.contains(selected) {
-            selection = .home
+            selection = .library
         }
         if case .folder(let id) = selection, ids.contains(id) { selection = .library }
     }
@@ -361,20 +353,18 @@ final class AppModel {
     private var currentPath: [Route] {
         get {
             switch tab {
-            case .home: homePath
             case .calendar: calendarPath
             case .projects: projectsPath
             case .jot: jotPath
-            case .create: []
+            case .account, .create: []
             }
         }
         set {
             switch tab {
-            case .home: homePath = newValue
             case .calendar: calendarPath = newValue
             case .projects: projectsPath = newValue
             case .jot: jotPath = newValue
-            case .create: break
+            case .account, .create: break
             }
         }
     }

@@ -400,7 +400,7 @@ struct AssistantPanel: View {
         .onDisappear { dictation.stop() }
     }
 
-    /// Words left for the field from elsewhere (a widget's question).
+    /// Words left for the field from elsewhere (a card's question, the browser).
     private func takeDraft() {
         guard let words = appModel.composerDraft else { return }
         appModel.composerDraft = nil

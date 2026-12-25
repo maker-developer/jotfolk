@@ -58,9 +58,9 @@ enum AppSense {
         case .trash: return "in the Trash."
         case nil:
             switch tab {
-            case .projects: return "on Projects, looking at all their folders and pages."
             case .calendar: return calendar(app)
-            default: return "on Home, looking at their widgets."
+            case .account: return "on their account and the app's settings, which are only theirs."
+            default: return "on Projects, looking at all their folders and pages."
             }
         }
     }
@@ -70,9 +70,8 @@ enum AppSense {
         case .page(let id), .folder(let id): page(id, repository)
         case .smart(let id): "in the folder that fills itself “\(LibraryStore.shared.saved(id)?.name ?? "")”."
         case .trash: "in the Trash."
-        case .library: "on Projects, looking at all their folders and pages."
         case .calendar: calendar(app)
-        case .home, nil: "on Home, looking at their widgets."
+        case .library, nil: "on Projects, looking at all their folders and pages."
         }
     }
 

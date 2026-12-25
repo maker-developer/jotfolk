@@ -43,7 +43,8 @@ final class AccountSpace {
         People.currentID = id
         Self.adoptName(given, in: defaults)
         ProfilePictureStore.shared.use(folder: place.folder, defaults: defaults)
-        Bell.shared.use(folder: place.folder, defaults: defaults)
+        // The list the bell kept, from when there was one.
+        try? FileManager.default.removeItem(at: place.folder.appendingPathComponent("Bell.json"))
         Crew.shared.use(userID: id, defaults: defaults)
         #if os(iOS)
         JotBrowser.shared.use(userID: id, defaults: defaults, folder: place.folder)
@@ -97,7 +98,7 @@ final class AccountSpace {
     /// share the account and Jot's conversation, not what they show.
     private let windowModels = NSHashTable<AppModel>.weakObjects()
 
-    /// A window's own navigation, opening on a page or on Home.
+    /// A window's own navigation, opening on a page or on Projects.
     func makeWindowModel(opening pageID: UUID?) -> AppModel {
         let model = AppModel(assistant: appModel.assistant)
         model.pendingPageID = pageID
@@ -159,7 +160,7 @@ final class AccountSpace {
     /// What the person wants to be called: the name written in Account, not the one of whatever they sign in with.
     var personName: String { CloudProfile.cleaned(defaults.string(forKey: Self.nameKey) ?? "") }
 
-    /// The name shown in Account and Home (`@AppStorage` in the account's settings).
+    /// The name shown in Account (`@AppStorage` in the account's settings).
     static let nameKey = "account.name"
     private static let unsentNameKey = "account.nameUnsent"
     private static let askedPictureKey = "account.pictureAsked"
@@ -202,7 +203,7 @@ struct AccountPlace {
             let names = (try? files.contentsOfDirectory(atPath: support.path)) ?? []
             for name in names where name.hasPrefix("Jotfolk.store") || name == ".Jotfolk_SUPPORT"
                 || name == "Jot Conversations" || name == "Jot Thread" || name == "Templates.json" || name == historyName || name == syncStateName || name == SyncEngine.basesName
-                || name == CommentStore.cacheName || name == ProfilePictureStore.fileName || name == Bell.fileName || name == "Home Pictures" || name == "Meetings" {
+                || name == CommentStore.cacheName || name == ProfilePictureStore.fileName || name == "Bell.json" || name == "Home Pictures" || name == "Meetings" {
                 try? files.removeItem(at: support.appendingPathComponent(name))
             }
             let accountKeys = ["account.", "jot.", "jotfolk.assistant.usage", "jotfolk.didSeedSamples"]
@@ -339,7 +340,6 @@ final class AccountSpaces {
         ProjectHistoryStore.shared.use(folder: nil)
         People.currentID = nil
         ProfilePictureStore.shared.use(folder: nil, defaults: nil)
-        Bell.shared.use(folder: nil, defaults: nil)
         #if os(iOS)
         JotBrowser.shared.use(userID: nil, defaults: nil, folder: nil)
         #endif

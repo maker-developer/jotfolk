@@ -180,7 +180,6 @@ struct RootView: View {
                     let folder = await ask(1, "make_folder", ["title": "Viaje a Lisboa", "color": "sea"])
                     _ = await ask(2, "create_database", ["title": "Sitios", "parent": folder["page_id"] ?? folder["created_page_id"] ?? .null, "properties": [["name": "Barrio", "type": "text"]], "rows": [["title": "Torre de Belém"], ["title": "Alfama"]]])
                     _ = await ask(3, "create_task", ["text": "Reservar el hotel", "due": .string(DueDay.today().adding(days: 2).string)])
-                    _ = await ask(4, "change_home", ["action": "add", "kind": "countdown", "size": "small", "color": "sea", "title": "Lisboa", "day": .string(DueDay.today().adding(days: 40).string)])
                     stage.end(agent.id, .done, "Todo listo para Lisboa", stays: true)
                 }
             case "agent":
@@ -192,7 +191,7 @@ struct RootView: View {
                     try? await Task.sleep(for: .seconds(6))
                     appModel.openAgent(agent.id)
                     try? await Task.sleep(for: .seconds(6))
-                    appModel.tab = .home
+                    appModel.tab = .projects
                     appModel.stage.forget(agent.id)
                 }
             case "agents":
@@ -252,13 +251,14 @@ struct RootView: View {
             }
             appModel.openJot()
         }
-        // `-tab today|pages|jot` and `-openPage <title>`: any screen, for
+        // `-tab calendar|projects|jot|account` and `-openPage <title>`: any screen, for
         // screenshots of the whole app.
         if let index = arguments.firstIndex(of: "-tab"), index + 1 < arguments.count {
             switch arguments[index + 1] {
             case "calendar", "today": appModel.go(to: .calendar)
             case "projects", "pages": appModel.go(to: .library)
-            case "jot": appModel.tab = .jot
+            case "jot": if appModel.usesTabs { appModel.tab = .jot } else { appModel.openJot() }
+            case "account": appModel.tab = .account
             default: break
             }
         }
@@ -267,6 +267,11 @@ struct RootView: View {
             if let page = PageRepository(context: modelContext).livePages().first(where: { $0.title == title }) {
                 appModel.open(page)
             }
+        }
+        // `-sharedWithMe <title>`: as if that page were someone else's, shared with this account.
+        if let index = arguments.firstIndex(of: "-sharedWithMe"), index + 1 < arguments.count,
+           let page = PageRepository(context: modelContext).livePages().first(where: { $0.title == arguments[index + 1] }) {
+            AccountSpaces.shared.current?.sync.pretendSharedWithMe(page)
         }
         MeetingDemo.open(in: modelContext, appModel)
         // `-list [sections|plain|new]`: a list on screen, made for the picture.
@@ -490,18 +495,17 @@ private struct HeldLayers: View {
 /// Sidebar with the page tree; the detail column follows the selection.
 private struct AppSplitView: View {
     @Environment(AppModel.self) private var appModel
-    @State private var columns: NavigationSplitViewVisibility = .automatic
+    /// `-sidebar`: in sight from the start, for pictures.
+    @State private var columns: NavigationSplitViewVisibility = ProcessInfo.processInfo.arguments.contains("-sidebar") ? .all : .automatic
 
     /// What's chosen in the sidebar.
     private var detail: some View {
         NavigationStack {
             Group {
                 switch appModel.selection {
-                case .home, nil:
-                    HomeView()
                 case .calendar:
                     CalendarView()
-                case .library:
+                case .library, nil:
                     ProjectsView()
                 case .folder(let id):
                     FolderDetail(id: id)
@@ -584,19 +588,18 @@ private struct AppSplitView: View {
 // MARK: - iPhone
 
 #if os(iOS)
-/// The bar along the bottom: Home, Calendar, Projects and Jot together, and + (a new page)
-/// apart at its end. Each place has its own stack. The icons are open line drawings, the same
+/// The bar along the bottom: Projects, Calendar, the agents and the account together, and + (a new
+/// page) apart at its end. Each place has its own stack. The icons are open line drawings, the same
 /// family and weight as the chat's, in outline even when open; the one in front says its name.
 private struct AppTabs: View {
     @Environment(AppModel.self) private var appModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var homeZoom
     @Namespace private var projectsZoom
     @State private var showsImport = false
     /// How far the + has turned into a × (`PlusTabIcon`).
     @State private var turn = 0
 
-    /// The + : a new page, opened on the tab in front (Home when Jot is in front).
+    /// The + : a new page, opened on the tab in front (Projects when an agent or the account is).
     private var selection: Binding<AppTab> {
         Binding(get: { appModel.tab }, set: { tab in
             guard tab == .create else {
@@ -622,20 +625,6 @@ private struct AppTabs: View {
     var body: some View {
         @Bindable var appModel = appModel
         TabView(selection: selection) {
-            Tab(value: AppTab.home) {
-                NavigationStack(path: $appModel.homePath) {
-                    HomeView().withRoutes()
-                }
-                .environment(\.pageZoom, homeZoom)
-                .accessibilityHidden(appModel.isCreating)
-                .overlay { createMenu(over: .home) }
-            } label: {
-                // Apple Music's house, in outline (HomeTabIcon), at the other icons' line.
-                NamedTab(Text("Home"), isOn: appModel.tab == .home) {
-                    HomeTabIcon.image(size: NamedTab.size, weight: NamedTab.size * NamedTab.stroke / 24)
-                }
-            }
-
             Tab(value: AppTab.projects) {
                 NavigationStack(path: $appModel.projectsPath) {
                     SidebarView(mode: .tab).withRoutes()
@@ -685,7 +674,15 @@ private struct AppTabs: View {
                 .accessibilityHidden(appModel.isCreating)
                 .overlay { createMenu(over: .jot) }
             } label: {
-                NamedTab(Text(verbatim: Crew.shared.front.name), isOn: appModel.tab == .jot) { JotTabIcon.image(Crew.shared.front.look.shape) }
+                NamedTab(Text("Agents"), isOn: appModel.tab == .jot) { JotTabIcon.image(Crew.shared.front.look.shape) }
+            }
+
+            Tab(value: AppTab.account) {
+                AccountView(isTab: true)
+                    .accessibilityHidden(appModel.isCreating)
+                    .overlay { createMenu(over: .account) }
+            } label: {
+                NamedTab(Text("Account"), isOn: appModel.tab == .account) { AccountTabIcon.image(ProfilePictureStore.shared.image) }
             }
 
             Tab(value: AppTab.create, role: createRole) {

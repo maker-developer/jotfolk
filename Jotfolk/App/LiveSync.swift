@@ -33,8 +33,6 @@ final class LiveSync {
     @ObservationIgnored var onSharesChanged: (() -> Void)?
     /// Called when a page's comments changed (`nil`: some page's).
     @ObservationIgnored var onComments: ((UUID?) -> Void)?
-    /// Called when the account has new activity.
-    @ObservationIgnored var onActivity: (() -> Void)?
     /// The name others see on shared pages.
     @ObservationIgnored var name: () -> String = { "" }
     /// The shared page a page is in, so it's announced only there.
@@ -244,8 +242,6 @@ final class LiveSync {
             onSharesChanged?()
         case .comments(let page):
             onComments?(page)
-        case .activity:
-            onActivity?()
         case .agent(let signal):
             AgentsStore.shared.heard(signal.run)
             if let status = signal.status { AgentsStore.shared.changed(signal.run, to: status) }
@@ -307,7 +303,7 @@ final class LiveSync {
             shareRosters[share] = nil
         case .comments(let page):
             onComments?(page)
-        case .sharesChanged, .activity, .other:
+        case .sharesChanged, .other:
             break
         }
     }

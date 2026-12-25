@@ -4,7 +4,7 @@
 import type { Agent } from "./prompt.ts";
 
 export type Place = {
-  in: "chat" | "home" | "projects" | "calendar" | "page" | "web";
+  in: "chat" | "projects" | "calendar" | "page" | "web";
   page?: string;
   /** A block of the page (the first, when several were written), or a to-do on its day. */
   block?: string;
@@ -82,8 +82,6 @@ export function placeOf(name: string, args: Record<string, unknown>, agent: Agen
       const due = day(args.due);
       return task && due ? onDay(due, task) : null;
     }
-    case "set_home_card": case "clear_home_card":
-      return { in: "home" };
     case "read_link":
       return onWeb(args.url);
     case "create_image": case "list_agents": case "create_agent": case "message_agent": case "check_agent":

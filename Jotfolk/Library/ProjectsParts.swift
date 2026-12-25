@@ -334,7 +334,8 @@ struct ProjectsTree: View {
         guard let from = source.first else { return }
         let moved = nodes[from]
         let parent = moved.page.parent?.uuid
-        let siblings = nodes.indices.filter { nodes[$0].depth == moved.depth && nodes[$0].page.parent?.uuid == parent }
+        // What others shared stays where its owner put it.
+        let siblings = nodes.indices.filter { nodes[$0].depth == moved.depth && nodes[$0].page.parent?.uuid == parent && !PageRights.isSharedRoot(nodes[$0].page) }
         guard let fromIndex = siblings.firstIndex(of: from) else { return }
         let toIndex = siblings.filter { $0 < destination }.count
         withAnimation {

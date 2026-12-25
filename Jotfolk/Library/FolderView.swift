@@ -339,35 +339,30 @@ private struct UpNext: View {
         return Array(list.prefix(limit))
     }
 
-    @MainActor
-    private var actions: HomeActions {
-        var actions = HomeActions()
-        actions.open = { page, _ in if !appModel.handsFull { appModel.open(page) } }
-        actions.toggle = { block in
-            guard !appModel.handsFull else { return }
-            let wasOpen = DayProgress.isOpenToday(block, today: today)
-            if !block.isChecked {
-                leaving.append((block, shown.firstIndex { $0.uuid == block.uuid } ?? 0))
-                Task {
-                    try? await Task.sleep(for: .seconds(1.3))
-                    withAnimation(Theme.Motion.standard) { leaving.removeAll { $0.block.uuid == block.uuid } }
-                }
+    private func toggle(_ block: Block) {
+        guard !appModel.handsFull else { return }
+        let wasOpen = DayProgress.isOpenToday(block, today: today)
+        if !block.isChecked {
+            leaving.append((block, shown.firstIndex { $0.uuid == block.uuid } ?? 0))
+            Task {
+                try? await Task.sleep(for: .seconds(1.3))
+                withAnimation(Theme.Motion.standard) { leaving.removeAll { $0.block.uuid == block.uuid } }
             }
-            withAnimation(Theme.Motion.quick) { PageRepository(context: modelContext).toggleDone(block, today: today) }
-            DayProgress.didToggle(block, wasOpenToday: wasOpen, today: today)
-            if block.reminderTime != nil { ReminderScheduler.shared.refreshSoon() }
         }
-        actions.postpone = { block in
-            let repository = PageRepository(context: modelContext), before = block.dueDay, rule = block.repeatRule
-            let put: @MainActor (DueDay?) -> Void = { day in
-                repository.setDue(block, day)
-                if let rule { repository.setRepeat(block, rule) }
-                ReminderScheduler.shared.refreshSoon()
-            }
-            withAnimation(Theme.Motion.lively) { put(today.adding(days: 1)) }
-            appModel.undo.offer("Moved to tomorrow") { put(before) }
+        withAnimation(Theme.Motion.quick) { PageRepository(context: modelContext).toggleDone(block, today: today) }
+        DayProgress.didToggle(block, wasOpenToday: wasOpen, today: today)
+        if block.reminderTime != nil { ReminderScheduler.shared.refreshSoon() }
+    }
+
+    private func postpone(_ block: Block) {
+        let repository = PageRepository(context: modelContext), before = block.dueDay, rule = block.repeatRule
+        let put: @MainActor (DueDay?) -> Void = { day in
+            repository.setDue(block, day)
+            if let rule { repository.setRepeat(block, rule) }
+            ReminderScheduler.shared.refreshSoon()
         }
-        return actions
+        withAnimation(Theme.Motion.lively) { put(today.adding(days: 1)) }
+        appModel.undo.offer("Moved to tomorrow") { put(before) }
     }
 
     var body: some View {
@@ -378,7 +373,7 @@ private struct UpNext: View {
                 VStack(spacing: 0) {
                     ForEach(shown, id: \.uuid) { block in
                         if let page = block.page {
-                            WidgetTaskRow(task: WidgetTask(block: block, page: page, due: block.dueDay ?? today), today: today, actions: actions)
+                            TaskLine(block: block, page: page, today: today, open: { if !appModel.handsFull { appModel.open($0) } }, toggle: toggle, postpone: postpone)
                                 .disabled(!PageRights(page).canEdit)
                                 .frame(minHeight: 48)
                                 .transition(.opacity.combined(with: .move(edge: .top)))

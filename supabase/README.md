@@ -79,10 +79,9 @@ cada página compartida tiene su canal `share:<id>` con los cambios y quién la 
 Los comentarios viven solo en el servidor (`comments`): cada uno es de una página (y quizá de un
 bloque, con sus palabras de entonces) y puede responder a otro (hilos). Los leen el dueño de la
 página y quienes la tienen compartida; los escriben el dueño, comentaristas y editores, siempre con
-`comment_add`, `comment_edit`, `comment_delete` y `comment_resolve`. Las menciones, respuestas y
-comentarios en tus páginas crean `activity` (la campana de la app) y se avisan al instante por el
-canal de la cuenta (`activity`); cada cambio de comentarios se avisa en el canal de la página
-(`comments`).
+`comment_add`, `comment_edit`, `comment_delete` y `comment_resolve`. Cada cambio se avisa en el
+canal de la página (`comments`). Ya no hay campana: quien entra en un proyecto lo ve entre los
+suyos.
 
 ## Publicar en la web
 

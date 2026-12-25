@@ -52,7 +52,7 @@ struct QuickOpen: View {
     private var sections: [Section] {
         let candidates = pages.filter { $0.kind != .row }
         if trimmed.isEmpty {
-            let places: [Item] = [.place(.home), .place(.library), .place(.calendar), .jot, .place(.trash)]
+            let places: [Item] = [.place(.library), .place(.calendar), .jot, .place(.trash)]
             let recent = candidates.prefix(6).map(Item.page)
             return [Section(title: "Go To", items: places), Section(title: "Recent", items: Array(recent))]
         }
@@ -63,7 +63,7 @@ struct QuickOpen: View {
             .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0.updatedAt > $1.0.updatedAt }
             .prefix(8)
             .map { Item.page($0.0) }
-        let places = [Item.place(.home), .place(.library), .place(.calendar), .jot, .place(.trash)]
+        let places = [Item.place(.library), .place(.calendar), .jot, .place(.trash)]
             .filter { QuickOpenMatch.score(name(of: $0), query: trimmed) != nil }
         var result: [Section] = []
         if !ranked.isEmpty { result.append(Section(title: "Pages", items: Array(ranked))) }
@@ -237,7 +237,6 @@ struct QuickOpen: View {
     @ViewBuilder
     private func icon(of item: Item) -> some View {
         switch item {
-        case .place(.home): GlyphIcon(.home, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .place(.calendar): GlyphIcon(.calendarCheck, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .place(.trash): GlyphIcon(.trash, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
         case .place(.library), .place(.folder), .place(.smart): GlyphIcon(.notebook, size: Theme.Icon.m).foregroundStyle(Theme.graphite)
@@ -250,7 +249,6 @@ struct QuickOpen: View {
 
     private func name(of item: Item) -> String {
         switch item {
-        case .place(.home): String(localized: "Home")
         case .place(.calendar): String(localized: "Calendar")
         case .place(.trash): String(localized: "Trash")
         case .place(.library): String(localized: "Projects")
@@ -263,7 +261,7 @@ struct QuickOpen: View {
 
     private func shortcut(of item: Item) -> String? {
         switch item {
-        case .place(.home): "⌘1"
+        case .place(.library): "⌘1"
         case .place(.calendar): "⌘2"
         case .place(.trash): "⌘3"
         case .jot: "⌘J"

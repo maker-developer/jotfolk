@@ -180,7 +180,6 @@ struct DatabaseFullBoard: View {
             if let next { model.repository.moveRow(row, before: next) }
             return []
         }
-        if property.type == .person { Assignments.tell(value.optionIDs.filter { !had.contains($0) }, row: row, in: property) }
         Sounds.play(.drop)
         withAnimation(Theme.Motion.standard) { position.scrollTo(id: option?.id ?? Self.none, anchor: .center) }
         return true

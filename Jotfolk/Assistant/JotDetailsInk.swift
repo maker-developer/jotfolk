@@ -12,7 +12,7 @@ import JotfolkDesign
 /// dark mode so they hold on the dark sheet.
 enum InkPaint {
     case peach
-    /// Warm sand, like Home.
+    /// Warm sand.
     case honey
     /// Like pages, and Jot's own.
     case sky

@@ -5,8 +5,11 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-25
 
-- **On the iPhone** (047568f, installed 2026-12-25): the whole app calmed and put on one design system (see “The calm look”). Not
-  looked at yet: the sign-in, the inside of tables, painted widgets, the lesson on Home, Calendar and the map. Some dates in tables
+- **Four places** (2026-12-25): Projects, Calendar, Agents, Account, and the +. Home, the widgets and the bell are gone for good,
+  asked by the owner to have fewer screens (see “Four places”). Built, waiting to be installed.
+  The server's part is written and **not run**.
+- **On the iPhone before it** (047568f, installed 2026-12-25): the whole app calmed and put on one design system (see “The calm look”). Not
+  looked at yet: the sign-in, the inside of tables, the lesson on Calendar and the map. Some dates in tables
   and templates still use the system's order.
 - **On it since before** (f1c98f9): meetings and the map of Projects
   (see “Meetings and the map”).
@@ -16,7 +19,7 @@ what has to stay true. History is in git, not here.
 - **Before that** (b631876): the way back to the newest line in every thread (`JumpToLatest`; an agent's thread
   no longer pulls down whoever is reading further up), one details screen for every agent (see “Who an agent is”), one way to hang up at
   a time (thrown to a side, the drop takes the bar's with it: `CallButton.isTaken`), and up to the Calendar's full-width top (`CalendarBanner`, the same cut as `ShelfHero`),
-  the evened icons and the widgets that turn (see “Home's widgets and the icons”).
+  the evened icons (see “The icons”).
   Installed (473af09): the call thrown to a side and its red glass (see “How a call looks”).
   Installed too: the year in numbers (`MonthInDrops`) and the name written in Account told to Jot and the agents
   (`AppSense.person`, sent by the app in writing and on calls; before, calls said the sign-in's name). A run on its schedule has no
@@ -32,9 +35,9 @@ what has to stay true. History is in git, not here.
 
 - Speak **Spanish** with them, briefly and plainly; code, comments and commits are in **English**.
 - They try everything on their iPhone: after a change, build, install and say what to look at.
-- Quiet design ("sin ruido visual"): one thing at a time, nothing said twice. Home, Projects and
+- Quiet design ("sin ruido visual"): one thing at a time, nothing said twice. Projects and
   Calendar stay as they are unless they ask.
-- Nothing that was removed on request comes back: “Work Now” in the agents' list, sharing what was said with an agent, a title or sound bars in its details, chat lists, "for you to continue" under
+- Nothing that was removed on request comes back: Home, widgets inside the app, the bell and its screen, “Work Now” in the agents' list, sharing what was said with an agent, a title or sound bars in its details, chat lists, "for you to continue" under
   answers, a "follow" button, buttons in or beside the agents' drop, people's own AI keys, a
   template marketplace.
 
@@ -125,10 +128,10 @@ what has to stay true. History is in git, not here.
 - `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` before anything from Xcode.
 - Texts: write them in English in the code and add the Spanish to `Localizable.xcstrings`.
 - Seeing it without tapping (debug builds): `-screenshots` opens a local space with samples.
-  Then `-tab jot|home|projects|calendar`, `-openPage "<title>"`, `-homeSheet account|notifications`,
-  `-settings general|tasks|notifications|sounds|agents|privacy|data|about|ai`, `-pictureDemo`,
-  `-bellDemo [-bellDue]`, `-pageSheet templates|history|comments|share|publish|move [-shareDemo]`, `-drawer`, `-newAgent`, `-quickOpen <text>`, `-dayDone`,
-  `-openJot run -jotScript read|write|ask|home|clean|long` (Jot at work, without AI),
+  Then `-tab projects|calendar|jot|account`, `-openPage "<title>"`, `-sharedWithMe "<title>"`, `-sidebar` (iPad),
+  `-settings general|tasks|sounds|agents|privacy|data|about|ai`, `-pictureDemo`,
+  `-pageSheet templates|history|comments|share|publish|move [-shareDemo]`, `-drawer`, `-newAgent`, `-quickOpen <text>`, `-dayDone`,
+  `-openJot run -jotScript read|write|ask|clean|long` (Jot at work, without AI),
   `-openJot hands` (an agent using the app),
   `-list plain|sections|new` with `-listDo tick|add|write|finish|again|sort|section`,
   `-project web|swiftUIApp|python|empty` with `-projectAsk <text> -jotScript darker`, `-projectRun`,
@@ -179,7 +182,7 @@ A question or permission is shown once, by the field; the thread keeps one line 
 
 Screenshots: `-openJot agents [-agentLive | -agentDone | -agentQuiz]`, `-queue "words" [-queueNow]`.
 
-## Account, settings, the bell and the sheets (December 22)
+## Account, settings and the sheets (December 22)
 
 - **The way in** (`SignInScreen`): one thing at a time. Jot writes what the app is for; the email and
   its code are pages of their own. See it without `-screenshots`: `-signIn email|code|wrong`.
@@ -191,10 +194,8 @@ Screenshots: `-openJot agents [-agentLive | -agentDone | -agentQuiz]`, `-queue "
   (`share_people` returning one, read from `auth.identities`), not done.
 - **A settings screen** (`SettingsPage`) has its name in the bar and nothing else on top: a line under
   a title only when the title can't say it, and no entrance of its own over the push.
-- **The bell** (`Bell`, `NotificationsView`) lights for what came in since it was last opened, or for
-  someone who waits for an answer; never for tasks that are due, which are one line in it. What only
-  this device sees (form answers, shared pages) is kept in `Bell.json`.
-- **Notices** can be answered: a reminder is done or put off an hour from the notification itself.
+- **Notices** come only from iOS: to-dos' reminders (its switch in Tasks and Reminders) and agents with the app closed (its switch
+  in Agents). There's no screen of them. They can be answered: a reminder is done or put off an hour from the notification itself.
   Putting it off is a ring apart (`jotfolk.later.…`); the task keeps its hour. To try them for real in
   the simulator: `-screenshots -notices`, where a sample reminder rings a few minutes later.
   Jot's says when it needs something or was cut off, and an agent's when it asks or fails.
@@ -290,39 +291,30 @@ the app open.
   Try: `-jotScript places [-near 25.8651,-80.2940]`.
 
 
-## Home's widgets and the icons — 2026-12-23
+## The icons — 2026-12-23
 
-- **An agent's widget** (`AgentWidget`, `WidgetsLive.swift`) is only what it brought: no buttons, no status, no time. Its stops
-  (`AgentSlide`): what it wrote (title, figures, list; in a small one, a figure each), then its stories, each picture edge to edge
-  with the headline over it at the bottom left. Touching a story opens it; the agent's face or its words, the bulletin.
-- **Several things in one widget** go through `WidgetPager`: sideways when it's wide, up and down when it's square
-  (`WidgetSpace.turns`), and past the last one Home scrolls. A pile or a smart widget counts each story as a stop (`WidgetStop`,
-  `widgetPart`): never a scroller inside another. A small Recent goes through the last five pages.
 - **Icons** (`FormatFace.swift`): on a 48 grid, every sign in one box around (24, 30) and even about its middle, light from right
   above. An icon someone chooses for a page (`SignFace`) is a straight tile lit the same way, no longer cut by hand.
-- Try: `-tab home -homeBoard agent:small,recent:small,agent:medium,agent:large`, and `-homeSheet pile`. **Not tried**: the iPad.
 
 ## Carrying things between places — 2026-12-23
 
 What's held in Projects (`Carry`) goes on in the hand: `Traveller` (`CarryTraveller.swift`) follows the finger from the window.
 Resting opens the way: a button of the bar (420 ms), a folder (900), a page or a favorite (1200), the back corner (600).
 
-- **Let go**: on Home, a widget; on a thread, its field (`handedPages`), nothing is sent; on a shelf, it moves there; on the
+- **Let go**: on a thread, its field (`handedPages`), nothing is sent; on a shelf, it moves there; on the
   Calendar, a to-do that day and hour in “Tareas” that leads to the page (`linkedPageID`; tapped in the Calendar it opens it);
   inside a page, a link between the two blocks where the line is. All with Undo.
 - **Where**: `AppModel.landing(at:)`. A page takes things if `Page.takesThings` (blocks one under another; not sheets, slides,
   databases, code).
 - **From other apps** (`CarryGuests.swift`): photos, files, links and words, through one `UIDropInteraction` on the window. In a
-  page they're written there; on a shelf, Home or the Calendar they become a page first; on a thread they go to its tray.
+  page they're written there; on a shelf or the Calendar they become a page first; on a thread they go to its tray.
 - The layer that draws what's carried has no transition: one cut short by a quick finger left it unseen.
 - Try: `-guest photo|pdf|link|words|text|docx` with `-tab …` or `-openPage <title>`, as if dropped from outside.
-- **Not done**: starting from Home or a thread; iPad's sidebar as a way. **Not tried**: a real drag from another app.
+- **Not done**: starting from a thread; iPad's sidebar as a way. **Not tried**: a real drag from another app.
 
 ## The calm look — 2026-12-25
 
 Asked for as a whole: an app of the first rank, not five designers'. Values and rules in `BRAND.md`; `DesignRulesTests` keeps them.
-- **Home** begins with the day in large letters, then the tasks across the width, one page at a time to pick up, the agents' news.
-  `HomeBoard.look` 2 takes away once the orange day and the small “Your rhythm” that came by default, only if untouched.
 - **Calendar**: the seasons take a fifth of the screen and give way on scroll (`CalendarBanner`); the year opens at its month.
 - **Bar**: only the open tab says its name (`NamedTab`); what scrolls fades before it (`fadesUnderBar()`, for any screen with the bar).
 - **A page's name** is in the bar once its title has gone; when it was edited is under History in its ⋯ menu.
@@ -330,7 +322,21 @@ Asked for as a whole: an app of the first rank, not five designers'. Values and 
 - **Gestures** aren't explained in words: the first thing that can be held lifts and drifts back, once per screen (`HoldLesson`).
 - **Jot with nothing said** begins with something of theirs (“3 overdue. Shall I move them to today?”).
 - **Gone, not to come back**: the flowers on pull to refresh (`PullToSync` now), the notes about gestures, the counts under titles,
-  painted cards on Home, the edited line under a page's title.
+  the edited line under a page's title.
+
+## Four places — 2026-12-25
+
+- **The bar**: Projects (where the app opens), Calendar, Agents, Account (their picture, or a person's outline: `AccountTabIcon`) and
+  the +. `AccountView(isTab:)` is the same screen as the sheet the iPad's sidebar opens.
+- **Shared with someone**, a project is among theirs in Projects: the same shelf, tree and map, no section of its own and no notice.
+  In the order they were dragged it comes after their own, since its place is its owner's; it can't be moved or trashed, only left.
+- **What an agent finds** is told in its thread, not on a card. An agent from before that asks for Home is taken to Projects.
+- **Comments** stay in their pages; naming someone (@) no longer tells them.
+- **Left on devices**: the old board (`Home Pictures`, its settings) isn't read nor erased, and goes with the account. `Bell.json` is
+  deleted on opening.
+- **On the server, written and not run**: `20270110120000_no_home_no_bell` drops `agent_cards` and `activity` for good, with
+  `assign_notify` and `activity_read`. In this order, each with the owner's yes: `20270109120000_agent_daily_limit`; then `agents`,
+  `jot` (both read `_shared/manual.ts`) and `calls` (`relay.ts`); only then this one, since the `agents` that's live still writes cards.
 
 ## Meetings and the map — 2026-12-24
 

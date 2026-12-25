@@ -11,7 +11,7 @@ extension View {
 }
 
 struct HoldLesson: ViewModifier {
-    enum Screen: String { case home, projects, calendar, map }
+    enum Screen: String { case projects, calendar, map }
 
     let screen: Screen
     let isFirst: Bool

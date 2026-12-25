@@ -3,24 +3,8 @@ import JotfolkCore
 import JotfolkData
 import JotfolkDesign
 
-// What Home shares with other screens: the greeting, section titles, and a page in miniature on
-// its sheet of paper (`PageMiniature`), which the widgets show.
-
-// MARK: - Greeting
-
-enum HomeGreeting {
-    /// "Good morning, Alejandro", or only the greeting while the account has no name.
-    static func line(name: String, at date: Date = .now) -> String {
-        let hour = Calendar.current.component(.hour, from: date)
-        let greeting = switch hour {
-        case 5..<13: String(localized: "Good morning")
-        case 13..<20: String(localized: "Good afternoon")
-        default: String(localized: "Good evening")
-        }
-        let first = name.split(separator: " ").first.map(String.init) ?? ""
-        return first.isEmpty ? greeting : "\(greeting), \(first)"
-    }
-}
+// A page seen small: its first words, its icon, and the page in miniature on its sheet of paper
+// (`PageMiniature`), which Projects shows.
 
 // MARK: - Page color and words
 
@@ -61,21 +45,6 @@ struct PageBadge: View {
 }
 
 // MARK: - Section title
-
-/// A small gray section title.
-struct SectionLabel: View {
-    private let title: LocalizedStringKey
-
-    init(_ title: LocalizedStringKey) {
-        self.title = title
-    }
-
-    var body: some View {
-        Text(title)
-            .jfText(.sectionLabel)
-            .foregroundStyle(Theme.graphite)
-    }
-}
 
 /// A section's name in plain gray. When the section has more somewhere else (Today, Pages), the
 /// name is a button with a small chevron, as Apple's apps do; on the right, whatever the section
@@ -171,7 +140,7 @@ struct PageMiniature: View {
     }
 }
 
-/// A page set as on the page, for its sheet on Home: drawn large and shrunk by the sheet.
+/// A page set as on the page, for its sheet in Projects: drawn large and shrunk by the sheet.
 private struct HomeMiniature: View {
     let page: Page
 

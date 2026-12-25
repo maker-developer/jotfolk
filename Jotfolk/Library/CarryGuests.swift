@@ -7,7 +7,7 @@ import JotfolkData
 import JotfolkDesign
 
 // Things dragged in from other apps: a photo, a PDF, a file of Word, PowerPoint or Excel, a link,
-// some words. Left on a shelf they're a page there; on Home a widget too; on a day, a task; inside
+// some words. Left on a shelf they're a page there; on a day, a task; inside
 // a page, part of it; on a thread, in its field, with nothing sent.
 
 /// One thing brought from outside, already on this device.
@@ -124,7 +124,7 @@ extension AppModel {
                 for block in made where !block.isDeleted && block.modelContext != nil { repository.deleteBlock(block) }
                 for page in pages where !page.isDeleted { repository.trash(page) }
             }
-        case .home, .days, .shelf:
+        case .days, .shelf:
             let folder = place.folder.flatMap(repository.page(with:))
             var pages: [Page] = []
             for guest in guests { if let page = await bring(guest, into: folder, repository, context) { pages.append(page) } }

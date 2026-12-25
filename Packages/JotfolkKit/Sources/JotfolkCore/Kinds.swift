@@ -113,7 +113,7 @@ public enum PropertyType: String, CaseIterable, Codable, Sendable {
     }
 }
 
-/// The fixed groups every status option belongs to, so boards and widgets know what is done.
+/// The fixed groups every status option belongs to, so boards and folders know what is done.
 public enum StatusGroup: String, CaseIterable, Codable, Sendable {
     case toDo
     case inProgress

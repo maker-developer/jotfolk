@@ -30,7 +30,7 @@ final class AccountSync {
     let live: LiveSync
     /// The pages this account shares, and those shared with it, as the server last said.
     private(set) var shares: [ShareInfo] = []
-    /// Comments on the account's pages, and its activity.
+    /// Comments on the account's pages.
     let comments: CommentStore
     /// The account's pages published to the web.
     let published = PublishStore()
@@ -100,9 +100,6 @@ final class AccountSync {
                 await comments.refreshCounts(force: true)
             }
         }
-        live.onActivity = {
-            Task { await comments.refreshActivity(force: true) }
-        }
         live.onSharesChanged = { [weak self] in
             self?.sharesStale = true
             self?.syncNow()
@@ -141,7 +138,6 @@ final class AccountSync {
         guard !isStopped else { return }
         syncNow()
         Task { [comments, published, forms] in
-            await comments.refreshActivity()
             await comments.refreshCounts()
             await published.refresh()
             await forms.importAnswers()
@@ -258,7 +254,6 @@ extension AccountSync {
             sharesStale = false
             sharesLoadedAt = .now
             live.follow(shares: kept)
-            Bell.shared.shared(list)
         } catch {}
     }
 
@@ -279,6 +274,13 @@ extension AccountSync {
     var sharedWithMeRoots: Set<UUID> {
         Set(shares.filter { !$0.isMine }.map(\.rootPage))
     }
+
+    #if DEBUG
+    /// Someone else's page among this account's, without a server, for screenshots.
+    func pretendSharedWithMe(_ page: Page) {
+        shares = [ShareInfo(id: UUID(), rootPage: page.uuid, title: page.title, ownerID: UUID().uuidString, ownerName: "Ana Ruiz", role: .editor, people: 2)]
+    }
+    #endif
 
     /// After a change to sharing: the list again, and a sync (a page just shared goes up whole).
     func sharingChanged() async {

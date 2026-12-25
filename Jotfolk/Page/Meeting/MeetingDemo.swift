@@ -6,7 +6,7 @@ import JotfolkData
 import SwiftData
 
 /// Screenshots: `-meetingDemo new|live|away|done|said|notes` opens a made-up meeting; `notes` has them
-/// written there and then, `away` leaves it recording from Home. `bring` and `-meetingFile <path>`: a
+/// written there and then, `away` leaves it recording from Projects. `bring` and `-meetingFile <path>`: a
 /// real sound, written down on the device.
 @MainActor
 enum MeetingDemo {
@@ -43,7 +43,7 @@ enum MeetingDemo {
                 repository.write(minutes, under: block, words: .init(summary: "Resumen", jobs: "Tareas", decisions: "Decisiones", questions: "Por aclarar", notes: "Mis notas") { $0.date().formatted(.written.day().month(.abbreviated)) })
             }
         }
-        if shows == "away" { app.go(to: .home) } else { app.open(page) }
+        if shows == "away" { app.go(to: .library) } else { app.open(page) }
         if ["live", "away"].contains(shows) { MeetingRecorder.shared.pretend(block, in: context) }
         let arguments = ProcessInfo.processInfo.arguments
         if shows == "bring", let index = arguments.firstIndex(of: "-meetingFile"), index + 1 < arguments.count {

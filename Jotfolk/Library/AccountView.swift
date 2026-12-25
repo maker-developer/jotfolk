@@ -1,6 +1,5 @@
 import SwiftUI
 import SwiftData
-import UserNotifications
 import JotfolkCore
 import JotfolkData
 import JotfolkDesign
@@ -11,12 +10,14 @@ import JotfolkDesign
 /// quieter, deleting the account.
 /// The rows sit straight on the white page, each with an outline symbol (`AccountParts.swift`), and
 /// say more only when there is something to know: the model picked, what others can see.
+/// On iPhone it's a place of the bar; on iPad and Mac, a sheet from the foot of the sidebar.
 struct AccountView: View {
+    var isTab = false
+
     @Environment(\.dismiss) private var dismiss
     @AppStorage("account.name") private var name = ""
     @State private var isConfirmingSignOut = false
     @State private var showsDeleteAccount = false
-    @State private var notificationsAllowed: Bool?
     #if DEBUG
     @State private var debugScreen: DebugSettingsScreen?
     #endif
@@ -49,7 +50,6 @@ struct AccountView: View {
                     AccountGroup("Settings") {
                         row("General", .settings) { GeneralSettings() }
                         row("Tasks and Reminders", .listTodo) { TaskSettings() }
-                        row("Notifications", .bellClassic, detail: notificationsAllowed == false ? String(localized: "Off") : nil) { NotificationSettings() }
                         row("Sounds and Vibration", .volume) { SoundSettings() }
                         row("Agents", .users, detail: model) { AgentSettings() }
                         #if os(iOS)
@@ -96,11 +96,22 @@ struct AccountView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .close) { dismiss() }
-                        .accessibilityLabel(Text("Close"))
+                if isTab {
+                    // Large and at the left, on the bar's own line, as Projects and the calendar's month.
+                    #if os(iOS)
+                    ToolbarItem(placement: .topBarLeading) {
+                        Text("Account").font(.title.weight(.bold)).foregroundStyle(Theme.ink).fixedSize().accessibilityAddTraits(.isHeader)
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                    #endif
+                } else {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(role: .close) { dismiss() }
+                            .accessibilityLabel(Text("Close"))
+                    }
                 }
             }
+            .toolbar(removing: isTab ? .title : nil)
             #if DEBUG
             // Screenshots: `-settings <name>` opens a settings screen; `ai` with `-aiDemo` for sample links.
             .navigationDestination(item: $debugScreen) { screen in screen.view }
@@ -109,6 +120,7 @@ struct AccountView: View {
             .sheet(isPresented: $showsDeleteAccount) { DeleteAccountSheet() }
             .confirmationDialog("Sign out of Jotfolk?", isPresented: $isConfirmingSignOut, titleVisibility: .visible) {
                 Button("Sign Out", role: .destructive) {
+                    guard !isTab else { return cloud.signOut() }
                     // The sheet goes first; then the app gives way to the sign-in screen, alone.
                     dismiss()
                     Task {
@@ -131,10 +143,6 @@ struct AccountView: View {
             // Closing before that second is over sends it too.
             .onDisappear(perform: sendName)
             .task { await AgentModelStore.shared.load() }
-            .task {
-                let settings = await UNUserNotificationCenter.current().notificationSettings()
-                notificationsAllowed = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
-            }
         }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 600)
@@ -163,10 +171,10 @@ struct AccountView: View {
 }
 
 #if DEBUG
-/// `-settings general|tasks|notifications|sounds|privacy|data|about`: opens that settings screen
-/// on top of Account, for screenshots (with `-homeSheet account`).
+/// `-settings general|tasks|sounds|privacy|data|about`: opens that settings screen on top of
+/// Account, for screenshots (with `-tab account`).
 enum DebugSettingsScreen: String, Hashable, Identifiable {
-    case agents, general, tasks, notifications, sounds, privacy, data, about, ai, passwords, browser
+    case agents, general, tasks, sounds, privacy, data, about, ai, passwords, browser
     var id: String { rawValue }
 
     static var fromArguments: DebugSettingsScreen? {
@@ -179,7 +187,6 @@ enum DebugSettingsScreen: String, Hashable, Identifiable {
         switch self {
         case .general: GeneralSettings()
         case .tasks: TaskSettings()
-        case .notifications: NotificationSettings()
         case .sounds: SoundSettings()
         case .privacy: PrivacySettings()
         case .data: DataSettings()

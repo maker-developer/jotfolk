@@ -298,58 +298,6 @@ test("citation marks from web search are dropped", async () => {
   assert.equal(cleanText(said), "Cinco titulares. Listo.");
 });
 
-test("an agent keeps its own card on Home, even when it may only read", async () => {
-  const saved: any[] = [];
-  const store: Store = {
-    async rpc(name, args) {
-      assert.equal(name, "page_tree_as");
-      return args.p_root === ROOT ? [{ id: ROOT, title: "Libro", depth: 0 }] : [];
-    },
-    async recordUser() { return OWNER; },
-    async pageTitle() { return "Libro"; },
-    async blockPage() { return null; },
-    async addChange() {},
-    async saveMemory() {},
-    async saveCard(_agent, _run, card) { saved.push(card); },
-  };
-  const reader = agent({ can_write: false });
-  assert.ok((declarations(reader) as any[]).some((t) => t.name === "set_home_card"));
-
-  const set = await runTool("set_home_card", {
-    title: "Hoy", body: "Tres cosas pendientes.",
-    figures: [{ label: "Pendientes", value: "3", note: "+1" }, { label: "", value: "x" }, ...Array(6).fill({ label: "a", value: "b" })],
-    items: [{ text: "Llamar al banco", detail: "hoy" }, { text: "Pagar luz", done: true }, { text: "" }],
-    page: ROOT,
-  }, reader, run(), store);
-  assert.equal(set.result.ok, true);
-  assert.equal(set.step.subject, "Hoy");
-  assert.deepEqual(saved[0].figures[0], { label: "Pendientes", value: "3", note: "+1" });
-  assert.equal(saved[0].figures.length, 3);
-  assert.deepEqual(saved[0].items, [{ text: "Llamar al banco", detail: "hoy" }, { text: "Pagar luz", done: true }]);
-  assert.equal(saved[0].page, ROOT);
-  assert.deepEqual(saved[0].links, []);
-
-  const news = await runTool("set_home_card", {
-    title: "Noticias",
-    links: [
-      { url: "https://example.com/a", title: "Primera", text: "Qué pasó.", source: "El País", image: "https://example.com/a.jpg" },
-      { url: "javascript:alert(1)", title: "Mala" },
-      { url: "https://example.com/b", title: "" },
-      { url: "https://example.com/c", title: "Tercera", image: "file:///etc/passwd" },
-    ],
-  }, reader, run(), store);
-  assert.equal(news.result.ok, true);
-  assert.deepEqual(saved.at(-1).links, [
-    { url: "https://example.com/a", title: "Primera", text: "Qué pasó.", source: "El País", image: "https://example.com/a.jpg" },
-    { url: "https://example.com/c", title: "Tercera" },
-  ]);
-
-  assert.equal((await runTool("set_home_card", { title: "Vacía" }, reader, run(), store)).result.ok, false);
-  assert.equal((await runTool("set_home_card", { title: "Otra", body: "x", page: OUTSIDE }, reader, run(), store)).result.ok, false);
-  assert.equal((await runTool("clear_home_card", {}, reader, run(), store)).result.ok, true);
-  assert.equal(saved.at(-1), null);
-});
-
 test("a new agent learns its job from the person and sets itself up", async () => {
   const { NEW_AGENT_TASK } = await import("./prompt.ts");
   const fresh = agent({ name: "Lupa", instructions: NEW_AGENT_TASK });
@@ -397,7 +345,8 @@ test("a scheduled run with nothing new stays quiet; one the person asked for nev
 test("agents read the one manual of the app", () => {
   const said = instructions(agent(), run(), null);
   assert.match(said, /Code notes/);
-  assert.match(said, /Añadir widget/);
+  assert.match(said, /There is no Home, no widgets/);
+  assert.doesNotMatch(said, /set_home_card|change_home|Your card/);
   assert.match(said, /nothing_new/);
   assert.match(said, /cursors/);
   assert.doesNotMatch(said, /Conversaciones|Conversations|it names itself/);
@@ -419,7 +368,6 @@ test("each call says where it's going, as the app reads places", () => {
     ["add_task", { text: "x", due: "2026-12-23" }, { in: "calendar", day: "2026-12-23" }],
     ["add_task", { text: "x", due: "2026-12-23", page: PAGE }, { in: "page", page: PAGE, end: true }],
     ["update_task", { task: TASK, due: "2026-12-23" }, { in: "calendar", day: "2026-12-23", block: TASK }],
-    ["set_home_card", { title: "x" }, { in: "home" }],
     ["read_link", { url: "https://example.com/a?key=secret#b" }, { in: "web", url: "https://example.com/a" }],
     ["create_image", { prompt: "x" }, { in: "chat" }],
     // Nothing is made up when the arguments don't say.
@@ -512,26 +460,26 @@ test("to-dos are worked on in their day, or on their page", async () => {
 const inApp = (words: string) => `${words}\n${APP_MARK}${JSON.stringify({ device: "phone-1", where: "On the calendar, at 2026-12-23." })}`;
 
 test("the person's words come apart from what the app said", () => {
-  assert.deepEqual(splitRequest(inApp("Pon un widget")), { words: "Pon un widget", app: { device: "phone-1", where: "On the calendar, at 2026-12-23." } });
+  assert.deepEqual(splitRequest(inApp("Pon una tarea")), { words: "Pon una tarea", app: { device: "phone-1", where: "On the calendar, at 2026-12-23." } });
   assert.deepEqual(splitRequest("Hola"), { words: "Hola", app: null });
   assert.deepEqual(splitRequest(`Hola ${APP_MARK}{roto`), { words: "Hola", app: null });
 });
 
 test("with the app open, its calls are carried out there, one after another, and the turn goes on", async () => {
   const w = world([
-    [call("c1", "read_home", {}), call("c2", "create_task", { text: "Llamar al banco", due: "2026-12-23" }), call("c3", "search_pages", { query: "banco" })],
+    [call("c1", "list_library", {}), call("c2", "create_task", { text: "Llamar al banco", due: "2026-12-23" }), call("c3", "search_pages", { query: "banco" })],
     [call("c4", "finish", { summary: "Listo." })],
   ]);
-  const r = run({ trigger: "chat", request: inApp("Ordena mi Inicio") });
+  const r = run({ trigger: "chat", request: inApp("Ordena mis carpetas") });
   await advance(r, w.env, 10_000_000);
-  assert.equal(w.posts[0].input.at(-1).content, "Ordena mi Inicio");
+  assert.equal(w.posts[0].input.at(-1).content, "Ordena mis carpetas");
   assert.match(w.posts[0].instructions, /On the calendar, at 2026-12-23/);
   const offered = w.posts[0].tools.map((t: any) => t.name);
-  assert.ok(offered.includes("change_home") && offered.includes("create_task") && !offered.includes("add_task"));
-  assert.deepEqual([w.steps.at(-1).kind, w.steps.at(-1).tool], ["question", "app.read_home"]);
+  assert.ok(offered.includes("make_folder") && offered.includes("create_task") && !offered.includes("add_task"));
+  assert.deepEqual([w.steps.at(-1).kind, w.steps.at(-1).tool], ["question", "app.list_library"]);
   assert.equal(w.saves.at(-1).status, "waiting");
 
-  r.state.answer = `${APP_MARK}{"widgets":[]}`;
+  r.state.answer = `${APP_MARK}{"pages":[]}`;
   await advance(r, w.env, 20_000_000);
   assert.equal(w.posts.length, 1, "it waits for the second call before going back to OpenAI");
   assert.equal(w.steps.at(-1).tool, "app.create_task");
@@ -540,7 +488,7 @@ test("with the app open, its calls are carried out there, one after another, and
   r.state.answer = `${APP_MARK}{"ok":true}`;
   await advance(r, w.env, 30_000_000);
   assert.deepEqual(w.posts[1].input.map((i: any) => i.call_id), ["c1", "c2", "c3"]);
-  assert.equal(w.posts[1].input[0].output, '{"widgets":[]}');
+  assert.equal(w.posts[1].input[0].output, '{"pages":[]}');
   assert.equal(w.saves.at(-1).status, "done");
 });
 
@@ -558,8 +506,8 @@ test("one that may only read looks at the app and changes nothing in it", async 
   const w = world([[call("c1", "finish", { summary: "Ok." })]], agent({ can_write: false }));
   await advance(run({ trigger: "chat", request: inApp("Hola") }), w.env, 10_000_000);
   const offered = w.posts[0].tools.map((t: any) => t.name);
-  assert.ok(offered.includes("read_home") && offered.includes("open_place"));
-  assert.ok(!offered.includes("change_home") && !offered.includes("create_task") && !offered.includes("publish_page"));
+  assert.ok(offered.includes("list_library") && offered.includes("open_place"));
+  assert.ok(!offered.includes("make_folder") && !offered.includes("create_task") && !offered.includes("publish_page"));
 });
 
 test("the map shows what's inside what, and folds when it's too long", () => {
@@ -701,7 +649,7 @@ test("an app that does all that Jot does is offered all of it, and an older one 
 });
 
 test("the files and the call are told, and without them nothing is", () => {
-  const said = (app: Record<string, unknown>) => instructions(agent(), run({ request: `Hola${APP_MARK}${JSON.stringify({ device: "d", where: "Home", hands: 2, ...app })}` }), null);
+  const said = (app: Record<string, unknown>) => instructions(agent(), run({ request: `Hola${APP_MARK}${JSON.stringify({ device: "d", where: "Projects", hands: 2, ...app })}` }), null);
   const full = said({ files: ["«Tema 3» (PDF, 2 pages, doc abc123)"], before: ["«Foto» (photo, doc 99ff00)"], call: "They: hola\nYou: dime" });
   assert.match(full, /Sent with this message: «Tema 3» \(PDF, 2 pages, doc abc123\)/);
   assert.match(full, /From before: «Foto»/);

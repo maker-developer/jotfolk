@@ -31,7 +31,7 @@ export function pause(errors: number): number {
 /// What a run has done, for its notes and its check: a line each, the latest ones.
 const LINES = 80;
 /// Work besides writing in pages.
-const ALSO_WORK = new Set(["set_home_card", "create_image", "create_agent", "message_agent"]);
+const ALSO_WORK = new Set(["create_image", "create_agent", "message_agent"]);
 
 /// Writes down how a call went, when it was one that does something.
 export function note(state: RunState, name: string, args: Record<string, unknown>, result: unknown): void {

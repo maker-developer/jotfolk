@@ -1,7 +1,7 @@
 # Jotfolk
 
 A native notes and productivity app for iPhone and iPad: pages of typed blocks and Apple Pencil
-handwriting, databases, spreadsheets, whiteboards, code, a calendar, widgets, and Jot, an agent
+handwriting, databases, spreadsheets, whiteboards, code, a calendar, and Jot, an agent
 that does the work in the app itself, where you see it. From the makers of Glyphfolk.
 
 - How it's built and how to work on it: [`docs/HANDOFF.md`](docs/HANDOFF.md)
@@ -23,7 +23,7 @@ xcodebuild -project Jotfolk.xcodeproj -scheme Jotfolk -destination 'platform=iOS
 Jotfolk/                     The app (SwiftUI). A synchronized folder: new files join the target.
   App/                       Start, accounts, sync, the agents' stage, sounds, reminders
   Assistant/                 Jot and the agents: threads, tools, what they show
-  Home/  Library/            Home and its widgets; Projects, Calendar, Account, Settings
+  Library/                   Projects, Calendar, Account, Settings
   Page/  Database/           Pages, blocks, sheets, boards, code; databases and their views
   Resources/                 Icon, colors, sounds, texts (en, es), Python for code notes
 Packages/JotfolkKit/

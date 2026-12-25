@@ -572,7 +572,7 @@ final class AgentStage {
             return (anchors.frame(place) ?? anchors.frame(.page(page))).flatMap { inside(CGPoint(x: $0.minX + 14, y: $0.minY + 12)) }
         case .day:
             return anchors.frame(place).flatMap { inside(CGPoint(x: $0.midX, y: $0.minY + min($0.height * 0.6, 44))) }
-        case .home, .projects, .calendar:
+        case .projects, .calendar:
             return anchors.frame(place).flatMap { inside(CGPoint(x: $0.midX, y: $0.minY + min($0.height * 0.4, 220))) }
         case .web: return nil
         }
@@ -617,12 +617,6 @@ final class AgentStage {
             await press(.projects, actor)
             if app.usesTabs { app.projectsPath = [] }
             app.go(to: .library)
-            await wait { self.anchors.frame(place) != nil }
-        case .home:
-            guard anchors.frame(place) == nil else { return }
-            await press(.home, actor)
-            if app.usesTabs { app.homePath = [] }
-            app.go(to: .home)
             await wait { self.anchors.frame(place) != nil }
         }
     }
@@ -694,7 +688,7 @@ final class AgentStage {
     }
 
     private func tabSpot(_ tab: AppTab) -> CGPoint? {
-        let order: [AppTab] = [.home, .projects, .calendar, .jot, .create]
+        let order: [AppTab] = [.projects, .calendar, .jot, .account, .create]
         guard let place = order.firstIndex(of: tab), let window = anchors.window else { return nil }
         func bar(in view: UIView) -> UITabBar? {
             if let bar = view as? UITabBar { return bar }

@@ -27,7 +27,7 @@ struct CreateSheet: View {
             NavigationStack {
                 NewProjectForm { project in
                     dismiss()
-                    if appModel.tab == .jot { appModel.tab = .home }
+                    if appModel.tab == .jot { appModel.tab = .projects }
                     Sounds.play(.create)
                     appModel.open(project)
                 }

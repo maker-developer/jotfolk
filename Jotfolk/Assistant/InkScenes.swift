@@ -73,7 +73,7 @@ struct NoResultsInk: View {
 }
 
 // Before the first page, on Projects: a desk with an open notebook, a pencil, a mug and a
-// plant (`desk`). Home before the first page: a pile of books with reading glasses on top and
+// plant (`desk`). Projects before the first page: a pile of books with reading glasses on top and
 // a clock on the wall (`study`). Both shown through `EmptyScreen`.
 
 // MARK: - The pictures

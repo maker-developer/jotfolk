@@ -7,7 +7,7 @@ import JotfolkDesign
 /// along the top as Mac apps have them, for the account that is open.
 struct SettingsWindow: View {
     private enum Pane: Hashable {
-        case general, tasks, notifications, sounds, privacy, data, about
+        case general, tasks, sounds, privacy, data, about
     }
 
     @State private var pane = Pane.general
@@ -20,7 +20,6 @@ struct SettingsWindow: View {
                 TabView(selection: $pane) {
                     tab(.general, "General", glyph: .settings) { GeneralSettings() }
                     tab(.tasks, "Tasks", glyph: .listTodo) { TaskSettings() }
-                    tab(.notifications, "Notifications", glyph: .bellClassic) { NotificationSettings() }
                     tab(.sounds, "Sounds", glyph: .sparkle) { SoundSettings() }
                     tab(.privacy, "Privacy", glyph: .lock) { PrivacySettings() }
                     tab(.data, "Data", glyph: .folder) { DataSettings() }

@@ -395,6 +395,8 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "enum": [
       "folder",
       "page",
+      "document",
+      "presentation",
       "database",
       "spreadsheet",
       "project",
@@ -1273,7 +1275,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Takes the person to a place of the app and leaves them there: a page or folder, Home, Projects, the calendar (in the view and day you say), the Trash, a folder that fills itself, or an agent's thread. Use it when they ask to open, show or go to something, or when what you made is best seen in its place. You don't need it to work: your cursor goes to what you read and write by itself.",
+  "description": "Takes the person to a place of the app and leaves them there: a page or folder, Projects, the calendar (in the view and day you say), the Trash, a folder that fills itself, or an agent's thread. Use it when they ask to open, show or go to something, or when what you made is best seen in its place. You don't need it to work: your cursor goes to what you read and write by itself.",
   "name": "open_place",
   "parameters": {
    "properties": {
@@ -1290,7 +1292,6 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
      "enum": [
       "page",
       "folder",
-      "home",
       "projects",
       "calendar",
       "trash",
@@ -1379,145 +1380,6 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Home as the person has it on this device: its widgets in order, with their ids, kinds, sizes and what each shows.",
-  "name": "read_home",
-  "parameters": {
-   "properties": {},
-   "required": [],
-   "type": "object"
-  }
- },
- {
-  "description": "Arranges Home: adds, changes, moves or removes a widget, or starts it over from a ready-made board. The person can undo it there. Read it first with read_home. Kinds: smart (what matters now), today (to-dos), calendar, agent (an agent's card), recent, page, folder, favorites, jot (a quick note), assistant (questions to ask you), data (a figure from a spreadsheet or database: give its source, and its column and measure; the answer says the number it shows_now), progress (days in a row), countdown (to a day), habit, focus (a timer).",
-  "name": "change_home",
-  "parameters": {
-   "properties": {
-    "action": {
-     "description": "",
-     "enum": [
-      "add",
-      "change",
-      "move",
-      "remove",
-      "start_from"
-     ],
-     "type": "string"
-    },
-    "board": {
-     "description": "For start_from. It replaces every widget: only when they ask for it.",
-     "enum": [
-      "study",
-      "work",
-      "personal"
-     ],
-     "type": "string"
-    },
-    "color": {
-     "description": "What it's painted with.",
-     "enum": [
-      "sky",
-      "sea",
-      "leaf",
-      "honey",
-      "coral",
-      "rose",
-      "plum",
-      "slate",
-      "mint",
-      "brick",
-      "cocoa",
-      "night",
-      "none"
-     ],
-     "type": "string"
-    },
-    "column": {
-     "description": "For data: the column with the numbers. Not for count.",
-     "type": "string"
-    },
-    "day": {
-     "description": "A countdown's day, yyyy-MM-dd.",
-     "type": "string"
-    },
-    "goal": {
-     "description": "For data: what the figure is heading for.",
-     "type": "number"
-    },
-    "kind": {
-     "description": "For add.",
-     "enum": [
-      "smart",
-      "today",
-      "calendar",
-      "agent",
-      "recent",
-      "page",
-      "folder",
-      "favorites",
-      "jot",
-      "assistant",
-      "data",
-      "progress",
-      "countdown",
-      "habit",
-      "focus"
-     ],
-     "type": "string"
-    },
-    "measure": {
-     "description": "For data: what to do with the column.",
-     "enum": [
-      "sum",
-      "average",
-      "count",
-      "highest",
-      "lowest",
-      "last"
-     ],
-     "type": "string"
-    },
-    "minutes": {
-     "description": "How long a focus lasts.",
-     "type": "integer"
-    },
-    "position": {
-     "description": "For add and move: its place in the order, 1 is the first.",
-     "type": "integer"
-    },
-    "size": {
-     "description": "",
-     "enum": [
-      "small",
-      "medium",
-      "large",
-      "extraLarge"
-     ],
-     "type": "string"
-    },
-    "source": {
-     "description": "For data: the title or id of the spreadsheet or database.",
-     "type": "string"
-    },
-    "target": {
-     "description": "The page or folder it shows (id), or the agent (id or name).",
-     "type": "string"
-    },
-    "title": {
-     "description": "A countdown's or a habit's name.",
-     "type": "string"
-    },
-    "widget": {
-     "description": "For change, move and remove: its id.",
-     "type": "string"
-    }
-   },
-   "required": [
-    "action"
-   ],
-   "type": "object"
-  }
- },
- {
   "description": "Makes a folder in Projects that fills itself with the pages that match: words, what they are, and where to look.",
   "name": "make_smart_folder",
   "parameters": {
@@ -1550,6 +1412,9 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
        "favorites",
        "week",
        "checklists",
+       "papers",
+       "decks",
+       "meetings",
        "databases",
        "sheets",
        "drawings",
@@ -2036,7 +1901,7 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
   }
  },
  {
-  "description": "Reads the text of a PDF, a photo or an audio transcript: one attached in this chat, or one in a page (shown as [PDF: … doc id] or [image … doc id]). Long documents come in parts: read on with from. To find where a topic is in a long PDF, use find first, then read those pages whole. Read everything a task needs before writing from it.",
+  "description": "Reads the text of a PDF, a Word, PowerPoint or Excel file, a photo or an audio transcript: one attached in this chat, or one in a page (shown as [PDF: … doc id] or [image … doc id]). Long documents come in parts: read on with from. To find where a topic is in a long PDF, use find first, then read those pages whole. Read everything a task needs before writing from it.",
   "name": "read_document",
   "parameters": {
    "properties": {
@@ -2068,6 +1933,10 @@ export const APP_TOOLS: { name: string; description: string; parameters: Record<
     "page": {
      "description": "The page id (or exact title).",
      "type": "string"
+    },
+    "part": {
+     "description": "Which part of a long page, from 1.",
+     "type": "integer"
     }
    },
    "required": [

@@ -97,7 +97,7 @@ Interlineado del texto 1,55. Las fechas, en el orden del idioma («23 dic»), co
 - Retícula de 4 pt. Columna de lectura de ~720 pt.
 - Un solo margen lateral: 16 (`Theme.Space.edge`).
 - Cinco esquinas concéntricas (`Theme.Radius`): 3 (marcas), 6 (casillas y etiquetas), 10 (botones y campos), 16 (tarjetas),
-  26 (paneles y widgets). La de dentro sigue la curva de la de fuera.
+  26 (paneles). La de dentro sigue la curva de la de fuera.
 - Dos sombras (`Elevation`): `resting`, lo que se apoya en la página, y `lifted`, lo que se lleva en la mano o flota.
 - Doce tonos (`Hue`), todos con la misma fuerza, para que ninguna carpeta pese más que otra. Cada uno tiene su cara, su borde, su
   lavado y su tinta.
