@@ -5,8 +5,8 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-25
 
-- **Calls that flow** (2026-12-25): the owner heard the voice repeat itself like a machine and tell things late (see “The voice is told facts”). In the
-  app; a part of it, `calls` and `jot`, waits to be published. Not heard yet with the real voice.
+- **Calls that flow** (2026-12-25): the owner heard the voice repeat itself like a machine and tell things late (see “The voice is told facts”). On the
+  iPhone since 2026-12-25 (22046e3); a part of it, `calls` and `jot`, waits to be published. Not heard yet with the real voice.
 - **A page's sheet in Projects shows the page as it is** (`PagePreview`, 2026-12-25): the owner found them “all plain text”. Slides, cells with
   their charts, the document's sheet, a database's rows, code in its colors, photos, covers and tables (see “Previews”). On the iPhone since
   2026-12-25 (682bae5; cddcb1e left the app black at launch), without the extensions. The iPad is untried.
