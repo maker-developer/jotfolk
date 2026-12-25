@@ -81,9 +81,9 @@ private struct BoardWorkspace: View {
         // Fixed papers keep the panels in their own light.
         .environment(\.colorScheme, scheme)
         .animation(reduceMotion ? nil : Theme.Motion.quick, value: model.selectionFrame == nil)
-        .animation(reduceMotion ? nil : .spring(duration: 0.34, bounce: 0.16), value: model.showsInk)
-        .animation(reduceMotion ? nil : .spring(duration: 0.34, bounce: 0.16), value: model.showsAdd)
-        .animation(.easeOut(duration: 0.2), value: isQuiet)
+        .animation(reduceMotion ? nil : Theme.Motion.lively, value: model.showsInk)
+        .animation(reduceMotion ? nil : Theme.Motion.lively, value: model.showsAdd)
+        .animation(Theme.Motion.quick, value: isQuiet)
         .animation(Theme.Motion.standard, value: model.isEmpty)
         .animation(Theme.Motion.standard, value: model.notice != nil)
         .jfFeedback(.jfSelect, trigger: model.kit)
@@ -157,13 +157,13 @@ private struct BoardWorkspace: View {
                 VStack(spacing: Theme.Space.s) {
                     if model.showsInk {
                         BoardInkPanel(model: model)
-                            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 30, style: .continuous))
+                            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
                             .glassEffectID("panel", in: glass)
                             .transition(.scale(scale: 0.86, anchor: .bottom).combined(with: .opacity).jfMotion())
                     }
                     if model.showsAdd {
                         BoardAddPanel(model: model, onPhoto: { picksPhotos = true }, onCamera: { if CameraPicker.isAvailable { takesPhoto = true } else { picksPhotos = true } }, onPage: { picksPage = true })
-                            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 30, style: .continuous))
+                            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
                             .glassEffectID("add", in: glass)
                             .transition(.scale(scale: 0.86, anchor: .bottomTrailing).combined(with: .opacity).jfMotion())
                     }
@@ -231,7 +231,7 @@ private struct BoardWorkspace: View {
             }
         } label: {
             Text(verbatim: "\(Int((model.zoom * 100).rounded())) %")
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .font(.system(size: Theme.Size.label, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(Theme.ink)
                 .frame(minWidth: 40)
@@ -310,7 +310,7 @@ private struct BoardStartersCard: View {
     var body: some View {
         VStack(spacing: Theme.Space.m) {
             Text("Draw, or start from here")
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: Theme.Size.label, weight: .medium))
                 .foregroundStyle(Theme.ink2)
             HStack(alignment: .top, spacing: Theme.Space.xs) {
                 ForEach(Array(BoardStarter.allCases.enumerated()), id: \.element) { index, starter in
@@ -319,7 +319,7 @@ private struct BoardStartersCard: View {
                             BoardMini(board: starter.board { english, _ in english }, isBare: true)
                                 .frame(width: 58, height: 46)
                             Text(starter.name)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.system(size: Theme.Size.note, weight: .medium))
                                 .foregroundStyle(Theme.ink)
                                 .multilineTextAlignment(.center)
                                 .lineLimit(2)
@@ -335,7 +335,7 @@ private struct BoardStartersCard: View {
         }
         .padding(Theme.Space.l)
         .frame(maxWidth: 480)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28, style: .continuous))
+        .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
     }
 }
 
@@ -438,7 +438,7 @@ private struct BoardSelectionBar: View {
         .buttonStyle(.plain)
         .padding(.horizontal, Theme.Space.xs)
         .glassEffect(.regular.interactive(), in: .capsule)
-        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0.18), value: showsPaints)
+        .animation(reduceMotion ? nil : Theme.Motion.lively, value: showsPaints)
         .onChange(of: model.selection) { showsPaints = false }
     }
 
@@ -448,7 +448,7 @@ private struct BoardSelectionBar: View {
 
     private func item(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink).frame(width: 42, height: 46).contentShape(.rect)
+            Image(systemName: symbol).font(.system(size: Theme.Size.title, weight: .semibold)).foregroundStyle(Theme.ink).frame(width: 42, height: 46).contentShape(.rect)
         }
         .accessibilityLabel(Text(title))
     }

@@ -134,7 +134,7 @@ struct PresenterView: View {
         TimelineView(.periodic(from: show.began, by: 1)) { moment in
             VStack(alignment: .trailing, spacing: 2) {
                 Text(verbatim: ShowClock.say(moment.date.timeIntervalSince(show.began))).font(.system(size: 34, weight: .semibold, design: .rounded)).foregroundStyle(.white)
-                Text(moment.date, format: .dateTime.hour().minute()).font(.system(size: 15, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.55))
+                Text(moment.date, format: .written.hour().minute()).font(.system(size: 15, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.55))
             }
             .monospacedDigit()
         }

@@ -33,7 +33,7 @@ struct WidgetGallery: View {
                                     Text(ready.title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ink)
                                 }
                                 .padding(.vertical, Theme.Space.m)
-                                .jfCard(radius: 22)
+                                .jfCard(radius: Theme.Radius.panel)
                                 .contentShape(.rect)
                             }
                             .buttonStyle(.pressableCard)
@@ -122,7 +122,7 @@ private struct BoardMiniature: View {
         ZStack(alignment: .topLeading) {
             ForEach(Array(zip(board.widgets, cells)), id: \.0.id) { widget, cell in
                 let paint = widget.gouache
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                     .fill(paint?.paint ?? widget.kind.accent.paint.opacity(0.16))
                     .overlay { GlyphIcon(widget.kind.sign, size: 16, weight: 2).foregroundStyle(paint == nil ? widget.kind.accent.paint : PageFormat.cream) }
                     .frame(width: CGFloat(cell.columns) * side + CGFloat(cell.columns - 1) * gap, height: CGFloat(cell.rows) * side + CGFloat(cell.rows - 1) * gap)
@@ -242,7 +242,7 @@ struct SizeChips: View {
                         .foregroundStyle(option == size ? Theme.ink : Theme.graphite)
                         .padding(.horizontal, 14)
                         .frame(height: 34)
-                        .background { if option == size { Capsule().fill(Theme.card).shadow(color: .black.opacity(0.1), radius: 4, y: 1).matchedGeometryEffect(id: "size", in: chosen) } }
+                        .background { if option == size { Capsule().fill(Theme.card).jfShadow(.resting).matchedGeometryEffect(id: "size", in: chosen) } }
                         .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)

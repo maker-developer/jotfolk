@@ -48,7 +48,7 @@ struct CallLayer: View {
         #endif
     }
     private var partner: Partner { appModel.partner(call.who) }
-    private var change: Animation { isStill ? .easeInOut(duration: 0.2) : .spring(duration: 0.56, bounce: 0.22) }
+    private var change: Animation { isStill ? Theme.Motion.quick : Theme.Motion.lively }
 
     var body: some View {
         GeometryReader { proxy in
@@ -68,7 +68,7 @@ struct CallLayer: View {
                 .frame(width: screen.width, height: screen.height)
                 .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
                 // It comes in as the bubble it takes the place of, so nothing blinks.
-                .transition(.asymmetric(insertion: .identity, removal: .opacity.animation(.easeOut(duration: 0.12))))
+                .transition(.asymmetric(insertion: .identity, removal: .opacity.animation(Theme.Motion.quick)))
             }
         }
         .animation(change, value: form)
@@ -155,12 +155,12 @@ struct CallLayer: View {
                         hold = now
                     }
                 }
-                withAnimation(.interactiveSpring(duration: 0.14)) { hold = now }
+                withAnimation(Theme.Motion.follow) { hold = now }
             }
             .onEnded { touch in
                 guard let held = hold else { return }
                 let thrown = touch.predictedEndTranslation, side = landing(of: held, thrown.width, touch.translation.width, in: screen.width), span = span(in: screen, edges)
-                withAnimation(isStill ? change : .spring(duration: 0.6, bounce: 0.3)) {
+                withAnimation(isStill ? change : Theme.Motion.lively) {
                     if side != nil { call.sideHeight = (min(max(held.origin.y + thrown.height, span.lowerBound), span.upperBound) - span.lowerBound) / max(span.upperBound - span.lowerBound, 1) }
                     call.side = side
                     hold = nil
@@ -203,7 +203,7 @@ struct CallLayer: View {
                 if bubble != nil {
                     Text(verbatim: partner.name).font(.jfSecondary.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, isJot ? 50 : 47).padding(.trailing, Theme.Space.l)
-                        .transition(.opacity.animation(.easeOut(duration: 0.14)))
+                        .transition(.opacity.animation(Theme.Motion.quick))
                 }
             case .small: small.transition(Self.words)
             case .big: big(size).transition(Self.words)
@@ -213,7 +213,7 @@ struct CallLayer: View {
                 .overlay(alignment: .bottomTrailing) {
                     // At a side there's no other way to know.
                     if form == .side, call.isMuted {
-                        Image(systemName: "mic.slash.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(.black).frame(width: 18, height: 18).background(.white, in: .circle).transition(.scale.combined(with: .opacity))
+                        Image(systemName: "mic.slash.fill").font(.system(size: Theme.Size.micro, weight: .bold)).foregroundStyle(.black).frame(width: 18, height: 18).background(.white, in: .circle).transition(.scale.combined(with: .opacity))
                     }
                 }
                 // It leans with the way it's carried. Only it: glass can't be turned, it grows into a frame around the ink.
@@ -222,7 +222,7 @@ struct CallLayer: View {
             if hasWayOut {
                 HangUp(size: form == .big ? 56 : form == .side ? 40 : 38) { call.hangUp() }
                     .position(wayOut(in: size))
-                    .transition(.asymmetric(insertion: .scale(scale: 0.3).combined(with: .opacity), removal: .opacity.animation(.easeOut(duration: 0.08))))
+                    .transition(.asymmetric(insertion: .scale(scale: 0.3).combined(with: .opacity), removal: .opacity.animation(Theme.Motion.quick)))
             }
         }
         .frame(width: size.width, height: size.height)
@@ -235,14 +235,14 @@ struct CallLayer: View {
         .contentShape(shape)
         .onTapGesture { touch() }
         .glassEffect(.clear, in: shape)
-        .shadow(color: .black.opacity(isOpen ? 0.16 : 0), radius: 16, y: 7)
+        .jfShadow(.lifted, isOn: isOpen)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("A Call"))
         .accessibilityAction(named: call.side == nil ? Text("To One Side") : Text("Back to the Middle")) { call.side == nil ? putAside() : bringBack() }
     }
 
     /// One goes before the other comes: they're never read on top of each other.
-    private static let words = AnyTransition.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.14)), removal: .opacity.animation(.easeOut(duration: 0.08)))
+    private static let words = AnyTransition.asymmetric(insertion: .opacity.animation(Theme.Motion.quick.delay(0.14)), removal: .opacity.animation(Theme.Motion.quick))
 
     private func face(_ isJot: Bool) -> CGFloat {
         switch form {
@@ -303,7 +303,7 @@ struct CallLayer: View {
         // The end of what's being said is what counts.
         .truncationMode(isWords ? .head : .tail)
         .id(isWords ? "words" : call.isWorking ? doing ?? "work" : "\(call.phase)")
-        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.16).delay(0.08)), removal: .opacity.animation(.easeOut(duration: 0.07))))
+        .transition(.asymmetric(insertion: .opacity.animation(Theme.Motion.quick.delay(0.08)), removal: .opacity.animation(Theme.Motion.quick)))
         .animation(.default, value: isWords)
     }
 
@@ -318,7 +318,7 @@ struct CallLayer: View {
                         .foregroundStyle(.white.opacity(line.isPerson ? 0.6 : 1))
                         .lineLimit(line.isPerson ? 1 : 2)
                         .truncationMode(.head)
-                        .transition(isStill ? AnyTransition.opacity : .asymmetric(insertion: AnyTransition(.blurReplace), removal: AnyTransition.opacity.animation(.easeOut(duration: 0.1))))
+                        .transition(isStill ? AnyTransition.opacity : .asymmetric(insertion: AnyTransition(.blurReplace), removal: AnyTransition.opacity.animation(Theme.Motion.quick)))
                 }
                 if call.lines.isEmpty { Text("I'm listening").font(.subheadline.weight(.semibold)).foregroundStyle(.white) }
             }
@@ -364,8 +364,8 @@ struct CallLayer: View {
     private func stir() {
         guard !isStill, isSeen else { return }
         stirred = .now
-        withAnimation(.spring(duration: 0.16, bounce: 0)) { swell = 1 }
-        withAnimation(.spring(duration: 0.75, bounce: 0.55).delay(0.13)) { swell = 0 }
+        withAnimation(Theme.Motion.quick) { swell = 1 }
+        withAnimation(Theme.Motion.lively.delay(0.13)) { swell = 0 }
     }
 
     private func fold() { call.isExpanded = false }
@@ -411,7 +411,7 @@ private struct CallLight: View {
     var body: some View {
         let loud = CGFloat(max(call.voice, call.isPersonTalking ? call.person : call.person * 0.5))
         InkHorizon(level: level, spread: 0.34 + 0.66 * loud, color: color, stirred: stirred, base: call.isOn ? 0.22 + 0.78 * loud : 0.1, runs: call.isOn, voice: loud)
-            .animation(.spring(duration: 0.26, bounce: 0.1), value: loud)
+            .animation(Theme.Motion.quick, value: loud)
     }
 }
 
@@ -440,7 +440,7 @@ private struct CallControls: View {
     private func control(_ symbol: String, isOn: Bool, _ name: LocalizedStringKey, said: LocalizedStringKey, _ order: Int, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 18, weight: .medium)).foregroundStyle(isOn ? .black : .white)
+                Image(systemName: symbol).font(.system(size: Theme.Size.title, weight: .medium)).foregroundStyle(isOn ? .black : .white)
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: 50, height: 50)
                     .background { Circle().fill(.white).scaleEffect(isOn ? 1 : 0.4).opacity(isOn ? 1 : 0) }
@@ -451,10 +451,10 @@ private struct CallControls: View {
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
-        .animation(isStill ? nil : .spring(duration: 0.4, bounce: 0.35), value: isOn)
+        .animation(isStill ? nil : Theme.Motion.lively, value: isOn)
         .scaleEffect(isIn || isStill ? 1 : 0.5)
         .opacity(isIn ? 1 : 0)
-        .animation(isStill ? .easeOut(duration: 0.2) : .spring(duration: 0.46, bounce: 0.34).delay(0.1 + Double(order) * 0.06), value: isIn)
+        .animation(isStill ? Theme.Motion.quick : Theme.Motion.lively.delay(0.1 + Double(order) * 0.06), value: isIn)
         .accessibilityLabel(Text(said))
     }
 }
@@ -468,7 +468,7 @@ private struct CallCount: View {
             let gone = max(Int(moment.date.timeIntervalSince(call.began ?? moment.date)), 0)
             Text(verbatim: String(format: "%d:%02d", gone / 60, gone % 60))
                 .contentTransition(.numericText())
-                .animation(.snappy(duration: 0.25), value: gone)
+                .animation(Theme.Motion.quick, value: gone)
         }
         .font(.footnote.weight(.semibold).monospacedDigit())
         .foregroundStyle(.white)
@@ -503,7 +503,7 @@ private struct CallFace: View {
             // Its voice swells it, a little to each side.
             .scaleEffect(isStill || !call.isJotTalking ? 1 : 1 + call.voice * 0.1)
             .rotationEffect(.degrees(isStill || !call.isJotTalking ? 0 : (call.voice - 0.4) * 7))
-            .animation(.spring(duration: 0.2, bounce: 0.35), value: call.voice)
+            .animation(Theme.Motion.lively, value: call.voice)
             // As it changes it gathers itself and lets go.
             .keyframeAnimator(initialValue: Squash(), trigger: isPhone) { face, squash in
                 face.scaleEffect(x: isStill ? 1 : squash.wide, y: isStill ? 1 : squash.tall).rotationEffect(.degrees(isStill ? 0 : squash.turn))
@@ -572,7 +572,7 @@ private struct CallClock: View {
 
     var body: some View {
         switch call.phase {
-        case .connecting, .ended, .none: Text(verbatim: name).lineLimit(1).transition(.opacity.animation(.easeOut(duration: 0.07)))
+        case .connecting, .ended, .none: Text(verbatim: name).lineLimit(1).transition(.opacity.animation(Theme.Motion.quick))
         case .live:
             TimelineView(.periodic(from: call.began ?? .now, by: 1)) { moment in
                 let gone = max(Int(moment.date.timeIntervalSince(call.began ?? moment.date)), 0)
@@ -610,7 +610,7 @@ private struct Handset: View {
 
     var body: some View {
         ZStack {
-            Image(systemName: "phone").font(.system(size: 18, weight: .medium)).foregroundStyle(ink).rotationEffect(.degrees(isDown ? 135 : 0)).opacity(isDown ? 0 : 1)
+            Image(systemName: "phone").font(.system(size: Theme.Size.title, weight: .medium)).foregroundStyle(ink).rotationEffect(.degrees(isDown ? 135 : 0)).opacity(isDown ? 0 : 1)
             Image(systemName: "phone.down.fill").resizable().scaledToFit().frame(width: size * 0.5).foregroundStyle(.white).rotationEffect(.degrees(isDown ? 0 : -135)).opacity(isDown ? 1 : 0)
         }
     }
@@ -638,7 +638,7 @@ struct CallBubble: ViewModifier {
         content
             .opacity(call.holdsBubble && call.who == id ? 0 : 1)
             // With the drop at a side the name is back, and goes again when it returns.
-            .animation(.easeOut(duration: 0.2), value: call.side == nil)
+            .animation(Theme.Motion.quick, value: call.side == nil)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if $0.width > 40 { call.bubbles[id] = $0 } }
     }
 }
@@ -664,7 +664,7 @@ struct CallButton: View {
                 if !isTaken { button.transition(isStill ? .opacity : .scale(scale: 0.4).combined(with: .opacity)) }
             }
             .frame(width: BarTitleCapsule.height, height: BarTitleCapsule.height)
-            .animation(isStill ? .easeInOut(duration: 0.2) : .spring(duration: 0.45, bounce: 0.2), value: isTaken)
+            .animation(isStill ? Theme.Motion.quick : Theme.Motion.lively, value: isTaken)
             .transition(.opacity)
         }
     }
@@ -677,7 +677,7 @@ struct CallButton: View {
                     .background { Color.clear.glassEffect(isOn ? .regular.tint(HangUp.red).interactive() : .regular.interactive(), in: .circle) }
             }
             .buttonStyle(.plain)
-            .animation(isStill ? .easeInOut(duration: 0.2) : .spring(duration: 0.55, bounce: 0.36), value: isOn)
+            .animation(isStill ? Theme.Motion.quick : Theme.Motion.lively, value: isOn)
             .disabled(!isOn && call.remaining <= 0)
             .accessibilityLabel(isOn ? Text("Hang Up") : Text("Call \(appModel.partner(id).name)"))
             #if DEBUG

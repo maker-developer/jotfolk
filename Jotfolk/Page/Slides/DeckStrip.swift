@@ -146,7 +146,7 @@ private struct DeckStripCell: View {
     var body: some View {
         let number = (model.state.order.firstIndex(of: id) ?? 0) + 1, isOn = model.current == id, slide = model.slide(id)
         let label = Text(verbatim: "\(number)")
-            .font(.system(size: 11, weight: isOn ? .semibold : .regular, design: .rounded))
+            .font(.system(size: Theme.Size.note, weight: isOn ? .semibold : .regular, design: .rounded))
             .monospacedDigit()
             .foregroundStyle(isOn ? Theme.accent : Theme.graphite)
         GeometryReader { room in
@@ -173,7 +173,7 @@ private struct DeckStripCell: View {
     private func face(_ slide: Slide, _ isOn: Bool, _ width: CGFloat) -> some View {
         SlideThumb(shot: model.shot(id), width: width)
             .opacity(slide.isHidden ? 0.35 : 1)
-            .overlay { if slide.isHidden { Image(systemName: "eye.slash").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink) } }
+            .overlay { if slide.isHidden { Image(systemName: "eye.slash").font(.system(size: Theme.Size.label, weight: .semibold)).foregroundStyle(Theme.ink) } }
             .slideEdge(isOn: isOn, corner: 5)
     }
 }

@@ -77,18 +77,18 @@ struct CreateMenu: View {
 
     /// The drop nearest the + leaves first and comes back last.
     private func motion(_ place: Int) -> Animation {
-        if reduceMotion { return .easeOut(duration: 0.2) }
+        if reduceMotion { return Theme.Motion.quick }
         return isOut
-            ? .spring(duration: 0.4, bounce: 0.22).delay(Double(place) * 0.036)
-            : .spring(duration: 0.3, bounce: 0).delay(0.1 + Double(Self.formats.count - place) * 0.008)
+            ? Theme.Motion.lively.delay(Double(place) * 0.036)
+            : Theme.Motion.standard.delay(0.1 + Double(Self.formats.count - place) * 0.008)
     }
 
     /// Opening, once its drop is nearly there; closing comes before it leaves.
     private func widening(_ place: Int) -> Animation {
-        if reduceMotion { return .easeOut(duration: 0.2) }
+        if reduceMotion { return Theme.Motion.quick }
         return isWide
-            ? .spring(duration: 0.36, bounce: 0.18).delay(0.27 + Double(place) * 0.036)
-            : .spring(duration: 0.16, bounce: 0)
+            ? Theme.Motion.lively.delay(0.27 + Double(place) * 0.036)
+            : Theme.Motion.quick
     }
 
     // MARK: - Parts
@@ -181,7 +181,7 @@ struct CreateMenu: View {
                 if let glyph {
                     GlyphIcon(glyph, size: 22, weight: GlyphStroke.control)
                 } else if let symbol {
-                    Image(systemName: symbol).font(.system(size: 18, weight: .regular))
+                    Image(systemName: symbol).font(.system(size: Theme.Size.title, weight: .regular))
                 }
             }
             .foregroundStyle(Theme.ink)

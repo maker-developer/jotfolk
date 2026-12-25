@@ -127,7 +127,7 @@ struct SidebarView: View {
         HStack(spacing: 0) {
             accountRow
             InkBellButton(hasNews: Bell.shared.hasNews(todos: todos)) { showsBell = true }
-                .font(.system(size: 18))
+                .font(.system(size: Theme.Size.title))
                 .foregroundStyle(Theme.ink)
                 .buttonStyle(.plain)
                 .frame(width: Theme.Control.touch, height: Theme.Control.touch)

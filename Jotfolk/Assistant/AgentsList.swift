@@ -115,8 +115,8 @@ struct AssistantDrawer: View {
             }
             .padding(.horizontal, Theme.Space.m)
             .frame(minHeight: Self.rowHeight)
-            .background { if isOpen { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.ink.opacity(0.055)) } }
-            .contentShape(.rect(cornerRadius: 20))
+            .background { if isOpen { RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous).fill(Theme.ink.opacity(0.055)) } }
+            .contentShape(.rect(cornerRadius: Theme.Radius.panel))
         }
         .buttonStyle(.pressableRow)
         .accessibilityAddTraits(isOpen ? .isSelected : [])

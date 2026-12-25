@@ -38,7 +38,6 @@ struct ProjectsView: View {
     @State private var found: [UUID] = []
     @State private var hasLooked = false
     @State private var width: CGFloat = 0
-    @AppStorage("projects.gesturesSaid") private var hasSaidGestures = false
     @State private var desk = LibraryDesk()
     @AppStorage("pages.look") private var look: LibraryLook = .folders
 
@@ -61,11 +60,6 @@ struct ProjectsView: View {
 
     private var favoritePages: [Page] {
         favorites.filter { $0.kind != .row }
-    }
-
-    /// Every page of this account's own, for the count under the title.
-    private var pageCount: Int {
-        livePages.count { $0.kind != .row }
     }
 
     /// What the trash holds: pages thrown away, not the subpages that went with them.
@@ -128,9 +122,7 @@ struct ProjectsView: View {
             }
         }
         .navigationTitle("Projects")
-        // The title small in the bar, with how many pages under it.
         .navigationBarTitleDisplayMode(.inline)
-        .navigationSubtitle(Text("\(pageCount) pages"))
         // Titles and text of every page, always at hand under the title.
         .searchable(text: $searchText, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .automatic), prompt: Text("Search pages"))
         .onSubmit(of: .search) { LibraryStore.shared.kept.remember(query) }
@@ -231,7 +223,6 @@ struct ProjectsView: View {
         return ShelfScroll(place: nil, desk: desk, index: index, items: shelfItems(index)) {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 if width > 0 {
-                    if !hasSaidGestures, pages.contains(where: { index[$0].isFolder }) { hint }
                     if !favoritePages.isEmpty { FavoriteStrip(pages: favoritePages, index: index, desk: desk, margin: margin) }
                     LibraryShelf(folders: pages.filter { index[$0].isFolder }, pages: pages.filter { !index[$0].isFolder }, index: index, desk: desk, view: view, width: room, saved: LibraryStore.shared.kept.saved)
                     if !shared.isEmpty {
@@ -247,24 +238,6 @@ struct ProjectsView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .agentPlace(.projects)
         }
-    }
-
-    /// How it's all done here, said until it's put away.
-    private var hint: some View {
-        HStack(spacing: Theme.Space.m) {
-            GlyphIcon(.resize, size: 22, weight: GlyphStroke.control)
-            Text("Hold a folder to look inside, keep moving to carry it, pinch to change the size").font(.subheadline).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            Button { if !appModel.handsFull { withAnimation(Theme.Motion.standard) { hasSaidGestures = true } } } label: { GlyphIcon(.close, size: 18, weight: 2).frame(width: 36, height: 36).contentShape(.rect) }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(Text("Close"))
-        }
-        .foregroundStyle(Theme.ink)
-        .padding(.leading, 16)
-        .padding(.trailing, 6)
-        .padding(.vertical, 10)
-        .background(Theme.accentWash, in: .rect(cornerRadius: 20, style: .continuous))
-        .transition(.opacity.combined(with: .scale(scale: 0.96)))
     }
 
     // MARK: - Tree
@@ -536,7 +509,7 @@ private struct FavoriteStrip: View {
                         } label: {
                             VStack(spacing: 6) {
                                 PageGlyph(page: page, size: 58)
-                                    .pageZoomSource("fav-\(page.uuid)", radius: 14)
+                                    .pageZoomSource("fav-\(page.uuid)", radius: Theme.Radius.card)
                                 Text(page.displayTitle).font(.caption.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.center)
                             }
                             .frame(width: wide)

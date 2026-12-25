@@ -92,14 +92,14 @@ struct GroupHeader: View {
             if calendar.isDateInToday(date) { return String(localized: "Today") }
             if calendar.isDateInTomorrow(date) { return String(localized: "Tomorrow") }
             if calendar.isDateInYesterday(date) { return String(localized: "Yesterday") }
-            return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+            return date.formatted(.written.weekday(.wide).day().month(.wide))
         case .week:
             if calendar.isDate(date, equalTo: .now, toGranularity: .weekOfYear) { return String(localized: "This Week") }
-            return String(localized: "Week of \(date.formatted(.dateTime.day().month(.abbreviated)))")
+            return String(localized: "Week of \(date.formatted(.written.day().month(.abbreviated)))")
         case .month:
-            return date.formatted(.dateTime.month(.wide).year())
+            return date.formatted(.written.month(.wide).year())
         case .year:
-            return date.formatted(.dateTime.year())
+            return date.formatted(.written.year())
         }
     }
 }

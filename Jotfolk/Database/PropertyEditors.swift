@@ -103,43 +103,25 @@ extension PropertyType {
 }
 
 extension OptionColor {
-    var fill: Color {
+    /// Which of the app's content colors it is.
+    var hue: Hue {
         switch self {
-        case .gray: .dynamic(light: 0xECEAE6, dark: 0x34332F)
-        case .brown: .dynamic(light: 0xF0E5DC, dark: 0x40322A)
-        case .orange: .dynamic(light: 0xFBE3CF, dark: 0x4A3220)
-        case .yellow: .dynamic(light: 0xF8EDC3, dark: 0x463C1C)
-        case .green: .dynamic(light: 0xDCEEDF, dark: 0x203B28)
-        case .blue: .dynamic(light: 0xDCE7FA, dark: 0x1F2F4C)
-        case .purple: .dynamic(light: 0xEADFF7, dark: 0x352646)
-        case .pink: .dynamic(light: 0xF8DDEA, dark: 0x452438)
-        case .red: .dynamic(light: 0xF9DCD8, dark: 0x4B2522)
+        case .gray: .slate
+        case .brown: .cocoa
+        case .orange: .coral
+        case .yellow: .honey
+        case .green: .leaf
+        case .blue: .sky
+        case .purple: .plum
+        case .pink: .rose
+        case .red: .brick
         }
     }
 
-    var text: Color {
-        switch self {
-        case .gray: .dynamic(light: 0x55524C, dark: 0xCFCBC2)
-        case .brown: .dynamic(light: 0x6E4E39, dark: 0xE2C7B3)
-        case .orange: .dynamic(light: 0x8A4A15, dark: 0xF4C29A)
-        case .yellow: .dynamic(light: 0x7A6010, dark: 0xEBD58A)
-        case .green: .dynamic(light: 0x2C6A3B, dark: 0xA9DDB4)
-        case .blue: .dynamic(light: 0x24519E, dark: 0xA9C3F2)
-        case .purple: .dynamic(light: 0x5F3A8E, dark: 0xD1B8F0)
-        case .pink: .dynamic(light: 0x8E2F5E, dark: 0xF0B5D2)
-        case .red: .dynamic(light: 0x9A302A, dark: 0xF2B1AA)
-        }
-    }
-
-    /// The colour for text written in this colour on the page: the chip text, a step stronger
-    /// so it reads at body size.
-    var ink: Color {
-        switch self {
-        case .gray: .dynamic(light: 0x7A766E, dark: 0xA8A49B)
-        case .yellow: .dynamic(light: 0x9A7A0C, dark: 0xEBD58A)
-        default: text
-        }
-    }
+    var fill: Color { hue.wash }
+    var text: Color { hue.text }
+    /// Text written in this colour on the page.
+    var ink: Color { hue.text }
 
     var name: LocalizedStringKey {
         switch self {
@@ -225,7 +207,7 @@ struct PropertyValueEditor: View {
             case .formula, .rollup: ComputedCell(property: property, value: value, compact: compact)
             case .createdTime, .editedTime:
                 if let date = value.date {
-                    Text(date, format: .dateTime.day().month(.abbreviated).hour().minute())
+                    Text(date, format: .written.day().month(.abbreviated).hour().minute())
                         .font(compact ? .jfSecondary : .jfBody)
                         .foregroundStyle(Theme.graphite)
                         .lineLimit(1)
@@ -340,10 +322,10 @@ struct PropertyValueEditor: View {
         } label: {
             if let date = value.date {
                 HStack(spacing: 4) {
-                    Text(date, format: .dateTime.day().month(.abbreviated).year())
+                    Text(date, format: .written.day().month(.abbreviated).year())
                     if let end = value.dateEnd {
                         Text(verbatim: "→").foregroundStyle(Theme.graphite)
-                        Text(end, format: .dateTime.day().month(.abbreviated).year())
+                        Text(end, format: .written.day().month(.abbreviated).year())
                     }
                 }
                 .font(compact ? .jfSecondary : .jfBody)

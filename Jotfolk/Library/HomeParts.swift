@@ -42,9 +42,6 @@ extension Page {
     }
 }
 
-extension TagColor {
-}
-
 /// A page's icon, bare on the paper and in ink at the controls' line: nothing painted or boxed
 /// behind it, so a Glyphfolk icon, an emoji or a file's symbol always reads crisp. It keeps the column's width, so the words of
 /// every row still start on the same line.
@@ -244,7 +241,7 @@ private struct HomeMiniature: View {
                 }
             }
         }
-        .font(.system(size: 12, design: .monospaced))
+        .font(.system(size: Theme.Size.note, design: .monospaced))
         .padding(.horizontal, 12)
         .padding(.vertical, 20)
     }
@@ -274,27 +271,27 @@ private struct HomeMiniature: View {
         let text = block.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
         switch block.type {
         case .heading1:
-            Text(verbatim: text).font(.system(size: 24, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(2)
+            Text(verbatim: text).font(.system(size: Theme.Size.title, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(2)
         case .heading2:
-            Text(verbatim: text).font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(2)
+            Text(verbatim: text).font(.system(size: Theme.Size.title, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(2)
         case .heading3:
-            Text(verbatim: text).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(2)
+            Text(verbatim: text).font(.system(size: Theme.Size.title, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(2)
         case .bulleted:
             marked(text) { Circle().frame(width: 5, height: 5).foregroundStyle(Theme.ink2) }
         case .numbered:
-            marked(text) { Text(verbatim: "\(number).").font(.system(size: 15)).foregroundStyle(Theme.graphite) }
+            marked(text) { Text(verbatim: "\(number).").font(.system(size: Theme.Size.control)).foregroundStyle(Theme.graphite) }
         case .toggle:
             marked(text) { GlyphIcon(.chevronRight, size: 13, weight: 2).foregroundStyle(Theme.graphite) }
         case .todo:
             HStack(alignment: .firstTextBaseline, spacing: 9) {
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.Radius.mark, style: .continuous)
                     .strokeBorder(Theme.ink2, lineWidth: block.isChecked ? 0 : 1.5)
-                    .background(block.isChecked ? Theme.ink : .clear, in: .rect(cornerRadius: 4, style: .continuous))
+                    .background(block.isChecked ? Theme.ink : .clear, in: .rect(cornerRadius: Theme.Radius.mark, style: .continuous))
                     .overlay { if block.isChecked { GlyphIcon(.check, size: 12, weight: 2.6).foregroundStyle(Theme.page) } }
                     .frame(width: 16, height: 16)
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
                 Text(verbatim: text)
-                    .font(.system(size: 15))
+                    .font(.system(size: Theme.Size.control))
                     .foregroundStyle(block.isChecked ? Theme.graphite : Theme.ink)
                     .strikethrough(block.isChecked, color: Theme.graphite)
                     .lineLimit(2)
@@ -302,25 +299,25 @@ private struct HomeMiniature: View {
         case .quote:
             HStack(spacing: 10) {
                 Capsule().fill(Theme.ink2).frame(width: 3)
-                Text(verbatim: text).font(.system(size: 15)).foregroundStyle(Theme.ink2).lineLimit(3)
+                Text(verbatim: text).font(.system(size: Theme.Size.control)).foregroundStyle(Theme.ink2).lineLimit(3)
             }
             .fixedSize(horizontal: false, vertical: true)
         case .callout:
             HStack(alignment: .top, spacing: 8) {
                 GlyphIcon(.bulb, size: 16, weight: GlyphStroke.control).foregroundStyle(Theme.ink)
-                Text(verbatim: text).font(.system(size: 15)).foregroundStyle(Theme.ink).lineLimit(3)
+                Text(verbatim: text).font(.system(size: Theme.Size.control)).foregroundStyle(Theme.ink).lineLimit(3)
                 Spacer(minLength: 0)
             }
             .padding(10)
-            .background(Theme.paper, in: .rect(cornerRadius: 10, style: .continuous))
+            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
         case .code:
             Text(verbatim: text)
-                .font(.system(size: 11, design: .monospaced))
+                .font(.system(size: Theme.Size.note, design: .monospaced))
                 .foregroundStyle(Theme.ink2)
                 .lineLimit(5)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
-                .background(Theme.paper, in: .rect(cornerRadius: 10, style: .continuous))
+                .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
         case .divider:
             Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 4)
         #if os(iOS)
@@ -328,10 +325,10 @@ private struct HomeMiniature: View {
             BoardThumbnail(block: block, fills: true)
                 .frame(height: 150)
                 .frame(maxWidth: .infinity)
-                .clipShape(.rect(cornerRadius: 10, style: .continuous))
+                .clipShape(.rect(cornerRadius: Theme.Radius.control, style: .continuous))
         #endif
         case .image, .canvas, .pdf, .table, .databaseEmbed:
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
                 .fill(Theme.paper)
                 .frame(height: block.type == .table ? 60 : 84)
                 .overlay {
@@ -341,27 +338,27 @@ private struct HomeMiniature: View {
         case .meeting:
             HStack(spacing: 8) {
                 GlyphIcon(.waveform, size: 16, weight: GlyphStroke.control).foregroundStyle(Theme.graphite)
-                Text(verbatim: Meeting.clock(block.meeting.seconds)).font(.system(size: 15)).foregroundStyle(Theme.graphite)
+                Text(verbatim: Meeting.clock(block.meeting.seconds)).font(.system(size: Theme.Size.control)).foregroundStyle(Theme.graphite)
             }
         case .pageLink, .bookmark, .file, .audio, .equation:
             HStack(spacing: 8) {
                 GlyphIcon(placeholder(block.type), size: 16, weight: GlyphStroke.control)
                     .foregroundStyle(Theme.graphite)
                 Text(verbatim: text.isEmpty ? " " : text)
-                    .font(.system(size: 15))
+                    .font(.system(size: Theme.Size.control))
                     .foregroundStyle(Theme.ink)
                     .underline(block.type == .pageLink, color: Theme.line)
                     .lineLimit(1)
             }
         default:
-            Text(verbatim: text).font(.system(size: 15)).foregroundStyle(Theme.ink).lineSpacing(2).lineLimit(4)
+            Text(verbatim: text).font(.system(size: Theme.Size.control)).foregroundStyle(Theme.ink).lineSpacing(2).lineLimit(4)
         }
     }
 
     private func marked<Mark: View>(_ text: String, @ViewBuilder mark: () -> Mark) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 9) {
             mark().frame(width: 16)
-            Text(verbatim: text).font(.system(size: 15)).foregroundStyle(Theme.ink).lineLimit(2)
+            Text(verbatim: text).font(.system(size: Theme.Size.control)).foregroundStyle(Theme.ink).lineLimit(2)
         }
     }
 
@@ -407,8 +404,8 @@ private struct MiniTable: View {
                 let tone = Theme.graphite.opacity(row == 0 ? 0.7 : 0.35)
                 let first = CGRect(x: 3, y: y - 1, width: column * (row.isMultiple(of: 2) ? 0.6 : 0.45), height: 2)
                 let second = CGRect(x: column + 4, y: y - 1, width: (size.width - column) * (row.isMultiple(of: 3) ? 0.5 : 0.7), height: 2)
-                context.fill(Path(roundedRect: first, cornerRadius: 1), with: .color(tone))
-                context.fill(Path(roundedRect: second, cornerRadius: 1), with: .color(tone))
+                context.fill(Path(roundedRect: first, cornerRadius: Theme.Radius.mark), with: .color(tone))
+                context.fill(Path(roundedRect: second, cornerRadius: Theme.Radius.mark), with: .color(tone))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -48,7 +48,7 @@ struct MeetingTranscript: View {
                     MeetingPlayerRow(block: block, paint: PageFormat.meeting.paint)
                         .padding(.horizontal, Theme.Space.m)
                         .padding(.vertical, Theme.Space.s)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 28))
+                        .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.panel))
                         .padding(.horizontal, Theme.Space.l)
                         .padding(.bottom, Theme.Space.xs)
                 }

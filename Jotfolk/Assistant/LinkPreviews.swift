@@ -66,8 +66,8 @@ private struct LinkPreviewCard: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .frame(maxWidth: 300, alignment: .leading)
-            .background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
-            .contentShape(.rect(cornerRadius: 14, style: .continuous))
+            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+            .contentShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(Text(verbatim: "\(title ?? bookmark.host), \(bookmark.host)"))

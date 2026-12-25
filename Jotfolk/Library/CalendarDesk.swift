@@ -328,7 +328,7 @@ final class CalendarDesk {
         guard new != mode else { return }
         let all = CalendarMode.allCases
         isCloser = all.firstIndex(of: new)! < all.firstIndex(of: mode)!
-        withAnimation(.spring(duration: 0.45, bounce: 0.14)) { mode = new }
+        withAnimation(Theme.Motion.lively) { mode = new }
         UserDefaults.standard.set(new.rawValue, forKey: Self.key)
     }
 

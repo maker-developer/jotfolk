@@ -54,7 +54,7 @@ struct PaperSetupSheet: View {
                         choices(PaperSize.allCases, isOn: { setup.size == $0 }) { Text($0.name) } pick: { size in change { $0.size = size } }
                         row("Orientation") {
                             choices([false, true], isOn: { setup.isLandscape == $0 }) { isWide in
-                                RoundedRectangle(cornerRadius: 2).strokeBorder(lineWidth: 1.5).frame(width: isWide ? 20 : 14, height: isWide ? 14 : 20)
+                                RoundedRectangle(cornerRadius: Theme.Radius.mark).strokeBorder(lineWidth: 1.5).frame(width: isWide ? 20 : 14, height: isWide ? 14 : 20)
                                     .accessibilityLabel(isWide ? Text("Landscape") : Text("Portrait"))
                             } pick: { isWide in change { $0.isLandscape = isWide } }
                         }
@@ -121,10 +121,10 @@ struct PaperSetupSheet: View {
                     Button { pick(look) } label: {
                         VStack(spacing: 6) {
                             PaperMiniature(lines: model.lines, setup: dressed(look), pictures: model.pictures)
-                                .clipShape(.rect(cornerRadius: 8))
-                                .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(isOn ? Theme.accent : Theme.line, lineWidth: isOn ? 2.5 : 1) }
+                                .clipShape(.rect(cornerRadius: Theme.Radius.control))
+                                .overlay { RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(isOn ? Theme.accent : Theme.line, lineWidth: isOn ? 2.5 : 1) }
                             Text(look.name)
-                                .font(.system(size: 13, weight: isOn ? .semibold : .regular))
+                                .font(.system(size: Theme.Size.label, weight: isOn ? .semibold : .regular))
                                 .foregroundStyle(isOn ? Theme.accent : Theme.ink)
                         }
                     }
@@ -203,7 +203,7 @@ struct PaperSetupSheet: View {
     }
 
     private func step(_ glyph: Glyph, _ name: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) { GlyphIcon(glyph, size: 16, weight: 2).foregroundStyle(Theme.ink).frame(width: 40, height: 36).background(Theme.paper, in: .rect(cornerRadius: 10)) }
+        Button(action: action) { GlyphIcon(glyph, size: 16, weight: 2).foregroundStyle(Theme.ink).frame(width: 40, height: 36).background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control)) }
             .buttonStyle(.pressable)
             .accessibilityLabel(Text(name))
     }
@@ -214,12 +214,12 @@ struct PaperSetupSheet: View {
                 let on = isOn(value)
                 Button { pick(value) } label: {
                     label(value)
-                        .font(.system(size: 15, weight: on ? .semibold : .regular))
+                        .font(.system(size: Theme.Size.control, weight: on ? .semibold : .regular))
                         .foregroundStyle(on ? Theme.accent : Theme.ink)
                         .lineLimit(1)
                         .padding(.horizontal, 12)
                         .frame(minHeight: 36)
-                        .background(on ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: 10))
+                        .background(on ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
                         .contentShape(.rect)
                 }
                 .buttonStyle(.pressable)
@@ -235,7 +235,7 @@ struct PaperSetupSheet: View {
             .textFieldStyle(.plain)
             .padding(.horizontal, Theme.Space.m)
             .frame(minHeight: 44)
-            .background(Theme.paper, in: .rect(cornerRadius: 12))
+            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
             .padding(.horizontal, Theme.Space.l)
     }
 }
@@ -363,7 +363,7 @@ struct PaperFormulaSheet: View {
                 ScrollView(.horizontal) {
                     HStack(spacing: Theme.Space.s) {
                         ForEach(Self.signs, id: \.0) { name, words in
-                            Button { source += words } label: { Text(verbatim: name).font(.jfBody).foregroundStyle(Theme.ink).frame(minWidth: 44, minHeight: 40).background(Theme.paper, in: .rect(cornerRadius: 10)) }
+                            Button { source += words } label: { Text(verbatim: name).font(.jfBody).foregroundStyle(Theme.ink).frame(minWidth: 44, minHeight: 40).background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control)) }
                                 .buttonStyle(.pressable)
                         }
                     }

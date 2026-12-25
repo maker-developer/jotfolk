@@ -31,36 +31,50 @@ extension Theme {
         public static let touch: CGFloat = 44
     }
 
-    /// How things move. Every animation in the app is one of these, so it all feels the same.
+    /// How things move: four ways, and nothing in the interface moves in another. Drawings and
+    /// characters (`AgentCursor`, the inks) and a presentation's own transitions have theirs.
     public enum Motion {
-        /// Taps, toggles, small things appearing: over before the finger lifts.
+        /// Taps, toggles, small things coming and going: over before the finger lifts.
         public static let quick = Animation.snappy(duration: 0.22, extraBounce: 0)
         /// Content changing, rows coming and going, panels.
         public static let standard = Animation.smooth(duration: 0.32)
-        /// Large changes the eye should follow: screens, celebrations.
+        /// Large changes the eye should follow: screens, figures growing.
         public static let gentle = Animation.smooth(duration: 0.48)
-        /// A little life, for moments of success.
-        public static let lively = Animation.spring(duration: 0.45, bounce: 0.28)
+        /// A little life: something let go, opened or done.
+        public static let lively = Animation.spring(duration: 0.45, bounce: 0.24)
+
+        // Not movements but what they measure or wait for:
         /// Values that follow something live, such as a voice level.
         public static let follow = Animation.easeOut(duration: 0.12)
-        /// Something leaving: quick to start, quicker to finish.
-        public static let leave = Animation.easeIn(duration: 0.15)
-        /// A mark being drawn, like a check or an underline.
-        public static let draw = Animation.easeOut(duration: 0.34)
-        /// A slow stroke the eye follows from start to end.
-        public static let trace = Animation.smooth(duration: 0.9)
         /// A slow, endless pulse for work in progress.
         public static let breathe = Animation.easeInOut(duration: 0.9)
-        /// A ring that spreads out from something just done.
-        public static let ripple = Animation.easeOut(duration: 0.55)
         /// A slow ring calling attention to one place, repeated.
         public static let beacon = Animation.easeOut(duration: 1.6)
     }
 
-    /// Shadows for things that sit above the page. Soft and close, like paper on paper;
-    /// they disappear in dark mode, where depth comes from color.
+    /// Two heights over the page, and no more. By day they're shadows, soft and close, like paper
+    /// on paper; by night depth comes from color, and only what floats keeps one.
     public enum Elevation {
-        public static let card = Color.dynamicOpacity(light: 0.05, dark: 0)
+        /// A card resting on the page.
+        case resting
+        /// Something in the hand, or floating over everything.
+        case lifted
+
+        var color: Color {
+            switch self {
+            case .resting: .dynamicOpacity(light: 0.07, dark: 0)
+            case .lifted: .dynamicOpacity(light: 0.16, dark: 0.5)
+            }
+        }
+        var radius: CGFloat { self == .resting ? 10 : 24 }
+        var y: CGFloat { self == .resting ? 3 : 10 }
+    }
+}
+
+extension View {
+    /// The shadow of its height over the page.
+    public func jfShadow(_ height: Theme.Elevation, isOn: Bool = true) -> some View {
+        shadow(color: isOn ? height.color : .clear, radius: height.radius, y: height.y)
     }
 }
 
@@ -172,7 +186,7 @@ public struct PressableButtonStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? scale : 1)
             .opacity(configuration.isPressed ? dim : 1)
-            .animation(configuration.isPressed ? .snappy(duration: 0.12) : Theme.Motion.quick, value: configuration.isPressed)
+            .animation(configuration.isPressed ? Theme.Motion.follow : Theme.Motion.quick, value: configuration.isPressed)
     }
 }
 
@@ -194,8 +208,7 @@ extension View {
         background {
             RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .fill(fill)
-                .shadow(color: Theme.Elevation.card, radius: 1, y: 1)
-                .shadow(color: Theme.Elevation.card, radius: 12, y: 4)
+                .jfShadow(.resting)
         }
         .overlay {
             RoundedRectangle(cornerRadius: radius, style: .continuous)

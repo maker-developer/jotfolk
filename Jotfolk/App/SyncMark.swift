@@ -45,7 +45,7 @@ struct SavedMark: View {
             .opacity(isShown ? 1 : 0)
             .scaleEffect(isShown ? 1 : 0.8)
             .onChange(of: sync.savedCount) {
-                withAnimation(Theme.Motion.pop) { isShown = true }
+                withAnimation(Theme.Motion.lively) { isShown = true }
                 hide?.cancel()
                 hide = Task {
                     try? await Task.sleep(for: .seconds(2.4))

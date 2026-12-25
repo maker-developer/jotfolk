@@ -168,7 +168,7 @@ private struct CodeWorkspace: View {
     private var fitsJot: Bool { isWide && width >= 940 }
     private var hasJotBeside: Bool { fitsJot && model.runner.jot.isOpen }
     private var showsResult: Bool { isWide && gives && wantsResult }
-    private var spring: Animation? { reduceMotion ? nil : .spring(duration: 0.36, bounce: 0.12) }
+    private var spring: Animation? { reduceMotion ? nil : Theme.Motion.lively }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -271,7 +271,7 @@ private struct CodeWorkspace: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { foot }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: model.suggestions == nil)
+        .animation(reduceMotion ? nil : Theme.Motion.quick, value: model.suggestions == nil)
     }
 
     @ViewBuilder
@@ -463,7 +463,7 @@ private struct CodeWorkspace: View {
         .background {
             UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous)
                 .fill(Theme.card)
-                .shadow(color: .black.opacity(0.12), radius: 18, y: -3)
+                .jfShadow(.lifted)
                 .ignoresSafeArea()
         }
     }

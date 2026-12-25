@@ -227,13 +227,13 @@ struct WebPreviewSheet: View {
     private func panel(_ runtime: WebRuntime) -> some View {
         let errors = runtime.problems.count
         return ConsolePanel(runtime: runtime, errors: errors, onClose: { toggleConsole() }, onAskToFix: errors > 0 ? { askToFix(runtime) } : nil)
-            .glassEffect(.regular, in: .rect(cornerRadius: 26, style: .continuous))
+            .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
             .frame(maxWidth: 640)
             .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .bottom)))
     }
 
     private func toggleConsole() {
-        withAnimation(reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.86)) { isConsoleOpen.toggle() }
+        withAnimation(reduceMotion ? nil : Theme.Motion.standard) { isConsoleOpen.toggle() }
     }
 
     // MARK: - Running
@@ -393,27 +393,27 @@ private struct ConsoleRow: View {
                 .frame(width: 14)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: text)
-                    .font(.system(size: 12, design: .monospaced))
+                    .font(.system(size: Theme.Size.note, design: .monospaced))
                     .foregroundStyle(entry.level == .log ? Theme.ink2 : Theme.ink)
                     .lineLimit(6)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                 if let place = entry.place {
                     Text(verbatim: place)
-                        .font(.system(size: 11, design: .monospaced))
+                        .font(.system(size: Theme.Size.note, design: .monospaced))
                         .foregroundStyle(Theme.graphite)
                 }
             }
             Spacer(minLength: 0)
             if entry.count > 1 {
                 Text(verbatim: "×\(entry.count)")
-                    .font(.system(size: 11, design: .monospaced))
+                    .font(.system(size: Theme.Size.note, design: .monospaced))
                     .foregroundStyle(Theme.graphite)
             }
         }
         .padding(.horizontal, Theme.Space.s)
         .padding(.vertical, 6)
-        .background(wash, in: .rect(cornerRadius: 10, style: .continuous))
+        .background(wash, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
@@ -434,7 +434,7 @@ private struct ConsoleRow: View {
     private var tint: Color {
         switch entry.level {
         case .error, .missing: DiffInk.removed
-        case .warn: Color.dynamic(light: 0x9A6A12, dark: 0xE7C06A)
+        case .warn: Hue.honey.text
         case .info: Theme.accent
         case .log: Theme.graphite
         }
@@ -443,7 +443,7 @@ private struct ConsoleRow: View {
     private var wash: Color {
         switch entry.level {
         case .error, .missing: DiffInk.removedWash
-        case .warn: Color.dynamic(light: 0xF8EED8, dark: 0x3A3020)
+        case .warn: Hue.honey.wash
         default: .clear
         }
     }

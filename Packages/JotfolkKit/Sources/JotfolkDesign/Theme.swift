@@ -18,6 +18,8 @@ public enum Theme {
     public static let well = Color.dynamic(light: 0xEAEAEA, dark: 0x262626)
     /// Cards and fields that sit on paper: white.
     public static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x1C1C1C)
+    /// The one chosen among several, raised over its well.
+    public static let chosen = Color.dynamic(light: 0xFFFFFF, dark: 0x45474D)
     /// Hairline separators and borders.
     public static let line = Color.dynamic(light: 0xE4E6EB, dark: 0x2E2F33)
     /// Primary text: a cool near black.
@@ -51,6 +53,8 @@ public enum Theme {
         public static let xl: CGFloat = 24
         public static let xxl: CGFloat = 32
         public static let xxxl: CGFloat = 48
+        /// Between what's on a screen and its sides: the same on all of them.
+        public static let edge: CGFloat = 20
         /// Above and below the text of a list row.
         public static let row: CGFloat = 10
         /// Above and below the text of a compact row (menus, tight lists).
@@ -59,39 +63,42 @@ public enum Theme {
 
     // MARK: Radius
 
+    /// Five corners, each the next one's curve seen from inside: what sits 10 points in from a
+    /// panel is a card, 16 in from it (or 6 in from a card) a control. Never another number.
     public enum Radius {
         /// Bars, highlights and other marks smaller than a word.
         public static let mark: CGFloat = 3
-        /// Checkboxes, swatches and other small squares.
-        public static let small: CGFloat = 5
-        public static let tag: CGFloat = 6
+        /// Checkboxes, tags, swatches and other small squares.
+        public static let small: CGFloat = 6
+        /// Fields, chips that aren't capsules, pictures in a row.
         public static let control: CGFloat = 10
-        public static let card: CGFloat = 14
-        public static let panel: CGFloat = 22
+        /// What sits on a panel or a page: a block, a miniature, a menu's row.
+        public static let card: CGFloat = 16
+        /// Widgets, floating menus, glass panels.
+        public static let panel: CGFloat = 26
+
+        /// The corner of something this far inside another, so both curves run together.
+        public static func inside(_ outer: CGFloat, by distance: CGFloat) -> CGFloat { max(mark, outer - distance) }
+    }
+
+    // MARK: Type that doesn't grow
+
+    /// Letters and symbols inside something of a fixed size (a cell, a badge, a key). All other
+    /// text is one of `JFTextStyle`'s, which grow with the person's own setting.
+    public enum Size {
+        public static let micro: CGFloat = 10
+        public static let note: CGFloat = 12
+        public static let label: CGFloat = 14
+        public static let control: CGFloat = 16
+        public static let title: CGFloat = 18
+        public static let figure: CGFloat = 32
+        public static let hero: CGFloat = 64
     }
 
     // MARK: Layout
 
     /// Maximum width of the reading column.
     public static let readingWidth: CGFloat = 720
-}
-
-/// Soft background colors for tags and status options.
-public enum TagColor: String, CaseIterable, Codable, Sendable {
-    case sand, sage, sky, lavender, rose, peach, mint, mist
-
-    public var background: Color {
-        switch self {
-        case .sand: Color.dynamic(light: 0xEDE6D6, dark: 0x3A3427)
-        case .sage: Color.dynamic(light: 0xDDEAD8, dark: 0x24342A)
-        case .sky: Color.dynamic(light: 0xDCE5F8, dark: 0x1F2B45)
-        case .lavender: Color.dynamic(light: 0xE6E1F7, dark: 0x2E2944)
-        case .rose: Color.dynamic(light: 0xF6E0E5, dark: 0x432A31)
-        case .peach: Color.dynamic(light: 0xF8E4D2, dark: 0x45321F)
-        case .mint: Color.dynamic(light: 0xD7EFE8, dark: 0x1E3A33)
-        case .mist: Color.dynamic(light: 0xE8E6E1, dark: 0x2C2B28)
-        }
-    }
 }
 
 // MARK: - Typography

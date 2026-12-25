@@ -29,7 +29,7 @@ struct SheetFunctionsSheet: View {
                                 } label: {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text("\(Text(verbatim: function.title(spanish: spanish)).fontWeight(.semibold).foregroundStyle(Theme.ink))\(Text(verbatim: "(\(function.arguments(spanish: spanish)))").foregroundStyle(Theme.accent))")
-                                            .font(.system(size: 15))
+                                            .font(.system(size: Theme.Size.control))
                                         Text(verbatim: function.purpose(spanish: spanish))
                                             .font(.footnote)
                                             .foregroundStyle(Theme.graphite)

@@ -289,7 +289,7 @@ struct CodeJotSheet: View {
                     Text(verbatim: request)
                         .font(.jfBody).foregroundStyle(Theme.ink)
                         .padding(.horizontal, 14).padding(.vertical, 10)
-                        .background(Theme.accentWash, in: .rect(cornerRadius: 18, style: .continuous))
+                        .background(Theme.accentWash, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 } else {
                     ideas
@@ -302,7 +302,7 @@ struct CodeJotSheet: View {
                         .font(.jfSecondary).foregroundStyle(Theme.ink)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.overdue.opacity(0.09), in: .rect(cornerRadius: 12, style: .continuous))
+                        .background(Theme.overdue.opacity(0.09), in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
                 }
                 if let proposal = jot.proposal, !jot.isWorking { offer(proposal).transition(.opacity.combined(with: .offset(y: 8)).jfMotion()) }
             }
@@ -346,7 +346,7 @@ struct CodeJotSheet: View {
                 Spacer(minLength: 0)
             }
             .padding(14)
-            .jfCard(radius: 18)
+            .jfCard(radius: Theme.Radius.card)
             .contentShape(.rect)
         }
         .buttonStyle(.pressableCard)
@@ -386,12 +386,12 @@ struct CodeJotSheet: View {
                     .lineLimit(8)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.paper, in: .rect(cornerRadius: 10, style: .continuous))
+                    .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
                 Text(verbatim: note.text).font(.jfBody).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
             }
             .multilineTextAlignment(.leading)
             .padding(14)
-            .jfCard(radius: 18)
+            .jfCard(radius: Theme.Radius.card)
             .contentShape(.rect)
         }
         .buttonStyle(.pressableCard)
@@ -419,8 +419,8 @@ struct CodeJotSheet: View {
                 DiffView(diff: proposal.diff)
                     .padding(.vertical, Theme.Space.s)
                     .background(Theme.card)
-                    .clipShape(.rect(cornerRadius: 14, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.5) }
+                    .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.5) }
             }
             Text("What it gives").font(.jfHeading3).foregroundStyle(Theme.ink).padding(.top, Theme.Space.s)
             ResultView(result: proposal.trial, runner: runner).disabled(true)
@@ -468,7 +468,7 @@ struct CodeJotSheet: View {
                     primary
                 }
                 .padding(5)
-                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 25, style: .continuous))
+                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
                 if let problem = dictation.problem { Text(verbatim: problem).font(.caption).foregroundStyle(Theme.graphite) }
             }
         }
@@ -499,7 +499,7 @@ struct CodeJotSheet: View {
         } label: {
             ZStack {
                 if jot.isWorking {
-                    RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Theme.onAccent).frame(width: 12, height: 12)
+                    RoundedRectangle(cornerRadius: Theme.Radius.mark, style: .continuous).fill(Theme.onAccent).frame(width: 12, height: 12)
                 } else if listens {
                     VoiceBars(level: dictation.level).foregroundStyle(Theme.onAccent)
                 } else {

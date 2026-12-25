@@ -85,7 +85,7 @@ struct AssignedTaskRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: Theme.Space.m) {
-            PageBadge(page: item.database, size: CalendarRowMetrics.lead, radius: 9, plain: true)
+            PageBadge(page: item.database, size: CalendarRowMetrics.lead, radius: Theme.Radius.control, plain: true)
             VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                 Text(item.row.displayTitle)
                     .font(.jfBody)
@@ -222,7 +222,7 @@ struct TaskPeek: View {
         let isLate = due < today && !block.isChecked
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack(spacing: Theme.Space.s) {
-                PageBadge(page: page, size: 26, radius: 8, plain: true)
+                PageBadge(page: page, size: 26, radius: Theme.Radius.control, plain: true)
                 Text(page.displayTitle)
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(Theme.graphite)

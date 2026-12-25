@@ -65,7 +65,7 @@ struct BrowserLayer: View {
                         .clipShape(.rect(cornerRadius: dock != nil ? BrowserDock.corner : isSmall ? 20 : 0, style: .continuous))
                         .allowsHitTesting(!isSmall)
                         .overlay { if isSmall, dock == nil { smallCover } }
-                        .shadow(color: .black.opacity(isSmall && dock == nil ? 0.18 : 0), radius: 18, y: 8)
+                        .jfShadow(.lifted, isOn: isSmall && dock == nil)
                         .offset(x: isSmall ? place.x : 0, y: isSmall ? place.y : 0)
                         .gesture(DragGesture(minimumDistance: 6).onChanged { drag = $0.translation }.onEnded { end in
                             let landed = place.x - drag.width + end.predictedEndTranslation.width + window.width / 2
@@ -75,7 +75,7 @@ struct BrowserLayer: View {
                                 drag = .zero
                             }
                         }, isEnabled: isSmall && dock == nil)
-                        .animation(reduceMotion ? nil : .spring(duration: 0.42, bounce: 0.12), value: dock == nil)
+                        .animation(reduceMotion ? nil : Theme.Motion.lively, value: dock == nil)
                 }
                 .frame(width: full.width, height: full.height, alignment: .topLeading)
                 .offset(x: -proxy.safeAreaInsets.leading, y: -proxy.safeAreaInsets.top)
@@ -96,7 +96,7 @@ struct BrowserLayer: View {
                 }
             }
         }
-        .animation(reduceMotion ? nil : .spring(duration: 0.48, bounce: 0.14), value: browser.size)
+        .animation(reduceMotion ? nil : Theme.Motion.lively, value: browser.size)
         .animation(Theme.Motion.standard, value: browser.showsTabs)
         .quickLookPreview(Binding(get: { browser.file }, set: { browser.file = $0 }))
         .alert(Text(verbatim: browser.dialog?.site ?? ""), isPresented: Binding(get: { browser.dialog != nil }, set: { if !$0 { browser.dialog?.answer(false) } }), presenting: browser.dialog) { dialog in
@@ -110,9 +110,9 @@ struct BrowserLayer: View {
 
     /// Over the small window: a touch makes it whole, and its X closes it.
     private var smallCover: some View {
-        RoundedRectangle(cornerRadius: 20, style: .continuous)
+        RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)
             .strokeBorder(browser.line == nil ? Theme.line : Theme.accent, lineWidth: browser.line == nil ? 0.75 : 2)
-            .contentShape(.rect(cornerRadius: 20))
+            .contentShape(.rect(cornerRadius: Theme.Radius.panel))
             .onTapGesture { browser.show(.whole) }
             .accessibilityElement()
             .accessibilityLabel(Text("Browser"))
@@ -120,7 +120,7 @@ struct BrowserLayer: View {
             .accessibilityAddTraits(.isButton)
             .overlay(alignment: .topTrailing) {
                 Button { browser.close() } label: {
-                    Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.ink).frame(width: 24, height: 24)
+                    Image(systemName: "xmark").font(.system(size: Theme.Size.micro, weight: .bold)).foregroundStyle(Theme.ink).frame(width: 24, height: 24)
                         .glassEffect(.regular, in: .circle)
                         .padding(5)
                         .contentShape(.rect)
@@ -187,7 +187,7 @@ struct BrowserDock: View {
             .accessibilityElement(children: .combine)
             .accessibilityHint(Text("Opens the page"))
             Button { browser.close() } label: {
-                Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.graphite).frame(width: 40, height: 44).contentShape(.rect)
+                Image(systemName: "xmark").font(.system(size: Theme.Size.label, weight: .semibold)).foregroundStyle(Theme.graphite).frame(width: 40, height: 44).contentShape(.rect)
             }
             .buttonStyle(.pressable)
             .accessibilityLabel(Text("Close Browser"))
@@ -196,7 +196,7 @@ struct BrowserDock: View {
         .padding(.trailing, 6)
         .padding(.vertical, 8)
         .animation(Theme.Motion.quick, value: browser.line)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22, style: .continuous))
+        .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
         // Another tab in front: it floats there, and comes back here with the thread.
         .onAppear { if let frame { browser.dock = frame } }
         .onDisappear { browser.dock = nil }

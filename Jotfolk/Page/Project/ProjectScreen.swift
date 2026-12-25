@@ -114,7 +114,7 @@ struct ProjectScreen: View {
                 switch stage {
                 case .web:
                     WebStage(root: root, signature: signature) { isPreviewing = true }
-                        .matchedTransitionSource(id: ProjectStage.web, in: zoom) { $0.clipShape(.rect(cornerRadius: 24, style: .continuous)) }
+                        .matchedTransitionSource(id: ProjectStage.web, in: zoom) { $0.clipShape(.rect(cornerRadius: Theme.Radius.panel, style: .continuous)) }
                 case .script: if let script { ScriptStage(runner: script) }
                 case .app: AppStage { export(asPlayground: true) }
                 case .none: EmptyView()
@@ -631,7 +631,7 @@ private struct ProjectBar: View {
             }
         }
         .padding(.trailing, isEmpty ? Theme.Space.m : 0)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 25))
+        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel))
         // Busy with something, it's talked to in its own thread.
         .overlay { if isBusy { Color.clear.contentShape(.rect).onTapGesture { appModel.openJot() } } }
     }

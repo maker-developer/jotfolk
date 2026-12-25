@@ -56,7 +56,7 @@ struct AgentUsageCard: View {
     private var when: String {
         guard let picked else { return String(localized: "Last 7 Days") }
         if picked == .today() { return String(localized: "Today") }
-        return picked.date().formatted(.dateTime.weekday(.wide).day()).capitalizedFirst
+        return picked.date().formatted(.written.weekday(.wide).day()).capitalizedFirst
     }
 
     private var bars: some View {
@@ -68,15 +68,15 @@ struct AgentUsageCard: View {
                         .fill(tokens(day) == 0 ? AnyShapeStyle(Theme.ink.opacity(0.1)) : AnyShapeStyle(LinearGradient(colors: ink, startPoint: .top, endPoint: .bottom)))
                         .frame(width: 24, height: hasGrown ? max(4, Self.height * CGFloat(tokens(day)) / CGFloat(most)) : 4)
                         .opacity(isOn ? 1 : 0.32)
-                        .animation(reduceMotion ? nil : .spring(duration: 0.6, bounce: 0.2).delay(Double(place) * 0.045), value: hasGrown)
+                        .animation(reduceMotion ? nil : Theme.Motion.lively.delay(Double(place) * 0.045), value: hasGrown)
                         .frame(height: Self.height, alignment: .bottom)
-                    Text(verbatim: day.date().formatted(.dateTime.weekday(.narrow)))
+                    Text(verbatim: day.date().formatted(.written.weekday(.narrow)))
                         .font(.caption.weight(day == .today() ? .bold : .regular))
                         .foregroundStyle(day == .today() || picked == day ? Theme.ink : Theme.graphite)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement()
-                .accessibilityLabel(Text(verbatim: day.date().formatted(.dateTime.weekday(.wide).day())))
+                .accessibilityLabel(Text(verbatim: day.date().formatted(.written.weekday(.wide).day())))
                 .accessibilityValue(Text("\(tokens(day).formatted(.number.notation(.compactName))) tokens"))
             }
         }

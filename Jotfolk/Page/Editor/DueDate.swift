@@ -18,12 +18,12 @@ enum DueFormat {
         case -1:
             return String(localized: "Yesterday")
         case 2...6:
-            return day.date().formatted(.dateTime.weekday(.wide)).localizedCapitalized
+            return day.date().formatted(.written.weekday(.wide)).localizedCapitalized
         default:
             if day.year == today.year {
-                return day.date().formatted(.dateTime.day().month(.abbreviated))
+                return day.date().formatted(.written.day().month(.abbreviated))
             }
-            return day.date().formatted(.dateTime.day().month(.abbreviated).year())
+            return day.date().formatted(.written.day().month(.abbreviated).year())
         }
     }
 }
@@ -259,7 +259,7 @@ struct DayPicker: View {
             HStack(spacing: Theme.Space.s) {
                 Button { withAnimation(Theme.Motion.standard) { showsYear.toggle() } } label: {
                     HStack(spacing: Theme.Space.xs) {
-                        Text(month.date(), format: showsYear ? .dateTime.year() : .dateTime.month(.wide).year())
+                        Text(month.date(), format: showsYear ? .written.year() : .written.month(.wide).year())
                             .contentTransition(.numericText())
                         GlyphIcon(.chevronDown, size: Theme.Icon.s).rotationEffect(.degrees(showsYear ? 180 : 0))
                     }
@@ -336,7 +336,7 @@ struct DayPicker: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)
-        .accessibilityLabel(Text(each.date(), format: .dateTime.weekday(.wide).day().month(.wide)))
+        .accessibilityLabel(Text(each.date(), format: .written.weekday(.wide).day().month(.wide)))
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 
@@ -350,7 +350,7 @@ struct DayPicker: View {
                         showsYear = false
                     }
                 } label: {
-                    Text(each.date(), format: .dateTime.month(.wide))
+                    Text(each.date(), format: .written.month(.wide))
                         .font(.jfBody)
                         .foregroundStyle(each == month ? Theme.accent : Theme.ink)
                         .lineLimit(1)

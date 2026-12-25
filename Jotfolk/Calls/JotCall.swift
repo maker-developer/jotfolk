@@ -331,7 +331,7 @@ final class JotCall {
 
     /// Who's calling and where from. The last call goes on if it was a moment ago.
     private func opening(goesOn: Bool) -> JSONValue {
-        let date = Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute())
+        let date = Date.now.formatted(.written.weekday(.wide).day().month(.wide).year().hour().minute())
         var about = ["It's \(date), \(TimeZone.current.identifier). Their device is in \(Locale.current.identifier(.bcp47))."]
         if !AppSense.person.isEmpty { about.append(AppSense.person) }
         let partner = partner

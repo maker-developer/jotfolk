@@ -23,7 +23,7 @@ struct SheetBlockView: View {
                 HStack(spacing: Theme.Space.s) {
                     GlyphIcon(.spreadsheet, size: 18, weight: GlyphStroke.control).foregroundStyle(Theme.ink2)
                     Text(verbatim: model?.workbook.sheets.map(\.name).joined(separator: " · ") ?? "")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: Theme.Size.label, weight: .semibold))
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                     Spacer(minLength: 0)
@@ -38,10 +38,10 @@ struct SheetBlockView: View {
                 .frame(height: SheetLayout.header + (SheetLayout.rowHeight * 0.86).rounded() * Self.rows)
             }
             .background(Theme.page)
-            .clipShape(.rect(cornerRadius: 16))
-            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.line, lineWidth: 1) }
-            .contentShape(.rect(cornerRadius: 16))
-            .cardZoomSource(zoom, radius: 16)
+            .clipShape(.rect(cornerRadius: Theme.Radius.card))
+            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line, lineWidth: 1) }
+            .contentShape(.rect(cornerRadius: Theme.Radius.card))
+            .cardZoomSource(zoom, radius: Theme.Radius.card)
         }
         .buttonStyle(.pressableCard)
         .padding(.vertical, Theme.Space.xs)

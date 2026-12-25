@@ -82,7 +82,7 @@ struct BlockRow: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
-                .background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
+                .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
             case .code where isCodeFile:
                 text
             case .code:
@@ -206,7 +206,7 @@ private struct DrawnRule: View {
             .frame(maxWidth: .infinity)
             .onAppear {
                 guard drawn < 1 else { return }
-                if reduceMotion { drawn = 1 } else { withAnimation(Theme.Motion.draw) { drawn = 1 } }
+                if reduceMotion { drawn = 1 } else { withAnimation(Theme.Motion.standard) { drawn = 1 } }
             }
     }
 }

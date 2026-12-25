@@ -87,7 +87,7 @@ struct QuickTaskSheet: View {
         .padding(.top, Theme.Space.l)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in withAnimation(Theme.Motion.standard) { tall = new } }
         .frame(maxHeight: .infinity, alignment: .top)
-        .animation(Theme.Motion.pop, value: read)
+        .animation(Theme.Motion.lively, value: read)
         .animation(Theme.Motion.standard, value: picking)
         .presentationDetents([.height(tall)])
         .presentationDragIndicator(.visible)

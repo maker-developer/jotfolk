@@ -29,10 +29,10 @@ struct PDFBlockView: View {
                 }
                 // The first page itself, like a sheet laid on the page: no card around it.
                 .frame(width: 50, height: 64)
-                .clipShape(.rect(cornerRadius: 6, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
-                .cardZoomSource(zoom, radius: 6)
-                .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
+                .clipShape(.rect(cornerRadius: Theme.Radius.small, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
+                .cardZoomSource(zoom, radius: Theme.Radius.small)
+                .jfShadow(.resting)
                 VStack(alignment: .leading, spacing: Theme.Space.xxs) {
                     Text(block.asset?.filename ?? "PDF")
                         .font(.jfBody.weight(.medium))

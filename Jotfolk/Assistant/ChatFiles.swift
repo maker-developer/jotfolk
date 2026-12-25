@@ -178,7 +178,7 @@ struct SentAttachments: View {
             ForEach(Array(stride(from: 0, to: photos.count, by: across)), id: \.self) { start in
                 HStack(spacing: 4) {
                     ForEach(photos[start..<min(start + across, photos.count)]) { photo in
-                        SentPhoto(file: photo, isAlone: false) { show(photo) }.frame(width: side, height: side).clipShape(.rect(cornerRadius: 14, style: .continuous))
+                        SentPhoto(file: photo, isAlone: false) { show(photo) }.frame(width: side, height: side).clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
                     }
                 }
             }
@@ -242,8 +242,8 @@ private struct SentFile: View {
                 if let picture {
                     Image(decorative: picture, scale: 1).resizable().scaledToFill()
                         .frame(width: 46, height: 60)
-                        .clipShape(.rect(cornerRadius: 7, style: .continuous))
-                        .overlay { RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.ink.opacity(0.1), lineWidth: 0.75) }
+                        .clipShape(.rect(cornerRadius: Theme.Radius.small, style: .continuous))
+                        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(Theme.ink.opacity(0.1), lineWidth: 0.75) }
                         .transition(.opacity)
                 } else {
                     GlyphIcon([.pdf, .file].contains(file.kind) ? .fileText : file.kind == .audio ? .mic : .image, size: 22).foregroundStyle(Theme.graphite).frame(width: 46, height: [.pdf, .file].contains(file.kind) ? 60 : 40)
@@ -257,8 +257,8 @@ private struct SentFile: View {
             .padding(.trailing, 8)
             .frame(maxWidth: 270, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
-            .background(ChatInk.personBubble.opacity(0.55), in: .rect(cornerRadius: 18, style: .continuous))
-            .contentShape(.rect(cornerRadius: 18))
+            .background(ChatInk.personBubble.opacity(0.55), in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+            .contentShape(.rect(cornerRadius: Theme.Radius.card))
         }
         .buttonStyle(.pressable)
         .disabled(file.kind == .audio || (picture == nil && file.file == nil))

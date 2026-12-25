@@ -644,7 +644,7 @@ struct CardValue: View {
         case .date:
             if let date = value.date {
                 Label {
-                    Text(date, format: .dateTime.day().month(.abbreviated))
+                    Text(date, format: .written.day().month(.abbreviated))
                 } icon: {
                     Glyph.calendar.image
                 }

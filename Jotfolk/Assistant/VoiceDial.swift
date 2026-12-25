@@ -95,7 +95,7 @@ struct VoiceDial: View {
 
     // MARK: Choosing
 
-    private func turn(to place: Int) { withAnimation(.spring(duration: 0.5, bounce: 0.14)) { top = place } }
+    private func turn(to place: Int) { withAnimation(Theme.Motion.lively) { top = place } }
 
     private func touch(_ place: Int) {
         guard place == top else { return turn(to: place) }

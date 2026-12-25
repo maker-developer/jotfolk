@@ -44,8 +44,8 @@ struct CodeCard<Code: View>: View {
             .padding(.vertical, 12)
             if runs || state?.result != nil, let runner { CodeAnswers(runner: runner) }
         }
-        .background(Theme.paper, in: .rect(cornerRadius: 16, style: .continuous))
-        .cardZoomSource(zoom, radius: 16)
+        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
+        .cardZoomSource(zoom, radius: Theme.Radius.card)
         .onAppear {
             guard runner == nil else { return }
             let runner = CodeRunner(block: block, editor: editor)
@@ -88,7 +88,7 @@ private struct RunButton: View {
         Button { runner.run() } label: {
             HStack(spacing: 5) {
                 if runner.isRunning { ProgressView().controlSize(.mini).tint(Theme.onAccent) } else { GlyphIcon(.play, size: 13, weight: GlyphStroke.control) }
-                Text("Run").font(.system(size: 13, weight: .semibold))
+                Text("Run").font(.system(size: Theme.Size.label, weight: .semibold))
             }
             .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, 12)
@@ -183,7 +183,7 @@ struct CodeAnswers: View {
             }
             .padding(isPlain ? 0 : 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isPlain ? .clear : Theme.card, in: .rect(cornerRadius: 13, style: .continuous))
+            .background(isPlain ? .clear : Theme.card, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
             .padding(isPlain ? 0 : 3)
             .opacity(runner.isRunning ? 0.75 : 1)
         }
@@ -463,7 +463,7 @@ struct ResultView: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.overdue.opacity(0.09), in: .rect(cornerRadius: 12, style: .continuous))
+        .background(Theme.overdue.opacity(0.09), in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
     }
 }
 

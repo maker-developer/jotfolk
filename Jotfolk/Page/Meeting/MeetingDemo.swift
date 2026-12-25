@@ -40,7 +40,7 @@ enum MeetingDemo {
             repository.setMeeting(block, Meeting(began: .now, seconds: 97, lines: lines, wave: wave, language: "es_ES", ownTitle: page.title))
             repository.setRecording(block, data: sound, filename: "Reunión.wav")
             if shows != "notes", let minutes = MeetingMinutes.read(answer) {
-                repository.write(minutes, under: block, words: .init(summary: "Resumen", jobs: "Tareas", decisions: "Decisiones", questions: "Por aclarar", notes: "Mis notas") { $0.date().formatted(.dateTime.day().month(.abbreviated)) })
+                repository.write(minutes, under: block, words: .init(summary: "Resumen", jobs: "Tareas", decisions: "Decisiones", questions: "Por aclarar", notes: "Mis notas") { $0.date().formatted(.written.day().month(.abbreviated)) })
             }
         }
         if shows == "away" { app.go(to: .home) } else { app.open(page) }

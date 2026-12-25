@@ -123,7 +123,7 @@ final class PaperLayoutManager: NSLayoutManager {
             let accent = galley.ink.color(Theme.accent).withAlphaComponent(range == current ? 0.42 : 0.16)
             enumerateEnclosingRects(forGlyphRange: glyphRange(forCharacterRange: range, actualCharacterRange: nil), withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: container) { rect, _ in
                 context.setFillColor(accent.cgColor)
-                context.addPath(UIBezierPath(roundedRect: rect.offsetBy(dx: origin.x, dy: origin.y).insetBy(dx: -1, dy: 0), cornerRadius: 3).cgPath)
+                context.addPath(UIBezierPath(roundedRect: rect.offsetBy(dx: origin.x, dy: origin.y).insetBy(dx: -1, dy: 0), cornerRadius: Theme.Radius.mark).cgPath)
                 context.fillPath()
             }
         }

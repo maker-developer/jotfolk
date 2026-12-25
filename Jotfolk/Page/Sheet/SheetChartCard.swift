@@ -37,7 +37,7 @@ struct SheetChartCard: View {
         VStack(alignment: .leading, spacing: 8) {
             if !title.isEmpty {
                 Text(verbatim: title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: Theme.Size.label, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .lineLimit(1)
             }
@@ -53,10 +53,10 @@ struct SheetChartCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Theme.card, in: .rect(cornerRadius: 16))
-        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.line, lineWidth: 1) }
-        .shadow(color: .black.opacity(0.07), radius: 10, y: 4)
-        .onAppear { withAnimation(.spring(duration: 0.9, bounce: 0.18)) { isGrown = true } }
+        .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card))
+        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card).strokeBorder(Theme.line, lineWidth: 1) }
+        .jfShadow(.resting)
+        .onAppear { withAnimation(Theme.Motion.lively) { isGrown = true } }
         .accessibilityElement(children: .combine)
     }
 
@@ -99,7 +99,7 @@ struct SheetChartCard: View {
                 AxisMarks(values: stride(from: 0, to: data.labels.count, by: step).map { String($0) }) { mark in
                     AxisValueLabel {
                         if let place = mark.as(String.self).flatMap({ Int($0) }), data.labels.indices.contains(place), place % step == 0 {
-                            Text(verbatim: data.labels[place]).font(.system(size: 10)).foregroundStyle(Theme.graphite).lineLimit(1).frame(width: room)
+                            Text(verbatim: data.labels[place]).font(.system(size: Theme.Size.micro)).foregroundStyle(Theme.graphite).lineLimit(1).frame(width: room)
                         }
                     }
                 }
@@ -109,7 +109,7 @@ struct SheetChartCard: View {
                     AxisGridLine().foregroundStyle(Theme.line)
                     AxisValueLabel {
                         if let value = mark.as(Double.self) {
-                            Text(value, format: .number.notation(.compactName)).font(.system(size: 10)).foregroundStyle(Theme.graphite)
+                            Text(value, format: .number.notation(.compactName)).font(.system(size: Theme.Size.micro)).foregroundStyle(Theme.graphite)
                         }
                     }
                 }
@@ -138,7 +138,7 @@ struct SheetChartCard: View {
                         Spacer(minLength: 2)
                         Text(value / max(total, .leastNonzeroMagnitude), format: .percent.precision(.fractionLength(0))).foregroundStyle(Theme.graphite)
                     }
-                    .font(.system(size: 11))
+                    .font(.system(size: Theme.Size.note))
                     .foregroundStyle(Theme.ink)
                 }
             }
@@ -152,7 +152,7 @@ struct SheetChartCard: View {
             ForEach(names.indices.prefix(4), id: \.self) { index in
                 HStack(spacing: 5) {
                     Circle().fill(paint(index)).frame(width: 7, height: 7)
-                    Text(verbatim: names[index]).font(.system(size: 10.5)).foregroundStyle(Theme.graphite).lineLimit(1)
+                    Text(verbatim: names[index]).font(.system(size: Theme.Size.micro)).foregroundStyle(Theme.graphite).lineLimit(1)
                 }
             }
         }
@@ -231,7 +231,7 @@ struct SheetChartEditor: View {
         .font(.jfBody)
         .padding(.horizontal, Theme.Space.m)
         .frame(height: 48)
-        .background(Theme.paper, in: .rect(cornerRadius: 12))
+        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
     }
 
     private func kind(_ kind: SheetChart.Kind, _ glyph: Glyph, _ name: LocalizedStringKey, _ chart: SheetChart) -> some View {
@@ -245,7 +245,7 @@ struct SheetChartEditor: View {
             }
             .foregroundStyle(isOn ? Theme.accent : Theme.ink2)
             .frame(maxWidth: .infinity, minHeight: 62)
-            .background(isOn ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: 14))
+            .background(isOn ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: Theme.Radius.card))
         }
         .buttonStyle(.pressable)
         .accessibilityAddTraits(isOn ? .isSelected : [])

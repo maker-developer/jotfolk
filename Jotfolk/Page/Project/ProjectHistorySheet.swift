@@ -190,7 +190,7 @@ struct ProjectPointView: View {
                 if let point {
                     VStack(alignment: .leading, spacing: Theme.Space.xs) {
                         Label {
-                            Text(point.date, format: .dateTime.weekday(.wide).day().month().hour().minute())
+                            Text(point.date, format: .written.weekday(.wide).day().month().hour().minute())
                         } icon: {
                             ChatSymbol(point.origin.symbol, size: 16)
                         }

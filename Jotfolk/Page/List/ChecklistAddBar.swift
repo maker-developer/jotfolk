@@ -74,16 +74,16 @@ struct ChecklistAddBar: View {
                     .accessibilityLabel(Text("Hide Keyboard"))
                 }
             }
-            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 25))
+            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel))
         }
         .frame(maxWidth: Theme.readingWidth)
         .padding(.horizontal, Theme.Space.m)
         .padding(.bottom, Theme.Space.s)
         .animation(Theme.Motion.quick, value: isEmpty)
-        .animation(Theme.Motion.pop, value: finalDay)
-        .animation(Theme.Motion.pop, value: finalTime)
-        .animation(Theme.Motion.pop, value: finalPriority)
-        .animation(Theme.Motion.pop, value: section?.uuid)
+        .animation(Theme.Motion.lively, value: finalDay)
+        .animation(Theme.Motion.lively, value: finalTime)
+        .animation(Theme.Motion.lively, value: finalPriority)
+        .animation(Theme.Motion.lively, value: section?.uuid)
         .modifier(HoldsFoot(height: 60))
         .jfFeedback(.jfSelect, trigger: added)
         .onChange(of: text) { typed() }

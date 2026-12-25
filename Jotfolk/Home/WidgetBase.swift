@@ -214,7 +214,7 @@ struct WidgetPaper: View {
                 // Dark enough for cream words on any picture.
                 .overlay(LinearGradient(colors: [.black.opacity(0.34), .black.opacity(0.24), .black.opacity(0.58)], startPoint: .top, endPoint: .bottom))
                 .clipShape(shape)
-                .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+                .jfShadow(.resting)
         } else if let paint {
             Canvas { context, size in
                 let body = shape.path(in: CGRect(origin: .zero, size: size))

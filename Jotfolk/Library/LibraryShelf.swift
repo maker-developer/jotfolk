@@ -102,7 +102,7 @@ private struct FolderPress: ButtonStyle {
         configuration.label
             .environment(\.pressedOpen, configuration.isPressed ? 0.35 : 0)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .animation(.spring(duration: 0.28, bounce: 0.3), value: configuration.isPressed)
+            .animation(Theme.Motion.lively, value: configuration.isPressed)
     }
 }
 
@@ -128,7 +128,7 @@ struct FolderCard: View {
         } label: {
             layout {
                 FolderStands(folder: folder, inside: fact.inside, width: width)
-                    .pageZoomSource("shelf-\(folder.uuid)", radius: 24)
+                    .pageZoomSource("shelf-\(folder.uuid)", radius: Theme.Radius.panel)
                     .overlay(alignment: .topTrailing) {
                         if let isChosen { ChoiceMark(isOn: isChosen).offset(x: 3, y: width * 0.06).transition(.scale.combined(with: .opacity)) }
                     }
@@ -174,8 +174,8 @@ private struct FolderStands: View {
         let drop = appModel.carry.drop
         let takes = drop == .into(folder.uuid)
         FolderStanding(folder: folder, width: width, open: takes ? 1 : max(pressed, isPointed ? 0.35 : 0), showsRibbon: true, inside: inside)
-            .animation(.spring(duration: 0.42, bounce: 0.36), value: takes)
-            .animation(.spring(duration: 0.3, bounce: 0.3), value: isPointed)
+            .animation(Theme.Motion.lively, value: takes)
+            .animation(Theme.Motion.lively, value: isPointed)
             .overlay {
                 // Where it would go, beside this one.
                 if drop == .before(folder.uuid) || drop == .after(folder.uuid) {
@@ -292,7 +292,7 @@ struct SavedFolderCard: View {
             layout {
                 FolderPicture(paint: Gouache(named: mark.paint) ?? .sky, sign: mark.sign ?? saved.query.filters.first?.glyph.rawValue ?? Glyph.searchSoft.rawValue, pattern: mark.pattern,
                               papers: FolderPapers.shared.papers(Array(pages.prefix(3))), fillsItself: true, width: width)
-                    .pageZoomSource("smart-\(saved.id)", radius: 24)
+                    .pageZoomSource("smart-\(saved.id)", radius: Theme.Radius.panel)
                     .task(id: pages.prefix(3).map(\.updatedAt)) { if await FolderPapers.shared.readPictures(Array(pages.prefix(3))) { pictures += 1 } }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: saved.name).font(isSmall ? .footnote.weight(.semibold) : .callout.weight(.semibold)).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
@@ -307,7 +307,7 @@ struct SavedFolderCard: View {
         .opacity(desk.isChoosing ? 0.35 : 1)
         .disabled(desk.isChoosing)
         .modifier(BusyOnShelf(id: saved.id, desk: desk))
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: 24, style: .continuous))
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
         .contextMenu { SavedFolderMenu(saved: saved, desk: desk) }
         .accessibilityLabel(Text("\(saved.name), folder"))
         .accessibilityValue(Text("\(pages.count) pages"))
@@ -480,10 +480,10 @@ struct PageSheetCard: View {
             if desk.chosen != nil { withAnimation(Theme.Motion.quick) { desk.toggle(page) } } else { appModel.open(page, from: "sheet-\(page.uuid)") }
         } label: {
             VStack(alignment: .leading, spacing: 9) {
-                PageMiniature(page: page, size: CGSize(width: width, height: width * 1.2), radius: 18, scale: min(0.66, width / 300))
-                    .shadow(color: .black.opacity(0.07), radius: 8, y: 3)
+                PageMiniature(page: page, size: CGSize(width: width, height: width * 1.2), radius: Theme.Radius.card, scale: min(0.66, width / 300))
+                    .jfShadow(.resting)
                     .overlay(alignment: .topTrailing) { if let isChosen { ChoiceMark(isOn: isChosen).padding(9) } }
-                    .pageZoomSource("sheet-\(page.uuid)", radius: 18)
+                    .pageZoomSource("sheet-\(page.uuid)", radius: Theme.Radius.card)
                 HStack(spacing: 9) {
                     PageGlyph(page: page, size: 28)
                     VStack(alignment: .leading, spacing: 0) {
@@ -497,7 +497,7 @@ struct PageSheetCard: View {
         }
         .buttonStyle(.pressableCard)
         .modifier(Lifted(page: page))
-        .modifier(RowDrop(page: page, radius: 22))
+        .modifier(RowDrop(page: page, radius: Theme.Radius.panel))
         .onShelf(page, in: desk)
         .agentPlace(.folder(page.uuid))
         .accessibilityAddTraits(isChosen == true ? .isSelected : [])

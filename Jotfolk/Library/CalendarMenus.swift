@@ -145,7 +145,7 @@ struct TaskMenuPanel: View {
                 .foregroundStyle(isOn ? Theme.onAccent : Theme.ink)
                 .padding(.horizontal, 4)
                 .frame(maxWidth: .infinity, minHeight: 38)
-                .background(isOn ? Theme.accent : Theme.ink.opacity(0.06), in: .rect(cornerRadius: 13, style: .continuous))
+                .background(isOn ? Theme.accent : Theme.ink.opacity(0.06), in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -245,7 +245,7 @@ struct ModeChips: View {
                         .foregroundStyle(isOn ? Theme.ink : Theme.graphite)
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, minHeight: 36)
-                        .background { if isOn { Capsule().fill(Color.dynamic(light: 0xFFFFFF, dark: 0x45474D)).shadow(color: .black.opacity(0.1), radius: 4, y: 1).matchedGeometryEffect(id: "mode", in: chosen) } }
+                        .background { if isOn { Capsule().fill(Theme.chosen).jfShadow(.resting).matchedGeometryEffect(id: "mode", in: chosen) } }
                         .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)

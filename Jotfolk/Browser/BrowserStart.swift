@@ -28,7 +28,7 @@ struct BrowserStart: View {
             VStack(alignment: .leading, spacing: Theme.Space.xl) {
                 HStack(spacing: Theme.Space.m) {
                     AgentCursor(Crew.shared.front.look, size: 40)
-                    Text("Where to?").font(.system(size: 30, weight: .bold)).foregroundStyle(Theme.ink)
+                    Text("Where to?").font(.system(size: Theme.Size.figure, weight: .bold)).foregroundStyle(Theme.ink)
                 }
                 .jfArrival(0)
                 if !places.isEmpty {
@@ -142,12 +142,12 @@ struct BrowserSuggestions: View {
                     row { SiteIcon(site: place.site, size: 28) } _: { Text(verbatim: place.name) } action: { onGo(place.url.absoluteString) }
                 }
                 if BrowserAddress.url(typed) == nil {
-                    row { Image(systemName: "magnifyingglass").font(.system(size: 16)).foregroundStyle(Theme.graphite) } _: { Text("Search “\(typed)”") } action: { onGo(typed) }
+                    row { Image(systemName: "magnifyingglass").font(.system(size: Theme.Size.control)).foregroundStyle(Theme.graphite) } _: { Text("Search “\(typed)”") } action: { onGo(typed) }
                 }
                 row { AgentCursor(Crew.shared.front.look, size: 24, hasShadow: false) } _: { Text(verbatim: "\(Crew.shared.front.name), \(typed)") } action: { onAsk(typed) }
             }
             .padding(.vertical, 6)
-            .glassEffect(.regular.tint(Theme.card.opacity(0.55)), in: .rect(cornerRadius: 26, style: .continuous))
+            .glassEffect(.regular.tint(Theme.card.opacity(0.55)), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
             .animation(Theme.Motion.quick, value: typed)
         }
     }
@@ -218,15 +218,15 @@ struct BrowserTabsView: View {
                         if let picture = tab.picture { Image(uiImage: picture).resizable().scaledToFill() } else { SiteIcon(site: tab.site, size: 52).frame(maxHeight: .infinity) }
                     }
                     .background(Theme.paper)
-                    .clipShape(.rect(cornerRadius: 22, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(worker?.look.color.body ?? (isFront ? Theme.accent : Theme.line), lineWidth: worker != nil || isFront ? 2 : 0.75) }
-                    .shadow(color: .black.opacity(0.07), radius: 12, y: 5)
+                    .clipShape(.rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous).strokeBorder(worker?.look.color.body ?? (isFront ? Theme.accent : Theme.line), lineWidth: worker != nil || isFront ? 2 : 0.75) }
+                    .jfShadow(.resting)
             }
             .buttonStyle(.pressable)
             .overlay(alignment: .topTrailing) {
                 if tab.worker == nil {
                     Button { withAnimation(Theme.Motion.standard) { browser.close(tab) } } label: {
-                        Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.ink).frame(width: 28, height: 28).glassEffect(.regular, in: .circle).padding(7).contentShape(.rect)
+                        Image(systemName: "xmark").font(.system(size: Theme.Size.note, weight: .bold)).foregroundStyle(Theme.ink).frame(width: 28, height: 28).glassEffect(.regular, in: .circle).padding(7).contentShape(.rect)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Close"))

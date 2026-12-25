@@ -98,7 +98,7 @@ private struct VersionRow: View {
     var body: some View {
         HStack(spacing: Theme.Space.m) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(version.date, format: .dateTime.weekday(.wide).day().month(.wide).hour().minute())
+                Text(version.date, format: .written.weekday(.wide).day().month(.wide).hour().minute())
                     .font(.jfBody)
                     .foregroundStyle(Theme.ink)
                 Group {
@@ -153,7 +153,7 @@ private struct VersionPreview: View {
             .frame(maxWidth: .infinity)
         }
         .background(Theme.page)
-        .navigationTitle(Text(version.date, format: .dateTime.day().month(.abbreviated).hour().minute()))
+        .navigationTitle(Text(version.date, format: .written.day().month(.abbreviated).hour().minute()))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

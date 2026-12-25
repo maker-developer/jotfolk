@@ -149,7 +149,7 @@ struct SheetStartersCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text("Tap a cell and write, or start from here")
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: Theme.Size.label, weight: .medium))
                 .foregroundStyle(Theme.graphite)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 56), spacing: Theme.Space.s)], spacing: Theme.Space.s) {
                 ForEach(Array(SheetStarter.allCases.enumerated()), id: \.element) { index, starter in
@@ -181,7 +181,7 @@ struct StarterTile: View {
                 .frame(width: 52, height: 48)
                 .background { InkBlob(variant: variant).fill(paint.opacity(0.26)) }
             Text(name)
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: Theme.Size.note, weight: .medium))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.9)
@@ -195,9 +195,9 @@ extension View {
     /// The card the examples come on, over the lower half of an empty sheet or database.
     func startersCard() -> some View {
         padding(Theme.Space.l)
-            .background(Theme.card, in: .rect(cornerRadius: 22))
-            .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(Theme.line, lineWidth: 1) }
-            .shadow(color: .black.opacity(0.06), radius: 14, y: 5)
+            .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.panel))
+            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.panel).strokeBorder(Theme.line, lineWidth: 1) }
+            .jfShadow(.resting)
             .frame(maxWidth: 520)
             .padding(Theme.Space.m)
     }

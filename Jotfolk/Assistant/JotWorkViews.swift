@@ -181,7 +181,7 @@ struct ReviewPanel: View {
                 }
             }
             .padding(Theme.Space.m)
-            .background(Theme.paper.opacity(isOn ? 1 : 0.4), in: .rect(cornerRadius: 16, style: .continuous))
+            .background(Theme.paper.opacity(isOn ? 1 : 0.4), in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)

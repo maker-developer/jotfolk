@@ -68,12 +68,12 @@ struct ComposerAddSheet: View {
             VStack(spacing: Theme.Space.s) {
                 GlyphIcon(glyph, size: 26)
                 Text(title)
-                    .font(.system(size: 17))
+                    .font(.system(size: Theme.Size.title))
             }
             .foregroundStyle(Theme.ink)
             .frame(width: Self.tile, height: Self.tile)
-            .background(Theme.ink.opacity(0.05), in: .rect(cornerRadius: 30, style: .continuous))
-            .contentShape(.rect(cornerRadius: 30))
+            .background(Theme.ink.opacity(0.05), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+            .contentShape(.rect(cornerRadius: Theme.Radius.panel))
         }
         .buttonStyle(.pressable)
     }
@@ -86,7 +86,7 @@ struct ComposerAddSheet: View {
                     .frame(width: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     title
-                        .font(.system(size: 17))
+                        .font(.system(size: Theme.Size.title))
                         .foregroundStyle(Theme.ink)
                         .lineLimit(1)
                     Text(detail)
@@ -165,9 +165,9 @@ private struct RecentPhotoTile: View {
                 }
             }
             .frame(width: size, height: size)
-            .clipShape(.rect(cornerRadius: 30, style: .continuous))
+            .clipShape(.rect(cornerRadius: Theme.Radius.panel, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)
                     .strokeBorder(Theme.ink.opacity(0.06), lineWidth: 0.75)
             }
         }

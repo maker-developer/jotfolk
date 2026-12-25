@@ -1,4 +1,5 @@
 #if os(iOS)
+import JotfolkDesign
 import JotfolkCore
 import Observation
 import SwiftUI
@@ -51,7 +52,7 @@ final class WebImmersion {
                 guard (try? await Task.sleep(for: .milliseconds(wait))) != nil, let self else { return }
                 await self.place()
                 self.look(after: .zero)
-                withAnimation(.easeOut(duration: 0.25)) { self.isSettled = true }
+                withAnimation(Theme.Motion.quick) { self.isSettled = true }
             }
         }
     }
@@ -95,7 +96,7 @@ final class WebImmersion {
             let light = 0.299 * red + 0.587 * green + 0.114 * blue
             // With room between both, or a middling color would make the clock blink.
             let dark = self.isDark ? light < 0.62 : light < 0.5
-            if dark != self.isDark { withAnimation(.easeInOut(duration: 0.2)) { self.isDark = dark } }
+            if dark != self.isDark { withAnimation(Theme.Motion.quick) { self.isDark = dark } }
         }
     }
 

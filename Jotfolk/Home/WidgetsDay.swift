@@ -163,9 +163,9 @@ struct WidgetTaskRow: View {
         HStack(alignment: .center, spacing: 9) {
             Button { actions.toggle(task.block) } label: {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous)
                         .strokeBorder(isDone ? ink.accent : ink.soft, lineWidth: 1.7)
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous)
                         .fill(ink.accent)
                         .scaleEffect(isDone ? 1 : 0.3)
                         .opacity(isDone ? 1 : 0)
@@ -196,7 +196,7 @@ struct WidgetTaskRow: View {
                     }
                     Text(task.page.displayTitle)
                     if task.block.priority == .high, !isDone {
-                        Image(systemName: "flag.fill").font(.system(size: 9, weight: .semibold))
+                        Image(systemName: "flag.fill").font(.system(size: Theme.Size.micro, weight: .semibold))
                             .foregroundStyle(ink.isPaper ? Theme.overdue : ink.soft)
                             .accessibilityLabel(Text(TaskPriority.high.title))
                     }
@@ -379,11 +379,11 @@ struct CalendarWidget: View {
         .onTapGesture { actions.calendar() }
     }
 
-    private var month: Text { Text(verbatim: (away == 0 ? first.date().formatted(.dateTime.month(.wide)) : first.date().formatted(.dateTime.month(.wide).year())).localizedCapitalized) }
+    private var month: Text { Text(verbatim: (away == 0 ? first.date().formatted(.written.month(.wide)) : first.date().formatted(.written.month(.wide).year())).localizedCapitalized) }
 
     private func day(big: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: -4) {
-            Text(verbatim: looked.date().formatted(.dateTime.weekday(.wide)).localizedCapitalized)
+            Text(verbatim: looked.date().formatted(.written.weekday(.wide)).localizedCapitalized)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(ink.accent)
                 .lineLimit(1)
@@ -502,7 +502,7 @@ struct MonthGrid: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(.rect)
                 .onTapGesture { pick(day) }
-                .accessibilityLabel(Text(day.date(), format: .dateTime.day().month(.wide)))
+                .accessibilityLabel(Text(day.date(), format: .written.day().month(.wide)))
                 .accessibilityValue(Text("\(perDay[day] ?? 0) tasks"))
                 .accessibilityAddTraits(day == chosen ? [.isButton, .isSelected] : .isButton)
         } else {
@@ -538,7 +538,7 @@ struct ProgressWidget: View {
     @ViewBuilder
     private func note(lines: Int) -> some View {
         if let picked {
-            let day = Text(activity.date(of: picked), format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+            let day = Text(activity.date(of: picked), format: .written.weekday(.abbreviated).day().month(.abbreviated))
             VStack(alignment: .leading, spacing: 0) {
                 Text("changes, \(day)")
                 if lines > 1, !pages.isEmpty { Text(verbatim: pages.prefix(lines - 1).joined(separator: ", ")).foregroundStyle(ink.ink) }
@@ -651,13 +651,13 @@ struct CountdownWidget: View {
                 Spacer(minLength: 0)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(abs(left), format: .number)
-                        .font(.system(size: 62, weight: .semibold, design: .rounded))
+                        .font(.system(size: Theme.Size.hero, weight: .semibold, design: .rounded))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                     if space.size != .small { label(left).font(.title3.weight(.medium)) }
                 }
                 if space.size == .small { label(left).font(.subheadline.weight(.medium)) }
-                Text(day.date(), format: .dateTime.day().month(.wide)).font(.footnote).foregroundStyle(ink.soft)
+                Text(day.date(), format: .written.day().month(.wide)).font(.footnote).foregroundStyle(ink.soft)
             }
             .contentShape(.rect)
             .onTapGesture { actions.configure(widget) }
@@ -699,7 +699,7 @@ struct HabitWidget: View {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: -2) {
                         Text(streak, format: .number)
-                            .font(.system(size: 46, weight: .semibold, design: .rounded))
+                            .font(.system(size: Theme.Size.figure, weight: .semibold, design: .rounded))
                             .contentTransition(.numericText(value: Double(streak)))
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
@@ -768,7 +768,7 @@ struct HabitWidget: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .contentShape(.rect)
                             .onTapGesture { if day <= data.today { toggle(day) } }
-                            .accessibilityLabel(Text(day.date(), format: .dateTime.day().month(.wide)))
+                            .accessibilityLabel(Text(day.date(), format: .written.day().month(.wide)))
                             .accessibilityAddTraits(days.contains(day) ? [.isButton, .isSelected] : .isButton)
                     }
                 }

@@ -239,8 +239,8 @@ struct ExportSheet: View {
             }
             .multilineTextAlignment(.leading)
             .padding(14)
-            .background(Theme.paper, in: .rect(cornerRadius: 20, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.accent, lineWidth: isOn ? 1.6 : 0) }
+            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous).strokeBorder(Theme.accent, lineWidth: isOn ? 1.6 : 0) }
             .contentShape(.rect)
         }
         .buttonStyle(.pressableCard)

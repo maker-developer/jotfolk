@@ -17,7 +17,7 @@ final class UndoOffer {
 
     func offer(_ words: LocalizedStringResource, button: LocalizedStringResource = "Undo", undo: @escaping () -> Void) {
         fading?.cancel()
-        withAnimation(Theme.Motion.pop) { current = Offer(words: words, button: button, undo: undo) }
+        withAnimation(Theme.Motion.lively) { current = Offer(words: words, button: button, undo: undo) }
         AccessibilityNotification.Announcement(String(localized: words)).post()
         // Whoever listens instead of looking needs longer to get to it.
         let seconds = UIAccessibility.isVoiceOverRunning ? 14 : 6

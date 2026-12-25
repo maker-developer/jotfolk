@@ -236,7 +236,7 @@ struct MeetingDot: View {
             .frame(width: size, height: size)
             .phaseAnimator(reduceMotion || isStill ? [1.0] : [1.0, 0.35]) { dot, opacity in
                 dot.opacity(opacity)
-            } animation: { _ in .easeInOut(duration: 0.8) }
+            } animation: { _ in Theme.Motion.gentle }
             .id(isStill)
             .accessibilityHidden(true)
     }
@@ -259,7 +259,7 @@ private struct MeetingLanguageMenu: View {
         } label: {
             HStack(spacing: 4) {
                 Text(verbatim: Self.name(chosen, isWhole: false))
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold))
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: Theme.Size.micro, weight: .semibold))
             }
             .contentShape(.rect)
         }

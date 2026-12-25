@@ -735,7 +735,7 @@ struct AssistantPanel: View {
             }
         }
         .buttonStyle(.pressable)
-        .animation(Theme.Motion.pop, value: contextPage?.uuid)
+        .animation(Theme.Motion.lively, value: contextPage?.uuid)
         .animation(Theme.Motion.quick, value: usesPage)
         .animation(Theme.Motion.standard, value: dictation.isRecordingKind)
     }
@@ -919,7 +919,7 @@ struct AssistantPanel: View {
             // to send, listening or answering, the full accent with white on it.
             .background(primaryFill, in: .circle)
             .contentShape(.circle)
-            .animation(Theme.Motion.pop, value: primary)
+            .animation(Theme.Motion.lively, value: primary)
             .animation(Theme.Motion.quick, value: canSend)
         }
         .disabled((primary == .send && !canSend) || primary == .transcribing)
@@ -943,7 +943,7 @@ struct AssistantPanel: View {
     private var primaryIcon: some View {
         switch primary {
         case .stop:
-            RoundedRectangle(cornerRadius: 3, style: .continuous)
+            RoundedRectangle(cornerRadius: Theme.Radius.mark, style: .continuous)
                 .fill(Theme.onAccent)
                 .frame(width: 12, height: 12)
         case .send, .finish:
@@ -1392,7 +1392,7 @@ private struct MessageView: View, Equatable {
         HStack(spacing: Theme.Space.m) {
             if message.wasStopped {
                 HStack(spacing: Theme.Space.xs + 2) {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.Radius.mark, style: .continuous)
                         .fill(Theme.graphite)
                         .frame(width: 9, height: 9)
                     Text("Stopped")
@@ -1916,7 +1916,7 @@ private struct AnswerTable: View {
 private struct TableActionLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: Theme.Space.xs) {
-            configuration.icon.font(.system(size: 12, weight: .medium))
+            configuration.icon.font(.system(size: Theme.Size.note, weight: .medium))
             configuration.title.font(.jfLabel)
         }
         .foregroundStyle(Theme.graphite)
@@ -2359,7 +2359,7 @@ private struct SourceLinks: View {
                         }
                         .frame(minHeight: 34)
                         .contentShape(.rect)
-                        .chatHover(RoundedRectangle(cornerRadius: 8, style: .continuous), onTop: true)
+                        .chatHover(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous), onTop: true)
                     }
                     .buttonStyle(.pressableRow)
                     .chatArrival(index, isOn: animatesIn)

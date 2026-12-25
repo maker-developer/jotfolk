@@ -18,7 +18,7 @@ struct TaskSettings: View {
                     HStack(spacing: Theme.Space.m) {
                         // The sky at that hour.
                         Image(systemName: DaySky.symbol(at: time.hour))
-                            .font(.system(size: 17))
+                            .font(.system(size: Theme.Size.title))
                             .foregroundStyle(Theme.graphite)
                             .contentTransition(.symbolEffect(.replace))
                             .animation(Theme.Motion.standard, value: time.hour)

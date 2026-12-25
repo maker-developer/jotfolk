@@ -162,7 +162,7 @@ private struct ArrivingFolder<Content: View>: View {
         content(open)
             .onAppear {
                 guard open == 0 else { return }
-                if reduceMotion { open = 0.55 } else { withAnimation(.spring(duration: 0.6, bounce: 0.4).delay(0.14)) { open = 0.55 } }
+                if reduceMotion { open = 0.55 } else { withAnimation(Theme.Motion.lively.delay(0.14)) { open = 0.55 } }
             }
     }
 }

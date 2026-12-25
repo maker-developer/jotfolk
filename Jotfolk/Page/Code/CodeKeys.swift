@@ -32,7 +32,7 @@ struct CodeKeys: View {
                     ForEach(Self.signs(model.language), id: \.self) { sign in
                         Button { model.type(sign) } label: {
                             Text(verbatim: sign)
-                                .font(.system(size: 20, weight: .medium, design: .monospaced))
+                                .font(.system(size: Theme.Size.title, weight: .medium, design: .monospaced))
                                 .foregroundStyle(Theme.ink)
                                 .frame(width: 34, height: 48)
                                 .contentShape(.rect)
@@ -141,13 +141,13 @@ struct CodeSuggestionList: View {
                         Button { model.accept(item) } label: {
                             HStack(spacing: 10) {
                                 GlyphIcon(item.kind.glyph, size: 16, weight: GlyphStroke.control).foregroundStyle(item.kind.color).frame(width: 20)
-                                Text(verbatim: item.label).font(.system(size: 14, weight: .medium, design: .monospaced)).foregroundStyle(Theme.ink).lineLimit(1)
+                                Text(verbatim: item.label).font(.system(size: Theme.Size.label, weight: .medium, design: .monospaced)).foregroundStyle(Theme.ink).lineLimit(1)
                                 Spacer(minLength: 10)
                                 if let detail = item.detail { Text(verbatim: detail).font(.caption).foregroundStyle(Theme.graphite).lineLimit(1) }
                             }
                             .padding(.horizontal, 12)
                             .frame(height: 36)
-                            .background { if index == model.chosen { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.accent.opacity(0.14)) } }
+                            .background { if index == model.chosen { RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).fill(Theme.accent.opacity(0.14)) } }
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
@@ -160,7 +160,7 @@ struct CodeSuggestionList: View {
             .onChange(of: model.chosen) { proxy.scrollTo(model.chosen) }
         }
         .frame(width: 330, height: min(CGFloat(found.items.count) * 36 + 12, 228))
-        .glassEffect(.regular, in: .rect(cornerRadius: 18, style: .continuous))
+        .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
     }
 }
 
@@ -247,7 +247,7 @@ struct CodeFiles: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .frame(minHeight: 40)
-                .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: 12, style: .continuous))
+                .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -299,7 +299,7 @@ struct CodeGuide: View {
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(14)
-                            .jfCard(radius: 18)
+                            .jfCard(radius: Theme.Radius.card)
                             .contentShape(.rect)
                         }
                         .buttonStyle(.pressableCard)

@@ -143,9 +143,9 @@ private struct WeekDayButton: View {
         let tasks = index.tasks(day), paints = (tasks.filter { !$0.isDone } + echoes).prefix(4)
         Button { if !appModel.handsFull { desk.go(to: day) } } label: {
             VStack(spacing: 3) {
-                Text(verbatim: day.date().formatted(.dateTime.weekday(.narrow))).font(.caption.weight(.semibold)).foregroundStyle(Theme.graphite)
+                Text(verbatim: day.date().formatted(.written.weekday(.narrow))).font(.caption.weight(.semibold)).foregroundStyle(Theme.graphite)
                 Text(verbatim: "\(day.day)")
-                    .font(.system(size: 18, weight: isToday || isChosen ? .bold : .medium, design: .rounded)).monospacedDigit()
+                    .font(.system(size: Theme.Size.title, weight: isToday || isChosen ? .bold : .medium, design: .rounded)).monospacedDigit()
                     .foregroundStyle(isChosen ? PageFormat.cream : isToday ? .today : day < index.today ? Theme.graphite : Theme.ink)
                     .frame(width: 38, height: 36)
                     .background { if isChosen { InkBlob(variant: 1).fill(isToday ? Gouache.brick.paint : day.monthPaint.paint).transition(.scale(scale: 0.5).combined(with: .opacity)) } }
@@ -156,13 +156,13 @@ private struct WeekDayButton: View {
             }
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity)
-            .background { if isTarget { RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Theme.accentWash).stroke(Theme.accent, lineWidth: 2) } }
+            .background { if isTarget { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(Theme.accentWash).stroke(Theme.accent, lineWidth: 2) } }
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
         .onDays(.day(day), in: desk, key: "strip-\(day.string)")
         .agentPlace(.day(day))
-        .accessibilityLabel(Text(day.date(), format: .dateTime.weekday(.wide).day().month(.wide)))
+        .accessibilityLabel(Text(day.date(), format: .written.weekday(.wide).day().month(.wide)))
         .accessibilityValue(Text("\(tasks.count) tasks"))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
@@ -198,7 +198,7 @@ private struct Untimed: View {
                 }
                 ForEach(events) { event in
                     HStack(spacing: 9) { Circle().strokeBorder(event.color, lineWidth: 2.5).frame(width: 12, height: 12); Text(verbatim: event.title).font(.subheadline.weight(.medium)).foregroundStyle(Theme.ink).lineLimit(1); Spacer(minLength: 0) }
-                        .padding(.horizontal, 12).frame(minHeight: 38).background(event.color.opacity(0.1), in: .rect(cornerRadius: 13, style: .continuous))
+                        .padding(.horizontal, 12).frame(minHeight: 38).background(event.color.opacity(0.1), in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
                 }
                 // The hours stay in sight; the rest waits folded.
                 let folds = tasks.count > 4
@@ -210,7 +210,7 @@ private struct Untimed: View {
                     }
                     .padding(.horizontal, 12)
                     .frame(minHeight: 38)
-                    .background(task.paint.paint.opacity(task.isDone || task.isEcho ? 0.06 : 0.13), in: .rect(cornerRadius: 13, style: .continuous))
+                    .background(task.paint.paint.opacity(task.isDone || task.isEcho ? 0.06 : 0.13), in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
                     .contentShape(.rect)
                     .onTapGesture { if !appModel.handsFull { appModel.open(task) } }
                     .onDays(task, in: desk, key: "untimed-")
@@ -230,7 +230,7 @@ private struct Untimed: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: isWide ? 44 : isCarrying ? 52 : 0, alignment: .topLeading)
-        .background { if isTarget { RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Theme.accentWash).stroke(Theme.accent, lineWidth: 2).padding(-4) } }
+        .background { if isTarget { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(Theme.accentWash).stroke(Theme.accent, lineWidth: 2).padding(-4) } }
         .contentShape(.rect)
         .onDays(.untimed(day), in: desk, key: "untimed-\(day.string)")
         .animation(Theme.Motion.standard, value: isCarrying)
@@ -251,8 +251,8 @@ struct PaintedTick: View {
         } else {
             Button { if !appModel.handsFull { toggle() } } label: {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 5.5, style: .continuous).strokeBorder(color, lineWidth: 1.7)
-                    RoundedRectangle(cornerRadius: 5.5, style: .continuous).fill(color).scaleEffect(task.isDone ? 1 : 0.3).opacity(task.isDone ? 1 : 0)
+                    RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(color, lineWidth: 1.7)
+                    RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(color).scaleEffect(task.isDone ? 1 : 0.3).opacity(task.isDone ? 1 : 0)
                     GlyphIcon(.check, size: 12, weight: 3.6).foregroundStyle(mark).opacity(task.isDone ? 1 : 0)
                 }
                 .frame(width: 18, height: 18)
@@ -276,7 +276,7 @@ private struct HourLines: View {
         VStack(spacing: 0) {
             ForEach(first..<24, id: \.self) { hour in
                 HStack(alignment: .top, spacing: 8) {
-                    Text(verbatim: ReminderTime(hour: hour).date(on: .today()).formatted(.dateTime.hour()))
+                    Text(verbatim: ReminderTime(hour: hour).date(on: .today()).formatted(.written.hour()))
                         .font(.caption2.weight(.medium)).monospacedDigit().foregroundStyle(Theme.graphite).lineLimit(1).minimumScaleFactor(0.6)
                         .frame(width: gutter - 8, alignment: .trailing)
                     Rectangle().fill(Theme.line).frame(height: 0.7).padding(.top, 7.5)
@@ -348,8 +348,8 @@ private struct DayHours: View {
         .padding(.horizontal, 9)
         .padding(.top, 4)
         .frame(width: width - 9, height: height, alignment: .topLeading)
-        .background(paint.opacity(0.14), in: .rect(cornerRadius: 12, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(paint, style: StrokeStyle(lineWidth: 1.8, dash: [5, 4])) }
+        .background(paint.opacity(0.14), in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).strokeBorder(paint, style: StrokeStyle(lineWidth: 1.8, dash: [5, 4])) }
         .offset(x: 3, y: CGFloat(time.minutes - first * 60) / 60 * tall)
         .transition(.opacity)
         .allowsHitTesting(false)
@@ -372,7 +372,7 @@ private struct HourBlock: View {
     @Environment(AppModel.self) private var appModel
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous), length = stretch ?? task.length
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous), length = stretch ?? task.length
         let shown = stretch.map { max(25, CGFloat($0) / 60 * tall - 2) } ?? height
         let ink = task.isEcho || task.isDone ? task.paint.paint : PageFormat.cream
         HStack(alignment: shown < 40 ? .center : .top, spacing: 8) {
@@ -449,7 +449,7 @@ private struct HourEvent: View {
         }
         .padding(5)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(event.color.opacity(0.13), in: .rect(cornerRadius: 12, style: .continuous))
+        .background(event.color.opacity(0.13), in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
         .contentShape(.rect)
         .onTapGesture { if !appModel.handsFull { PhoneEvents.shared.open(event) } }
         .accessibilityElement(children: .combine)

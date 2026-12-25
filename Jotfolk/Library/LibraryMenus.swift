@@ -35,7 +35,7 @@ struct FolderFan: View {
                         .offset(x: isOpen || reduceMotion ? away * 66 : 0, y: isOpen || reduceMotion ? -width * 0.42 + abs(away) * 7 : 0)
                         .scaleEffect(isOpen || reduceMotion ? 1 : 0.5, anchor: .bottom)
                         .opacity(isOpen ? 1 : 0)
-                        .animation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.5, bounce: 0.32).delay(isOpen ? Double(index) * 0.03 : 0), value: isOpen)
+                        .animation(reduceMotion ? Theme.Motion.quick : Theme.Motion.lively.delay(isOpen ? Double(index) * 0.03 : 0), value: isOpen)
                 }
                 if isOpen { FolderStanding(folder: folder, width: width, open: 0.8, part: .front, showsRibbon: true, hasGround: false, inside: inside).allowsHitTesting(false) }
             }
@@ -69,7 +69,7 @@ struct PageLift: View {
     var body: some View {
         let isOpen = floating.isOpen, size = CGSize(width: 214, height: 250)
         ZStack(alignment: .topLeading) {
-            PageMiniature(page: page, size: size, radius: 22, scale: 0.66)
+            PageMiniature(page: page, size: size, radius: Theme.Radius.panel, scale: 0.66)
                 .opacity(isOpen ? 1 : 0)
                 .scaleEffect(isOpen ? 1 : 0.5, anchor: .topLeading)
             HStack(spacing: Theme.Space.m) {
@@ -113,7 +113,7 @@ struct PageMenuPanel: View {
                         .padding(.horizontal, 4)
                 }
                 .scrollIndicators(.hidden)
-                .clipShape(.rect(cornerRadius: 20, style: .continuous))
+                .clipShape(.rect(cornerRadius: Theme.Radius.panel, style: .continuous))
             }
             if isFolder { FloatingMenuRow(title: "Open as Page", glyph: .fileText) { appModel.open(page) } }
             if supportsMultipleWindows { FloatingMenuRow(title: "Open in New Window", glyph: .windowPlus) { openWindow(value: WindowTarget(pageID: page.uuid)) } }
@@ -153,7 +153,7 @@ struct FloatingMenuTile: View {
             .padding(.horizontal, 3)
             .frame(maxWidth: .infinity)
             .frame(height: 62)
-            .background(isOn ? Theme.accent : Theme.ink.opacity(0.06), in: .rect(cornerRadius: 18, style: .continuous))
+            .background(isOn ? Theme.accent : Theme.ink.opacity(0.06), in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)

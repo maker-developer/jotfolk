@@ -488,7 +488,7 @@ struct DebugPicture: View {
             Circle().fill(Color(red: 0.36, green: 0.55, blue: 0.86).opacity(0.45)).frame(width: 260).blur(radius: 46).offset(x: 110, y: -40)
             Circle().fill(Color(red: 0.95, green: 0.75, blue: 0.45).opacity(0.4)).frame(width: 220).blur(radius: 50).offset(x: 40, y: 120)
             Image(systemName: "heart")
-                .font(.system(size: 150, weight: .ultraLight))
+                .font(.system(size: Theme.Size.hero, weight: .ultraLight))
                 .foregroundStyle(Color(red: 0.55, green: 0.18, blue: 0.22).opacity(0.75))
         }
     }

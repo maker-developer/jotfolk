@@ -92,7 +92,7 @@ struct BrowserBar: View {
     private var folded: some View {
         Button { browser.front?.unfold() } label: {
             HStack(spacing: 5) {
-                if browser.isSecure { Image(systemName: "lock.fill").font(.system(size: 9)).foregroundStyle(Theme.graphite) }
+                if browser.isSecure { Image(systemName: "lock.fill").font(.system(size: Theme.Size.micro)).foregroundStyle(Theme.graphite) }
                 Text(verbatim: browser.site).lineLimit(1)
             }
             .font(.footnote.weight(.medium)).foregroundStyle(Theme.ink)
@@ -108,7 +108,7 @@ struct BrowserBar: View {
     private func round(_ symbol: String, _ name: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 17, weight: .medium))
+                .font(.system(size: Theme.Size.title, weight: .medium))
                 .foregroundStyle(Theme.ink)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(width: 48, height: 48)
@@ -147,7 +147,7 @@ struct BrowserBar: View {
                             AgentCursor(look(of: tab), mood: .reading, size: 22, hasShadow: false)
                             Text(verbatim: line).lineLimit(1).truncationMode(.tail).contentTransition(.opacity)
                         } else {
-                            if browser.isSecure { Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(Theme.graphite).accessibilityLabel(Text("Secure")) }
+                            if browser.isSecure { Image(systemName: "lock.fill").font(.system(size: Theme.Size.note)).foregroundStyle(Theme.graphite).accessibilityLabel(Text("Secure")) }
                             Text(verbatim: browser.site.isEmpty ? String(localized: "Search") : browser.site).lineLimit(1).truncationMode(.head)
                         }
                     }
@@ -192,7 +192,7 @@ struct BrowserBar: View {
 
     private func small(_ symbol: String, _ name: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.ink).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 48).contentShape(.rect)
+            Image(systemName: symbol).font(.system(size: Theme.Size.control, weight: .medium)).foregroundStyle(Theme.ink).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 48).contentShape(.rect)
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(Text(name))
@@ -203,8 +203,8 @@ struct BrowserBar: View {
         switch library.quick {
         case .tabs:
             Button(action: openTabs) {
-                Text(verbatim: "\(max(browser.tabs.count, 1))").font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(Theme.ink).contentTransition(.numericText())
-                    .frame(minWidth: 21, minHeight: 21).overlay { RoundedRectangle(cornerRadius: 6.5, style: .continuous).strokeBorder(Theme.ink, lineWidth: 1.7) }
+                Text(verbatim: "\(max(browser.tabs.count, 1))").font(.system(size: Theme.Size.note, weight: .bold, design: .rounded)).foregroundStyle(Theme.ink).contentTransition(.numericText())
+                    .frame(minWidth: 21, minHeight: 21).overlay { RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(Theme.ink, lineWidth: 1.7) }
                     .frame(width: 44, height: 48).contentShape(.rect)
             }
             .buttonStyle(.pressable)
@@ -215,7 +215,7 @@ struct BrowserBar: View {
         case .reload: small(browser.isLoading ? "xmark" : "arrow.clockwise", "Reload") { browser.isLoading ? browser.webView?.stopLoading() : browser.reload() }
         case .favorite: small(library.isFavorite(browser.url) ? "star.fill" : "star", "Favorite") { library.toggleFavorite(browser.url, title: browser.title) }
         case .share:
-            if let url = browser.url { ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.ink).frame(width: 44, height: 48).contentShape(.rect) }.buttonStyle(.pressable) } else { Color.clear.frame(width: 44, height: 1) }
+            if let url = browser.url { ShareLink(item: url) { Image(systemName: "square.and.arrow.up").font(.system(size: Theme.Size.control, weight: .medium)).foregroundStyle(Theme.ink).frame(width: 44, height: 48).contentShape(.rect) }.buttonStyle(.pressable) } else { Color.clear.frame(width: 44, height: 1) }
         case .read: small("text.page", "Reading View") { read() }
         }
     }
@@ -263,7 +263,7 @@ struct BrowserBar: View {
             }
             Section { Button(role: .destructive) { browser.close() } label: { Label("Close Browser", systemImage: "xmark") } }
         } label: {
-            Image(systemName: "ellipsis").font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.ink).frame(width: 48, height: 48).contentShape(.circle)
+            Image(systemName: "ellipsis").font(.system(size: Theme.Size.title, weight: .medium)).foregroundStyle(Theme.ink).frame(width: 48, height: 48).contentShape(.circle)
         }
         .menuIndicator(.hidden)
         .menuOrder(.fixed)
@@ -348,7 +348,7 @@ struct BrowserBar: View {
         func reply(_ reply: AssistantModel.RequestReply) { partner.reply(reply, context: modelContext) }
         return HStack(spacing: Theme.Space.xs) {
             Button { reply(.decline) } label: {
-                Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.graphite).frame(width: 40, height: 44).contentShape(.rect)
+                Image(systemName: "xmark").font(.system(size: Theme.Size.label, weight: .semibold)).foregroundStyle(Theme.graphite).frame(width: 40, height: 44).contentShape(.rect)
             }
             .buttonStyle(.pressable)
             .accessibilityLabel(Text("Leave It"))
@@ -366,7 +366,7 @@ struct BrowserBar: View {
         .padding(.leading, Theme.Space.xs)
         .padding(.trailing, 10)
         .padding(.vertical, 8)
-        .glassEffect(.regular, in: .rect(cornerRadius: 28, style: .continuous))
+        .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
     }
 
     private func answer(_ keeps: Bool) { do { try browser.answerOffer(keeps) } catch { browser.toast = error.localizedDescription } }

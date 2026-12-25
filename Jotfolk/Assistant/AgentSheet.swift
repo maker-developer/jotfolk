@@ -146,7 +146,7 @@ struct AgentSheet: View {
                         .id(look.shape)
                         .transition(.scale(scale: 0.7).combined(with: .opacity))
                         .scaleEffect(samples.playing == nil || reduceMotion ? 1 : 1 + samples.level * 0.09)
-                        .animation(.spring(duration: 0.2, bounce: 0.35), value: samples.level)
+                        .animation(Theme.Motion.lively, value: samples.level)
                         .posed(reduceMotion ? CursorMotion.Pose(point: home) : pose, size: Self.size, tip: tip)
                 }
             }
@@ -188,7 +188,7 @@ struct AgentSheet: View {
                         .scaleEffect(isOn ? 1.08 : 0.9)
                         .frame(width: 64, height: 64)
                         .background {
-                            if isOn { Color.clear.glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22, style: .continuous)).matchedGeometryEffect(id: "shape", in: space) }
+                            if isOn { Color.clear.glassEffect(.regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous)).matchedGeometryEffect(id: "shape", in: space) }
                         }
                         .contentShape(.rect)
                 }

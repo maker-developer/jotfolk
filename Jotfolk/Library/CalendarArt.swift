@@ -51,7 +51,7 @@ struct TearOff: View {
         }
         .frame(width: width, height: width * Self.ratio)
         .accessibilityElement()
-        .accessibilityLabel(Text(day.date(), format: .dateTime.weekday(.wide).day().month(.wide)))
+        .accessibilityLabel(Text(day.date(), format: .written.weekday(.wide).day().month(.wide)))
     }
 
     private static func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
@@ -78,7 +78,7 @@ struct TearOff: View {
             context.scaleBy(x: width / 100, y: width / 100)
             context.fill(Self.paper, with: .color(Self.cream))
             context.draw(Text(verbatim: "\(day.day)").font(.system(size: 45, weight: .bold, design: .rounded)).foregroundStyle(Self.ink), at: Self.p(50, 60), anchor: .center)
-            context.draw(Text(verbatim: day.date().formatted(.dateTime.month(.wide)).localizedCapitalized).font(.system(size: 9.4, weight: .semibold)).foregroundStyle(Self.ink.opacity(0.62)), at: Self.p(50, 86), anchor: .center)
+            context.draw(Text(verbatim: day.date().formatted(.written.month(.wide)).localizedCapitalized).font(.system(size: 9.4, weight: .semibold)).foregroundStyle(Self.ink.opacity(0.62)), at: Self.p(50, 86), anchor: .center)
             if isDone {
                 context.translateBy(x: 70, y: 66)
                 context.rotate(by: .degrees(-8))
@@ -93,7 +93,7 @@ struct TearOff: View {
         let paint: Gouache = switch behind { case .coral, .rose, .brick, .honey: .night; default: .coral }
         context.scaleBy(x: unit, y: unit)
         HandCut.coat(&context, body: Self.strip, paint: paint.paint, under: paint.under, isSmall: width < 40, streaks: [], lift: 2)
-        context.draw(Text(verbatim: day.date().formatted(.dateTime.weekday(.abbreviated)).replacingOccurrences(of: ".", with: "").uppercased()).font(.system(size: 11.5, weight: .bold)).foregroundStyle(PageFormat.cream), at: Self.p(50, 21), anchor: .center)
+        context.draw(Text(verbatim: day.date().formatted(.written.weekday(.abbreviated)).replacingOccurrences(of: ".", with: "").uppercased()).font(.system(size: 11.5, weight: .bold)).foregroundStyle(PageFormat.cream), at: Self.p(50, 21), anchor: .center)
         // The two rings it hangs from.
         for x in [22.0, 78.0] {
             context.fill(Path(ellipseIn: CGRect(x: x - 3.6, y: 14.5, width: 7.2, height: 7.2)), with: .color(paint.under))
@@ -338,7 +338,7 @@ struct MonthInDrops: View {
         let weeks = CalendarDays.weeks(ofMonth: month), today = index.today, paint = month.monthPaint
         let isNow = month.year == today.year && month.month == today.month, isDark = colorScheme == .dark
         VStack(alignment: .leading, spacing: 5) {
-            Text(verbatim: month.date().formatted(.dateTime.month(.wide)).localizedCapitalized)
+            Text(verbatim: month.date().formatted(.written.month(.wide)).localizedCapitalized)
                 .font(.footnote.weight(isNow ? .bold : .semibold)).lineLimit(1).minimumScaleFactor(0.7)
                 .foregroundStyle(isNow ? Theme.ink : Theme.ink2)
             Canvas { context, size in

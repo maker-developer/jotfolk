@@ -22,7 +22,6 @@ struct CalendarView: View {
     @State private var today = DueDay.today()
     // Account › Settings › Tasks and Reminders: done tasks stay, crossed out, unless off.
     @AppStorage(Preferences.Key.showDoneInToday) private var showsDone = true
-    @AppStorage("calendar.hasSaidGestures") private var hasSaidGestures = false
     @State private var assigned: [AssignedRow] = []
     @State private var width: CGFloat = 0
     /// How tall the painted top is, and whether it has gone under the bar.
@@ -58,7 +57,6 @@ struct CalendarView: View {
                         .busyOnDays("modes", in: desk)
                         .jfArrival(1, blur: false)
                     if let only = index.projects.first(where: { $0.page.uuid == desk.only })?.page { filterChip(only) }
-                    if !hasSaidGestures, !index.days.isEmpty { hint }
                     // The view arrives once; after that, changing it is its own movement.
                     VStack(alignment: .leading, spacing: 0) {
                     Group {
@@ -84,7 +82,7 @@ struct CalendarView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.trailing } action: { side = $0 }
         .background(Theme.page)
-        .pullToSync(overPaint: true)
+        .pullToSync()
         .navigationTitle("Calendar")
         .navigationBarTitleDisplayMode(.inline)
         // Nothing is veiled while the paint is behind the bar.
@@ -92,7 +90,6 @@ struct CalendarView: View {
         // Light over the paint, like the clock.
         .toolbarColorScheme(isPassed ? nil : .dark, for: .navigationBar)
         .animation(Theme.Motion.quick, value: isPassed)
-        .navigationSubtitle(Text("\(index.days.values.joined().count { !$0.isDone }) to do"))
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button { desk.draft = TaskDraft(day: desk.mode == .agenda ? today : desk.day) } label: { Label("New Task", glyph: .plus) }
@@ -162,11 +159,11 @@ struct CalendarView: View {
         let title: String = switch desk.mode {
         case .agenda: String(localized: "Today")
         case .week: CalendarFormat.week(days)
-        case .month: day.date().formatted(.dateTime.month(.wide)).localizedCapitalizedFirst + (day.year == today.year ? "" : " \(day.year)")
+        case .month: day.date().formatted(.written.month(.wide)).localizedCapitalizedFirst + (day.year == today.year ? "" : " \(day.year)")
         case .year: String(day.year)
         }
         let progress = index.progress(days), mine = index.progress([day])
-        let line = desk.mode == .agenda ? Text(verbatim: day.date().formatted(.dateTime.weekday(.wide).day().month(.wide)).localizedCapitalizedFirst)
+        let line = desk.mode == .agenda ? Text(verbatim: day.date().formatted(.written.weekday(.wide).day().month(.wide)).localizedCapitalizedFirst)
             : progress.total == 0 ? Text("Nothing planned") : Text("\(progress.done) of \(progress.total) done")
         return CalendarBanner(title: title, line: line, day: day, today: today, isForward: desk.isForward, isDone: mine.total > 0 && mine.done == mine.total, isWide: isWide, margin: margin, side: side) {
             if !appModel.handsFull { desk.go(to: today) }
@@ -199,24 +196,6 @@ struct CalendarView: View {
         .buttonStyle(.pressable)
         .transition(.scale(scale: 0.9).combined(with: .opacity))
         .accessibilityHint(Text("Shows everything again"))
-    }
-
-    /// How it's all done here, said until it's put away.
-    private var hint: some View {
-        HStack(spacing: Theme.Space.m) {
-            GlyphIcon(.resize, size: 22, weight: GlyphStroke.control)
-            Text("Hold a task to change it, keep moving to carry it to another day, pinch to see more days").font(.subheadline).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            Button { if !appModel.handsFull { withAnimation(Theme.Motion.standard) { hasSaidGestures = true } } } label: { GlyphIcon(.close, size: 18, weight: 2).frame(width: 36, height: 36).contentShape(.rect) }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(Text("Close"))
-        }
-        .foregroundStyle(Theme.ink)
-        .padding(.leading, 16)
-        .padding(.trailing, 6)
-        .padding(.vertical, 10)
-        .background(Theme.accentWash, in: .rect(cornerRadius: 20, style: .continuous))
-        .transition(.opacity.combined(with: .scale(scale: 0.96)))
     }
 
     private func menu(_ index: CalendarIndex) -> some View {
@@ -385,7 +364,7 @@ struct CalendarAgenda: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(isTarget ? 0 : 0)
-        .background { if isTarget { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.accentWash).padding(-9).transition(.opacity) } }
+        .background { if isTarget { RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous).fill(Theme.accentWash).padding(-9).transition(.opacity) } }
         .contentShape(.rect)
         .onDays(.day(day), in: desk, key: "agenda-\(day.string)")
         .agentPlace(.day(day))
@@ -421,7 +400,7 @@ struct DayTitle: View {
                 switch today.days(to: day) {
                 case 0: Text("Today")
                 case 1: Text("Tomorrow")
-                default: Text(verbatim: day.date().formatted(.dateTime.weekday(.wide).day()).localizedCapitalizedFirst)
+                default: Text(verbatim: day.date().formatted(.written.weekday(.wide).day()).localizedCapitalizedFirst)
                 }
             }
             .font(.jfHeading3).foregroundStyle(Theme.ink)
@@ -475,7 +454,7 @@ struct EventRow: View {
     var body: some View {
         Button { if !appModel.handsFull { PhoneEvents.shared.open(event) } } label: {
             HStack(spacing: Theme.Space.m) {
-                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(event.color).frame(width: 5, height: 32).frame(width: CalendarRowMetrics.lead)
+                RoundedRectangle(cornerRadius: Theme.Radius.mark, style: .continuous).fill(event.color).frame(width: 5, height: 32).frame(width: CalendarRowMetrics.lead)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: event.title).font(.jfBody).foregroundStyle(Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
                     Text(verbatim: event.place ?? event.calendar).font(.jfSecondary).foregroundStyle(Theme.graphite).lineLimit(1)
@@ -512,7 +491,7 @@ struct CalendarYear: View {
                     desk.see(.month)
                 } label: { MonthInDrops(month: month, index: index, echoes: echoes, width: item).contentShape(.rect) }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel(Text(month.date(), format: .dateTime.month(.wide).year()))
+                    .accessibilityLabel(Text(month.date(), format: .written.month(.wide).year()))
             }
         }
         .id(year)

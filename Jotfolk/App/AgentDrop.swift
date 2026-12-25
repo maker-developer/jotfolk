@@ -64,7 +64,7 @@ struct AgentStrip: View {
                         .lineLimit(1)
                 }
                 .multilineTextAlignment(.center)
-                .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.09))))
+                .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(Theme.Motion.quick)))
             }
         }
         .padding(.horizontal, isOpen ? 34 : 20)
@@ -79,9 +79,9 @@ struct AgentStrip: View {
         .contentShape(shape)
         .onTapGesture { touch(strip) }
         .glassEffect(.clear.interactive(), in: shape)
-        .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
+        .jfShadow(.lifted)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { stage.stripFrame = $0 }
-        .animation(isStill ? nil : .spring(duration: 0.5, bounce: 0.28), value: strip)
+        .animation(isStill ? nil : Theme.Motion.lively, value: strip)
         .accessibilityElement(children: .contain)
         .accessibilityAction(named: Text("Opens its thread")) { open(strip) }
         .accessibilityAction(named: Text("Stop")) { if isWorking { stop(strip) } }
@@ -113,24 +113,24 @@ struct AgentStrip: View {
             guard shown != nil else { return }
             // It closes into a drop, and the drop falls.
             moving = Task {
-                withAnimation(.spring(duration: 0.34, bounce: 0.12)) { isOpen = false }
+                withAnimation(Theme.Motion.lively) { isOpen = false }
                 if !isStill { try? await Task.sleep(for: .milliseconds(230)) }
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeIn(duration: 0.24)) { shown = nil }
+                withAnimation(Theme.Motion.quick) { shown = nil }
             }
             return
         }
         guard shown != nil else {
-            withAnimation(.spring(duration: 0.5, bounce: 0.36)) { shown = new }
+            withAnimation(Theme.Motion.lively) { shown = new }
             moving = Task {
                 if !isStill { try? await Task.sleep(for: .milliseconds(330)) }
                 guard !Task.isCancelled else { return }
                 stir()
-                withAnimation(.spring(duration: 0.55, bounce: 0.3)) { isOpen = true }
+                withAnimation(Theme.Motion.lively) { isOpen = true }
             }
             return
         }
-        withAnimation(.spring(duration: 0.5, bounce: 0.28)) {
+        withAnimation(Theme.Motion.lively) {
             shown = new
             isOpen = true
         }
@@ -141,8 +141,8 @@ struct AgentStrip: View {
     private func stir() {
         guard !isStill else { return }
         stirred = .now
-        withAnimation(.spring(duration: 0.16, bounce: 0)) { swell = 1 }
-        withAnimation(.spring(duration: 0.75, bounce: 0.55).delay(0.13)) { swell = 0 }
+        withAnimation(Theme.Motion.quick) { swell = 1 }
+        withAnimation(Theme.Motion.lively.delay(0.13)) { swell = 0 }
     }
 
     // MARK: What it does

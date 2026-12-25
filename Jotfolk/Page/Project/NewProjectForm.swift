@@ -63,7 +63,7 @@ struct NewProjectForm: View {
                     }
                     .padding(.horizontal, Theme.Space.m)
                     .frame(minHeight: 54)
-                    .contentShape(.rect(cornerRadius: 14))
+                    .contentShape(.rect(cornerRadius: Theme.Radius.card))
                 }
                 .buttonStyle(.pressable)
                 .padding(.top, Theme.Space.l)
@@ -148,11 +148,11 @@ struct NewProjectForm: View {
             .padding(.horizontal, Theme.Space.m)
             .frame(minHeight: 56)
             .background {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
                     .fill(Theme.well)
                     .opacity(isChosen ? 0.7 : 0)
             }
-            .contentShape(.rect(cornerRadius: 14))
+            .contentShape(.rect(cornerRadius: Theme.Radius.card))
         }
         .buttonStyle(.pressable)
         .accessibilityAddTraits(isChosen ? .isSelected : [])

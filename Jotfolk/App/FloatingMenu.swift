@@ -29,7 +29,7 @@ final class FloatingMenu {
 
     func close(then action: (() -> Void)? = nil) {
         guard let id = shown?.id, isOpen else { return }
-        withAnimation(.spring(duration: 0.3, bounce: 0.1)) { isOpen = false }
+        withAnimation(Theme.Motion.standard) { isOpen = false }
         Task {
             try? await Task.sleep(for: .milliseconds(240))
             if shown?.id == id { shown = nil }
@@ -74,7 +74,7 @@ struct FloatingMenuLayer: View {
                         .fixedSize()
                         .onGeometryChange(for: CGSize.self) { $0.size } action: { lifted = $0 }
                         .scaleEffect(menu.isOpen ? spot.scale : 1, anchor: .topLeading)
-                        .shadow(color: .black.opacity(menu.isOpen ? 0.16 : 0), radius: 26, y: 12)
+                        .jfShadow(.lifted, isOn: menu.isOpen)
                         .offset(x: menu.isOpen ? spot.lifted.x : shown.place.minX, y: menu.isOpen ? spot.lifted.y : shown.place.minY)
                     // Whole when it fits; else it scrolls.
                     ViewThatFits(in: .vertical) {
@@ -85,7 +85,7 @@ struct FloatingMenuLayer: View {
                         .frame(width: min(300, room.width))
                         .frame(maxHeight: room.height)
                         .fixedSize(horizontal: false, vertical: true)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 30, style: .continuous))
+                        .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
                         .onGeometryChange(for: CGSize.self) { $0.size } action: { panel = $0 }
                         .scaleEffect(menu.isOpen || reduceMotion ? 1 : 0.4, anchor: spot.corner)
                         .opacity(menu.isOpen ? 1 : 0)
@@ -93,13 +93,13 @@ struct FloatingMenuLayer: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .ignoresSafeArea()
-                .animation(.spring(duration: 0.42, bounce: 0.18), value: lifted)
+                .animation(Theme.Motion.lively, value: lifted)
                 .accessibilityAddTraits(.isModal)
                 .accessibilityAction(.escape) { menu.close() }
                 .task(id: shown.id) {
                     // Measured first, so it goes straight to its place.
                     try? await Task.sleep(for: .milliseconds(20))
-                    withAnimation(.spring(duration: 0.42, bounce: 0.22)) { menu.isOpen = true }
+                    withAnimation(Theme.Motion.lively) { menu.isOpen = true }
                 }
             }
         }
@@ -158,7 +158,7 @@ struct FloatingMenuRow: View {
             .foregroundStyle(isDestructive ? Theme.overdue : Theme.ink)
             .padding(.horizontal, 14)
             .frame(minHeight: 48)
-            .contentShape(.rect(cornerRadius: 20, style: .continuous))
+            .contentShape(.rect(cornerRadius: Theme.Radius.panel, style: .continuous))
         }
         .buttonStyle(Pressed())
     }
@@ -166,7 +166,7 @@ struct FloatingMenuRow: View {
     private struct Pressed: ButtonStyle {
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
-                .background(Theme.ink.opacity(configuration.isPressed ? 0.08 : 0), in: .rect(cornerRadius: 20, style: .continuous))
+                .background(Theme.ink.opacity(configuration.isPressed ? 0.08 : 0), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
                 .animation(Theme.Motion.quick, value: configuration.isPressed)
         }
     }

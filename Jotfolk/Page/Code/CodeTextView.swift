@@ -689,7 +689,7 @@ private final class CodeGutter: UIView {
             let pill = CGRect(x: min(end + 6, bounds.width - 34), y: y + code.lineHeight / 2 - 8, width: 28, height: 16)
             dots.append((line, pill))
             UIColor(Theme.accent).withAlphaComponent(0.14).setFill()
-            UIBezierPath(roundedRect: pill, cornerRadius: 8).fill()
+            UIBezierPath(roundedRect: pill, cornerRadius: Theme.Radius.control).fill()
             UIColor(Theme.accent).setFill()
             for step in -1...1 { UIBezierPath(ovalIn: CGRect(x: pill.midX + CGFloat(step) * 6 - 1.4, y: pill.midY - 1.4, width: 2.8, height: 2.8)).fill() }
         }

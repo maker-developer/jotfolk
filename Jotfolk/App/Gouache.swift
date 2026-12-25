@@ -25,39 +25,13 @@ enum Gouache: String, CaseIterable, Identifiable {
         self = paint
     }
 
-    var paint: Color {
-        switch self {
-        case .sky: .dynamic(light: 0x5B8DE0, dark: 0x5F8FDF)
-        case .sea: .dynamic(light: 0x2B9BA0, dark: 0x329FA4)
-        case .leaf: .dynamic(light: 0x5AA365, dark: 0x5BA268)
-        case .honey: .dynamic(light: 0xDDA035, dark: 0xD39A38)
-        case .coral: .dynamic(light: 0xE2714F, dark: 0xDE7352)
-        case .rose: .dynamic(light: 0xDD7093, dark: 0xD96F92)
-        case .plum: .dynamic(light: 0x8A70D0, dark: 0x8D75D3)
-        case .slate: .dynamic(light: 0x5A6A82, dark: 0x6B7B94)
-        case .mint: .dynamic(light: 0x3FA98A, dark: 0x43A588)
-        case .brick: .dynamic(light: 0xB9483F, dark: 0xBC5048)
-        case .cocoa: .dynamic(light: 0x8A6550, dark: 0x92705C)
-        case .night: .dynamic(light: 0x2B3044, dark: 0x3A4059)
-        }
-    }
-
-    var under: Color {
-        switch self {
-        case .sky: .dynamic(light: 0x3C69B6, dark: 0x3C66AD)
-        case .sea: .dynamic(light: 0x1A7478, dark: 0x1D7377)
-        case .leaf: .dynamic(light: 0x3E7D49, dark: 0x3D7848)
-        case .honey: .dynamic(light: 0xB0781A, dark: 0xA2701D)
-        case .coral: .dynamic(light: 0xB54E30, dark: 0xAC4D32)
-        case .rose: .dynamic(light: 0xB54D70, dark: 0xAB4B6B)
-        case .plum: .dynamic(light: 0x664DAA, dark: 0x664FA8)
-        case .slate: .dynamic(light: 0x3F4C61, dark: 0x4B586D)
-        case .mint: .dynamic(light: 0x26795F, dark: 0x2A755E)
-        case .brick: .dynamic(light: 0x872E27, dark: 0x85342D)
-        case .cocoa: .dynamic(light: 0x634535, dark: 0x674B3B)
-        case .night: .dynamic(light: 0x171A28, dark: 0x23283B)
-        }
-    }
+    /// The same strength as the rest of what people make (`Hue`).
+    private var hue: Hue { Hue(rawValue: rawValue) ?? .slate }
+    var paint: Color { hue.solid }
+    var under: Color { hue.deep }
+    /// Its palest tint, and what's written on it.
+    var wash: Color { hue.wash }
+    var word: Color { hue.text }
 
     var title: LocalizedStringResource {
         switch self {

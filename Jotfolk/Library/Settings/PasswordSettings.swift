@@ -67,7 +67,7 @@ private struct PasswordDetail: View {
                                 .contentTransition(.opacity)
                                 .privacySensitive()
                             Button { toggle(login) } label: {
-                                Image(systemName: password == nil ? "eye" : "eye.slash").font(.system(size: 17)).foregroundStyle(Theme.graphite)
+                                Image(systemName: password == nil ? "eye" : "eye.slash").font(.system(size: Theme.Size.title)).foregroundStyle(Theme.graphite)
                                     .frame(width: Theme.Control.touch, height: Theme.Control.touch).contentShape(.rect)
                             }
                             .buttonStyle(.pressable)

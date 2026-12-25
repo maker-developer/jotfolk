@@ -182,11 +182,11 @@ private struct DatabaseWorkspace: View {
     @ViewBuilder
     private func nothing(_ view: ViewDefinition?) -> some View {
         if model.isFinding, !model.query.isEmpty {
-            Text("Nothing with “\(model.query)”").font(.system(size: 15)).foregroundStyle(Theme.graphite)
+            Text("Nothing with “\(model.query)”").font(.system(size: Theme.Size.control)).foregroundStyle(Theme.graphite)
         } else if let view, view.settings.filterCount > 0, !model.database.liveRows.isEmpty {
             VStack(spacing: Theme.Space.m) {
-                Text("The filters hide every row").font(.system(size: 15)).foregroundStyle(Theme.graphite)
-                Button("Edit Filters") { showsFilters = true }.font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.accent).buttonStyle(.pressable)
+                Text("The filters hide every row").font(.system(size: Theme.Size.control)).foregroundStyle(Theme.graphite)
+                Button("Edit Filters") { showsFilters = true }.font(.system(size: Theme.Size.control, weight: .medium)).foregroundStyle(Theme.accent).buttonStyle(.pressable)
             }
         }
     }
@@ -205,7 +205,7 @@ private struct DatabaseWorkspace: View {
             GlyphIcon(.searchSoft, size: 18, weight: GlyphStroke.control).foregroundStyle(Theme.graphite)
             TextField("Find in Database", text: $model.query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 16))
+                .font(.system(size: Theme.Size.control))
                 .focused($isFinding)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
@@ -214,7 +214,7 @@ private struct DatabaseWorkspace: View {
                 Text(verbatim: "\(count)").font(.footnote).monospacedDigit().foregroundStyle(Theme.graphite).contentTransition(.numericText())
             }
             Button("Done") { model.isFinding = false; model.query = "" }
-                .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.accent).buttonStyle(.plain)
+                .font(.system(size: Theme.Size.control, weight: .semibold)).foregroundStyle(Theme.accent).buttonStyle(.plain)
         }
         .padding(.horizontal, Theme.Space.l)
         .frame(height: 48)
@@ -261,10 +261,10 @@ private struct DatabaseWorkspace: View {
         GlyphIcon(glyph, size: 20, weight: GlyphStroke.control)
             .foregroundStyle(isOn || count > 0 ? Theme.accent : Theme.ink2)
             .frame(width: 42, height: 40)
-            .background(isOn || count > 0 ? Theme.accentWash : .clear, in: .rect(cornerRadius: 11))
+            .background(isOn || count > 0 ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
             .overlay(alignment: .topTrailing) {
                 if count > 0 {
-                    Text(verbatim: "\(count)").font(.system(size: 10, weight: .bold)).monospacedDigit().foregroundStyle(Theme.accent).padding(4)
+                    Text(verbatim: "\(count)").font(.system(size: Theme.Size.micro, weight: .bold)).monospacedDigit().foregroundStyle(Theme.accent).padding(4)
                 }
             }
             .contentShape(.rect)
@@ -399,7 +399,7 @@ private struct DatabaseWorkspace: View {
         let name = view.name.isEmpty ? String(localized: "Untitled") : view.name
         let label = HStack(spacing: 6) {
             GlyphIcon(view.type.glyph, size: 16, weight: GlyphStroke.control)
-            Text(verbatim: name).font(.system(size: 14, weight: isOn ? .semibold : .regular)).lineLimit(1)
+            Text(verbatim: name).font(.system(size: Theme.Size.label, weight: isOn ? .semibold : .regular)).lineLimit(1)
             if isOn, canEdit { GlyphIcon(.chevronDown, size: 11, weight: 2).opacity(0.5) }
         }
         .foregroundStyle(isOn ? Theme.ink : Theme.graphite)

@@ -124,7 +124,7 @@ struct CommentsSheet: View {
             if !thread.root.quote.isEmpty {
                 HStack(spacing: Theme.Space.s) {
                     // The words it is about, marked with a stroke of Pages' sky.
-                    RoundedRectangle(cornerRadius: 1.5).fill(InkPaint.sky.fill).frame(width: 3)
+                    RoundedRectangle(cornerRadius: Theme.Radius.mark).fill(InkPaint.sky.fill).frame(width: 3)
                     Text(thread.root.quote)
                         .font(.jfSecondary)
                         .foregroundStyle(Theme.graphite)
@@ -318,7 +318,7 @@ struct CommentsSheet: View {
                     }
                 }
                 .frame(minHeight: 48)
-                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24, style: .continuous))
+                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
                 .animation(Theme.Motion.quick, value: canSend)
             }
         }

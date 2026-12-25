@@ -58,7 +58,7 @@ struct PaperTools: View {
         GlyphIcon(glyph, size: 20, weight: glyph == .moreHorizontal ? 3.2 : GlyphStroke.control)
             .foregroundStyle(isOn ? Theme.accent : Theme.ink2)
             .frame(width: 42, height: 40)
-            .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: 11))
+            .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
             .contentShape(.rect)
     }
 
@@ -116,13 +116,13 @@ struct PaperTools: View {
     private var styleTool: some View {
         Button { turn(.styles) } label: {
             HStack(spacing: 4) {
-                Text(caret.role.name).font(.system(size: 15, weight: .medium)).lineLimit(1).fixedSize()
+                Text(caret.role.name).font(.system(size: Theme.Size.control, weight: .medium)).lineLimit(1).fixedSize()
                 GlyphIcon(.chevronDown, size: 12, weight: 2.2).rotationEffect(.degrees(panel == .styles ? 180 : 0))
             }
             .foregroundStyle(panel == .styles ? Theme.accent : Theme.ink)
             .padding(.horizontal, 10)
             .frame(height: 36)
-            .background(panel == .styles ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: 11))
+            .background(panel == .styles ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -133,10 +133,10 @@ struct PaperTools: View {
     private var underlineTool: some View {
         Button { model.toggle(.underline) } label: {
             let isOn = caret.marks.contains(.underline)
-            Text(verbatim: "U").font(.system(size: 18, weight: .medium, design: .rounded)).underline()
+            Text(verbatim: "U").font(.system(size: Theme.Size.title, weight: .medium, design: .rounded)).underline()
                 .foregroundStyle(isOn ? Theme.accent : Theme.ink2)
                 .frame(width: 42, height: 40)
-                .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: 11))
+                .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -151,7 +151,7 @@ struct PaperTools: View {
                 GlyphIcon(.highlighter, size: 19, weight: GlyphStroke.control).foregroundStyle(caret.marks.color?.ink ?? Theme.ink2)
             }
             .frame(width: 42, height: 40)
-            .background(panel == .colors ? Theme.accentWash : .clear, in: .rect(cornerRadius: 11))
+            .background(panel == .colors ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -168,7 +168,7 @@ struct PaperTools: View {
                 }
             } label: {
                 Text(verbatim: caret.size.formatted(.number.precision(.fractionLength(0...1))))
-                    .font(.system(size: 15, weight: .semibold, design: .rounded)).monospacedDigit()
+                    .font(.system(size: Theme.Size.control, weight: .semibold, design: .rounded)).monospacedDigit()
                     .contentTransition(.numericText())
                     .frame(minWidth: 26, minHeight: 40)
                     .contentShape(.rect)
@@ -231,7 +231,7 @@ struct PaperTools: View {
                 .font(Font(PaperInk.font(caret.face, 18, bold: false, italic: false)))
                 .foregroundStyle(panel == .faces ? Theme.accent : Theme.ink2)
                 .frame(width: 42, height: 40)
-                .background(panel == .faces ? Theme.accentWash : .clear, in: .rect(cornerRadius: 11))
+                .background(panel == .faces ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -283,12 +283,12 @@ struct PaperTools: View {
     private var colors: some View {
         strip {
             swatches(isOn: caret.marks.color, name: "Text Color") { model.color($0, background: false) } paint: { color in
-                Text(verbatim: "A").font(.system(size: 20, weight: .semibold)).foregroundStyle(color.ink)
+                Text(verbatim: "A").font(.system(size: Theme.Size.title, weight: .semibold)).foregroundStyle(color.ink)
             }
             divider
             swatches(isOn: caret.marks.background, name: "Highlight") { model.color($0, background: true) } paint: { color in
-                Text(verbatim: "A").font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.ink)
-                    .frame(width: 26, height: 26).background(color.fill, in: .rect(cornerRadius: 7))
+                Text(verbatim: "A").font(.system(size: Theme.Size.title, weight: .medium)).foregroundStyle(Theme.ink)
+                    .frame(width: 26, height: 26).background(color.fill, in: .rect(cornerRadius: Theme.Radius.small))
             }
         }
     }
@@ -303,7 +303,7 @@ struct PaperTools: View {
                 Button { pick(isOn == color ? nil : color) } label: {
                     paint(color)
                         .frame(width: 36, height: 38)
-                        .background(isOn == color ? Theme.accentWash : .clear, in: .rect(cornerRadius: 10))
+                        .background(isOn == color ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
                         .contentShape(.rect)
                 }
                 .accessibilityLabel(Text(color.name))
@@ -332,7 +332,7 @@ struct PaperTools: View {
                 .fixedSize()
                 .padding(.horizontal, 12)
                 .frame(height: 40)
-                .background(isOn ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: 12))
+                .background(isOn ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
                 .contentShape(.rect)
         }
         .buttonStyle(.pressable)
@@ -371,7 +371,7 @@ struct PaperTools: View {
 
     private func word(_ name: LocalizedStringKey) -> some View {
         HStack(spacing: 3) {
-            Text(name).font(.system(size: 15, weight: .medium))
+            Text(name).font(.system(size: Theme.Size.control, weight: .medium))
             GlyphIcon(.chevronDown, size: 12, weight: 2.2)
         }
         .foregroundStyle(Theme.ink)
@@ -389,11 +389,11 @@ struct PaperTools: View {
                 let isOn = line.look.width.map { Int(($0 * 100).rounded()) } == share
                 Button { model.change(line.id) { $0.look.width = Double(share) / 100 } } label: {
                     Text(verbatim: "\(share) %")
-                        .font(.system(size: 14, weight: .medium, design: .rounded)).monospacedDigit()
+                        .font(.system(size: Theme.Size.label, weight: .medium, design: .rounded)).monospacedDigit()
                         .foregroundStyle(isOn ? Theme.accent : Theme.ink2)
                         .padding(.horizontal, 8)
                         .frame(height: 40)
-                        .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: 11))
+                        .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
                         .contentShape(.rect)
                 }
                 .buttonStyle(.pressable)
@@ -455,7 +455,7 @@ struct PaperFindBar: View {
                 GlyphIcon(.searchSoft, size: 18, weight: GlyphStroke.control).foregroundStyle(Theme.graphite)
                 TextField("Find in Document", text: $model.query)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 16))
+                    .font(.system(size: Theme.Size.control))
                     .focused($focus, equals: .find)
                     .submitLabel(.search)
                     .autocorrectionDisabled()
@@ -471,7 +471,7 @@ struct PaperFindBar: View {
                 button(.arrowDown, "Next") { model.step(1) }.disabled(model.found.isEmpty)
                 if model.canEdit { button(.textCursor, "Replace", isOn: replaces) { replaces.toggle(); if replaces { focus = .replace } } }
                 Button("Done") { model.isFinding = false; model.query = "" }
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: Theme.Size.control, weight: .semibold))
                     .foregroundStyle(Theme.accent)
                     .buttonStyle(.plain)
                     .keyboardShortcut(.cancelAction)
@@ -482,7 +482,7 @@ struct PaperFindBar: View {
                 HStack(spacing: Theme.Space.m) {
                     TextField("Replace With", text: $other)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 16))
+                        .font(.system(size: Theme.Size.control))
                         .focused($focus, equals: .replace)
                         .autocorrectionDisabled()
                         .onSubmit { model.replaceFound(with: other); focus = .replace }
@@ -490,7 +490,7 @@ struct PaperFindBar: View {
                     Button("Replace") { model.replaceFound(with: other) }
                     Button("All") { replaced = model.replaceAll(with: other) }
                 }
-                .font(.system(size: 15, weight: .medium))
+                .font(.system(size: Theme.Size.control, weight: .medium))
                 .foregroundStyle(model.found.isEmpty ? Theme.graphite : Theme.accent)
                 .buttonStyle(.plain)
                 .disabled(model.found.isEmpty)

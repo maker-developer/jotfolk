@@ -68,7 +68,7 @@ struct SignInScreen: View {
         if step != .ways {
             Button { go(to: step == .code ? .email : .ways) } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 18, weight: .medium))
+                    .font(.system(size: Theme.Size.title, weight: .medium))
                     .foregroundStyle(Theme.ink)
                     .frame(width: 44, height: 44)
             }

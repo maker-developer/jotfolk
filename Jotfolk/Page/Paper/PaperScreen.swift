@@ -187,7 +187,7 @@ private struct PaperWorkspace: View {
         HStack(spacing: Theme.Space.s) {
             if model.isScrolling, model.sight == .sheets, model.pages > 1 {
                 Text("\(model.pageShown + 1) of \(model.pages)")
-                    .font(.system(size: 13, weight: .medium)).monospacedDigit()
+                    .font(.system(size: Theme.Size.label, weight: .medium)).monospacedDigit()
                     .foregroundStyle(.primary)
                     .contentTransition(.numericText())
                     .padding(.horizontal, 12)

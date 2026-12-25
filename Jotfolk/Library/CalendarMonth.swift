@@ -146,16 +146,16 @@ private struct MonthDay: View {
         .opacity(isIn ? 1 : 0.45)
         .background {
             if isChosen, isIn {
-                RoundedRectangle(cornerRadius: 15, style: .continuous).fill(day.monthWash.paint.opacity(0.17)).matchedGeometryEffect(id: "chosen", in: chosen).padding(1)
+                RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(day.monthWash.paint.opacity(0.17)).matchedGeometryEffect(id: "chosen", in: chosen).padding(1)
             }
             if isTarget {
-                RoundedRectangle(cornerRadius: 15, style: .continuous).fill(Theme.accentWash).stroke(Theme.accent, lineWidth: 2).padding(1).transition(.opacity)
+                RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(Theme.accentWash).stroke(Theme.accent, lineWidth: 2).padding(1).transition(.opacity)
             }
         }
         .scaleEffect(isTarget ? 1.06 : 1)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(day.date(), format: .dateTime.weekday(.wide).day().month(.wide)))
+        .accessibilityLabel(Text(day.date(), format: .written.weekday(.wide).day().month(.wide)))
         .accessibilityValue(strokes.isEmpty ? Text(verbatim: "") : Text("\(strokes.count) tasks"))
         .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
     }
@@ -194,8 +194,8 @@ struct TaskStrip: View {
         }
         .padding(.horizontal, 5)
         .frame(height: 20)
-        .background { if !task.isEcho { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(paint.opacity(task.isDone ? 0.07 : 0.15)) } }
-        .overlay { if task.isEcho { RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(paint.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [3, 2.4])) } }
+        .background { if !task.isEcho { RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(paint.opacity(task.isDone ? 0.07 : 0.15)) } }
+        .overlay { if task.isEcho { RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(paint.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [3, 2.4])) } }
     }
 }
 

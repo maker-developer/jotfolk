@@ -85,7 +85,7 @@ struct AgentWidget: View {
         VStack(alignment: .leading, spacing: 0) {
             AgentCursor(agent.look, size: 36, hasShadow: false)
             Spacer(minLength: 6)
-            Text(verbatim: figure.value).font(.system(size: 34, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
+            Text(verbatim: figure.value).font(.system(size: Theme.Size.figure, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.5)
             Text(verbatim: figure.label).font(.footnote).foregroundStyle(ink.soft).lineLimit(1)
         }
         .modifier(AgentPaper { actions.bulletin(card) })
@@ -397,7 +397,7 @@ struct DataWidget: View {
                 AxisMarks { mark in
                     AxisValueLabel {
                         if let id = mark.as(String.self).flatMap(Int.init), let point = points.first(where: { $0.id == id }) {
-                            Text(verbatim: point.label).font(.system(size: 10, weight: .medium)).foregroundStyle(ink.soft).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
+                            Text(verbatim: point.label).font(.system(size: Theme.Size.micro, weight: .medium)).foregroundStyle(ink.soft).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
                                 .frame(maxWidth: (space.inner.width - 8) / CGFloat(max(points.count, 1)))
                         }
                     }
@@ -455,7 +455,7 @@ struct ResultWidget: View {
             }
         }
         .padding(.horizontal, ink.isPaper ? 0 : 10)
-        .background(ink.isPaper ? .clear : Theme.card.opacity(0.94), in: .rect(cornerRadius: 14, style: .continuous))
+        .background(ink.isPaper ? .clear : Theme.card.opacity(0.94), in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
         .contentShape(.rect)
         .onTapGesture {}
     }

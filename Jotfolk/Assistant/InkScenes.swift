@@ -272,7 +272,7 @@ extension InkScene {
         path.addLine(to: pt(214, 239))
         for (x, y) in [(252.0, 186.0), (254.0, 207.0), (256.0, 228.0)] {
             let box = CGRect(x: x, y: y, width: 11, height: 11)
-            path.addPath(Path(roundedRect: box, cornerRadius: 2.5).applying(rotation(-8, about: pt(box.midX, box.midY))))
+            path.addPath(Path(roundedRect: box, cornerRadius: Theme.Radius.mark).applying(rotation(-8, about: pt(box.midX, box.midY))))
         }
         path.move(to: pt(254, 191))
         path.addLine(to: pt(257, 194))

@@ -14,8 +14,6 @@ struct JotfolkApp: App {
         // bars keep their system glass.
         UINavigationBar.appearance().largeTitleTextAttributes = [.kern: -0.6]
         UINavigationBar.appearance().titleTextAttributes = [.kern: -0.2]
-        // Pulling to refresh grows a garden instead (`PullGarden`).
-        UIRefreshControl.appearance().tintColor = .clear
         #endif
         // Before launch finishes, so a tap on a reminder that started the app gets through,
         // and the signed-in account's space is open for it.
@@ -36,6 +34,7 @@ struct JotfolkApp: App {
         // and each of those keeps its own navigation (see `WindowRoot`).
         WindowGroup(for: WindowTarget.self) { $target in
             SignInGate(target: target)
+                .environment(\.locale, .written)
         }
         #if os(macOS)
         .defaultSize(width: 1180, height: 760)

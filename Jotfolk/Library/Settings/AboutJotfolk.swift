@@ -61,7 +61,7 @@ struct AboutJotfolk: View {
         let since = mine.map(\.createdAt).min() ?? .now
         let words = mine.reduce(0) { $0 + $1.plainTextCache.split(whereSeparator: \.isWhitespace).count }
         return VStack(spacing: Theme.Space.l) {
-            Text("Your notebook, since \(since.formatted(.dateTime.day().month(.wide).year()))")
+            Text("Your notebook, since \(since.formatted(.written.day().month(.wide).year()))")
                 .font(.jfSecondary)
                 .foregroundStyle(Theme.ink2)
                 .multilineTextAlignment(.center)

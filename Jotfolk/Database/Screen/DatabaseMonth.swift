@@ -84,8 +84,8 @@ struct DatabaseMonth: View {
 
     private var heading: some View {
         HStack(spacing: Theme.Space.xs) {
-            Text(month, format: .dateTime.month(.wide).year())
-                .font(.system(size: 20, weight: .semibold))
+            Text(month, format: .written.month(.wide).year())
+                .font(.system(size: Theme.Size.title, weight: .semibold))
                 .foregroundStyle(Theme.ink)
                 .contentTransition(.numericText())
             Spacer(minLength: 0)
@@ -97,7 +97,7 @@ struct DatabaseMonth: View {
                         chosen = calendar.startOfDay(for: .now)
                     }
                 }
-                .font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.accent).buttonStyle(.pressable)
+                .font(.system(size: Theme.Size.label, weight: .medium)).foregroundStyle(Theme.accent).buttonStyle(.pressable)
             }
             arrow(.chevronLeft, "Previous Month", -1)
             arrow(.chevronRight, "Next Month", 1)
@@ -119,7 +119,7 @@ struct DatabaseMonth: View {
         let symbols = calendar.veryShortStandaloneWeekdaySymbols, first = calendar.firstWeekday - 1
         return HStack(spacing: 0) {
             ForEach(Array((symbols[first...] + symbols[..<first]).enumerated()), id: \.offset) { _, symbol in
-                Text(verbatim: symbol.uppercased()).font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.graphite).frame(maxWidth: .infinity)
+                Text(verbatim: symbol.uppercased()).font(.system(size: Theme.Size.note, weight: .medium)).foregroundStyle(Theme.graphite).frame(maxWidth: .infinity)
             }
         }
         .padding(.horizontal, Theme.Space.s)
@@ -168,28 +168,28 @@ struct DatabaseMonth: View {
         } label: {
             VStack(spacing: 2) {
                 Text(verbatim: "\(calendar.component(.day, from: day))")
-                    .font(.system(size: 13, weight: isToday ? .semibold : .regular)).monospacedDigit()
+                    .font(.system(size: Theme.Size.label, weight: isToday ? .semibold : .regular)).monospacedDigit()
                     .foregroundStyle(isToday ? Theme.onAccent : isInside ? Theme.ink : Theme.graphite.opacity(0.5))
                     .frame(width: 23, height: 23)
                     .background(isToday ? Theme.accent : .clear, in: .circle)
                 ForEach(rows.prefix(shown)) { row in
                     let color = color(row, tint)
                     Text(verbatim: row.displayTitle)
-                        .font(.system(size: 9.5, weight: .medium)).lineLimit(1)
+                        .font(.system(size: Theme.Size.micro, weight: .medium)).lineLimit(1)
                         .foregroundStyle(color.text)
                         .padding(.horizontal, 3)
                         .frame(maxWidth: .infinity, minHeight: 13, maxHeight: 13, alignment: .leading)
-                        .background(color.fill, in: .rect(cornerRadius: 3.5))
+                        .background(color.fill, in: .rect(cornerRadius: Theme.Radius.mark))
                 }
                 if rows.count > shown {
-                    Text(verbatim: "+\(rows.count - shown)").font(.system(size: 9.5, weight: .medium)).foregroundStyle(Theme.graphite)
+                    Text(verbatim: "+\(rows.count - shown)").font(.system(size: Theme.Size.micro, weight: .medium)).foregroundStyle(Theme.graphite)
                 }
                 Spacer(minLength: 0)
             }
             .padding(2)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(over == day ? Theme.accentTint : isChosen ? Theme.accentWash : .clear, in: .rect(cornerRadius: 9))
-            .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(over == day ? Theme.accent : isChosen ? Theme.accent.opacity(0.35) : .clear, lineWidth: 1) }
+            .background(over == day ? Theme.accentTint : isChosen ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
+            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.control).strokeBorder(over == day ? Theme.accent : isChosen ? Theme.accent.opacity(0.35) : .clear, lineWidth: 1) }
             .opacity(isInside ? 1 : 0.6)
             .contentShape(.rect)
         }
@@ -224,14 +224,14 @@ struct DatabaseMonth: View {
             LazyVStack(alignment: .leading, spacing: Theme.Space.s) {
                 HStack(spacing: Theme.Space.s) {
                     Group {
-                        if showsUndated { Text("No Date") } else if let chosen { Text(chosen, format: .dateTime.weekday(.wide).day().month(.wide)) }
+                        if showsUndated { Text("No Date") } else if let chosen { Text(chosen, format: .written.weekday(.wide).day().month(.wide)) }
                     }
-                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
+                    .font(.system(size: Theme.Size.label, weight: .semibold)).foregroundStyle(Theme.ink)
                     Spacer(minLength: 0)
                     if !undated.isEmpty {
                         Button { withAnimation(Theme.Motion.quick) { showsUndated.toggle() } } label: {
                             Text("No date (\(undated.count))")
-                                .font(.system(size: 13, weight: .medium)).foregroundStyle(showsUndated ? Theme.accent : Theme.graphite)
+                                .font(.system(size: Theme.Size.label, weight: .medium)).foregroundStyle(showsUndated ? Theme.accent : Theme.graphite)
                                 .padding(.horizontal, 11).frame(height: 30)
                                 .background(showsUndated ? Theme.accentWash : Theme.paper, in: .capsule)
                         }
@@ -244,7 +244,7 @@ struct DatabaseMonth: View {
                     Button {
                         model.capture(with: showsUndated ? [:] : chosen.map { [property.uuid: CellValue(date: $0)] } ?? [:])
                     } label: {
-                        Label("New", glyph: .plus).font(.system(size: 14)).foregroundStyle(Theme.graphite)
+                        Label("New", glyph: .plus).font(.system(size: Theme.Size.label)).foregroundStyle(Theme.graphite)
                             .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading).contentShape(.rect)
                     }
                     .buttonStyle(.pressable)
@@ -261,7 +261,7 @@ struct DatabaseMonth: View {
             HStack(spacing: Theme.Space.m) {
                 Capsule().fill(color.chart).frame(width: 4, height: 34)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: row.displayTitle).font(.system(size: 15, weight: .medium)).foregroundStyle(row.title.isEmpty ? Theme.graphite : Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(verbatim: row.displayTitle).font(.system(size: Theme.Size.control, weight: .medium)).foregroundStyle(row.title.isEmpty ? Theme.graphite : Theme.ink).lineLimit(2).multilineTextAlignment(.leading)
                     HStack(spacing: 6) {
                         ForEach(columns.filter { !model.repository.value(of: $0, in: row).isEmpty(for: $0.type) }.prefix(3)) { column in
                             CardValue(property: column, value: model.repository.value(of: column, in: row))
@@ -271,7 +271,7 @@ struct DatabaseMonth: View {
                 Spacer(minLength: 0)
             }
             .padding(Theme.Space.s)
-            .background(isPicked ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: 13))
+            .background(isPicked ? Theme.accentWash : Theme.paper, in: .rect(cornerRadius: Theme.Radius.card))
             .contentShape(.rect)
         }
         .buttonStyle(.pressable)

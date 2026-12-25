@@ -407,7 +407,7 @@ struct DeckKeys: View {
                         .accessibilityLabel(Text("Color"))
                         divider
                         key(.minus, "Smaller") { field?.resize(by: -2) }
-                        Text(verbatim: "\(Int(pen.size.rounded()))").font(.system(size: 14, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(Theme.ink).frame(minWidth: 26)
+                        Text(verbatim: "\(Int(pen.size.rounded()))").font(.system(size: Theme.Size.label, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(Theme.ink).frame(minWidth: 26)
                         key(.plus, "Bigger") { field?.resize(by: 2) }
                         divider
                         key(.list, "Bullets", isOn: pen.marker == .bullet) { field?.mark(pen.marker == .bullet ? .none : .bullet) }
@@ -464,7 +464,7 @@ struct DeckKeys: View {
     }
 
     private func symbol(_ symbol: String, _ name: LocalizedStringKey, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) { DeckToolFace(isOn: isOn) { Image(systemName: symbol).font(.system(size: 17, weight: .medium)) } }
+        Button(action: action) { DeckToolFace(isOn: isOn) { Image(systemName: symbol).font(.system(size: Theme.Size.title, weight: .medium)) } }
             .buttonStyle(.pressable)
             .accessibilityLabel(Text(name))
             .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -480,7 +480,7 @@ struct DeckToolFace<Mark: View>: View {
         mark
             .foregroundStyle(isOn ? Theme.accent : Theme.ink2)
             .frame(width: 42, height: 40)
-            .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: 11))
+            .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
             .frame(height: 44)
             .contentShape(.rect)
     }

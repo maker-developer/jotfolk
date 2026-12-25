@@ -15,7 +15,6 @@ struct LibraryMap: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(AppModel.self) private var appModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage("map.hintSaid") private var hasSaidHint = false
     @AppStorage("pages.look") private var look: LibraryLook = .folders
 
     @State private var camera = MapCamera()
@@ -55,7 +54,6 @@ struct LibraryMap: View {
         }
         .overlay(alignment: .bottom) { bottom }
         .animation(Theme.Motion.standard, value: chosen)
-        .animation(Theme.Motion.standard, value: hasSaidHint)
         .jfFeedback(.jfSelect, trigger: chosen) { $1 != nil && $0 != $1 }
         .jfFeedback(.jfSelect, trigger: thread?.target) { $1 != nil && $0 != $1 }
         // Several are chosen on the shelf.
@@ -85,7 +83,7 @@ struct LibraryMap: View {
         guard isFirst else { return }
         // Once it's where it will be seen.
         try? await Task.sleep(for: .milliseconds(60))
-        withAnimation(reduceMotion ? nil : .spring(duration: 0.8, bounce: 0.16)) { arrival = 1 }
+        withAnimation(reduceMotion ? nil : Theme.Motion.lively) { arrival = 1 }
         #if DEBUG
         // Screenshots: `-mapChoose <title>` lights a page; `-mapZoom <scale>` looks from nearer.
         let arguments = ProcessInfo.processInfo.arguments
@@ -111,8 +109,6 @@ struct LibraryMap: View {
                     } go: { choose($0.uuid) }
                     .id(chosen)
                     .transition(.opacity.combined(with: .offset(y: 14)))
-                } else if !hasSaidHint, !scene.nodes.isEmpty, thread == nil {
-                    hint.transition(.opacity.combined(with: .offset(y: 14)))
                 }
             }
             .frame(maxWidth: 520)
@@ -120,22 +116,6 @@ struct LibraryMap: View {
             .padding(.bottom, Theme.Space.m)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { covered = $0 }
         }
-    }
-
-    private var hint: some View {
-        HStack(spacing: Theme.Space.m) {
-            GlyphIcon(.gitBranch, size: 22, weight: GlyphStroke.control)
-            Text("Touch a page to see what it has to do with. Hold it and carry it to another to tie them").font(.subheadline).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            Button { hasSaidHint = true } label: { GlyphIcon(.close, size: 18, weight: 2).frame(width: 36, height: 36).contentShape(.rect) }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(Text("Close"))
-        }
-        .foregroundStyle(Theme.ink)
-        .padding(.leading, 16)
-        .padding(.trailing, 6)
-        .padding(.vertical, 10)
-        .glassEffect(.regular, in: .rect(cornerRadius: 24, style: .continuous))
     }
 
     // MARK: Hands
@@ -162,7 +142,6 @@ struct LibraryMap: View {
         guard id != chosen else { return }
         chosen = id
         camera.isResting = false
-        if id != nil { hasSaidHint = true }
         guard let id else {
             withAnimation(Theme.Motion.standard) { light = 0 }
             return
@@ -276,7 +255,7 @@ private struct MapCard: View {
                                 .padding(.leading, 8)
                                 .padding(.trailing, 14)
                                 .padding(.vertical, 7)
-                                .background(Theme.ink.opacity(0.06), in: .rect(cornerRadius: 16, style: .continuous))
+                                .background(Theme.ink.opacity(0.06), in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
                             }
                             .buttonStyle(.pressable)
                         }
@@ -287,8 +266,8 @@ private struct MapCard: View {
             }
         }
         .padding(.vertical, Theme.Space.m)
-        .clipShape(.rect(cornerRadius: 28, style: .continuous))
-        .glassEffect(.regular, in: .rect(cornerRadius: 28, style: .continuous))
+        .clipShape(.rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+        .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
     }
 
     /// Why they're tied, in a word or two.

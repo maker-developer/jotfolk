@@ -526,7 +526,7 @@ struct AgentDetailView: View {
             ZStack {
                 switch kind {
                 case .stop:
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.Radius.mark, style: .continuous)
                         .fill(Theme.onAccent)
                         .frame(width: 12, height: 12)
                         .transition(AnyTransition.scale(scale: 0.5).combined(with: .opacity).jfMotion())
@@ -547,7 +547,7 @@ struct AgentDetailView: View {
             .frame(width: 40, height: 40)
             .background(kind == .dictate ? Theme.paper : Theme.accent, in: .circle)
             .contentShape(.circle)
-            .animation(Theme.Motion.pop, value: kind)
+            .animation(Theme.Motion.lively, value: kind)
         }
         .buttonStyle(.pressable)
         .disabled((isBusy && kind != .listening) || (kind == .send && tray.isReading))
@@ -807,7 +807,7 @@ private struct AgentTurn: View {
         let date = run.createdAt ?? .now
         return Calendar.current.isDateInToday(date)
             ? date.formatted(date: .omitted, time: .shortened)
-            : date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
+            : date.formatted(.written.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
     }
 
     @ViewBuilder

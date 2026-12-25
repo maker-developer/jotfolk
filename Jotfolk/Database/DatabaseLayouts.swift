@@ -122,7 +122,7 @@ struct DatabaseCalendar: View {
 
     private var monthHeader: some View {
         HStack(spacing: Theme.Space.s) {
-            Text(month, format: .dateTime.month(.wide).year())
+            Text(month, format: .written.month(.wide).year())
                 .jfText(.heading3)
                 .foregroundStyle(Theme.ink)
             Spacer()
@@ -207,7 +207,7 @@ struct DatabaseCalendar: View {
                 }
                 .padding(Theme.Space.xxs)
                 .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
-                .background(targetedDay == day ? Theme.accent.opacity(0.12) : Theme.paper.opacity(0.6), in: .rect(cornerRadius: Theme.Radius.tag))
+                .background(targetedDay == day ? Theme.accent.opacity(0.12) : Theme.paper.opacity(0.6), in: .rect(cornerRadius: Theme.Radius.small))
                 .contentShape(.rect)
             }
             .buttonStyle(.pressable)
@@ -267,7 +267,7 @@ struct DaySheet: View {
                 .listRowBackground(Theme.paper)
             }
             .jfGroupedBackground()
-            .navigationTitle(day.map { Text($0, format: .dateTime.weekday(.wide).day().month(.wide)) } ?? Text("No Date"))
+            .navigationTitle(day.map { Text($0, format: .written.weekday(.wide).day().month(.wide)) } ?? Text("No Date"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

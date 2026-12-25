@@ -102,7 +102,7 @@ final class MeetingRecorder {
         listening = listen(ear)
         withAnimation(Theme.Motion.standard) { phase = .recording }
         if page.title.isEmpty {
-            let title = String(localized: "Meeting, \(began.formatted(.dateTime.day().month(.abbreviated).hour().minute()))")
+            let title = String(localized: "Meeting, \(began.formatted(.written.day().month(.abbreviated).hour().minute()))")
             quietly {
                 PageRepository(context: context).rename(page, to: title)
                 var meeting = block.meeting
@@ -479,7 +479,7 @@ final class MeetingRecorder {
     private static var words: PageRepository.MeetingWords {
         .init(summary: String(localized: "Summary"), jobs: String(localized: "Tasks"), decisions: String(localized: "Decisions"),
               questions: String(localized: "Left Open"), notes: String(localized: "My Notes")) { day in
-            day.date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+            day.date().formatted(.written.weekday(.abbreviated).day().month(.abbreviated))
         }
     }
 

@@ -26,7 +26,7 @@ struct SoundSettings: View {
                         Button { play(sample.effect) } label: {
                             SettingsRow(Text(sample.name)) {
                                 Image(systemName: "waveform")
-                                    .font(.system(size: 17))
+                                    .font(.system(size: Theme.Size.title))
                                     .foregroundStyle(playing == sample.effect ? Theme.accent : Theme.graphite.opacity(0.55))
                                     .symbolEffect(.variableColor.iterative, isActive: playing == sample.effect)
                             }

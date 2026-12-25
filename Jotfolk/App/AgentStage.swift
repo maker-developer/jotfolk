@@ -232,7 +232,7 @@ final class AgentStage {
         stripFading?.cancel()
         actor.mood = .thinking
         stand(actor, at: .chat)
-        withAnimation(Theme.Motion.pop) {
+        withAnimation(Theme.Motion.lively) {
             actor.isOut = true
             strip = Strip(agent: id, state: .working, line: line)
         }
@@ -486,7 +486,7 @@ final class AgentStage {
         if strip?.agent == actor.id, strip?.state == .working { withAnimation(Theme.Motion.quick) { strip?.line = line } }
         // The drop below says it already; beside the thread (iPad) it's said where it happens.
         guard !(strip?.agent == actor.id && showsStrip(of: actor.id)), !showsThread(of: actor.id) || !(app?.usesTabs ?? true) else { return }
-        withAnimation(Theme.Motion.pop) { actor.tag = line }
+        withAnimation(Theme.Motion.lively) { actor.tag = line }
         Task {
             try? await Task.sleep(for: .seconds(2))
             if actor.tag == line { withAnimation(Theme.Motion.standard) { actor.tag = nil } }
@@ -793,7 +793,7 @@ final class AgentStage {
 
     private func finish(_ actor: AgentActor, _ state: Strip.State, _ line: String, stays: Bool) async {
         actor.mood = state == .failed ? .sorry : state == .asking ? .asking : .happy
-        withAnimation(Theme.Motion.pop) { strip = Strip(agent: actor.id, state: state, line: line) }
+        withAnimation(Theme.Motion.lively) { strip = Strip(agent: actor.id, state: state, line: line) }
         guard let app else { return }
         // On the web it asks there, over the page.
         let stays = stays || base != nil || JotBrowser.shared.size == .whole
@@ -889,7 +889,7 @@ private struct ActorView: View {
                         .font(.caption2.weight(.semibold)).lineLimit(1)
                         .foregroundStyle(actor.look.color.onTag)
                         .padding(.horizontal, 9).padding(.vertical, 4)
-                        .background(actor.look.color.body, in: .rect(cornerRadius: 9, style: .continuous))
+                        .background(actor.look.color.body, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
                         .frame(maxWidth: 190, alignment: .leading)
                         .fixedSize()
                         .alignmentGuide(.leading) { _ in 0 }

@@ -86,14 +86,14 @@ struct CellFace: View {
         case .date:
             if let date = value.date {
                 Text(verbatim: Self.day(date) + (value.dateEnd.map { " → " + Self.day($0) } ?? ""))
-                    .font(.system(size: 14)).lineLimit(1)
+                    .font(.system(size: Theme.Size.label)).lineLimit(1)
                     .foregroundStyle(isLate ? Theme.overdue : Theme.ink)
             }
         case .checkbox:
             ZStack {
-                RoundedRectangle(cornerRadius: 6)
+                RoundedRectangle(cornerRadius: Theme.Radius.small)
                     .strokeBorder(value.bool ? Theme.accent : Theme.graphite.opacity(0.5), lineWidth: 1.5)
-                    .background(value.bool ? Theme.accent : .clear, in: .rect(cornerRadius: 6))
+                    .background(value.bool ? Theme.accent : .clear, in: .rect(cornerRadius: Theme.Radius.small))
                 if value.bool { GlyphIcon(.check, size: 13, weight: 2.4).foregroundStyle(Theme.onAccent) }
             }
             .frame(width: 20, height: 20)
@@ -103,10 +103,10 @@ struct CellFace: View {
             }
         case .createdTime, .editedTime:
             if let date = value.date {
-                Text(date, format: .dateTime.day().month(.abbreviated).hour().minute()).font(.system(size: 13)).foregroundStyle(Theme.graphite).lineLimit(1)
+                Text(date, format: .written.day().month(.abbreviated).hour().minute()).font(.system(size: Theme.Size.label)).foregroundStyle(Theme.graphite).lineLimit(1)
             }
         case .uniqueID:
-            Text(verbatim: value.text).font(.system(size: 13, design: .rounded)).monospacedDigit().foregroundStyle(Theme.graphite).lineLimit(1)
+            Text(verbatim: value.text).font(.system(size: Theme.Size.label, design: .rounded)).monospacedDigit().foregroundStyle(Theme.graphite).lineLimit(1)
         case .person, .relation, .formula, .rollup:
             // These open their own pickers and settings.
             PropertyValueEditor(property: column.property, row: row, compact: true)
@@ -116,15 +116,15 @@ struct CellFace: View {
     private var isRight: Bool { ![.bar, .stars].contains(column.config.number?.style) }
 
     private func words(_ text: String, color: Color = Theme.ink) -> some View {
-        Text(verbatim: text).font(.system(size: 14)).foregroundStyle(color).lineLimit(lines).multilineTextAlignment(.leading)
+        Text(verbatim: text).font(.system(size: Theme.Size.label)).foregroundStyle(color).lineLimit(lines).multilineTextAlignment(.leading)
     }
 
     static func day(_ date: Date) -> String {
         let calendar = Calendar.current
         if calendar.isDateInToday(date) { return String(localized: "Today") }
         if calendar.isDateInTomorrow(date) { return String(localized: "Tomorrow") }
-        if calendar.isDate(date, equalTo: .now, toGranularity: .year) { return date.formatted(.dateTime.day().month(.abbreviated)) }
-        return date.formatted(.dateTime.day().month(.abbreviated).year())
+        if calendar.isDate(date, equalTo: .now, toGranularity: .year) { return date.formatted(.written.day().month(.abbreviated)) }
+        return date.formatted(.written.day().month(.abbreviated).year())
     }
 }
 
@@ -192,7 +192,7 @@ struct ValueSheet: View {
                 }
                 .padding(.horizontal, Theme.Space.m)
                 .frame(height: 42)
-                .background(Theme.paper, in: .rect(cornerRadius: 12))
+                .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
                 .padding(.bottom, Theme.Space.s)
                 if !text.isEmpty, !options.contains(where: { $0.name.localizedCaseInsensitiveCompare(text) == .orderedSame }) {
                     Button { create(text) } label: {
@@ -223,7 +223,7 @@ struct ValueSheet: View {
 
     private func line<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         HStack(spacing: Theme.Space.s) { content(); Spacer(minLength: 0) }
-            .font(.system(size: 15))
+            .font(.system(size: Theme.Size.control))
             .frame(minHeight: 46)
             .contentShape(.rect)
     }
@@ -303,7 +303,7 @@ struct ValueSheet: View {
 
     private func pill(_ name: LocalizedStringKey, isOn: Bool) -> some View {
         Text(name)
-            .font(.system(size: 13, weight: .medium))
+            .font(.system(size: Theme.Size.label, weight: .medium))
             .foregroundStyle(isOn ? Theme.onAccent : Theme.ink)
             .lineLimit(1)
             .fixedSize()

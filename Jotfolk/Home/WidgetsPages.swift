@@ -40,8 +40,8 @@ struct WidgetCheckRow: View {
         HStack(spacing: 9) {
             Button(action: toggle) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(isDone ? ink.accent : ink.soft, lineWidth: 1.7)
-                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(ink.accent).opacity(isDone ? 1 : 0).scaleEffect(isDone ? 1 : 0.3)
+                    RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(isDone ? ink.accent : ink.soft, lineWidth: 1.7)
+                    RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).fill(ink.accent).opacity(isDone ? 1 : 0).scaleEffect(isDone ? 1 : 0.3)
                     GlyphIcon(.check, size: 13, weight: 3.4).foregroundStyle(ink.onAccent).opacity(isDone ? 1 : 0)
                 }
                 .frame(width: 20, height: 20)
@@ -118,9 +118,9 @@ struct RecentWidget: View {
     private func sheet(_ page: Page, size: CGSize) -> some View {
         let id = "\(widget.id)-\(page.uuid)"
         return VStack(alignment: .leading, spacing: 6) {
-            PageMiniature(page: page, size: size, radius: 11, scale: min(0.72, max(0.42, size.width / 260)))
-                .pageZoomSource(id, radius: 11)
-                .shadow(color: .black.opacity(0.07), radius: 5, y: 2)
+            PageMiniature(page: page, size: size, radius: Theme.Radius.control, scale: min(0.72, max(0.42, size.width / 260)))
+                .pageZoomSource(id, radius: Theme.Radius.control)
+                .jfShadow(.resting)
             HStack(spacing: 6) {
                 if space.size == .small { PageGlyph(page: page, size: 26) }
                 VStack(alignment: .leading, spacing: 0) {
@@ -204,8 +204,8 @@ struct PageWidget: View {
                         }
                         Spacer(minLength: 0)
                         if boxes.isEmpty {
-                            PageMiniature(page: page, size: CGSize(width: space.inner.width * 0.34, height: space.inner.height), radius: 11, scale: 0.46)
-                                .shadow(color: .black.opacity(0.07), radius: 5, y: 2)
+                            PageMiniature(page: page, size: CGSize(width: space.inner.width * 0.34, height: space.inner.height), radius: Theme.Radius.control, scale: 0.46)
+                                .jfShadow(.resting)
                         } else {
                             checklist(boxes, height: space.inner.height).frame(width: space.inner.width * 0.52)
                         }
@@ -220,7 +220,7 @@ struct PageWidget: View {
                             }
                         }
                         if boxes.isEmpty {
-                            PageMiniature(page: page, size: CGSize(width: space.inner.width, height: space.inner.height - 48), radius: 14, scale: 0.82)
+                            PageMiniature(page: page, size: CGSize(width: space.inner.width, height: space.inner.height - 48), radius: Theme.Radius.card, scale: 0.82)
                         } else {
                             checklist(boxes, height: space.inner.height - 48)
                         }
@@ -230,7 +230,7 @@ struct PageWidget: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .contentShape(.rect)
             .onTapGesture { actions.open(page, id) }
-            .pageZoomSource(id, radius: 4)
+            .pageZoomSource(id, radius: Theme.Radius.mark)
         } else {
             WidgetNote(sign: .fileText, text: Text("Choose a page"), size: space.size)
                 .contentShape(.rect)
@@ -258,7 +258,7 @@ struct FolderWidget: View {
             switch space.size {
             case .small:
                 VStack(alignment: .leading, spacing: 0) {
-                    folder.folderPicture(width: min(space.inner.width, 104)).pageZoomSource(zoom(folder), radius: 24)
+                    folder.folderPicture(width: min(space.inner.width, 104)).pageZoomSource(zoom(folder), radius: Theme.Radius.panel)
                     Spacer(minLength: 4)
                     name(folder, inside.count)
                 }
@@ -267,7 +267,7 @@ struct FolderWidget: View {
             case .medium:
                 HStack(alignment: .top, spacing: 16) {
                     VStack(alignment: .leading, spacing: 0) {
-                        folder.folderPicture(width: 104).pageZoomSource(zoom(folder), radius: 24)
+                        folder.folderPicture(width: 104).pageZoomSource(zoom(folder), radius: Theme.Radius.panel)
                         Spacer(minLength: 4)
                         name(folder, inside.count)
                     }
@@ -280,7 +280,7 @@ struct FolderWidget: View {
             default:
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 14) {
-                        folder.folderPicture(width: 84).pageZoomSource(zoom(folder), radius: 24)
+                        folder.folderPicture(width: 84).pageZoomSource(zoom(folder), radius: Theme.Radius.panel)
                         name(folder, inside.count)
                         Spacer(minLength: 0)
                         plus(folder)
@@ -357,8 +357,8 @@ struct FavoritesWidget: View {
                                 if index < data.favorites.count {
                                     let page = data.favorites[index], zoom = "\(widget.id)-\(page.uuid)"
                                     VStack(spacing: 3) {
-                                        PageGlyph(page: page, size: face).pageZoomSource(zoom, radius: 14)
-                                        Text(page.displayTitle).font(.system(size: 11, weight: .medium)).lineLimit(1)
+                                        PageGlyph(page: page, size: face).pageZoomSource(zoom, radius: Theme.Radius.card)
+                                        Text(page.displayTitle).font(.system(size: Theme.Size.note, weight: .medium)).lineLimit(1)
                                     }
                                     .contentShape(.rect)
                                     .onTapGesture { page.isFolder ? actions.folder(page, zoom) : actions.open(page, zoom) }

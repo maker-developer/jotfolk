@@ -477,7 +477,7 @@ struct SheetGrid: View {
                 case .bars:
                     let bar = CGRect(x: box.minX + 3, y: box.minY + 5 * scale, width: max((box.width - 6) * share, 2), height: box.height - 10 * scale)
                     // Paint pools a little where the brush stops.
-                    context.fill(Path(roundedRect: bar, cornerRadius: 5 * scale), with: .linearGradient(
+                    context.fill(Path(roundedRect: bar, cornerRadius: Theme.Radius.small * scale), with: .linearGradient(
                         Gradient(stops: [.init(color: rule.color.chart.opacity(0.18), location: 0), .init(color: rule.color.chart.opacity(0.30), location: 0.8), .init(color: rule.color.chart.opacity(0.48), location: 1)]),
                         startPoint: CGPoint(x: bar.minX, y: 0), endPoint: CGPoint(x: bar.maxX, y: 0)))
                 }
@@ -557,7 +557,7 @@ struct SheetGrid: View {
         for mention in mentions {
             let box = rect(mention.range)
             context.fill(Path(box), with: .color(mention.color.opacity(0.10)))
-            context.stroke(Path(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 3), with: .color(mention.color), style: StrokeStyle(lineWidth: 1.75, dash: [5, 3]))
+            context.stroke(Path(roundedRect: box.insetBy(dx: 0.5, dy: 0.5), cornerRadius: Theme.Radius.mark), with: .color(mention.color), style: StrokeStyle(lineWidth: 1.75, dash: [5, 3]))
         }
         if let cut = model.cutRange {
             context.stroke(Path(rect(cut).insetBy(dx: 1, dy: 1)), with: .color(Theme.graphite), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
@@ -570,13 +570,13 @@ struct SheetGrid: View {
                 ? SheetRange(CellAddress(column: from.low.column, row: min(from.low.row, fillEnd.row)), CellAddress(column: from.high.column, row: max(from.high.row, fillEnd.row)))
                 : SheetRange(CellAddress(column: min(from.low.column, fillEnd.column), row: from.low.row), CellAddress(column: max(from.high.column, fillEnd.column), row: from.high.row))
             context.fill(Path(rect(whole)), with: .color(Theme.accent.opacity(0.07)))
-            context.stroke(Path(roundedRect: rect(whole), cornerRadius: 3), with: .color(Theme.accent), style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
+            context.stroke(Path(roundedRect: rect(whole), cornerRadius: Theme.Radius.mark), with: .color(Theme.accent), style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
         }
-        context.stroke(Path(roundedRect: chosen, cornerRadius: 3), with: .color(Theme.accent), lineWidth: 2)
+        context.stroke(Path(roundedRect: chosen, cornerRadius: Theme.Radius.mark), with: .color(Theme.accent), lineWidth: 2)
     }
 
     private func font(_ cell: SheetCell) -> Font {
-        let font = Font.system(size: 14.5 * scale, weight: cell.bold ? .semibold : .regular).monospacedDigit()
+        let font = Font.system(size: Theme.Size.label * scale, weight: cell.bold ? .semibold : .regular).monospacedDigit()
         return cell.italic ? font.italic() : font
     }
 
@@ -596,7 +596,7 @@ struct SheetGrid: View {
         context.fill(Path(CGRect(x: 0, y: 0, width: gutter, height: size.height)), with: .color(Theme.paper))
         func label(_ context: GraphicsContext, _ text: String, _ box: CGRect, isOn: Bool, isWhole: Bool) {
             if isOn { context.fill(Path(box), with: .color(isWhole ? Theme.accent : Theme.accentTint.opacity(0.55))) }
-            context.draw(Text(verbatim: text).font(.system(size: 11.5, weight: isOn ? .bold : .medium, design: .rounded)).monospacedDigit()
+            context.draw(Text(verbatim: text).font(.system(size: Theme.Size.note, weight: isOn ? .bold : .medium, design: .rounded)).monospacedDigit()
                 .foregroundStyle(isWhole ? Theme.onAccent : isOn ? Theme.accent : Theme.graphite), at: CGPoint(x: box.midX, y: box.midY))
         }
         let wholeColumns = range.map { $0.low.row == 0 && $0.high.row == model.rowCount - 1 } ?? false

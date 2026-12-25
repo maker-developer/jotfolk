@@ -22,7 +22,7 @@ struct Checkbox: View {
     var body: some View {
         let fill = min(1, progress * 2.2)
         ZStack {
-            RoundedRectangle(cornerRadius: Theme.Radius.tag)
+            RoundedRectangle(cornerRadius: Theme.Radius.small)
                 .stroke(Theme.ink, lineWidth: 1.5)
                 .scaleEffect(1 + ripple * 0.9)
                 .opacity(0.4 * (1 - ripple))
@@ -59,13 +59,13 @@ struct Checkbox: View {
             if reduceMotion {
                 progress = checked ? 1 : 0
             } else if checked {
-                withAnimation(Theme.Motion.draw) { progress = 1 }
+                withAnimation(Theme.Motion.standard) { progress = 1 }
                 ripple = 0
-                withAnimation(Theme.Motion.ripple.delay(0.12)) { ripple = 1 }
+                withAnimation(Theme.Motion.gentle.delay(0.12)) { ripple = 1 }
                 splash = 0
-                withAnimation(.easeOut(duration: 0.8).delay(0.05)) { splash = 1 }
+                withAnimation(Theme.Motion.gentle.delay(0.05)) { splash = 1 }
             } else {
-                withAnimation(Theme.Motion.leave) { progress = 0 }
+                withAnimation(Theme.Motion.quick) { progress = 0 }
             }
         }
         .jfFeedback(trigger: isChecked) { _, checked in checked ? .jfDone : .jfSelect }
@@ -146,7 +146,7 @@ private struct AnimatedStrike: ViewModifier {
                 if reduceMotion || !on {
                     progress = on ? 1 : 0
                 } else {
-                    withAnimation(Theme.Motion.draw.delay(0.08)) { progress = 1 }
+                    withAnimation(Theme.Motion.standard.delay(0.08)) { progress = 1 }
                 }
             }
     }

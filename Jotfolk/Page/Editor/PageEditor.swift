@@ -739,8 +739,8 @@ final class PageEditor {
         }
         let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
         return sameYear
-            ? date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-            : date.formatted(.dateTime.day().month(.abbreviated).year())
+            ? date.formatted(.written.weekday(.abbreviated).day().month(.abbreviated))
+            : date.formatted(.written.day().month(.abbreviated).year())
     }
 
     /// Creates a subpage with `title` and links it.

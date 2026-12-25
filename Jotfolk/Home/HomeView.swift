@@ -39,9 +39,6 @@ struct HomeView: View {
     @State private var showsAccount = false
     /// How tall the screen is, so there's always page to hold under the widgets.
     @State private var tall: CGFloat = 0
-    /// How Home is arranged, said once.
-    @AppStorage("home.gesturesSaid") private var hasSaidGestures = false
-    @State private var saysGestures = false
 
     private var repository: PageRepository { PageRepository(context: modelContext) }
 
@@ -115,7 +112,6 @@ struct HomeView: View {
                 .presentationBackground(Theme.page)
         }
         .task { await AgentsStore.shared.refresh() }
-        .task { await sayGestures() }
         // Each agent that keeps a card gets its own widget, the first time.
         .onChange(of: AgentsStore.shared.cards.map(\.id), initial: true) { _, agents in store.board.place(agents: agents) }
         .onAppear { refresh() }
@@ -170,36 +166,14 @@ struct HomeView: View {
         }
     }
 
-    /// What was just done and can be taken back, or how Home is arranged, the first time.
+    /// What was just done and can be taken back.
     @ViewBuilder
     private var word: some View {
         if store.undo.current != nil {
             UndoPill(offer: store.undo)
         } else if appModel.undo.current != nil {
             UndoPill(offer: appModel.undo)
-        } else if saysGestures, !isEditing {
-            HStack(spacing: 10) {
-                GlyphIcon(.grid, size: 18, weight: GlyphStroke.control)
-                Text("Hold an empty spot to arrange Home").font(.subheadline)
-            }
-            .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 20)
-            .frame(height: 46)
-            .glassEffect(.regular.interactive(), in: .capsule)
-            .padding(.bottom, Theme.Space.l)
-            .onTapGesture { withAnimation(Theme.Motion.standard) { saysGestures = false } }
-            .transition(AnyTransition.move(edge: .bottom).combined(with: .opacity).jfMotion())
         }
-    }
-
-    private func sayGestures() async {
-        guard !hasSaidGestures, !store.board.widgets.isEmpty else { return }
-        try? await Task.sleep(for: .seconds(1.6))
-        guard !Task.isCancelled, !isEditing else { return }
-        hasSaidGestures = true
-        withAnimation(Theme.Motion.pop) { saysGestures = true }
-        try? await Task.sleep(for: .seconds(6))
-        withAnimation(Theme.Motion.standard) { saysGestures = false }
     }
 
     private func edit(_ on: Bool) {
@@ -352,7 +326,6 @@ struct HomeView: View {
                 widget.goal = widget.kind == .data ? 60 : nil
                 store.update(widget)
             }
-        case "hint": hasSaidGestures = false
         case "settings": configured = store.board.widgets.first
         case "bulletin": Task { try? await Task.sleep(for: .seconds(1)); bulletin = AgentsStore.shared.cards.first }
         default: break
@@ -422,7 +395,7 @@ private struct WidgetBoard: View {
                         }
                         .animation(Theme.Motion.quick, value: joining)
                         .opacity(floating.shown?.id == widget.id ? 0 : 1)
-                        .shadow(color: .black.opacity(isHeld ? 0.2 : 0), radius: 22, y: 12)
+                        .jfShadow(.lifted, isOn: isHeld)
                         .offset(isHeld ? CGSize(width: finger.x - grip.width, height: finger.y - grip.height) : CGSize(width: place.x, height: place.y))
                         .zIndex(isHeld ? 2 : resizing == widget.id ? 1 : 0)
                         .modifier(Holding(isQuick: isEditing, space: Self.space) { phase, point, screen in
@@ -766,7 +739,7 @@ private struct WidgetMenuPanel: View {
                                     .foregroundStyle(size == place.size ? Theme.onAccent : Theme.ink)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 50)
-                                    .background(size == place.size ? Theme.accent : Theme.ink.opacity(0.06), in: .rect(cornerRadius: 18, style: .continuous))
+                                    .background(size == place.size ? Theme.accent : Theme.ink.opacity(0.06), in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
                                     .contentShape(.rect)
                             }
                             .buttonStyle(.pressable)
@@ -787,7 +760,7 @@ private struct WidgetMenuPanel: View {
                     .padding(.horizontal, 4)
                 }
                 .scrollIndicators(.hidden)
-                .clipShape(.rect(cornerRadius: 20, style: .continuous))
+                .clipShape(.rect(cornerRadius: Theme.Radius.panel, style: .continuous))
                 .padding(.bottom, 2)
                 FloatingMenuRow(title: "Edit Widget", glyph: .customize) { actions.configure(place) }
                 if place.under != nil {
@@ -812,7 +785,7 @@ private struct SizeMark: View {
         case .large: CGSize(width: 26, height: 26)
         case .extraLarge: CGSize(width: 40, height: 20)
         }
-        RoundedRectangle(cornerRadius: 4.5, style: .continuous).strokeBorder(lineWidth: 2).frame(width: shape.width, height: shape.height)
+        RoundedRectangle(cornerRadius: Theme.Radius.mark, style: .continuous).strokeBorder(lineWidth: 2).frame(width: shape.width, height: shape.height)
     }
 }
 

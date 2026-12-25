@@ -454,7 +454,7 @@ struct PagePeek: View {
         let excerpt = excerpt
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             HStack(spacing: Theme.Space.m) {
-                PageBadge(page: page, size: 38, radius: 11, plain: true)
+                PageBadge(page: page, size: 38, radius: Theme.Radius.control, plain: true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(page.displayTitle)
                         .font(.jfBody.weight(.semibold))

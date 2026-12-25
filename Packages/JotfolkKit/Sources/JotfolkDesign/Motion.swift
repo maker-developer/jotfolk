@@ -12,8 +12,6 @@ import AppKit
 extension Theme.Motion {
     /// A pen drawing a stroke: a quick start that slows into the end of the line.
     public static let ink = Animation.timingCurve(0.32, 0.0, 0.18, 1.0, duration: 0.62)
-    /// Something arriving with a small spring: a pill, a badge, a menu.
-    public static let pop = Animation.spring(duration: 0.36, bounce: 0.24)
     /// The time between items that arrive one after another.
     public static let stagger: Double = 0.035
     /// Items past this place in a group don't animate in (a long list shouldn't make you wait).
@@ -102,7 +100,7 @@ private struct Arrival: ViewModifier {
                     return
                 }
                 let step = Double(max(index, 0)) * Theme.Motion.stagger
-                withAnimation(reduceMotion ? .easeOut(duration: 0.2) : Theme.Motion.standard.delay(step)) { isIn = true }
+                withAnimation(reduceMotion ? Theme.Motion.quick : Theme.Motion.standard.delay(step)) { isIn = true }
             }
     }
 }

@@ -6,11 +6,11 @@ import JotfolkDesign
 /// The colors of highlighted code: muted inks that sit well on the paper fill, in light and
 /// dark. Plain code keeps the block's ink.
 enum CodeColors {
-    static let keyword = Color.dynamic(light: 0x8E3B86, dark: 0xDDA0D5)
-    static let string = Color.dynamic(light: 0x2E7550, dark: 0x8ACFA1)
-    static let number = Color.dynamic(light: 0xA8551C, dark: 0xF0AA72)
-    static let type = Color.dynamic(light: 0x2F5B8C, dark: 0x8FB4E0)
-    static let attribute = Color.dynamic(light: 0x86650F, dark: 0xE0C270)
+    static let keyword = Hue.plum.text
+    static let string = Hue.leaf.text
+    static let number = Hue.coral.text
+    static let type = Hue.sky.text
+    static let attribute = Hue.honey.text
 
     static func color(_ kind: CodeTokenKind) -> Color {
         switch kind {

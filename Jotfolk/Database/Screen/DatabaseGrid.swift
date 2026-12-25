@@ -159,7 +159,7 @@ struct DatabaseGrid: View {
                 if isFiltered { Circle().fill(Theme.accent).frame(width: 5, height: 5) }
                 Spacer(minLength: 0)
             }
-            .font(.system(size: 13, weight: .medium))
+            .font(.system(size: Theme.Size.label, weight: .medium))
             .foregroundStyle(sort != nil ? Theme.ink : Theme.graphite)
             .padding(.horizontal, 10)
             .frame(width: width, height: Self.headerHeight, alignment: .leading)
@@ -263,7 +263,7 @@ struct DatabaseGrid: View {
                     Text("New")
                     Spacer(minLength: 0)
                 }
-                .font(.system(size: 14))
+                .font(.system(size: Theme.Size.label))
                 .foregroundStyle(Theme.graphite)
                 .padding(.horizontal, Theme.Space.m)
                 .frame(width: width, height: 44)
@@ -383,7 +383,7 @@ private struct GridLine: View {
                 draft
             } else {
                 Text(verbatim: row.displayTitle)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: Theme.Size.label, weight: .medium))
                     .foregroundStyle(row.title.isEmpty ? Theme.graphite : Theme.ink)
                     .lineLimit(height > 50 ? 3 : 1)
                     .multilineTextAlignment(.leading)
@@ -419,7 +419,7 @@ private struct GridLine: View {
     /// The words as they're written, with a caret: the field itself is over the keyboard.
     private var draft: some View {
         HStack(spacing: 1) {
-            Text(verbatim: model.draft).font(.system(size: 14)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.head)
+            Text(verbatim: model.draft).font(.system(size: Theme.Size.label)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.head)
             Capsule().fill(Theme.accent).frame(width: 2, height: 18)
         }
     }

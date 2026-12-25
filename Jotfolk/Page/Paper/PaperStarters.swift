@@ -189,7 +189,7 @@ struct PaperStartersCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text("Write, or start from here")
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: Theme.Size.label, weight: .medium))
                 .foregroundStyle(Theme.graphite)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Space.s), count: 3), spacing: Theme.Space.m) {
                 ForEach(Array(PaperStarter.allCases.enumerated()), id: \.element) { index, starter in

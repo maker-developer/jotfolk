@@ -88,7 +88,7 @@ private struct AskField<Content: View>: View {
 
     var body: some View {
         HStack(spacing: Theme.Space.m) {
-            Image(systemName: icon).font(.system(size: 16)).foregroundStyle(Theme.graphite).frame(width: 22)
+            Image(systemName: icon).font(.system(size: Theme.Size.control)).foregroundStyle(Theme.graphite).frame(width: 22)
             content.textFieldStyle(.plain).font(.jfBody).foregroundStyle(Theme.ink).textInputAutocapitalization(.never).autocorrectionDisabled()
         }
         .padding(.horizontal, Theme.Space.l)

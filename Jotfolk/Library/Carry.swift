@@ -94,7 +94,7 @@ struct CarryLayer: View {
                             .offset(x: 10, y: -10)
                     }
                 }
-                .shadow(color: .black.opacity(0.2), radius: 22, y: 12)
+                .jfShadow(.lifted)
                 .overlay(alignment: .top) { if let here = carry.here { CarryWords(words: here).offset(y: -40) } }
                 .scaleEffect(carry.isLeaving ? 0.4 : isGoingIn ? 0.72 : 1)
                 .opacity(carry.isLeaving ? 0 : 1)
@@ -119,7 +119,7 @@ private struct PickedUp: ViewModifier {
     @State private var isUp = false
 
     func body(content: Content) -> some View {
-        content.scaleEffect(isUp ? 1 : 0.8).onAppear { withAnimation(Theme.Motion.pop) { isUp = true } }
+        content.scaleEffect(isUp ? 1 : 0.8).onAppear { withAnimation(Theme.Motion.lively) { isUp = true } }
     }
 }
 
@@ -428,7 +428,7 @@ struct ShelfScroll<Content: View>: View {
         carry.isOut = false
         close(to: pages)
         isCarrying = true
-        withAnimation(Theme.Motion.pop) { carry.pages = pages }
+        withAnimation(Theme.Motion.lively) { carry.pages = pages }
     }
 
     private func settle() {

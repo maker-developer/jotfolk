@@ -255,7 +255,7 @@ struct MadeRow: View {
             guard let due = change.due else { return change.kind.actionTitle }
             let today = DueDay.today()
             var text = due == today ? String(localized: "Today") : due == today.adding(days: 1) ? String(localized: "Tomorrow")
-                : due.date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                : due.date().formatted(.written.weekday(.abbreviated).day().month(.abbreviated))
             if let time = change.reminder { text += " · " + time.date(on: due).formatted(date: .omitted, time: .shortened) }
             return text
         case .plannedTasks: return String(localized: "\(change.memory?.tasks.count ?? 0) to-dos")
@@ -371,7 +371,7 @@ struct AnswerMenu<Items: View>: View {
 
     var body: some View {
         Menu {
-            if let date { Section(Calendar.current.isDateInToday(date) ? date.formatted(date: .omitted, time: .shortened) : date.formatted(.dateTime.day().month(.abbreviated).hour().minute())) { items } } else { items }
+            if let date { Section(Calendar.current.isDateInToday(date) ? date.formatted(date: .omitted, time: .shortened) : date.formatted(.written.day().month(.abbreviated).hour().minute())) { items } } else { items }
         } label: {
             AnswerIconLabel(glyph: .moreHorizontal)
         }

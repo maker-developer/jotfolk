@@ -65,7 +65,7 @@ struct PageLinkPicker: View {
                 ForEach(dates, id: \.date) { item in
                     Button { choose(item.date) } label: {
                         row(.calendar, Text(verbatim: item.title)) {
-                            Text(item.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                            Text(item.date, format: .written.weekday(.abbreviated).day().month(.abbreviated))
                                 .font(.jfSecondary)
                                 .foregroundStyle(Theme.graphite)
                         }

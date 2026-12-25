@@ -178,7 +178,7 @@ struct ActivityMap: View {
             if reduceMotion {
                 reveal = 1
             } else {
-                withAnimation(.easeOut(duration: 0.9).delay(0.15)) { reveal = 1 }
+                withAnimation(Theme.Motion.gentle.delay(0.15)) { reveal = 1 }
             }
         }
         .accessibilityElement()
@@ -254,12 +254,12 @@ struct AccountActivitySection: View {
             activity = AccountActivity.read(in: modelContext, calendar: calendar)
             if picked == nil { said = since }
             try? await Task.sleep(for: .milliseconds(350))
-            withAnimation(.snappy(duration: 0.6)) { shown = activity }
+            withAnimation(Theme.Motion.gentle) { shown = activity }
         }
     }
 
     private var since: String {
-        String(localized: "Since \(activity.start.formatted(.dateTime.month(.wide)))")
+        String(localized: "Since \(activity.start.formatted(.written.month(.wide)))")
     }
 
     /// Touching a day says what was written on it; touching it again lets it go.
@@ -272,7 +272,7 @@ struct AccountActivitySection: View {
                 return
             }
             picked = day
-            let date = activity.date(of: day).formatted(.dateTime.day().month(.abbreviated))
+            let date = activity.date(of: day).formatted(.written.day().month(.abbreviated))
             let pages = activity.pages(on: day, in: modelContext)
             said = switch pages.count {
             case 0: String(localized: "\(date) · nothing written")

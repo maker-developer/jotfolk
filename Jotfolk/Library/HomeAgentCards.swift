@@ -256,9 +256,9 @@ private struct AgentCardStory: View {
                 .padding(Theme.Space.m)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(Theme.card, in: .rect(cornerRadius: 12, style: .continuous))
-            .clipShape(.rect(cornerRadius: 12, style: .continuous))
-            .contentShape(.rect(cornerRadius: 12, style: .continuous))
+            .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.control, style: .continuous))
+            .clipShape(.rect(cornerRadius: Theme.Radius.control, style: .continuous))
+            .contentShape(.rect(cornerRadius: Theme.Radius.control, style: .continuous))
         }
         .buttonStyle(.pressableCard)
         .accessibilityElement(children: .combine)
@@ -288,7 +288,7 @@ private struct CardLinkPicture: View {
                     .transition(.opacity)
             } else if !isLoading {
                 Text(verbatim: String(link.host.prefix(1)).uppercased())
-                    .font(.system(size: 34, weight: .semibold, design: .rounded))
+                    .font(.system(size: Theme.Size.figure, weight: .semibold, design: .rounded))
                     .foregroundStyle(Theme.graphite.opacity(0.6))
             }
         }

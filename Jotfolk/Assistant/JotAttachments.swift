@@ -44,10 +44,10 @@ struct PendingAttachmentChip: View {
             } else { ProgressView().controlSize(.small) }
         }
         .frame(width: 64, height: 64)
-        .clipShape(.rect(cornerRadius: 14, style: .continuous))
+        .clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
         .overlay(alignment: .topTrailing) {
             Button(action: onRemove) {
-                Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                Image(systemName: "xmark").font(.system(size: Theme.Size.micro, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 20, height: 20).background(.black.opacity(0.55), in: .circle).padding(4).contentShape(.rect)
             }
             .buttonStyle(.pressable)
@@ -62,8 +62,8 @@ struct PendingAttachmentChip: View {
         HStack(spacing: Theme.Space.xs) {
             if let picture = attachment.picture, attachment.isReady || attachment.failed {
                 Image(decorative: picture, scale: 1).resizable().scaledToFill().frame(width: 34, height: 44)
-                    .clipShape(.rect(cornerRadius: 5, style: .continuous))
-                    .overlay { RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Theme.ink.opacity(0.1), lineWidth: 0.75) }
+                    .clipShape(.rect(cornerRadius: Theme.Radius.small, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(Theme.ink.opacity(0.1), lineWidth: 0.75) }
             } else if [.pdf, .file].contains(attachment.kind), !attachment.isReady, !attachment.failed {
                 // While Jot reads it, the page fills with its blue from the foot.
                 PageInk(progress: readShare, ink: .sky, size: Theme.Icon.m)

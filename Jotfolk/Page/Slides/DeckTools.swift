@@ -103,7 +103,7 @@ struct DeckTools: View {
     }
 
     private func symbol(_ symbol: String, _ name: LocalizedStringResource, isOn: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) { DeckToolFace(isOn: isOn) { Image(systemName: symbol).font(.system(size: 16.5, weight: .medium)) } }
+        Button(action: action) { DeckToolFace(isOn: isOn) { Image(systemName: symbol).font(.system(size: Theme.Size.control, weight: .medium)) } }
             .buttonStyle(.pressable)
             .accessibilityLabel(Text(name))
             .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -361,7 +361,7 @@ struct DeckPanelView: View {
     private func button(_ symbol: String, _ name: LocalizedStringKey, saysName: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.ink2).frame(maxWidth: .infinity, minHeight: 42).background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
+                Image(systemName: symbol).font(.system(size: Theme.Size.title, weight: .medium)).foregroundStyle(Theme.ink2).frame(maxWidth: .infinity, minHeight: 42).background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.control))
                 if saysName { Text(name).font(.caption2.weight(.medium)).foregroundStyle(Theme.graphite).lineLimit(1).minimumScaleFactor(0.8) }
             }
             .contentShape(.rect)
@@ -430,7 +430,7 @@ struct DeckIconPicker<Value: Hashable>: View {
         HStack(spacing: 0) {
             ForEach(items, id: \.0) { value, symbol, name in
                 Button { pick(value) } label: {
-                    Image(systemName: symbol).font(.system(size: 15, weight: .medium)).foregroundStyle(chosen == value ? Theme.accent : Theme.ink2).frame(maxWidth: .infinity, minHeight: 40).contentShape(.rect)
+                    Image(systemName: symbol).font(.system(size: Theme.Size.control, weight: .medium)).foregroundStyle(chosen == value ? Theme.accent : Theme.ink2).frame(maxWidth: .infinity, minHeight: 40).contentShape(.rect)
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel(Text(name))
@@ -479,7 +479,7 @@ struct SlideSwatches: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 36), spacing: 0)], alignment: .leading, spacing: 4) {
             if let none {
                 Button { pick(nil, false) } label: {
-                    Circle().strokeBorder(Theme.ink.opacity(0.2), lineWidth: 1).overlay { Image(systemName: "line.diagonal").font(.system(size: 14)).foregroundStyle(Theme.graphite) }.frame(width: 30, height: 30).modifier(Ring(isOn: chosen == nil))
+                    Circle().strokeBorder(Theme.ink.opacity(0.2), lineWidth: 1).overlay { Image(systemName: "line.diagonal").font(.system(size: Theme.Size.label)).foregroundStyle(Theme.graphite) }.frame(width: 30, height: 30).modifier(Ring(isOn: chosen == nil))
                 }
                 .accessibilityLabel(Text(none))
                 .accessibilityAddTraits(chosen == nil ? .isSelected : [])
@@ -686,7 +686,7 @@ struct DeckInkRow: View {
     }
 
     private func tool(_ symbol: String, _ name: LocalizedStringKey, _ isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) { DeckToolFace(isOn: isOn) { Image(systemName: symbol).font(.system(size: 17, weight: .medium)) } }.buttonStyle(.pressable).accessibilityLabel(Text(name)).accessibilityAddTraits(isOn ? .isSelected : [])
+        Button(action: action) { DeckToolFace(isOn: isOn) { Image(systemName: symbol).font(.system(size: Theme.Size.title, weight: .medium)) } }.buttonStyle(.pressable).accessibilityLabel(Text(name)).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 #endif

@@ -312,7 +312,7 @@ private struct CardPicture: View {
             .task(id: card.id) {
                 image = WebPictures.known(card)
                 guard image == nil, let found = await WebPictures.picture(of: card) else { return }
-                withAnimation(.easeOut(duration: 0.25)) { image = found }
+                withAnimation(Theme.Motion.quick) { image = found }
             }
     }
 }

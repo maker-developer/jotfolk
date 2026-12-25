@@ -297,17 +297,5 @@ extension ChartStyle {
 extension OptionColor {
     /// The colour of a chart mark: between the pale chip fill and the dark chip text, so marks
     /// stand out on the page in light and dark.
-    var chart: Color {
-        switch self {
-        case .gray: .dynamic(light: 0x8F8B84, dark: 0x8C8780)
-        case .brown: .dynamic(light: 0xA8703F, dark: 0xB07A50)
-        case .orange: .dynamic(light: 0xE07B2E, dark: 0xD9823A)
-        case .yellow: .dynamic(light: 0xC7A51A, dark: 0xBF9A22)
-        case .green: .dynamic(light: 0x3E9A5A, dark: 0x4FA868)
-        case .blue: .dynamic(light: 0x3F78D6, dark: 0x5A8FE6)
-        case .purple: .dynamic(light: 0x8A5BC9, dark: 0x9C72DB)
-        case .pink: .dynamic(light: 0xD0508F, dark: 0xD9649E)
-        case .red: .dynamic(light: 0xD64A3F, dark: 0xDD5F52)
-        }
-    }
+    var chart: Color { hue.solid }
 }

@@ -258,7 +258,7 @@ struct SlashMenu: View {
             Spacer(minLength: 0)
             if isFirst {
                 Image(systemName: "return")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: Theme.Size.note, weight: .semibold))
                     .foregroundStyle(Theme.graphite.opacity(0.7))
                     .accessibilityHidden(true)
             }

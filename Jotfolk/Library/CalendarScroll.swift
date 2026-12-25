@@ -237,7 +237,7 @@ struct DaysScroll<Content: View>: View {
         carry.finger = screen
         carry.isLeaving = false
         isCarrying = true
-        withAnimation(Theme.Motion.pop) { carry.tasks = tasks }
+        withAnimation(Theme.Motion.lively) { carry.tasks = tasks }
     }
 
     private func settle() {
@@ -270,7 +270,7 @@ struct DayCarryLayer: View {
             if let first = carry.tasks.first {
                 TaskSlip(task: first)
                     .background {
-                        if carry.tasks.count > 1 { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.card).rotationEffect(.degrees(4)).offset(x: 4, y: 5).shadow(color: .black.opacity(0.1), radius: 6, y: 3) }
+                        if carry.tasks.count > 1 { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).fill(Theme.card).rotationEffect(.degrees(4)).offset(x: 4, y: 5).jfShadow(.resting) }
                     }
                     .overlay(alignment: .topTrailing) {
                         if carry.tasks.count > 1 {
@@ -281,7 +281,7 @@ struct DayCarryLayer: View {
                         }
                     }
                     .rotationEffect(.degrees(-2.5))
-                    .shadow(color: .black.opacity(0.2), radius: 22, y: 12)
+                    .jfShadow(.lifted)
                     .scaleEffect(carry.isLeaving ? 0.4 : 1)
                     .opacity(carry.isLeaving ? 0 : 1)
                     .position(x: carry.finger.x, y: carry.finger.y - 44)
@@ -312,7 +312,7 @@ struct TaskSlip: View {
         .padding(.trailing, 16)
         .frame(maxWidth: 220, alignment: .leading)
         .fixedSize()
-        .background(Theme.card, in: .rect(cornerRadius: 16, style: .continuous))
+        .background(Theme.card, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
     }
 }
 

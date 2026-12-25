@@ -128,7 +128,7 @@ private struct SheetWorkspace: View {
     private var formulaBar: some View {
         HStack(spacing: Theme.Space.s) {
             Text(verbatim: model.selection.isSingle ? model.active.description : "\(model.selection.rows.count) × \(model.selection.columns.count)")
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .font(.system(size: Theme.Size.label, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
@@ -178,7 +178,7 @@ private struct SheetWorkspace: View {
             GlyphIcon(.searchSoft, size: 18, weight: GlyphStroke.control).foregroundStyle(Theme.graphite)
             TextField("Find in Sheet", text: $model.query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 16))
+                .font(.system(size: Theme.Size.control))
                 .focused($isFinding)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
@@ -190,7 +190,7 @@ private struct SheetWorkspace: View {
             barButton(.arrowUp, "Previous", Theme.ink2) { model.findNext(-1) }.disabled(model.found.isEmpty)
             barButton(.arrowDown, "Next", Theme.ink2) { model.findNext(1) }.disabled(model.found.isEmpty)
             Button("Done") { model.isFinding = false; model.query = "" }
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: Theme.Size.control, weight: .semibold))
                 .foregroundStyle(Theme.accent)
                 .buttonStyle(.plain)
         }
@@ -210,12 +210,12 @@ private struct SheetWorkspace: View {
                         ForEach(suggestions) { function in
                             Button { model.insert(function) } label: {
                                 VStack(alignment: .leading, spacing: 1) {
-                                    Text(verbatim: function.title(spanish: spanish)).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.accent)
-                                    Text(verbatim: function.purpose(spanish: spanish)).font(.system(size: 11)).foregroundStyle(Theme.graphite)
+                                    Text(verbatim: function.title(spanish: spanish)).font(.system(size: Theme.Size.label, weight: .semibold)).foregroundStyle(Theme.accent)
+                                    Text(verbatim: function.purpose(spanish: spanish)).font(.system(size: Theme.Size.note)).foregroundStyle(Theme.graphite)
                                 }
                                 .padding(.horizontal, 12)
                                 .frame(height: 42)
-                                .background(Theme.accentWash, in: .rect(cornerRadius: 12))
+                                .background(Theme.accentWash, in: .rect(cornerRadius: Theme.Radius.control))
                             }
                             .buttonStyle(.pressable)
                         }
@@ -227,7 +227,7 @@ private struct SheetWorkspace: View {
             } else if let function = model.openFunction, !function.arguments(spanish: spanish).isEmpty {
                 HStack(spacing: 6) {
                     Text("\(Text(verbatim: function.title(spanish: spanish)).fontWeight(.semibold).foregroundStyle(Theme.ink))\(Text(verbatim: "(\(function.arguments(spanish: spanish)))").foregroundStyle(Theme.accent))")
-                        .font(.system(size: 13))
+                        .font(.system(size: Theme.Size.label))
                     Spacer(minLength: 0)
                 }
                 .lineLimit(1)
@@ -238,7 +238,7 @@ private struct SheetWorkspace: View {
             HStack(spacing: 0) {
                 Button { model.usesNumberPad.toggle() } label: {
                     Text(verbatim: model.usesNumberPad ? "abc" : "123")
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
+                        .font(.system(size: Theme.Size.label, weight: .semibold, design: .rounded))
                         .foregroundStyle(Theme.ink)
                         .frame(width: 46, height: 36)
                         .background(Theme.paper, in: .capsule)
@@ -251,7 +251,7 @@ private struct SheetWorkspace: View {
                         ForEach(["=", "+", "-", "*", "/", "(", ")", ":", SheetWords.separator, "%", "$", "<", ">", "\"", "&"], id: \.self) { mark in
                             Button { model.type(mark) } label: {
                                 Text(verbatim: mark == "*" ? "×" : mark == "/" ? "÷" : mark == "-" ? "−" : mark)
-                                    .font(.system(size: 19, weight: .medium, design: .rounded))
+                                    .font(.system(size: Theme.Size.title, weight: .medium, design: .rounded))
                                     .foregroundStyle(Theme.ink)
                                     .frame(width: 38, height: 44)
                                     .contentShape(.rect)
@@ -323,7 +323,7 @@ private struct SheetWorkspace: View {
         GlyphIcon(glyph, size: 20, weight: GlyphStroke.control)
             .foregroundStyle(isOn ? Theme.accent : Theme.ink2)
             .frame(width: 42, height: 40)
-            .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: 11))
+            .background(isOn ? Theme.accentWash : .clear, in: .rect(cornerRadius: Theme.Radius.control))
             .contentShape(.rect)
     }
 
@@ -404,7 +404,7 @@ private struct SheetWorkspace: View {
             }
         } label: {
             Text(verbatim: mark(format, cell))
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
+                .font(.system(size: Theme.Size.control, weight: .semibold, design: .rounded))
                 .foregroundStyle(format == .automatic ? Theme.ink2 : Theme.accent)
                 .frame(minWidth: 44, minHeight: 40)
                 .contentShape(.rect)
@@ -593,7 +593,7 @@ private struct SheetWorkspace: View {
             }
         } label: {
             Text(verbatim: sheet.name)
-                .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
+                .font(.system(size: Theme.Size.label, weight: isCurrent ? .semibold : .regular))
                 .foregroundStyle(isCurrent ? Theme.ink : Theme.graphite)
                 .padding(.horizontal, 13)
                 .frame(height: 32)
@@ -639,7 +639,7 @@ private struct SheetWorkspace: View {
                     Text(name).foregroundStyle(Theme.graphite)
                     Text(verbatim: value).fontWeight(.semibold).foregroundStyle(Theme.accent).monospacedDigit().contentTransition(.numericText())
                 }
-                .font(.system(size: 13))
+                .font(.system(size: Theme.Size.label))
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, 12)

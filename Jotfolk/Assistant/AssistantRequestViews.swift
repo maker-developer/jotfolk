@@ -62,7 +62,7 @@ struct RequestCard<Content: View, Actions: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 title
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.system(size: Theme.Size.title, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 if let subtitle {
@@ -152,8 +152,8 @@ extension View {
     /// words read over anything, with a soft shadow.
     func requestSurface() -> some View {
         self
-            .glassEffect(.regular.tint(Theme.card.opacity(0.55)), in: .rect(cornerRadius: 34, style: .continuous))
-            .shadow(color: .black.opacity(0.06), radius: 22, x: 0, y: 8)
+            .glassEffect(.regular.tint(Theme.card.opacity(0.55)), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+            .jfShadow(.resting)
     }
 }
 
@@ -170,7 +170,7 @@ struct CardTextButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 17))
+                .font(.system(size: Theme.Size.title))
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 12)
                 .frame(height: 44)
@@ -206,7 +206,7 @@ struct CardSendButton: View {
     var body: some View {
         Button(action: action) {
             Text(verbatim: title)
-                .font(.system(size: 17, weight: .medium))
+                .font(.system(size: Theme.Size.title, weight: .medium))
                 .foregroundStyle(isEnabled ? Theme.ink : Theme.graphite)
                 .padding(.horizontal, 18)
                 .frame(height: 44)
@@ -257,7 +257,7 @@ private struct ChoicePanel: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: Theme.Space.m) {
                 Text(JotTextInline.parse(question.prompt))
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.system(size: Theme.Size.title, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -292,7 +292,7 @@ CardCloseButton { onReply(.answer(.dismissed)) }
                     .frame(width: NumberedOption.circle)
                 TextField("Add something else", text: $other, axis: .vertical)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 18))
+                    .font(.system(size: Theme.Size.title))
                     .lineLimit(1...4)
                     .focused($isWriting)
                     .submitLabel(.send)
@@ -372,14 +372,14 @@ private struct NumberedOption: View {
                             .transition(.symbolEffect(.drawOn))
                     } else {
                         Text(verbatim: "\(number)")
-                            .font(.system(size: 18, weight: .regular).monospacedDigit())
+                            .font(.system(size: Theme.Size.title, weight: .regular).monospacedDigit())
                             .foregroundStyle(Theme.ink)
                     }
                 }
                 .frame(width: Self.circle, height: Self.circle)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.system(size: 19))
+                        .font(.system(size: Theme.Size.title))
                         .foregroundStyle(Theme.ink)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
@@ -400,8 +400,8 @@ private struct NumberedOption: View {
             .padding(.horizontal, Theme.Space.s)
             .padding(.vertical, 11)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isOn ? Theme.accentWash.opacity(0.6) : .clear, in: .rect(cornerRadius: 20, style: .continuous))
-            .contentShape(.rect(cornerRadius: 20))
+            .background(isOn ? Theme.accentWash.opacity(0.6) : .clear, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+            .contentShape(.rect(cornerRadius: Theme.Radius.panel))
         }
         .buttonStyle(.pressable)
         .opacity(status == .faded ? 0.5 : 1)
@@ -548,9 +548,9 @@ private struct FieldRow: View {
             .lineLimit(lines)
             .padding(.horizontal, Theme.Space.m)
             .padding(.vertical, Theme.Space.s + 4)
-            .background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
+            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
             .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
                     .strokeBorder(hasProblem ? Theme.overdue : .clear, lineWidth: 1.5)
             }
     }
@@ -849,7 +849,7 @@ private struct QuizPanel: View {
                     VStack(alignment: .leading, spacing: Theme.Space.m) {
                         if question.kind != .flashcard {
                             Text(JotTextInline.parse("\(question.id). \(question.prompt)"))
-                                .font(.system(size: 19, weight: .semibold))
+                                .font(.system(size: Theme.Size.title, weight: .semibold))
                                 .foregroundStyle(Theme.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -889,7 +889,7 @@ private struct QuizPanel: View {
         HStack(spacing: Theme.Space.s) {
             stepButton("chevron.left", label: "Previous Question", isEnabled: index > 0) { go(to: index - 1) }
             Text(verbatim: "\(index + 1)/\(quiz.questions.count)")
-                .font(.system(size: 18, weight: .semibold).monospacedDigit())
+                .font(.system(size: Theme.Size.title, weight: .semibold).monospacedDigit())
                 .foregroundStyle(Theme.ink)
                 .contentTransition(.numericText())
                 .frame(minWidth: 44)
@@ -925,7 +925,7 @@ private struct QuizPanel: View {
                 .frame(width: NumberedOption.circle)
             TextField(question?.kind == .shortAnswer ? "Your answer" : "Add something else", text: $typed, axis: .vertical)
                 .textFieldStyle(.plain)
-                .font(.system(size: 18))
+                .font(.system(size: Theme.Size.title))
                 .lineLimit(1...4)
                 .focused($isTyping)
                 .disabled(answer != nil || isTurned)
@@ -1174,12 +1174,12 @@ private struct FlipCard: View {
             withAnimation(Theme.Motion.quick) { showsBack = flipped }
             return
         }
-        withAnimation(Theme.Motion.leave) {
+        withAnimation(Theme.Motion.quick) {
             angle = flipped ? 90 : -90
         } completion: {
             showsBack = flipped
             angle = flipped ? -90 : 90
-            withAnimation(Theme.Motion.pop) { angle = 0 }
+            withAnimation(Theme.Motion.lively) { angle = 0 }
         }
     }
 }
@@ -1366,7 +1366,7 @@ private struct ScoreRing: View {
             if reduceMotion {
                 drawn = true
             } else {
-                withAnimation(Theme.Motion.trace.delay(0.1)) { drawn = true }
+                withAnimation(Theme.Motion.gentle.delay(0.1)) { drawn = true }
             }
         }
         .accessibilityHidden(true)
@@ -1444,7 +1444,7 @@ extension AssistantQuestion {
                 guard !value.isEmpty else { return nil }
                 switch field.kind {
                 case .date:
-                    return DueDay(string: value)?.date().formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) ?? value
+                    return DueDay(string: value)?.date().formatted(.written.weekday(.abbreviated).day().month(.abbreviated)) ?? value
                 case .time:
                     return ReminderTime(string: value)?.date(on: .today()).formatted(date: .omitted, time: .shortened) ?? value
                 default:
@@ -1559,7 +1559,7 @@ extension AssistantPermissionRequest {
             if let text = changes["text"] { lines.append(String(localized: "Rename to “\(text)”")) }
             if let due = changes["due"] {
                 if let day = DueDay(string: due) {
-                    let date = day.date().formatted(.dateTime.weekday(.wide).day().month(.wide))
+                    let date = day.date().formatted(.written.weekday(.wide).day().month(.wide))
                     lines.append(String(localized: "Due \(date)"))
                 } else {
                     lines.append(String(localized: "Remove the due date"))

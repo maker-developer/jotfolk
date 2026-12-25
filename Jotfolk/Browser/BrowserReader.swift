@@ -20,7 +20,7 @@ struct BrowserReader: View {
                             Text(verbatim: article.site.isEmpty ? BrowserAddress.site(URL(string: article.address)) : article.site)
                         }
                         .font(.footnote).foregroundStyle(Theme.graphite)
-                        Text(verbatim: article.title).font(.system(size: 30, weight: .bold)).foregroundStyle(Theme.ink)
+                        Text(verbatim: article.title).font(.system(size: Theme.Size.figure, weight: .bold)).foregroundStyle(Theme.ink)
                         if !article.author.isEmpty { Text(verbatim: article.author).font(.jfSecondary).foregroundStyle(Theme.graphite) }
                     }
                     .padding(.bottom, Theme.Space.s)
@@ -44,21 +44,21 @@ struct BrowserReader: View {
 
     @ViewBuilder private func line(_ block: BrowserArticle.Block) -> some View {
         switch block.kind {
-        case "heading1", "heading2": Text(verbatim: block.text).font(.system(size: 23, weight: .bold)).foregroundStyle(Theme.ink).padding(.top, Theme.Space.s)
-        case "heading3": Text(verbatim: block.text).font(.system(size: 19, weight: .semibold)).foregroundStyle(Theme.ink)
+        case "heading1", "heading2": Text(verbatim: block.text).font(.system(size: Theme.Size.title, weight: .bold)).foregroundStyle(Theme.ink).padding(.top, Theme.Space.s)
+        case "heading3": Text(verbatim: block.text).font(.system(size: Theme.Size.title, weight: .semibold)).foregroundStyle(Theme.ink)
         case "bulleted":
             HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
                 Text(verbatim: "•").foregroundStyle(Theme.graphite)
                 Text(verbatim: block.text).foregroundStyle(Theme.ink)
             }
-            .font(.system(size: 18)).lineSpacing(6)
-        case "quote": Text(verbatim: block.text).font(.system(size: 18)).italic().foregroundStyle(Theme.graphite).lineSpacing(6).padding(.leading, Theme.Space.l).overlay(alignment: .leading) { Capsule().fill(Theme.line).frame(width: 3) }
-        case "code": Text(verbatim: block.text).font(.system(size: 14, design: .monospaced)).foregroundStyle(Theme.ink).padding(Theme.Space.m).frame(maxWidth: .infinity, alignment: .leading).background(Theme.paper, in: .rect(cornerRadius: 14, style: .continuous))
+            .font(.system(size: Theme.Size.title)).lineSpacing(6)
+        case "quote": Text(verbatim: block.text).font(.system(size: Theme.Size.title)).italic().foregroundStyle(Theme.graphite).lineSpacing(6).padding(.leading, Theme.Space.l).overlay(alignment: .leading) { Capsule().fill(Theme.line).frame(width: 3) }
+        case "code": Text(verbatim: block.text).font(.system(size: Theme.Size.label, design: .monospaced)).foregroundStyle(Theme.ink).padding(Theme.Space.m).frame(maxWidth: .infinity, alignment: .leading).background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
         case "image":
             if let link = block.link, let url = URL(string: link) {
-                AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { Theme.paper.frame(height: 180) }.clipShape(.rect(cornerRadius: 18, style: .continuous))
+                AsyncImage(url: url) { $0.resizable().scaledToFit() } placeholder: { Theme.paper.frame(height: 180) }.clipShape(.rect(cornerRadius: Theme.Radius.card, style: .continuous))
             }
-        default: Text(verbatim: block.text).font(.system(size: 18)).foregroundStyle(Theme.ink).lineSpacing(7)
+        default: Text(verbatim: block.text).font(.system(size: Theme.Size.title)).foregroundStyle(Theme.ink).lineSpacing(7)
         }
     }
 }

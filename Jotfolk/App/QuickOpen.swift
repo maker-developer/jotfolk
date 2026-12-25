@@ -120,7 +120,7 @@ struct QuickOpen: View {
             .frame(maxWidth: 580)
             .background(Theme.card.opacity(0.55), in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
             .glassEffect(.regular, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
-            .shadow(color: .black.opacity(0.14), radius: 30, y: 12)
+            .jfShadow(.lifted)
             .padding(.top, 72)
             .padding(.horizontal, Theme.Space.xl)
         }

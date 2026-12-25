@@ -72,7 +72,7 @@ struct FolderSheet: View {
                     Group {
                         if isFolder { picture(pattern, width: 210, papers: papers, open: isOpen ? 1 : 0) } else { SignFace(sign: sign, paint: paint, size: 116) }
                     }
-                    .animation(.spring(duration: 0.5, bounce: 0.36), value: isOpen)
+                    .animation(Theme.Motion.lively, value: isOpen)
                     .frame(height: 186)
                     .padding(.top, Theme.Space.s)
                     TextField(isFolder ? "Folder Name" : "Untitled", text: $name)
@@ -158,7 +158,7 @@ struct FolderSheet: View {
                                     GlyphIcon(.image, size: 26, weight: GlyphStroke.control)
                                         .foregroundStyle(Theme.graphite)
                                         .frame(width: 78, height: 48)
-                                        .background(Theme.paper, in: .rect(cornerRadius: 13, style: .continuous))
+                                        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.card, style: .continuous))
                                     Text("Your Photo").font(.caption).foregroundStyle(Theme.graphite)
                                 }
                             }
@@ -184,7 +184,7 @@ struct FolderSheet: View {
                 .frame(width: 78, height: 42, alignment: .bottom)
                 .clipped()
                 .padding(4)
-                .overlay { RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Theme.accent, lineWidth: isOn ? 2.4 : 0) }
+                .overlay { RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous).strokeBorder(Theme.accent, lineWidth: isOn ? 2.4 : 0) }
             Text(title).font(.caption.weight(isOn ? .semibold : .regular)).foregroundStyle(isOn ? Theme.ink : Theme.graphite).lineLimit(1)
         }
         .contentShape(.rect)

@@ -37,8 +37,8 @@ struct WebStage: View {
             .allowsHitTesting(false)
             .frame(height: 280)
             .background(Theme.paper)
-            .clipShape(.rect(cornerRadius: 24, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.5) }
+            .clipShape(.rect(cornerRadius: Theme.Radius.panel, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.5) }
             .overlay(alignment: .bottomLeading) {
                 if problems > 0 {
                     Text("\(problems) errors").font(.subheadline.weight(.semibold)).foregroundStyle(DiffInk.removed)
@@ -87,7 +87,7 @@ struct ScriptStage: View {
         }
         .padding(Theme.Space.l)
         .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
-        .background(Theme.paper, in: .rect(cornerRadius: 24, style: .continuous))
+        .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
         .jfFeedback(.jfSuccess, trigger: runner.finished)
     }
 }
@@ -108,7 +108,7 @@ struct AppStage: View {
                 Spacer(minLength: 0)
             }
             .padding(Theme.Space.l)
-            .background(Theme.paper, in: .rect(cornerRadius: 24, style: .continuous))
+            .background(Theme.paper, in: .rect(cornerRadius: Theme.Radius.panel, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.pressableCard)

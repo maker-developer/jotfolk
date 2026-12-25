@@ -215,7 +215,7 @@ struct AccountHeader: View {
                     if reduceMotion {
                         drawn = 1
                     } else {
-                        withAnimation(.easeInOut(duration: 1.1).delay(0.2)) { drawn = 1 }
+                        withAnimation(Theme.Motion.gentle.delay(0.2)) { drawn = 1 }
                     }
                 }
             TextField(text: $name) { given.map { Text(verbatim: $0) } ?? Text("Your Name") }
