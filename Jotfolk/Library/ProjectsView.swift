@@ -128,6 +128,12 @@ struct ProjectsView: View {
         // Titles and text of every page, always at hand under the title.
         .searchable(text: $searchText, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search pages"))
         .onSubmit(of: .search) { LibraryStore.shared.kept.remember(query) }
+        .onChange(of: appModel.wordsToFind, initial: true) {
+            guard let words = appModel.wordsToFind, appModel.usesTabs else { return }
+            appModel.wordsToFind = nil
+            searchText = words
+            isSearching = true
+        }
         .onChange(of: isSearching) { if !isSearching { withAnimation(Theme.Motion.standard) { filters = [] } } }
         // Off the main thread, once the typing rests, keeping what was found until there's more.
         .task(id: asked) {

@@ -99,6 +99,28 @@ final class AccountSpace {
         }
     }
 
+    #if os(iOS)
+    /// What the share sheet shows without opening the app: the folders, and the last pages written in.
+    func setDesk() {
+        let all = PageRepository(context: container.mainContext).livePages()
+        // In the order they're seen in, each under the one it's in; what's inside a code project is its own.
+        let folders = all.filter { page in page.isFolder && !page.ancestors.contains(where: \.isCodeProject) }
+            .map { (path: ($0.ancestors.map(\.displayTitle) + [$0.displayTitle]), page: $0) }
+            .sorted { one, other in
+                let pair = zip(one.path, other.path).first { $0 != $1 }
+                return pair.map { $0.localizedStandardCompare($1) == .orderedAscending } ?? (one.path.count < other.path.count)
+            }
+            .map { Inbox.Desk.Place(id: $0.page.uuid, name: $0.page.displayTitle, depth: $0.path.count - 1) }
+        let written = all.filter { $0.kind == .document && !$0.isFolder && !$0.isCodeProject && $0.fileType == nil && [nil, .document, .checklist, .meeting].contains($0.madeAs) }
+        Inbox.desk = Inbox.Desk(owner: userID, folders: folders, pages: written.sorted { $0.updatedAt > $1.updatedAt }.prefix(6).map { .init(id: $0.uuid, name: $0.displayTitle) })
+    }
+
+    /// What was shared from other apps since the last time.
+    func takeShared() {
+        Task { await appModel.takeShared(for: userID, container.mainContext) }
+    }
+    #endif
+
     /// The navigation of windows opened after the first (Mac and iPad), each its own: they
     /// share the account and Jot's conversation, not what they show.
     private let windowModels = NSHashTable<AppModel>.weakObjects()
@@ -320,6 +342,15 @@ final class AccountSpaces {
             Task { await space.refreshProfile(account) }
             // What the server can do now: its models, and whether it draws.
             Task { await AgentModelStore.shared.load() }
+            #if os(iOS)
+            space.takeShared()
+            // Once the screens are up.
+            Task {
+                try? await Task.sleep(for: .seconds(6))
+                PhoneSearch.shared.refresh()
+                space.setDesk()
+            }
+            #endif
         } catch {
             failure = error.localizedDescription
         }
@@ -347,6 +378,8 @@ final class AccountSpaces {
         ProfilePictureStore.shared.use(folder: nil, defaults: nil)
         #if os(iOS)
         JotBrowser.shared.use(userID: nil, defaults: nil, folder: nil)
+        PhoneSearch.shared.forget()
+        Inbox.clear()
         #endif
         PeopleDirectory.shared.forget()
         // The next account doesn't start with this one's agents, nor with its model.

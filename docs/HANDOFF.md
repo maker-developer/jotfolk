@@ -5,6 +5,9 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-25
 
+- **Jotfolk outside its icon** (2026-12-25): pages in the iPhone's own search, sharing to Jotfolk from any app, and calls and meetings in the Dynamic
+  Island and on the Lock Screen (see “Outside the app”). All three allowed by a free Apple account. The last two are extensions and need Xcode to be
+  signed in to sign them for the iPhone; until then the iPhone gets the build without them.
 - **An empty chat is the agent, large, and “What shall we do?”**, in the middle (`ThreadGreeting`, Jot's and every agent's, new ones too), asked by
   the owner on 2026-12-25: no instructions shown, nothing suggested, no quick actions for the open page or a file. `AssistantSuggestions` is gone, and with
   it the AI call it made in the background from their pages' titles. On the iPhone since 2026-12-25 (4102c00). The iPad is untried.
@@ -353,6 +356,21 @@ Asked for as a whole: an app of the first rank, not five designers'. Values and 
   deleted on opening.
 - **On the server, written and not run**: `20270110120000_no_home_no_bell` drops `agent_cards` and `activity` for good, with
   `assign_notify` and `activity_read`. It goes last (“To publish”, at the top), since the `agents` that's live still writes cards.
+
+## Outside the app — 2026-12-25
+- **The iPhone's search** (`PhoneSearch`): each page with its name, words, place and face, kept on the device for the account that's open. It's written again
+  only for what changed (stamps in `Caches/Phone Search.json`), a few seconds after opening and on leaving the app; it goes on signing out, and has a switch in
+  Account › Privacy and the Web. A result opens its page; a search begun there goes on in Projects (`AppModel.look(for:)`, untried: the system didn't offer it).
+- **Sharing** (`JotfolkShare`, `Shared/Inbox.swift`): photos, links, words, PDFs and office files, up to ten. The sheet leaves a parcel in the App Group's folder,
+  and the app takes it in when it opens (`AppModel.takeShared`): one page with all of it, or the end of a page that's there. Nothing is sent from the sheet, so
+  it isn't on their other devices until Jotfolk is opened. The places it lists are written by the app (`AccountSpace.setDesk`); no list means nobody's signed in.
+- **The Dynamic Island** (`JotfolkLive`, `Shared/LiveWork.swift`, `LiveIsland`): `LiveIsland` watches `JotCall` and `MeetingRecorder`, which know nothing of it. Its
+  buttons are intents that run in the app (`LiveHands`). Agents working on the server aren't there: telling the Island from a server needs the paid account.
+- **Signing**: both extensions and the App Group `group.com.jotfolk.app` need an Apple account in Xcode › Settings › Accounts. Without the entitlement
+  `Inbox` finds no folder and does nothing, and without `NSSupportsLiveActivities` neither does `LiveIsland`, so the app runs the same built without them.
+- Seen in the simulator: search, its result and its switch; a link, two photos and a PDF shared, to a new page and to one that's there; a call muted and hung up
+  and a meeting paused from the Island, a touch on it opening the thread or the meeting, and the Lock Screen. Untried: all of it on an iPhone, the iPad, resuming a
+  meeting's microphone from outside the app, sharing while signed out.
 
 ## What agents can do — 2026-12-25
 

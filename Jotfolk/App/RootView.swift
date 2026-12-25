@@ -1,5 +1,8 @@
 import SwiftUI
 import SwiftData
+#if os(iOS)
+import CoreSpotlight
+#endif
 import JotfolkCore
 import JotfolkData
 import JotfolkDesign
@@ -92,6 +95,14 @@ struct RootView: View {
                 appModel.pendingPageID = id
                 return
             }
+            // The call, tapped in the Dynamic Island or on the Lock Screen.
+            if url.scheme == "jotfolk", url.host() == "call" {
+                if JotCall.shared.isOn {
+                    appModel.openJot()
+                    appModel.openAgentID = JotCall.shared.who == AgentStage.jot ? nil : JotCall.shared.who
+                }
+                return
+            }
             // A file of Word, PowerPoint or Excel, handed over from another app.
             if url.isFileURL {
                 Task {
@@ -102,6 +113,11 @@ struct RootView: View {
             guard let token = SharingAPI.token(in: url) else { return }
             Task { joinFailure = await SharingClient.join(token: token, appModel: appModel) }
         }
+        #if os(iOS)
+        // A page found in the iPhone's own search, or the search itself, to go on with it here.
+        .onContinueUserActivity(CSSearchableItemActionType) { appModel.pendingPageID = PhoneSearch.page(in: $0) }
+        .onContinueUserActivity(CSQueryContinuationActionType) { if let words = PhoneSearch.words(in: $0) { appModel.look(for: words) } }
+        #endif
         .alert("That file couldn't be read", isPresented: $fileFailed) {
             Button("OK", role: .cancel) {}
         } message: {

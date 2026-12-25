@@ -159,6 +159,79 @@ extension AppModel {
         return page
     }
 
+    /// What was shared with Jotfolk from other apps while it wasn't open: each lot is a page with all of
+    /// it, or goes at the end of the one chosen. Whatever can't be read is let go, so it isn't tried for ever.
+    func takeShared(for owner: String, _ context: ModelContext) async {
+        let waiting = Inbox.waiting(for: owner)
+        guard !waiting.isEmpty else { return }
+        let repository = PageRepository(context: context)
+        var pages: [Page] = [], blocks: [Block] = [], places: Set<String> = [], failed = false
+        for (parcel, folder) in waiting {
+            // Two windows could be looking at once.
+            guard !Self.taking.contains(parcel.id) else { continue }
+            Self.taking.insert(parcel.id)
+            let guests = parcel.things.compactMap { thing -> Guest? in
+                let url = thing.file.map { folder.appendingPathComponent($0) }
+                return switch thing.kind {
+                case .photo: url.flatMap { try? Data(contentsOf: $0) }.map { .photo($0, name: nil) }
+                case .file: url.flatMap(Self.own).map { .file($0) }
+                case .link: thing.text.flatMap(URL.init(string:)).map { .link($0) }
+                case .words: thing.text.map { .words($0) }
+                }
+            }
+            if let page = parcel.page.flatMap(repository.page(with:)), !page.isTrashed {
+                var made: [Block] = []
+                for guest in guests { made += await write(guest, in: page, after: made.last ?? page.orderedBlocks.last, repository, context, pages: &pages) }
+                if made.isEmpty { failed = true } else { places.insert(page.displayTitle) }
+                blocks += made
+            } else {
+                let home = parcel.folder.flatMap(repository.page(with:)).flatMap { $0.isTrashed ? nil : $0 }
+                if let page = await bring(guests, named: parcel.title, into: home, repository, context) {
+                    pages.append(page)
+                    places.insert(home?.displayTitle ?? String(localized: "Projects"))
+                } else { failed = true }
+            }
+            try? context.save()
+            Inbox.remove(folder)
+        }
+        guard !pages.isEmpty || !blocks.isEmpty else {
+            if failed { undo.offer("That file couldn't be read", button: "OK") {} }
+            return
+        }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        let names = places.sorted().formatted(.list(type: .and))
+        undo.offer(pages.isEmpty ? "Added at the end of \(names)" : "Added to \(names)") {
+            for block in blocks where !block.isDeleted && block.modelContext != nil { repository.deleteBlock(block) }
+            for page in pages where !page.isDeleted { repository.trash(page) }
+        }
+    }
+    private static var taking: Set<UUID> = []
+
+    /// A page with everything of a lot, called as they said. A file of Office alone is its own page.
+    private func bring(_ guests: [Guest], named title: String, into folder: Page?, _ repository: PageRepository, _ context: ModelContext) async -> Page? {
+        guard let first = guests.first else { return nil }
+        if guests.count == 1 {
+            guard let page = await bring(first, into: folder, repository, context) else { return nil }
+            // Without a name, a link's page takes the one its site gives.
+            if !title.isEmpty { repository.rename(page, to: title) }
+            return page
+        }
+        let page = repository.createPage(title: title, parent: folder)
+        var inside: [Page] = []
+        for guest in guests { _ = await write(guest, in: page, after: page.orderedBlocks.last, repository, context, pages: &inside) }
+        guard page.orderedBlocks.isEmpty else { return page }
+        repository.deletePermanently(page)
+        return nil
+    }
+
+    /// A copy to work with, under its own name: ours are thrown away once read.
+    private static func own(_ url: URL) -> URL? {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Guest-\(UUID().uuidString)", isDirectory: true)
+        let name = url.lastPathComponent, copy = folder.appendingPathComponent(String(name.drop { $0 != "-" }.dropFirst()))
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return (try? FileManager.default.copyItem(at: url, to: copy)) == nil ? nil : copy
+    }
+
     /// It becomes part of a page: a picture, a PDF, a card of its link, its words. A file of Word,
     /// PowerPoint or Excel is a page under this one, linked where it was left.
     private func write(_ guest: Guest, in page: Page, after previous: Block?, _ repository: PageRepository, _ context: ModelContext, pages: inout [Page]) async -> [Block] {

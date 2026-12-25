@@ -13,6 +13,9 @@ struct PrivacySettings: View {
     @State private var isAsking = true
     @State private var working: UUID?
     @State private var failure: String?
+    #if os(iOS)
+    @AppStorage(PhoneSearch.key, store: .standard) private var isInPhoneSearch = true
+    #endif
 
     private var sync: AccountSync? { AccountSpaces.shared.current?.sync }
 
@@ -77,6 +80,13 @@ struct PrivacySettings: View {
                 }
                 .transition(.opacity)
             }
+
+            #if os(iOS)
+            SettingsGroup {
+                SettingsToggle(Text("Pages in the \(UIDevice.current.model)'s search"), subtitle: Text("Found without opening Jotfolk. They don't leave this device."), isOn: $isInPhoneSearch)
+            }
+            .onChange(of: isInPhoneSearch) { PhoneSearch.shared.refresh() }
+            #endif
 
             SettingsGroup {
                 NavigationLink { ConnectAIScreen() } label: {

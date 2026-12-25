@@ -72,6 +72,8 @@ final class AppModel {
     var newPageRequest = 0
     /// A page to open as soon as the layout is ready (set when a reminder is tapped).
     var pendingPageID: UUID?
+    /// Words being looked for in the iPhone's own search, to go on looking for them here.
+    var wordsToFind: String?
     /// A to-do to go to in its page (from a reminder).
     var pendingBlock: PendingBlock?
     struct PendingBlock: Equatable {

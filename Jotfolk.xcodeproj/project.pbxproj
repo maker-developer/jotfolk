@@ -9,22 +9,94 @@
 /* Begin PBXBuildFile section */
 		048DE739EA0155BECA6DA096 /* JotfolkData in Frameworks */ = {isa = PBXBuildFile; productRef = A50AFFF4865B5C6874AE7A90 /* JotfolkData */; };
 		127FCE6A01937E704E15496B /* JotfolkCore in Frameworks */ = {isa = PBXBuildFile; productRef = E27E34795470CCF6E7F29CD0 /* JotfolkCore */; };
+		3751930BB1D397CA77395E60 /* JotfolkShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4A10463E7C566F4A4202E9CD /* JotfolkShare.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5B9A02BA985D4623B735E37C /* JotfolkLive.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 1BF03D57EB5F7217C1FA453B /* JotfolkLive.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5EC5B052365E9A8D0EA40DDC /* JotfolkDesign in Frameworks */ = {isa = PBXBuildFile; productRef = 27FF4C56EED8324FBB8951CC /* JotfolkDesign */; };
+		D49DBC3EC81227A373576D81 /* JotfolkCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5DE76A641CC81B85B483D732 /* JotfolkCore */; };
+		DB0AEDB268578B7B34CF7DD8 /* JotfolkCore in Frameworks */ = {isa = PBXBuildFile; productRef = 854DF55B7F783224D68A678F /* JotfolkCore */; };
+		EADBE20E67965E6C7B066492 /* JotfolkDesign in Frameworks */ = {isa = PBXBuildFile; productRef = 811B2F433C2E5F27D1BCADD9 /* JotfolkDesign */; };
+		F95DD686826004333FF2DE02 /* JotfolkDesign in Frameworks */ = {isa = PBXBuildFile; productRef = EDFC791268595F1258161407 /* JotfolkDesign */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		6770DD8E203EB82920D4B743 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4DBCFF958A79693256FF7AAC /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5FC1B8027D350852C859BB71;
+			remoteInfo = JotfolkLive;
+		};
+		84EC29517DA2A793D4E94A07 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4DBCFF958A79693256FF7AAC /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 38BDE0DF08014F9BF4D1FB83;
+			remoteInfo = JotfolkShare;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		9079AB3618244BAEDAAA289E /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				3751930BB1D397CA77395E60 /* JotfolkShare.appex in Embed Foundation Extensions */,
+				5B9A02BA985D4623B735E37C /* JotfolkLive.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		1BF03D57EB5F7217C1FA453B /* JotfolkLive.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = JotfolkLive.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4A10463E7C566F4A4202E9CD /* JotfolkShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = JotfolkShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		7FF5CF1C16B9979DDDF7A938 /* Jotfolk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Jotfolk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		1D35C08B60D889A4265C0959 /* JotfolkLive */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = JotfolkLive;
+			sourceTree = "<group>";
+		};
 		3C64CB0F797BD24BECF70131 /* Jotfolk */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
 			path = Jotfolk;
+			sourceTree = "<group>";
+		};
+		4817C9D9B834C383B353BE28 /* JotfolkShare */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = JotfolkShare;
+			sourceTree = "<group>";
+		};
+		8ED4D1900F179EF21F037AC8 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+			);
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		3BA540B55EB46A349B9BA55A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D49DBC3EC81227A373576D81 /* JotfolkCore in Frameworks */,
+				F95DD686826004333FF2DE02 /* JotfolkDesign in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		5ACB66D2E5307E823FC451EE /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -35,6 +107,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		9B08E81297486549B1D6520F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DB0AEDB268578B7B34CF7DD8 /* JotfolkCore in Frameworks */,
+				EADBE20E67965E6C7B066492 /* JotfolkDesign in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -42,6 +123,8 @@
 			isa = PBXGroup;
 			children = (
 				7FF5CF1C16B9979DDDF7A938 /* Jotfolk.app */,
+				4A10463E7C566F4A4202E9CD /* JotfolkShare.appex */,
+				1BF03D57EB5F7217C1FA453B /* JotfolkLive.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -50,6 +133,9 @@
 			isa = PBXGroup;
 			children = (
 				3C64CB0F797BD24BECF70131 /* Jotfolk */,
+				8ED4D1900F179EF21F037AC8 /* Shared */,
+				4817C9D9B834C383B353BE28 /* JotfolkShare */,
+				1D35C08B60D889A4265C0959 /* JotfolkLive */,
 				47C2B31A19A5E2484D2EEA7A /* Products */,
 			);
 			sourceTree = "<group>";
@@ -57,6 +143,56 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		38BDE0DF08014F9BF4D1FB83 /* JotfolkShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E914E1FF3B1867FC3AE8192F /* Build configuration list for PBXNativeTarget "JotfolkShare" */;
+			buildPhases = (
+				992ADA403C35D13E6CC80631 /* Sources */,
+				3BA540B55EB46A349B9BA55A /* Frameworks */,
+				C939DFF7C63443ED7B0C2FF7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				4817C9D9B834C383B353BE28 /* JotfolkShare */,
+				8ED4D1900F179EF21F037AC8 /* Shared */,
+			);
+			name = JotfolkShare;
+			packageProductDependencies = (
+				5DE76A641CC81B85B483D732 /* JotfolkCore */,
+				EDFC791268595F1258161407 /* JotfolkDesign */,
+			);
+			productName = JotfolkShare;
+			productReference = 4A10463E7C566F4A4202E9CD /* JotfolkShare.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		5FC1B8027D350852C859BB71 /* JotfolkLive */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 23269AE0043206C9B0A0419A /* Build configuration list for PBXNativeTarget "JotfolkLive" */;
+			buildPhases = (
+				8F8060BE36E0B8F79D611866 /* Sources */,
+				9B08E81297486549B1D6520F /* Frameworks */,
+				5181F5248394199EFFE654E9 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				1D35C08B60D889A4265C0959 /* JotfolkLive */,
+				8ED4D1900F179EF21F037AC8 /* Shared */,
+			);
+			name = JotfolkLive;
+			packageProductDependencies = (
+				854DF55B7F783224D68A678F /* JotfolkCore */,
+				811B2F433C2E5F27D1BCADD9 /* JotfolkDesign */,
+			);
+			productName = JotfolkLive;
+			productReference = 1BF03D57EB5F7217C1FA453B /* JotfolkLive.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		C58679E253A65228A408900E /* Jotfolk */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 052D429638B4350C684E65AF /* Build configuration list for PBXNativeTarget "Jotfolk" */;
@@ -64,13 +200,17 @@
 				351370F928E6935A9B8C0713 /* Sources */,
 				5ACB66D2E5307E823FC451EE /* Frameworks */,
 				962C275C8B78B4CA2A501BEB /* Resources */,
+				9079AB3618244BAEDAAA289E /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				EB5C377CBF179FB1DBFBAC26 /* PBXTargetDependency */,
+				1DE49B93A99F930D9C537EE6 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				3C64CB0F797BD24BECF70131 /* Jotfolk */,
+				8ED4D1900F179EF21F037AC8 /* Shared */,
 			);
 			name = Jotfolk;
 			packageProductDependencies = (
@@ -108,7 +248,7 @@
 			mainGroup = DBA2AD7932F233BD6A5CB5F3;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				BAF068B3CC8171ADE4668DED /* XCLocalSwiftPackageReference "Packages/JotfolkKit" */,
+				BAF068B3CC8171ADE4668DED /* XCLocalSwiftPackageReference "JotfolkKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 47C2B31A19A5E2484D2EEA7A /* Products */;
@@ -116,12 +256,28 @@
 			projectRoot = "";
 			targets = (
 				C58679E253A65228A408900E /* Jotfolk */,
+				38BDE0DF08014F9BF4D1FB83 /* JotfolkShare */,
+				5FC1B8027D350852C859BB71 /* JotfolkLive */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		5181F5248394199EFFE654E9 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		962C275C8B78B4CA2A501BEB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C939DFF7C63443ED7B0C2FF7 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -138,9 +294,72 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		8F8060BE36E0B8F79D611866 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		992ADA403C35D13E6CC80631 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		1DE49B93A99F930D9C537EE6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = JotfolkLive;
+			platformFilter = ios;
+			target = 5FC1B8027D350852C859BB71 /* JotfolkLive */;
+			targetProxy = 6770DD8E203EB82920D4B743 /* PBXContainerItemProxy */;
+		};
+		EB5C377CBF179FB1DBFBAC26 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = JotfolkShare;
+			platformFilter = ios;
+			target = 38BDE0DF08014F9BF4D1FB83 /* JotfolkShare */;
+			targetProxy = 84EC29517DA2A793D4E94A07 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		4923EAF33B7E496BB803BEC5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/Share.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 20261220;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Share-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Jotfolk;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Jotfolk";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.9;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jotfolk.app.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		557ECF0B864372CF8FEEB5EE /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -179,11 +398,75 @@
 			};
 			name = Debug;
 		};
+		5952D8560C9B6867740C13F8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 20261220;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Live-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Jotfolk;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Jotfolk";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.9;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jotfolk.app.live;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A1236A34CDAE85480848B6D7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 20261220;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Live-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Jotfolk;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Jotfolk";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.9;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jotfolk.app.live;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		C665FEC795947F88A0AB1AFD /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = Config/Jotfolk.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Config/Jotfolk.entitlements;
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 20261220;
@@ -206,6 +489,7 @@
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate to Jot or call it.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Jotfolk shows your latest photos when you add one to a message for Jot or an agent.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Jotfolk turns what you dictate to the assistant into text.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = NO;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = NO;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -231,6 +515,38 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
+		};
+		DB4075497423A36A00117E7A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/Share.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 20261220;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Share-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Jotfolk;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Jotfolk";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.9;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jotfolk.app.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
 		};
 		DE476B6AC4ADAEEE36BDC56A /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -267,6 +583,8 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = Config/Jotfolk.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = Config/Jotfolk.entitlements;
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 20261220;
@@ -289,6 +607,7 @@
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Jotfolk uses the microphone when you dictate to Jot or call it.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Jotfolk shows your latest photos when you add one to a message for Jot or an agent.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Jotfolk turns what you dictate to the assistant into text.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = NO;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = NO;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -327,6 +646,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		23269AE0043206C9B0A0419A /* Build configuration list for PBXNativeTarget "JotfolkLive" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5952D8560C9B6867740C13F8 /* Release */,
+				A1236A34CDAE85480848B6D7 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		B37D9BDDBAC9B5FDCAA5B503 /* Build configuration list for PBXProject "Jotfolk" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -336,10 +664,19 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		E914E1FF3B1867FC3AE8192F /* Build configuration list for PBXNativeTarget "JotfolkShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DB4075497423A36A00117E7A /* Release */,
+				4923EAF33B7E496BB803BEC5 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		BAF068B3CC8171ADE4668DED /* XCLocalSwiftPackageReference "Packages/JotfolkKit" */ = {
+		BAF068B3CC8171ADE4668DED /* XCLocalSwiftPackageReference "JotfolkKit" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/JotfolkKit;
 		};
@@ -350,6 +687,18 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = JotfolkDesign;
 		};
+		5DE76A641CC81B85B483D732 /* JotfolkCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = JotfolkCore;
+		};
+		811B2F433C2E5F27D1BCADD9 /* JotfolkDesign */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = JotfolkDesign;
+		};
+		854DF55B7F783224D68A678F /* JotfolkCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = JotfolkCore;
+		};
 		A50AFFF4865B5C6874AE7A90 /* JotfolkData */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = JotfolkData;
@@ -357,6 +706,10 @@
 		E27E34795470CCF6E7F29CD0 /* JotfolkCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = JotfolkCore;
+		};
+		EDFC791268595F1258161407 /* JotfolkDesign */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = JotfolkDesign;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

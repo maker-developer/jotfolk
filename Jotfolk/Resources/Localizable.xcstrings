@@ -27218,6 +27218,36 @@
           }
         }
       }
+    },
+    "Pages in the %@'s search": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Páginas en el buscador del %@"
+          }
+        }
+      }
+    },
+    "Found without opening Jotfolk. They don't leave this device.": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se encuentran sin abrir Jotfolk y no salen de este dispositivo."
+          }
+        }
+      }
+    },
+    "Added at the end of %@": {
+      "localizations": {
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadido al final de %@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -125,7 +125,9 @@ struct QuickOpen: View {
             .padding(.horizontal, Theme.Space.xl)
         }
         .onAppear {
-            query = ""
+            // What was being looked for in the system's search, if it comes from there.
+            query = appModel.wordsToFind ?? ""
+            appModel.wordsToFind = nil
             #if DEBUG
             if let text = Self.debugQuery {
                 query = text

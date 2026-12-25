@@ -18,6 +18,9 @@ struct JotfolkApp: App {
         // Before launch finishes, so a tap on a reminder that started the app gets through,
         // and the signed-in account's space is open for it.
         ReminderScheduler.shared.prepare()
+        #if os(iOS)
+        LiveIsland.shared.start()
+        #endif
         #if DEBUG
         // `-screenshots`: the sample pages without an account, for screenshots in the
         // simulator. Nothing syncs.
@@ -95,6 +98,9 @@ struct SignInGate: View {
                 // Back from iOS's Settings, or from saying yes to notifications: what waited, rings.
                 ReminderScheduler.shared.refreshSoon(after: .zero)
                 spaces.current?.appModel.sawThread()
+                #if os(iOS)
+                spaces.current?.takeShared()
+                #endif
                 if let space = spaces.current { space.appModel.assistant.goOnIfCut(context: space.container.mainContext) }
                 Task {
                     await account.renewIfNeeded()
@@ -106,6 +112,8 @@ struct SignInGate: View {
                 Watches.shared.leave()
                 spaces.current?.sync.pause()
                 #if os(iOS)
+                PhoneSearch.shared.refresh()
+                spaces.current?.setDesk()
                 AgentNotices.schedule()
                 #endif
             default:
