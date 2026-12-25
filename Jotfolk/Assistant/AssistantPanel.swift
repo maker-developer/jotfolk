@@ -637,7 +637,7 @@ struct AssistantPanel: View {
         .padding(.top, Theme.Space.s)
         .padding(.bottom, style == .screen ? Theme.Space.s : Theme.Space.m)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { appModel.stage.threadFloor = $0 }
-        .modifier(FieldGround())
+        .modifier(FieldFade())
     }
 
     private var glassBar: some View {
@@ -689,9 +689,10 @@ struct AssistantPanel: View {
 
     private var fieldGlass: some View {
         field
-        // One piece of glass. Nothing inside it is glass: its buttons are bare symbols and one
-        // ink circle.
-        .glassEffect(.regular.tint(Theme.page.opacity(0.35)).interactive(),
+        // One piece of glass, the system's as it is: no tint of its own and nothing solid right under
+        // it, or it has nothing to bend and looks like a white strip. Nothing inside it is glass: its
+        // buttons are bare symbols and one ink circle.
+        .glassEffect(.regular.interactive(),
                      in: .rect(cornerRadius: Self.barRadius, style: .continuous))
         .glassEffectID("field", in: composerSpace)
         .animation(Theme.Motion.standard, value: assistant.openRequest)
@@ -979,7 +980,8 @@ struct AssistantPanel: View {
 
     private var primaryFill: Color {
         switch primary {
-        case .dictate: Theme.paper
+        // Seen through, like the glass it's on: solid, it was a hole in it.
+        case .dictate: Theme.ink.opacity(0.07)
         case .send: Theme.accent.opacity(canSend ? 1 : 0.35)
         case .stop, .listening, .finish: Theme.accent
         case .transcribing: Theme.accent.opacity(0.55)

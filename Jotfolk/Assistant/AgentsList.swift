@@ -59,11 +59,14 @@ struct AssistantDrawer: View {
     var body: some View {
         Group {
             if appModel.usesTabs {
-                NavigationStack { list.navigationTitle(Text("Agents")).navigationBarTitleDisplayMode(.inline) }
+                NavigationStack { list.safeAreaBar(edge: .top, spacing: 0) { search }.navigationTitle(Text("Agents")).navigationBarTitleDisplayMode(.inline) }
             } else {
                 // Beside the app (iPad) a bar of its own would take the place of the screen's.
                 list.safeAreaBar(edge: .top, spacing: 0) {
-                    Text("Agents").font(.headline).foregroundStyle(Theme.ink).frame(maxWidth: .infinity).padding(.top, Theme.Space.l).padding(.bottom, Theme.Space.s).accessibilityAddTraits(.isHeader)
+                    VStack(spacing: 0) {
+                        Text("Agents").font(.headline).foregroundStyle(Theme.ink).frame(maxWidth: .infinity).padding(.top, Theme.Space.l).padding(.bottom, Theme.Space.s).accessibilityAddTraits(.isHeader)
+                        search
+                    }
                 }
             }
         }
@@ -83,10 +86,16 @@ struct AssistantDrawer: View {
         #endif
     }
 
+    /// Over the list, which passes under its glass.
+    private var search: some View {
+        SidebarSearchField(text: $words, isGlass: true, isAway: !appModel.isAssistantDrawerOpen)
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.vertical, Theme.Space.s)
+    }
+
     private var list: some View {
         ScrollView {
             VStack(spacing: 2) {
-                SidebarSearchField(text: $words, isOnPaper: true, isAway: !appModel.isAssistantDrawerOpen).padding(.horizontal, Theme.Space.s).padding(.bottom, Theme.Space.s)
                 if !sought.isEmpty { SaidResults(words: sought, onOpen: open) } else { everyone }
             }
             .padding(.horizontal, Theme.Space.s)
@@ -98,6 +107,7 @@ struct AssistantDrawer: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.immediately)
+        .scrollEdgeEffectStyle(.soft, for: .all)
         // Under the keyboard too, whose corners are round.
         .background { Theme.paper.ignoresSafeArea() }
         .safeAreaBar(edge: .bottom, spacing: 0) { if sought.isEmpty { newButton.transition(.opacity) } }

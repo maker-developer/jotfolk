@@ -59,6 +59,11 @@ import Testing
         #expect(try found(#"0x[0-9A-Fa-f]{6}\b"#, except: Self.drawn) == [])
     }
 
+    /// Glass in the page's own color looks like a white strip, not like glass.
+    @Test func glassIsNotPaintedLikeThePage() throws {
+        #expect(try found(#"tint\(Theme\.(page|paper)"#, except: []) == [])
+    }
+
     @Test func datesFollowTheLanguage() throws {
         #expect(try found(#"\.dateTime\b"#, except: []) == [])
     }

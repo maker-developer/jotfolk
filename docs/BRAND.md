@@ -106,6 +106,10 @@ Interlineado del texto 1,55. Las fechas, en el orden del idioma («23 dic»), co
 - Papeles del lienzo: liso, rayado, cuadrícula y puntos (puntos en Grafito al 45 %).
 - Barras flotantes con material translúcido, como el sistema en iOS 26.
 
+- **Las barras que flotan son Liquid Glass del sistema, tal cual:** sin teñirlas del color de la página y sin nada opaco justo debajo,
+  o no tienen qué doblar y parecen una tira blanca. Lo que pasa por detrás se ve dentro del cristal y se desvanece antes de su borde
+  de abajo (`FieldFade`). Un círculo dentro del cristal es translúcido, no macizo.
+
 ## Voz
 
 Calmada, breve y útil. Tuteo.

@@ -431,7 +431,7 @@ struct AgentDetailView: View {
             } }
             // Where its cursor rests in its own thread, over the field or its question.
             .overlay(alignment: .topLeading) { Color.clear.frame(width: 12, height: 12).agentPlace(.chat).offset(x: 34, y: -40) }
-            .modifier(FieldGround())
+            .modifier(FieldFade())
         }
         .animation(Theme.Motion.standard, value: pendingRequest)
         // The words soften under the bars, the system's own way, as in a chat: no band.
@@ -505,7 +505,7 @@ struct AgentDetailView: View {
                     .padding(.bottom, Self.inset)
             }
         }
-        .glassEffect(.regular.tint(Theme.page.opacity(0.35)).interactive(),
+        .glassEffect(.regular.interactive(),
                      in: .rect(cornerRadius: Self.restHeight / 2, style: .continuous))
     }
 
@@ -600,7 +600,7 @@ struct AgentDetailView: View {
                 }
             }
             .frame(width: 40, height: 40)
-            .background(kind == .dictate ? Theme.paper : Theme.accent, in: .circle)
+            .background(kind == .dictate ? Theme.ink.opacity(0.07) : Theme.accent, in: .circle)
             .contentShape(.circle)
             .animation(Theme.Motion.lively, value: kind)
         }

@@ -5,6 +5,9 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-25
 
+- **Real glass in the chats' field and the agents' search** (2026-12-25): the owner saw they weren't the system's Liquid Glass. The field's was
+  tinted like the page and had a solid ground under it (`FieldGround`, gone) that cut the words in a line; the search was a white capsule.
+  Now plain `.regular.interactive()`, with `FieldFade` starting inside the glass, and the list passing under the search. The iPad is untried.
 - **A camera of its own** (2026-12-25): the owner said the one in the agents' chat didn't work (see “The camera”). On the iPhone since
   2026-12-25 (1ae81ab), and **not seen with a real camera** yet: the simulator has none.
 - **Agents that do far more** (2026-12-25): pictures of their own in anything they make, 21 new things they can do, one memory of the

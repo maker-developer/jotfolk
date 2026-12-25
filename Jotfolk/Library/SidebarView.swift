@@ -413,12 +413,20 @@ private struct SidebarInkIcon<Icon: View>: View {
     }
 }
 
+private struct SearchGround: ViewModifier {
+    let isGlass: Bool
+
+    func body(content: Content) -> some View {
+        if isGlass { content.glassEffect(.regular.interactive(), in: .capsule) } else { content.background { Color.clear.jfWell(radius: Theme.Radius.control) } }
+    }
+}
+
 /// The sidebar's search field, with the Glyphfolk magnifier (the system's search field
 /// brings its own icons).
 struct SidebarSearchField: View {
     @Binding var text: String
-    /// On paper, where a well wouldn't be seen, it's a slip of white.
-    var isOnPaper = false
+    /// Floating over a list, a capsule of the system's glass; in the sidebar, which is glass already, a well.
+    var isGlass = false
     /// Where it is has been put away: the keyboard goes with it.
     var isAway = false
     @FocusState private var isFocused: Bool
@@ -442,8 +450,9 @@ struct SidebarSearchField: View {
         }
         .padding(.leading, Theme.Space.m)
         .padding(.trailing, text.isEmpty ? Theme.Space.m : Theme.Space.xs)
-        .frame(height: isOnPaper ? 40 : 36)
-        .background { if isOnPaper { Capsule().fill(Theme.page) } else { Color.clear.jfWell(radius: Theme.Radius.control) } }
+        .padding(.vertical, Theme.Space.xs)
+        .frame(minHeight: isGlass ? Theme.Control.regular : 36)
+        .modifier(SearchGround(isGlass: isGlass))
         .onChange(of: isAway) { if isAway { isFocused = false } }
         #if os(macOS)
         .onExitCommand { text = "" }

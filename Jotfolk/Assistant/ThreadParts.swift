@@ -132,15 +132,20 @@ struct DayMark: View {
     }
 }
 
-/// Under a thread's field: the words end above it, and nothing half shows behind it nor behind the tabs.
-struct FieldGround: ViewModifier {
+/// Under a thread's field: the words are seen bending in its glass and are gone by its lower edge, so
+/// no line of them is left between it and the tabs. It starts at the glass, never above it, where it
+/// would be a strip that cuts them.
+struct FieldFade: ViewModifier {
     func body(content: Content) -> some View {
         content.background {
             VStack(spacing: 0) {
-                LinearGradient(colors: [Theme.page.opacity(0), Theme.page], startPoint: .top, endPoint: .bottom).frame(height: 30)
+                LinearGradient(stops: [
+                    .init(color: Theme.page.opacity(0), location: 0), .init(color: Theme.page.opacity(0.1), location: 0.2),
+                    .init(color: Theme.page.opacity(0.45), location: 0.5), .init(color: Theme.page.opacity(0.85), location: 0.8), .init(color: Theme.page, location: 1),
+                ], startPoint: .top, endPoint: .bottom)
+                .frame(height: 64)
                 Theme.page
             }
-            .padding(.top, -16)
             .ignoresSafeArea(edges: .bottom)
             .allowsHitTesting(false)
         }
