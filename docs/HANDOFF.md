@@ -6,8 +6,8 @@ what has to stay true. History is in git, not here.
 ## Where it is now — 2026-12-25
 
 - **Agents that do far more** (2026-12-25): pictures of their own in anything they make, 21 new things they can do, one memory of the
-  person, a search of all that's been said, and going by themselves when something happens (see “What agents can do”). **Jot has it all in the app;
-  the others need the server's part, written and not run** (“To publish”).
+  person, a search of all that's been said, and going by themselves when something happens (see “What agents can do”). On the iPhone since 2026-12-25 (095b8e4);
+  nothing of it seen yet with the real AI. **Jot has it all in the app; the others need the server's part, written and not run** (“To publish”).
 - **Four places** (2026-12-25): Projects, Calendar, Agents, Account, and the +. Home, the widgets and the bell are gone for good,
   asked by the owner to have fewer screens (see “Four places”). On the iPhone since 2026-12-25 (d9cd33d).
   The server's part is written and **not run**.
