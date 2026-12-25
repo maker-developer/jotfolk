@@ -7,7 +7,7 @@ what has to stay true. History is in git, not here.
 
 - **An empty chat is the agent, large, and “What shall we do?”**, in the middle (`ThreadGreeting`, Jot's and every agent's, new ones too), asked by
   the owner on 2026-12-25: no instructions shown, nothing suggested, no quick actions for the open page or a file. `AssistantSuggestions` is gone, and with
-  it the AI call it made in the background from their pages' titles.
+  it the AI call it made in the background from their pages' titles. On the iPhone since 2026-12-25 (4102c00). The iPad is untried.
 - **Real glass in the chats' field and the agents' search** (2026-12-25): the owner saw they weren't the system's Liquid Glass. The field's was
   tinted like the page and had a solid ground under it (`FieldGround`, gone) that cut the words in a line; the search was a white capsule.
   Now plain `.regular.interactive()`, with `FieldFade` starting inside the glass, and the list passing under the search. On the iPhone since 2026-12-25 (917f1ab). The iPad is untried.
