@@ -22,6 +22,8 @@ struct AgentSheet: View {
     @State private var motion = CursorMotion()
     @State private var pad = CGSize.zero
     @GestureState private var finger: CGPoint?
+    /// Still: looked at now and then, only to see whether it has to set off.
+    @State private var rests = false
     /// Where it looks: at the part of the sheet in use.
     @State private var gaze = CGPoint(x: 0, y: 0.7)
     @State private var mood = CursorMood.calm
@@ -142,12 +144,12 @@ struct AgentSheet: View {
     private var stage: some View {
         let tip = look.shape.tip
         let home = CGPoint(x: pad.width / 2 - Self.size * (0.5 - tip.x / 100), y: pad.height / 2 - Self.size * (0.5 - tip.y / 100))
-        return TimelineView(.animation) { context in
-            let pose = motion.step(to: context.date)
+        return TimelineView(.animation(minimumInterval: rests && finger == nil ? 1 / 15 : nil)) { context in
+            let pose = motion.step(to: context.date), looks = pose.gaze.map { CGPoint(x: ($0.x * 40).rounded() / 40, y: ($0.y * 40).rounded() / 40) }
             ZStack(alignment: .topLeading) {
                 Color.clear
                 if pad != .zero {
-                    AgentFace(look, mood: mood, size: Self.size, gaze: pose.gaze ?? gaze)
+                    AgentFace(look, mood: mood, size: Self.size, gaze: looks ?? gaze)
                         .id(look.shape)
                         .transition(.scale(scale: 0.7).combined(with: .opacity))
                         .scaleEffect(samples.playing == nil || reduceMotion ? 1 : 1 + samples.level * 0.09)
@@ -155,6 +157,7 @@ struct AgentSheet: View {
                         .posed(reduceMotion ? CursorMotion.Pose(point: home) : pose, size: Self.size, tip: tip)
                 }
             }
+            .onChange(of: pose.isResting) { rests = $1 }
         }
         .frame(height: 212)
         .contentShape(.rect)

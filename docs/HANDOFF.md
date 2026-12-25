@@ -5,6 +5,9 @@ what has to stay true. History is in git, not here.
 
 ## Where it is now — 2026-12-25
 
+- **Agents that do far more** (2026-12-25): pictures of their own in anything they make, 21 new things they can do, one memory of the
+  person, a search of all that's been said, and going by themselves when something happens (see “What agents can do”). **Jot has it all in the app;
+  the others need the server's part, written and not run** (“To publish”).
 - **Four places** (2026-12-25): Projects, Calendar, Agents, Account, and the +. Home, the widgets and the bell are gone for good,
   asked by the owner to have fewer screens (see “Four places”). On the iPhone since 2026-12-25 (d9cd33d).
   The server's part is written and **not run**.
@@ -13,9 +16,8 @@ what has to stay true. History is in git, not here.
   and templates still use the system's order.
 - **On it since before** (f1c98f9): meetings and the map of Projects
   (see “Meetings and the map”).
-- **Asked by the owner on 2026-12-24, in this order**: a spending cap per agent (written, not deployed: “The daily limit” in “Who an
-  agent is”), then agents that react by themselves (overdue to-do, new row, new note), then one shared memory about the person that
-  they see and can delete. All three need the server.
+- **Asked by the owner on 2026-12-24**: a spending cap per agent (“The daily limit” in “Who an agent is”), agents that react by
+  themselves and one shared memory about the person that they see and can delete. All three are written; for agents other than Jot they need the server.
 - **Before that** (b631876): the way back to the newest line in every thread (`JumpToLatest`; an agent's thread
   no longer pulls down whoever is reading further up), one details screen for every agent (see “Who an agent is”), one way to hang up at
   a time (thrown to a side, the drop takes the bar's with it: `CallButton.isTaken`), and up to the Calendar's full-width top (`CalendarBanner`, the same cut as `ShelfHero`),
@@ -26,6 +28,9 @@ what has to stay true. History is in git, not here.
   app behind it, so it isn't told: that would be the server reading `profiles.display_name`.
 - **Live on the server**: migrations up to `20270108120000_documents_and_slides`; `jot` v23 (211fca1), `agents` v30, `calls` v5,
   `calls-b` v3 (b40c400). Not published: `web` (the MCP server, to read slides).
+- **To publish**, each with the owner's own yes and in this order: migrations `20270109120000_agent_daily_limit` and
+  `20270109130000_pictures_in_pages`; functions `agents`, `jot` (both read `_shared/manual.ts`) and `calls` (`relay.ts`); only then migration
+  `20270110120000_no_home_no_bell`, which erases `agent_cards` and `activity` for good. None of the SQL has run anywhere yet.
 - **Next, agreed**: more templates and native functions for presentations; before launch, the list below.
 - **To be confirmed with real use**: results told on a call past two minutes; several things asked in a row on a call; hanging up by
   voice and after 45 s; photos alone with the real model; Jot making documents and slides; files in the real Word and PowerPoint;
@@ -119,9 +124,10 @@ what has to stay true. History is in git, not here.
   made is held once against the request (three things or more, a long request, or a call that
   failed). A bad moment of the AI service is waited out for about ten minutes.
 - After changing a tool the app offers: run with `-dumpAppTools`, write its file into
-  `supabase/functions/agents/appTools.ts`, and deploy `agents`.
-- Jot's search on the web, its pictures and transcriptions still use an OpenAI key kept on the
-  device (`OpenAICatalog`), which nobody can enter any more. **They have to move to the server.**
+  `supabase/functions/agents/appTools.ts`, and deploy `agents`. Every tool's description is read with every request: say it in as few
+  words as it takes.
+- Jot searches the web from the device, without a key (`AssistantWeb`), and draws through `jot`. Only the transcription of an audio someone sends still
+  uses an OpenAI key kept on the device (`OpenAICatalog`), which nobody can enter any more. **It has to move to the server.**
 
 ## Working here
 
@@ -161,7 +167,7 @@ what has to stay true. History is in git, not here.
 
 - Turn the daily limit back on: `update public.server_switches set enabled = true where key =
   'jot_daily_limit'`, weigh it by each model's price, and give agents one of their own.
-- Move the web search, pictures and transcription of Jot to the server.
+- Move the transcription of the audios sent to Jot to the server.
 - Anonymous sign-ins off and leaked-password protection on, in Supabase Auth; own SMTP for the
   sign-in emails.
 - The privacy text, with what goes to Meta, OpenAI and Anthropic.
@@ -335,8 +341,37 @@ Asked for as a whole: an app of the first rank, not five designers'. Values and 
 - **Left on devices**: the old board (`Home Pictures`, its settings) isn't read nor erased, and goes with the account. `Bell.json` is
   deleted on opening.
 - **On the server, written and not run**: `20270110120000_no_home_no_bell` drops `agent_cards` and `activity` for good, with
-  `assign_notify` and `activity_read`. In this order, each with the owner's yes: `20270109120000_agent_daily_limit`; then `agents`,
-  `jot` (both read `_shared/manual.ts`) and `calls` (`relay.ts`); only then this one, since the `agents` that's live still writes cards.
+  `assign_notify` and `activity_read`. It goes last (“To publish”, at the top), since the `agents` that's live still writes cards.
+
+## What agents can do — 2026-12-25
+
+What Jot gets, every agent gets in the same change. Jot does it in the app; the others through `AgentHands` with the app open
+(`hands: 5`), and the server offers each one only to an app that knows how (`CRAFTS` and `LATER` in `agents/app.ts`).
+
+- **`JotCraft` is the one list** of what they can do besides writing in pages: what the model is told, when it asks first, how it's done.
+  `export_page`, `import_file`, `work_out` (SQL or JavaScript over their data, on the device), `draw_chart`, `page_versions`, `undo_work`, `recall`, `edit_picture`,
+  `make_qr`, `their_calendar`, `add_event`, `prepare_message` (never sends), `watch`. Those that change pages are with the rest in JotfolkData
+  (`AssistantShapingTools`: `merge_pages`, `split_page`, `replace_everywhere`, `look_back`; `AssistantBoardTools`: `make_board`, laid out by the app in `BoardPlan`).
+- **What's for the person to take** (a file, an event, a message, something it will do by itself) is a `Handout`: a card in the thread
+  (`HandoutViews`), with its own way of taking it back. The app never sends a message: it opens where it's sent from.
+- **Pictures of their own in anything**: whatever takes a picture (`image`, `![…](…)` in Markdown, a slide, a cell, a board, a web project) takes an id, a
+  number of the web page in front, or `draw: <what it shows>`, drawn in the same step (`AssistantPictures`, `JotPictures`: four at once, and never paid for twice when the call
+  is made again). With the app closed the server draws them (`agents/drawings.ts`, 8 a call), the block says whose file it is, and `PictureBringer` puts it in the page when the app opens.
+- **One memory of the person** (`Known`, `KnownNote`): `remember_person` by any of them, told to all; seen, changed and erased in Account › Agents › About You.
+- **By themselves** (`Watches`, `WatchNote`, `WatchEyes`): “each time this happens, do that”: a to-do late or done, a new row or page, a change. It's noticed as the person's
+  pages are saved, waits for 20 quiet seconds (90 if the page is on the screen) and never cuts in on a conversation. What agents write never sets one off (`hushed`).
+  Only with the app open, 5 an hour and 12 a day per agent. Asked for, it's set at once; if it's the agent's own idea, it asks. Taken off from its card or the agent's details.
+  A run that had nothing to do says nothing (`agent_runs.quiet`).
+- **The phone's calendar** used to be promised never to reach the AI. Now it can, by days asked about, after a yes the first time (`PhoneEvents.agentsMayLook`), kept on the device
+  and turned off in Account › Agents. An event they asked for is just added, with Remove on its card.
+- **What's been said**: `SaidSearch` looks in every thread from the agents' list, and `recall` is the same for the agents. The phrase whole goes first, then the newest.
+- **Undoing** several things in a row leaves a page as it was: what comes back finds its place by who was there before (`BlockHeirs`).
+- **Seen with** `-jotScript deck|paper|drawn|web|look|sums|retouch|send|agenda|shape|before|files|watch [-watchPlay] [-unasked]`, the same with
+  `-agentPlay -openJot agents -asked` for another agent, `-attachFile a,b` for files, `-agentLook leaf/pearl` for how one looks.
+
+**A thread's scroll** (`AssistantPanel`, `AgentsViews`; iOS 27): what's in sight is `visibleRect`; `containerSize` leaves the bars out. A bound
+`ScrollPosition` with `scrollTargetLayout` holds a row's corner, loses the side margin and stops following: `ScrollViewReader` it is. Two orders at once, one of them animated, can
+cancel each other: give one, and insist until it's there. Going to a row turns following off first (`isReturning`).
 
 ## Meetings and the map — 2026-12-24
 

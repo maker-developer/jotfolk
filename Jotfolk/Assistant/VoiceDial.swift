@@ -135,17 +135,21 @@ private struct VoiceOrb: View {
     /// Its own place in the light, always the same.
     private var seed: Double { Double(voice.rawValue.unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF } % 628) / 100 }
 
+    /// How often it's drawn: with every frame as it's heard or waited for. At rest its light goes so slowly
+    /// that fewer look the same, and cost a fraction of it.
+    private var pace: Double? { isLoading || isHeard ? nil : isOnTop ? 1 / 30 : 1 / 15 }
+
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion && !isLoading && !isHeard)) { context in
+        TimelineView(.animation(minimumInterval: pace, paused: reduceMotion && !isLoading && !isHeard)) { context in
             let now = isOnTop ? breath.step(to: context.date, level: isHeard ? level : 0, isHeard: isHeard, isLoading: isLoading, isStill: reduceMotion) : breath.aside
             ZStack {
-                rings(now)
+                if now.heard > 0.004 { rings(now) }
                 Circle().fill(color.body).blur(radius: 13).opacity(isOnTop ? 0.3 + 0.35 * now.level : 0).offset(y: 7)
                 light(now)
                     .clipShape(VoiceOutline(phase: now.phase + seed, swell: now.level * 0.05))
                     .overlay { shine }
                     .scaleEffect(1 + now.level * 0.07)
-                comet(now)
+                if now.waiting > 0.004 { comet(now) }
             }
             .frame(width: size, height: size)
             .animation(Theme.Motion.standard, value: isOnTop)
