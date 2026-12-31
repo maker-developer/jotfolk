@@ -36,7 +36,11 @@ enum MeetingDemo {
             repository.rename(page, to: "Reunión, 24 dic, 10:30")
         }
         if ["done", "said", "notes"].contains(shows) {
-            let wave = (0..<72).map { 18 + Int(70 * abs(sin(Double($0) * 0.9) * cos(Double($0) * 0.23))) }
+            let wave: [Int] = (0..<72).map { (step: Int) -> Int in
+                let x = Double(step)
+                let swing: Double = abs(sin(x * 0.9) * cos(x * 0.23))
+                return 18 + Int(70 * swing)
+            }
             repository.setMeeting(block, Meeting(began: .now, seconds: 97, lines: lines, wave: wave, language: "es_ES", ownTitle: page.title))
             repository.setRecording(block, data: sound, filename: "Reunión.wav")
             if shows != "notes", let minutes = MeetingMinutes.read(answer) {
