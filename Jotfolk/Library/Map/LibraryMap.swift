@@ -54,8 +54,8 @@ struct LibraryMap: View {
         }
         .overlay(alignment: .bottom) { bottom }
         .animation(Theme.Motion.standard, value: chosen)
-        .jfFeedback(.jfSelect, trigger: chosen) { $1 != nil && $0 != $1 }
-        .jfFeedback(.jfSelect, trigger: thread?.target) { $1 != nil && $0 != $1 }
+        .jfFeedback(.jfSelect, trigger: chosen) { (old: UUID?, new: UUID?) in new != nil && old != new }
+        .jfFeedback(.jfSelect, trigger: thread?.target) { (old: UUID?, new: UUID?) in new != nil && old != new }
         // Several are chosen on the shelf.
         .onChange(of: desk.isChoosing) { if desk.isChoosing { look = .folders } }
         .task(id: index.stamp) { await read() }
