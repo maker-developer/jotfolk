@@ -1002,7 +1002,12 @@ final class DocxReader {
     private static func choose(_ setup: inout PaperSetup, _ facts: [PaperRole: Facts]) {
         guard let body = facts[.body] else { return }
         func isInk(_ color: UInt32) -> Bool { max(color >> 16 & 0xFF, color >> 8 & 0xFF, color & 0xFF) < 0x40 }
-        func gap(_ a: UInt32, _ b: UInt32) -> Double { isInk(a) && isInk(b) ? 0 : [16, 8, 0].map { shift in abs(Double(a >> shift & 0xFF) - Double(b >> shift & 0xFF)) }.reduce(0, +) / 765 }
+        func gap(_ a: UInt32, _ b: UInt32) -> Double {
+            if isInk(a) && isInk(b) { return 0 }
+            var sum = 0.0
+            for shift: UInt32 in [16, 8, 0] { sum += abs(Double(a >> shift & 0xFF) - Double(b >> shift & 0xFF)) }
+            return sum / 765
+        }
         var best: (Double, PaperSetup)?
         for look in PaperLook.allCases {
             let own = look.style(.body)
